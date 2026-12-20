@@ -10,7 +10,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
-  EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanLibrary, PlanFinding,
+  EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
   ScheduleBatch,
   PaymentAuditQuery,
   localPaymentAuditCsv, reviewAuditCsv,
@@ -122,6 +122,8 @@ export function createApiServer(
     list(): Promise<IntakeResponse['receipts']>;
   },
   local?: {
+    planDecision?(id:string,role:Operator,employee?:EmployeeAudit):Promise<PlanDecisionEvidence>;
+    planImpact?(target:string,role:Operator,employee?:EmployeeAudit):Promise<PlanImpact>;
     planLibrary?():Promise<PlanLibrary>;
     planFinding?(id:string,role:Operator):Promise<PlanFinding>;
     planChange?(change:PlanChange,role:Operator,employee?:EmployeeAudit):Promise<PlanEvent>;
@@ -155,6 +157,7 @@ export function createApiServer(
     | ((authorization: string | undefined) => Promise<VerifiedEmployee | null>) = 'sandbox',
   rehearsal = paymentRehearsal(),
   recoveryFolder?: string,
+  comparisonReviewers: ReadonlySet<string> = new Set(),
 ) {
   const overviews = refreshReads<Overview>();
   const registers = refreshReads<LocalRuns>();
@@ -695,11 +698,37 @@ export function createApiServer(
         }
       }
       if(path==='/api/plan-manager'){
+        // Only a trusted server composition can enable independent employee review.
+        const comparisonReviewer = role==='admin' && !!employee && comparisonReviewers.has(employee.employeeId);
         response.setHeader('Cache-Control','no-store');
         if(!withCoverage) return send(403,{error:'permission_denied'});
         if(!local?.planLibrary||!local.planFinding||!local.planChange) return send(503,{error:'unavailable'});
         if(request.method==='GET'){
           const query=new URLSearchParams(request.url?.slice(path.length));
+          if(query.has('impact') || query.has('decision')){
+            if(role!=='sandbox' && !comparisonReviewer) return send(403,{error:'permission_denied'});
+            const historical=query.has('decision');
+            const target=RegistryClaimId.safeParse(query.get(historical?'decision':'impact'));
+            const download=historical && query.get('format')==='csv';
+            if(query.size!==(download?2:1)||!target.success) return send(400,{error:'invalid_request'});
+            try{
+              if(historical){
+                if(!local.planDecision) return send(503,{error:'unavailable'});
+                const result=await readForSession(local.planDecision(target.data,role,attribution));
+                if(result){
+                  const saved=PlanDecisionEvidence.parse(result.data);
+                  if(saved.decision.id!==target.data) throw Error('DECISION_MISMATCH');
+                  if(download) return csv('plan-review-'+target.data,planDecisionCsv(saved));
+                  return send(200,saved);
+                }
+                return;
+              }
+              if(!local.planImpact) return send(503,{error:'unavailable'});
+              const result=await readForSession(local.planImpact(target.data,role,attribution));
+              if(result) return send(200,PlanImpact.parse(result.data));
+              return;
+            }catch{return send(409,{error:'unavailable'});}
+          }
           const claim=RegistryClaimId.safeParse(query.get('claim'));
           if(query.size && (!claim.success||query.size!==1)) return send(400,{error:'invalid_claim'});
           try {
@@ -708,7 +737,7 @@ export function createApiServer(
               if(result) return send(200,PlanFinding.parse(result.data));
             }else{
               const result=await readForSession(local.planLibrary());
-              if(result) return send(200,PlanLibrary.parse(result.data));
+              if(result) return send(200,PlanLibrary.parse({...result.data,comparisonReviewer}));
             }
             return;
           } catch {return send(409,{error:'unavailable'});}
@@ -720,7 +749,7 @@ export function createApiServer(
         for await(const chunk of request){ body+=chunk; if(body.length>2048) return send(413,{error:'too_large'}); }
         let change:PlanChange;
         try{change=PlanChange.parse(JSON.parse(body));}catch{return send(400,{error:'invalid_plan'});}
-        if(role!=='sandbox' && !(role==='benefits' && change.action==='propose') &&
+        if(role!=='sandbox' && !(comparisonReviewer && (change.action==='publish'||change.action==='reject')) && !(role==='benefits' && change.action==='propose') &&
           !(change.action==='link' && (role==='benefits'||role==='reviewer'))) return send(403,{error:'permission_denied'});
         if(!(await maySubmit())) return;
         try{
@@ -898,7 +927,7 @@ export function createApiServer(
           let body = '';
           for await (const chunk of request) {
             body += chunk;
-            if (body.length > 512) return send(413, { error: 'too_large' });
+            if (body.length > 1024) return send(413, { error: 'too_large' });
           }
           let value: unknown;
           try {
@@ -906,6 +935,9 @@ export function createApiServer(
           } catch {
             return send(400, { error: 'invalid_request' });
           }
+          // Dated replies include the original request and verified provision IDs.
+          if (body.length > 512 && !(value && typeof value==='object' && 'supportCheck' in value))
+            return send(413,{error:'too_large'});
           const input = LocalCommand.safeParse(value);
           if (!input.success) return send(400, { error: 'invalid_request' });
           if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });

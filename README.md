@@ -1,6 +1,8 @@
 # rez-claims
 
-**PM2 link zero-pay evidence to change requests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+[Build order and Jira coverage](docs/BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
+
+**RP-1738 dated supporting evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +12,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| PM1 versioned plan lookup and workflow library | PM2 link zero-pay evidence to change requests · awaiting_review | Validate synthetic claim handoff and confirm publication authority and required approval evidence | PM3 impact preview and independent approval |
+| RP-1790 plan evidence routing | RP-1738 dated supporting evidence · awaiting_review | Verify correction history and payment holds in Claims Review | RP-1738 evidence status in the review queue |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -145,3 +145,42 @@
 .ops .workflow-tools {
   max-width: 100%;
 }
+
+.plan-impact,
+.plan-impact .impact-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: clamp(10px, 2vw, 16px);
+  background: white;
+  border-radius: 10px;
+}
+.plan-impact .impact-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 8px;
+}
+.plan-impact .impact-counts span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  background: #edf4ff;
+  border-radius: 8px;
+}
+.ops .plan-library article details {
+  padding: 6px;
+}
+.plan-library .plan-links[open] {
+  display: grid;
+  gap: 8px;
+}
+.plan-impact .impact-line + .impact-line {
+  margin-top: 8px;
+}
+.ops .plan-library .plan-impact .claim-button,
+.ops .plan-library .plan-links .claim-button {
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+}

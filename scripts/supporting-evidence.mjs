@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { planNote, SupportRecord, supportNotes } from '@rez-claims/contracts';
+import { browserSandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+
+const reference = {
+  plan: 'SYN-P',
+  section: 'B5',
+  version: 'A',
+  kind: 'COST_SHARE',
+  start: '2026-01-01',
+  end: '2026-12-31',
+};
+const requestNote = 'Manual review pending. I reviewed the findings. Awaiting dated balances.';
+
+await browserSandbox((lab) =>
+  stage(lab, 2, async ({ store, ids }) => {
+    const query = async (sql, params = []) => (await lab.db.query(sql, params)).rows;
+    const financials = () =>
+      query(`SELECT
+    (SELECT jsonb_agg(to_jsonb(c) - ARRAY['version','owner'] ORDER BY id) FROM local_claims c) AS claims,
+    (SELECT jsonb_agg(b ORDER BY id) FROM local_batches b) AS batches,
+    (SELECT jsonb_agg(d ORDER BY id) FROM local_documents d) AS documents,
+    (SELECT jsonb_agg(l ORDER BY posting_key) FROM local_ledger_entries l) AS ledger,
+    (SELECT jsonb_agg(b ORDER BY claim_id) FROM local_bank_dispatch b) AS bank`);
+    const [a, b] = await Promise.all(
+      ids.map(async (id) =>
+        (await store.list(undefined, id))[0].claims.find((c) => c.scenario === 'zero-pay'),
+      ),
+    );
+    const before = await financials();
+    for (const claim of [a, b]) {
+      for (const step of ['REQUEST', 'DRAFT', 'VERIFY']) {
+        await store.command(
+          {
+            action: 'review_update',
+            id: claim.id,
+            version: claim.version++,
+            owner: 'REVIEWER',
+            operation: step === 'REQUEST' ? 'ASSIGN' : 'NOTE',
+            note: planNote(step),
+            planCheck: { step, confirmed: true, ...(step === 'DRAFT' && { reference }) },
+          },
+          'reviewer',
+        );
+      }
+      const [verified] = await query(
+        `SELECT a.plan_record->>'event' AS event,
+       c.canonical->'lines'->0->>'serviceDate' AS date
+       FROM local_review_actions a JOIN local_claims c ON c.id=a.claim_id
+       WHERE a.claim_id=$1 AND a.revision=$2 AND a.plan_record->>'step'='VERIFY'`,
+        [claim.id, claim.version],
+      );
+      claim.planEvent = verified.event;
+      claim.serviceDate = verified.date;
+    }
+    const command = (claim, check) => ({
+      action: 'review_update',
+      operation: 'NOTE',
+      owner: 'REVIEWER',
+      id: claim.id,
+      version: claim.version,
+      note: check.step === 'REQUEST' ? requestNote : supportNotes[check.step],
+      supportCheck: { confirmed: true, planEvent: claim.planEvent, ...check },
+    });
+    const history = (id) =>
+      query(
+        `SELECT a.revision,a.action,a.owner,a.at,a.acting_role,a.support_record AS record,
+      e.action AS audit,e.at AS audited,e.actor,e.entity_id
+      FROM local_review_actions a LEFT JOIN audit_events e ON e.id=(a.support_record->>'event')::uuid
+      WHERE a.claim_id=$1 AND a.support_record IS NOT NULL ORDER BY a.revision`,
+        [id],
+      );
+    async function save(claim, check) {
+      const update = command(claim, check);
+      await store.command(update, 'reviewer');
+      claim.version++;
+      await assert.rejects(store.command(update, 'reviewer'), /STALE/);
+      const row = (await history(claim.id)).at(-1);
+      const record = SupportRecord.parse(row.record);
+      assert.equal(row.revision, claim.version);
+      assert.equal(row.action, 'NOTE');
+      assert.equal(row.owner, 'REVIEWER');
+      assert.equal(row.acting_role, 'REVIEWER');
+      assert.equal(row.entity_id, claim.id);
+      assert.equal(row.actor, 'simulated reviewer');
+      assert.match(row.audit, new RegExp('_' + check.step + '$'));
+      assert.ok(row.at instanceof Date);
+      assert.deepEqual(row.audited, row.at);
+      assert.equal(record.step, check.step);
+      assert.equal(record.planEvent, claim.planEvent);
+      assert.equal(record.serviceDate, claim.serviceDate);
+      assert.deepEqual(record.reference, reference);
+      if (check.request) assert.equal(record.request, check.request);
+      if (check.response) assert.equal(record.response, check.response);
+      if (check.reply) assert.deepEqual(record.reply, check.reply);
+      return record;
+    }
+    const request = { step: 'REQUEST' };
+    for (const role of ['pricing', 'benefits', 'finance'])
+      await assert.rejects(store.command(command(a, request), role), /ROLE_DENIED/);
+    const reject = async (check, claim = a) =>
+      assert.rejects(store.command(command(claim, check), 'reviewer'));
+    await reject({ ...request, planEvent: b.planEvent });
+    const first = await save(a, request);
+    const second = await save(b, request);
+    assert.notEqual(first.request, second.request);
+    await reject(request);
+
+    const reply = {
+      plan: reference.plan,
+      section: reference.section,
+      version: reference.version,
+      kind: reference.kind,
+      source: 'SYN-BALANCES',
+      serviceDate: a.serviceDate,
+      received: '2026-04-11',
+      outcome: 'CONFLICTS',
+    };
+    const receive = { step: 'RECEIVE', request: first.request, reply };
+    await reject(receive, b);
+    await reject({ ...receive, request: second.request });
+    await reject({ ...receive, planEvent: randomUUID() });
+    for (const change of [
+      { plan: 'SYN-Q' },
+      { section: 'B6' },
+      { version: 'B' },
+      { kind: 'BUNDLE' },
+      { serviceDate: '2026-01-01' },
+      { received: '2025-12-31' },
+      { received: '2999-01-01' },
+    ])
+      await reject({ ...receive, reply: { ...reply, ...change } });
+
+    const conflict = await save(a, receive);
+    const confirm = { step: 'CONFIRM', request: first.request, response: conflict.event };
+    await reject(receive);
+    await reject(confirm);
+    await save(a, { ...confirm, step: 'DISPUTE' });
+    await reject(receive);
+    const corrected = { ...receive, reply: { ...reply, source: 'SYN-CORRECTED', outcome: 'SUPPORTS' } };
+    await reject({ ...corrected, reply: { ...corrected.reply, received: a.serviceDate } });
+    const supported = await save(a, corrected);
+    await reject(confirm);
+    await reject({ ...confirm, response: supported.event }, b);
+    await save(a, { ...confirm, response: supported.event });
+    await reject({ ...confirm, response: supported.event });
+    const events = await history(a.id);
+    assert.deepEqual(
+      events.map((e) => e.record.step),
+      ['REQUEST', 'RECEIVE', 'DISPUTE', 'RECEIVE', 'CONFIRM'],
+    );
+    assert.equal(new Set(events.map((e) => e.record.event)).size, 5);
+    assert.ok(events.every((e, i) => !i || e.at >= events[i - 1].at));
+    assert.equal((await history(b.id)).length, 1);
+    assert.deepEqual(await financials(), before);
+    console.log(
+      'Supporting plan evidence verified across two held claims. No financial or outbound changes.',
+    );
+  }),
+);

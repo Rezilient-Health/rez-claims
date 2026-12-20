@@ -1,5 +1,7 @@
 # Claims implementation reference
 
+[Build order and Jira coverage](docs/BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
+
 Start with the current item in [Status](docs/STATUS.md), its [phase checklist](docs/PHASES.md) and [open decisions](docs/DECISIONS.md). Use the [build specification](docs/CLAIMS_BUILD_HANDOFF.md), [stack handoff](docs/CLAIMS_PLATFORM_STACK_HANDOFF.md), [sources](docs/SOURCES.md) and [engineering standards](docs/reference/engineering-standards.md) for the affected area.
 
 ## Phase tracking

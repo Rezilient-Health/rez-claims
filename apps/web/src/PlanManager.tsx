@@ -1,3 +1,4 @@
+import { CsvDownload } from './CsvDownload.js';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -5,6 +6,10 @@ import {
   PlanLibrary,
   PlanEvent,
   PlanFinding,
+  PlanImpact,
+  PlanDecisionEvidence,
+  planDecisionCsv,
+  type PlanImpactRow,
   PlanLine,
   planRequests,
   planSummary,
@@ -85,6 +90,9 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
           Comparison v{row.version} · {planSummary(row.reference)}
         </span>
       )}
+      {!plan && row.reference && row.status === 'Matched' && (
+        <small>Claims Review · {ruleTypes[row.reference.kind][1]}</small>
+      )}
       {row.canLink && (
         <button
           type="button"
@@ -103,10 +111,7 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
         </button>
       )}
       {request && (
-        <Link
-          className="claim-button"
-          to={'/operations?tab=Benefits&section=requests&request=' + request}
-        >
+        <Link className="claim-button" to={'/operations?tab=Benefits&section=requests&request=' + request}>
           {row.linked ? 'View linked request' : 'View plan history'}
         </Link>
       )}
@@ -152,7 +157,7 @@ function Library({ role, section, target }: { role: Operator; section: string; t
   const q = usePlanData('', PlanLibrary);
   const change = usePlanChange();
   const [search, filter] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const [preview, setPreview] = useState('');
   if (q.isError)
     return (
       <section className="panel" role="alert">
@@ -164,9 +169,7 @@ function Library({ role, section, target }: { role: Operator; section: string; t
     );
   if (!q.data) return <p role="status">Loading plans…</p>;
   const requests = planRequests(q.data.events);
-  const scopes = q.data.scopes.filter((s) =>
-    (s.group + ' ' + s.plan).includes(search.trim().toUpperCase()),
-  );
+  const scopes = q.data.scopes.filter((s) => (s.group + ' ' + s.plan).includes(search.trim().toUpperCase()));
   const rows = requests.filter((r) =>
     target
       ? r.id === target
@@ -271,52 +274,69 @@ function Library({ role, section, target }: { role: Operator; section: string; t
                     {new Date(row.decision.at).toLocaleString()}
                   </small>
                 )}
-                <strong>Linked claims · {row.links.length}</strong>
-                {row.links.map((l) => (
-                  <Link
-                    key={l.id}
-                    className="claim-button"
-                    to={'/runs?batch=' + l.batch + '&claim=' + l.claim}
-                  >
-                    Claim {l.claim?.slice(0, 8)} · revision {l.revision}
-                  </Link>
-                ))}
-                {!row.decision && role === 'sandbox' && (
-                  <>
-                    <label className="zero-confirm">
-                      <input
-                        type="checkbox"
-                        checked={confirm === row.id}
-                        onChange={(e) => setConfirm(e.target.checked ? row.id : '')}
-                      />
-                      I checked the source, effective dates and linked claims.
-                    </label>
-                    <div className="tools">
-                      {(['publish', 'reject'] as const).map((action) => (
-                        <button
-                          key={action}
-                          className={action === 'reject' ? 'claim-button' : 'run-button'}
-                          disabled={confirm !== row.id || change.isPending || q.isFetching}
-                          onClick={() =>
-                            change.mutate(
-                              { action, target: row.id, confirmed: true },
-                              { onSuccess: () => setConfirm('') },
-                            )
-                          }
-                        >
-                          {action === 'publish' ? 'Publish for comparison' : 'Reject proposal'}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
+                <details className="plan-links">
+                  <summary>Linked claims · {row.links.length}</summary>
+                  {row.links.map((l) => (
+                    <Link
+                      key={l.id}
+                      className="claim-button"
+                      to={'/runs?batch=' + l.batch + '&claim=' + l.claim}
+                    >
+                      Claim {l.claim?.slice(0, 8)} · revision {l.revision}
+                    </Link>
+                  ))}
+                </details>
+                {(role === 'sandbox' || q.data?.comparisonReviewer) &&
+                  row.decision?.hasImpact &&
+                  (preview === row.decision.id ? (
+                    <DecisionHistory event={row.decision} close={() => setPreview('')} />
+                  ) : (
+                    <button
+                      className="claim-button"
+                      disabled={change.isPending}
+                      onClick={() => setPreview(row.decision!.id)}
+                    >
+                      View reviewed impact
+                    </button>
+                  ))}
+                {!row.decision &&
+                  (role === 'sandbox' || q.data?.comparisonReviewer) &&
+                  (preview === row.id ? (
+                    <Impact
+                      target={row.id}
+                      pending={change.isPending || q.isFetching}
+                      close={() => setPreview('')}
+                      decide={(input) =>
+                        change.mutate(input, {
+                          onSettled: () => setPreview(''),
+                        })
+                      }
+                    />
+                  ) : (
+                    <button
+                      className="run-button"
+                      disabled={change.isPending}
+                      onClick={() => {
+                        change.reset();
+                        setPreview(row.id);
+                      }}
+                    >
+                      Preview impact
+                    </button>
+                  ))}
+                {change.error &&
+                  change.variables &&
+                  'target' in change.variables &&
+                  change.variables.target === row.id && (
+                    <p role="alert">
+                      Decision not confirmed. Refresh the request and preview the latest impact before trying
+                      again.
+                    </p>
+                  )}
               </article>
             );
           })}
-          {change.isSuccess && (
-            <p role="status">Decision recorded. View version history for the result.</p>
-          )}
-          {change.error && <p role="alert">{change.error.message}</p>}
+          {change.isSuccess && <p role="status">Decision recorded. View version history for the result.</p>}
         </>
       )}
     </section>
@@ -382,8 +402,7 @@ function Draft({ group, plan, events }: { group: string; plan: string; events: P
           change.mutate(
             { action: 'propose', line, base: Math.max(0, ...previous.map((r) => r.version)) },
             {
-              onSuccess: () =>
-                set({ service: '', section: '', version: '', kind: '', start: '', end: '' }),
+              onSuccess: () => set({ service: '', section: '', version: '', kind: '', start: '', end: '' }),
             },
           )
         }
@@ -393,5 +412,225 @@ function Draft({ group, plan, events }: { group: string; plan: string; events: P
       {change.error && <p role="alert">{change.error.message}</p>}
       {change.isSuccess && <p role="status">Version submitted. Open Change requests to review.</p>}
     </details>
+  );
+}
+
+const impactLabels = {
+  held: 'Held for review',
+  historical: 'Separate historical review',
+  unresolved: 'Missing or conflicting evidence',
+  other: 'Other matching claims',
+  excluded: 'Outside this change',
+} satisfies Record<PlanImpactRow['status'], string>;
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+function Impact({
+  target,
+  pending,
+  close,
+  decide,
+}: {
+  target: string;
+  pending: boolean;
+  close: () => void;
+  decide: (input: PlanChange) => void;
+}) {
+  const query = usePlanData('?impact=' + target, PlanImpact);
+  const [confirmation, confirm] = useState('');
+  const data = query.data;
+  if (query.isError || (data && data.target !== target))
+    return (
+      <div className="plan-impact">
+        <span role="alert">Impact unavailable. Check the request and your access.</span>
+        <div className="tools">
+          <button className="claim-button" onClick={close}>
+            Close preview
+          </button>
+          <button
+            className="run-button"
+            onClick={() => {
+              confirm('');
+              void query.refetch();
+            }}
+          >
+            Retry preview
+          </button>
+        </div>
+      </div>
+    );
+  if (!data) return <p role="status">Checking affected claims…</p>;
+  const checked = confirmation === data.digest;
+  const busy = pending || query.isFetching;
+  return (
+    <section className="plan-impact" aria-label="Impact preview">
+      <strong>Impact preview · v{data.version}</strong>
+      <ImpactRows data={data} />
+      <div className="tools">
+        <button className="claim-button" disabled={pending} onClick={close}>
+          Close preview
+        </button>
+        <button
+          className="claim-button"
+          disabled={busy}
+          onClick={() => {
+            confirm('');
+            void query.refetch();
+          }}
+        >
+          Refresh preview
+        </button>
+      </div>
+      <label className="zero-confirm">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={busy}
+          onChange={(e) => confirm(e.target.checked ? data.digest : '')}
+        />
+        I checked the source, effective dates and claim impact for this version.
+      </label>
+      <div className="tools">
+        {(['publish', 'reject'] as const).map((action) => (
+          <button
+            key={action}
+            className={action === 'publish' ? 'run-button' : 'claim-button'}
+            disabled={busy || !checked || (action === 'publish' && data.conflicts.length > 0)}
+            onClick={() => decide({ action, target, confirmed: true, digest: data.digest })}
+          >
+            {action === 'publish' ? 'Publish for comparison' : 'Reject proposal'}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent }) {
+  const count = (rows: PlanImpactRow[]) => new Set(rows.map((r) => r.claim)).size;
+  return (
+    <>
+      <div className="impact-counts">
+        <span>
+          Claims checked <b>{count(data.rows)}</b>
+        </span>
+        <span>
+          Linked <b>{count(data.rows.filter((r) => r.linked))}</b>
+        </span>
+        <span>
+          Unlinked <b>{count(data.rows.filter((r) => !r.linked))}</b>
+        </span>
+      </div>
+      <span>
+        {decision?.action === 'publish' ? 'Published rule' : decision ? 'Rejected rule' : 'Proposed rule'} ·{' '}
+        {planSummary(data.line.reference)}
+      </span>
+      <small>
+        Payable amounts stay unchanged. Any adjustment requires policy review. A claim may appear in multiple
+        groups by service line.
+      </small>
+      {data.conflicts.map((message, i) => (
+        <strong role="alert" key={i}>
+          {message}
+        </strong>
+      ))}
+      {data.rows.length === 0 && <span>No claims to compare.</span>}
+      {Object.entries(impactLabels).map(([status, label]) => {
+        const rows = data.rows.filter((r) => r.status === status);
+        return rows.length ? (
+          <details key={status}>
+            <summary>
+              {label} · {count(rows)}
+            </summary>
+            {rows.map((r, i) => (
+              <div className="impact-line" key={i}>
+                <strong>
+                  Claim {r.claim.slice(0, 8)} · {r.linked ? 'Linked' : 'Unlinked'} · Revision {r.revision}
+                </strong>
+                <span>
+                  {r.lineNo !== undefined && 'Line ' + r.lineNo + ' · '}
+                  {r.service ?? 'Service unavailable'} · {r.date ?? 'Date unavailable'}
+                </span>
+                <span>
+                  {r.group ?? 'Group unavailable'} · {r.plan ?? 'Plan unavailable'} ·{' '}
+                  {r.enrollment ?? 'Enrollment unavailable'}
+                </span>
+                <span>
+                  {r.current
+                    ? (decision ? 'Previous v' : 'Current v') +
+                      r.currentVersion +
+                      ' · ' +
+                      planSummary(r.current)
+                    : decision
+                      ? 'Previous rule unavailable'
+                      : 'Current rule unavailable'}
+                </span>
+                <strong>{r.reason}</strong>
+                <span>
+                  Line payable · {r.payableCents === null ? 'Unknown' : currency.format(r.payableCents / 100)}{' '}
+                  · Unchanged
+                </span>
+                {!decision && (
+                  <Link className="claim-button" to={'/runs?batch=' + r.batch + '&claim=' + r.claim}>
+                    Review claim
+                  </Link>
+                )}
+              </div>
+            ))}
+          </details>
+        ) : null;
+      })}
+    </>
+  );
+}
+
+function DecisionHistory({ event, close }: { event: PlanEvent; close: () => void }) {
+  const [message, notify] = useState('');
+  const { data, isError, refetch } = usePlanData('?decision=' + event.id, PlanDecisionEvidence);
+  return (
+    <section aria-label="Reviewed impact" className="plan-impact">
+      <strong>Reviewed impact · v{event.version}</strong>
+      {isError ||
+      (data && (data.impact.target !== event.request || data.impact.version !== event.version)) ? (
+        <span role="alert">The reviewed impact is unavailable. Check your access and the request.</span>
+      ) : !data ? (
+        <span role="status">Loading reviewed impact…</span>
+      ) : (
+        <>
+          <small>Saved at the time of the decision. Later claim changes are excluded.</small>
+          <CsvDownload
+            className="claim-button"
+            label="Export plan review"
+            filename={'plan-review-' + event.id + '.csv'}
+            path={path + '?decision=' + event.id + '&format=csv'}
+            expected={planDecisionCsv(data)}
+            notify={notify}
+            refresh={() => void refetch()}
+          />
+          {message && <span role="alert">{message}</span>}
+          <ImpactRows data={data.impact} decision={event} />
+          {event.action === 'publish' ? (
+            <>
+              <strong>Held claim rechecks · {data.rechecks.length}</strong>
+              {data.rechecks.map((r) => (
+                <div className="impact-line" key={r.claim + '-' + r.lineNo}>
+                  <strong>
+                    Claim {r.claim.slice(0, 8)} · Revision {r.revision} · Line {r.lineNo}
+                  </strong>
+                  <span>{ruleTypes[r.finding][0]}</span>
+                  <span>Claims Review · {ruleTypes[r.finding][1]}</span>
+                </div>
+              ))}
+            </>
+          ) : (
+            <span>Rejection left the previous comparison unchanged. No claims were rechecked.</span>
+          )}
+        </>
+      )}
+      <div className="tools">
+        <button className="claim-button" onClick={close}>
+          Close history
+        </button>
+      </div>
+    </section>
   );
 }

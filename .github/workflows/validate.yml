@@ -99,6 +99,10 @@ jobs:
         run: node scripts/workflows-browser.mjs
       - if: env.FULL == 'true'
         run: node scripts/plan-manager-browser.mjs
+      - if: env.FULL == 'true'
+        run: node scripts/supporting-evidence.mjs
+      - if: env.FULL == 'true'
+        run: node scripts/plan-rule-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: npm run test:exchange -- --browser --restore
       - if: env.FULL == 'true'

@@ -26,8 +26,8 @@ export function VerifiedPlan({claim}:{claim:Claim}) {
   const rule = verifiedRule(claim);
   return <div className="zero-finding">
     <strong>{claim.escalated ? 'Ready to return to Claims Review' : 'Plan reference verified'}</strong>
-    <span>{rule ? planSummary(rule) : 'Earlier sample · Section Blue'}</span>
-    <p>{ruleTypes[rule?.kind ?? 'BUNDLE'][1]}</p>
+    <span>{rule ? planSummary(rule) : 'No dated provision on file'}</span>
+    <p>{rule ? ruleTypes[rule.kind][1] : 'Confirm the governing provision with Benefits before disposition.'}</p>
     <ClaimPlan id={claim.id} revision={claim.version} plan={rule?.plan} />
     <small>{claim.escalated ? 'Return the finding to Claims Review.' :
       'Record missing evidence or refer a rate mismatch to Pricing.'} Payment stays held.</small>

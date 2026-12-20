@@ -80,8 +80,74 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await page.getByText(/Plan reference verified/).waitFor();
     assert.equal(await page.locator('option[value=PLAN]').count(),0);
     await page.getByText(/Check the deductible/).first().waitFor();
+    await button('Request accumulator evidence').click();
+    const reason = page.getByLabel('What evidence is missing?');
+    assert.match(await reason.inputValue(),/deductible balances/);
+    assert.ok(await button('Save and keep on hold').isDisabled());
+    await page.getByRole('switch').click();
+    await page.getByText(/Source · Member cost share/).waitFor();
+    assert.equal(await button('Investigate with AI').count(),0);
+    if(process.env.PLAN_SHOTS) await page.getByRole('region',{name:'Zero payment resolution'}).screenshot({path:process.env.PLAN_SHOTS+'evidence.png'});
+    await page.getByLabel('I reviewed the findings.').check();
+    await button('Save and keep on hold').click();
+    await page.getByText('Waiting for evidence',{exact:true}).waitFor();
+    assert.equal(await button('Request accumulator evidence').count(),0);
+    assert.equal(await page.getByText(/Source · Member cost share/).count(),0);
+    const held=await current(ids[0]);
+    assert.match(held.updates.at(-1).note,/deductible balances/);
+    assert.deepEqual([held.claim,held.payment,held.remit],['HELD','NONE','NONE']);
+    const support = page.getByRole('region',{name:'Supporting evidence'});
+    const attest = support.getByRole('checkbox');
+    const enterReply = async (source,outcome) => {
+      await button('Record response').click();
+      for (const [name,value] of Object.entries({'Response reference':source,
+        'Service date':held.submission.lines[0].serviceDate,'Received date':new Date().toISOString().slice(0,10),
+        'Plan ID':'ALPHA','Document section':'B-5','Source version':'V3'}))
+        await support.getByLabel(name,{exact:true}).fill(value);
+      await support.getByLabel('Evidence type').selectOption('COST_SHARE');
+      await support.getByLabel('Response outcome').selectOption(outcome);
+      assert.ok(await attest.isDisabled());
+      await support.getByLabel('Source version').fill('V2');
+      await attest.check();
+      await support.getByLabel('Response reference').fill(source+'A');
+      assert.equal(await attest.isChecked(),false);
+      assert.ok(await button('Save response').isDisabled());
+      await attest.check();
+      if(outcome==='INCOMPLETE'){
+        for (const width of [1440,768,430,390,320]) {
+          await page.setViewportSize({width,height:900});
+          if(width===768) await button('Claim actions').click();
+          assert.ok(await support.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          if(process.env.PLAN_SHOTS) await support.screenshot({path:process.env.PLAN_SHOTS+'support-'+width+'.png'});
+        }
+        await page.setViewportSize({width:1440,height:900});
+      }
+      const saved=page.waitForResponse(r=>r.url().endsWith('/api/local-runs') && r.request().method()==='POST');
+      await button('Save response').click();
+      assert.equal((await saved).status(),200);
+      await support.getByText('Compare response',{exact:true}).waitFor();
+      assert.equal(await attest.isChecked(),false);
+    };
+    await enterReply('SYN-FIRST','INCOMPLETE');
+    assert.equal(await button('Confirm evidence').count(),0);
+    await attest.check();
+    await button('Dispute response').click();
+    await support.getByText('Clarification requested').waitFor();
+    await enterReply('SYN-SECOND','SUPPORTS');
+    await open(ids[0]);
+    assert.ok(await button('Confirm evidence').isDisabled());
+    await attest.check();
+    await button('Confirm evidence').click();
+    await support.getByText('Policy disposition pending').waitFor();
+    const resolved=await current(ids[0]);
+    assert.deepEqual([resolved.claim,resolved.payment,resolved.remit],['HELD','NONE','NONE']);
     const csv = reviewAuditCsv((await store.list(undefined,ids[0]))[0],first.id);
     assert.match(csv,/PLAN_EVIDENCE_VERIFY/);
+    assert.match(csv,/PLAN_SUPPORT_DISPUTE/);
+    assert.match(csv,/PLAN_SUPPORT_CONFIRM/);
+    assert.match(csv,/SYN-SECONDA/);
+    assert.equal(csv.split(held.updates.at(-1).support_record.request).length>=6,true);
+    await assert.rejects(lab.db.query("UPDATE local_review_actions SET note='Edited' WHERE claim_id=$1 AND support_record IS NOT NULL",[first.id]), /immutable/);
     assert.match(csv,/Section B-5/);
     await assert.rejects(lab.db.query("UPDATE local_review_actions SET note='Edited' WHERE claim_id=$1 AND plan_record IS NOT NULL",[first.id]), /immutable/);
     await button('Audit trail').click();
@@ -108,6 +174,7 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await page.getByLabel(/I reviewed the claim evidence/).check();
     await button('Resolve and return to review').click();
     await page.getByText(/Plan reference verified/).waitFor();
+    await button('Request exception evidence').waitFor();
     const returned = await current(ids[1]);
     assert.deepEqual([returned.owner,returned.escalated,returned.claim,returned.payment],['REVIEWER',false,'HELD','NONE']);
     console.log('Two internal paths, audit, source correction, role checks and held return verified.');

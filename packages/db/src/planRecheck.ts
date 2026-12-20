@@ -1,0 +1,84 @@
+import { isDeepStrictEqual } from 'node:util';
+import { CanonicalClaim, type PlanEvent, type PlanImpact } from '@rez-claims/contracts';
+import { resolvePlan, type Enrollment } from '@rez-claims/domain';
+import type { Prisma } from './generated/prisma/client.js';
+
+type HeldClaim = {
+  id: string;
+  person_id: string | null;
+  batch_id: string;
+  version: number;
+  canonical: unknown;
+};
+
+// Inside publication only. Findings are evidence for the owner, never adjudication.
+export async function recheckHeldLines(
+  tx: Prisma.TransactionClient,
+  lib: { events: PlanEvent[]; coverage: Enrollment[] },
+  snapshot: PlanImpact,
+  decision: string,
+) {
+  const held = snapshot.rows.filter((r) => r.status === 'held');
+  if (!held.length) return;
+  const published = lib.events.find((e) => e.id === decision);
+  if (
+    published?.action !== 'publish' ||
+    published.request !== snapshot.target ||
+    published.version !== snapshot.version
+  )
+    throw Error('STALE');
+
+  const ids = [...new Set(held.map((r) => r.claim))];
+  // Lock in stable order so a concurrent release cannot race a finding.
+  const eligible = await tx.$queryRaw<HeldClaim[]>`
+    SELECT id, person_id, batch_id, version, canonical
+    FROM local_claims
+    WHERE id = ANY(${ids}::uuid[])
+      AND claim_state = 'HELD' AND payment_state = 'NONE' AND remit_state = 'NONE'
+    ORDER BY id FOR UPDATE`;
+  const claims = new Map(
+    eligible.map((c) => [
+      c.id,
+      {
+        ...c,
+        lines: CanonicalClaim.safeParse(c.canonical).data?.lines,
+      },
+    ]),
+  );
+  const data = held.map((row) => {
+    const claim = claims.get(row.claim);
+    const line = claim?.lines?.find((l) => l.lineNo === row.lineNo);
+    if (
+      !claim ||
+      claim.version !== row.revision ||
+      claim.batch_id !== row.batch ||
+      !line?.code ||
+      line.code !== row.service ||
+      line.serviceDate !== row.date
+    )
+      throw Error('STALE');
+    const result = resolvePlan(lib.events, lib.coverage, {
+      personId: claim.person_id,
+      date: line.serviceDate,
+      service: line.code,
+      asOf: published.at,
+    });
+    if (
+      result.status !== 'Matched' ||
+      result.request !== snapshot.target ||
+      result.version !== snapshot.version ||
+      result.group !== row.group ||
+      result.plan !== row.plan ||
+      !isDeepStrictEqual(result.reference, snapshot.line.reference)
+    )
+      throw Error('STALE');
+    return {
+      decision,
+      claim: claim.id,
+      revision: claim.version,
+      line_no: line.lineNo,
+      finding: result.reference.kind,
+    };
+  });
+  await tx.local_plan_rechecks.createMany({ data, skipDuplicates: true });
+}

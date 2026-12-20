@@ -1,0 +1,185 @@
+import { createHash } from 'node:crypto';
+import {
+  CanonicalClaim,
+  LocalReview,
+  PlanImpact,
+  planRequests,
+  samePlan,
+  type PlanImpactRow,
+  type PlanEvent,
+} from '@rez-claims/contracts';
+import { resolvePlan, type Enrollment } from '@rez-claims/domain';
+import type { Prisma } from './generated/prisma/client.js';
+
+type Library = { events: PlanEvent[]; coverage: Enrollment[] };
+
+// Call from the preview snapshot or from within the serializable decision transaction.
+// A provision describes evidence requirements, never a replacement payable amount.
+export async function impact(tx: Prisma.TransactionClient, lib: Library, target: string) {
+  const requests = planRequests(lib.events);
+  const draft = requests.find((r) => r.id === target);
+  if (!draft || draft.decision) throw Error('STALE');
+  const { line, version } = draft;
+  const rule = line.reference;
+  const links = new Map(draft.links.map((l) => [l.claim!, l.revision]));
+  const conflicts: string[] = [];
+  const rows: PlanImpactRow[] = [];
+  for (const prior of requests) {
+    if (prior.id === target || prior.decision?.action === 'reject' || !samePlan(line, prior.line)) continue;
+    const ref = prior.line.reference;
+    if (ref.start > rule.end || ref.end < rule.start) continue;
+    if (!prior.decision || ref.start !== rule.start || ref.end !== rule.end)
+      conflicts.push('Overlapping provision in version ' + prior.version);
+    else if (
+      JSON.stringify(ref) === JSON.stringify(rule) &&
+      !requests.some(
+        (r) =>
+          r.decision?.action === 'publish' &&
+          samePlan(line, r.line) &&
+          r.version > prior.version &&
+          r.line.reference.start === rule.start &&
+          r.line.reference.end === rule.end,
+      )
+    )
+      conflicts.push('Identical provision already published in version ' + prior.version);
+  }
+
+  const claims = await tx.local_claims.findMany({
+    where: {
+      OR: [
+        { id: { in: [...links.keys()] } },
+        {
+          canonical: {
+            path: ['lines'],
+            array_contains: [{ code: line.service }],
+          },
+        },
+      ],
+    },
+    select: {
+      id: true,
+      batch_id: true,
+      person_id: true,
+      version: true,
+      canonical: true,
+      review: true,
+      claim_state: true,
+      payment_state: true,
+      remit_state: true,
+    },
+    orderBy: { id: 'asc' },
+  });
+  const asOf = new Date().toISOString();
+  const evidence: unknown[] = [];
+  for (const c of claims) {
+    const linked = links.has(c.id);
+    const base = {
+      claim: c.id,
+      batch: c.batch_id,
+      revision: c.version,
+      linked,
+    };
+    if (linked && links.get(c.id) !== c.version)
+      conflicts.push('Linked claim revision changed · ' + c.id.slice(0, 8));
+    const canonical = CanonicalClaim.safeParse(c.canonical).data;
+    if (!canonical || !canonical.lines.some((l) => l.code === line.service)) {
+      rows.push({
+        ...base,
+        date: null,
+        service: null,
+        status: 'unresolved',
+        reason: 'Service evidence unavailable',
+        payableCents: null,
+      });
+      if (linked) conflicts.push('Linked service unavailable · ' + c.id.slice(0, 8));
+      continue;
+    }
+    const review = LocalReview.safeParse(c.review).data;
+    for (const [index, service] of canonical.lines.entries()) {
+      if (service.code !== line.service) continue;
+      const date = service.serviceDate;
+      const current = resolvePlan(lib.events, lib.coverage, {
+        personId: c.person_id,
+        service: line.service,
+        date,
+        asOf,
+      });
+      const enrollment = lib.coverage.filter(
+        (e) =>
+          e.personId === c.person_id &&
+          e.start <= date &&
+          date <= e.end &&
+          Date.parse(e.recordedAt) <= Date.parse(asOf),
+      );
+      const active = enrollment.length === 1 ? enrollment[0] : undefined;
+      const priced = review?.lines[index];
+      const row: PlanImpactRow = {
+        ...base,
+        lineNo: service.lineNo,
+        date,
+        service: service.code,
+        group: current.group,
+        plan: current.plan,
+        enrollment: active && active.start + ' to ' + active.end,
+        current: current.reference,
+        currentVersion: current.version,
+        payableCents:
+          priced?.code === service.code && (!priced.serviceDate || priced.serviceDate === date)
+            ? priced.paid
+            : null,
+        status: 'excluded',
+        reason: 'Outside the proposed effective dates',
+      };
+      if (date >= rule.start && date <= rule.end) {
+        if (!active) {
+          row.status = 'unresolved';
+          row.reason = current.status;
+        } else if (active.group !== line.group || active.plan !== rule.plan) {
+          row.reason = 'Different employer group or plan';
+        } else if (c.claim_state === 'REJECTED') {
+          row.reason = 'Rejected at intake';
+        } else if (c.claim_state === 'APPROVED' || c.payment_state !== 'NONE' || c.remit_state !== 'NONE') {
+          row.status = 'historical';
+          row.reason = 'Approved, payment started or remitted. Review separately.';
+        } else if (c.claim_state === 'HELD') {
+          row.status = 'held';
+          row.reason = linked
+            ? 'Linked hold matches the proposed provision'
+            : 'Additional hold matches the proposed provision';
+        } else {
+          row.status = 'other';
+          row.reason = 'Matching service in progress';
+        }
+      }
+      if (linked && row.status !== 'held')
+        conflicts.push('Linked claim no longer matches a hold · ' + c.id.slice(0, 8));
+      rows.push(row);
+      if (linked || row.status !== 'excluded')
+        evidence.push([
+          c.id,
+          c.person_id,
+          c.claim_state,
+          c.payment_state,
+          c.remit_state,
+          service,
+          enrollment.map((e) => [e.group, e.plan, e.start, e.end, e.recordedAt]),
+        ]);
+    }
+  }
+  for (const id of links.keys())
+    if (!claims.some((c) => c.id === id)) conflicts.push('Missing linked claim · ' + id.slice(0, 8));
+  // Bind the complete displayed snapshot without binding the time of the read.
+  const digest = createHash('sha256')
+    .update(
+      JSON.stringify({
+        target,
+        version,
+        line,
+        conflicts,
+        evidence,
+        rows,
+      }),
+    )
+    .digest('hex');
+  return PlanImpact.parse({ target, version, line, rows, conflicts, digest });
+}

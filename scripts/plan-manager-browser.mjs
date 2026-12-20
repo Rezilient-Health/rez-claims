@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createReceiptStore } from '@rez-claims/db';
 import { planNote } from '@rez-claims/contracts';
@@ -6,7 +8,7 @@ import { stage } from './contention.mjs';
 import { withControlBrowser } from './control-browser.mjs';
 
 await browserSandbox((lab) =>
-  stage(lab, 2, async ({ store, ids }) => {
+  stage(lab, 3, async ({ store, ids }) => {
     const receipts = createReceiptStore(lab.url);
     const claims = await Promise.all(
       ids.map(async (id) =>
@@ -75,8 +77,7 @@ await browserSandbox((lab) =>
         async (page, origin) => {
           page.setDefaultTimeout(9000);
           const button = (name) => page.getByRole('button', { name, exact: true });
-          const open = async (i) =>
-            page.goto(origin + '/runs?batch=' + ids[i] + '&claim=' + claims[i].id);
+          const open = async (i) => page.goto(origin + '/runs?batch=' + ids[i] + '&claim=' + claims[i].id);
           await open(0);
           await button('Create plan change request').click();
           await page.getByText('View linked request').waitFor();
@@ -89,11 +90,51 @@ await browserSandbox((lab) =>
           };
           await assert.rejects(store.planChange({ ...link, revision: 0 }, 'reviewer'));
           await assert.rejects(store.planChange(link, 'finance'));
+          const firstPreview = await store.planImpact(proposal.id, 'sandbox');
+          assert.equal(firstPreview.rows.filter((r) => !r.linked && r.status === 'held').length, 2);
+          await assert.rejects(store.planImpact(proposal.id, 'finance'), /FORBIDDEN/);
           await open(1);
           await button('Link existing change request').click();
           await page.getByText('View linked request').click();
           await page.getByText('Linked claims · 2').waitFor();
-          const publish = { action: 'publish', target: proposal.id, confirmed: true };
+          await assert.rejects(
+            store.planChange(
+              { action: 'publish', confirmed: true, target: proposal.id, digest: firstPreview.digest },
+              'sandbox',
+            ),
+            /STALE/,
+          );
+          const fingerprint = async (tables) => {
+            const hashes = [];
+            for (const table of tables) {
+              const { rows } = await lab.db.query(
+                'SELECT md5(coalesce(string_agg(to_jsonb(t)::text, chr(10) ORDER BY to_jsonb(t)::text), $$empty$$)) AS digest FROM ' +
+                  table +
+                  ' t',
+              );
+              hashes.push(rows[0].digest);
+            }
+            return hashes;
+          };
+          const financial = [
+            'local_claims',
+            'local_batches',
+            'local_ledger_entries',
+            'local_documents',
+            'local_bank_dispatch',
+            'local_events',
+          ];
+          const all = [...financial, 'audit_events', 'local_plan_events', 'local_plan_rechecks'];
+          const baseline = await fingerprint(all);
+          const before = await store.planLibrary();
+          assert.equal(await button('Publish for comparison').count(), 0);
+          await button('Preview impact').click();
+          const preview = page.getByRole('region', { name: 'Impact preview' });
+          await preview.getByText('Linked 2', { exact: true }).waitFor();
+          await preview.getByText('Held for review · 3').click();
+          await preview.getByText(new RegExp('Claim ' + claim.id.slice(0, 8))).waitFor();
+          const { digest } = await store.planImpact(proposal.id, 'sandbox');
+          const publish = { action: 'publish', target: proposal.id, confirmed: true, digest };
           await assert.rejects(store.planChange(publish, 'benefits'));
           const publishButton = button('Publish for comparison');
           assert.ok(await publishButton.isDisabled());
@@ -106,9 +147,37 @@ await browserSandbox((lab) =>
                 .screenshot({ path: process.env.PLAN_MANAGER_SHOTS + width + '.png' });
           }
           await page.getByLabel(/I checked the source, effective dates/).check();
+          assert.ok(await publishButton.isEnabled());
+          await button('Refresh preview').click();
+          await page.getByLabel(/I checked the source, effective dates/).waitFor();
+          assert.ok(await publishButton.isDisabled());
+          assert.ok(await button('Reject proposal').isDisabled());
+          assert.deepEqual(await store.planLibrary(), before);
+          await page.getByLabel(/I checked the source, effective dates/).check();
+          assert.deepEqual(await fingerprint(all), baseline);
           await publishButton.click();
           await page.getByText(/Decision recorded/).waitFor();
+          await button('View reviewed impact').click();
+          await page
+            .getByRole('region', { name: 'Reviewed impact' })
+            .getByText('Held claim rechecks · 3')
+            .waitFor();
+          const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            button('Export plan review').click(),
+          ]);
+          const report = await readFile(await download.path(), 'utf8');
+          assert.ok(report.includes(digest) && report.includes('unsigned sandbox'));
+          assert.equal(report.trim().split('\r\n').length, 4);
+          await button('Close history').click();
+          const decision = (await store.planLibrary()).events.find((e) => e.action === 'publish');
+          const recorded = await store.planDecision(decision.id, 'sandbox');
+          assert.equal(recorded.impact.digest, digest);
+          assert.equal(recorded.rechecks.length, 3);
+          assert.equal(new Set(recorded.rechecks.map((r) => r.claim)).size, 3);
+          await assert.rejects(store.planDecision(decision.id, 'reviewer'), /FORBIDDEN/);
           await assert.rejects(store.planChange(publish, 'sandbox'));
+          assert.deepEqual(await fingerprint(financial), baseline.slice(0, financial.length));
           for (const c of claims) {
             const result = await store.planFinding(c.id, 'reviewer');
             assert.equal(result.status, 'Matched');
@@ -131,11 +200,55 @@ await browserSandbox((lab) =>
             /OVERLAP/,
           );
           const draft = await store.planChange(next, 'benefits');
-          await store.planChange({ action: 'reject', confirmed: true, target: draft.id }, 'sandbox');
+          const impact = await store.planImpact(draft.id, 'sandbox');
+          await store.planChange(
+            { action: 'reject', confirmed: true, target: draft.id, digest: impact.digest },
+            'sandbox',
+          );
           assert.equal((await store.planFinding(claim.id, 'reviewer')).version, 1);
           await assert.rejects(
             lab.db.query('DELETE FROM local_plan_events WHERE id=$1', [proposal.id]),
             /immutable/,
+          );
+          // A different, explicitly authorized employee must review an attributed amendment.
+          const author = { employeeId: randomUUID(), role: 'benefits' };
+          const approver = { employeeId: randomUUID(), role: 'admin' };
+          const amendment = await store.planChange({ ...next, base: 2 }, 'benefits', author);
+          const proposed = await store.planImpact(amendment.id, 'admin', approver);
+          const approve = {
+            action: 'publish',
+            target: amendment.id,
+            confirmed: true,
+            digest: proposed.digest,
+          };
+          await assert.rejects(store.planChange(approve, 'sandbox'), /FORBIDDEN/);
+          await assert.rejects(store.planChange(approve, 'admin', { ...author, role: 'admin' }), /FORBIDDEN/);
+          const concurrent = await Promise.allSettled([
+            store.planChange(approve, 'admin', approver),
+            store.planChange(approve, 'admin', approver),
+          ]);
+          assert.equal(concurrent.filter((r) => r.status === 'fulfilled').length, 1);
+          assert.equal((await store.planFinding(claim.id, 'reviewer')).version, 3);
+          const rollback = await store.planChange(
+            { ...next, base: 3, line: proposal.line },
+            'benefits',
+            author,
+          );
+          const rollbackImpact = await store.planImpact(rollback.id, 'admin', approver);
+          assert.ok(rollbackImpact.rows.every((row) => row.currentVersion === 3));
+          await store.planChange(
+            { ...approve, target: rollback.id, digest: rollbackImpact.digest },
+            'admin',
+            approver,
+          );
+          const restored = await store.planFinding(claim.id, 'reviewer');
+          assert.equal(restored.version, 4);
+          assert.deepEqual(restored.reference, reference);
+          assert.deepEqual(await store.planDecision(decision.id, 'sandbox'), recorded);
+          assert.deepEqual(await fingerprint(financial), baseline.slice(0, financial.length));
+          assert.equal(
+            (await lab.db.query('SELECT count(*)::int AS n FROM local_plan_rechecks')).rows[0].n,
+            9,
           );
           console.log(
             'Scoped proposal, explicit claim links, role gates, rejection, comparison and unchanged claims passed.',

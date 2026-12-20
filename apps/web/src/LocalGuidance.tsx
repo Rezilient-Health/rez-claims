@@ -1,9 +1,9 @@
 import { ProviderReply } from './ProviderReply.js';
-import { needsZeroDecision } from './ZeroPayment.js';
+import { needsZeroDecision, awaitingEvidence } from './ZeroPayment.js';
 import { PlanRuleReview, verifiedRule } from './PlanRuleReview.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ruleTypes, planActions, ownsEscalation, reviewStatements, planProgress, planPending,
+  nextPlanEvidence, planActions, ownsEscalation, reviewStatements, planProgress, planPending,
   savedSpecialistFinding,
   type LocalCommand,
   type LocalRuns,
@@ -107,12 +107,14 @@ export function LocalGuidance({
     {followUp.trim() && <button type="button" className="claim-button" disabled={disabled}
       onClick={() => { setFollowUp(''); setWriting(false); }}>Discard draft</button>}
   </section>;
+  const reference = verifiedRule(claim);
+  const evidence = reference && nextPlanEvidence(reference);
   const continueRoster = optionalNote && (providerFinding || !!followUp.trim() || !enabled);
   return (
     <>
-      {guidedZero && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
+      {guidedZero && !awaitingEvidence(claim) && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
         <strong>AI recommendation</strong>
-        <p>{plan === 'VERIFY' ? ruleTypes[verifiedRule(claim)?.kind ?? 'BUNDLE'][1]
+        <p>{plan === 'VERIFY' ? evidence?.instruction ?? 'Confirm the governing provision with Benefits before disposition.'
           : planPending(plan) ? planActions(claim.updates).includes('VERIFY')
             ? 'Compare the proposed section with the dated administrator response. Return conflicting evidence for clarification.'
             : 'Enter the written provision and dates below. If information is missing, request clarification.'
@@ -123,6 +125,7 @@ export function LocalGuidance({
           : claim.updates.at(-1)?.acting_role === 'PRICING'
             ? 'A zero rate alone does not establish plan policy. If the rate is correct, ask Benefits to confirm the plan rule.'
             : guides.ZERO_PAY_REVIEW.check}</p>
+        {evidence && <small>Source · {evidence.citation}</small>}
         <small>Recorded guidance</small>
       </section>}
       {reply || continueRoster ? null : enabled ? (

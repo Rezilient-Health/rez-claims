@@ -214,6 +214,7 @@ model local_review_confirmations {
 model local_review_actions {
  roster_record Json?
  plan_record Json?
+ support_record Json?
  confirmation local_review_confirmations?
  comparison_link local_comparison_audit?
  comparison Json?
@@ -474,6 +475,7 @@ model local_service_reviews {
 }
 
 model local_plan_events {
+  impact_snapshot Json?
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   request String @db.Uuid
   version Int
@@ -485,4 +487,15 @@ model local_plan_events {
   revision Int?
   at DateTime @default(now()) @db.Timestamptz(3)
   @@index([request])
+}
+
+model local_plan_rechecks {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  decision String @db.Uuid
+  claim String @db.Uuid
+  revision Int
+  line_no Int
+  finding String
+  at DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([decision,claim,line_no,revision])
 }

@@ -1,5 +1,6 @@
-import { PlanRuleReview, VerifiedPlan } from './PlanRuleReview.js';
-import { planProgress, planPending } from '@rez-claims/contracts';
+import { PlanRuleReview, VerifiedPlan, verifiedRule } from './PlanRuleReview.js';
+import { SupportReview } from './SupportReview.js';
+import { latestPlan, planProgress, planPending, nextPlanEvidence } from '@rez-claims/contracts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { allowed, type LocalCommand, type LocalRuns, type Operator } from '@rez-claims/contracts';
@@ -28,6 +29,11 @@ const routes = [
     note: 'Manual review pending.' },
 ] as const;
 
+export function awaitingEvidence(claim: Claim) {
+  const last = claim.updates.at(-1);
+  return !!last?.support_record || !!last && ['NOTE','ASSIGN'].includes(last.action) && last.note.startsWith(routes[2].note);
+}
+
 // The full submitted statement remains available in the claim audit trail.
 export function requestReason(note: string) {
   for (const route of routes) {
@@ -37,13 +43,19 @@ export function requestReason(note: string) {
   return note;
 }
 
-export function ZeroPayment({ claim, batch, role, disabled, submit }: {
+type ZeroProps = {
   claim: Claim;
   batch: Run;
   role: Operator;
   disabled: boolean;
   submit: (command: LocalCommand) => void;
-}) {
+};
+
+export function ZeroPayment(props: ZeroProps) {
+  return <ZeroDecision key={props.claim.id + ':' + props.claim.version} {...props} />;
+}
+
+function ZeroDecision({ claim, batch, role, disabled, submit }: ZeroProps) {
   const plan = planProgress(claim.updates);
   const [choice, choose] = useState('');
   const [reason, edit] = useState('');
@@ -52,15 +64,27 @@ export function ZeroPayment({ claim, batch, role, disabled, submit }: {
   const last = claim.updates.at(-1);
   const findings = claim.updates.filter(u => u.action === 'RETURN').reverse();
   const latest = findings[0];
-  const pending = last && ['NOTE', 'ASSIGN'].includes(last.action) && last.note.startsWith(routes[2].note);
-  const canRoute = allowed(role, 'approve') && (!claim.owner || claim.owner === 'REVIEWER');
+  const verified = latestPlan(claim.updates)?.plan_record;
+  const planEvent = verified?.step === 'VERIFY' && verified.reference ? verified.event : undefined;
+  const reference = planEvent && plan === 'VERIFY' ? verifiedRule(claim) : undefined;
+  const support = last?.support_record;
+  const canReview = (role === 'reviewer' || role === 'sandbox') && claim.owner === 'REVIEWER' && !claim.escalated;
+  const evidence = reference && nextPlanEvidence(reference);
+  const pending = last && awaitingEvidence(claim);
+  const canRoute = (!planEvent || canReview) && allowed(role, 'approve') && (!claim.owner || claim.owner === 'REVIEWER');
   const valid = /^[a-zA-Z .,!?'-]{3,85}$/.test(reason.trim()) && /[a-zA-Z]{2}/.test(reason);
   const [changing, change] = useState(false);
+  if (support) {
+    if (last.revision !== claim.version || !reference || support.planEvent !== planEvent)
+      return <p role="alert">The claim or plan changed. Refresh and verify the latest evidence before continuing.</p>;
+    return <SupportReview record={support} claim={claim}
+      disabled={disabled} canReview={canReview} submit={submit}/>;
+  }
   return (
     <section className="zero-decision" aria-label="Zero payment resolution">
       <div className="zero-heading">
         <small>Claims Review · Payment on hold</small>
-        <h3>{pending && !changing ? 'Waiting for evidence' : canRoute ? (latest ? 'Review the latest finding' : 'Why is the payment zero?') : 'Zero payment review'}</h3>
+        <h3>{pending && !changing ? 'Waiting for evidence' : canRoute ? (evidence ? 'Check supporting evidence' : latest ? 'Review the latest finding' : 'Why is the payment zero?') : 'Zero payment review'}</h3>
         <p>{money(claim.submission!.billedCents)} billed · $0.00 calculated</p>
       </div>
       {latest && <div className="zero-finding">
@@ -83,6 +107,11 @@ export function ZeroPayment({ claim, batch, role, disabled, submit }: {
         : 'Claims Review is checking the rate and plan rule. No action is needed from you.'}</p> : pending && !changing ? (
         <button className="claim-button" disabled={disabled} onClick={() => change(true)}>Update manual review</button>
       ) : <>
+        {evidence && !choice && !pending && (
+          <button className="claim-button" disabled={disabled} onClick={() => {
+            choose('REVIEWER'); edit(evidence.draft); check(false);
+          }}>{evidence.label}</button>
+        )}
         <label>What needs resolution?
           <select value={choice} disabled={disabled} onChange={e => {
             choose(e.target.value); edit(''); check(false);
@@ -99,6 +128,7 @@ export function ZeroPayment({ claim, batch, role, disabled, submit }: {
             <p>{route.note}</p>
           </div>}
           {route.team === 'PRICING' && <small>Operations can test a corrected schedule in a linked run. The original price stays unchanged.</small>}
+          {route.team === 'REVIEWER' && evidence && <small>Save an internal request for Claims Review. No message will be sent externally.</small>}
           <label>{route.team === 'REVIEWER' ? 'What evidence is missing?' : 'Reason for referral'}
             <textarea rows={3} maxLength={85} disabled={disabled} value={reason}
               onChange={e => { edit(e.target.value); check(false); }} />
@@ -114,6 +144,7 @@ export function ZeroPayment({ claim, batch, role, disabled, submit }: {
             onClick={() => submit({
               action: 'review_update', id: claim.id, version: claim.version,
               operation: route.team === 'REVIEWER' ? (claim.owner ? 'NOTE' : 'ASSIGN') : 'ESCALATE',
+              ...(route.team === 'REVIEWER' && planEvent && { supportCheck: { step:'REQUEST' as const, confirmed:true as const, planEvent } }),
               owner: route.team, note: route.note + ' I reviewed the findings. ' + reason.trim(),
             })}>
             {route.team === 'REVIEWER' ? 'Save and keep on hold' : 'Send to ' + human(route.team)}

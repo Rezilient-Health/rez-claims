@@ -13,7 +13,21 @@ G -->|Yes| H{Provision type}
 H --> I[Bundled service — verify related visit]
 H --> J[Exclusion — verify applicability]
 H --> K[Cost share — verify accumulator evidence]
-I --> L[Manual disposition pending policy approval]
-J --> L
-K --> L
+I --> M{Supporting evidence available?}
+J --> M
+K --> M
+M -->|Missing| N[Draft an internal evidence request for Claims Review]
+N --> O[Review the draft and explicitly confirm]
+O --> P[Record the reason and keep payment held]
+P --> R[Record dated response and source]
+R --> S{Matches request, revision and provision?}
+S -->|No| T[Correct the response or reload the claim]
+T --> R
+S -->|Yes| U[Save receipt and compare response]
+U --> V{Supports the provision?}
+V -->|No or disputed| W[Record dispute and request new source]
+W --> R
+V -->|Yes| X[Claims reviewer explicitly confirms evidence]
+X --> L
+M -->|Available| L[Manual disposition pending policy approval]
 ```

@@ -17,10 +17,16 @@ export const PlanChange = z.discriminatedUnion('action', [
     revision: z.int().nonnegative(),
     target: id.optional(),
   }),
-  z.strictObject({ action: z.enum(['publish', 'reject']), target: id, confirmed: z.literal(true) }),
+  z.strictObject({
+    action: z.enum(['publish', 'reject']),
+    target: id,
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+    confirmed: z.literal(true),
+  }),
 ]);
 export type PlanChange = z.infer<typeof PlanChange>;
 export const PlanEvent = z.object({
+  hasImpact: z.boolean().optional(),
   id,
   at: z.iso.datetime(),
   actor: z.enum(['admin', 'sandbox', 'reviewer', 'benefits']),
@@ -34,6 +40,7 @@ export const PlanEvent = z.object({
 });
 export type PlanEvent = z.infer<typeof PlanEvent>;
 export const PlanLibrary = z.object({
+  comparisonReviewer: z.boolean().optional(),
   events: z.array(PlanEvent),
   scopes: z.array(z.object({ group: scope, plan: scope })),
 });
@@ -67,3 +74,133 @@ export const PlanFinding = z.object({
   canLink: z.boolean(),
 });
 export type PlanFinding = z.infer<typeof PlanFinding>;
+export const PlanImpactRow = z.object({
+  claim: id,
+  batch: id,
+  revision: z.int(),
+  linked: z.boolean(),
+  lineNo: z.int().optional(),
+  date: z.iso.date().nullable(),
+  service: z.string().nullable(),
+  group: scope.optional(),
+  plan: scope.optional(),
+  enrollment: z.string().optional(),
+  current: PlanReference.optional(),
+  currentVersion: z.int().optional(),
+  status: z.enum(['held', 'historical', 'other', 'excluded', 'unresolved']),
+  reason: z.string(),
+  payableCents: z.int().nullable(),
+});
+export type PlanImpactRow = z.infer<typeof PlanImpactRow>;
+export const PlanImpact = z.object({
+  target: id,
+  version: z.int(),
+  line: PlanLine,
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  rows: z.array(PlanImpactRow),
+  conflicts: z.array(z.string()),
+});
+export type PlanImpact = z.infer<typeof PlanImpact>;
+export const PlanDecisionEvidence = z.object({
+  decision: PlanEvent,
+  auditId: id,
+  employeeId: id.nullable(),
+  impact: PlanImpact,
+  rechecks: z.array(
+    z.object({
+      claim: id,
+      revision: z.int(),
+      lineNo: z.int(),
+      finding: z.enum(['BUNDLE', 'EXCLUSION', 'COST_SHARE']),
+    }),
+  ),
+});
+export type PlanDecisionEvidence = z.infer<typeof PlanDecisionEvidence>;
+
+// Export the recorded comparison, never a reconstruction using today's enrollment.
+export function planDecisionCsv(evidence: PlanDecisionEvidence) {
+  const { decision, impact, rechecks, auditId, employeeId } = PlanDecisionEvidence.parse(evidence);
+  if (
+    decision.request !== impact.target ||
+    decision.version !== impact.version ||
+    !['publish', 'reject'].includes(decision.action)
+  )
+    throw Error('DECISION_MISMATCH');
+  const quote = (value: unknown) => {
+    const raw = String(value ?? '');
+    return '"' + (/^\s*[+=@-]/.test(raw) ? "'" : '') + raw.replaceAll('"', '""') + '"';
+  };
+  const common = [
+    auditId,
+    decision.id,
+    decision.request,
+    decision.at,
+    decision.actor,
+    employeeId ?? 'unsigned sandbox',
+    decision.action,
+    decision.version,
+    impact.digest,
+    impact.line.group,
+    impact.line.service,
+    impact.line.reference.plan,
+    impact.line.reference.section,
+    impact.line.reference.version,
+    impact.line.reference.kind,
+    impact.line.reference.start,
+    impact.line.reference.end,
+    impact.conflicts.join(' | '),
+  ];
+  const rows = impact.rows.length ? impact.rows : [null];
+  return (
+    [
+      [
+        'audit_id',
+        'decision_id',
+        'request_id',
+        'decided_utc',
+        'role',
+        'employee',
+        'decision',
+        'revision',
+        'confirmed_impact_digest',
+        'group',
+        'service',
+        'plan',
+        'section',
+        'source_version',
+        'proposed_rule',
+        'effective_from',
+        'effective_to',
+        'conflicts',
+        'claim_id',
+        'claim_revision',
+        'line',
+        'service_date',
+        'linked',
+        'status',
+        'reason',
+        'prior_version',
+        'prior_rule',
+        'recorded_payable_cents',
+        'recheck',
+      ],
+      ...rows.map((row) => [
+        ...common,
+        row?.claim,
+        row?.revision,
+        row?.lineNo,
+        row?.date,
+        row?.linked,
+        row?.status,
+        row?.reason,
+        row?.currentVersion,
+        row?.current?.kind,
+        row?.payableCents,
+        rechecks.find((r) => r.claim === row?.claim && r.revision === row.revision && r.lineNo === row.lineNo)
+          ?.finding,
+      ]),
+    ]
+      .map((row) => row.map(quote).join(','))
+      .join('\r\n') + '\r\n'
+  );
+}

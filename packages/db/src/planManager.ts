@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   PlanEvent,
+  PlanDecisionEvidence,
   PlanLibrary,
   PlanRecord,
   PlanFinding,
@@ -14,14 +15,25 @@ import {
 } from '@rez-claims/contracts';
 import { resolvePlan } from '@rez-claims/domain';
 import type { PrismaClient, Prisma } from './generated/prisma/client.js';
+import { impact } from './planImpact.js';
+import { recheckHeldLines } from './planRecheck.js';
 import { verifiedEmployerHistory } from './employerEvidence.js';
 
 type Tx = Prisma.TransactionClient;
 async function library(tx: Tx) {
   const history = await verifiedEmployerHistory(tx);
-  const events = (await tx.local_plan_events.findMany({ orderBy: [{ at: 'desc' }, { id: 'asc' }] })).map(
-    (row) => PlanEvent.parse({ ...row, at: row.at.toISOString() }),
+  // Avoid loading claim-level snapshots for ordinary library and finding reads.
+  const reviewed = new Set(
+    (
+      await tx.$queryRaw<{ id: string }[]>`SELECT id FROM local_plan_events WHERE impact_snapshot IS NOT NULL`
+    ).map((r) => r.id),
   );
+  const events = (
+    await tx.local_plan_events.findMany({
+      omit: { impact_snapshot: true },
+      orderBy: [{ at: 'desc' }, { id: 'asc' }],
+    })
+  ).map((row) => PlanEvent.parse({ ...row, hasImpact: reviewed.has(row.id), at: row.at.toISOString() }));
   const routes = history.flatMap(({ change }) => (change.action === 'add_route' ? [change] : []));
   const scopes = [
     ...new Map(routes.map(({ group, plan }) => [group + '/' + plan, { group, plan }])).values(),
@@ -53,13 +65,15 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
     evidence.reference &&
     result.group &&
     result.plan === evidence.reference.plan
-      ? PlanLine.parse({ group: result.group, service: line.code, reference: evidence.reference })
+      ? PlanLine.parse({
+          group: result.group,
+          service: line.code,
+          reference: evidence.reference,
+        })
       : undefined;
   const requests = planRequests(lib.events);
   const open = requests.find((r) => !r.decision && proposal && samePlan(r.line, proposal));
-  const linked = requests.find(
-    (r) => r.decision?.action !== 'reject' && r.links.some((l) => l.claim === id),
-  );
+  const linked = requests.find((r) => r.decision?.action !== 'reject' && r.links.some((l) => l.claim === id));
   const canLink =
     !!proposal &&
     !linked &&
@@ -90,8 +104,62 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   };
 }
 
+function comparisonAccess(role: Operator, employee?: EmployeeAudit) {
+  return role === 'sandbox'
+    ? !employee
+    : role === 'admin' && employee?.role === 'admin' && !!employee.employeeId;
+}
+
+// A role change cannot turn the author or a claim linker into an independent reviewer.
+// Anonymous sandbox decisions are limited to entirely synthetic, unsigned requests.
+async function independentDecision(tx: Tx, contributors: string[], employee?: EmployeeAudit) {
+  const records = await tx.audit_events.findMany({
+    where: { entity: 'plan_change', entity_id: { in: contributors } },
+    select: { entity_id: true, employee_id: true },
+  });
+  if (
+    records.length !== contributors.length ||
+    new Set(records.map((r) => r.entity_id)).size !== contributors.length ||
+    records.some((r) =>
+      employee ? !r.employee_id || employee.employeeId === r.employee_id : !!r.employee_id,
+    )
+  )
+    throw Error('FORBIDDEN');
+}
+
 export function planManager(db: PrismaClient) {
   return {
+    async planDecision(id: string, role: Operator, employee?: EmployeeAudit) {
+      if (!comparisonAccess(role, employee)) throw Error('FORBIDDEN');
+      const decision = await db.local_plan_events.findUniqueOrThrow({ where: { id } });
+      if (!decision.impact_snapshot) throw Error('UNAVAILABLE');
+      const results = await db.local_plan_rechecks.findMany({
+        where: { decision: id },
+        orderBy: [{ claim: 'asc' }, { line_no: 'asc' }],
+      });
+      const audit = await db.audit_events.findMany({ where: { entity: 'plan_change', entity_id: id } });
+      const entry = audit[0];
+      if (
+        audit.length !== 1 ||
+        !entry ||
+        entry.actor !== decision.actor ||
+        entry.action !== 'PLAN_' + decision.action.toUpperCase()
+      )
+        throw Error('UNAVAILABLE');
+      return PlanDecisionEvidence.parse({
+        decision: { ...decision, at: decision.at.toISOString(), hasImpact: true },
+        auditId: entry.id,
+        employeeId: entry.employee_id,
+        impact: decision.impact_snapshot,
+        rechecks: results.map((r) => ({ ...r, lineNo: r.line_no })),
+      });
+    },
+    async planImpact(target: string, role: Operator, employee?: EmployeeAudit) {
+      if (!comparisonAccess(role, employee)) throw Error('FORBIDDEN');
+      return db.$transaction(async (tx) => impact(tx, await library(tx), target), {
+        isolationLevel: 'RepeatableRead',
+      });
+    },
     async planLibrary() {
       return db.$transaction(async (tx) => PlanLibrary.parse(await library(tx)), {
         isolationLevel: 'RepeatableRead',
@@ -107,6 +175,7 @@ export function planManager(db: PrismaClient) {
       if (employee && role !== employee.role) throw Error('FORBIDDEN');
       if (
         role !== 'sandbox' &&
+        !((change.action === 'publish' || change.action === 'reject') && comparisonAccess(role, employee)) &&
         !(change.action === 'link' && role === 'reviewer') &&
         !(change.action === 'propose' && role === 'benefits') &&
         !(change.action === 'link' && role === 'benefits')
@@ -126,9 +195,18 @@ export function planManager(db: PrismaClient) {
             revision = null,
             request = id;
           let line: PlanLine, version: number;
+          let snapshot: Awaited<ReturnType<typeof impact>> | undefined;
           if (change.action === 'publish' || change.action === 'reject') {
             const row = requests.find((e) => e.id === change.target);
             if (!row || row.decision) throw Error('STALE');
+            await independentDecision(
+              tx,
+              lib.events.filter((e) => e.request === row.id).map((e) => e.id),
+              employee,
+            );
+            snapshot = await impact(tx, lib, change.target);
+            if (change.digest !== snapshot.digest) throw Error('STALE');
+            if (change.action === 'publish' && snapshot.conflicts.length) throw Error('STALE');
             line = row.line;
             version = row.version;
             request = row.id;
@@ -153,8 +231,13 @@ export function planManager(db: PrismaClient) {
               claim = change.claim;
               batch = run;
               revision = change.revision;
-              if (change.target) request = change.target;
-              else action = 'propose';
+              if (change.target) {
+                const source = await tx.audit_events.findFirst({
+                  where: { entity: 'plan_change', entity_id: change.target },
+                });
+                if (!source || Boolean(source.employee_id) !== Boolean(employee)) throw Error('FORBIDDEN');
+                request = change.target;
+              } else action = 'propose';
             } else if (change.action === 'propose') line = change.line;
             else throw Error('INVALID');
             const prior = requests.filter((r) => samePlan(r.line, line));
@@ -180,15 +263,33 @@ export function planManager(db: PrismaClient) {
             }
           }
           const row = await tx.local_plan_events.create({
-            data: { id, request, action, actor: role, version, line, claim, batch, revision },
+            data: {
+              id,
+              request,
+              action,
+              actor: role,
+              version,
+              line,
+              claim,
+              batch,
+              revision,
+              ...(snapshot && { impact_snapshot: snapshot }),
+            },
           });
+          if (action === 'publish') {
+            if (!snapshot) throw Error('STALE');
+            await recheckHeldLines(tx, await library(tx), snapshot, id);
+          }
           await tx.audit_events.create({
             data: {
               entity: 'plan_change',
               entity_id: id,
               actor: role,
               action: 'PLAN_' + action.toUpperCase(),
-              ...(employee && { employee_id: employee.employeeId, employee_role: employee.role }),
+              ...(employee && {
+                employee_id: employee.employeeId,
+                employee_role: employee.role,
+              }),
             },
           });
           return PlanEvent.parse({ ...row, at: row.at.toISOString() });
