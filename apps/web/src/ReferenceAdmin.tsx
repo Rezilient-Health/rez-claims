@@ -216,6 +216,8 @@ export function ReferenceAdmin({
                     <td data-field="On service date">
                       {!active(r)
                         ? 'Outside period'
+                        : records.verifiedThrough && date > records.verifiedThrough
+                          ? 'Request updated roster'
                         : 'member' in r &&
                             (r.engaged !== 'Y' ||
                               r.raleigh !== 'Y' ||
@@ -304,6 +306,16 @@ export function ReferenceAdmin({
                 value={draft.effectiveThrough}
                 onChange={(e) => update({ effectiveThrough: e.target.value })}
               />
+            </label>
+            <label>
+              Roster verified through
+              <input type="date" value={draft.roster.verifiedThrough ?? ''}
+                onChange={(e) => {
+                  const roster = { ...draft.roster };
+                  if (e.target.value) roster.verifiedThrough = e.target.value;
+                  else delete roster.verifiedThrough;
+                  update({ roster });
+                }} />
             </label>
           </fieldset>
           {parsed.success && !error && !uploading && (

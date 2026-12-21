@@ -17,6 +17,7 @@ export const Roster = z
     members: z.array(member).nonempty(),
     employers: z.array(employer).nonempty(),
     providers: z.array(provider).nonempty(),
+    verifiedThrough: z.iso.date().optional(),
   })
   .refine((bundle) => {
     const employers = new Set(bundle.employers.map((e) => e.employer));
@@ -45,6 +46,7 @@ export const CsvBundle = z.strictObject({
   members: z.string(),
   employers: z.string(),
   providers: z.string(),
+  verifiedThrough: z.iso.date().optional(),
 });
 // Synthetic interchange profile: bounded tokens, fixed headers, no quoted or free-text fields.
 function rows(text: string, header: string) {
@@ -65,6 +67,7 @@ export function parseRoster(input: unknown): Roster {
   const files = CsvBundle.safeParse(input);
   if (!files.success) throw new Error('INVALID_ROSTER_FILES');
   const result = Roster.safeParse({
+    ...(files.data.verifiedThrough && { verifiedThrough: files.data.verifiedThrough }),
     members: rows(files.data.members, 'member,employer,engaged,raleigh,start,end'),
     employers: rows(files.data.employers, 'employer,start,end'),
     providers: rows(files.data.providers, 'provider,npi,start,end'),

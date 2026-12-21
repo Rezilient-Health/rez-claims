@@ -48,3 +48,20 @@ test('missing member, employer mismatch, coverage gap and missing provider hold 
   assert.throws(() => check({ serviceDates: [] }), /MISSING_SERVICE_DATE/);
   assert.throws(() => check({ serviceDates: ['2026-02-30'] }), /INVALID_SERVICE_DATE/);
 });
+
+test('roster verification is inclusive and independent of active enrollment dates', () => {
+  const s = fixture();
+  const records = { ...s.records, verifiedThrough: '2026-02-01' };
+  const snapshot = { ...s, records };
+  const first = { ...claim, serviceDates: ['2026-02-01'] };
+  assert.deepEqual(checkEligibility(snapshot, first).holds, []);
+  const stale = checkEligibility(snapshot, claim);
+  assert.deepEqual(stale.holds, ['NOT_ELIGIBLE_ON_DOS']);
+  assert.equal(stale.evidence[1]?.verifiedThrough, '2026-02-01');
+  assert.equal(stale.evidence[1]?.covered, true);
+  for (const key of ['members', 'employers', 'providers'] as const) {
+    const duplicate = { ...records, [key]: [...records[key], ...records[key]] };
+    assert.deepEqual(checkEligibility({ ...s, records: duplicate }, first).holds,
+      [key === 'providers' ? 'PROVIDER_NOT_ON_LIST' : 'NOT_ELIGIBLE_ON_DOS']);
+  }
+});

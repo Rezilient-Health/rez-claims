@@ -71,6 +71,7 @@ export type Reference = z.infer<typeof Reference>;
 export function referenceRows(input: Reference) {
   const r = parseRoster(input.roster);
   return Object.fromEntries([
+    ...(r.verifiedThrough ? [['Roster verified through', r.verifiedThrough]] : []),
     ['Effective period', input.effectiveFrom + ' – ' + input.effectiveThrough],
     ...input.entries.map((e) => [
       'Rate ' + e.id,

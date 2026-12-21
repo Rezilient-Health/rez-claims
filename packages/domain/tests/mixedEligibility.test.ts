@@ -65,3 +65,14 @@ test('submitted group conflict cannot be resolved by a matching subscriber or ro
   assert.equal(result.outcome, 'Group conflict');
   assert.ok(result.lines.every(l => !l.evidence && !l.routes));
 });
+
+test('outdated roster blocks the affected date and leaves no route to site confirmation', () => {
+  const roster = { ...referenceTemplate.roster, verifiedThrough: period.start };
+  const result = compare(history, parseRoster(roster))(claim, personId);
+  assert.equal(result.outcome, 'Roster update required');
+  assert.equal(result.owner, 'Benefits');
+  assert.equal(result.lines[0]?.routes, 1);
+  assert.equal(result.lines[1]?.routes, undefined);
+  assert.equal(result.lines[1]?.verifiedThrough, period.start);
+  assert.throws(() => parseRoster({ ...roster, verifiedThrough: '2026-02-29' }));
+});

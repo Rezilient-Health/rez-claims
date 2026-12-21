@@ -83,13 +83,14 @@ export type SiteReview = z.infer<typeof SiteReview>;
 
 export const MixedEligibility = z.object({
   outcome: z.enum(['Site history unavailable', 'History unavailable', 'Missing identity', 'Overlapping coverage', 'No coverage',
-    'Group or plan changed', 'Group conflict', 'Roster unavailable', 'Eligibility check failed',
+    'Group or plan changed', 'Group conflict', 'Roster unavailable', 'Roster update required', 'Eligibility check failed',
     'No dated route', 'Site required', 'Check site', 'Funding conflict', 'Rate review', 'Rate comparison']),
   owner: z.enum(['Benefits', 'Admin', 'Pricing', 'Finance', 'Claims Review']),
   lines: z.array(z.object({
     lineNo: z.int().positive(),
     date: z.iso.date(),
     issue: z.string().optional(),
+    verifiedThrough: z.iso.date().optional(),
     group: z.string().optional(),
     plan: z.string().optional(),
     roster: z.string().optional(),

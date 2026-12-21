@@ -13,6 +13,7 @@ const next: Record<MixedEligibility['outcome'], string> = {
   'No coverage': 'Obtain dated enrollment for this patient and confirm it in Employers.',
   'Group or plan changed': 'Review the plan change across service dates before routing the claim.',
   'Group conflict': 'Compare the submitted group with the registered enrollment.',
+  'Roster update required': 'Benefits must obtain a roster that covers this service date before review can continue.',
   'Roster unavailable': 'Verify the registered roster version in Reference data.',
   'Eligibility check failed': 'Verify the flagged roster checks against the service date.',
   'No dated route': 'Check the plan route and its effective dates with Admin.',
@@ -45,11 +46,12 @@ export function ReceiptEligibility({ review, receipt, claim, assigned }: Origin 
       <small>{assigned ? 'Original finding' : 'Current comparison · Next team'} · {review.owner}</small>
       <strong>{review.outcome}</strong>
       <span>{next[review.outcome]}</span>
-      {review.lines.map(({lineNo, date, group, plan, roster, evidence, issue, routes, site}) => (
+      {review.lines.map(({lineNo, date, group, plan, roster, verifiedThrough, evidence, issue, routes, site}) => (
         <div key={lineNo}>
           <b>Line {lineNo} · {date}</b>
           {group && <span>{group} · {plan}</span>}
           {roster && <span>Roster · {roster}</span>}
+          {verifiedThrough && <span>Verified through {verifiedThrough}</span>}
           {issue && issue !== review.outcome && <strong>{issue}</strong>}
           {evidence && <>
             <ul>

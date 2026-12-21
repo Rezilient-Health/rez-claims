@@ -251,6 +251,7 @@ export const LocalReview = z.object({
     .array(
       z.object({
         date: z.string(),
+        verifiedThrough: z.iso.date().optional(),
         covered: z.boolean(),
         engaged: z.boolean(),
         raleigh: z.boolean(),
