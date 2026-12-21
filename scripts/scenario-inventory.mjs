@@ -1,6 +1,6 @@
 // Derive the review inventory from the same fictional inputs and policy as the regression suite.
 import { readFileSync } from 'node:fs';
-import { submissionTasks } from '@rez-claims/contracts';
+import { codingRoutes, submissionTasks } from '@rez-claims/contracts';
 import { submissionGate } from '@rez-claims/domain';
 import { inspectTestSubmissions } from '@rez-claims/x12';
 import { keys, instruction } from './analysis/guided.mjs';
@@ -120,14 +120,15 @@ export function inventory() {
     const examples = claims.filter((c) => c.tasks.includes(key)).map((c) => c.name);
     if (!Object.hasOwn(families, family) || (family === 'submission' && !examples.length))
       throw Error('Missing scenario mapping for ' + key);
+    const coding = codingRoutes.some((route) => key === 'schedule/' + route);
     const workflow = workflows.find((w) => w.coverage.includes(key));
     return {
       key,
       ...card,
       examples,
       workflow,
-      ticket: families[family],
-      suite: sources[family] ?? 'guided.test.mjs',
+      ticket: coding ? 1801 : families[family],
+      suite: coding ? sources.managed : (sources[family] ?? 'guided.test.mjs'),
     };
   });
   return { claims, decisions, blockers };
@@ -183,7 +184,7 @@ export function renderInventory() {
     const group = decisions.filter((d) => d.key.startsWith(family + '/'));
     if (!group.length) throw Error('Unused decision family ' + family);
     lines.push(
-      '### ' + family + ' · RP-' + families[family],
+      '### ' + family + ' · ' + [...new Set(group.map((d) => 'RP-' + d.ticket))].join(', '),
       '',
       table(
         [

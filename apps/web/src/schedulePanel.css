@@ -132,3 +132,11 @@
   border-radius: 10px;
   border: 1px solid #d5e3f3;
 }
+.schedule-inbox .coding-request {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #eef5ff;
+  overflow-wrap: anywhere;
+}

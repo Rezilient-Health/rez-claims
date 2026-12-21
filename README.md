@@ -18,7 +18,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| 1.6 Returned specialist findings · local | RP-1801 · 1.7 Revenue Integrity · in_progress | Separate submitted coding concerns from mapping errors | 1.8 Role-specific review |
+| 1.6 Returned specialist findings · local | RP-1801 · 1.7 Revenue Integrity · in_progress | Validate dated replies against open coding requests | 1.8 Role-specific review |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

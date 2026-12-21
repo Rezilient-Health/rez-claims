@@ -96,12 +96,14 @@ Each row identifies the review owner and suggested check. The service validates 
 | [managed/REVERSE](../docs/workflows/schedule-gates.md) | Finance | matched settlement, approved void | Post one local offset | Keep the original payment intact | Human | [managed/REVERSE](../scripts/managed-processing.mjs) |
 | [managed/STAGE_835](../docs/workflows/schedule-gates.md) | Finance | reversal, authorized remittance | Quarantine the correction | Ask Finance for corrected evidence | Human | [managed/STAGE_835](../scripts/managed-processing.mjs) |
 
-### schedule · RP-1736
+### schedule · RP-1736, RP-1801
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
 | --- | --- | --- | --- | --- | --- | --- |
 | [schedule/CONFIRM_COMPARISON](../docs/workflows/schedule-gates.md) | Pricing | signed version, service date, matched entries | Record the checked comparison and retain all other holds | Obtain current signed terms | Human | [schedule/CONFIRM_COMPARISON](../scripts/schedule-gates.test.mjs) |
 | [schedule/REQUEST_EVIDENCE](../docs/workflows/schedule-gates.md) | Specialist | assigned finding, missing source | Record the request and await new evidence | Retain the hold with the assigned team | Human | [schedule/REQUEST_EVIDENCE](../scripts/schedule-gates.test.mjs) |
+| [schedule/SOURCE_CODING](../docs/workflows/schedule-gates.md) | Pricing | submitted service, modifiers, service date | Record a Revenue Integrity question and retain the original | Await written confirmation or a linked corrected submission | Human | [schedule/SOURCE_CODING](../scripts/managed-processing.mjs) |
+| [schedule/INTERNAL_MAPPING](../docs/workflows/schedule-gates.md) | Pricing | site, service, signed schedule | Request a mapping correction and keep the hold | Recheck the archived line against a verified revision | Human | [schedule/INTERNAL_MAPPING](../scripts/managed-processing.mjs) |
 | [schedule/DISPUTE](../docs/workflows/schedule-gates.md) | Specialist | source version, disputed entry | Record the dispute for correction | Request an authoritative correction | Human | [schedule/DISPUTE](../scripts/schedule-gates.test.mjs) |
 
 ### submission · RP-1724

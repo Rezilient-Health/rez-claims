@@ -141,6 +141,13 @@ await browserSandbox(async ({ url, db, root }) => {
         assistance: true,
         mappings: [...policy.mappings, { ...policy.mappings[1], entry: 'P3' }],
       },
+      {
+        ...policy,
+        revision: 5,
+        scheduleVersion: 'SYN-ROUTE-3',
+        sourceSha256: 'c'.repeat(64),
+        outpatient: false,
+      },
     ],
     receipts: [],
   };
@@ -652,6 +659,60 @@ await browserSandbox(async ({ url, db, root }) => {
         await expand();
         await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
         await assert.rejects(w.command(signer, request(competing)));
+        const remaining = (await w.inbox(signer)).rows.filter(
+          (r) => r.reason === 'AMBIGUOUS_RATE' && !r.outcome,
+        );
+        assert.equal(remaining.length, 2);
+        for (const [index, outcome] of ['SOURCE_CODING', 'INTERNAL_MAPPING'].entries()) {
+          const row = remaining[index];
+          const record = { ...request(row), outcome };
+          await assert.rejects(w.command(signer, record), /INSPECTION_REQUIRED/);
+          await assert.rejects(w.command(finance, record));
+          const openRow = () =>
+            panel
+              .locator('.schedule-row')
+              .filter({ hasText: row.taskId.slice(0, 8) })
+              .click();
+          await openRow();
+          await panel.getByLabel(/I reviewed the schedule conflict/).check();
+          await panel.getByRole('button', { name: 'Confirm evidence review' }).click();
+          const select = panel.getByLabel('Finding', { exact: true });
+          await select.selectOption(outcome);
+          await panel.getByLabel(/I reviewed the evidence and confirm/).check();
+          await select.selectOption('DISPUTE');
+          assert.equal(
+            await panel.getByLabel(/I reviewed the evidence and confirm/).isChecked(),
+            false,
+          );
+          await select.selectOption(outcome);
+          await panel.getByLabel(/I reviewed the evidence and confirm/).check();
+          await panel.getByRole('button', { name: 'Record finding' }).click();
+          await panel.getByText(/Finding recorded/).waitFor();
+          await page.reload();
+          await openRow();
+          await panel
+            .getByText(index ? /Awaiting a mapping revision/ : /Awaiting coding evidence/)
+            .waitFor();
+          assert.equal(await select.count(), 0);
+          await assert.rejects(w.command(signer, record), /STALE_REVIEW/);
+          const saved = (await w.inbox(signer)).rows.find((r) => r.taskId === row.taskId);
+          assert.equal(saved.outcome, outcome);
+          assert.ok(Date.parse(saved.requestedAt));
+          assert.equal(saved.fingerprint, row.fingerprint);
+          const audit = await db.query(
+            'SELECT action,employee_id FROM audit_events WHERE entity_id=$1 AND action=$2',
+            [row.taskId, outcome],
+          );
+          assert.deepEqual(audit.rows, [{ action: outcome, employee_id: signer.employeeId }]);
+          for (const width of [320, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.SCOPE_SHOTS)
+              await panel
+                .locator('.schedule-proof')
+                .screenshot({ path: process.env.SCOPE_SHOTS + outcome + width + '.png' });
+          }
+        }
       },
       local,
       'dist',
@@ -663,6 +724,67 @@ await browserSandbox(async ({ url, db, root }) => {
     const savedConflict = (await w.inbox(signer)).rows.find((r) => r.taskId === competing.taskId);
     assert.deepEqual(savedConflict.steps, ['INSPECT']);
     assert.equal(savedConflict.outcome, 'REQUEST_EVIDENCE');
+    await activate(4);
+    await tick();
+    await tick();
+    const resumed = (await w.inbox(signer)).rows.filter((row) => row.codingHistory?.length);
+    assert.equal(resumed.length, 2);
+    assert.deepEqual(resumed.map((row) => row.codingHistory[0].route).sort(), [
+      'INTERNAL_MAPPING',
+      'SOURCE_CODING',
+    ]);
+    assert.ok((await w.inbox(finance)).rows.every((r) => !r.codingHistory.length));
+    for (const row of resumed) {
+      assert.equal(row.codingHistory.length, 1);
+      assert.equal(row.codingHistory[0].revision, 4);
+      assert.equal(row.codingHistory[0].line, '2');
+      assert.equal(row.revision, 5);
+      assert.equal(row.outcome, null);
+      assert.equal(row.matches.find((m) => m.line === '2').entry, 'P2');
+      await assert.rejects(
+        w.command(signer, { ...request(row), outcome: 'SOURCE_CODING' }),
+        /REVIEW_NOT_ALLOWED/,
+      );
+    }
+    await withControlBrowser(
+      root,
+      receipts,
+      async (page, origin) => {
+        await page.goto(origin + '/');
+        const panel = page.getByRole('region', { name: 'Schedule review' });
+        for (const row of resumed) {
+          const source = row.codingHistory[0].route === 'SOURCE_CODING';
+          await panel
+            .locator('.schedule-row')
+            .filter({ hasText: row.taskId.slice(0, 8) })
+            .click();
+          await panel
+            .getByText(source ? /Coding confirmation still needed/ : /Rechecked against entry P2/)
+            .waitFor();
+          for (const width of [320, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.SCOPE_SHOTS)
+              await panel
+                .locator('.schedule-proof')
+                .screenshot({
+                  path:
+                    process.env.SCOPE_SHOTS +
+                    'resumed-' +
+                    row.codingHistory[0].route +
+                    width +
+                    '.png',
+                });
+          }
+        }
+      },
+      local,
+      'dist',
+      {
+        access: Object.assign(() => verify(newToken), { signOut: verify.signOut }),
+        schedule: () => w,
+      },
+    );
     console.log(
       'Managed sessions, assignment, rechecks, inspection, settlement, reversal and staged test 835 passed.',
     );

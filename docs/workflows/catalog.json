@@ -289,6 +289,8 @@
     "coverage": [
       "schedule/CONFIRM_COMPARISON",
       "schedule/REQUEST_EVIDENCE",
+      "schedule/SOURCE_CODING",
+      "schedule/INTERNAL_MAPPING",
       "schedule/DISPUTE",
       "workspace/ACTIVATE",
       "workspace/RECORD",

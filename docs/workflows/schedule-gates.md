@@ -52,6 +52,12 @@ O -->|No| P[Keep held and refresh evidence]
 O -->|Yes| Q[Record comparison, request or dispute and retain hold]
 Q -->|Terms requested| WAIT[Pricing awaits signed terms]
 WAIT -->|Verified revision activated| AD
+Q -->|Submitted code or modifier questioned| SRC[Pricing records request for Revenue Integrity]
+SRC -->|Await external evidence| SRC
+SRC -->|Corrected 837 received separately| E
+Q -->|Internal mapping questioned| MAP[Pricing awaits verified mapping revision]
+MAP -->|No revision| MAP
+MAP -->|Verified revision activated| AD
 G --> R[Compare 835 and bank evidence separately]
 R --> S{Original settlement matched and acknowledged?}
 S -->|No| T[Hold for reconciliation]

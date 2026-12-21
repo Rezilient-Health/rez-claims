@@ -29,7 +29,13 @@ export const ProcessingPolicy = z.strictObject({
 });
 export type ProcessingPolicy = z.infer<typeof ProcessingPolicy>;
 
-export const scheduleOutcomes = ['CONFIRM_COMPARISON', 'REQUEST_EVIDENCE', 'DISPUTE'] as const;
+export const codingRoutes = ['SOURCE_CODING', 'INTERNAL_MAPPING'] as const;
+export const scheduleOutcomes = [
+  'CONFIRM_COMPARISON',
+  'REQUEST_EVIDENCE',
+  'DISPUTE',
+  ...codingRoutes,
+] as const;
 
 const fingerprint = z.string().regex(/^[a-f0-9]{64}$/);
 const profile = ProcessingPolicy.omit({ mappings: true, sourceSha256: true }).extend({
@@ -174,6 +180,17 @@ export const ScheduleInbox = z.strictObject({
         z.strictObject({ line: z.string(), entry: key, allowedCents: z.int().positive() }),
       ),
       outcome: z.enum(scheduleOutcomes).nullable(),
+      requestedAt: z.iso.datetime().optional(),
+      codingHistory: z
+        .array(
+          z.strictObject({
+            route: z.enum(codingRoutes),
+            revision: z.int().positive(),
+            line: key,
+            requestedAt: z.iso.datetime(),
+          }),
+        )
+        .optional(),
     }),
   ),
 });

@@ -1,6 +1,11 @@
 import { createContext, useContext, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { ScheduleInbox, type ScheduleCommand, type Operator } from '@rez-claims/contracts';
+import {
+  codingRoutes,
+  ScheduleInbox,
+  type ScheduleCommand,
+  type Operator,
+} from '@rez-claims/contracts';
 import { useWorkspaceEvidence, useWorkspaceSubmit, immediateCommand } from './commandAccess.js';
 import { teamNames } from './claimTasks.js';
 import './schedulePanel.css';
@@ -12,6 +17,8 @@ const labels = {
   CONFIRM_COMPARISON: 'Confirm comparison',
   REQUEST_EVIDENCE: 'Request evidence',
   DISPUTE: 'Dispute finding',
+  SOURCE_CODING: 'Question the submitted code or modifier',
+  INTERNAL_MAPPING: 'Request a mapping correction from Pricing',
 };
 const guidance: Record<string, string> = {
   VERIFY_SCHEDULE: 'Compare each service with its signed rate',
@@ -104,6 +111,9 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
   if (!data || (!controls && !data.rows.length)) return null;
   const active = data.active;
   const pending = data.rows.filter((r) => !r.outcome && !r.steps.includes('STAGE_835'));
+  const waiting = data.rows.filter(
+    (r) => r.outcome && codingRoutes.some((route) => route === r.outcome),
+  ).length;
   const offset = Math.min(page, Math.max(0, Math.ceil(data.rows.length / 5) - 1)) * 5;
   const disabled = save.isPending || query.isFetching;
   return (
@@ -121,6 +131,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
           ? active.organization + ' · ' + active.group + ' · ' + describe(active)
           : 'No active revision. Comparisons are off.'}
       </small>
+      {waiting > 0 && <small>{waiting} awaiting coding or mapping evidence</small>}
       {controls && data.outstanding > 0 && (
         <p role="status">
           {data.outstanding} pending rechecks · Waiting for the worker to verify the archived
@@ -206,15 +217,39 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                 <strong>
                   {selected === row.fingerprint
                     ? 'Close'
-                    : row.rateEvidence && row.outcome === 'REQUEST_EVIDENCE'
-                      ? 'Awaiting terms'
-                      : row.outcome || row.steps.includes('STAGE_835')
-                        ? 'Recorded'
-                        : 'Review'}
+                    : row.outcome === 'SOURCE_CODING'
+                      ? 'Coding follow-up'
+                      : row.outcome === 'INTERNAL_MAPPING'
+                        ? 'Mapping review'
+                        : row.rateEvidence && row.outcome === 'REQUEST_EVIDENCE'
+                          ? 'Awaiting terms'
+                          : row.outcome || row.steps.includes('STAGE_835')
+                            ? 'Recorded'
+                            : 'Review'}
                 </strong>
               </button>
               {selected === row.fingerprint && (
                 <div className="schedule-proof">
+                  {row.codingHistory?.map((previous) => {
+                    const entry = row.matches.find((match) => match.line === previous.line);
+                    return (
+                      <div className="coding-request" key={previous.revision}>
+                        <b>
+                          Line {previous.line} · Follow-up from revision {previous.revision}
+                        </b>
+                        <span>
+                          {previous.route === 'SOURCE_CODING'
+                            ? 'Coding confirmation still needed. A schedule change cannot correct the submitted 837.'
+                            : entry
+                              ? 'Rechecked against entry ' +
+                                entry.entry +
+                                '. Verify the new mapping before confirming.'
+                              : 'No verified mapping for this line. Keep the hold with Pricing.'}
+                        </span>
+                        <small>Requested {new Date(previous.requestedAt).toLocaleString()}</small>
+                      </div>
+                    );
+                  })}
                   {row.replacement && (
                     <div>
                       <b>Original claim · {row.replacement.original}</b>
@@ -286,7 +321,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                         ? 'Comparison confirmed'
                         : row.outcome === 'DISPUTE'
                           ? 'Finding disputed'
-                          : 'Evidence requested'}{' '}
+                          : 'Request recorded'}{' '}
                       · Payment held
                     </b>
                   ) : row.steps.includes('REVERSE') ||
@@ -337,6 +372,11 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                           >
                             <option value="">Choose a finding</option>
                             {Object.entries(labels)
+                              .filter(
+                                ([key]) =>
+                                  !codingRoutes.some((route) => route === key) ||
+                                  (!!row.rateEvidence && !row.replacement && role === 'pricing'),
+                              )
                               .filter(([key]) => key !== 'CONFIRM_COMPARISON' || row.comparable)
                               .map(([key, value]) => (
                                 <option key={key} value={key}>
@@ -345,6 +385,9 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                               ))}
                           </select>
                         </label>
+                        {codingRoutes.some((route) => route === finding) && (
+                          <CodingRequest route={finding} />
+                        )}
                         <small>Requests are recorded internally. Payment stays on hold.</small>
                         <Confirm
                           key={finding}
@@ -414,6 +457,28 @@ function OtherFinding({ collapse, children }: { collapse: boolean; children: Rea
   );
 }
 type Step = Extract<ScheduleCommand, { action: 'STEP' }>;
+function CodingRequest({ route, at }: { route: string; at?: string }) {
+  const source = route === 'SOURCE_CODING';
+  return (
+    <div className="coding-request">
+      <b>
+        {source ? 'Pricing · Revenue Integrity follow-up' : 'Pricing · Internal mapping review'}
+      </b>
+      <span>
+        {source
+          ? 'Obtain confirmation of the submitted code and modifiers from WakeMed Revenue Integrity through the approved channel. Link any corrected 837 separately. Preserve the original.'
+          : 'Compare the site and service mapping with signed terms. A verified mapping revision triggers a recheck of the archived 837.'}
+      </span>
+      {at && (
+        <small>
+          Recorded {new Date(at).toLocaleString()} · Awaiting{' '}
+          {source ? 'coding evidence' : 'a mapping revision'}. No external message sent.
+        </small>
+      )}
+    </div>
+  );
+}
+
 function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
   const source = row.rateEvidence!;
   const line = row.lines.find((l) => l.line === source.line);
@@ -484,30 +549,34 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
           </span>
         </div>
       )}
-      <div>
-        <b>
-          {row.outcome === 'REQUEST_EVIDENCE'
-            ? 'Pricing · Awaiting signed terms'
-            : row.outcome === 'DISPUTE'
-              ? 'Pricing · Disputed terms'
-              : 'Pricing · Evidence needed'}
-        </b>
-        <span>
-          {source.basis === 'COMPETING'
-            ? 'Ask the schedule owner which entry applies. Obtain written precedence and a corrected signed schedule.'
-            : source.basis === 'APPLICABLE'
-              ? 'Obtain a signed schedule revision covering this amendment.'
-              : source.basis === 'CONFLICT'
-                ? 'Ask the schedule owner for corrected terms covering this line.'
-                : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
-        </span>
-        {row.outcome && (
+      {row.outcome === 'SOURCE_CODING' || row.outcome === 'INTERNAL_MAPPING' ? (
+        <CodingRequest route={row.outcome} at={row.requestedAt} />
+      ) : (
+        <div>
+          <b>
+            {row.outcome === 'REQUEST_EVIDENCE'
+              ? 'Pricing · Awaiting signed terms'
+              : row.outcome === 'DISPUTE'
+                ? 'Pricing · Disputed terms'
+                : 'Pricing · Evidence needed'}
+          </b>
           <span>
-            Pricing follows up with the schedule owner outside Claims. Activating a verified
-            revision triggers a fresh comparison of the archived 837.
+            {source.basis === 'COMPETING'
+              ? 'Ask the schedule owner which entry applies. Obtain written precedence and a corrected signed schedule.'
+              : source.basis === 'APPLICABLE'
+                ? 'Obtain a signed schedule revision covering this amendment.'
+                : source.basis === 'CONFLICT'
+                  ? 'Ask the schedule owner for corrected terms covering this line.'
+                  : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
           </span>
-        )}
-      </div>
+          {row.outcome && (
+            <span>
+              Pricing follows up with the schedule owner outside Claims. Activating a verified
+              revision triggers a fresh comparison of the archived 837.
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
