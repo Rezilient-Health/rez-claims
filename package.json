@@ -46,6 +46,7 @@
     "test:exchange": "node scripts/api-exchange-drill.mjs",
     "replay:837": "node scripts/submission-replay.mjs",
     "test:guided": "node --test scripts/guided.test.mjs",
+    "inventory": "node scripts/write-inventory.mjs",
     "ai:lab": "node scripts/review-lab.mjs",
     "ai:report": "node scripts/review-lab.mjs --report"
   },

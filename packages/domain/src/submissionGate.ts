@@ -1,6 +1,24 @@
 import { ProcessingPolicy, Schedule, type submissionTasks } from '@rez-claims/contracts';
 import { scheduleHold } from './scheduleReadiness.js';
 
+export const submissionHoldReasons = [
+  'PROCESSING_DISABLED',
+  'GROUP_MISMATCH',
+  'NON_ORIGINAL',
+  'INTAKE_REVIEW',
+  'SPECIAL_REVIEW',
+  'SCHEDULE_MISMATCH',
+  'SCHEDULE_NOT_SIGNED',
+  'SCHEDULE_NOT_EFFECTIVE',
+  'LINE_REVIEW',
+  'AMBIGUOUS_RATE',
+  'RATE_MISSING',
+  'SETTING_NOT_AUTHORIZED',
+  'METHOD_UNCONFIRMED',
+  'AMOUNT_REVIEW',
+  'ZERO_PAY_REVIEW',
+] as const;
+
 type Input = {
   form: string;
   frequency: string;
@@ -47,7 +65,7 @@ function compareRates(
   replacement: boolean,
 ) {
   const policy = ProcessingPolicy.safeParse(configuration).data;
-  function stop(reason: string, line?: string) {
+  function stop(reason: (typeof submissionHoldReasons)[number], line?: string) {
     return {
       status: 'HELD' as const,
       reason,
