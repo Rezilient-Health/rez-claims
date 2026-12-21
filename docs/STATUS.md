@@ -8,7 +8,7 @@
 
 **Lane 5 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1803 · 5.7 Epic crosswalk · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 5.9 Financial close · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.6 Release and delivery · local, pending acceptance |
-| Current item | 5.7 Epic crosswalk · RP-1803 |
+| Previous item | 5.7–5.8 Epic posting · local, pending acceptance |
+| Current item | 5.9 Financial close · RP-1752 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1747-remittance-delivery / 83b4912 |
-| Scope / paths | Independent test posting crosswalk |
-| Next concrete step | Match HB and PB posting evidence to exact test remittance lines |
-| Next item in phase | 5.8 Posting exceptions |
-| Next queued package | 5.8 Posting exceptions |
+| Branch / base | work/claims-posting / 6dc14eb |
+| Scope / paths | Financial reconciliation |
+| Next concrete step | Compare ledger, bank, remittance and posting evidence for the same service |
+| Next item in phase | 5.10 Finance decisions |
+| Next queued package | 5.10 Finance decisions |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 407 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 17 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 409 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 18 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 5.7–5.8 Epic posting
+
+RP-1803 · Finance can compare dated synthetic HB and PB reports with the exact archived test 835. Full, partial, zero, reversed, unmatched, missing and conflicting lines have explicit manual paths. No acknowledgment proves posting. The workflow diagram awaits approval. R11 stays open for paired Epic results, mapping and workqueue sign-off.
 
 ## December 21 · 5.6 Release and delivery
 

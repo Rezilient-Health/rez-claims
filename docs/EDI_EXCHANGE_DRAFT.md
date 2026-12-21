@@ -60,3 +60,18 @@ See X12's [institutional](https://x12.org/examples/005010x223/example-1a-institu
 [Generated 835 checks](../packages/x12/tests/testRemittance.test.ts) use a fixed test envelope and informational BPR. Each batch contains either professional or institutional services for one fictional payee. The test profile pins the control, payment trace and amount. Claim and line references identify each service. The separate copay example requires the exact claim, line, amount and profile revision. CO 45 and PR 3 are fixture conventions only. A failed comparison produces no document.
 
 Keep this abbreviated format isolated from transport. Require approved companion examples, signed adjustment and responsibility policy, identity loops, identifiers, controls and posting evidence before partner use. No zero-payment, denial, recovery or alternate adjustment policy is implied.
+
+### Epic posting crosswalk for RP-1803
+
+Finance compares the original archived test 835 with an independently confirmed, dated posting report. The isolated worker accepts one employer per test directory. The trusted host supplies Finance identity, employer, revision and archive digest. A new report requires a new source ID. The archived observation preserves the reviewer, report, exceptions and line comparison. A 999 or pickup event supplies no posting amounts.
+
+| Synthetic source | Comparison |
+| --- | --- |
+| 837I or 837P profile | Separate HB or PB report |
+| ISA13, TRN02 and payee | Interchange, payment trace and recipient |
+| CLP01, CLP07 and REF 6R | Claim reference, processing control and service line together |
+| SVC and CAS | Charge, payment, contractual adjustment and approved responsibility in cents |
+
+A missing row leaves the posted balance unknown. Zero means Epic reported no posted funds against an expected positive payment. Reversals require a workqueue and original event reference and remain unresolved. A full amount with an open workqueue still needs investigation. A variance on one service blocks a batch match even if another service offsets it.
+
+Run the [worker cases](../apps/worker/tests/posting.test.ts) with both forms and review the [Finance diagram](workflows/posting.md). R11 remains open pending signed mappings, Epic workqueue ownership, actual paired results and confirmation of reversal references. No Epic connection or authority to close balances is configured.

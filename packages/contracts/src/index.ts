@@ -47,3 +47,4 @@ export * from './submissionTasks.js';
 export * from './processingPolicy.js';
 export * from './participation.js';
 export * from './payee.js';
+export * from './posting.js';

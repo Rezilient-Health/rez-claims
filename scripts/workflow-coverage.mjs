@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import {
+  postingOutcomes,
   LabEvent, LocalCommand,
   OpsCommand,
   PlanChange,
@@ -21,6 +22,7 @@ const commands = (schema, field = 'action') =>
 const review = LocalCommand.options.find((s) => s.shape.action.value === 'review_update');
 const investigation = LocalCommand.options.find((s) => s.shape.action.value === 'investigation_step');
 const required = {
+  posting: postingOutcomes,
   benefits: commands(LabEvent, 'kind'),
   local: commands(LocalCommand),
   ops: commands(OpsCommand),

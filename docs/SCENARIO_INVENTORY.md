@@ -77,6 +77,18 @@ See [gate tests](../scripts/schedule-gates.test.mjs) and the [schedule workflow]
 
 Each row identifies the review owner and suggested check. The service validates any action. The regression column links to the applicable drill or instruction test. A decision-only test does not prove an end-to-end workflow. Use the [scope map](SCOPE_LANES.md) for remaining approvals and external dependencies.
 
+### posting · RP-1803
+
+| Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
+| --- | --- | --- | --- | --- | --- | --- |
+| [posting/FULL](../docs/workflows/posting.md) | Finance | exact service, payment trace, adjustments | Compare bank and ledger before sign-off | Request the complete posting report | Human | [posting/FULL](../scripts/../apps/worker/tests/posting.test.ts) |
+| [posting/PARTIAL](../docs/workflows/posting.md) | Finance | expected payment, applied amount, workqueue | Refer the difference for dispute review | Request itemized posting evidence | Check | [posting/PARTIAL](../scripts/../apps/worker/tests/posting.test.ts) |
+| [posting/ZERO](../docs/workflows/posting.md) | Finance | positive payment, zero posting, workqueue | Trace the unpaid service with the posting team | Request payment application details | Check | [posting/ZERO](../scripts/../apps/worker/tests/posting.test.ts) |
+| [posting/UNMATCHED](../docs/workflows/posting.md) | Finance | report, original references, workqueue | Trace the open workqueue | Request corrected service references | Human | [posting/UNMATCHED](../scripts/../apps/worker/tests/posting.test.ts) |
+| [posting/REVERSED](../docs/workflows/posting.md) | Finance | reversal, original posting, bank return | Refer the reversal to Finance for recovery review | Obtain the original event and return evidence | Human | [posting/REVERSED](../scripts/../apps/worker/tests/posting.test.ts) |
+| [posting/VARIANCE](../docs/workflows/posting.md) | Finance | applied amount, contractual adjustment, responsibility | Refer the variance for dispute review | Request the adjustment breakdown | Check | [posting/VARIANCE](../scripts/../apps/worker/tests/posting.test.ts) |
+| [posting/MISSING](../docs/workflows/posting.md) | Finance | archived service, posting report | Check all references and request a matching row | Request a dated posting report | Human | [posting/MISSING](../scripts/../apps/worker/tests/posting.test.ts) |
+
 ### benefits · RP-1737
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
