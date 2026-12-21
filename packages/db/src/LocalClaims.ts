@@ -615,6 +615,7 @@ export function createLocalClaims(
     });
     const events = await tx.local_events.findMany({ where: { claim_id: claim.id } });
     await requireOriginalSubmission(tx, claim);
+    if (claim.escalated || claim.reasons.length) throw Error('REVIEW_BLOCKED');
     verifyRemittance(doc, { ...claim, events }, false);
     if (claim.scenario === 'possible-duplicate')
       await verifyDuplicate(tx, { ...claim, events }, preparer, false);
@@ -1076,20 +1077,15 @@ export function createLocalClaims(
     const { schedule, reference } = await verifiedSchedule(tx, batch_id, review.schedule);
     const roster = await verifiedRoster(tx, reference, review.roster);
     const fresh = priceLocal(canonical, [], roster, schedule);
-    const signature = (r: LocalReview) =>
-      JSON.stringify([
-        r.total,
-        r.eligible,
-        r.lines.map((l) => [l.code, l.units, l.billed, l.adjustment, l.paid]),
-      ]);
+    // Require the same dated evidence as outbound verification, even on older reviews.
     if (
       canonical.source.receiptId !== c.receipt_id ||
       fresh.holds.length ||
-      signature(review) !== signature(fresh.review) ||
-      (review.evidence &&
-        JSON.stringify(review) !== JSON.stringify(LocalReview.parse(fresh.review)))
+      !review.eligible ||
+      JSON.stringify(review) !== JSON.stringify(LocalReview.parse(fresh.review))
     )
       throw new Error('REPRICE_REQUIRED');
+    if (command.action !== 'resolve' && c.reasons.length) throw Error('REVIEW_BLOCKED');
     await verifyAcknowledgments(tx, id, c.batch.s3_demo ? batch_id : undefined);
     assertBalanced({
       amount,

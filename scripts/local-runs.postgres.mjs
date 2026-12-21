@@ -253,6 +253,15 @@ async function exerciseRun({ url, db, root }, trigger) {
     await replaceReview(altered);
     await assert.rejects(store.command(command), /REPRICE_REQUIRED/);
     assert.equal((await getCase('professional')).version, c.version);
+    // Removing evidence must never downgrade verification to a totals-only comparison.
+    const incomplete = structuredClone(c.review);
+    delete incomplete.evidence;
+    await replaceReview(incomplete);
+    await assert.rejects(store.command(command), /REPRICE_REQUIRED/);
+    incomplete.lines[0].hold = 'AMBIGUOUS_CODE_MATCH';
+    await replaceReview(incomplete);
+    await assert.rejects(store.command(command), /REPRICE_REQUIRED/);
+    assert.equal((await getCase('professional')).version, c.version);
     await replaceReview(c.review);
     const results = await Promise.allSettled([store.command(command), store.command(command)]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
@@ -265,6 +274,12 @@ async function exerciseRun({ url, db, root }, trigger) {
         )
       ).rows;
     assert.deepEqual(await result(), [{ amount: 12500, consumed_at: null }]);
+    const setReasons = (values) =>
+      db.query('UPDATE local_claims SET reasons=$2 WHERE id=$1', [c.id, values]);
+    await setReasons(['ZERO_PAY_REVIEW']);
+    await assert.rejects(move('reserve'), /REVIEW_BLOCKED/);
+    assert.equal((await getCase('professional')).payment, 'NONE');
+    await setReasons([]);
     await revoke('payment_approver', true);
     await assert.rejects(move('reserve'), /FORBIDDEN/);
     assert.equal((await getCase('professional')).payment, 'NONE');
