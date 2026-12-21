@@ -70,15 +70,25 @@ export async function mixedDetail(
   for (const [i,c] of claims.entries()) {
     const {id: claimId, personId: claimsPatientId} = verified.claims[i]!;
     const intake = decisions[i]!;
-    const eligibility = directory && intake.status === 'passed'
+    let eligibility: MixedEligibility | undefined = directory && intake.status === 'passed'
       ? directory.assess(c, claimsPatientId) : undefined;
     if (directory && eligibility) {
       const pending = write?.command.claim === claimId ? write : undefined;
-      await siteReview(tx, directory, c, claimId, eligibility, siteRole, pending);
+      try {
+        await siteReview(tx, directory, c, claimId, eligibility, siteRole, pending);
+      } catch (error) {
+        // A targeted command must roll back even if an earlier line was already written.
+        if (pending || followup?.request.claim === claimId ||
+            !(error instanceof Error && error.message === 'SITE_HISTORY')) throw error;
+        eligibility = {
+          outcome: 'Site history unavailable', owner: 'Admin',
+          lines: eligibility.lines.map(({lineNo, date}) => ({lineNo, date})),
+        };
+      }
       if (pending) recorded = true;
     }
     const request = followup?.request.claim === claimId ? followup : undefined;
-    const follow = eligibility ? await mixedWork(tx, original, claimId, eligibility, siteRole, request) : undefined;
+    const follow = eligibility && eligibility.outcome !== 'Site history unavailable' ? await mixedWork(tx, original, claimId, eligibility, siteRole, request) : undefined;
     if (request && follow?.work) recorded = true;
     rows.push({intake, ...follow, eligibility: withCoverage ? eligibility : undefined,
       specialistHold: specialistHold(eligibility, siteRole), claimId, claimsPatientId,

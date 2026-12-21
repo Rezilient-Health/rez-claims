@@ -372,6 +372,11 @@ export function createReceiptStore(url: string) {
             team === 'admin' || team === 'benefits', team);
           if (file.format !== 'MIXED_837') throw Error('RECEIPT_MISMATCH');
           for (const c of file.claims) {
+            if (team === 'admin' && c.eligibility?.outcome === 'Site history unavailable') {
+              rows.push({claim:c.claimId,receipt:receipt.receipt_id,reference:c.claimReference,
+                received:receipt.received_at.toISOString(),outcome:c.eligibility.outcome});
+              continue;
+            }
             if (c.work?.team !== team) continue;
             rows.push({claim:c.claimId,receipt:receipt.receipt_id,reference:c.claimReference,
               received:receipt.received_at.toISOString(),outcome:c.work.outcome,

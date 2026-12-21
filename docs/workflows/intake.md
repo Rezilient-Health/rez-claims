@@ -12,7 +12,9 @@ G -->|Individual run| H[Queue accepted claims]
 G -->|Mixed file| J{Claim passed intake?}
 J -->|No| K[Keep intake hold or rejection and skip eligibility]
 J -->|Yes| L[Verify patient link and compare each service date]
-L --> M{One continuous group and plan?}
+L --> LA{Site history matches audit?}
+LA -->|No| LB[Admin reconciles site records. Hold only this claim and hide all quotes]
+LA -->|Yes| M{One continuous group and plan?}
 M -->|Missing or conflicting| N[Benefits checks enrollment and submitted group]
 M -->|Yes| O{Registered roster and history verified?}
 O -->|No| P[Admin checks audit and imported version]

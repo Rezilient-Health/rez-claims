@@ -48,7 +48,9 @@ export async function siteReview(
     const history: SiteReview['history'] = [];
     let last: SiteEvidence | undefined;
     for (const row of rows.filter(r => r.line_no === lineNo)) {
-      const record = SiteEvidence.parse(row.evidence);
+      const parsed = SiteEvidence.safeParse(row.evidence);
+      if (!parsed.success) throw Error('SITE_HISTORY');
+      const record = parsed.data;
       const event = audit.find(a => a.id === row.id);
       if (!event || record.claim !== id || record.receipt !== claim.source.receiptId ||
           record.lineNo !== lineNo || record.date !== date || record.revision !== history.length ||
