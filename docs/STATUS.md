@@ -8,7 +8,7 @@
 
 **Lane 4 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1740 · 4.10 Finalization · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1731 · 4.11 Ownership and scope · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.9 Benefit design · local, pending acceptance |
-| Current item | 4.10 Finalization · RP-1740 |
+| Previous item | 4.10 Finalization · local, pending acceptance |
+| Current item | 4.11 Ownership and scope · RP-1731 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1737-copay / 0885261 |
-| Scope / paths | Finalization safeguards and mixed batch proof |
-| Next concrete step | Verify independent line and claim balances and blocked adjustments |
-| Next item in phase | 4.11 Ownership and scope |
-| Next queued package | 4.11 Ownership and scope |
+| Branch / base | work/rp-1740-finalization / f8f93a2 |
+| Scope / paths | Identity, pilot boundaries and mixed claim pricing |
+| Next concrete step | Record missing authority and verify a mixed dependent batch |
+| Next item in phase | 5.1 Funding and payees |
+| Next queued package | 5.1 Funding and payees |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 398 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 17 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.10 Finalization
+
+RP-1740 · Approval and payment require complete dated pricing and eligibility evidence. A new hold blocks funds and outbound verification. Older incomplete reviews require reprocessing. All 398 local checks and both 14-claim PostgreSQL runs passed.
 
 ## December 21 · 4.9 Benefit design
 
