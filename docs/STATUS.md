@@ -6,9 +6,9 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**Lane 1 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
+**Lane 2 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 1.8 Role-specific review · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 2.1 Original claim linkage · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,24 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.7 Dated coding responses · local, pending acceptance |
-| Current item | 1.8 Role-specific review · RP-1743 |
+| Previous item | 1.8 Role-specific schedule review · local, pending acceptance |
+| Current item | 2.1 Original claim linkage · RP-1724 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1801-coding-responses / 0e18f97 |
+| Branch / base | work/rp-1743-role-review / d0f645b |
 | Scope / paths | Guided decisions, 837 and 835 fixtures, hold reasons and workflow coverage |
-| Next concrete step | Separate actionable reviews from pending replies and closed findings by role |
-| Next item in phase | 1.9 Coding ownership |
-| Next queued package | 1.9 Coding ownership |
+| Next concrete step | Check missing, conflicting and reused F8 references against scoped claim history |
+| Next item in phase | 2.2 Unpaid replacement comparison |
+| Next queued package | 2.2 Unpaid replacement comparison |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 383 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · RP-1743 and RP-1790 · Role review and Lane 1 verification
+
+The authorized schedule inbox separates review, waiting and recorded tasks. Pricing sees outstanding evidence and when it can verify a reply. Finance sees the next settlement or correction action. Schedule review and managed browser drills passed. Inspected 320 and 1440 pixel layouts. All 383 local tests and 16 diagram renders passed. Schedule controls revision 91c9a417 awaits approval.
+
+The [paired drill](../scripts/schedule-parity.mjs) runs from managed processing. Separate disposable databases used the same archived professional claim, missing rate, amendment and employee. Inspection and evidence request audit actions matched. The assisted case additionally recorded guidance acceptance. Both produced identical corrected lines, entries, amounts and confirmed comparison. Duplicate referral, stale context and interrupted guidance checks remain in the related drills. This verifies the missing-rate example only. Independent HB fixtures, human acceptance, external coding confirmation and the [edit ownership decision](DECISIONS.md#coding-ownership-proposal--rp-1801--december-21-2026) remain open. The original 24 packages retain their acceptance gates.
 
 ## December 21 · RP-1801 · Dated responses
 
