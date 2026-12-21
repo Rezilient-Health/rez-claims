@@ -309,3 +309,61 @@ test('employer site comparison requires current group, route, network and form p
   assert.equal((await compare('PB',{},{},pb)).reason,'Confirm dated findings');
   assert.equal((await compare('HB_OUTPATIENT',{},{},pb)).reason,'Verify dated setup');
 });
+
+import { managedTick } from '@rez-claims/worker';
+import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+test('managed restart isolates quarantine, work and retry records from both exchange folders', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'claims-recovery-'));
+  t.after(() => rm(root, {recursive:true, force:true}));
+  const files = await LocalFolderExchangeAdapter.create(root);
+  const bytes = Buffer.from(source('office'));
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const archive_ref = sha256 + '.bin';
+  await files.archive(archive_ref, bytes);
+  const [sourceChanged, reused, duplicate, retry, clean] = Array.from({length:5}, () => crypto.randomUUID());
+  const receipts = [sourceChanged, reused, duplicate, retry, clean].map(id => ({id,ordinal:1,sha256}));
+  const metadata = {
+    archiveMetadata:async id => ({
+      receipt_id:id, archive_ref, sha256:id === sourceChanged?'0'.repeat(64):sha256,
+      size:BigInt(bytes.length),duplicate_of:id === duplicate?clean:null,
+    }),
+    registerTestControl:async id => id === reused?clean:null,
+  };
+  const processed = new Set();
+  let unavailable = true;
+  const workspace = {
+    activeRevision:async()=>1,
+    process:async id => {
+      if(id === retry && unavailable)throw Error('sensitive error text');
+      processed.add(id);
+    }
+  };
+  const restart = async () => managedTick({workspace,receipts},metadata,
+    await LocalFolderExchangeAdapter.create(root));
+  const run = async (tick) => assert.rejects(tick(),/SCHEDULE_RECHECK_PENDING/);
+  const stages = async area => {
+    const names=await readdir(join(root,area));
+    return (await Promise.all(names.map(async name=>{
+      const raw=await readFile(join(root,area,name),'utf8');
+      assert.equal(createHash('sha256').update(raw).digest('hex')+'.json',name);
+      assert.doesNotMatch(raw,/sensitive|SYN-|NM1/);
+      return JSON.parse(raw).stage;
+    }))).sort();
+  };
+  const firstTick = await restart();
+  await run(firstTick);
+  assert.deepEqual([...processed],[clean]);
+  assert.deepEqual(await stages('quarantine'),['DUPLICATE','REUSED_CONTROL','SOURCE_CHANGED']);
+  assert.deepEqual(await stages('error'),['RETRY']);
+  unavailable=false;
+  await run(firstTick);
+  await run(await restart());
+  assert.deepEqual([...processed],[clean,retry]);
+  assert.deepEqual(await stages('work'),['PROCESSED','PROCESSED',...Array(5).fill('STARTED')]);
+  for(const area of ['inbound','outbound'])assert.deepEqual(await readdir(join(root,area)),[]);
+  assert.deepEqual(await files.readVerifiedArchive(sha256),bytes);
+});

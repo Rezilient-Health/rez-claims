@@ -8,7 +8,7 @@
 
 **Lane 6 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1725 · 6.4 File lifecycle · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1805 · 6.7 Certification preparation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.2–6.3 Partner profiles and connector checks · local, pending acceptance |
-| Current item | 6.4 File lifecycle · RP-1725 |
+| Previous item | 6.4–6.6 Intake recovery and inspection · local, pending acceptance |
+| Current item | 6.7 Certification preparation · RP-1805 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1723-partner-profiles / 1772a1c |
-| Scope / paths | File lifecycle and recovery |
-| Next concrete step | Verify isolated work, archive, quarantine and error paths across restart |
-| Next item in phase | 6.5 Intake and acknowledgments |
-| Next queued package | 6.5 Intake and acknowledgments |
+| Branch / base | work/rp-1725-lifecycle / 7f9986c |
+| Scope / paths | Partner certification evidence |
+| Next concrete step | Track test readiness and required proof independently by format and direction |
+| Next item in phase | 6.8 Certification execution |
+| Next queued package | 6.8 Certification execution |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 410 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 18 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 411 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 18 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 6.4–6.6 Intake recovery and inspection
+
+RP-1725 and RP-1726 · Verified private work, quarantine and error records across worker restart. The database drill caught 42 acknowledgment faults and restored interrupted 999 and 277CA publication. Mixed file restart, family records and 837 inspection passed. Optional analysis passed with a separate test build and mock adapter. No agreed partner deadlines, transaction responsibility or certification. Intake diagram pending approval.
 
 ## December 21 · 6.2–6.3 Partner profiles and connector checks
 
