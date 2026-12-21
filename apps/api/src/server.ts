@@ -51,6 +51,8 @@ try {
         await importSPKI(readFileSync('/run/secrets/claims_public_key', 'utf8'), 'ES256'),
         () => JSON.parse(readFileSync('/run/secrets/claims_sessions', 'utf8')),
         managed,
+        () => JSON.parse(readFileSync('/run/secrets/claims_grants', 'utf8')),
+        managed.sessions,
       )
     : undefined;
   const server = createApiServer(

@@ -52,6 +52,17 @@ export function createScheduleTasks(
     workspace(host: ScheduleHost) {
       return scheduleWorkspace(db, store.evaluate, host);
     },
+    sessions: {
+      async revoked(digest: string) {
+        const result = await db.$queryRaw<Array<{ revoked: boolean }>>
+          `SELECT EXISTS (SELECT 1 FROM local_employee_signouts WHERE session_digest = ${digest}) AS revoked`;
+        return result[0]?.revoked !== false;
+      },
+      async end(digest: string, actor: EmployeeAudit) {
+        await db.$executeRaw`INSERT INTO local_employee_signouts(session_digest, employee_id, employee_role)
+          VALUES (${digest}, ${actor.employeeId}::uuid, ${actor.role}) ON CONFLICT DO NOTHING`;
+      },
+    },
     close: () => db.$disconnect(),
     async evaluate(
       receiptId: string,

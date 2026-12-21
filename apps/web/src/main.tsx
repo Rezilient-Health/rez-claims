@@ -206,7 +206,7 @@ function Workspace() {
         <main role="status">Offline. Reconnect to verify employee access.</main>
       ) : !publicDemo && session.isError ? (
         <main role="alert">
-          Session unavailable.{' '}
+          {location.search === '?signed-out' ? 'Signed out of Claims. Sign in through the employee gateway to continue.' : 'Session unavailable.'}{' '}
           <button className="link" onClick={() => session.refetch()}>
             Retry
           </button>

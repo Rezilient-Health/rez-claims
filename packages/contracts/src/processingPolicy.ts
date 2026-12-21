@@ -210,6 +210,22 @@ export const ManagedSessions = z
       sub: key,
       employeeId: z.uuidv4(),
       workspaceKey: z.uuidv4(),
+      grantId: z.uuidv4(),
+      expectedRole: z.enum(['admin', 'benefits', 'pricing', 'finance', 'reviewer', 'observer']),
+    }),
+  )
+  .refine(
+    (rows) =>
+      new Set(rows.map((r) => r.tokenId)).size === rows.length &&
+      new Set(rows.map((r) => r.workspaceKey)).size === rows.length,
+  );
+
+export const EmployeeGrants = z
+  .array(
+    z.strictObject({
+      grantId: z.uuidv4(),
+      employeeId: z.uuidv4(),
+      sub: key,
       organization: key,
       group: key,
       role: z.enum(['admin', 'benefits', 'pricing', 'finance', 'reviewer', 'observer']),
@@ -217,6 +233,7 @@ export const ManagedSessions = z
   )
   .refine(
     (rows) =>
-      new Set(rows.map((r) => r.tokenId)).size === rows.length &&
-      new Set(rows.map((r) => r.workspaceKey)).size === rows.length,
+      new Set(rows.map((r) => r.grantId)).size === rows.length &&
+      new Set(rows.map((r) => r.sub)).size === rows.length &&
+      new Set(rows.map((r) => r.employeeId)).size === rows.length,
   );

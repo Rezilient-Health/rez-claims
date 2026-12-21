@@ -16,21 +16,29 @@ import { file, policy, schedule } from './schedule-task-fixtures.mjs';
 import { generatedPair } from '@rez-claims/x12/examples';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const { publicKey, privateKey } = await generateKeyPair('ES256');
-const sessions = [];
+const sessions = [],
+  grants = [];
 async function issue(role, group = policy.group) {
   const tokenId = randomUUID(),
     sub = randomUUID();
   const row = {
-    role,
+    expectedRole: role,
+    grantId: randomUUID(),
     tokenId,
     sub,
     employeeId: randomUUID(),
     workspaceKey: randomUUID(),
+  };
+  grants.push({
+    grantId: row.grantId,
+    sub,
+    employeeId: row.employeeId,
     organization: policy.organization,
     group,
-  };
+    role,
+  });
   sessions.push(row);
-  const jwt = await new SignJWT({ kind: 'employee', groups: ['lab-' + role] })
+  const jwt = await new SignJWT({ kind: 'employee' })
     .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt' })
     .setIssuer('https://synthetic.invalid')
     .setAudience('rez-claims-demo')
@@ -41,18 +49,6 @@ async function issue(role, group = policy.group) {
     .sign(privateKey);
   return 'Bearer ' + jwt;
 }
-const verify = scopedEmployeeAccess(publicKey, () => sessions, policy);
-assert.equal(await verify(await issue('pricing', 'OTHER')), null);
-const revoked = await issue('admin');
-assert.ok(await verify(revoked));
-sessions.pop();
-assert.equal(await verify(revoked), null);
-const adminToken = await issue('admin'),
-  pricingToken = await issue('pricing'),
-  financeToken = await issue('finance');
-const admin = await verify(adminToken),
-  pricing = await verify(pricingToken),
-  finance = await verify(financeToken);
 const envelope = generatedPair('837P').remit.split('~').slice(0, 3);
 const document = [
   ...envelope,
@@ -163,6 +159,34 @@ await browserSandbox(async ({ url, db, root }) => {
       sid,
     ]);
     runtime = managedRuntime(url, settings, readVerifiedArchive);
+    const verifier = () =>
+      scopedEmployeeAccess(
+        publicKey,
+        () => sessions,
+        policy,
+        () => grants,
+        runtime.sessions,
+      );
+    const verify = verifier();
+    assert.equal(await verify(await issue('pricing', 'OTHER')), null);
+    const revoked = await issue('admin');
+    assert.ok(await verify(revoked));
+    const grant = grants.pop();
+    assert.equal(await verify(revoked), null);
+    grants.push({ ...grant, role: 'finance' });
+    assert.equal(await verify(revoked), null);
+    grants.pop();
+    grants.push(grant, { ...grant, grantId: randomUUID() });
+    assert.equal(await verify(revoked), null);
+    grants.pop();
+    sessions.pop();
+    assert.equal(await verify(revoked), null);
+    const adminToken = await issue('admin'),
+      pricingToken = await issue('pricing'),
+      financeToken = await issue('finance');
+    const admin = await verify(adminToken),
+      pricing = await verify(pricingToken),
+      finance = await verify(financeToken);
     const { workspace: w } = runtime;
     const tick = managedTick(runtime, receipts, { readVerifiedArchive });
     await tick();
@@ -226,6 +250,25 @@ await browserSandbox(async ({ url, db, root }) => {
         assert.equal((await w.inbox(pricing)).rows[0].outcome, null);
         await confirm('Record finding');
         await panel.getByText(/Finding recorded/).waitFor();
+        const logout = async () => {
+          assert.equal(
+            await page.evaluate(
+              async () => (await fetch('/api/session/logout', { method: 'POST' })).status,
+            ),
+            403,
+          );
+          await page.getByRole('button', { name: 'Employee session' }).click();
+          const button = page.getByRole('button', { name: 'Sign out of Claims' });
+          await button.waitFor();
+          if (process.env.SCOPE_SHOTS)
+            await page.screenshot({
+              path: process.env.SCOPE_SHOTS + 'session-' + page.viewportSize().width + '.png',
+            });
+          await button.click();
+          await page.getByText(/Signed out of Claims/).waitFor();
+          assert.equal(await verifier()(token), null);
+        };
+        await logout();
         token = financeToken;
         await open();
         await confirm('Confirm settlement');
@@ -239,10 +282,18 @@ await browserSandbox(async ({ url, db, root }) => {
         await confirm('Record local reversal');
         await confirm('Stage corrected 835');
         await panel.getByText(/Corrected 835 staged/).waitFor();
+        await logout();
+        assert.equal(
+          (await db.query('SELECT count(*) FROM local_employee_signouts')).rows[0].count,
+          '2',
+        );
       },
       local,
       'dist',
-      { access: () => verify(token), schedule: () => w },
+      {
+        access: Object.assign(() => verify(token), { signOut: verify.signOut }),
+        schedule: () => w,
+      },
     );
     await assert.rejects(w.command(finance, step(fin, 'REVERSE')));
     const events = await db.query('SELECT step,delta_cents,document FROM local_schedule_steps');

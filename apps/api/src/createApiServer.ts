@@ -158,7 +158,9 @@ export function createApiServer(
   },
   access:
     | Operator
-    | ((authorization: string | undefined) => Promise<VerifiedEmployee | null>) = 'sandbox',
+    | (((authorization: string | undefined) => Promise<VerifiedEmployee | null>) & {
+      signOut?: (employee: VerifiedEmployee) => Promise<void>;
+    }) = 'sandbox',
   rehearsal = paymentRehearsal(),
   recoveryFolder?: string,
   comparisonReviewers: ReadonlySet<string> = new Set(),
@@ -280,9 +282,17 @@ export function createApiServer(
         );
         return result ? send(200, result) : send(409, { error: 'rehearsal_unavailable' });
       }
+      const signOut = typeof access === 'function' ? access.signOut : undefined;
+      if (request.method === 'POST' && request.url === '/api/session/logout') {
+        if (!employee || !signOut || !displayed)
+          return send(403, { error: 'permission_denied' });
+        await signOut(employee);
+        return send(200, { ok: true });
+      }
       if (request.method === 'GET' && request.url === '/api/session')
         return send(200, {
           mode: 'managed',
+          ...(signOut ? { canSignOut: true } : {}),
           role,
           expiresAt: employee?.expiresAt ?? null,
           workspaceKey: employee?.workspaceKey,

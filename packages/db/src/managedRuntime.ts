@@ -62,5 +62,5 @@ export function managedRuntime(
     readVerifiedArchive: read,
     assignments,
   });
-  return { workspace, organization, group, close: tasks.close, receipts: config.receipts };
+  return { sessions: tasks.sessions, workspace, organization, group, close: tasks.close, receipts: config.receipts };
 }

@@ -2,6 +2,13 @@
 
 ```mermaid
 flowchart TD
+AUTH[Employee presents signed identity] --> GRANT{Current session and matching internal employer grant?}
+GRANT -->|No| DENY[Deny access]
+GRANT -->|Yes| VIEW[Open assigned role workspace]
+VIEW -->|Sign out| END[Record revocation and clear workspace]
+END --> DENY
+VIEW -->|Admin| AA
+VIEW -->|Assigned specialist| NA
 AA[Administrator selects a provisioned revision] --> AB{Newer and signed for enabled settings?}
 AB -->|No| AC[Preserve active revision]
 AB -->|Yes| AD[Worker verifies assigned archives on activation]

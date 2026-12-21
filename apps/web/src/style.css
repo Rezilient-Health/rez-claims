@@ -662,6 +662,8 @@ dialog:is(.edi-evidence, .received-file, .employee-session) {
 dialog.edi-evidence { --popup-width: 1060px; --popup-height: 92dvh; }
 dialog.reviewer-note { --popup-height: 480px; }
 dialog.employee-session { --popup-width: 460px; --popup-height: 460px; line-height: 1.5; }
+dialog.employee-session[data-mode="managed"] { --popup-height: 254px; }
+dialog.employee-session .run-button { width: 100%; }
 dialog::backdrop { background: rgb(0 26 58 / 44%); }
 :is(dialog, .MuiDrawer-paper) .popup-heading {
   position: sticky;
