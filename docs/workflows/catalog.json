@@ -98,6 +98,13 @@
     ]
   },
   {
+    "id": "benefit-comparison",
+    "title": "Fictional benefit comparison",
+    "stage": "Benefits",
+    "file": "docs/workflows/benefit-comparison.md",
+    "coverage": ["benefits/service", "benefits/reverse"]
+  },
+  {
     "id": "enrollment",
     "title": "Enrollment and patient identity",
     "stage": "Benefits",

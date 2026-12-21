@@ -7,6 +7,7 @@ export const LabPlan = z
   .strictObject({
     individual: cents,
     family: cents,
+    copay: cents.optional(),
     memberBps: z.int().min(0).max(10000),
     hsa: z.boolean(),
   })
