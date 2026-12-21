@@ -223,6 +223,8 @@ await browserSandbox((lab) =>
       // The alerts panel remounts when the selected batch loads.
       await button('Audit trail').waitFor({ timeout: 8000 });
       await button('Run tools').tap({ timeout: 8000 });
+      await page.getByText(/Bank totals paused/).waitFor({timeout:8000});
+      assert.equal(await page.getByRole('region', {name:'Test funding account'}).count(),0);
       await page
         .locator('summary')
         .filter({ hasText: 'Operational alerts' })
@@ -718,6 +720,17 @@ await browserSandbox((lab) =>
       await history.getByRole('link', { name: 'Open original claim and history' }).tap();
       await page.waitForURL(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
       await button('Run tools').click();
+      const account = page.getByRole('region', { name: 'Test funding account' });
+      await account.getByText('SYN-PROVIDER', {exact:true}).waitFor();
+      assert.deepEqual(await account.locator('.funding-parties b').allTextContents(),
+        ['WakeMed', 'Rezilient', 'SYN-PROVIDER']);
+      await checkPhonePanel(page, account);
+      if (process.env.PLAN_SHOTS) {
+        for (const width of [1440,320]) {
+          await page.setViewportSize({width,height:760});
+          await account.screenshot({path:process.env.PLAN_SHOTS+'funding-'+width+'.png'});
+        }
+      }
       const panel = page.locator('.payment-register');
       await panel.locator('summary').click();
       await panel.getByLabel('Payment view').selectOption('Returned');

@@ -1,4 +1,4 @@
-import { PayeeDirectory, PayeeScope } from '@rez-claims/contracts';
+import { PayeeEnrollment, PayeeDirectory, PayeeScope } from '@rez-claims/contracts';
 import { validNpiChecksum } from './intake.js';
 
 type Source = {
@@ -65,4 +65,41 @@ export function reviewPayee(item: Source, configuration: unknown, source: unknow
     mapping: selected.mapping,
     revision: scope.data.revision,
   };
+}
+
+// Read-only comparison of two independently sourced records. The trusted host
+// pins the latest enrollment revision, including changes awaiting approval.
+export function compareEnrollment(
+  item: Source,
+  configuration: unknown,
+  directory: unknown,
+  current: { revision: string; date: string },
+  record: unknown,
+) {
+  const result = reviewPayee(item, configuration, directory);
+  if (!('mapping' in result)) return result;
+  const scope = PayeeScope.parse(configuration);
+  const entry = PayeeEnrollment.safeParse(record).data;
+  const hold = (reason: string) => ({ owner: 'Finance', reason, paymentAllowed: false }) as const;
+  if (
+    !entry ||
+    !current ||
+    !PayeeEnrollment.shape.start.safeParse(current.date).success ||
+    JSON.stringify(entry.scope) !== JSON.stringify(scope) ||
+    entry.mapping !== result.mapping ||
+    entry.payee !== result.payee ||
+    entry.revision !== current.revision ||
+    entry.start > current.date ||
+    entry.end < current.date ||
+    entry.status !== 'approved'
+  )
+    return hold('Verify current payee enrollment');
+  const decision = entry.decision;
+  if (
+    !decision ||
+    decision.revision !== entry.revision ||
+    decision.reviewer.toLowerCase() === entry.preparedBy.toLowerCase()
+  )
+    return hold('Independent enrollment confirmation required');
+  return { ...result, reason: 'Review funding group', enrollmentRevision: entry.revision };
 }

@@ -1,3 +1,4 @@
+import { localFundingExample } from '@rez-claims/contracts';
 import { clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
 import { SupportRecord as SavedSupport } from '@rez-claims/contracts';
@@ -1238,7 +1239,7 @@ export function createLocalClaims(
         employerId: batch_id,
         accountId: batch_id,
         batchId: batch_id,
-        payeeId: 'SYN-WAKEMED',
+        payeeId: localFundingExample.payee,
       };
       const spent = await tx.local_events.aggregate({
         where: { claim: { batch_id }, action: 'RESERVE' },

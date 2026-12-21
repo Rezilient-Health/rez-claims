@@ -207,7 +207,7 @@ test('837I attending evidence requires a current participating roster and never 
   assert.equal((await compareProviders(bytes,{...providers,records:providers.records.slice(1)})).findings[0].result,'Request dated participation');
 });
 
-import { inspectPayee } from '../apps/worker/dist/claimArchive.js';
+import { inspectPayee, inspectEnrollment } from '../apps/worker/dist/claimArchive.js';
 test('verified billing pair requires one effective approved mapping and cannot supply bank instructions',async()=>{
   const scope = {organization:'SYN-ORG',group:'SYN-GROUP',contract:'SYN-C',plan:'SYN-A',
     location:'SYN-N',revision:'SYN-V1',enabled:true};
@@ -238,4 +238,37 @@ test('verified billing pair requires one effective approved mapping and cannot s
   const hb = source('outpatient').replace('XX*SYN-PROVIDER','XX*'+billing).replace('EI*000000000','EI*'+row.tin);
   assert.equal((await compare([row],scope,hb)).payee,undefined);
   assert.equal((await compare([{...row,form:'837I'}],scope,hb)).payee,row.payee);
+});
+
+import { compareEnrollment } from '@rez-claims/domain';
+test('Finance checks separate enrollment and current independent approval without authorizing payment',async()=>{
+  const scope={organization:'SYN-ORG',group:'SYN-GROUP',contract:'SYN-C',plan:'SYN-A',
+    location:'SYN-N',revision:'SYN-V1',enabled:true};
+  const mapping={mapping:'SYN-M1',payee:'SYN-P1'};
+  const period={start:'2026-12-01',end:'2026-12-31'};
+  const directory={scope,rows:[{...period,...mapping,form:'837P',billingNpi:billing,tin:'000000001',
+    status:'approved',approvalRevision:scope.revision}]};
+  const item=parse(source('office').replace('XX*SYN-PROVIDER','XX*'+billing).replace('EI*000000000','EI*000000001'))[0];
+  const current={revision:'SYN-E2',date:period.end};
+  const preparedBy='cf7db91a-3cfc-412f-bdfb-bff32696fdba';
+  const decision={role:'finance',reviewer:'68e1daa7-a4b7-442a-8f31-21dea4aeb124',confirmed:true,
+    revision:current.revision,evidence:'SYN-RECORD'};
+  const record={scope,...mapping,...period,preparedBy,status:'approved',revision:current.revision,decision};
+  const inspect=(patch={},expected=current)=>compareEnrollment(item,scope,directory,expected,{...record,...patch});
+  const bytes=Buffer.from(source('office').replace('XX*SYN-PROVIDER','XX*'+billing).replace('EI*000000000','EI*000000001'));
+  const sha256=createHash('sha256').update(bytes).digest('hex');
+  const verified=await inspectEnrollment(1,scope,directory,current,record,{
+    archiveMetadata:async receipt_id=>({receipt_id,archive_ref:sha256+'.bin',sha256,size:BigInt(bytes.length)}),
+  },{readVerifiedArchive:async()=>bytes},'original',route);
+  assert.deepEqual(verified,{receiptId:'original',ordinal:1,...inspect()});
+  assert.equal(inspect().enrollmentRevision,current.revision);
+  assert.equal(inspect().paymentAllowed,false);
+  for(const patch of [{status:'pending'},{status:'revoked'},{decision:undefined},{account:'123'},
+    {scope:{...scope,plan:'SYN-ALT'}},{mapping:'SYN-OTHER'},{payee:'SYN-P2'},
+    {end:'2026-12-30'}, {decision:{...decision,revision:'SYN-E1'}},
+    {decision:{...decision,confirmed:false}}, {decision:{...decision,role:'reviewer'}},
+    {decision:{...decision,reviewer:preparedBy.toUpperCase()}}]){
+    assert.equal(inspect(patch).payee,undefined);
+  }
+  assert.equal(inspect({}, {...current,revision:'SYN-E3'}).payee,undefined);
 });

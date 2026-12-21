@@ -30,3 +30,31 @@ export const PayeeDirectory = z
     ),
   })
   .refine((d) => new Set(d.rows.map((r) => r.mapping)).size === d.rows.length);
+
+// Single fictional destination for the local bank only. Never a directory fallback.
+export const localFundingExample = {
+  employer: 'WakeMed',
+  administrator: 'Rezilient',
+  payee: 'SYN-PROVIDER',
+} as const;
+
+// Trusted Finance evidence only. No destination account or routing details.
+export const PayeeEnrollment = z.strictObject({
+  scope: PayeeScope,
+  mapping: id,
+  payee: id,
+  revision: id,
+  status: z.enum(['pending', 'approved', 'revoked']),
+  start: z.iso.date(),
+  end: z.iso.date(),
+  preparedBy: z.uuid(),
+  decision: z
+    .strictObject({
+      reviewer: z.uuid(),
+      role: z.literal('finance'),
+      revision: id,
+      confirmed: z.literal(true),
+      evidence: id,
+    })
+    .optional(),
+});
