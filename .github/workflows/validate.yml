@@ -148,6 +148,8 @@ jobs:
       - if: env.FULL == 'true'
         run: node scripts/edi-template-drill.mjs
       - if: env.FULL == 'true'
+        run: node scripts/mixed-dependent-proof.mjs
+      - if: env.FULL == 'true'
         run: node scripts/mixed-receipt-drill.mjs --browser
       - if: steps.scope.outputs.runtime == 'true'
         run: npm run test:browser

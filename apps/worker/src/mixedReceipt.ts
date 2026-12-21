@@ -53,7 +53,8 @@ export async function previewMixedReceipt(
       candidates.length !== 1 ||
       !entry ||
       entry.claimReference !== claim.claimReference ||
-      entry.memberId !== claim.memberId
+      entry.memberId !== claim.memberId ||
+      (claim.syntheticParties && claim.syntheticParties.groupNumber !== entry.encounter.group)
     ) {
       const reason = candidates.length ? 'IDENTITY_CONFLICT' : 'IDENTITY_INCOMPLETE';
       return { claim, status: 'held' as const, reason, owner: routingOwner(reason), evidence: [] };

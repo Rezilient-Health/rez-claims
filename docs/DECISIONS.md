@@ -6,6 +6,21 @@ Richard confirmed the local integration direction on December 16, 2026. The prod
 
 See the [open risk register](RISK_REGISTER.md) and [scope review](SCOPE_REVIEW.md). Record formal decisions here with the relevant risk ID.
 
+## Identity and pilot boundaries
+
+Open · Lane 4.11 · RP-1731 · R15 · December 21, 2026
+
+Benefits or Claims Review records dated written confirmation internally. Keep the original 837, the source version, the employee confirmation and the comparison result together. Recheck only affected services when evidence changes.
+
+| Proposed owner | Decision needed | Until confirmed |
+| --- | --- | --- |
+| Benefits and provider relations | Name the authoritative enrollment and provider files, update frequency, correction process, participation roles and applicable service dates. | Hold missing, conflicting, stale and out-of-period matches. |
+| Privacy and identity leads | Decide which organization owns each patient relationship, what MPI may assert and how to correct a mistaken link. | Keep claims identities separate from coverage IDs, facility and clearinghouse. No live MPI link. |
+| Benefits and contracting | Confirm employee and dependent populations, sites, HB and PB services, exclusions and schedule versions. | Require a single dated match for each service. A successful sibling cannot authorize another claim. |
+| Benefits and Finance | Confirm liability, deductible ordering, copays, coinsurance, exceptions and remittance treatment. | Limit comparisons to fictional inputs. Do not assign a patient balance. |
+
+[Mixed dependent proof](../scripts/mixed-dependent-proof.mjs) checks independent line amounts, unsupported and ambiguous rates and a conflicting employer assignment in one archived fixture. It establishes no release authority.
+
 ## Contract evidence
 
 Open · Lane 3.9 · RP-1730 · R06, R07 and R09 · December 21, 2026
