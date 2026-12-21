@@ -1,3 +1,4 @@
+import {managedTestRoute} from '@rez-claims/db';
 import { submissionGate } from '@rez-claims/domain';
 import { controlScope } from '@rez-claims/db';
 import type { createReceiptStore } from '@rez-claims/db';
@@ -80,12 +81,7 @@ export async function register837(
 // These generated routes are the entire local test allowlist. An archived
 // ISA may select a profile, but may never define its own sender or guide.
 function testRoute(sender: string): ClaimRoute {
-  if(sender==='SYN-PARTNER')return {
-    usage:'T',direction:'inbound',interchangeVersion:'00501',
-    sender:{qualifier:'ZZ',interchangeId:sender,applicationId:'SYN-INBOX'},
-    receiver:{qualifier:'ZZ',interchangeId:'SYN-REZ',applicationId:'SYN-CLAIMS'},
-    guides:[{group:'HC',version:'005010X222A1',format:'837P'},{group:'HC',version:'005010X223A2',format:'837I'}]
-  };
+  if(sender==='SYN-PARTNER')return structuredClone(managedTestRoute);
   if (sender !== 'SYN' && sender !== 'ALT') throw Error('UNKNOWN_TEST_ROUTE');
   return {
     usage: 'T', direction: 'inbound', interchangeVersion: '00501',

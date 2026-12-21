@@ -35,10 +35,36 @@ A trusted host creates one `createScheduleTasks(...).workspace(host)` per employ
 1. In **Operations → Reference data**, an administrator reviews the group, version and settings and explicitly confirms activation. An enabled comparison requires a signed schedule with matching digest and mapped per-unit entries. To suspend comparisons, provision a newer revision with both settings off. No browser request can supply a new rate or edit a profile.
 2. The worker calls `process(receiptId, ordinal)` for each registered, scoped receipt. After a change call `recheck()` to replay prior managed tasks. Pending rechecks remain counted for Operations. Failed reads need investigation and a new worker pass. The previous revision remains in history.
 3. **Review queue** and **Operations → Claims** show the assigned team's current tasks. Inspect the service evidence, choose a finding and check the confirmation box. Only a complete comparison permits confirmation. A dispute or evidence request records an internal finding. The source and policy are checked again on submission.
-4. A trusted history reader may supply verified prior controls and an independently matched settlement snapshot for the receipt and ordinal. Refresh after evidence changes. A missing original remains with review. A prior payout or remittance requires Finance. A balanced settlement still needs reversal review. The host must ensure consistent snapshots. No bank action, reversal, remittance or partner contact is performed.
+4. A trusted history reader may supply verified prior controls and an independently matched settlement snapshot for the receipt and ordinal. Refresh after evidence changes. A missing original remains with review. A prior payout or remittance requires Finance. A balanced settlement still needs reversal review. The host must ensure consistent snapshots. The isolated void flow below records a test offset and stages an approved test document. It has no external effects.
 
-Run `node scripts/schedule-inbox-browser.mjs` with the isolated database available after building. This exercises the managed host with disposable employee identities. Production directory mapping, automatic worker scheduling, authoritative history feeds and partner signoff remain open.
+Run `node scripts/schedule-inbox-browser.mjs` with the isolated database available after building. This exercises the managed host with disposable employee identities. Production directory mapping, authoritative history feeds and partner signoff remain open.
 
 ## Pricing investigation lab
 
 With the local AI lab enabled, start `npm run ai:lab` and open **Operations → Tests**. Select a fictional missing rate, dated amendment or competing entry and confirm the scenario. The lab accepts only fixed case keys. It passes fictional facts through the shared question, citation checks and configured model adapter. An applicable amendment leads to a linked recheck for human review. Missing terms or precedence require written clarification from Pricing. An invalid response leaves the manual check available. The lab has no access to managed review actions or real claim data.
+
+## Isolated managed processing
+
+Run `npm run build` and then `node scripts/managed-processing.mjs` with local test PostgreSQL available. The drill creates a disposable database and signs short-lived employee tokens. It exercises two distinct roles at phone, tablet and desktop widths. It leaves the regular sandbox and Demo unchanged.
+
+For a dedicated installation use `docker compose -f compose.yaml -f compose.managed-test.yaml --profile app config --quiet` to validate the overlay. Keep a separate database, archive and gateway for one test employer. The overlay uses separate volumes and loopback ports 4320 and 4321. The API reads the archive through a read-only mount. Keep the following inputs local under `.local/managed`.
+
+| Input | Trusted source |
+| --- | --- |
+| public.pem | Test issuer public key in SPKI format. Keep the signing key outside the platform. |
+| sessions.json | Current internal directory bindings validated against ManagedSessions. Bind each subject, token ID, role and employee to a distinct workspace and the configured group. |
+| workspace.json | ManagedSettings with provisioned profiles and receipt assignments. Pin each receipt ID, archive digest and claim ordinal independently. Supply only synthetic approved terms or financial snapshots. |
+
+The gateway must attach the short-lived bearer credential to each request. The [test verifier](../apps/api/src/employeeAccess.ts) accepts only its disposable issuer and lab audience. The directory is read again at submission. Production Okta, session issuance and group mappings require deployment inputs. No fallback session is available in managed mode. Existing Operations data in the dedicated database must belong to the same employer.
+
+The worker registers assigned archives on its first active poll, on restart and after a policy revision changes. Successful items are skipped for the rest of that revision. Failed items remain pending for another pass. Replace the trusted snapshot and restart both services for new assignments or evidence. An activation changes the processing scope without signing a schedule or modifying historical claims.
+
+### Pricing
+
+Optionally run `node scripts/analysis/prepare-guidance.mjs` to evaluate fixed lab questions. Only a validated pair of results belongs in the optional guidance field. The model receives fictional questions independently of any receipt. The application compares the selected line against the approved amendment locally. A missing guide or disabled policy leaves the manual review available.
+
+For a missing rate, inspect the service, modifiers, setting and dates. Confirm inspection to see the prepared suggestion. Accepting it selects a draft request. Declining leaves the manual finding available. Recording the finding requires a separate confirmation. Both decisions retain the hold. A matching amendment cannot create a payable rate.
+
+### Finance
+
+Only a verified void with a unique original, matched settlement and acknowledged remittance qualifies. Confirm the settlement first. An independently approved correction must match the supplied source hash, original reference, provider, billed and paid amounts and payer control before Finance can record a local offset. Confirm staging separately. The immutable step record stores the negative amount once per scoped original and quarantines the supplied test 835. Replacement pricing, actual bank recovery, partner-format certification, publication and acknowledgment of the correction remain separate work. The abbreviated test envelope cannot establish production acceptance.

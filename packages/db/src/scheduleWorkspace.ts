@@ -22,6 +22,7 @@ export async function currentPolicy(tx: Tx, p: ProcessingPolicy) {
 }
 export type ScheduleHost = {
   profiles: readonly unknown[];
+  assignments?: ReadonlyMap<string, { sha256: string }>;
   route: ClaimRoute;
   readVerifiedArchive: (hash: string) => Promise<Uint8Array | null | undefined>;
 };
@@ -71,6 +72,9 @@ export function scheduleWorkspace(
  ORDER BY t.receipt_id,t.ordinal`;
   }
   return {
+    async activeRevision() {
+      return (await db.$transaction(active))?.revision ?? null;
+    },
     async recheck() {
       const { profile, rows } = await db.$transaction(async (tx) => {
         const profile = await active(tx);
@@ -102,11 +106,29 @@ export function scheduleWorkspace(
         const rows = p
           ? await tx.$queryRaw<
               Array<{
+                steps: string[];
+                inspected: boolean;
+                receipt: string;
                 taskId: string;
                 fingerprint: string;
                 ordinal: number;
                 revision: number;
                 data: {
+                  guidance?: { provider: string; action: string };
+                  settlement?: unknown;
+                  amendment?: {
+                    submitted: string;
+                    submittedModifiers: string[];
+                    location: string;
+                    submittedLocation: string;
+                    document: string;
+                    from: string;
+                    through: string;
+                    service: string;
+                    modifier: string | null;
+                    matches: boolean;
+                  };
+                  archive: string;
                   lines?: unknown[];
                   form: string;
                   gate: { reason: string; line: string | null; status: string; matches: unknown[] };
@@ -115,7 +137,9 @@ export function scheduleWorkspace(
                 outcome: string | null;
               }>
             >`
- SELECT t.id AS "taskId", t.fingerprint,t.ordinal,t.revision,t.evidence AS data,r.outcome
+ SELECT ARRAY(SELECT step FROM local_schedule_steps WHERE task_id=t.id) AS steps,
+ EXISTS(SELECT 1 FROM local_schedule_steps e JOIN audit_events a ON a.id=e.event_id WHERE e.task_id=t.id AND e.step='INSPECT' AND a.employee_id=${employee.employeeId}::uuid) AS inspected,
+ t.receipt_id AS receipt,t.id AS "taskId", t.fingerprint,t.ordinal,t.revision,t.evidence AS data,r.outcome
  FROM local_schedule_tasks t LEFT JOIN local_schedule_reviews r ON r.task_id=t.id
  WHERE t.policy_hash=${digest(p)} AND t.evidence->>'owner'=${employee.role}
  AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id AND n.ordinal=t.ordinal AND n.revision>t.revision)
@@ -125,15 +149,42 @@ export function scheduleWorkspace(
           outstanding: p && employee.role === 'admin' ? (await stale(tx, p)).length : 0,
           active: p ? summary(p) : null,
           choices,
-          rows: rows.map(({ data, ...row }) => ({
-            ...row,
-            lines: data.lines ?? [],
-            form: data.form,
-            reason: data.followup ?? data.gate.reason,
-            line: data.gate.line,
-            matches: data.gate.matches,
-            comparable: data.gate.status === 'REVIEW_REQUIRED',
-          })),
+          rows: rows
+            .filter(
+              (r) =>
+                !host.assignments ||
+                host.assignments.get(r.receipt + '/' + r.ordinal)?.sha256 === r.data.archive,
+            )
+            .map(({ data, receipt, ...row }) => ({
+              ...row,
+              guidance: data.guidance
+                ? {
+                    provider: data.guidance.provider,
+                    action: row.inspected ? data.guidance.action : null,
+                  }
+                : null,
+              settlement: data.settlement ?? null,
+              amendment: data.amendment
+                ? {
+                    document: data.amendment.document,
+                    from: data.amendment.from,
+                    through: data.amendment.through,
+                    submitted: data.amendment.submitted,
+                    submittedModifiers: data.amendment.submittedModifiers,
+                    location: data.amendment.location,
+                    submittedLocation: data.amendment.submittedLocation,
+                    service: data.amendment.service,
+                    modifier: data.amendment.modifier,
+                    matches: data.amendment.matches,
+                  }
+                : null,
+              lines: data.lines ?? [],
+              form: data.form,
+              reason: data.followup ?? data.gate.reason,
+              line: data.gate.line,
+              matches: data.gate.matches,
+              comparable: data.gate.status === 'REVIEW_REQUIRED',
+            })),
         });
       });
     },

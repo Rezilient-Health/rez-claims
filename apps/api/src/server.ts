@@ -1,3 +1,7 @@
+import { importSPKI } from 'jose';
+import { scopedEmployeeAccess } from './employeeAccess.js';
+import { managedRuntime } from '@rez-claims/db';
+import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { readFileSync } from 'node:fs';
 import { stripeSandbox } from '@rez-claims/integrations';
 import { paymentRehearsal } from './paymentRehearsal.js';
@@ -23,14 +27,46 @@ try {
   const provider = enabled
     ? stripeSandbox(JSON.parse(readFileSync('/run/secrets/stripe_rehearsal', 'utf8')))
     : undefined;
+  const mode = process.env.CLAIMS_MANAGED_TEST;
+  if (
+    mode !== undefined &&
+    (mode !== 'on' ||
+      enabled ||
+      !url ||
+      config.environment !== 'local' ||
+      process.env.CLAIMS_LOCAL_ROLE)
+  )
+    throw Error('INVALID_MANAGED_CONFIGURATION');
+  const archive = mode ? await LocalFolderExchangeAdapter.create(config.root) : undefined;
+  const managed =
+    archive && url
+      ? managedRuntime(
+          url,
+          JSON.parse(readFileSync('/run/secrets/claims_workspace', 'utf8')),
+          (hash) => archive.readVerifiedArchive(hash),
+        )
+      : undefined;
+  const verify = managed
+    ? scopedEmployeeAccess(
+        await importSPKI(readFileSync('/run/secrets/claims_public_key', 'utf8'), 'ES256'),
+        () => JSON.parse(readFileSync('/run/secrets/claims_sessions', 'utf8')),
+        managed,
+      )
+    : undefined;
   const server = createApiServer(
     preview,
     intake,
     local,
-    Operator.parse(process.env.CLAIMS_LOCAL_ROLE ?? 'sandbox'),
+    verify ?? Operator.parse(process.env.CLAIMS_LOCAL_ROLE ?? 'sandbox'),
     paymentRehearsal(provider, Date.now, '.local/review/stripe-attempts'),
+    undefined,
+    undefined,
+    managed ? () => managed.workspace : undefined,
   );
   server.once('close', () => {
+    void managed?.close().catch(() => {
+      process.exitCode = 1;
+    });
     void local?.close().catch(() => {
       process.exitCode = 1;
     });

@@ -54,3 +54,4 @@ export { decode as decodeSynthetic837, decodeSyntheticBatch } from './fixtureDec
 export { indexMixedReceipt, previewMixedReceipt } from './mixedReceipt.js';
 export { verifyLabResponse } from './labResponse.js';
 export { preflight837, register837, reviewTest837, planTest837 } from './claimArchive.js';
+export {managedTick} from './managedTick.js';
