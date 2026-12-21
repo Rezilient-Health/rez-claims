@@ -315,6 +315,53 @@ await browserSandbox((lab) =>
             assert.ok(caption.x >= box.x + box.width && Math.abs(caption.y-box.y)<5);
             if(process.env.PLAN_SHOTS)await form.screenshot({path:process.env.PLAN_SHOTS+'draft-'+width+'.png'});
           }
+          const returned = await store.planChange({...next,base:4},'benefits');
+          const frozen = await store.planImpact(returned.id,'sandbox');
+          const request = {action:'reject',target:returned.id,confirmed:true,digest:frozen.digest,correction:'DATES'};
+          await assert.rejects(store.planChange(request,'benefits'), /FORBIDDEN/);
+          await assert.rejects(store.planChange({...request,digest:'0'.repeat(64)},'sandbox'), /STALE/);
+          await assert.rejects(store.planChange({...request,action:'publish'},'sandbox'));
+          await page.goto(origin+'/operations?tab=Benefits&section=requests&request='+returned.id);
+          await button('Preview impact').click();
+          const attest = page.getByLabel(/I checked the source, effective dates/);
+          await attest.check();
+          const correction = page.getByLabel('Return for correction');
+          await correction.selectOption('DATES');
+          assert.ok(await button('Request changes').isDisabled());
+          assert.equal(await button('Publish for comparison').count(),0);
+          await attest.check();
+          for (const width of [320,1440]) {
+            await page.setViewportSize({width,height:900});
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+            if(process.env.PLAN_SHOTS) await preview.screenshot({path:process.env.PLAN_SHOTS+'correct-'+width+'.png'});
+          }
+          await button('Request changes').click();
+          await page.getByText(/Decision recorded/).waitFor();
+          await page.getByText(/Changes requested · Correct the effective dates/).first().waitFor();
+          const changed = (await store.planLibrary()).events.find(e=>e.request===returned.id && e.correction);
+          const review = await store.planDecision(changed.id,'sandbox');
+          assert.equal(review.impact.digest,frozen.digest);
+          assert.equal(review.decision.correction,'DATES');
+          assert.equal(review.rechecks.length,0);
+          await assert.rejects(store.planChange(request,'sandbox'),/STALE/);
+          assert.equal((await store.planFinding(claim.id,'reviewer')).version,4);
+          await assert.rejects(store.planChange({...next,base:5},'benefits'),/UNCHANGED/);
+          await page.goto(origin+'/operations?tab=Benefits&section=requests');
+          await page.getByText('Prepare corrected version').click();
+          const fix = page.locator('.zero-decision[open]');
+          assert.equal(await fix.getByLabel('Service code').inputValue(),'ZERO');
+          await fix.getByLabel('Responding authority').fill('SYN-PLAN');
+          await fix.getByLabel('Response reference').fill('SYN-FIX');
+          await fix.getByLabel('Received on').fill('2026-04-12');
+          await fix.getByRole('checkbox').check();
+          for (const width of [320,1440]) {
+            await page.setViewportSize({width,height:900});
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+            if(process.env.PLAN_SHOTS) await fix.screenshot({path:process.env.PLAN_SHOTS+'returned-'+width+'.png'});
+          }
+          await fix.getByRole('button').click();
+          await page.getByText(/ZERO · v6 · Pending review/).waitFor();
+          assert.equal(await page.getByText('Prepare corrected version').count(),0);
           const checkRoute=async()=> (await store.planFinding(claim.id,'reviewer')).routing;
           assert.equal((await checkRoute()).schedule,'SYN-V1');
           const schedules=createScheduleStore(lab.url,'synthetic-fixtures');

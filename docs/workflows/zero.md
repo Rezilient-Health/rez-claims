@@ -38,6 +38,9 @@ BEN[Benefits confirms a shared proposal and its written source] --> SOURCE
 GC --> SOURCE{Dated evidence for proposal and every claim link?}
 SOURCE -->|Missing| REJECT[Block publication and request a sourced revision]
 SOURCE -->|Present| GD[Independent Admin reviews sources and impact and approves for comparison or rejects]
+GD -->|Request changes| RETURN[Save reason and close this version without activation]
+RETURN --> NEW[Benefits submits corrected evidence as a new revision]
+NEW --> SOURCE
 GD --> GE[Keep payment held and preserve decision history]
 H --> I[Bundled service — verify related visit]
 H --> J[Exclusion — verify applicability]

@@ -199,3 +199,14 @@
   flex-direction: column;
   overflow-wrap: anywhere;
 }
+
+.ops .plan-library .plan-correction {
+  display: grid;
+  gap: 6px;
+  height: auto;
+  min-width: 0;
+}
+.ops .plan-library .plan-correction select {
+  width: 100%;
+  min-width: 0;
+}

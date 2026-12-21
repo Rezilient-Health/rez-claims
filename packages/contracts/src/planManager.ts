@@ -9,6 +9,12 @@ export const PlanLine = z.strictObject({
   reference: PlanReference,
 });
 export type PlanLine = z.infer<typeof PlanLine>;
+export const PlanCorrection = z.enum(['SOURCE', 'DATES', 'PROVISION']);
+export const correctionLabels = {
+  SOURCE: 'Verify the written source and reference',
+  DATES: 'Correct the effective dates',
+  PROVISION: 'Check the provision and document section',
+} as const;
 export const PlanChange = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('propose'),
@@ -24,7 +30,14 @@ export const PlanChange = z.discriminatedUnion('action', [
     target: id.optional(),
   }),
   z.strictObject({
-    action: z.enum(['publish', 'reject']),
+    action: z.literal('reject'),
+    correction: PlanCorrection.optional(),
+    target: id,
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+    confirmed: z.literal(true),
+  }),
+  z.strictObject({
+    action: z.literal('publish'),
     target: id,
     digest: z.string().regex(/^[a-f0-9]{64}$/),
     confirmed: z.literal(true),
@@ -32,6 +45,7 @@ export const PlanChange = z.discriminatedUnion('action', [
 ]);
 export type PlanChange = z.infer<typeof PlanChange>;
 export const PlanEvent = z.object({
+  correction: PlanCorrection.nullish(),
   hasImpact: z.boolean().optional(),
   written: WrittenReply.nullish(),
   id,
@@ -64,7 +78,21 @@ export function planRequests(events: PlanEvent[]) {
       return { ...e, decision, links: history.filter((r) => r.claim) };
     });
 }
+export function pendingCorrection(
+  previous: ReturnType<typeof planRequests>,
+  line: PlanLine | undefined,
+  written: PlanEvent['written'],
+) {
+  const last = Math.max(0, ...previous.map((r) => r.version));
+  const latest = previous.find((r) => r.version === last);
+  return latest?.decision?.correction &&
+    JSON.stringify(latest.line) === JSON.stringify(line) &&
+    JSON.stringify(latest.written) === JSON.stringify(written)
+    ? latest.decision.correction
+    : undefined;
+}
 export const PlanFinding = z.object({
+  correction: PlanCorrection.optional(),
   routing: z
     .union([
       z.object({ status: z.enum(['Group conflict', 'Missing route', 'Competing routes']) }),
@@ -172,7 +200,8 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
     decision.at,
     decision.actor,
     employeeId ?? 'unsigned sandbox',
-    decision.action,
+    decision.correction ? 'request_changes' : decision.action,
+    decision.correction,
     decision.version,
     impact.digest,
     impact.line.group,
@@ -199,6 +228,7 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
         'role',
         'employee',
         'decision',
+        'correction_requested',
         'revision',
         'confirmed_impact_digest',
         'group',
