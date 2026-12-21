@@ -158,3 +158,21 @@ test('mixed intake isolates rejected claims and checks prior accepted references
     /INVALID_MIXED_SEQUENCE/,
   );
 });
+
+test('a changed submission under one reference stays held and each exact replay finds its own pair', () => {
+  const at = (claimSegment: number, units: string) => ({
+    ...sample, source: { ...sample.source, claimSegment },
+    lines: sample.lines.map(l => ({ ...l, units, sourceSegment: claimSegment + l.lineNo })),
+  });
+  const first = at(6, '1');
+  for (const patch of [{ modifiers: ['25'] }, { code: 'OTHER' }, { units: '2' }]) {
+    const changed = { ...first, lines: first.lines.map(l => ({ ...l, ...patch })) };
+    assert.deepEqual(intakeChecks(changed, 'SYN-P', [first]), { errors: [], holds: ['POTENTIAL_DUPLICATE'] });
+  }
+  const more = { ...first, billedCents: 4, lines: first.lines.map(l => ({ ...l, billedCents: 2 })) };
+  assert.deepEqual(intakeChecks(more, 'SYN-P', [first]).holds, ['POTENTIAL_DUPLICATE']);
+  assert.deepEqual(intakeChecks({ ...first, lines: [...first.lines].reverse() }, 'SYN-P', [first]).errors, ['EXACT_DUPLICATE']);
+  assert.deepEqual(mixedIntake([first,at(10,'2'),at(14,'1'),at(18,'2')], 'SYN-P').map(r=>[r.status,r.matchedSegment]), [
+    ['passed',null], ['held',6], ['rejected',6], ['rejected',10],
+  ]);
+});
