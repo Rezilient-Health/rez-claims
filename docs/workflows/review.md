@@ -24,6 +24,9 @@ E --> F[Record finding and evidence]
 F -->|Unresolved| G[Keep escalated with next action]
 F -->|Confirmed| H[Sign return to reviewer]
 H --> I[Reviewer evaluates remaining holds]
+I -->|Same evidence| J[Keep hold and compare updated references]
+J -->|New question from reviewer| E
+J -->|Revised evidence| A
 C -->|Findings complete| I
 ```
 

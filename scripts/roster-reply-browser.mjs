@@ -139,6 +139,20 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     await page.getByLabel(/I reviewed the claim evidence/).check();
     await button('Resolve and return to review').click();
     await page.getByText(/Returned by Benefits/).first().waitFor();
+    await open();
+    const followUp = page.getByRole('region',{name:'Specialist follow-up'});
+    for (const width of [1440,320]) {
+      await page.setViewportSize({width,height:900});
+      if (width===320) await button('Claim actions').click();
+      await followUp.getByText(/Compare the dated provider roster/).waitFor();
+      assert.equal(await page.getByRole('region',{name:'Manual evidence check'}).count(),0);
+      await button('Review manually').waitFor();
+      assert.equal(await button('Escalate with AI').count(),0);
+      assert.equal(await button('Investigate with AI').count(),0);
+      assert.ok(await followUp.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if (process.env.ROSTER_SHOTS) await page.getByRole('region',{name:'Claim actions'}).screenshot({
+        path:process.env.ROSTER_SHOTS+'return-'+width+'.png'});
+    }
     const csv = reviewAuditCsv((await store.list(undefined,batch))[0],first.id);
     assert.equal(csv.match(/ROSTER_CHECKED/g)?.length,3);
     assert.equal(csv.match(/ROSTER_RECEIVED/g)?.length,3);

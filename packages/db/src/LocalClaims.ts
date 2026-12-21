@@ -60,6 +60,7 @@ import {
   investigationDraft, reviewEvidenceText, reviewStatements, ReviewConfirmation,
   investigationPrefix,
   savedSpecialistFinding,
+  returnedReferral,
   allowed,
   type Operator,
   type EmployeeAudit,
@@ -833,6 +834,8 @@ export function createLocalClaims(
         const plan = investigationDraft(c.reasons, c.escalated, c.owner);
         if (!plan || plan.operation !== operation || plan.owner !== owner || (!command.rosterStep && plan.note !== note))
           throw Error('INVALID_REVIEW_UPDATE');
+        if (command.investigation && operation === 'ESCALATE' &&
+            returnedReferral(c.reasons, historyChecks)) throw Error('INVALID_REVIEW_UPDATE');
         if (command.investigation && operation === 'NOTE') {
           const history = await tx.local_review_actions.findMany({
             where: { claim_id: id, action: { in: ['ESCALATE', 'RETURN', 'NOTE'] } },

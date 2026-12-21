@@ -89,3 +89,14 @@ export function investigationDraft(
     } as const;
   }
 }
+
+// Local submissions pin the original 837, roster and schedule for the life of
+// the claim. A corrected reference is rechecked in a separate linked run.
+export function returnedReferral(
+  reasons: readonly string[],
+  updates: readonly { action: string; acting_role?: string | null }[],
+) {
+  const target = investigationDraft(reasons, false, null)?.owner;
+  const last = [...updates].reverse().find(u => u.action === 'ESCALATE' || u.action === 'RETURN');
+  return target && last?.action === 'RETURN' && last.acting_role === target ? target : undefined;
+}

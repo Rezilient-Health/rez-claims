@@ -8,7 +8,7 @@
 
 **Lane 1 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.6 Specialist handoff · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1801 · 1.7 Revenue Integrity · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,24 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.4–1.5 Pricing adapter and manual fallback · local, pending acceptance |
-| Current item | 1.6 Specialist handoff · RP-1790 |
+| Previous item | 1.6 Returned specialist findings · local, pending acceptance |
+| Current item | 1.7 Revenue Integrity · RP-1801 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-cited-guidance / 2b09f27 |
+| Branch / base | work/rp-1742-returned-findings / 2c48e9d |
 | Scope / paths | Guided decisions, 837 and 835 fixtures, hold reasons and workflow coverage |
-| Next concrete step | Compare outstanding specialist requests with the original held decisions |
-| Next item in phase | 1.7 Revenue Integrity |
+| Next concrete step | Separate submitted coding concerns from internal mapping errors and test unresolved responses |
+| Next item in phase | 1.8 Role-specific review |
 | Next queued package | 1.8 Role-specific review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 379 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · RP-1742 · Returned findings
+
+A signed specialist return leaves the original hold intact. Claims Review sees the finding, required reference and manual follow-up. The original claim cannot repeat an assisted referral to the returning team. An explicit manual question remains available. Revised evidence still needs a linked recheck. Managed schedule inspection and local reviewer actions remain separate. Cross-team production routing and external responses remain open.
+
+All 383 local tests passed. The investigation drill rejected a repeat without mutation and permitted a manual referral. The Benefits roster and zero-payment Pricing browser checks passed. Inspected the returned panel at 320 and 1440 pixels. All 16 diagrams rendered. Review revision e474fe6c awaits approval.
 
 ## December 21 · RP-1790 · Pricing guidance and manual fallback
 
@@ -43,7 +49,7 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 ## December 21 · RP-1790 · Scope reconciliation
 
-Nine delivery lanes map to 24 original packages. The [item map](SCOPE_LANES.md) uses the 44-issue RP-1718 hierarchy. PR #51 passed [PR validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/50853861928) and [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/50856076468) at 0de1bfb. The managed drill passed again at b4cbfdd. Keep the RP-1738 dated-response draft separate. R01–R15 remain open.
+Nine delivery lanes map to 24 original packages. The [item map](SCOPE_LANES.md) originally used the 44-issue RP-1718 hierarchy. PR #51 passed [PR validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/50853861928) and [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/50856076468) at 0de1bfb. The managed drill passed again at b4cbfdd. Keep the RP-1738 dated-response draft separate. R01–R15 remain open.
 
 ## December 21 · RP-1790 · Missing-rate investigation
 
@@ -103,9 +109,11 @@ Receipt and analyzer frames stayed fixed across segment selections. Close stayed
 
 ## Jira tracking
 
-[RP-1718 · Rezilient Claims Platform](https://rezilient.atlassian.net/browse/RP-1718) covers the eight phase tasks and 35 subtasks. Phase links · [A](https://rezilient.atlassian.net/browse/RP-1719) · [B](https://rezilient.atlassian.net/browse/RP-1722) · [C](https://rezilient.atlassian.net/browse/RP-1729) · [D](https://rezilient.atlassian.net/browse/RP-1734) · [E](https://rezilient.atlassian.net/browse/RP-1741) · [F](https://rezilient.atlassian.net/browse/RP-1745) · [G](https://rezilient.atlassian.net/browse/RP-1749) · [H](https://rezilient.atlassian.net/browse/RP-1753). The build checklist and release approvals remain separate from Jira assignment.
+[RP-1718 · Rezilient Claims Platform](https://rezilient.atlassian.net/browse/RP-1718) covers the eight phase tasks and 40 subtasks. Phase links · [A](https://rezilient.atlassian.net/browse/RP-1719) · [B](https://rezilient.atlassian.net/browse/RP-1722) · [C](https://rezilient.atlassian.net/browse/RP-1729) · [D](https://rezilient.atlassian.net/browse/RP-1734) · [E](https://rezilient.atlassian.net/browse/RP-1741) · [F](https://rezilient.atlassian.net/browse/RP-1745) · [G](https://rezilient.atlassian.net/browse/RP-1749) · [H](https://rezilient.atlassian.net/browse/RP-1753). The build checklist and release approvals remain separate from Jira assignment.
 
 ### Publication checkpoints
+
+- December 21 · RP-1801 through RP-1805 created under phases E, G, F, H and H respectively. The [item map](SCOPE_LANES.md) references these subtasks. Verified parents, descriptions, assignment, creator and integrations label. The 24 original acceptance packages remain unchanged. Daily engineering log v131 includes [PR #55](https://github.com/Rezilient-Health/rez-claims/pull/55) at 2c48e9d. [PR #52 validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/50873478989) passed. Merges and main checks remain separate.
 
 - December 21 · [PR #54](https://github.com/Rezilient-Health/rez-claims/pull/54) opened at 2b09f27 after #52 and #53. The integration log v130 includes all commits through 2b09f27. Jira updates after b89e51b await approval.
 

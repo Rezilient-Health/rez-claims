@@ -3,7 +3,7 @@ import { ClaimAnalysis } from './ReceiptExplorer.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
-import { ownsEscalation, ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
+import { returnedReferral, ownsEscalation, ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
@@ -277,7 +277,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const pricingRecovery = c && needsPricingRecovery(c);
   const canAssist = c && (c.escalated ? ownsEscalation(role, c.owner) : allowed(role, 'approve'));
   const manualZero = !!c && needsZeroDecision(c);
-  const showAssistance = !!canAssist && !pricingRecovery && !!c && (!manualZero || initialZeroReview(c)) &&
+  const followUpTeam = c && !manualZero && !c.escalated && c.claim === 'HELD'
+    && returnedReferral(c.reasons, c.updates);
+  const showAssistance = !followUpTeam && !!canAssist && !pricingRecovery && !!c && (!manualZero || initialZeroReview(c)) &&
     ['HELD', 'REVIEW'].includes(c.claim);
   const finance = role === 'finance' || role === 'sandbox';
   const operations = role === 'admin' || role === 'sandbox';
@@ -974,7 +976,19 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       submit={(command) => mutation.mutate(command)}
                       batch={batch.id}
                     >
-                      {manualZero ? (!c.escalated && <ZeroPayment claim={c} batch={batch} role={role}
+                      {followUpTeam && allowed(role, 'approve') ? (
+                        <section className="zero-finding" aria-label="Specialist follow-up">
+                          <strong>Claims Review · Check the returned finding</strong>
+                          <p>{followUpTeam === 'BENEFITS'
+                            ? c.reasons.includes('PROVIDER_NOT_ON_LIST')
+                              ? 'Compare the dated provider roster with the billing provider on the 837.'
+                              : 'Compare dated enrollment with each service date.'
+                            : c.reasons.includes('BALANCE_ERROR')
+                              ? 'Compare the billed amount with the payment and adjustments on each line.'
+                              : 'Check the signed schedule for the service, modifiers and effective dates.'}</p>
+                          <span>Use the exception to compare updated references. If evidence is missing, keep the hold and record what you need in manual review.</span>
+                        </section>
+                      ) : manualZero ? (!c.escalated && <ZeroPayment claim={c} batch={batch} role={role}
                         disabled={mutation.isPending || query.isError || session.isError}
                         submit={command => mutation.mutate(command)} />) : role !== 'sandbox' ? (
                         !c.escalated && <RoleStep claim={c} batch={batch} role={role} fallback={journey(c, batch).next} />
@@ -1301,7 +1315,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       )
                     )}
 
-                    {((!manualZero && !pricingRecovery && !assistance.enabled && allowed(role, 'approve') &&
+                    {((!manualZero && !pricingRecovery && (followUpTeam || !assistance.enabled) && allowed(role, 'approve') &&
                       !c.escalated &&
                       ['HELD', 'REVIEW'].includes(c.claim)) ||
                       (operations && c.claim === 'REJECTED')) && (
