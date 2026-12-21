@@ -8,7 +8,7 @@
 
 **Lane 7 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 7.2 Financial reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1756 · 7.3 Employer reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.1 Queue aging · local, pending acceptance |
-| Current item | 7.2 Financial reporting · RP-1752 |
+| Previous item | 7.2 Financial reporting · local, pending acceptance |
+| Current item | 7.3 Employer reporting · RP-1756 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-queue-aging / 55357eb |
-| Scope / paths | Financial reporting |
-| Next concrete step | Reconcile payment timing and posted amounts independently from 835 acknowledgment |
-| Next item in phase | 7.3 Employer reporting |
-| Next queued package | 7.3 Employer reporting |
+| Branch / base | work/rp-1752-posting-report / 15a495f |
+| Scope / paths | Employer and recipient reporting |
+| Next concrete step | Verify group and period scope, funding and savings exclusions |
+| Next item in phase | 7.4 Carrier and stop-loss reporting |
+| Next queued package | 7.4 Carrier and stop-loss reporting |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 412 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 19 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 413 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 19 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 7.2 Financial reporting
+
+RP-1752 · Finance follow-up separates settlement, 835, reconciliation and exceptions. A separate authorized test comparison checks independent service postings and withholds incomplete totals. Desktop and phone review passed. Ledger and recovery tests confirmed independent balances, returns, a one-cent discrepancy, adjustment mismatch, missing evidence and zero posting. Daily data lacks Epic proof. No partner approval or production posting feed.
 
 ## December 21 · 7.1 Queue aging
 

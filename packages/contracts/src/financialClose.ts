@@ -137,3 +137,109 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
     unlinked: [...observations.keys()],
   };
 }
+
+// A trusted host supplies one current grant per selected claim and independently
+// retrieved posting evidence. Keep the projection free of patient and bank IDs.
+export function postingPosition(
+  run: LocalRuns[number],
+  selected: readonly { grant: unknown; posting?: unknown }[],
+) {
+  if (!selected.length) throw Error('CLOSE_DISABLED');
+  const viewer = scope.safeParse(selected[0]!.grant).data?.employee;
+  if (!viewer) throw Error('CLOSE_DISABLED');
+  const seen = new Set<string>(),
+    events = new Set<string>();
+  const register = paymentRegister(run);
+  const rows = selected.map(({ grant, posting }) => {
+    const check = compareLocalClose(run, grant, posting);
+    if (check.auth.employee !== viewer) throw Error('CLOSE_DISABLED');
+    const id = check.auth.claim;
+    if (seen.has(id)) throw Error('DUPLICATE_SELECTION');
+    seen.add(id);
+    const item = register.rows.find((r) => r.trace === id);
+    const claim = run.claims.find((c) => c.id === id);
+    if (
+      !item ||
+      !claim?.submission ||
+      !run.ready ||
+      run.problem ||
+      !run.funded ||
+      registerOnHold(run) ||
+      !ledgerMatches(run) ||
+      item.verification === 'Needs verification'
+    )
+      throw Error('VERIFY_REGISTER');
+    const { type, billedCents: billed } = claim.submission;
+    const allowed = item.approvedCents;
+    if (billed < allowed || allowed !== item.outstandingCents + item.paidCents)
+      throw Error('VERIFY_REGISTER');
+    const base = {
+      type,
+      billed,
+      allowed,
+      adjusted: billed - allowed,
+      paid: item.paidCents,
+      returned: item.returnedCents,
+      outstanding: item.outstandingCents,
+    };
+    if (!('lines' in check) || !check.lines)
+      return {
+        ...base,
+        posted: null,
+        postingDifference: null,
+        status: item.returnedCents
+          ? 'Returned'
+          : check.route === 'REQUEST_POSTING'
+            ? 'Posting pending'
+            : 'Settlement or remittance pending',
+      };
+    for (const line of check.evidence.lines) {
+      for (const event of line.reversalOf ? [line.event, line.reversalOf] : [line.event]) {
+        if (events.has(event)) throw Error('DUPLICATE_POSTING_EVENT');
+        events.add(event);
+      }
+    }
+    const posted =
+      check.unlinked.length || check.lines.some((l) => l.posted === null)
+        ? null
+        : check.lines.reduce((n, l) => n + l.posted!, 0);
+    return {
+      ...base,
+      posted,
+      postingDifference: posted === null ? null : allowed - posted,
+      status:
+        check.route === 'FINANCE_SIGN_OFF' ? 'Ready for Finance review' : 'Posting discrepancy',
+    };
+  });
+  function sum(
+    k:
+      | 'billed'
+      | 'allowed'
+      | 'adjusted'
+      | 'paid'
+      | 'returned'
+      | 'outstanding'
+      | 'posted'
+      | 'postingDifference',
+  ) {
+    const total = rows.reduce((n, r) => n + BigInt(r[k] ?? 0), 0n);
+    if (!Number.isSafeInteger(Number(total))) throw Error('UNSAFE_TOTAL');
+    return Number(total);
+  }
+  const unknown = rows.filter((r) => r.posted === null).length;
+  return {
+    rows,
+    totals: {
+      billed: sum('billed'),
+      allowed: sum('allowed'),
+      adjusted: sum('adjusted'),
+      paid: sum('paid'),
+      returned: sum('returned'),
+      outstanding: sum('outstanding'),
+      unknown,
+      posted: unknown ? null : sum('posted'),
+      postingDifference: unknown ? null : sum('postingDifference'),
+      discrepancies: rows.filter((r) => r.status === 'Posting discrepancy').length,
+    },
+  };
+}

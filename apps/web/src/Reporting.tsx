@@ -8,7 +8,7 @@ import { ReportLab } from './ReportLab.js';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { allowed, AuditPage, DailyQuery, dailyReport, type Overview } from '@rez-claims/contracts';
+import { allowed, AuditPage, DailyQuery, dailyReport, paymentTiming, type Overview } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 import { human } from './ReviewReason.js';
 
@@ -30,6 +30,7 @@ export function Reports({ data }: { data: Overview }) {
     valid ? data : { runs: [], rows: [] },
     parsed.data ?? {},
   );
+  const timing = paymentTiming(rows);
   const finance = allowed(data.role, 'reserve') || allowed(data.role, 'register_employer');
   return (
     <>
@@ -186,6 +187,22 @@ export function Reports({ data }: { data: Overview }) {
           </section>
         )}
       </div>
+      {finance && valid && !conflicts && totals.approved > 0 && (
+        <section className="panel" aria-label="Payment follow-up">
+          <div className="tools"><h2>Payment follow-up</h2><strong>{totals.approved} approved</strong></div>
+          <p>Each approved claim appears once. Settlement and 835 acknowledgment cannot confirm Epic posting.</p>
+          {Object.entries({
+            'Awaiting settlement': timing.settlement,
+            'Awaiting 835 delivery or response': timing.remittance,
+            'Ready for reconciliation': timing.reconciliation,
+            'Reconciled · posting unverified': timing.posting,
+            'Review return or exception': timing.exceptions,
+          }).map(([name, count]) => (
+            <div key={name} className="op-line">{name}<strong>{count}</strong></div>
+          ))}
+          <div className="op-line">Posted in Epic<strong>Evidence required</strong></div>
+        </section>
+      )}
       {allowed(data.role, 'register_employer') && (
         <RegisteredPayments runs={data.runs} rows={data.rows} />
       )}

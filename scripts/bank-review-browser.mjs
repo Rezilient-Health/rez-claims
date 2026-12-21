@@ -339,6 +339,17 @@ await browserSandbox((lab) =>
         .first()
         .waitFor({ timeout: 8000 });
       assert.equal(exports.length, 0);
+      const followUp = page.getByRole('region',{name:'Payment follow-up'});
+      await followUp.getByText('Evidence required').waitFor();
+      await checkPhonePanel(page,followUp);
+      if(process.env.PLAN_SHOTS){
+        const previous=page.viewportSize();
+        for(const width of [320,1440]){
+          await page.setViewportSize({width,height:800});
+          await followUp.screenshot({path:process.env.PLAN_SHOTS+'follow-'+width+'.png'});
+        }
+        await page.setViewportSize(previous);
+      }
       await page.getByLabel('Exchange source').selectOption('local');
       const [saved] = await Promise.all([
         page.waitForEvent('download', { timeout: 8000 }),

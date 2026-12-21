@@ -303,3 +303,11 @@ These statuses also appear as exceptions in the payment register while unresolve
 ### Interrupted intake acknowledgments
 
 A pending 999 or 277CA keeps approval on hold. If Operations shows **Acknowledgment mismatch**, inspect both responses for that receipt. A conflicting worker audit, delivery channel or digest on either response blocks publication of its counterpart. Preserve the files and compare the records with the trusted backup before restarting. Never clear a sent flag or fabricate a publication event to force a retry. After recovery, confirm one publication per document and the original receipt link before continuing review.
+
+## Finance reporting and posting checks
+
+In Operations → Reports, use the receipt dates and exchange source to select the population. Payment follow-up groups approved claims by outstanding action once each. Resolve evidence conflicts before relying on reported totals. A bank return restores the amount outstanding. The review aging threshold applies only to claim review.
+
+The local daily feed lacks independent Epic evidence. Finance sees **Evidence required** even after 835 acknowledgment. The separate internal `postingPosition` comparison requires a current, authorized Finance selection from one employee and one local run. It uses the local fixture assumption of no member liability, so its allowance equals the approved amount. It derives the adjustment from billed less allowed and compares independent posting at the service level.
+
+A missing or unmatched line suppresses the aggregate posted balance. An explicit zero remains measurable. Compare the bank outstanding amount with allowed less posted separately. A one-cent posting difference or an adjustment mismatch requires investigation even when the payment has settled. See the [posting workflow](workflows/posting.md). R09 and R11 remain open for actual posting sources, adjustment authority, mappings and sign-off. No live posting feed or new export is enabled.
