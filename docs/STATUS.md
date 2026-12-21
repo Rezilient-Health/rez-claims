@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.1–5.2 Enrollment history and funding recheck · local, pending acceptance |
+| Previous item | CI scope and browser efficiency · local, pending acceptance |
 | Current item | 5.9 Financial close follow-up · RP-1752 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-enrollment-history / f0c09e0 |
+| Branch / base | work/rp-1720-ci-scope / 3dd630e |
 | Scope / paths | Financial close and disputes |
 | Next concrete step | Verify durable routing of posting differences into dispute review without initiating a correction |
 | Next item in phase | 7.5 Cross-source audit review |
 | Next queued package | 7.5 Cross-source audit review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 414 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 20 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 417 local checks passed, 21 diagrams cover 210 actions. The funding revision awaits approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · CI scope and browser efficiency
+
+RP-1720 · [CI audit](CI.md) and selection tests cover editorial, inventory, diagram, drill, mixed and broad changes. The local phone comparison passed at all three widths in 39.88s concurrent versus 111.12s sequential. Reused the workspace build before local smoke. Verify hosted timings separately.
 
 ## December 21 · 5.1–5.2 Enrollment history and funding recheck
 

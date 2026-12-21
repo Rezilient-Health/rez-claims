@@ -11,7 +11,9 @@ import { checkEvidenceOrder, phoneWidths } from './phone-layout.mjs';
 const browser = await chromium.launch();
 const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311) + '/demo';
 try {
-  for (const width of phoneWidths) {
+  // Each width has its own preview directory, intercepted API and browser context.
+  // Wait for all cleanups and report every failed width.
+  const results = await Promise.allSettled(phoneWidths.map(async (width) => {
     const dir = await mkdtemp(join(tmpdir(), 'claims-phone-'));
     const context = await browser.newContext({
       viewport: { width, height: 740 },
@@ -588,7 +590,11 @@ try {
       await context.close();
       await rm(dir, { recursive: true, force: true });
     }
-  }
+  }));
+  const failures = results.flatMap((result, i) => result.status === 'rejected'
+    ? [new Error(phoneWidths[i] + 'px touch workflow', { cause: result.reason })]
+    : []);
+  if (failures.length) throw new AggregateError(failures, 'Phone regression failed');
 } finally {
   await browser.close();
 }

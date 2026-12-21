@@ -14,40 +14,31 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    env:
-      FULL: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 2
       - name: Select regression checks
         id: scope
-        shell: bash
         run: |
-          # Compare the PR merge to its base parent. Default to running tests on errors.
-          if [[ "$FULL" != true ]] && git diff --quiet HEAD^1 HEAD -- . ':(exclude)*.md'; then
-            echo 'runtime=false' >> "$GITHUB_OUTPUT"
-          else
-            echo 'runtime=true' >> "$GITHUB_OUTPUT"
-          fi
-          # Report exports rely on the employee session being available outside Demo.
-          # Check both cross-tab flows before merging changes to that boundary.
-          if [[ "$FULL" != true ]] && ! git diff --quiet HEAD^1 HEAD -- \
-            apps/web/src/main.tsx apps/web/src/EmployeeSession.tsx \
-            'apps/web/src/*Report*.tsx' 'apps/api/src/*Session*.ts' \
-            scripts/report-browser.mjs scripts/registered-report-browser.mjs scripts/queue-aging-browser.mjs apps/web/src/QueueAging.tsx apps/web/src/queueAging.css; then
-            echo 'reports=true' >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/setup-node@v7.2.0
+          python3 -B scripts/ci_scope_test.py
+          python3 -B scripts/ci_scope.py >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.build == 'true'
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm install --global npm@11.19.0
-      - run: npm ci
-      - run: npm run check
-      - run: npm run local:smoke
-      - run: docker compose config --quiet
-      - if: steps.scope.outputs.runtime == 'true'
+      - if: steps.scope.outputs.build == 'true'
+        run: npm install --global npm@11.19.0
+      - if: steps.scope.outputs.build == 'true'
+        run: npm ci
+      - if: steps.scope.outputs.build == 'true'
+        run: npm run check
+      - if: steps.scope.outputs.build == 'true'
+        run: node scripts/local-smoke.mjs
+      - if: steps.scope.outputs.build == 'true'
+        run: docker compose config --quiet
+      - if: steps.scope.outputs.postgres == 'true'
         run: docker compose up -d --wait postgres
       - if: steps.scope.outputs.runtime == 'true'
         run: docker compose exec -T postgres psql -U claims_local -d claims_local -c 'SELECT 1;'
@@ -67,67 +58,71 @@ jobs:
           DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/schedule-tasks.postgres.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/receipt-restart.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/concurrent-workers.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/queue-precision.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: npm run test:load -- 3
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/reference-drill.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: npm run test:draft-pricing
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: npm run test:schedule-integrity
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: npm run test:roster-integrity
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/bank-reference-drill.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/bank-dispatch-drill.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/ledger-drill.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/operations-drill.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/duplicate-review-drill.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/local-scenarios.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/return-review.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/employer-history.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/line-proposal-drill.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/schedule-drill.mjs
-      - if: steps.scope.outputs.runtime == 'true'
+      - if: steps.scope.outputs.browser == 'true'
         run: npx playwright install --with-deps chromium
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/route-scope-browser.mjs
+      - if: steps.scope.outputs.diagrams == 'true'
+        run: node scripts/workflows-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
-        run: node scripts/workflows-browser.mjs && node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs && node scripts/managed-processing.mjs
-      - if: env.FULL == 'true'
+        run: node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs
+      - if: steps.scope.outputs.managed == 'true'
+        run: node scripts/managed-processing.mjs
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/plan-manager-browser.mjs && node scripts/plan-approval-drill.mjs && node scripts/roster-freshness-browser.mjs && node scripts/copay-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/supporting-evidence.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/plan-rule-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: npm run test:exchange -- --browser --restore
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: npm run test:exchange -- --browser --return-first --restore
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: npm run test:remittance -- --browser
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: npm run test:restore
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: npm run test:handoff
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node --throw-deprecation scripts/acknowledgment-drill.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node --throw-deprecation scripts/delivery-backlog.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: docker compose --profile app up -d --build --wait
@@ -143,25 +138,25 @@ jobs:
         run: node scripts/intake-smoke.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: npm run local:health
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/claim-archive-drill.mjs --browser --restore
       - if: steps.scope.outputs.runtime == 'true'
         run: npm run test:control-pickup
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/edi-template-drill.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/mixed-dependent-proof.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/mixed-receipt-drill.mjs --browser
       - if: steps.scope.outputs.runtime == 'true'
         run: npm run test:browser
-      - if: env.FULL == 'true' || steps.scope.outputs.reports == 'true'
+      - if: steps.scope.outputs.reports == 'true'
         run: node scripts/report-browser.mjs && node scripts/queue-aging-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/pilot-evidence.mjs
-      - if: env.FULL == 'true' || steps.scope.outputs.reports == 'true'
+      - if: steps.scope.outputs.reports == 'true'
         run: node scripts/registered-report-browser.mjs
-      - if: steps.scope.outputs.runtime == 'true'
+      - if: steps.scope.outputs.alerts == 'true'
         run: node scripts/alert-browser.mjs && node scripts/service-monitor-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/pricing-job-browser.mjs
@@ -169,41 +164,41 @@ jobs:
         run: node scripts/specialist-return-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/roster-reply-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/remittance-conflict-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/phone-demo.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.demo == 'true'
         run: node scripts/demo-handoff.mjs && node scripts/demo-parity.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.demo == 'true'
         run: node scripts/demo-scenarios.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node --test --test-timeout=45000 scripts/queue-navigation-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/operations-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/employee-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/signed-employee-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/employee-audit.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/workspace-action-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/workspace-evidence-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/investigation-drill.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/bank-review-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/patient-link-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/remittance-lines-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/payment-rehearsal-browser.mjs
-      - if: env.FULL == 'true'
+      - if: steps.scope.outputs.full == 'true'
         run: node scripts/recovery-status-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: test "$(docker compose exec -T api id -u)" != 0
-      - if: always() && steps.scope.outputs.runtime == 'true'
+      - if: always() && steps.scope.outputs.postgres == 'true'
         run: docker compose --profile app down --volumes
