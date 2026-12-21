@@ -4,6 +4,7 @@ import {
   LocalReview,
   PlanImpact,
   planRequests,
+  ruleTypes,
   samePlan,
   type PlanImpactRow,
   type PlanEvent,
@@ -100,6 +101,11 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         status: 'unresolved',
         reason: 'Service evidence unavailable',
         payableCents: null,
+        comparison: {
+          afterCents: null,
+          payment: c.payment_state,
+          nextCheck: 'Retrieve the service line before comparison.',
+        },
       });
       if (linked) conflicts.push('Linked service unavailable · ' + c.id.slice(0, 8));
       continue;
@@ -134,7 +140,11 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         current: current.reference,
         currentVersion: current.version,
         payableCents:
-          priced?.code === service.code && (!priced.serviceDate || priced.serviceDate === date)
+          priced?.code === service.code &&
+          priced.serviceDate === date &&
+          priced.billed === service.billedCents &&
+          priced.units === service.units &&
+          JSON.stringify(priced.modifiers ?? []) === JSON.stringify(service.modifiers)
             ? priced.paid
             : null,
         status: 'excluded',
@@ -167,6 +177,19 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
       }
       if (linked && row.status !== 'held')
         conflicts.push('Linked claim no longer matches a hold · ' + c.id.slice(0, 8));
+      row.comparison = {
+        afterCents: row.payableCents,
+        payment: c.payment_state,
+        nextCheck:
+          row.status === 'historical'
+            ? 'Keep the original result. Any correction needs separate authorization.'
+            : row.status === 'excluded'
+              ? 'No change applies to this line.'
+              : row.status === 'unresolved'
+                ? 'Resolve enrollment before applying the provision.'
+                : (row.payableCents === null ? 'Verify the dated line and rate first. ' : '') +
+                  ruleTypes[rule.kind][1],
+      };
       rows.push(row);
       if (linked || row.status !== 'excluded')
         evidence.push([
@@ -176,6 +199,8 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           c.payment_state,
           c.remit_state,
           service,
+          review?.schedule,
+          priced,
           enrollment.map((e) => [e.group, e.plan, e.start, e.end, e.recordedAt]),
         ]);
     }

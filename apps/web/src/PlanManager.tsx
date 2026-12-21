@@ -631,6 +631,10 @@ function Impact({
   );
 }
 
+function lineAmount(value: number | null) {
+  return value === null ? 'Unknown' : currency.format(value / 100);
+}
+
 function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent }) {
   const count = (rows: PlanImpactRow[]) => new Set(rows.map((r) => r.claim)).size;
   return (
@@ -711,11 +715,27 @@ function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent
                       : 'Current rule unavailable'}
                 </span>
                 <strong>{r.reason}</strong>
-                <span>
-                  Line payable ·{' '}
-                  {r.payableCents === null ? 'Unknown' : currency.format(r.payableCents / 100)} ·
-                  Unchanged
-                </span>
+                {r.comparison ? (
+                  <>
+                    <div className="impact-counts impact-amounts">
+                      <span>
+                        Before <b>{lineAmount(r.payableCents)}</b>
+                      </span>
+                      <span>
+                        After comparison <b>{lineAmount(r.comparison.afterCents)}</b>
+                      </span>
+                    </div>
+                    <small>
+                      Payment ·{' '}
+                      {r.comparison.payment === 'NONE'
+                        ? 'Not started'
+                        : r.comparison.payment.toLowerCase().replaceAll('_', ' ')}
+                    </small>
+                    <span>{r.comparison.nextCheck}</span>
+                  </>
+                ) : (
+                  <span>Recorded payable · {lineAmount(r.payableCents)}</span>
+                )}
                 {!decision && (
                   <Link
                     className="claim-button"

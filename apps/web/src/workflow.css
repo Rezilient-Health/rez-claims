@@ -194,3 +194,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.plan-impact .impact-amounts span {
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}

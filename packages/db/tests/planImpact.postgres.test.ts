@@ -223,3 +223,24 @@ test('publication rechecks each eligible held line once and refuses stale eviden
     },
   ]);
 });
+
+test('comparison preserves recorded cents, distinguishes missing pricing and binds the rate source', async () => {
+  const held = fixture(claim, personId);
+  const line = held.review.lines[0]!;
+  line.paid = 125;
+  line.adjustment = 175;
+  held.review.total = 125;
+  const read = () => impact(reader(held), { events: [draft], coverage: [enrollment] }, target);
+  const snapshot = await read();
+  const row = snapshot.rows[0]!;
+  assert.equal(row.payableCents, 125);
+  assert.equal(row.comparison?.afterCents, 125);
+  assert.match(row.comparison!.nextCheck, /related visit/);
+  held.review.schedule = randomUUID();
+  assert.notEqual((await read()).digest, snapshot.digest);
+  line.units = '2';
+  const missing = (await read()).rows[0]!;
+  assert.equal(missing.payableCents, null);
+  assert.equal(missing.comparison?.afterCents, null);
+  assert.match(missing.comparison!.nextCheck, /Verify the dated line/);
+});
