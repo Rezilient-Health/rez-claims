@@ -24,6 +24,14 @@ DRILLS = {
     "scripts/service-monitor-browser.mjs": "alerts",
     "scripts/workflows-browser.mjs": "diagrams",
     "scripts/managed-processing.mjs": "managed",
+    "scripts/posting-followup.mjs": "posting",
+    "scripts/ledger-drill.mjs": "posting",
+}
+POSTING = {
+    "apps/web/src/CsvDownload.tsx", "apps/web/src/ServiceMonitor.tsx",
+    "apps/web/src/serviceMonitor.css", "packages/db/src/postingFollowup.ts",
+    "packages/db/src/serviceMonitor.ts", "packages/db/src/serviceDesk.ts",
+    "packages/contracts/src/serviceClock.ts", "packages/contracts/src/financialClose.ts",
 }
 REPORT = re.compile(r"Report|Session|employeeAccess|report-browser|queue-aging|queueAging|QueueAging|apps/web/src/main\.tsx", re.I)
 
@@ -90,8 +98,9 @@ def select(event, paths):
     return dict(
         runtime=runtime, full=runtime and full, reports=reports,
         build=runtime or bool(flags),
-        postgres=runtime or bool(flags & {"alerts", "diagrams", "managed"}),
+        postgres=runtime or bool(flags & {"alerts", "diagrams", "managed", "posting"}),
         browser=runtime or bool(flags - {"core"}),
+        posting=(runtime and (full or not paths or bool(paths & POSTING))) or "posting" in flags,
         diagrams=runtime or "diagrams" in flags,
         alerts=runtime or "alerts" in flags,
         managed=runtime or "managed" in flags,

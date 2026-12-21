@@ -1,6 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
-import { compareLocalClose, type LocalRuns, type ServicePolicy } from '@rez-claims/contracts';
+import {
+  PostingAuditRequest,
+  compareLocalClose,
+  type LocalRuns,
+  type ServicePolicy,
+} from '@rez-claims/contracts';
 import { serviceMonitor } from './serviceMonitor.js';
 
 type Monitor = Parameters<typeof serviceMonitor>;
@@ -28,7 +33,7 @@ export function postingFollowup(
     rules.owners['Payment discrepancy'].primary !== 'Finance'
   )
     throw Error('SERVICE_DENIED');
-  const observe: Monitor[3] = async () => {
+  const observe = async () => {
     const { employer, run, grant, original, latest } = await read();
     if (employer !== access.employer) throw Error('SERVICE_DENIED');
     const first = compareLocalClose(run, grant, original);
@@ -54,18 +59,25 @@ export function postingFollowup(
       const prior = events.get(line.event);
       if (prior && !isDeepStrictEqual(line, prior)) throw Error('REUSED_POSTING_EVENT');
     }
+    const source837 = run.claims.find((c) => c.id === first.auth.claim)?.submission?.source.sha256;
+    if (!source837 || !/^[a-f0-9]{64}$/.test(source837)) throw Error('INVALID_SOURCE');
     const digest = createHash('sha256')
       .update(JSON.stringify([first.auth.version, first.evidence, current.evidence]))
       .digest('hex');
-    return [
-      {
+    return {
+      claim: first.auth.claim,
+      version: first.auth.version,
+      document: first.evidence.document,
+      signal: {
         employer,
-        reason: 'Posting discrepancy',
+        reason: 'Posting discrepancy' as const,
         source: [run.id, first.auth.claim, first.evidence.source].join('/'),
         opened: new Date(first.evidence.observedAt).toISOString(),
         resolved: current.route === 'FINANCE_SIGN_OFF',
         posting: {
           digest,
+          source837,
+          source835: current.evidence.digest,
           billing: current.evidence.billing,
           lines: current.lines.filter((line) => !line.matched).map((line) => line.line),
           unlinked: current.unlinked.length,
@@ -76,30 +88,54 @@ export function postingFollowup(
               : current.lines.reduce((sum, l) => sum + l.posted!, 0),
         },
       },
-    ];
+    };
   };
-  const monitor = serviceMonitor(desk, access, rules, observe);
+  const monitor = serviceMonitor(desk, access, rules, async () => [(await observe()).signal]);
 
-  // Internal preparation only. The service-monitor HTTP route exposes only the board.
-  async function prepareAudit(confirmed: boolean) {
-    if (confirmed !== true) throw Error('SERVICE_DENIED');
-    const [row] = await monitor();
+  async function prepareAudit(input: PostingAuditRequest, viewer: Monitor[1]['employee']) {
+    if (!isDeepStrictEqual(viewer, access.employee)) throw Error('SERVICE_DENIED');
+    const request = PostingAuditRequest.parse(input);
+    const { signal, claim, version, document } = await observe();
+    const [row] = await serviceMonitor(desk, access, rules, async () => [signal])();
     if (!row?.posting || row.clock.status !== 'Closed') throw Error('CLOSED_POSTING_REQUIRED');
     const { employer, key, revision, opened, queue } = row;
     const digest = row.posting.digest;
+    if (
+      request.employer !== employer ||
+      request.key !== key ||
+      request.revision !== revision ||
+      request.count !== row.history.length ||
+      request.digest !== digest ||
+      request.source837 !== row.posting.source837 ||
+      request.source835 !== row.posting.source835
+    )
+      throw Error('SERVICE_CHANGED');
     const result = await desk.apply(
       { employer, key, revision, opened, queue },
       rules,
       undefined,
       access,
       async () => {
-        const [fresh] = await observe();
-        return fresh?.resolved === true && fresh.posting?.digest === digest;
+        const { signal: fresh } = await observe();
+        return (
+          fresh?.resolved === true &&
+          fresh.posting?.digest === digest &&
+          fresh.posting.source837 === request.source837 &&
+          fresh.posting.source835 === request.source835
+        );
       },
-      { confirmed: true, count: row.history.length, digest },
+      {
+        request,
+        claim,
+        version,
+        document,
+      },
     );
     if (!('csv' in result)) throw Error('SERVICE_DENIED');
     return { request: result.request, csv: result.csv };
   }
-  return Object.assign(monitor, { prepareAudit });
+  return Object.assign(monitor, {
+    prepareAudit,
+    acceptsViewer: (viewer: Monitor[1]['employee']) => isDeepStrictEqual(viewer, access.employee),
+  });
 }

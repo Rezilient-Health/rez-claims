@@ -1,3 +1,4 @@
+import { CsvDownload } from './CsvDownload.js';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ServiceBoard, ServiceCommand, serviceChoices } from '@rez-claims/contracts';
@@ -24,6 +25,65 @@ const guidance = {
   'Bank mismatch': 'Match the settlement amount and bank trace.',
   'Reconciliation overdue': 'Compare payment, remittance and acceptance records.',
 };
+function ClosedPosting({
+  row,
+  refresh,
+}: {
+  row: ServiceBoard[number];
+  refresh: () => Promise<unknown>;
+}) {
+  const [checked, setChecked] = useState(false);
+  const [message, notify] = useState('');
+  if (!row.posting || row.team !== 'Finance' || !row.resolved) return null;
+  const { source837, source835, digest } = row.posting;
+  return (
+    <div>
+      <h3>Posting audit</h3>
+      <p>{row.history.length} signed actions · Includes employee IDs and document fingerprints.</p>
+      <label className="service-sign">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => {
+            setChecked(e.target.checked);
+            notify('');
+          }}
+        />
+        <span>I reviewed the closed case and confirm this internal export.</span>
+      </label>
+      <CsvDownload
+        path="/api/posting-audit.csv"
+        filename={'posting-audit-' + row.key + '.csv'}
+        label="Download posting audit"
+        className="run-button"
+        confirmation={{
+          checked,
+          body: JSON.stringify({
+            action: 'EXPORT_AUDIT',
+            confirmed: checked,
+            key: row.key,
+            employer: row.employer,
+            revision: row.revision,
+            count: row.history.length,
+            digest,
+            source837,
+            source835,
+          }),
+          onComplete: () => {
+            setChecked(false);
+            notify('Audit prepared. Download started.');
+          },
+        }}
+        notify={notify}
+        refresh={() => {
+          setChecked(false);
+          void refresh();
+        }}
+      />
+      {message && <p role="status">{message}</p>}
+    </div>
+  );
+}
 function Decision({
   row,
   refresh,
@@ -63,6 +123,8 @@ function Decision({
   useEffect(() => {
     if (save.isError || save.isSuccess) retry.current?.focus();
   }, [save.isError, save.isSuccess]);
+  if (row.clock.status === 'Closed' && row.posting)
+    return <ClosedPosting row={row} refresh={refresh} />;
   if (!step)
     return row.clock.status === 'Closed' ? null : <p>{row.clock.primary} owns the next action.</p>;
   if (save.isError || save.isSuccess)
@@ -287,6 +349,8 @@ export function ServiceMonitor() {
                 row.resolved,
                 row.team,
                 row.posting?.digest,
+                row.posting?.source837,
+                row.posting?.source835,
               ].join('/')}
               row={row}
               refresh={async () => {

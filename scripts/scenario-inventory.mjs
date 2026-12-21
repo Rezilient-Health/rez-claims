@@ -143,8 +143,8 @@ export function inventory() {
       ...card,
       examples,
       workflow,
-      ticket: coding ? 1801 : families[family],
-      suite: coding ? sources.managed : (sources[family] ?? 'guided.test.mjs'),
+      ticket: key === 'posting/EXPORT_AUDIT' ? 1721 : coding ? 1801 : families[family],
+      suite: key === 'posting/EXPORT_AUDIT' ? 'posting-followup.mjs' : coding ? sources.managed : (sources[family] ?? 'guided.test.mjs'),
     };
   });
   return { claims, decisions, blockers, remittances: remittanceInventory() };

@@ -1,7 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServiceDesk, postingFollowup, createReceiptStore } from '@rez-claims/db';
-import { serviceChoices } from '@rez-claims/contracts';
+import { commandWorkspace, serviceChoices } from '@rez-claims/contracts';
 import { serviceFixture } from './service-clock-drill.mjs';
 
 export async function verifyPostingCase({ url, db, root }, store, snapshot, grant, posting) {
@@ -79,7 +80,18 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
       }
     } else await act('acknowledge', 0);
     await assert.rejects(act('close', 1), /SERVICE_CHANGED/);
-    await assert.rejects(monitor.prepareAudit(true), /CLOSED_POSTING_REQUIRED/);
+    const scope = {
+      action: 'EXPORT_AUDIT',
+      confirmed: true,
+      employer: row.employer,
+      key: row.key,
+      revision: row.revision,
+      count: 1,
+      digest: row.posting.digest,
+      source837: row.posting.source837,
+      source835: posting.digest,
+    };
+    await assert.rejects(monitor.prepareAudit(scope, employee), /CLOSED_POSTING_REQUIRED/);
     await act('wait', 1);
     latest = posting;
     await assert.rejects(monitor(), /FRESH_POSTING_REQUIRED/);
@@ -100,8 +112,128 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     await act('resume', 2, updated.posting.digest);
     await act('close', 3, updated.posting.digest);
     assert.equal((await monitor())[0].clock.status, 'Closed');
-    await assert.rejects(monitor.prepareAudit(false), /SERVICE_DENIED/);
-    const audit = await monitor.prepareAudit(true);
+    const request = { ...scope, count: 4, digest: updated.posting.digest };
+    await assert.rejects(monitor.prepareAudit({ ...request, confirmed: false }, employee));
+    await assert.rejects(
+      monitor.prepareAudit(request, { ...employee, employeeId: randomUUID() }),
+      /SERVICE_DENIED/,
+    );
+    for (const patch of [
+      { employer: 'SYN-OTHER' },
+      { key: 'SYN-OTHER' },
+      { revision: 2 },
+      { count: 2 },
+      { source837: 'a'.repeat(64) },
+      { source835: 'b'.repeat(64) },
+      { digest: scope.digest },
+    ])
+      await assert.rejects(
+        monitor.prepareAudit({ ...request, ...patch }, employee),
+        /SERVICE_CHANGED/,
+      );
+    const changedSource = postingFollowup(desk, access, policy, async () => {
+      const result = await read();
+      result.run.claims.find((c) => c.id === grant.claim).submission.source.sha256 = 'e'.repeat(64);
+      return result;
+    });
+    await assert.rejects(
+      changedSource.prepareAudit({ ...request, source837: 'e'.repeat(64) }, employee),
+      /SERVICE_CHANGED/,
+    );
+    const audit = await monitor.prepareAudit(request, employee);
+    assert.ok(audit.csv.includes(scope.source837 + ',' + posting.digest));
+    if (process.argv.includes('--posting-browser')) {
+      const { withControlBrowser } = await import('./control-browser.mjs');
+      const receipts = createReceiptStore(url);
+      let viewer = employee;
+      try {
+        await withControlBrowser(
+          root,
+          receipts,
+          async (page, origin) => {
+            await page.goto(origin + '/operations');
+            const panel = page.getByRole('region', { name: 'Service follow-up' });
+            const button = panel.getByRole('button', { name: 'Download posting audit' });
+            await button.waitFor();
+            for (const width of [1440, 768, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              assert.ok(await button.isDisabled());
+              await panel.getByRole('checkbox').check();
+              assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
+              if (process.env.POSTING_SHOTS)
+                await panel.screenshot({
+                  path: process.env.POSTING_SHOTS + 'audit-' + width + '.png',
+                });
+              const checkbox = await panel.getByRole('checkbox').boundingBox();
+              const label = await panel.getByText(/I reviewed the closed case/).boundingBox();
+              assert.ok(
+                checkbox.x + checkbox.width <= label.x &&
+                  checkbox.y < label.y + label.height &&
+                  checkbox.y + checkbox.height > label.y,
+              );
+              const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+              assert.equal(download.suggestedFilename(), 'posting-audit-' + row.key + '.csv');
+              const file = await readFile(await download.path(), 'utf8');
+              assert.equal(
+                file.replaceAll(file.split('\r\n')[1].split(',')[0], audit.request),
+                audit.csv,
+              );
+              await panel.getByText('Audit prepared. Download started.').waitFor();
+            }
+            const post = async (data) =>
+              page.request.post(origin + '/api/posting-audit.csv', {
+                data,
+                headers: {
+                  'x-synthetic-run': '1',
+                  'x-claims-workspace': commandWorkspace(
+                    viewer?.role ?? 'finance',
+                    employee.workspaceKey,
+                  ),
+                },
+              });
+            assert.equal((await post({ ...request, confirmed: false })).status(), 400);
+            assert.equal((await post({ ...request, count: 2 })).status(), 412);
+            const board = async () =>
+              page.request.get(origin + '/api/service-monitor', {
+                headers: {
+                  'x-claims-workspace': commandWorkspace(viewer.role, employee.workspaceKey),
+                },
+              });
+            viewer = { ...employee, role: 'pricing' };
+            assert.equal((await board()).status(), 403);
+            assert.equal((await post(request)).status(), 403);
+            viewer = { ...employee, employeeId: randomUUID() };
+            assert.equal((await board()).status(), 403);
+            assert.equal((await post(request)).status(), 403);
+            viewer = employee;
+            // Revoke after the server prepares the CSV but before the browser releases it.
+            let downloaded = false;
+            page.on('download', () => {
+              downloaded = true;
+            });
+            await page.route('**/api/posting-audit.csv', async (route) => {
+              const response = await route.fetch();
+              assert.equal(response.status(), 200);
+              viewer = null;
+              await route.fulfill({ response });
+            });
+            await panel.getByRole('checkbox').check();
+            await Promise.all([
+              page.waitForResponse((r) => r.url().endsWith('/api/session') && r.status() === 401),
+              button.click(),
+            ]);
+            await panel.waitFor({ state: 'hidden' });
+            assert.equal(downloaded, false);
+            assert.equal((await post(request)).status(), 401);
+          },
+          store,
+          'dist',
+          { access: async () => viewer, monitor: () => monitor },
+        );
+      } finally {
+        await receipts.close();
+      }
+    }
     assert.equal(audit.csv.trim().split('\r\n').length, 5);
     for (const value of [
       posting.claimReference,
@@ -121,8 +253,9 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     assert.equal(
       (
         await db.query(
-          "SELECT employee_id FROM audit_events WHERE entity_id=$1 AND action='PREPARE_POSTING_AUDIT'",
-          [audit.request],
+          `SELECT a.employee_id FROM audit_events a JOIN local_service_log s ON s.id=a.entity_id
+            WHERE a.id=$1 AND a.action='PREPARE_POSTING_AUDIT' AND s.case_key=$2 AND s.sequence=4`,
+          [audit.request, row.key],
         )
       ).rows[0].employee_id,
       grant.employee,

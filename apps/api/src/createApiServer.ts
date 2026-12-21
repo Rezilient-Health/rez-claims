@@ -1,4 +1,4 @@
-import { ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
+import { PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
 import { refreshReads } from './refreshReads.js';
@@ -173,7 +173,13 @@ export function createApiServer(
     inbox(actor:EmployeeAudit):Promise<ScheduleInbox>;
     command(actor:EmployeeAudit,command:ScheduleCommand):Promise<void>;
   }|undefined,
-  serviceAccess?:(employee:VerifiedEmployee)=>((command?:ServiceCommand)=>Promise<ServiceBoard>)|undefined,
+  serviceAccess?: (employee: VerifiedEmployee) => (
+    ((command?: ServiceCommand) => Promise<ServiceBoard>) & {
+      acceptsViewer?: (viewer: VerifiedEmployee) => boolean;
+      prepareAudit?: (input: PostingAuditRequest, viewer: VerifiedEmployee) =>
+        Promise<{ request: string; csv: string }>;
+    }
+  ) | undefined,
 ) {
   const overviews = refreshReads<Overview>();
   const registers = refreshReads<LocalRuns>();
@@ -865,9 +871,35 @@ export function createApiServer(
           return;
         } catch { return send(503,{error:'workflows_unavailable'}); }
       }
+      if (request.url === '/api/posting-audit.csv') {
+        if (request.method !== 'POST') return send(405,{error:'confirmation_required'});
+        if (!employee || role !== 'finance' || !displayed ||
+            request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1') return send(403,{error:'permission_denied'});
+        const monitor = serviceAccess?.(employee);
+        if (!monitor?.prepareAudit) return send(403,{error:'permission_denied'});
+        let body = '';
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 2048) return send(413,{error:'too_large'});
+        }
+        let scope: PostingAuditRequest;
+        try { scope = PostingAuditRequest.parse(JSON.parse(body)); }
+        catch { return send(400,{error:'invalid_scope'}); }
+        if (!(await maySubmit())) return;
+        try {
+          const result = await readForSession(monitor.prepareAudit(scope,employee));
+          if (result) return csv('posting-audit-'+scope.key,result.data.csv);
+        } catch (error) {
+          if (error instanceof Error && error.message === 'SERVICE_DENIED')
+            return send(403,{error:'permission_denied'});
+          return send(412,{error:'unverified_history'});
+        }
+        return;
+      }
       if (request.url === '/api/service-monitor') {
         const monitor = employee && role !== 'observer' && serviceAccess?.(employee);
-        if (!monitor || !displayed) return send(403, {error:'permission_denied'});
+        if (!monitor || !displayed || !employee || (monitor.acceptsViewer && !monitor.acceptsViewer(employee))) return send(403, {error:'permission_denied'});
         response.setHeader('Cache-Control','no-store');
         let command: ServiceCommand | undefined;
         if (request.method === 'POST') {

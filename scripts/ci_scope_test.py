@@ -51,6 +51,17 @@ class ValidationScope(unittest.TestCase):
         self.assertTrue(all(select("workflow_dispatch", {"docs/STATUS.md"}).values()))
         self.assertTrue(select("pull_request", set())["reports"])
 
+    def test_posting(self):
+        for path in ("scripts/posting-followup.mjs", "scripts/ledger-drill.mjs"):
+            for event in ("push", "pull_request"):
+                plan = select(event, {path})
+                self.assertFalse(plan["runtime"])
+                self.assertTrue(plan["posting"] and plan["postgres"] and plan["browser"])
+        for path in ("packages/db/src/serviceDesk.ts", "apps/web/src/CsvDownload.tsx"):
+            plan = select("pull_request", {path})
+            self.assertTrue(plan["posting"] and plan["runtime"])
+        self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["posting"])
+
     def test_reports(self):
         for path in ("apps/api/src/employeeAccess.ts", "apps/web/src/SomeReport.tsx",
                      "apps/web/src/QueueAging.tsx", "scripts/registered-report-browser.mjs"):

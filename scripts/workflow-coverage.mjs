@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import {
-  EnrollmentCommand, serviceSteps, ReportRequest, Certification, postingOutcomes,
+  PostingAuditRequest, EnrollmentCommand, serviceSteps, ReportRequest, Certification, postingOutcomes,
   LabEvent, LocalCommand,
   OpsCommand,
   PlanChange,
@@ -26,7 +26,7 @@ const required = {
   clock: serviceSteps,
   audience: ReportRequest.shape.audience.options,
   certification: commands(Certification),
-  posting: postingOutcomes,
+  posting: [...postingOutcomes, PostingAuditRequest.shape.action.value],
   benefits: commands(LabEvent, 'kind'),
   local: commands(LocalCommand),
   ops: commands(OpsCommand),

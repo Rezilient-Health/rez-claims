@@ -176,6 +176,16 @@ export const ServiceCommand = z.strictObject({
   postingDigest: digest.optional(),
 });
 export type ServiceCommand = z.infer<typeof ServiceCommand>;
+export const PostingAuditRequest = z.strictObject({
+  action: z.literal('EXPORT_AUDIT'),
+  ...Case.pick({ employer: true, key: true, revision: true }).shape,
+  confirmed: z.literal(true),
+  count: z.int().positive(),
+  digest,
+  source837: digest,
+  source835: digest,
+});
+export type PostingAuditRequest = z.infer<typeof PostingAuditRequest>;
 export const serviceReasons = [
   'Missing feed',
   'Response overdue',
@@ -194,6 +204,8 @@ export const ServiceBoard = z.array(
     posting: z
       .strictObject({
         digest,
+        source837: digest,
+        source835: digest,
         billing: z.enum(['HB', 'PB']),
         lines: z.array(z.int().positive()),
         unlinked: z.int().nonnegative(),

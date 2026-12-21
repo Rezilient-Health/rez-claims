@@ -338,7 +338,8 @@
       "posting/UNMATCHED",
       "posting/REVERSED",
       "posting/VARIANCE",
-      "posting/MISSING"
+      "posting/MISSING",
+      "posting/EXPORT_AUDIT"
     ]
   }
 ]

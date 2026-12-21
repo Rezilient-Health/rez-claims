@@ -94,7 +94,7 @@ jobs:
         run: node scripts/schedule-drill.mjs
       - if: steps.scope.outputs.browser == 'true'
         run: npx playwright install --with-deps chromium
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.posting == 'true'
         run: node scripts/ledger-drill.mjs --posting-browser
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/route-scope-browser.mjs
