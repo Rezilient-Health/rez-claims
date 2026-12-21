@@ -1,3 +1,5 @@
+import type { createLocalClaims } from '@rez-claims/db';
+import { RouteComparison, Participation } from '@rez-claims/contracts';
 import {managedTestRoute} from '@rez-claims/db';
 import { compareEnrollment, reviewPayee, providerParticipation, submissionGate } from '@rez-claims/domain';
 import { controlScope } from '@rez-claims/db';
@@ -186,4 +188,44 @@ export async function reviewTest837(
   const bytes = await archive.readVerifiedArchive(result.index.sha256);
   if(!bytes)throw Error('ARCHIVE_READ_FAILED');
   return {status:'review' as const,task:await store.evaluate(receiptId,ordinal,bytes,route,policy,sign)};
+}
+
+// The host provides verified employer history and a claim-specific site assignment.
+// Never select a site just because it is the only route for this employer.
+export async function inspectEmployerRoute(
+  directory: Pick<ReturnType<typeof createLocalClaims>, 'employers'>,
+  assignment: unknown,
+  roster: unknown,
+  ...args: Parameters<typeof verified837>
+) {
+  const scope = RouteComparison.safeParse(assignment).data;
+  const network = Participation.safeParse(roster).data;
+  const hold = (reason: string) => ({ reason, paymentAllowed: false } as const);
+  if (!scope || scope.receipt !== args[2] || !network || network.version !== scope.network ||
+      network.group !== scope.group || network.organization !== scope.organization)
+    return hold('Verify employer scope');
+  const verified = await verified837(...args);
+  if (verified.status === 'duplicate') return hold('Review original submission');
+  const item = inspectTestSubmissions(verified.bytes)[scope.ordinal - 1];
+  if (!item || item.ordinal !== scope.ordinal || item.group !== scope.group ||
+      item.frequency !== '1' || item.issues.length || item.drugDetail || !item.lines.length)
+    return hold('Verify submission');
+  const form = item.form === '837P' ? 'PB' :
+    item.form === '837I' && item.facility === '13' ? 'HB_OUTPATIENT' : null;
+  const events = (await directory.employers()).history.map(e => e.change).filter(e => e.group === scope.group);
+  if (!form || events.length !== scope.revision || events[0]?.action !== 'register_employer' ||
+      events[0].roster !== scope.roster) return hold('Verify dated setup');
+  const routes = events.filter(e => e.action === 'add_route');
+  for (const line of item.lines) {
+    const date = line.dates[0]?.replace(/^(....)(..)(..)$/, '$1-$2-$3');
+    if (!date || line.dates.length !== 1) return hold('Verify service date');
+    const matched = routes.filter(r => r.plan === scope.plan && r.system === scope.system &&
+      r.location === scope.location && r.start <= date && date <= r.end);
+    const route = matched[0];
+    if (matched.length !== 1 || !route?.comparison?.confirmed ||
+        ![form, 'BOTH'].includes(route.comparison.forms) || route.comparison.network !== scope.network ||
+        route.schedule !== scope.schedule || route.funding !== scope.funding || route.contract !== scope.contract)
+      return hold('Verify dated setup');
+  }
+  return providerParticipation(item, scope.organization, network);
 }

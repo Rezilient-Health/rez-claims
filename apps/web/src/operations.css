@@ -790,3 +790,20 @@
     border-color: var(--rez-action-blue);
   }
 }
+.ops .op-fields label.route-confirm {
+  grid-column: 1 / -1;
+  grid-template-columns: 20px minmax(0, 1fr);
+  text-transform: none;
+  align-items: start;
+  gap: 10px;
+  line-height: 20px;
+}
+.ops .op-fields .route-confirm input {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+}
+.ops .op-fields .route-confirm + button {
+  grid-column: 1 / -1;
+}

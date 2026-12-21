@@ -107,7 +107,7 @@
   {
     "id": "enrollment",
     "title": "Enrollment and patient identity",
-    "stage": "Benefits",
+    "stage": "Admin and Benefits",
     "file": "docs/workflows/enrollment.md",
     "coverage": [
       "ops/register_employer",

@@ -20,6 +20,11 @@ export const employerChanges = [
     contract: code,
     schedule: code,
     funding: code,
+    comparison: z.strictObject({
+      network: code,
+      forms: z.enum(['PB', 'HB_OUTPATIENT', 'BOTH']),
+      confirmed: z.literal(true),
+    }).optional(),
   }),
   z.strictObject({
     ...base,
@@ -179,4 +184,22 @@ export const IdentityEvidence = IdentityScope.extend({
     reference: z.string().regex(/^SYN-MPI-[A-Z0-9-]{1,24}$/),
     start: z.iso.date(), end:z.iso.date(),
   }).refine(r=>r.start<=r.end)).max(100),
+});
+
+// Trusted site assignment for one archived test claim. This never enables a payout.
+export const RouteComparison = z.strictObject({
+  enabled: z.literal(true),
+  organization: code,
+  group: code,
+  revision: z.int().positive(),
+  receipt: z.uuid(),
+  ordinal: z.int().positive(),
+  plan: code,
+  system: code,
+  location: code,
+  contract: code,
+  funding: code,
+  schedule: code,
+  roster: code,
+  network: code,
 });

@@ -289,7 +289,7 @@ Each row identifies the review owner and suggested check. The service validates 
 | [ops/configure](../docs/CONNECTOR_MAP.md) | Admin | connection scope, role grant | Review internal authorization and partner file access | Obtain approved scope without sharing secrets | Human | [ops/configure](../scripts/guided.test.mjs) |
 | [ops/access](../docs/CONNECTOR_MAP.md) | Admin | connection scope, role grant | Review internal authorization and partner file access | Obtain approved scope without sharing secrets | Human | [ops/access](../scripts/guided.test.mjs) |
 | [ops/schedule](../docs/workflows/pricing.md) | Admin | schedule revision, authorization, effective interval | Review candidate schedule with Pricing | Obtain an authorized effective schedule | Human | [ops/schedule](../scripts/guided.test.mjs) |
-| [ops/add_route](../docs/workflows/enrollment.md) | Admin | employer group, service site, dated route | Review linked routing for every line | Obtain unambiguous dated routing before funding | Check | [ops/add_route](../scripts/guided.test.mjs) |
+| [ops/add_route](../docs/workflows/enrollment.md) | Admin | employer group, service site, dated route, network and claim scope | Review linked routing for every line | Obtain unambiguous dated routing before funding | Check | [ops/add_route](../scripts/guided.test.mjs) |
 | [ops/register_employer](../docs/workflows/enrollment.md) | Benefits | employer record, enrollment period | Check overlapping periods | Obtain confirmed group and enrollment dates | Human | [ops/register_employer](../scripts/guided.test.mjs) |
 | [ops/add_coverage](../docs/workflows/enrollment.md) | Benefits | employer record, enrollment period | Check overlapping periods | Obtain confirmed group and enrollment dates | Human | [ops/add_coverage](../scripts/guided.test.mjs) |
 | [ops/review_services](../docs/workflows/pricing.md) | Pricing | every submitted line, line adjustments, total | Show line differences before total review | Identify each unmatched line and obtain its rate | Check | [ops/review_services](../scripts/guided.test.mjs) |
@@ -348,7 +348,7 @@ Each row identifies the review owner and suggested check. The service validates 
 | --- | --- | --- | --- | --- | --- | --- |
 | [followup/verify_site](../docs/workflows/intake.md) | Benefits | service location, dated facility record | Review the site confirmation or correction | Obtain dated site confirmation | Compare | [followup/verify_site](../scripts/guided.test.mjs) |
 | [followup/verify_rate](../docs/workflows/intake.md) | Admin | held line, rate revision | Review the source with Pricing | Obtain a corrected rate source | Check | [followup/verify_rate](../scripts/guided.test.mjs) |
-| [followup/verify_route](../docs/workflows/intake.md) | Admin | employer group, service site, dated route | Review linked routing for every line | Obtain unambiguous dated routing before funding | Check | [followup/verify_route](../scripts/guided.test.mjs) |
+| [followup/verify_route](../docs/workflows/intake.md) | Admin | employer group, service site, dated route, network and claim scope | Review linked routing for every line | Obtain unambiguous dated routing before funding | Check | [followup/verify_route](../scripts/guided.test.mjs) |
 | [followup/verify_policy](../docs/workflows/intake.md) | Benefits | service date, plan identification, outstanding request | Review available responses before another request | Obtain dated written confirmation internally | Human | [followup/verify_policy](../scripts/guided.test.mjs) |
 
 ### reply · RP-1738

@@ -272,3 +272,40 @@ test('Finance checks separate enrollment and current independent approval withou
   }
   assert.equal(inspect({}, {...current,revision:'SYN-E3'}).payee,undefined);
 });
+
+import { inspectEmployerRoute } from '@rez-claims/worker';
+test('employer site comparison requires current group, route, network and form permission', async () => {
+  const receipt = crypto.randomUUID();
+  const scope = {
+    enabled: true, receipt, ordinal: 1, organization: providers.organization,
+    group: providers.group, revision: 2, plan: 'SYN-P', system: 'SYN-X', location: 'SYN-N',
+    contract: 'SYN-C', funding: 'SYN-F', schedule: 'SYN-S', network: providers.version, roster: 'SYN-R',
+  };
+  const { group, plan, system, location, contract, schedule, funding, roster, network } = scope;
+  const registration = {action:'register_employer',revision:0,group,issuer:'SYN-I',roster};
+  const site = {
+    action:'add_route', revision:1, group, plan, system, location, contract, schedule, funding,
+    start:'2026-12-08',end:'2026-12-08',
+  };
+  const compare = async (forms, patch={}, changes={}, bytes=providerFile('outpatient','NM1*71*1*EXAMPLE*TEST****XX*'+attending))=>{
+    const sha256=createHash('sha256').update(bytes).digest('hex');
+    const saved={...site,...(forms && {comparison:{network,forms,confirmed:true}}),...changes};
+    const employers=async()=>({history:[registration,saved].map(change=>({change}))});
+    return inspectEmployerRoute({employers},{...scope,...patch},providers,{
+      archiveMetadata:async receipt_id=>({receipt_id,archive_ref:sha256+'.bin',sha256,size:BigInt(bytes.length)}),
+    },{readVerifiedArchive:async()=>bytes},receipt,route);
+  };
+  for (const forms of ['BOTH','HB_OUTPATIENT']) {
+    const checked=await compare(forms);
+    assert.equal(checked.reason,'Confirm dated findings');
+    assert.equal(checked.paymentAllowed,false);
+  }
+  for (const forms of ['PB',undefined])assert.equal((await compare(forms)).reason,'Verify dated setup');
+  for(const patch of [{enabled:false},{receipt:crypto.randomUUID()},{network:'SYN-OTHER'},{group:'SYN-OTHER'},
+    {revision:3},{ordinal:2},{roster:'SYN-X'},{contract:'SYN-X'},{schedule:'SYN-X'},{funding:'SYN-X'},{location:'SYN-X'}])
+    assert.equal((await compare('BOTH',patch)).findings,undefined);
+  assert.equal((await compare('BOTH',{},{start:'2026-12-09'})).reason,'Verify dated setup');
+  const pb=providerFile('office','NM1*82*1*EXAMPLE*TEST****XX*'+rendering);
+  assert.equal((await compare('PB',{},{},pb)).reason,'Confirm dated findings');
+  assert.equal((await compare('HB_OUTPATIENT',{},{},pb)).reason,'Verify dated setup');
+});

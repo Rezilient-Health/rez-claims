@@ -105,6 +105,8 @@ jobs:
         run: node scripts/schedule-drill.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: npx playwright install --with-deps chromium
+      - if: env.FULL == 'true'
+        run: node scripts/route-scope-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/workflows-browser.mjs && node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs && node scripts/managed-processing.mjs
       - if: env.FULL == 'true'

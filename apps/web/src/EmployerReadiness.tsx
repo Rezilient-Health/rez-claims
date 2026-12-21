@@ -128,6 +128,15 @@ export function EmployerReadiness({
                     <span>
                       Contract {r.contract} · Schedule {r.schedule} · Account {r.funding}
                     </span>
+                    <span>
+                      {r.comparison
+                        ? r.comparison.network + ' · ' + {
+                            PB: 'Professional',
+                            HB_OUTPATIENT: 'Hospital outpatient',
+                            BOTH: 'Professional and hospital outpatient',
+                          }[r.comparison.forms] + ' comparison'
+                        : 'Claim comparison off'}
+                    </span>
                     {r.missing.some((g) => g !== 'reportingGroup') && (
                       <small>
                         {r.missing
