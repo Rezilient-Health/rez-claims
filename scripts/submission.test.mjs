@@ -206,3 +206,36 @@ test('837I attending evidence requires a current participating roster and never 
   assert.equal((await compareProviders(bytes,{...providers,records:providers.records.map(r=>({...r,participating:false}))})).findings[1].result,'Review nonparticipation');
   assert.equal((await compareProviders(bytes,{...providers,records:providers.records.slice(1)})).findings[0].result,'Request dated participation');
 });
+
+import { inspectPayee } from '../apps/worker/dist/claimArchive.js';
+test('verified billing pair requires one effective approved mapping and cannot supply bank instructions',async()=>{
+  const scope = {organization:'SYN-ORG',group:'SYN-GROUP',contract:'SYN-C',plan:'SYN-A',
+    location:'SYN-N',revision:'SYN-V1',enabled:true};
+  const row = {form:'837P',billingNpi:billing,tin:'000000001',mapping:'SYN-M1',payee:'SYN-P1',
+    start:'2026-12-08',end:'2026-12-08',status:'approved',approvalRevision:'SYN-V1'};
+  const text = source('office').replace('XX*SYN-PROVIDER','XX*'+billing).replace('EI*000000000','EI*'+row.tin);
+  assert.ok(!JSON.stringify(parse(text)).includes(row.tin));
+  async function compare(rows, config=scope, input=text) {
+    const bytes=Buffer.from(input);
+    const sha256=createHash('sha256').update(bytes).digest('hex');
+    const result=await inspectPayee(1,config,{scope,rows},{
+      archiveMetadata:async receipt_id=>({receipt_id,archive_ref:sha256+'.bin',sha256,size:BigInt(bytes.length)}),
+    },{readVerifiedArchive:async()=>bytes},'original',route);
+    assert.equal(result.paymentAllowed,false);
+    assert.doesNotMatch(JSON.stringify(result),/00000000|JORDAN|EXAMPLE/);
+    return result;
+  }
+  assert.equal((await compare([row])).payee,row.payee);
+  for (const change of [
+    {status:'pending'}, {status:'revoked'}, {approvalRevision:'SYN-V0'}, {form:'837I'},
+    {start:'2026-12-07',end:'2026-12-07'}, {billingNpi:rendering}, {tin:'000000002'},
+    {bank:'SYN-BANK'},
+  ]) assert.equal((await compare([{...row,...change}])).payee,undefined);
+  assert.equal((await compare([row,{...row,mapping:'SYN-M2'}])).reason,'Conflicting payee mappings');
+  assert.equal((await compare([row],null)).reason,'Payee lookup disabled');
+  assert.equal((await compare([row],{...scope,plan:'SYN-B'})).reason,'Verify directory scope');
+  assert.equal((await compare([row],scope,text.replace('REF*EI','REF*XX'))).reason,'Verify billing identifiers');
+  const hb = source('outpatient').replace('XX*SYN-PROVIDER','XX*'+billing).replace('EI*000000000','EI*'+row.tin);
+  assert.equal((await compare([row],scope,hb)).payee,undefined);
+  assert.equal((await compare([{...row,form:'837I'}],scope,hb)).payee,row.payee);
+});

@@ -1,5 +1,5 @@
 import {managedTestRoute} from '@rez-claims/db';
-import { providerParticipation, submissionGate } from '@rez-claims/domain';
+import { reviewPayee, providerParticipation, submissionGate } from '@rez-claims/domain';
 import { controlScope } from '@rez-claims/db';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
@@ -60,6 +60,17 @@ export async function inspectParticipation(
     ordinal: item.ordinal, ...providerParticipation(item, organization, roster),
   }));
   return {status:'compared' as const, receiptId:verified.receiptId, claims};
+}
+
+// Resolve scope by receipt and ordinal outside the file, never from an 837 party.
+export async function inspectPayee(
+  ordinal: number, scope: unknown, directory: unknown, ...args: Parameters<typeof verified837>
+) {
+  const verified = await verified837(...args);
+  if (verified.status === 'duplicate') return verified;
+  const item = inspectTestSubmissions(verified.bytes)[ordinal - 1];
+  if (!item || item.ordinal !== ordinal) throw Error('INVALID_CLAIM_ORDINAL');
+  return {receiptId:verified.receiptId, ordinal, ...reviewPayee(item,scope,directory)};
 }
 
 // Separate from read-only preflight. Scope ISA13 to the interchange parties,

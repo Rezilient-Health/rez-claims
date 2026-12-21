@@ -52,3 +52,9 @@ Special scenarios remain subject to processing flags and earlier blocking checks
 The read-only worker comparison reopens a verified test archive. Benefits compares the billing provider with the dated roster separately from the professional rendering provider and facility attending provider. A service-level rendering identifier applies only to that service. Missing identity, an outdated roster, conflicting or inactive entries and unsupported date ranges require follow-up. Compare a corrected version against the original file and retain the earlier response. Claims Review must confirm any finding.
 
 This conservative synthetic profile does not establish which clinician roles the partner requires. The comparison returns roles, service line numbers, roster version and findings. Identifiers stay out of the returned report. The existing signed billing roster response remains limited to one service. Multi-role findings cannot use that sign-off to clear a hold. Production participation rules and evidence ownership remain open under R15.
+
+### Payee comparison
+
+The disabled-by-default worker lookup uses the original test receipt and claim ordinal. A trusted host must separately provide a synthetic organization, group, contract, plan, location and exact directory revision. Compare the billing NPI and billing tax identifier with one approved mapping for the claim form and every service date. Keep conflicting, expired, revoked and unmatched rows with Finance. Record only mapping and payee references in the comparison. No bank data is accepted. A candidate still requires independent verification.
+
+This read-only comparison has no route to release funds. Finance must resolve R01–R05, including HB and PB enrollment, grouping and destination verification, before any operational use.

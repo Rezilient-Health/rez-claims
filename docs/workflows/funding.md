@@ -2,7 +2,13 @@
 
 ```mermaid
 flowchart TD
-A[Approved positive claim] --> B[Group eligible payments]
+A[Approved positive claim] --> J{Lookup enabled for verified scope?}
+J -->|No| K[Finance holds and verifies directory]
+J -->|Yes| L{One approved billing NPI and TIN mapping for all service dates?}
+L -->|Missing expired conflicting or revoked| K
+L -->|Yes| M[Finance independently verifies payee and separate bank enrollment]
+M -->|Unconfirmed| K
+M -->|Confirmed| B[Group eligible payments]
 B --> C{Employer funds available?}
 C -->|No| D[Hold and confirm replenishment]
 D --> C
