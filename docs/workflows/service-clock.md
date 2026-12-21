@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart TD
-A[Bind employer case and dated calendar] --> B{Authorized primary or backup?}
+X[Check expected feed or operational alert] --> A[Bind employer case and dated calendar] --> B{Authorized primary or backup?}
 B -->|No| C[Deny access]
 B -->|Yes| D[Replay confirmed history]
 D --> E{Service status}
@@ -18,7 +18,7 @@ K -->|Acknowledge| L[Accept assignment]
 K -->|Transfer| M[Swap owner and backup. Keep time]
 K -->|Wait| N[Apply external wait policy]
 K -->|Resume| O[Continue remaining time]
-K -->|Close| P[Require acknowledgment and no pending wait]
+K -->|Close| P[Require acknowledgment and verified recovery]
 L --> Q[Record employee and evidence]
 M --> Q
 N --> Q

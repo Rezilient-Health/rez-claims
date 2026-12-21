@@ -85,7 +85,7 @@ Each row identifies the review owner and suggested check. The service validates 
 | [clock/wait](../docs/workflows/service-clock.md) | Operations | acknowledgment, written request, calendar | Record wait and apply the assigned clock policy | Keep the item active | Human | [clock/wait](../scripts/service-clock-drill.mjs) |
 | [clock/resume](../docs/workflows/service-clock.md) | Operations | pending request, dated response | Resume the remaining time | Keep waiting and monitor the deadline | Human | [clock/resume](../scripts/service-clock-drill.mjs) |
 | [clock/transfer](../docs/workflows/service-clock.md) | Operations | primary, designated backup, handoff reference | Transfer and request acknowledgment without resetting time | Retain the original owner | Human | [clock/transfer](../scripts/service-clock-drill.mjs) |
-| [clock/close](../docs/workflows/service-clock.md) | Operations | acknowledgment, resolution evidence, waiting state | Close only the service item | Preserve the open issue and any payment hold | Human | [clock/close](../scripts/service-clock-drill.mjs) |
+| [clock/close](../docs/workflows/service-clock.md) | Operations | acknowledgment, verified source recovery, waiting state | Close only the service item | Preserve the open issue and any payment hold | Human | [clock/close](../scripts/service-clock-drill.mjs) |
 
 ### audience · RP-1756
 

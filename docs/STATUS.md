@@ -8,7 +8,7 @@
 
 **Lane 8 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 8.3 Worker reliability · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.5 Disaster recovery · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.1–8.2 Service ownership and clocks · local, pending acceptance |
-| Current item | 8.3 Worker reliability · RP-1721 |
+| Previous item | 8.3–8.4 Worker restart and alert follow-up · local, pending acceptance |
+| Current item | 8.5 Disaster recovery · RP-1755 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/claims-service-levels / 495a300 |
-| Scope / paths | Operations readiness |
-| Next concrete step | Rehearse duplicate jobs, lease loss, dead letters, backlog recovery and restart |
-| Next item in phase | 8.4 Monitoring and service follow-up |
-| Next queued package | 8.4 Monitoring and service follow-up |
+| Branch / base | work/rp-1755-monitoring / 3433efb |
+| Scope / paths | Operational recovery |
+| Next concrete step | Verify service history and financial evidence after isolated restore and deployment rollback |
+| Next item in phase | 8.6 Performance and isolation |
+| Next queued package | 8.6 Performance and isolation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 414 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 20 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 8.3–8.4 Worker restart and alert follow-up
+
+RP-1721 and RP-1755 · Verified abandoned leases, dead letters, 52 queued deliveries and 104 existing files after restart. Authorized Operations monitoring binds seven alert types to a signed recovery workflow. 417 tests, restricted diagrams, desktop, tablet, phone, keyboard, touch and 44 mixed alerts passed. The controlled host supplies observations and service grants. Production calendars, feeds and notifications remain open.
 
 ## December 21 · 8.1–8.2 Service ownership and clocks
 

@@ -24,7 +24,12 @@ function permitted({ employee, team }: Access) {
 // again inside the transaction. The browser cannot nominate a team, employer or start time.
 export function createServiceDesk(url: string, authorize: () => Promise<Access | null>) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
-  async function apply(record: ServiceCase, configured: ServicePolicy, decision?: Decision) {
+  async function apply(
+    record: ServiceCase,
+    configured: ServicePolicy,
+    decision?: Decision,
+    expected?: Access,
+  ) {
     const item = structuredClone(record);
     const policy = ServicePolicy.parse(configured);
     const command = decision && { ...decision };
@@ -32,7 +37,12 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
     return db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${item.employer}),hashtext(${item.key}))`;
       const access = await authorize();
-      if (!access || access.employer !== item.employer || !permitted(access))
+      if (
+        !access ||
+        (expected && !isDeepStrictEqual(expected, access)) ||
+        access.employer !== item.employer ||
+        !permitted(access)
+      )
         throw Error('SERVICE_DENIED');
       const employee = VerifiedEmployee.parse(access.employee);
       const rows = await tx.local_service_log.findMany({

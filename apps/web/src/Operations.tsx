@@ -1,3 +1,4 @@
+import { ServiceMonitor } from './ServiceMonitor.js';
 import { SchedulePanel } from './SchedulePanel.js';
 import { WorkflowLibrary } from './WorkflowLibrary.js';
 import { ReviewLab } from './ReviewAnalysis.js';
@@ -203,7 +204,7 @@ function EvidenceSection({
 
 const review = (c: CaseRow) => '/runs?batch=' + c.batch + '&claim=' + c.id;
 type Action = OpsCommand | LocalCommand;
-export function Operations({ simulation }: { simulation: boolean }) {
+export function Operations({ simulation,monitor }: { simulation: boolean; monitor?:boolean }) {
   const { read: readEvidence } = useWorkspaceEvidence();
   async function read(url: string, signal: AbortSignal) {
     const r = await readEvidence('/api/' + url, { signal });
@@ -584,6 +585,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
               </Link>
             ))}
           </div>
+          {monitor && <ServiceMonitor />}
           <AlertPanel
             batch={undefined}
             remember
