@@ -58,8 +58,11 @@ HV -->|Yes| UV[Claims reviewer confirms unpaid void with no ledger entry]
 UV --> DONE[Preserve original and block duplicate voids]
 H -->|Yes| HR{Replacement comparison enabled?}
 HR -->|No| C
-HR -->|Yes| I
-D -->|Original| I{Signed schedule covers every line?}
+HR -->|Yes| EDIT
+D -->|Original| EDIT{Service shape, code, modifiers, site, units and revenue valid?}
+EDIT -->|No| BAD[Hold for coding review and verify source or mapping]
+BAD --> NA
+EDIT -->|Yes| I{Signed schedule covers every line?}
 I -->|Competing rates| CR[Show only mapped entries for this line]
 CR --> CP[Pricing confirms conflict and requests written precedence or disputes]
 CP --> NA

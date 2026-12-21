@@ -71,6 +71,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
     versions: Object.keys(guides),
   });
   const results: Submission[] = [];
+  const serviceSeen = new Set<Line>();
   let form: Form | undefined, claim: Submission | undefined, line: Line | undefined;
   let billingNpi: string | undefined;
   let taxId: string | undefined, billingParty = false;
@@ -227,16 +228,21 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
     if (['SV1', 'SV2', 'SV3'].includes(tag!)) {
       if (
         !line ||
-        line.cents !== -1 ||
+        serviceSeen.has(line) ||
         tag !== ({ '837P': 'SV1', '837I': 'SV2', '837D': 'SV3' } as const)[form]
       ) {
         claim.issues.push('SERVICE_SHAPE');
         continue;
       }
+      serviceSeen.add(line);
       const institutional = form === '837I';
       const [qualifier, code = '', ...mods] = (institutional ? b : a).split(component);
       line.code = code;
-      line.modifiers = mods.filter(Boolean);
+      // Never shift a modifier over an empty position or interpret a description as one.
+      while (mods.at(-1) === '') mods.pop();
+      if (mods.length > 4 || mods.some(m => !/^[A-Z0-9]{2}$/.test(m)) ||
+          new Set(mods).size !== mods.length) claim.issues.push('MODIFIER_SHAPE');
+      line.modifiers = mods.slice(0, 4);
       line.revenue = institutional ? a : '';
       line.cents = money(institutional ? c : b);
       line.unitBasis = institutional ? d : c;
