@@ -3,7 +3,8 @@ import { inspectEnvelope } from './envelope.js';
 // Read-only 5010 test profile. No fixture sidecar, partner acceptance or pricing.
 const guides = { '005010X222A1': '837P', '005010X223A2': '837I', '005010X224A2': '837D' } as const;
 type Form = (typeof guides)[keyof typeof guides];
-type Line = {
+type Clinicians = { rendering?: string; attending?: string };
+type Line = Clinicians & {
   control?: string;
   number: string;
   code: string;
@@ -15,7 +16,8 @@ type Line = {
   dates: string[];
   pos: string;
 };
-export type Submission = {
+export type Submission = Clinicians & {
+  billingNpi?: string;
   form: Form;
   transaction: number;
   ordinal: number;
@@ -68,6 +70,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
   });
   const results: Submission[] = [];
   let form: Form | undefined, claim: Submission | undefined, line: Line | undefined;
+  let billingNpi: string | undefined;
   let transaction = 0,
     start = 0,
     guide = '',
@@ -93,6 +96,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       start = results.length;
       ids.clear();
       level = billing = insured = group = order = '';
+      billingNpi = undefined;
       provider = subscriber = patient = false;
     }
     if (tag === 'SE') {
@@ -107,6 +111,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       level = c;
       if (c === '20' && !b) {
         billing = a;
+        billingNpi = undefined;
         insured = '';
         provider = subscriber = patient = false;
         group = order = '';
@@ -118,7 +123,10 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       else throw Error('INVALID_HIERARCHY');
     }
     if (!claim && tag === 'NM1') {
-      if (level === '20' && a === '85') provider = !!s[9]?.trim();
+      if (level === '20' && a === '85') {
+        billingNpi = billingNpi === undefined && s[8] === 'XX' ? s[9]?.trim() ?? '' : '';
+        provider = !!billingNpi;
+      }
       if (level === '22' && a === 'IL') subscriber = !!s[9]?.trim();
       if (level === '23' && a === 'QC') patient = !!c.trim() && !!d.trim();
     }
@@ -147,6 +155,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
         otherCoverage: false,
         cents: money(b),
         provider,
+        ...(billingNpi && { billingNpi }),
         subscriber,
         patient: level === '22' ? subscriber : patient,
         statement: [],
@@ -163,6 +172,16 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       results.push(claim);
     }
     if (!claim) continue;
+    if (tag === 'NM1' && (a === '82' || a === '71')) {
+      const scope = line ?? claim;
+      const key = a === '82' ? 'rendering' : 'attending';
+      if ((key === 'attending' && (form !== '837I' || line)) ||
+          (!line && claim.otherCoverage) || scope[key] !== undefined ||
+          s[8] !== 'XX' || !/^\d{10}$/.test(s[9] ?? '')) {
+        claim.issues.push('PROVIDER_SCOPE');
+        scope[key] = '';
+      } else scope[key] = s[9]!;
+    }
     if (tag === 'REF' && a === 'G1' && !line) {
       claim.authorization = true;
       if (!b.trim()) claim.issues.push('AUTH_REFERENCE');

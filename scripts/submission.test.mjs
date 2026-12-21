@@ -159,3 +159,50 @@ test('an incomplete procedure cannot silently become a revenue-only service', ()
   const broken = source('outpatient').replace('HC:99283', 'HC:');
   assert.equal(tasks(parse(broken)[0]).primary.key, 'submission/repair');
 });
+
+import { inspectParticipation } from '../apps/worker/dist/claimArchive.js';
+const billing = '0000000006', rendering = '0000000014', attending = '0000000022';
+const providers = {
+  organization:'SYN-ORG', group:'SYN-GROUP', version:'SYN-R1', verifiedThrough:'2026-12-08',
+  records: Object.entries({billing,rendering,attending}).map(([role,npi])=>({
+    role,npi,start:'2026-12-08',end:'2026-12-08',participating:true,
+  })),
+};
+function providerFile(name, claimRole, override) {
+  const text = source(name).replace('XX*SYN-PROVIDER','XX*'+billing)
+    .replace('LX*1~',claimRole+'~LX*1~')
+    .replace('LX*2~',override+'~LX*2~')
+    .replace(/SE\*(\d+)\*/,(_,n)=>'SE*'+(+n+(override ? 2 : 1))+'*');
+  return Buffer.from(text);
+}
+async function compareProviders(bytes, roster) {
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const result = await inspectParticipation('SYN-ORG',roster,{
+    archiveMetadata:async receipt_id=>({receipt_id,archive_ref:sha256+'.bin',sha256,size:BigInt(bytes.length)}),
+  },{readVerifiedArchive:async()=>bytes},'original',route);
+  assert.doesNotMatch(JSON.stringify(result),/00000000|JORDAN|EXAMPLE/);
+  assert.equal(result.claims[0].paymentAllowed,false);
+  return result.claims[0];
+}
+test('837P line override needs its own dated role and a corrected roster never releases funds',async()=>{
+  const provider = 'NM1*82*1*EXAMPLE*TEST****XX*';
+  const bytes = providerFile('multiple',provider+rendering,provider+attending);
+  const first = await compareProviders(bytes,providers);
+  assert.equal(first.owner,'Benefits');
+  assert.deepEqual(first.findings.map(f=>f.result),['Matched','Request dated participation','Matched','Matched']);
+  const correction = {...providers.records[1],npi:attending};
+  const corrected = {...providers,version:'SYN-R2',records:[...providers.records,correction]};
+  assert.equal((await compareProviders(bytes,corrected)).owner,'Claims Review');
+  assert.equal((await compareProviders(bytes,{...corrected,records:[...corrected.records,correction]})).findings[1].result,'Clarify overlapping entries');
+  assert.equal((await compareProviders(bytes,{...providers,group:'SYN-X'})).reason,'Verify roster source');
+  assert.equal((await compareProviders(bytes,providers)).owner,'Benefits');
+});
+test('837I attending evidence requires a current participating roster and never substitutes for billing',async()=>{
+  const bytes = providerFile('outpatient','NM1*71*1*EXAMPLE*TEST****XX*'+attending);
+  const first = await compareProviders(bytes,providers);
+  assert.deepEqual(first.findings.map(f=>f.role),['billing','attending']);
+  assert.equal(first.owner,'Claims Review');
+  assert.equal((await compareProviders(bytes,{...providers,verifiedThrough:'2026-12-07'})).findings[1].result,'Request current roster');
+  assert.equal((await compareProviders(bytes,{...providers,records:providers.records.map(r=>({...r,participating:false}))})).findings[1].result,'Review nonparticipation');
+  assert.equal((await compareProviders(bytes,{...providers,records:providers.records.slice(1)})).findings[0].result,'Request dated participation');
+});
