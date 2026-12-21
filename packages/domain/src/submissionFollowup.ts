@@ -82,3 +82,34 @@ export function financeReview(
   if (bank.state !== 'SETTLED') return result('AWAIT_SETTLEMENT');
   return result(acknowledged ? 'CONFIRM_RECONCILIATION' : 'AWAIT_ACKNOWLEDGMENT');
 }
+
+export type FollowupEvidence = {
+  history: readonly History[];
+  settlement?: {
+    original: string;
+    report: Parameters<typeof financeReview>[0];
+    bank: Parameters<typeof financeReview>[1];
+    expected: number;
+    acknowledged: boolean;
+  };
+};
+
+// A matching settlement never authorizes a reversal. Keep the original work item.
+export function followupRoute(
+  item: Parameters<typeof correctionReview>[0],
+  scope: Parameters<typeof correctionReview>[1],
+  source: FollowupEvidence,
+) {
+  const route = correctionReview(item, scope, source.history);
+  const entry = source.settlement;
+  if (
+    !route ||
+    !('original' in route) ||
+    !entry ||
+    entry.original !== route.original ||
+    route.step !== 'REVIEW_REVERSAL_AND_835'
+  )
+    return route;
+  const next = financeReview(entry.report, entry.bank, entry.expected, entry.acknowledged);
+  return next.step === 'CONFIRM_RECONCILIATION' ? route : next;
+}

@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { browserSandbox } from './lab-db.mjs';
+import { withControlBrowser } from './control-browser.mjs';
+import {
+  createScheduleTasks,
+  createScheduleStore,
+  createLocalClaims,
+  createReceiptStore,
+} from '@rez-claims/db';
+import { register837, verifyTestControls } from '../apps/worker/dist/claimArchive.js';
+import { file, library, policy, schedule } from './schedule-task-fixtures.mjs';
+import { route } from './submission-fixtures.mjs';
+await browserSandbox(async ({ url, root, db }) => {
+  const receipts = createReceiptStore(url),
+    local = createLocalClaims(url),
+    schedules = createScheduleStore(url);
+  const prior = {
+    organization: policy.organization,
+    group: policy.group,
+    form: '837P',
+    payerControl: 'SYN-ORIGINAL',
+    verified: true,
+    claimId: 'original',
+    payment: 'SETTLED',
+    remit: 'SENT',
+  };
+  const history = {
+    history: [prior],
+    settlement: {
+      original: 'original',
+      report: { issues: [], evidence: { trace: 'X', payment: 100, paid: 100 } },
+      bank: { trace: 'X', amount: 100, state: 'SETTLED' },
+      acknowledged: false,
+      expected: 100,
+    },
+  };
+  const tasks = createScheduleTasks(url, library, async () => history);
+  const files = new Map(),
+    ids = [];
+  const host = {
+    route,
+    profiles: [policy, { ...policy, revision: 2, professional: false, outpatient: false }],
+    readVerifiedArchive: async (hash) => files.get(hash),
+  };
+  const workspace = tasks.workspace(host);
+  const person = (role) => ({
+    role,
+    employeeId: randomUUID(),
+    workspaceKey: randomUUID(),
+    expiresAt: Date.now() + 240000,
+  });
+  const admin = person('admin'),
+    pricing = person('pricing'),
+    finance = person('finance');
+  let current = admin;
+  try {
+    for (const name of ['office', 'P-replace', 'P-void']) {
+      const bytes = file(name),
+        sha256 = createHash('sha256').update(bytes).digest('hex');
+      files.set(sha256, bytes);
+      await receipts.record({
+        sourceHash: sha256,
+        sha256,
+        size: bytes.length,
+        archiveRef: sha256 + '.bin',
+      });
+      const id = (await receipts.list())[0].id;
+      ids.push(id);
+      await register837(receipts, host, id, route);
+    }
+    await verifyTestControls(receipts, host);
+    const scheduleId = await schedules.importProposal({
+      ...schedule,
+      status: 'PROPOSED',
+      signedBy: null,
+    });
+    const options = (await workspace.inbox(admin)).choices;
+    const activate = {
+      action: 'ACTIVATE',
+      previous: 0,
+      fingerprint: options[0].fingerprint,
+      confirmed: true,
+    };
+    await assert.rejects(workspace.command(admin, activate), /UNSIGNED/);
+    await assert.rejects(workspace.command(pricing, activate), /NOT_ALLOWED/);
+    await assert.rejects(workspace.process(ids[0], 1), /NO_POLICY/);
+    await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-TEST' WHERE id=$1", [
+      scheduleId,
+    ]);
+    await withControlBrowser(
+      root,
+      receipts,
+      async (page, origin) => {
+        const panel = page.getByRole('region', { name: 'Schedule review' });
+        await page.goto(origin + '/operations?tab=Reference%20data');
+        await panel.getByLabel('Available revisions').selectOption({ index: 1 });
+        const button = (name) => panel.getByRole('button', { name, exact: true });
+        assert.ok(await button('Activate revision').isDisabled());
+        await panel.getByRole('checkbox').check();
+        await button('Activate revision').click();
+        await panel.getByText(/Revision activated/).waitFor();
+        await assert.rejects(workspace.command(admin, activate), /STALE_POLICY/);
+        for (const id of ids) await workspace.process(id, 1);
+        assert.equal((await workspace.inbox(finance)).rows.length, 2);
+        assert.equal((await workspace.inbox(finance)).rows[0].reason, 'AWAIT_ACKNOWLEDGMENT');
+        history.settlement.acknowledged = true;
+        assert.equal(
+          (await workspace.process(ids[1], 1)).evidence.followup,
+          'REVIEW_REVERSAL_AND_835',
+        );
+        const rows = (await workspace.inbox(pricing)).rows;
+        assert.equal(rows.length, 1);
+        const cmd = {
+          action: 'RECORD',
+          taskId: rows[0].taskId,
+          fingerprint: rows[0].fingerprint,
+          confirmed: true,
+          outcome: 'CONFIRM_COMPARISON',
+        };
+        await assert.rejects(workspace.command(finance, cmd), /STALE_REVIEW/);
+        current = pricing;
+        await page.goto(origin + '/');
+        await panel.locator('.schedule-row').filter({ hasText: 'Review' }).click();
+        await panel.getByRole('combobox').selectOption('CONFIRM_COMPARISON');
+        assert.ok(await button('Record finding').isDisabled());
+        for (const width of [1440, 768, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.SCOPE_SHOTS)
+            await panel.screenshot({ path: process.env.SCOPE_SHOTS + width + '.png' });
+        }
+        await panel.getByRole('checkbox').check();
+        await button('Record finding').click();
+        await panel.getByText(/Finding recorded/).waitFor();
+        await page.reload();
+        await panel.locator('.schedule-row').filter({ hasText: 'Recorded' }).click();
+        await panel.getByText(/Comparison confirmed/).waitFor();
+        await assert.rejects(workspace.command(pricing, cmd), /STALE_REVIEW/);
+        await page.goto(origin + '/operations?tab=Claims');
+        await panel.locator('.schedule-row').filter({ hasText: 'Recorded' }).waitFor();
+        await workspace.command(admin, {
+          ...activate,
+          previous: 1,
+          fingerprint: options[1].fingerprint,
+        });
+        assert.equal((await workspace.inbox(pricing)).rows.length, 0);
+        assert.equal((await workspace.inbox(admin)).outstanding, 3);
+        assert.deepEqual(await workspace.recheck(), { checked: 3, failed: 0 });
+        assert.equal((await workspace.inbox(admin)).outstanding, 0);
+        assert.deepEqual(await workspace.recheck(), { checked: 0, failed: 0 });
+        assert.equal(
+          (await workspace.process(ids[0], 1)).evidence.gate.reason,
+          'PROCESSING_DISABLED',
+        );
+        assert.equal(
+          (
+            await db.query(
+              "SELECT count(*) FROM audit_events WHERE employee_id=$1 AND action='CONFIRM_COMPARISON'",
+              [pricing.employeeId],
+            )
+          ).rows[0].count,
+          '1',
+        );
+      },
+      local,
+      'dist',
+      {
+        access: async () => current,
+        schedule: (e) => (e.workspaceKey === current.workspaceKey ? workspace : undefined),
+      },
+    );
+    console.log('Managed schedule review, scope changes, corrections, Finance and audit passed.');
+  } finally {
+    await Promise.all([tasks.close(), schedules.close(), local.close(), receipts.close()]);
+  }
+});

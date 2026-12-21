@@ -175,3 +175,34 @@ test('allowance comparison requires new contract evidence, complete citations an
   assert.equal((await compareAllowance('third-amount',adapter(correct))).kind,'MANUAL');
   assert.equal((await compareAllowance('schedule-gap',{complete:()=>new Promise(()=>{})},5)).kind,'MANUAL');
 });
+
+test('Pricing lab limits input to fixed questions, checks citations and falls back to manual review',async t=>{
+ const {investigateRate}=await import('./analysis/rate-lab.mjs');
+ let calls=0;
+ const provider={name:'Test',complete:async({evidence})=>{
+ calls++;
+ const slots=evidence.sources.map(s=>s.slot);
+ return JSON.stringify({finding:'INSUFFICIENT',citations:slots.slice(0,-1),gaps:slots.slice(-1)});
+ }};
+ await assert.rejects(investigateRate('unknown',provider));
+ const server=reviewLab(provider,()=>{});
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ t.after(()=>server.close());
+ const post=body=>fetch('http://127.0.0.1:'+server.address().port+'/rate',{method:'POST',headers:{origin:'http://127.0.0.1:4311','content-type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await post({topic:'missing',claim:'unexpected'})).status,400);
+ assert.equal(calls,0);
+ const first=await (await post({topic:'missing'})).json();
+ assert.equal(first.kind,'INSUFFICIENT');
+ assert.equal(first.gaps.length,1);
+ assert.equal((await investigateRate('competing',provider)).kind,'INSUFFICIENT');
+ assert.equal((await investigateRate('missing',{complete:async()=>'{}'})).kind,'MANUAL');
+ assert.equal(calls,2);
+});
+
+test('only an applicable signed lab example can support a linked recheck',async()=>{
+ const {investigateRate}=await import('./analysis/rate-lab.mjs');
+ const provider={complete:async()=>JSON.stringify({finding:'SUPPORTS',citations:[1,2,3],gaps:[]})};
+ assert.equal((await investigateRate('signed',provider)).kind,'HUMAN_REVIEW');
+ assert.equal((await investigateRate('missing',provider)).kind,'MANUAL');
+});

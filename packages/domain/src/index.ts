@@ -42,4 +42,4 @@ export { fixtureSite } from './routingPreview.js';
 export * from './planLookup.js';
 export { submissionGate } from './submissionGate.js';
 export {rateReviewTask} from './submissionGate.js';
-export {correctionReview,financeReview} from './submissionFollowup.js';
+export {correctionReview,financeReview,followupRoute,type FollowupEvidence} from './submissionFollowup.js';

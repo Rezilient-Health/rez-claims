@@ -68,7 +68,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await page.goto(preview + '/operations?tab=Tests');
     await run.waitFor();
     await run.click();
-    const section = page.locator('.model-review');
+    const section = page.getByRole('region', {name:'AI analysis',exact:true});
     await section.getByText('Check next').or(section.getByRole('alert')).waitFor({timeout:70000});
     assert.equal(await section.getByRole('alert').count(),0);
     assert.deepEqual(calls,[{topic:'ZERO_PAY_REVIEW'}]);
@@ -83,6 +83,34 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       await button('Wrong check').click();
       await section.getByText('Feedback saved locally.').waitFor();
       assert.deepEqual(Object.keys(calls[1]).sort(), ['id','rating']);
+      const pricing = page.getByRole('region',{name:'Pricing investigation'});
+      const investigate = pricing.getByRole('button',{name:'Investigate schedule evidence'});
+      assert.ok(await investigate.isDisabled());
+      await page.route('http://127.0.0.1:4312/rate', async route => {
+        const {investigateRate} = await import('./analysis/rate-lab.mjs');
+        const topic = route.request().postDataJSON().topic;
+        if (topic === 'competing') return route.fulfill({status:503,json:{}});
+        const result = await investigateRate(topic, {complete:async()=>JSON.stringify(
+          topic === 'signed' ? {finding:'SUPPORTS',citations:[1,2,3],gaps:[]} :
+            {finding:'INSUFFICIENT',citations:[1,2],gaps:[3]})});
+        return route.fulfill({json:result});
+      });
+      for (const [topic, expected] of [['missing',/Insufficient evidence/],['signed',/Amendment ready/],['competing',/Manual review needed/]]) {
+        await pricing.getByRole('combobox').selectOption(topic);
+        await pricing.getByRole('checkbox').check();
+        await investigate.click();
+        await pricing.getByText(expected).waitFor();
+        assert.deepEqual(calls.at(-1),{topic});
+        assert.equal(await investigate.count(),0);
+        for (const width of [1440,768,320]) {
+          await page.setViewportSize({width,height:900});
+          assert.ok(await pricing.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          if (process.env.CLAIMS_ROLE_SHOTS)
+            await pricing.screenshot({path:process.env.CLAIMS_ROLE_SHOTS+topic+width+'.png'});
+        }
+      }
+      await pricing.getByRole('combobox').selectOption('missing');
+      assert.equal(await investigate.count(),0);
       unavailable = true;
       await page.getByLabel('Fictional scenario').selectOption('PROVIDER_NOT_ON_LIST');
       await run.click();

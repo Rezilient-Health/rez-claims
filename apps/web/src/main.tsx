@@ -1,3 +1,4 @@
+import { ScheduleEnabled } from './SchedulePanel.js';
 import { QueueNavigation, queueNavigation } from './queueNavigation.js';
 import { WorkspaceEvidence, WorkspaceSubmit } from './commandAccess.js';
 import { allowed, commandWorkspace, type Operator } from '@rez-claims/contracts';
@@ -223,6 +224,7 @@ function Workspace() {
             void client.resetQueries({ queryKey: ['employee-session'] });
           }}
         >
+          <ScheduleEnabled.Provider value={session.data?.mode==='managed' && !!session.data.scheduleReview}>
           <Routes>
             <Route path="/" element={<ReviewHome role={session.data?.role} />} />
             <Route
@@ -263,6 +265,7 @@ function Workspace() {
               }
             />
           </Routes>
+          </ScheduleEnabled.Provider>
         </ScopedWorkspace>
       )}
     </QueueNavigation.Provider>

@@ -1,3 +1,4 @@
+import {rateCases,investigateRate} from './analysis/rate-lab.mjs';
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
@@ -24,7 +25,7 @@ export function reviewLab(provider, log = record) {
       res.end(JSON.stringify(body));
     };
     if (req.headers.host !== '127.0.0.1:' + req.socket.localPort ||
-        req.headers.origin !== origin || !['/analyze','/feedback'].includes(req.url)) return send(403);
+        req.headers.origin !== origin || !['/analyze','/feedback','/rate'].includes(req.url)) return send(403);
     res.setHeader('Access-Control-Allow-Origin', origin);
     if (req.method === 'OPTIONS') {
       res.setHeader('Access-Control-Allow-Methods', 'POST');
@@ -54,14 +55,20 @@ export function reviewLab(provider, log = record) {
         return send(200, {saved:true});
       } catch { return send(503); }
     }
+    const rate=req.url==='/rate';
     const {topic} = input;
-    if (Object.keys(input).length !== 1 || typeof topic !== 'string' || !Object.hasOwn(cases, topic))
+    if (Object.keys(input).length !== 1 || typeof topic !== 'string' || !Object.hasOwn(rate?rateCases:cases, topic))
       return send(400);
     if (busy || now < next) return send(429);
     busy = true;
     next = now + 5000;
     const id = randomUUID();
     try {
+      if(rate){
+        const result=await investigateRate(topic,provider);
+        log({id,provider:name,topic:'rate/'+topic,kind:result.kind,elapsedMs:Date.now()-now});
+        return send(200,result);
+      }
       const result = await analyze(topic, provider);
       log({id, provider:name, topic, result, elapsedMs:Date.now()-now});
       pending.set(id, Date.now()+1800000);

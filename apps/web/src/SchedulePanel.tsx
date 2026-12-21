@@ -1,0 +1,327 @@
+import { createContext, useContext, useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { ScheduleInbox, type ScheduleCommand, type Operator } from '@rez-claims/contracts';
+import { useWorkspaceEvidence, useWorkspaceSubmit, immediateCommand } from './commandAccess.js';
+import { teamNames } from './claimTasks.js';
+import './schedulePanel.css';
+
+export const ScheduleEnabled = createContext(false);
+const path = '/api/schedule-inbox';
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const labels = {
+  CONFIRM_COMPARISON: 'Confirm comparison',
+  REQUEST_EVIDENCE: 'Request evidence',
+  DISPUTE: 'Dispute finding',
+};
+const guidance: Record<string, string> = {
+  VERIFY_SCHEDULE: 'Compare each service with its signed rate',
+  RATE_MISSING: 'Obtain a dated rate for the missing service',
+  AMBIGUOUS_RATE: 'Resolve competing rates with Pricing',
+  ZERO_PAY_REVIEW: 'Confirm the written zero-payment rule',
+  GROUP_MISMATCH: 'Verify employer group and coverage',
+  PROCESSING_DISABLED: 'Check whether this service is in scope',
+  REVIEW_REVERSAL_AND_835: 'Review the prior settlement and 835 before reversal',
+  MATCH_BANK_TRACE: 'Match the bank reference to the 835',
+  REVIEW_835: 'Check the remittance amount and trace',
+  RECONCILE_RETURN: 'Reconcile the returned payment',
+  VERIFY_ORIGINAL: 'Verify the original payer control',
+  COMPARE_REPLACEMENT: 'Compare the replacement with the original',
+  CONFIRM_VOID: 'Verify the original before void review',
+};
+function title(reason: string) {
+  return guidance[reason] ?? reason.charAt(0) + reason.slice(1).replaceAll('_', ' ').toLowerCase();
+}
+function describe(p: ScheduleInbox['choices'][number]) {
+  return [
+    p.scheduleVersion,
+    'Revision ' + p.revision,
+    p.professional ? 'Professional' : '',
+    p.outpatient ? 'Outpatient' : '',
+    !p.professional && !p.outpatient ? 'Comparisons off' : '',
+    p.assistance ? 'Assistance permitted' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+export function SchedulePanel({ role, controls = false }: { role: Operator; controls?: boolean }) {
+  const enabled = useContext(ScheduleEnabled);
+  const { read, confirm } = useWorkspaceEvidence();
+  const submit = useWorkspaceSubmit();
+  const [selected, pick] = useState('');
+  const [page, setPage] = useState(0);
+  const [finding, choose] = useState('');
+  const query = useQuery({
+    queryKey: ['schedule-inbox', role],
+    enabled,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 60000,
+    queryFn: async ({ signal }) => {
+      const res = await read(path, { signal });
+      if (!res.ok) throw Error();
+      const data = ScheduleInbox.parse(await res.json());
+      await confirm(signal);
+      return data;
+    },
+  });
+  const save = useMutation({
+    ...immediateCommand,
+    mutationFn: async (command: ScheduleCommand) => {
+      if (!navigator.onLine) throw Error();
+      const res = await submit(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        body: JSON.stringify(command),
+      });
+      if (!res.ok) throw Error();
+    },
+    onSuccess: async () => {
+      pick('');
+      await query.refetch();
+    },
+  });
+  if (!enabled) return null;
+  const data = query.data;
+  if (query.isError || save.isError)
+    return (
+      <div className="panel tools" role="alert">
+        Check the current revision and audit history before continuing.
+        <button
+          className="claim-button"
+          onClick={() => {
+            pick('');
+            save.reset();
+            void query.refetch();
+          }}
+        >
+          Refresh schedule review
+        </button>
+      </div>
+    );
+  if (!data || (!controls && !data.rows.length)) return null;
+  const active = data.active;
+  const pending = data.rows.filter((r) => !r.outcome);
+  const offset = Math.min(page, Math.max(0, Math.ceil(data.rows.length / 5) - 1)) * 5;
+  const disabled = save.isPending || query.isFetching;
+  return (
+    <section className="panel schedule-inbox" aria-label="Schedule review">
+      <h2>
+        {controls
+          ? 'Schedule processing'
+          : (teamNames[role as keyof typeof teamNames] ?? 'Review') +
+            ' · Schedule review · ' +
+            pending.length +
+            ' open'}
+      </h2>
+      <small>
+        {active
+          ? active.organization + ' · ' + active.group + ' · ' + describe(active)
+          : 'No active revision. Comparisons are off.'}
+      </small>
+      {controls && data.outstanding > 0 && (
+        <p role="status">
+          {data.outstanding} pending rechecks · Operations must rerun the worker for these claims.
+        </p>
+      )}
+      {save.isSuccess && (
+        <p role="status">
+          {save.variables.action === 'ACTIVATE'
+            ? 'Revision activated. Recheck receipts with the new version.'
+            : 'Finding recorded. Payment stays on hold.'}
+        </p>
+      )}
+      {controls ? (
+        <>
+          {data.choices.length ? (
+            <label>
+              Available revisions
+              <select value={selected} disabled={disabled} onChange={(e) => pick(e.target.value)}>
+                <option value="">Choose a revision</option>
+                {data.choices.map((p) => (
+                  <option key={p.fingerprint} value={p.fingerprint}>
+                    {describe(p)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p>No newer approved configuration is available.</p>
+          )}
+          {data.choices
+            .filter((p) => p.fingerprint === selected)
+            .map((p) => (
+              <form
+                key={selected + active?.revision}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  save.mutate({
+                    action: 'ACTIVATE',
+                    fingerprint: selected,
+                    previous: active?.revision ?? 0,
+                    confirmed: true,
+                  });
+                }}
+              >
+                <b>
+                  {p.organization} · {p.group}
+                </b>
+                <span>{describe(p)}</span>
+                <Confirm
+                  disabled={disabled}
+                  label="Activate revision"
+                  text="I verified the group, schedule and processing scope."
+                />
+              </form>
+            ))}
+        </>
+      ) : (
+        <>
+          {data.rows.slice(offset, offset + 5).map((row) => (
+            <article key={row.fingerprint}>
+              <button
+                type="button"
+                className="schedule-row"
+                aria-expanded={selected === row.fingerprint}
+                disabled={disabled}
+                onClick={() => {
+                  choose('');
+                  pick(selected === row.fingerprint ? '' : row.fingerprint);
+                }}
+              >
+                <span>
+                  <b>{title(row.reason)}</b>
+                  <small>
+                    {row.form} · Claim {row.ordinal} · Task {row.taskId.slice(0, 8)} · Revision{' '}
+                    {row.revision}
+                  </small>
+                </span>
+                <strong>
+                  {selected === row.fingerprint ? 'Close' : row.outcome ? 'Recorded' : 'Review'}
+                </strong>
+              </button>
+              {selected === row.fingerprint && (
+                <div className="schedule-proof">
+                  {row.line && <b>Check service line {row.line}</b>}
+                  {row.lines.map((line, i) => {
+                    const match = row.matches.find((m) => m.line === line.line);
+                    return (
+                      <div key={i}>
+                        <b>
+                          Line {line.line} ·{' '}
+                          {line.dates
+                            .map((d) => d.replace(/^(....)(..)(..)$/, '$1-$2-$3'))
+                            .join(' – ')}
+                        </b>
+                        <span>
+                          {line.units} {line.units === '1' ? 'unit' : 'units'} ·{' '}
+                          {currency.format(line.billedCents / 100)} billed
+                        </span>
+                        {match && (
+                          <span>
+                            Entry {match.entry} · {currency.format(match.allowedCents / 100)}{' '}
+                            allowed
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {row.outcome ? (
+                    <b>
+                      {row.outcome === 'CONFIRM_COMPARISON'
+                        ? 'Comparison confirmed'
+                        : row.outcome === 'DISPUTE'
+                          ? 'Finding disputed'
+                          : 'Evidence requested'}{' '}
+                      · Payment held
+                    </b>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const outcome = new FormData(e.currentTarget).get(
+                          'outcome',
+                        ) as keyof typeof labels;
+                        save.mutate({
+                          action: 'RECORD',
+                          taskId: row.taskId,
+                          fingerprint: row.fingerprint,
+                          confirmed: true,
+                          outcome,
+                        });
+                      }}
+                    >
+                      <label>
+                        Finding
+                        <select
+                          aria-label="Finding"
+                          onChange={(e) => choose(e.target.value)}
+                          name="outcome"
+                          required
+                          defaultValue=""
+                        >
+                          <option value="">Choose a finding</option>
+                          {Object.entries(labels)
+                            .filter(([key]) => key !== 'CONFIRM_COMPARISON' || row.comparable)
+                            .map(([key, value]) => (
+                              <option key={key} value={key}>
+                                {value}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <small>Requests are recorded internally. Payment stays on hold.</small>
+                      <Confirm
+                        key={finding}
+                        disabled={disabled}
+                        label="Record finding"
+                        text="I reviewed the evidence and confirm this finding."
+                      />
+                    </form>
+                  )}
+                </div>
+              )}
+            </article>
+          ))}
+          {data.rows.length > 5 && (
+            <div className="tools">
+              <button
+                className="claim-button"
+                disabled={!offset || disabled}
+                onClick={() => {
+                  pick('');
+                  setPage(offset / 5 - 1);
+                }}
+              >
+                Previous
+              </button>
+              <button
+                className="claim-button"
+                disabled={offset + 5 >= data.rows.length || disabled}
+                onClick={() => {
+                  pick('');
+                  setPage(offset / 5 + 1);
+                }}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+function Confirm({ text, label, disabled }: { text: string; label: string; disabled: boolean }) {
+  const [checked, set] = useState(false);
+  return (
+    <>
+      <label className="schedule-check">
+        <input type="checkbox" required checked={checked} onChange={(e) => set(e.target.checked)} />
+        {text}
+      </label>
+      <button className="claim-button" type="submit" disabled={disabled || !checked}>
+        {label}
+      </button>
+    </>
+  );
+}
