@@ -8,7 +8,7 @@
 
 **Lane 3 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1788 · 3.8 Historical correction · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1730 · 3.9 Contract decisions · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.7 Activation and reassessment · local, pending acceptance |
-| Current item | 3.8 Historical correction · RP-1788 |
+| Previous item | 3.8 Historical correction · local, pending acceptance |
+| Current item | 3.9 Contract decisions · RP-1730 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-reassessment / fe292c7 |
-| Scope / paths | Plan evidence history, amendments and rollback |
-| Next concrete step | Reconstruct historical comparisons and distinguish them from actual pricing |
-| Next item in phase | 3.9 Contract decisions |
-| Next queued package | 3.9 Contract decisions |
+| Branch / base | work/rp-1788-comparison-history / 77e4e91 |
+| Scope / paths | Contract authority and decision evidence |
+| Next concrete step | Document required contract examples and disabled methods |
+| Next item in phase | 4.1 Patient registry |
+| Next queued package | 4.1 Patient registry |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 388 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 3.8 Historical correction
+
+RP-1788 · Claim plan history separates human verification from captured rechecks. Tested original, amendment and rollback decisions after route changes. Paid claims remain outside automatic rechecks. Repricing and publication authority remain open.
 
 ## December 21 · 3.7 Activation and reassessment
 

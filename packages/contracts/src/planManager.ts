@@ -298,3 +298,34 @@ export const PlanReassessments = z.array(
   }),
 );
 export type PlanReassessments = z.infer<typeof PlanReassessments>;
+
+export const ClaimPlanHistory = z.object({
+  claim: id,
+  verified: z.array(
+    z.object({
+      event: id,
+      revision: z.int(),
+      at: z.iso.datetime(),
+      reference: PlanReference,
+      written: WrittenReply.optional(),
+    }),
+  ),
+  comparisons: z.array(
+    z.object({
+      decision: id,
+      request: id,
+      at: z.iso.datetime(),
+      revision: z.int(),
+      lineNo: z.int(),
+      version: z.int(),
+      date: z.iso.date(),
+      service: z.string(),
+      reference: PlanReference,
+      prior: PlanReference.optional(),
+      recordedCents: z.int().nullable(),
+      linked: z.boolean(),
+      digest: z.string(),
+    }),
+  ),
+});
+export type ClaimPlanHistory = z.infer<typeof ClaimPlanHistory>;
