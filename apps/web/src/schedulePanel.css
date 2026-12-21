@@ -94,3 +94,30 @@
   max-width: 640px;
   grid-template-columns: minmax(0, 1fr);
 }
+.schedule-proof details > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: #194bce;
+  font-weight: 600;
+}
+.schedule-proof details:not([open]) > summary::after {
+  content: '+';
+  margin-left: auto;
+}
+.schedule-proof details[open] > summary::after {
+  content: '−';
+  margin-left: auto;
+}
+.schedule-proof .claim-button {
+  width: 100%;
+  margin-top: 8px;
+}
+.schedule-proof .schedule-check {
+  margin-top: 12px;
+}
+.schedule-proof .schedule-check input {
+  height: 20px;
+  min-height: 20px;
+}

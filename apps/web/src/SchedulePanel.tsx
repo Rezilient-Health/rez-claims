@@ -75,8 +75,9 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
       });
       if (!res.ok) throw Error();
     },
-    onSuccess: async () => {
-      pick('');
+    onSuccess: async (result, command) => {
+      if (command.action !== 'STEP') pick('');
+      choose('');
       await query.refetch();
     },
   });
@@ -100,7 +101,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
     );
   if (!data || (!controls && !data.rows.length)) return null;
   const active = data.active;
-  const pending = data.rows.filter((r) => !r.outcome);
+  const pending = data.rows.filter((r) => !r.outcome && !r.steps.includes('STAGE_835'));
   const offset = Math.min(page, Math.max(0, Math.ceil(data.rows.length / 5) - 1)) * 5;
   const disabled = save.isPending || query.isFetching;
   return (
@@ -120,14 +121,17 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
       </small>
       {controls && data.outstanding > 0 && (
         <p role="status">
-          {data.outstanding} pending rechecks · Operations must rerun the worker for these claims.
+          {data.outstanding} pending rechecks · Waiting for the worker to verify the archived
+          submissions.
         </p>
       )}
       {save.isSuccess && (
         <p role="status">
           {save.variables.action === 'ACTIVATE'
-            ? 'Revision activated. Recheck receipts with the new version.'
-            : 'Finding recorded. Payment stays on hold.'}
+            ? 'Revision activated. Rechecks are queued.'
+            : save.variables.action === 'STEP'
+              ? 'Review step saved. No payment or file was sent.'
+              : 'Finding recorded. Payment stays on hold.'}
         </p>
       )}
       {controls ? (
@@ -196,7 +200,11 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   </small>
                 </span>
                 <strong>
-                  {selected === row.fingerprint ? 'Close' : row.outcome ? 'Recorded' : 'Review'}
+                  {selected === row.fingerprint
+                    ? 'Close'
+                    : row.outcome || row.steps.includes('STAGE_835')
+                      ? 'Recorded'
+                      : 'Review'}
                 </strong>
               </button>
               {selected === row.fingerprint && (
@@ -225,6 +233,15 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       </div>
                     );
                   })}
+                  {!row.outcome && (
+                    <ManagedSteps
+                      key={row.taskId + row.steps.join()}
+                      row={row}
+                      disabled={disabled}
+                      assisted={!!active?.assistance}
+                      submit={(cmd) => save.mutate(cmd)}
+                    />
+                  )}
                   {row.outcome ? (
                     <b>
                       {row.outcome === 'CONFIRM_COMPARISON'
@@ -234,49 +251,63 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                           : 'Evidence requested'}{' '}
                       · Payment held
                     </b>
-                  ) : (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const outcome = new FormData(e.currentTarget).get(
-                          'outcome',
-                        ) as keyof typeof labels;
-                        save.mutate({
-                          action: 'RECORD',
-                          taskId: row.taskId,
-                          fingerprint: row.fingerprint,
-                          confirmed: true,
-                          outcome,
-                        });
-                      }}
+                  ) : row.steps.includes('REVERSE') ? null : (
+                    <OtherFinding
+                      collapse={
+                        !!row.settlement ||
+                        !!(
+                          row.guidance &&
+                          !row.steps.includes('ACCEPT_GUIDANCE') &&
+                          !row.steps.includes('DECLINE_GUIDANCE')
+                        )
+                      }
                     >
-                      <label>
-                        Finding
-                        <select
-                          aria-label="Finding"
-                          onChange={(e) => choose(e.target.value)}
-                          name="outcome"
-                          required
-                          defaultValue=""
-                        >
-                          <option value="">Choose a finding</option>
-                          {Object.entries(labels)
-                            .filter(([key]) => key !== 'CONFIRM_COMPARISON' || row.comparable)
-                            .map(([key, value]) => (
-                              <option key={key} value={key}>
-                                {value}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                      <small>Requests are recorded internally. Payment stays on hold.</small>
-                      <Confirm
-                        key={finding}
-                        disabled={disabled}
-                        label="Record finding"
-                        text="I reviewed the evidence and confirm this finding."
-                      />
-                    </form>
+                      <form
+                        key={row.steps.join()}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const outcome = new FormData(e.currentTarget).get(
+                            'outcome',
+                          ) as keyof typeof labels;
+                          save.mutate({
+                            action: 'RECORD',
+                            taskId: row.taskId,
+                            fingerprint: row.fingerprint,
+                            confirmed: true,
+                            outcome,
+                          });
+                        }}
+                      >
+                        <label>
+                          Finding
+                          <select
+                            aria-label="Finding"
+                            onChange={(e) => choose(e.target.value)}
+                            name="outcome"
+                            required
+                            defaultValue={
+                              row.steps.includes('ACCEPT_GUIDANCE') ? 'REQUEST_EVIDENCE' : ''
+                            }
+                          >
+                            <option value="">Choose a finding</option>
+                            {Object.entries(labels)
+                              .filter(([key]) => key !== 'CONFIRM_COMPARISON' || row.comparable)
+                              .map(([key, value]) => (
+                                <option key={key} value={key}>
+                                  {value}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <small>Requests are recorded internally. Payment stays on hold.</small>
+                        <Confirm
+                          key={finding}
+                          disabled={disabled}
+                          label="Record finding"
+                          text="I reviewed the evidence and confirm this finding."
+                        />
+                      </form>
+                    </OtherFinding>
                   )}
                 </div>
               )}
@@ -323,5 +354,151 @@ function Confirm({ text, label, disabled }: { text: string; label: string; disab
         {label}
       </button>
     </>
+  );
+}
+
+function OtherFinding({ collapse, children }: { collapse: boolean; children: React.ReactNode }) {
+  return collapse ? (
+    <details>
+      <summary>Request evidence or dispute</summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
+  );
+}
+type Step = Extract<ScheduleCommand, { action: 'STEP' }>;
+function ManagedSteps({
+  row,
+  disabled,
+  assisted,
+  submit,
+}: {
+  row: ScheduleInbox['rows'][number];
+  disabled: boolean;
+  assisted: boolean;
+  submit: (cmd: Step) => void;
+}) {
+  const [guide, setGuide] = useState(row.inspected);
+  const { taskId, fingerprint, steps, amendment, settlement } = row;
+  const send = (step: Step['step']) =>
+    submit({ action: 'STEP', taskId, fingerprint, confirmed: true, step });
+  const action = (step: Step['step'], label: string, text: string) => (
+    <form
+      key={step}
+      onSubmit={(e) => {
+        e.preventDefault();
+        send(step);
+      }}
+    >
+      <Confirm label={label} text={text} disabled={disabled} />
+    </form>
+  );
+  if (settlement)
+    return (
+      <div>
+        <b>Original payment · {currency.format(settlement.amount / 100)}</b>
+        <span>
+          {settlement.original} · Bank and 835 trace {settlement.trace}
+        </span>
+        <span>Settlement matched · 835 acknowledged</span>
+        {settlement.authorized && (
+          <span>
+            Correction {settlement.correctionTrace} · Payee {settlement.payee}
+          </span>
+        )}
+        {steps.includes('STAGE_835') ? (
+          <p role="status">
+            Reversal recorded. Corrected 835 staged for review. Delivery disabled.
+          </p>
+        ) : steps.includes('REVERSE') ? (
+          action(
+            'STAGE_835',
+            'Stage corrected 835',
+            'I verified the reversal and the approved correction.',
+          )
+        ) : !steps.includes('MATCH_SETTLEMENT') ? (
+          action(
+            'MATCH_SETTLEMENT',
+            'Confirm settlement',
+            'I verified the original payment, trace and acknowledgment.',
+          )
+        ) : settlement.authorized ? (
+          action(
+            'REVERSE',
+            'Record local reversal',
+            'I verified the void and authorize the test ledger reversal.',
+          )
+        ) : (
+          <p>Settlement confirmed. Obtain an approved correction before reversing this payment.</p>
+        )}
+      </div>
+    );
+  if (!amendment) return null;
+  const decided = steps.includes('ACCEPT_GUIDANCE') || steps.includes('DECLINE_GUIDANCE');
+  return (
+    <div>
+      <b>Submitted service</b>
+      <span>
+        {amendment.submitted} · {amendment.submittedModifiers.join(', ') || 'No modifier'} · Site{' '}
+        {amendment.submittedLocation}
+      </span>
+      <b>Amendment · {amendment.document}</b>
+      <span>
+        {amendment.service} · {amendment.modifier ?? 'No modifier'} · Site {amendment.location} ·{' '}
+        {amendment.from} – {amendment.through}
+      </span>
+      <span>
+        {amendment.matches
+          ? 'Service, setting, modifiers and date match. Request a signed schedule update.'
+          : 'The amendment does not cover this line. Request corrected terms.'}
+      </span>
+      {assisted && row.guidance && !decided && (
+        <>
+          <label className="schedule-check">
+            <input type="checkbox" checked={guide} onChange={(e) => setGuide(e.target.checked)} />
+            Guided review
+          </label>
+          {guide &&
+            (row.inspected ? (
+              <div>
+                <b>Suggested next step</b>
+                <span>{row.guidance.action}</span>
+                <small>{row.guidance.provider} · Prepared guidance applied locally</small>
+
+                <button
+                  type="button"
+                  className="claim-button"
+                  disabled={disabled}
+                  onClick={() => send('ACCEPT_GUIDANCE')}
+                >
+                  Prepare evidence request
+                </button>
+                <button
+                  type="button"
+                  className="claim-button"
+                  disabled={disabled}
+                  onClick={() => send('DECLINE_GUIDANCE')}
+                >
+                  Continue manually
+                </button>
+              </div>
+            ) : (
+              action(
+                'INSPECT',
+                'Confirm evidence review',
+                'I compared this service with the dated amendment.',
+              )
+            ))}
+        </>
+      )}
+      {decided && (
+        <small>
+          {steps.includes('ACCEPT_GUIDANCE')
+            ? 'Evidence request prepared. Review and confirm the finding below.'
+            : 'Suggestion declined. Continue manually.'}
+        </small>
+      )}
+    </div>
   );
 }

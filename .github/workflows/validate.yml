@@ -106,7 +106,7 @@ jobs:
       - if: steps.scope.outputs.runtime == 'true'
         run: npx playwright install --with-deps chromium
       - if: steps.scope.outputs.runtime == 'true'
-        run: node scripts/workflows-browser.mjs && node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs
+        run: node scripts/workflows-browser.mjs && node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs && node scripts/managed-processing.mjs
       - if: env.FULL == 'true'
         run: node scripts/plan-manager-browser.mjs
       - if: env.FULL == 'true'

@@ -34,7 +34,22 @@ const fingerprint = z.string().regex(/^[a-f0-9]{64}$/);
 const profile = ProcessingPolicy.omit({ mappings: true, sourceSha256: true }).extend({
   fingerprint,
 });
+export const ScheduleStep = z.enum([
+  'INSPECT',
+  'ACCEPT_GUIDANCE',
+  'DECLINE_GUIDANCE',
+  'MATCH_SETTLEMENT',
+  'REVERSE',
+  'STAGE_835',
+]);
 export const ScheduleCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('STEP'),
+    taskId: z.uuid(),
+    fingerprint,
+    step: ScheduleStep,
+    confirmed: z.literal(true),
+  }),
   z.strictObject({
     action: z.literal('ACTIVATE'),
     previous: z.int().nonnegative(),
@@ -50,6 +65,18 @@ export const ScheduleCommand = z.discriminatedUnion('action', [
   }),
 ]);
 export type ScheduleCommand = z.infer<typeof ScheduleCommand>;
+export const PricingGuide = z.strictObject({
+  version: z.literal('guided-claims-v1'),
+  provider: z.string().regex(/^[A-Za-z0-9 ._-]{1,32}$/),
+  signed: z.strictObject({
+    kind: z.literal('HUMAN_REVIEW'),
+    action: z.literal('Compare the cited amendment in a linked recheck'),
+  }),
+  missing: z.strictObject({
+    kind: z.literal('INSUFFICIENT'),
+    action: z.literal('Obtain a signed entry from the schedule owner'),
+  }),
+});
 export const ScheduleInbox = z.strictObject({
   outstanding: z.int().nonnegative(),
   active: profile.nullable(),
@@ -64,6 +91,33 @@ export const ScheduleInbox = z.strictObject({
       reason: key,
       line: z.string().nullable(),
       comparable: z.boolean(),
+      steps: z.array(ScheduleStep),
+      inspected: z.boolean(),
+      guidance: z.strictObject({ provider: z.string(), action: z.string().nullable() }).nullable(),
+      amendment: z
+        .strictObject({
+          document: key,
+          from: z.iso.date(),
+          through: z.iso.date(),
+          matches: z.boolean(),
+          submitted: key,
+          submittedModifiers: z.array(key),
+          location: key,
+          submittedLocation: key,
+          service: key,
+          modifier: key.nullable(),
+        })
+        .nullable(),
+      settlement: z
+        .strictObject({
+          original: key,
+          trace: key,
+          amount: z.int().positive(),
+          authorized: z.boolean(),
+          correctionTrace: key.nullable(),
+          payee: key.nullable(),
+        })
+        .nullable(),
       lines: z.array(
         z.strictObject({
           line: z.string(),
@@ -80,3 +134,89 @@ export const ScheduleInbox = z.strictObject({
   ),
 });
 export type ScheduleInbox = z.infer<typeof ScheduleInbox>;
+
+// Private, server-side test configuration. A receipt must be assigned independently
+// of the employer identifier submitted by a trading partner.
+const cents = z.int().nonnegative();
+const snapshot = z.strictObject({
+  original: key,
+  payerControl: key,
+  submittedReference: key,
+  provider: key,
+  billed: cents,
+  form: z.enum(['837P', '837I']),
+  trace: key,
+  expected: cents,
+  paid: cents,
+  payment: cents,
+  bank: z.strictObject({
+    trace: key,
+    amount: cents,
+    state: z.enum(['PENDING', 'SETTLED', 'RETURNED']),
+  }),
+  acknowledged: z.boolean(),
+  issues: z.array(key),
+  correction: z
+    .strictObject({
+      reference: key,
+      payee: key,
+      trace: key,
+      billed: cents,
+      approvedDigest: fingerprint,
+      document: z.string().max(32000),
+    })
+    .optional(),
+});
+export const ManagedSettings = z
+  .strictObject({
+    profiles: z.array(ProcessingPolicy).min(1),
+    guidance: PricingGuide.optional().catch(undefined),
+    receipts: z.array(
+      z.strictObject({
+        id: z.uuid(),
+        sha256: fingerprint,
+        ordinal: z.int().positive(),
+        prior: snapshot.optional(),
+        amendment: z
+          .strictObject({
+            document: key,
+            digest: fingerprint,
+            service: key,
+            modifier: key.nullable(),
+            setting: z.enum(['PROFESSIONAL', 'OUTPATIENT']),
+            location: z.string().regex(/^\d{2}$/),
+            from: z.iso.date(),
+            through: z.iso.date(),
+          })
+          .optional(),
+      }),
+    ),
+  })
+  .superRefine(({ profiles, receipts }, ctx) => {
+    if (
+      profiles.some(
+        (p) => p.organization !== profiles[0]?.organization || p.group !== profiles[0]?.group,
+      ) ||
+      new Set(profiles.map((p) => p.revision)).size !== profiles.length ||
+      new Set(receipts.map((r) => r.id + '/' + r.ordinal)).size !== receipts.length
+    )
+      ctx.addIssue({ code: 'custom', message: 'Duplicate or mixed scope' });
+  });
+export type ManagedSettings = z.infer<typeof ManagedSettings>;
+export const ManagedSessions = z
+  .array(
+    z.strictObject({
+      tokenId: z.uuid(),
+      sub: key,
+      employeeId: z.uuidv4(),
+      workspaceKey: z.uuidv4(),
+      organization: key,
+      group: key,
+      role: z.enum(['admin', 'benefits', 'pricing', 'finance', 'reviewer', 'observer']),
+    }),
+  )
+  .refine(
+    (rows) =>
+      new Set(rows.map((r) => r.tokenId)).size === rows.length &&
+      new Set(rows.map((r) => r.workspaceKey)).size === rows.length,
+  );

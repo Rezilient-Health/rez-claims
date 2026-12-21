@@ -49,3 +49,20 @@ export function syntheticEmployeeAccess(
     }
   };
 }
+
+import { ManagedSessions } from '@rez-claims/contracts';
+
+// The gateway supplies short-lived signed bearer tokens. A replacement directory
+// snapshot can revoke an already-open browser session before the next write.
+export function scopedEmployeeAccess(
+  publicKey: CryptoKey,
+  directory: () => unknown,
+  scope: { organization: string; group: string },
+) {
+  return syntheticEmployeeAccess(publicKey, (id) => {
+    const row = ManagedSessions.parse(directory()).find((r) => r.tokenId === id);
+    return row && row.organization === scope.organization && row.group === scope.group
+      ? row
+      : undefined;
+  });
+}

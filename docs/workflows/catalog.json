@@ -291,7 +291,14 @@
       "schedule/REQUEST_EVIDENCE",
       "schedule/DISPUTE",
       "workspace/ACTIVATE",
-      "workspace/RECORD"
+      "workspace/RECORD",
+      "workspace/STEP",
+      "managed/INSPECT",
+      "managed/ACCEPT_GUIDANCE",
+      "managed/DECLINE_GUIDANCE",
+      "managed/MATCH_SETTLEMENT",
+      "managed/REVERSE",
+      "managed/STAGE_835"
     ]
   }
 ]

@@ -30,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+  schedule_step local_schedule_steps?
   policy local_schedule_policies?
   schedule_review local_schedule_reviews?
  investigation_step local_investigation_steps?
@@ -521,6 +522,7 @@ model local_mixed_requests {
 }
 
 model local_schedule_tasks {
+ steps local_schedule_steps[]
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
  receipt_id String @db.Uuid
  receipt inbound_files @relation(fields:[receipt_id], references:[receipt_id],onDelete:Restrict)
@@ -551,4 +553,16 @@ model local_schedule_policies {
   event_id String @unique @db.Uuid
   event audit_events @relation(fields:[event_id], references:[id],onDelete:Restrict)
   @@id([organization,employer_group,revision])
+}
+
+model local_schedule_steps {
+ event_id String @id @db.Uuid
+ event audit_events @relation(fields:[event_id],references:[id],onDelete:Restrict)
+ task_id String @db.Uuid
+ task local_schedule_tasks @relation(fields:[task_id],references:[id],onDelete:Restrict)
+ step String
+ original_key String? @db.Char(64)
+ delta_cents BigInt?
+ document String?
+ @@unique([original_key,step])
 }

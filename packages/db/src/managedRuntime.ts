@@ -1,0 +1,66 @@
+import { readFileSync } from 'node:fs';
+import { ManagedSettings, decisionLibrary } from '@rez-claims/contracts';
+import type { ClaimRoute } from '@rez-claims/x12';
+import { createScheduleTasks } from './scheduleTasks.js';
+
+export const managedTestRoute: ClaimRoute = {
+  usage: 'T',
+  direction: 'inbound',
+  interchangeVersion: '00501',
+  sender: { qualifier: 'ZZ', interchangeId: 'SYN-PARTNER', applicationId: 'SYN-INBOX' },
+  receiver: { qualifier: 'ZZ', interchangeId: 'SYN-REZ', applicationId: 'SYN-CLAIMS' },
+  guides: [
+    { group: 'HC', version: '005010X222A1', format: '837P' },
+    { group: 'HC', version: '005010X223A2', format: '837I' },
+  ],
+};
+export function managedRuntime(
+  url: string,
+  source: unknown,
+  read: (hash: string) => Promise<Uint8Array | null>,
+) {
+  const config = ManagedSettings.parse(source);
+  const { organization, group } = config.profiles[0]!;
+  const assignments = new Map(config.receipts.map((r) => [r.id + '/' + r.ordinal, r]));
+  const tasks = createScheduleTasks(
+    url,
+    decisionLibrary(readFileSync('docs/GUIDED_ASSISTANCE.md', 'utf8')),
+    async (id, ordinal) => {
+      const prior = assignments.get(id + '/' + ordinal)?.prior;
+      if (!prior) return { history: [] };
+      return {
+        history: [
+          {
+            organization,
+            group,
+            form: prior.form,
+            payerControl: prior.payerControl,
+            claimId: prior.original,
+            payment: prior.bank.state,
+            remit: prior.acknowledged ? 'ACKNOWLEDGED' : 'SENT',
+            verified: true,
+          },
+        ],
+        settlement: {
+          original: prior.original,
+          expected: prior.expected,
+          acknowledged: prior.acknowledged,
+          bank: prior.bank,
+          report: {
+            issues: prior.issues,
+            evidence: { trace: prior.trace, payment: prior.payment, paid: prior.paid },
+          },
+        },
+      };
+    },
+    assignments,
+    config.guidance,
+  );
+  const workspace = tasks.workspace({
+    profiles: config.profiles,
+    route: managedTestRoute,
+    readVerifiedArchive: read,
+    assignments,
+  });
+  return { workspace, organization, group, close: tasks.close, receipts: config.receipts };
+}

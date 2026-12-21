@@ -1,3 +1,5 @@
+import { compareAmendment, verifiedSettlement } from './managedEvidence.js';
+import type { ScheduleCommand } from '@rez-claims/contracts';
 import {
   digest,
   currentPolicy,
@@ -10,6 +12,7 @@ import {
   submissionTasks,
   type decisionLibrary,
   type EmployeeAudit,
+  type ManagedSettings,
 } from '@rez-claims/contracts';
 import { submissionGate, followupRoute, type FollowupEvidence } from '@rez-claims/domain';
 import { indexClaimArchive, inspectTestSubmissions, type ClaimRoute } from '@rez-claims/x12';
@@ -41,6 +44,8 @@ export function createScheduleTasks(
     ordinal: number,
     policy: ProcessingPolicy,
   ) => Promise<FollowupEvidence>,
+  assignments?: ReadonlyMap<string, ManagedSettings['receipts'][number]>,
+  guide?: ManagedSettings['guidance'],
 ) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   const store = {
@@ -54,7 +59,10 @@ export function createScheduleTasks(
       source: Uint8Array,
       route: ClaimRoute,
       configuration: unknown,
-      sign?: { employee: EmployeeAudit; review: Review },
+      sign?: {
+        employee: EmployeeAudit;
+        review: Review | Extract<ScheduleCommand, { action: 'STEP' }>;
+      },
     ) {
       const policy = ProcessingPolicy.parse(configuration);
       const bytes = Buffer.from(source);
@@ -71,6 +79,9 @@ export function createScheduleTasks(
             where: { receipt_id: receiptId },
             include: { test_control: true },
           });
+          const assignment = assignments?.get(receiptId + '/' + ordinal);
+          if (assignments && assignment?.sha256 !== receipt.sha256)
+            throw Error('UNASSIGNED_RECEIPT');
           const control = receipt.test_control;
           if (
             receipt.duplicate_of ||
@@ -94,6 +105,7 @@ export function createScheduleTasks(
             index.entries[item.transaction - 1]?.format !== item.form
           )
             throw Error('UNKNOWN_CLAIM');
+          if (assignments && item.group !== policy.group) throw Error('GROUP_MISMATCH');
           const plan = submissionTasks(item, library);
           // A comparison cannot be confirmed concurrently with a change to its rates.
           await tx.$queryRaw`SELECT id FROM fee_schedules WHERE version=${policy.scheduleVersion} FOR UPDATE`;
@@ -141,7 +153,29 @@ export function createScheduleTasks(
               : undefined;
           const owner = followup?.role ?? roles[primary];
           if (!owner) throw Error('UNKNOWN_OWNER');
+          const amendment =
+            gate.reason === 'RATE_MISSING'
+              ? compareAmendment(item, gate.line, policy, assignment?.amendment)
+              : null;
+          const settlement = verifiedSettlement(item, assignment?.prior, followup?.step);
+          const guidance =
+            amendment && policy.assistance && guide
+              ? {
+                  version: guide.version,
+                  provider: guide.provider,
+                  action: (amendment.matches ? guide.signed : guide.missing).action,
+                }
+              : null;
           const evidence = {
+            ...(assignment
+              ? {
+                  amendment,
+                  guidance,
+                  settlement,
+                  assignmentHash: digest(assignment),
+                  group: policy.group,
+                }
+              : {}),
             organization: policy.organization,
             archive: receipt.sha256,
             schedule: policy.scheduleVersion,
@@ -165,6 +199,10 @@ export function createScheduleTasks(
             orderBy: { revision: 'desc' },
             include: { review: true },
           });
+          if (latest && assignments) {
+            const saved = latest.evidence as { group?: string };
+            if (saved.group && saved.group !== policy.group) throw Error('STALE_POLICY');
+          }
           if (
             latest &&
             (latest.policy_revision > policy.revision ||
@@ -186,28 +224,96 @@ export function createScheduleTasks(
               !employee.employeeId ||
               employee.role !== owner ||
               review.confirmed !== true ||
-              !scheduleOutcomes.includes(review.outcome) ||
-              (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')
+              ('outcome' in review &&
+                (!scheduleOutcomes.includes(review.outcome) ||
+                  (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')))
             )
               throw Error('REVIEW_NOT_ALLOWED');
-            const event = await tx.audit_events.create({
-              data: {
-                actor: owner,
-                employee_id: employee.employeeId,
-                employee_role: owner,
-                entity: 'schedule_task',
-                entity_id: latest.id,
-                action: review.outcome,
-              },
+            const prior = await tx.local_schedule_steps.findMany({
+              where: { task_id: latest.id },
+              include: { event: true },
             });
-            await tx.local_schedule_reviews.create({
-              data: {
-                event_id: event.id,
-                task_id: latest.id,
-                outcome: review.outcome,
-                confirmed: true,
-              },
-            });
+            const has = (key: string) => prior.some((r) => r.step === key);
+            if ('step' in review) {
+              const { step } = review;
+              const pricing = ['INSPECT', 'ACCEPT_GUIDANCE', 'DECLINE_GUIDANCE'].includes(step);
+              if (pricing) {
+                const signed = prior.some(
+                  (r) => r.step === 'INSPECT' && r.event.employee_id === employee.employeeId,
+                );
+                if (
+                  !guidance ||
+                  !policy.assistance ||
+                  !amendment ||
+                  owner !== 'pricing' ||
+                  has('ACCEPT_GUIDANCE') ||
+                  has('DECLINE_GUIDANCE') ||
+                  (step === 'INSPECT' ? signed : !signed)
+                )
+                  throw Error('REVIEW_NOT_ALLOWED');
+              } else {
+                const next = has('REVERSE')
+                  ? 'STAGE_835'
+                  : has('MATCH_SETTLEMENT')
+                    ? 'REVERSE'
+                    : 'MATCH_SETTLEMENT';
+                if (
+                  owner !== 'finance' ||
+                  !settlement ||
+                  step !== next ||
+                  has(step) ||
+                  (step !== 'MATCH_SETTLEMENT' && !settlement.authorized)
+                )
+                  throw Error('REVIEW_NOT_ALLOWED');
+              }
+              const event = await tx.audit_events.create({
+                data: {
+                  actor: owner,
+                  employee_id: employee.employeeId,
+                  employee_role: owner,
+                  entity: 'schedule_task',
+                  entity_id: latest.id,
+                  action: step,
+                },
+              });
+              await tx.local_schedule_steps.create({
+                data: {
+                  event_id: event.id,
+                  task_id: latest.id,
+                  step,
+                  original_key: pricing
+                    ? null
+                    : digest([
+                        policy.organization,
+                        policy.group,
+                        settlement!.original,
+                        ...(step === 'MATCH_SETTLEMENT' ? [latest.id] : []),
+                      ]),
+                  delta_cents: step === 'REVERSE' ? -BigInt(settlement!.amount) : null,
+                  document: step === 'STAGE_835' ? assignment!.prior!.correction!.document : null,
+                },
+              });
+            } else {
+              if (has('REVERSE') || has('STAGE_835')) throw Error('REVIEW_NOT_ALLOWED');
+              const event = await tx.audit_events.create({
+                data: {
+                  actor: owner,
+                  employee_id: employee.employeeId,
+                  employee_role: owner,
+                  entity: 'schedule_task',
+                  entity_id: latest.id,
+                  action: review.outcome,
+                },
+              });
+              await tx.local_schedule_reviews.create({
+                data: {
+                  event_id: event.id,
+                  task_id: latest.id,
+                  outcome: review.outcome,
+                  confirmed: true,
+                },
+              });
+            }
           }
           const task =
             latest?.fingerprint === fingerprint
@@ -229,7 +335,7 @@ export function createScheduleTasks(
             fingerprint,
             evidence,
             outcome:
-              submission?.review.outcome ??
+              (submission && 'outcome' in submission.review ? submission.review.outcome : null) ??
               (latest?.id === task.id ? (latest.review?.outcome ?? null) : null),
           };
         },

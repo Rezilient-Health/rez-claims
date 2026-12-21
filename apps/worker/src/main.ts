@@ -1,3 +1,6 @@
+import { managedRuntime } from '@rez-claims/db';
+import { managedTick } from './managedTick.js';
+import { readFileSync } from 'node:fs';
 import { localRuns } from './localRuns.js';
 import { writeFile } from 'node:fs/promises';
 import { parseLocalConfiguration, parseLocalDatabaseUrl } from '@rez-claims/contracts';
@@ -14,22 +17,36 @@ try {
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => shutdown.abort());
   }
+  const mode = process.env.CLAIMS_MANAGED_TEST;
+  if (mode !== undefined && (mode !== 'on' || !url || config.environment !== 'local'))
+    throw Error('INVALID_MANAGED_CONFIGURATION');
   if (url) {
     const laboratory = await localRuns(url, config.root);
     const receipts = createReceiptStore(url);
+    const managed = mode
+      ? managedRuntime(
+          url,
+          JSON.parse(readFileSync('/run/secrets/claims_workspace', 'utf8')),
+          (hash) => files.readVerifiedArchive(hash),
+        )
+      : undefined;
+    const refresh = managed ? managedTick(managed, receipts, files) : undefined;
     try {
       console.info('{"event":"worker_started","mode":"synthetic","intakeEnabled":true}');
       await runIntake(
         new InboundReceiptPoller(files, receipts),
         shutdown.signal,
-        () => laboratory.tick(),
+        async () => {
+          await laboratory.tick();
+          await refresh?.();
+        },
         async () => {
           if (config.root === '/app/.local/exchange')
             await writeFile('/app/.local/poll-ok', '', { mode: 0o600 });
         },
       );
     } finally {
-      await Promise.all([receipts.close(), laboratory.close()]);
+      await Promise.all([receipts.close(), laboratory.close(), managed?.close()]);
     }
   } else {
     console.info('{"event":"worker_started","mode":"synthetic","intakeEnabled":false}');

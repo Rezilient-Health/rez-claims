@@ -1,0 +1,33 @@
+# Isolated synthetic workspace. Never attach existing Operations volumes.
+name: rez-claims-managed-test
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:54339:5432"
+  web:
+    ports: !override
+      - "127.0.0.1:4321:4311"
+  api:
+    depends_on:
+      worker:
+        condition: service_healthy
+    ports: !override
+      - "127.0.0.1:4320:4310"
+    environment:
+      CLAIMS_MANAGED_TEST: "on"
+      CLAIMS_LOCAL_ROLE: ""
+    volumes: !override
+      - review_data:/app/.local/review
+      - exchange_data:/app/.local/exchange:ro
+    secrets: [claims_workspace, claims_public_key, claims_sessions]
+  worker:
+    environment:
+      CLAIMS_MANAGED_TEST: "on"
+    secrets: [claims_workspace]
+secrets:
+  claims_workspace:
+    file: ./.local/managed/workspace.json
+  claims_public_key:
+    file: ./.local/managed/public.pem
+  claims_sessions:
+    file: ./.local/managed/sessions.json

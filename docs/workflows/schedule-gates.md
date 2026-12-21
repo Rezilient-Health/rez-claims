@@ -4,7 +4,7 @@
 flowchart TD
 AA[Administrator selects a provisioned revision] --> AB{Newer and signed for enabled settings?}
 AB -->|No| AC[Preserve active revision]
-AB -->|Yes| AD[Audit activation and recheck receipts]
+AB -->|Yes| AD[Worker verifies assigned archives on activation]
 AD --> A[Verified archive and registered control] --> B{Group and setting enabled?}
 B -->|No| C[Hold for scope review]
 B -->|Yes| D{Original bill?}
@@ -18,13 +18,25 @@ J -->|No| K[Pricing requests evidence and holds]
 J -->|Yes| L[Manual comparison or optional assistance]
 I -->|Zero or unsupported| M[Verify pricing basis and policy]
 I -->|Unique matches| N[Pricing checks dated entries]
-L --> N
+L --> LA{Guided review enabled?}
+LA -->|No| N
+LA -->|Yes| LB[Pricing signs evidence inspection]
+LB --> LC{Accept guidance?}
+LC -->|No| N
+LC -->|Yes| LD[Prepare request for separate confirmation]
+LD --> N
 N --> NA[Assigned team inspects evidence]
 NA --> O{Current revision and explicit employee confirmation?}
 O -->|No| P[Keep held and refresh evidence]
 O -->|Yes| Q[Record comparison, request or dispute and retain hold]
 G --> R[Compare 835 and bank evidence separately]
-R --> S[Human reconciliation review]
+R --> S{Original settlement matched and acknowledged?}
+S -->|No| T[Hold for reconciliation]
+S -->|Yes| U[Finance confirms settlement]
+U --> V{Verified void and approved test correction?}
+V -->|No| T
+V -->|Yes| W[Finance confirms one local reversal]
+W --> X[Finance confirms staging in quarantine]
 ```
 
 No step releases a claim, transfers money, overwrites a prior adjudication or sends a file.
