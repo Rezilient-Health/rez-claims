@@ -162,7 +162,7 @@ jobs:
       - if: env.FULL == 'true' || steps.scope.outputs.reports == 'true'
         run: node scripts/registered-report-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
-        run: node scripts/alert-browser.mjs
+        run: node scripts/alert-browser.mjs && node scripts/service-monitor-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/pricing-job-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'

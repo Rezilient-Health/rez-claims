@@ -229,7 +229,7 @@ function Workspace() {
             <Route path="/" element={<ReviewHome role={session.data?.role} />} />
             <Route
               path="/operations"
-              element={<Operations simulation={session.data?.mode === 'simulation'} />}
+              element={<Operations monitor={session.data?.mode==='managed' && !!session.data.serviceMonitor} simulation={session.data?.mode === 'simulation'} />}
             />
             <Route path="/operations/intake" element={
               <main>

@@ -1,0 +1,223 @@
+import { useState, useEffect } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { ServiceBoard, ServiceCommand, serviceChoices } from '@rez-claims/contracts';
+import { useWorkspaceEvidence, useWorkspaceSubmit, immediateCommand } from './commandAccess.js';
+import './serviceMonitor.css';
+const path = '/api/service-monitor';
+const labels = {
+  acknowledge: 'Acknowledge',
+  wait: 'Wait for reply',
+  resume: 'Resume work',
+  transfer: 'Transfer to backup',
+  close: 'Close alert',
+};
+const guidance = {
+  'Missing feed': 'Compare the expected delivery with verified receipts.',
+  'Response overdue': 'Check the outbound trace and acknowledgment.',
+  'Dead letter': 'Verify failed attempts and prior effects before replay.',
+  'Job stalled': 'Check the worker lease and recovery history.',
+  'Funding wait': 'Compare available funds with the required reservation.',
+  'Bank mismatch': 'Match the settlement amount and bank trace.',
+  'Reconciliation overdue': 'Compare payment, remittance and acceptance records.',
+};
+function Decision({
+  row,
+  refresh,
+}: {
+  row: ServiceBoard[number];
+  refresh: () => Promise<unknown>;
+}) {
+  const submit = useWorkspaceSubmit();
+  const actions = serviceChoices(row);
+  const [step, choose] = useState(actions[0]);
+  const [evidence, set] = useState('');
+  const [confirmed, confirm] = useState(false);
+  const command = ServiceCommand.safeParse({
+    step,
+    evidence,
+    confirmed,
+    key: row.key,
+    employer: row.employer,
+    revision: row.revision,
+    base: row.history.length,
+  });
+  const save = useMutation({
+    ...immediateCommand,
+    mutationFn: async (change: ServiceCommand) => {
+      if (!navigator.onLine) throw Error();
+      const result = await submit(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        body: JSON.stringify(change),
+      });
+      if (!result.ok) throw Error();
+      await refresh();
+    },
+  });
+  if (!step)
+    return (
+      <p>
+        {row.clock.status === 'Closed'
+          ? 'Service review complete.'
+          : row.clock.primary + ' owns the next action.'}
+      </p>
+    );
+  if (save.isError || save.isSuccess)
+    return (
+      <p role="alert">
+        Check the latest history before continuing.{' '}
+        <button
+          className="claim-button"
+          onClick={async () => {
+            confirm(false);
+            await refresh();
+            save.reset();
+          }}
+        >
+          Refresh history
+        </button>
+      </p>
+    );
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (command.success && !save.isPending) save.mutate(command.data);
+      }}
+    >
+      <label>
+        Next action
+        <select
+          disabled={save.isPending}
+          value={step}
+          onChange={(e) => {
+            choose(actions.find((x) => x === e.target.value) ?? step);
+            confirm(false);
+            set('');
+          }}
+        >
+          {actions.map((x) => (
+            <option value={x} key={x}>
+              {x === 'transfer' ? 'Transfer to ' + row.clock.backup : labels[x]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Evidence reference
+        <input
+          maxLength={44}
+          disabled={save.isPending}
+          placeholder="SYN-…"
+          value={evidence}
+          onChange={(e) => {
+            set(e.target.value.toUpperCase());
+            confirm(false);
+          }}
+        />
+      </label>
+      <small>
+        Use a synthetic reference beginning with SYN- followed by letters, numbers or hyphens.
+      </small>
+      <label className="service-sign">
+        <input
+          type="checkbox"
+          checked={confirmed}
+          disabled={save.isPending}
+          onChange={(e) => confirm(e.target.checked)}
+        />
+        I reviewed the evidence and confirm this action.
+      </label>
+      <button className="run-button" disabled={!command.success || save.isPending}>
+        {save.isPending ? 'Saving…' : labels[step]}
+      </button>
+    </form>
+  );
+}
+export function ServiceMonitor() {
+  const { read, confirm } = useWorkspaceEvidence();
+  const [selected, pick] = useState('');
+  const query = useQuery({
+    queryKey: ['service-monitor'],
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 30000,
+    queryFn: async ({ signal }) => {
+      const res = await read(path, { signal });
+      if (!res.ok) throw Error();
+      const data = ServiceBoard.parse(await res.json());
+      await confirm(signal);
+      return data;
+    },
+  });
+  const rows = query.data ?? [];
+  const row = rows.find((r) => r.key === selected) ?? rows[0];
+  useEffect(() => {
+    if (row && selected !== row.key) pick(row.key);
+  }, [selected, row?.key]);
+  return (
+    <section className="panel service-monitor" aria-label="Service follow-up">
+      <h2>Service follow-up · {rows.filter((x) => x.clock.status !== 'Closed').length} open</h2>
+      {query.isError ? (
+        <p role="alert">
+          Service history unavailable.{' '}
+          <button className="claim-button" onClick={() => void query.refetch()}>
+            Retry
+          </button>
+        </p>
+      ) : !row ? (
+        <p>{query.isPending ? 'Checking assignments…' : 'No assigned service alerts.'}</p>
+      ) : (
+        <>
+          <label>
+            Assigned alerts
+            <select value={row.key} onChange={(e) => pick(e.target.value)}>
+              {rows.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {r.reason} · {r.clock.status} · {r.key.slice(-8)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="service-body">
+            <div>
+              <h3>{row.reason}</h3>
+              <p>
+                {row.employer} · {row.queue} · {row.reference}
+              </p>
+              <p>
+                <b>{row.clock.status}</b> · {row.clock.primary} owns this alert. Backup ·{' '}
+                {row.clock.backup}
+              </p>
+              <p>Detected {new Date(row.opened).toLocaleString()}</p>
+              {row.clock.status !== 'Closed' && (
+                <>
+                  {row.clock.dueAt && <p>Due {new Date(row.clock.dueAt).toLocaleString()}</p>}
+                  <p>
+                    {row.resolved
+                      ? 'Recovery verified. Review the evidence before closure.'
+                      : guidance[row.reason] + ' Closure requires verified recovery.'}
+                  </p>
+                  {row.clock.notify && <strong>Follow-up due · {row.clock.notify}</strong>}
+                </>
+              )}
+              <details>
+                <summary>Activity · {row.history.length}</summary>
+                {row.history.map((x) => (
+                  <p key={x.sequence}>
+                    {labels[x.step]} · {x.role} · {new Date(x.at).toLocaleString()} · {x.evidence}
+                  </p>
+                ))}
+              </details>
+            </div>
+            <Decision
+              key={[row.key, row.revision, row.history.length, row.resolved, row.team].join('/')}
+              row={row}
+              refresh={query.refetch}
+            />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

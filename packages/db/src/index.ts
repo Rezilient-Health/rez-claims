@@ -12,3 +12,4 @@ export { mixedFixture, familyExample } from './mixedFixture.js';
 export {createScheduleTasks} from './scheduleTasks.js';
 export {managedRuntime,managedTestRoute} from './managedRuntime.js';
 export { createServiceDesk } from './serviceDesk.js';
+export {serviceMonitor,monitorAlert,missedFeed} from './serviceMonitor.js';

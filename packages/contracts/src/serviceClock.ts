@@ -162,3 +162,55 @@ export function serviceClock(
     notify: status === 'Overdue' ? backup : status === 'Reminder' ? primary : null,
   };
 }
+
+export const ServiceCommand = z.strictObject({
+  key: ref,
+  revision: z.int().positive(),
+  base: z.int().nonnegative(),
+  employer: ref,
+  step: z.enum(serviceSteps),
+  confirmed: z.literal(true),
+  evidence: ref,
+});
+export type ServiceCommand = z.infer<typeof ServiceCommand>;
+export const serviceReasons = [
+  'Missing feed',
+  'Response overdue',
+  'Job stalled',
+  'Dead letter',
+  'Funding wait',
+  'Reconciliation overdue',
+  'Bank mismatch',
+] as const;
+export const ServiceBoard = z.array(
+  z.strictObject({
+    ...Case.shape,
+    reference: ref,
+    reason: z.enum(serviceReasons),
+    resolved: z.boolean(),
+    team: roles,
+    history: z.array(Event.omit({ actor: true, employer: true, key: true, revision: true })),
+    clock: z.strictObject({
+      primary: roles,
+      backup: roles,
+      acknowledged: z.boolean(),
+      waiting: z.boolean(),
+      suspended: z.boolean(),
+      status: z.enum(['Overdue', 'Reminder', 'Open', 'Calendar needed', 'Closed', 'Suspended']),
+      elapsedMs: z.int().nonnegative(),
+      dueAt: stamp.nullable(),
+      notify: roles.nullable(),
+    }),
+  }),
+);
+export type ServiceBoard = z.infer<typeof ServiceBoard>;
+export function serviceChoices({
+  clock,
+  team,
+  resolved,
+}: ServiceBoard[number]): ServiceEvent['step'][] {
+  if (clock.status === 'Closed' || clock.primary !== team) return [];
+  if (!clock.acknowledged) return ['acknowledge', 'transfer'];
+  if (clock.waiting) return ['resume', 'transfer'];
+  return [resolved ? 'close' : 'wait', 'transfer'];
+}

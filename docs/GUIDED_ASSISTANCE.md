@@ -28,7 +28,7 @@ The first field contains exact catalog keys or additional hold and plan outcomes
 | clock/wait | Operations | Human | acknowledgment, written request, calendar | Is external evidence outstanding? | Record wait and apply the assigned clock policy | Keep the item active |
 | clock/resume | Operations | Human | pending request, dated response | Has the missing evidence arrived? | Resume the remaining time | Keep waiting and monitor the deadline |
 | clock/transfer | Operations | Human | primary, designated backup, handoff reference | Can the assigned backup take ownership? | Transfer and request acknowledgment without resetting time | Retain the original owner |
-| clock/close | Operations | Human | acknowledgment, resolution evidence, waiting state | Is the service issue resolved? | Close only the service item | Preserve the open issue and any payment hold |
+| clock/close | Operations | Human | acknowledgment, verified source recovery, waiting state | Is the service issue resolved? | Close only the service item | Preserve the open issue and any payment hold |
 | workspace/STEP | Specialist | Human | task revision, assigned role | Does this action match the next allowed step? | Record one reviewed step | Refresh evidence |
 | managed/INSPECT | Pricing | Human | service, dated schedule, available amendment | Did Pricing check the line and any available terms? | Record employee inspection | Obtain the current terms |
 | managed/ACCEPT_GUIDANCE | Pricing | Human | inspection, suggestion | Is a written request appropriate? | Prepare a draft for separate confirmation | Continue manually |

@@ -1,4 +1,4 @@
-import { ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
+import { ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
 import { refreshReads } from './refreshReads.js';
@@ -173,6 +173,7 @@ export function createApiServer(
     inbox(actor:EmployeeAudit):Promise<ScheduleInbox>;
     command(actor:EmployeeAudit,command:ScheduleCommand):Promise<void>;
   }|undefined,
+  serviceAccess?:(employee:VerifiedEmployee)=>((command?:ServiceCommand)=>Promise<ServiceBoard>)|undefined,
 ) {
   const overviews = refreshReads<Overview>();
   const registers = refreshReads<LocalRuns>();
@@ -301,6 +302,7 @@ export function createApiServer(
           role,
           expiresAt: employee?.expiresAt ?? null,
           workspaceKey: employee?.workspaceKey,
+          ...(employee && serviceAccess?.(employee) && role!=='observer'?{serviceMonitor:true}:{}),
           ...(employee && scheduleAccess?.(employee) && role!=='observer'?{scheduleReview:true}:{}),
         });
       if (local && request.method === 'GET' && request.url === '/api/hold-checks') {
@@ -862,6 +864,33 @@ export function createApiServer(
           if (result) return send(200,result.data);
           return;
         } catch { return send(503,{error:'workflows_unavailable'}); }
+      }
+      if (request.url === '/api/service-monitor') {
+        const monitor = employee && role !== 'observer' && serviceAccess?.(employee);
+        if (!monitor || !displayed) return send(403, {error:'permission_denied'});
+        response.setHeader('Cache-Control','no-store');
+        let command: ServiceCommand | undefined;
+        if (request.method === 'POST') {
+          if (request.headers['content-type'] !== 'application/json' || request.headers['x-synthetic-run'] !== '1')
+            return send(403,{error:'synthetic_only'});
+          let body = '';
+          for await (const chunk of request) {
+            body += chunk;
+            if (body.length > 2048) return send(413,{error:'too_large'});
+          }
+          try { command=ServiceCommand.parse(JSON.parse(body)); }
+          catch {return send(400,{error:'invalid_decision'});}
+          if (!(await maySubmit())) return;
+        } else if (request.method !== 'GET') return send(405,{error:'invalid_method'});
+        try {
+          const result=await readForSession(monitor(command));
+          if (result) return send(200, ServiceBoard.parse(result.data));
+        } catch (error) {
+          if(error instanceof Error && error.message==='SERVICE_CHANGED')return send(409,{error:'stale'});
+          if(error instanceof Error && error.message==='SERVICE_DENIED')return send(403,{error:'permission_denied'});
+          return send(503,{error:'unavailable'});
+        }
+        return;
       }
       if (request.url === '/api/edi-certification') {
         if (role !== 'sandbox' && role !== 'admin') return send(403, { error: 'permission_denied' });
