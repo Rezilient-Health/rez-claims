@@ -22,16 +22,20 @@ export function compareAmendment(
     return null;
   const day = target.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3');
   const setting = item.form === '837P' ? 'PROFESSIONAL' : 'OUTPATIENT';
-  const matches =
-    a.setting === setting &&
-    a.location === (setting === 'PROFESSIONAL' ? target.pos : item.facility) &&
-    target.code === a.service &&
-    JSON.stringify(target.modifiers) === JSON.stringify(a.modifier ? [a.modifier] : []) &&
-    day >= a.from &&
-    day <= a.through;
+  const checks = {
+    setting: a.setting === setting,
+    location: a.location === (setting === 'PROFESSIONAL' ? target.pos : item.facility),
+    service: target.code === a.service,
+    modifiers: JSON.stringify(target.modifiers) === JSON.stringify(a.modifier ? [a.modifier] : []),
+    'effective dates': day >= a.from && day <= a.through,
+  };
+  const differences = Object.entries(checks)
+    .filter(([, passed]) => !passed)
+    .map(([field]) => field);
   return {
     ...a,
-    matches,
+    differences,
+    matches: differences.length === 0,
     submitted: target.code,
     submittedModifiers: target.modifiers,
     submittedLocation: setting === 'PROFESSIONAL' ? target.pos : item.facility,

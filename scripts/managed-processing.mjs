@@ -8,17 +8,20 @@ import {
   createScheduleStore,
   createLocalClaims,
 } from '@rez-claims/db';
-import { verifiedSettlement } from '../packages/db/dist/managedEvidence.js';
+import { compareAmendment, verifiedSettlement } from '../packages/db/dist/managedEvidence.js';
 import { managedTick } from '@rez-claims/worker';
 import { browserSandbox } from './lab-db.mjs';
 import { withControlBrowser } from './control-browser.mjs';
-import { file, policy, schedule } from './schedule-task-fixtures.mjs';
+import { inspectTestSubmissions } from '@rez-claims/x12';
+import { submissionTasks } from '@rez-claims/contracts';
+import { replacementGate } from '@rez-claims/domain';
+import { file, policy, schedule, library } from './schedule-task-fixtures.mjs';
 import { generatedPair } from '@rez-claims/x12/examples';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const { publicKey, privateKey } = await generateKeyPair('ES256');
 const sessions = [],
   grants = [];
-async function issue(role, group = policy.group) {
+async function issue(role, group = policy.group, claims = {}) {
   const tokenId = randomUUID(),
     sub = randomUUID();
   const row = {
@@ -38,7 +41,7 @@ async function issue(role, group = policy.group) {
     role,
   });
   sessions.push(row);
-  const jwt = await new SignJWT({ kind: 'employee' })
+  const jwt = await new SignJWT({ kind: 'employee', ...claims })
     .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt' })
     .setIssuer('https://synthetic.invalid')
     .setAudience('rez-claims-demo')
@@ -111,15 +114,24 @@ await browserSandbox(async ({ url, db, root }) => {
       missing: { kind: 'INSUFFICIENT', action: 'Obtain a signed entry from the schedule owner' },
     },
     profiles: [
-      { ...policy, assistance: true, mappings: [policy.mappings[0]], outpatient: false },
+      {
+        ...policy,
+        replacementComparison: true,
+        assistance: true,
+        mappings: [policy.mappings[0]],
+        outpatient: false,
+      },
       { ...policy, professional: false, outpatient: false, revision: 2 },
     ],
     receipts: [],
   };
   let runtime;
   try {
-    for (const name of ['multiple', 'P-void']) {
-      const bytes = file(name),
+    for (const name of ['multiple', 'P-void', 'P-replace']) {
+      const bytes =
+          name === 'P-replace'
+            ? Buffer.from(file(name).toString().replace('SYN-ORIGINAL', 'SYN-UNPAID'))
+            : file(name),
         sha256 = hash(bytes);
       files.set(sha256, bytes);
       await receipts.record({
@@ -146,9 +158,54 @@ await browserSandbox(async ({ url, db, root }) => {
                 through: '2026-12-31',
               },
             }
-          : { prior }),
+          : name === 'P-replace'
+            ? {
+                unpaidOriginal: {
+                  original: 'SYN-OLD',
+                  payerControl: 'SYN-UNPAID',
+                  form: '837P',
+                  billed: 9000,
+                  payment: 'NONE',
+                  remit: 'NONE',
+                },
+              }
+            : { prior }),
       });
     }
+    const item = inspectTestSubmissions(file('P-replace'))[0];
+    const plan = submissionTasks(item, library);
+    assert.equal(replacementGate(item, plan, policy, schedule).reason, 'PROCESSING_DISABLED');
+    assert.equal(
+      replacementGate(item, plan, settings.profiles[0], {
+        ...schedule,
+        entries: [schedule.entries[1]],
+      }).reason,
+      'RATE_MISSING',
+    );
+    assert.equal(replacementGate(item, plan, settings.profiles[0], schedule).paymentAllowed, false);
+    const amend = settings.receipts[0].amendment;
+    const check = compareAmendment(
+      {
+        form: '837P',
+        lines: [
+          {
+            number: '1',
+            dates: ['20270101'],
+            code: amend.service,
+            pos: '12',
+            modifiers: ['25'],
+          },
+        ],
+      },
+      '1',
+      policy,
+      amend,
+    );
+    assert.deepEqual(check.differences, ['location', 'modifiers', 'effective dates']);
+    assert.equal(check.matches, false);
+    const conflict = structuredClone(settings);
+    conflict.receipts[2].unpaidOriginal.payerControl = prior.payerControl;
+    assert.throws(() => managedRuntime(url, conflict, readVerifiedArchive));
     const sid = await schedules.importProposal({
       ...schedule,
       status: 'PROPOSED',
@@ -168,6 +225,9 @@ await browserSandbox(async ({ url, db, root }) => {
         runtime.sessions,
       );
     const verify = verifier();
+    for (const claims of [{ kind: 'partner' }, { role: 'admin' }, { groups: ['lab-pricing'] }]) {
+      assert.equal(await verify(await issue('pricing', policy.group, claims)), null);
+    }
     assert.equal(await verify(await issue('pricing', 'OTHER')), null);
     const revoked = await issue('admin');
     assert.ok(await verify(revoked));
@@ -208,7 +268,14 @@ await browserSandbox(async ({ url, db, root }) => {
       step,
       confirmed: true,
     });
-    const pr = (await w.inbox(pricing)).rows[0];
+    const rows = (await w.inbox(pricing)).rows;
+    const pr = rows.find((r) => r.amendment);
+    const replacement = rows.find((r) => r.replacement);
+    assert.equal(replacement.reason, 'COMPARE_REPLACEMENT');
+    assert.equal(replacement.comparable, true);
+    assert.equal(replacement.matches[0].allowedCents, 1000);
+    assert.equal(replacement.replacement.original, 'SYN-OLD');
+    assert.deepEqual(pr.amendment.differences, []);
     assert.equal(pr.amendment.matches, true);
     assert.equal(pr.guidance.action, null);
     await assert.rejects(w.command(pricing, { ...step(pr, 'INSPECT'), confirmed: false }));
@@ -225,7 +292,34 @@ await browserSandbox(async ({ url, db, root }) => {
         const panel = page.getByRole('region', { name: 'Schedule review' });
         const open = async () => {
           await page.goto(origin + '/');
-          await panel.locator('.schedule-row').click();
+          if (token === pricingToken) {
+            await panel
+              .locator('.schedule-row')
+              .filter({ hasText: 'Compare the replacement' })
+              .click();
+            await panel.getByText('Original claim · SYN-OLD').waitFor();
+            for (const width of [320, 768, 1440]) {
+              await page.setViewportSize({ width, height: 900 });
+              assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+              if (process.env.SCOPE_SHOTS)
+                await panel.screenshot({
+                  path: process.env.SCOPE_SHOTS + 'replacement-' + width + '.png',
+                });
+            }
+            if (process.env.SCOPE_SHOTS)
+              await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'replacement.png' });
+            await panel.getByLabel('Finding', { exact: true }).selectOption('CONFIRM_COMPARISON');
+            await confirm('Record finding');
+            await panel.getByText(/Finding recorded/).waitFor();
+            assert.equal(
+              (await w.inbox(pricing)).rows.find((r) => r.replacement).outcome,
+              'CONFIRM_COMPARISON',
+            );
+            await panel
+              .locator('.schedule-row')
+              .filter({ hasText: pr.taskId.slice(0, 8) })
+              .click();
+          } else await panel.locator('.schedule-row').click();
         };
         const confirm = async (label) => {
           const button = panel.getByRole('button', { name: label, exact: true });
@@ -247,7 +341,7 @@ await browserSandbox(async ({ url, db, root }) => {
           await panel.getByLabel('Finding', { exact: true }).inputValue(),
           'REQUEST_EVIDENCE',
         );
-        assert.equal((await w.inbox(pricing)).rows[0].outcome, null);
+        assert.equal((await w.inbox(pricing)).rows.find((r) => r.amendment).outcome, null);
         await confirm('Record finding');
         await panel.getByText(/Finding recorded/).waitFor();
         const logout = async () => {
@@ -303,7 +397,7 @@ await browserSandbox(async ({ url, db, root }) => {
     await activate(1);
     await tick();
     assert.equal((await w.inbox(admin)).outstanding, 0);
-    assert.equal((await w.inbox(admin)).rows.length, 2);
+    assert.equal((await w.inbox(admin)).rows.length, 3);
     await assert.rejects(w.command(finance, step(fin, 'MATCH_SETTLEMENT')));
     console.log(
       'Managed sessions, assignment, rechecks, inspection, settlement, reversal and staged test 835 passed.',

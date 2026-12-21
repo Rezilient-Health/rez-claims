@@ -25,6 +25,27 @@ type Match = { line: string; entry: string; allowedCents: number };
 
 // Test comparison only. Deterministic gates run before any optional assistance.
 export function submissionGate(item: Input, plan: Plan, configuration: unknown, schedule: unknown) {
+  return compareRates(item, plan, configuration, schedule, false);
+}
+
+// Invoked only after an authorized, unremitted original has been linked.
+// Preserve frequency 7 and all other intake exceptions throughout comparison.
+export function replacementGate(
+  item: Input & { dependent: boolean },
+  plan: Plan,
+  configuration: unknown,
+  schedule: unknown,
+) {
+  return compareRates(item, plan, configuration, schedule, true);
+}
+
+function compareRates(
+  item: Input & { dependent?: boolean },
+  plan: Plan,
+  configuration: unknown,
+  schedule: unknown,
+  replacement: boolean,
+) {
   const policy = ProcessingPolicy.safeParse(configuration).data;
   function stop(reason: string, line?: string) {
     return {
@@ -45,14 +66,18 @@ export function submissionGate(item: Input, plan: Plan, configuration: unknown, 
         : null;
   if (!setting || !(setting === 'PROFESSIONAL' ? policy.professional : policy.outpatient))
     return stop('PROCESSING_DISABLED');
-  if (item.frequency !== '1') return stop('NON_ORIGINAL');
+  if (item.frequency !== (replacement ? '7' : '1')) return stop('NON_ORIGINAL');
   if (item.issues.length || !item.lines.length) return stop('INTAKE_REVIEW');
   const allowed = new Set([
-    'submission/professional',
-    'submission/outpatient',
+    ...(replacement
+      ? ['submission/replace']
+      : ['submission/professional', 'submission/outpatient']),
     'submission/modifier',
     'submission/units',
   ]);
+  if (replacement && !policy.replacementComparison) return stop('PROCESSING_DISABLED');
+  if (replacement && (item.dependent !== false || plan.primary.key !== 'submission/replace'))
+    return stop('SPECIAL_REVIEW');
   if ([plan.primary, ...plan.remaining].some((t) => !allowed.has(t.key)))
     return stop('SPECIAL_REVIEW');
   const signed = Schedule.safeParse(schedule).data;

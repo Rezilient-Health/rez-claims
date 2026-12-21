@@ -115,8 +115,11 @@ export function scheduleWorkspace(
                 revision: number;
                 data: {
                   guidance?: { provider: string; action: string };
+                  assignmentHash?: string;
+                  replacement?: unknown;
                   settlement?: unknown;
                   amendment?: {
+                    differences?: string[];
                     submitted: string;
                     submittedModifiers: string[];
                     location: string;
@@ -153,7 +156,9 @@ export function scheduleWorkspace(
             .filter(
               (r) =>
                 !host.assignments ||
-                host.assignments.get(r.receipt + '/' + r.ordinal)?.sha256 === r.data.archive,
+                (host.assignments.get(r.receipt + '/' + r.ordinal)?.sha256 === r.data.archive &&
+                  digest(host.assignments.get(r.receipt + '/' + r.ordinal)) ===
+                    r.data.assignmentHash),
             )
             .map(({ data, receipt, ...row }) => ({
               ...row,
@@ -163,9 +168,11 @@ export function scheduleWorkspace(
                     action: row.inspected ? data.guidance.action : null,
                   }
                 : null,
+              ...(data.replacement ? { replacement: data.replacement } : {}),
               settlement: data.settlement ?? null,
               amendment: data.amendment
                 ? {
+                    differences: data.amendment.differences,
                     document: data.amendment.document,
                     from: data.amendment.from,
                     through: data.amendment.through,

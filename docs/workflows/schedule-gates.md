@@ -16,9 +16,14 @@ AD --> A[Verified archive and registered control] --> B{Group and setting enable
 B -->|No| C[Hold for scope review]
 B -->|Yes| D{Original bill?}
 D -->|Replacement or void| E[Require a unique scoped original]
-E --> F{Prior payment or 835?}
+E -->|Missing or ambiguous| ER[Hold for original claim evidence]
+E -->|Verified| F{Prior payment or 835?}
 F -->|Yes| G[Finance reviews reversal and return exposure]
-F -->|No| H[Check corrected lines or confirm void]
+F -->|No| H{Replacement with verified unpaid original?}
+H -->|Void| HV[Verify void separately]
+H -->|Yes| HR{Replacement comparison enabled?}
+HR -->|No| C
+HR -->|Yes| I
 D -->|Original| I{Signed schedule covers every line?}
 I -->|Missing or competing rate| J{New authorized terms?}
 J -->|No| K[Pricing requests evidence and holds]

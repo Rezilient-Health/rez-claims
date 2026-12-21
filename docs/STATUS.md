@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1744 Internal employee grants · awaiting_review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1744 Employee grants and RP-1790 replacement comparisons · awaiting_review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -10,14 +10,14 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | RP-1790 Managed processing |
-| Current item | RP-1744 Internal employee grants |
+| Previous item | RP-1744 Internal employee grants and sign-out |
+| Current item | RP-1790 Scoped amendment evidence and unpaid replacement comparison |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
 | Branch / base | work/rp-1744-employee-grants / 8fc7ab6 |
-| Scope / paths | RP-1744 · Identity-only test credentials, internal employer grants and durable sign-out. |
-| Next concrete step | Check signed review against the applicable amendment |
-| Next item in phase | RP-1790 scoped investigations and replacement pricing. Live Okta comes after the paused master goal. |
+| Scope / paths | RP-1744 · Identity-only test credentials, internal employer grants and durable sign-out. RP-1790 · Recheck replacement rates against signed entries. |
+| Next concrete step | Validate authorized provider-specific guidance against the manual findings |
+| Next item in phase | Finance review for paid replacements, bank and 835 delivery readiness. Live Okta comes after the paused master goal. |
 | Next queued package | RP-1738 dated replies, reassessment and reporting for mixed-file requests |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 379 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |

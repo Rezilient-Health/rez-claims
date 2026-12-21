@@ -26,7 +26,24 @@ export function managedRuntime(
     url,
     decisionLibrary(readFileSync('docs/GUIDED_ASSISTANCE.md', 'utf8')),
     async (id, ordinal) => {
-      const prior = assignments.get(id + '/' + ordinal)?.prior;
+      const assignment = assignments.get(id + '/' + ordinal);
+      const unpaid = assignment?.unpaidOriginal;
+      if (unpaid)
+        return {
+          history: [
+            {
+              organization,
+              group,
+              form: unpaid.form,
+              payerControl: unpaid.payerControl,
+              claimId: unpaid.original,
+              payment: unpaid.payment,
+              remit: unpaid.remit,
+              verified: true,
+            },
+          ],
+        };
+      const prior = assignment?.prior;
       if (!prior) return { history: [] };
       return {
         history: [
@@ -62,5 +79,12 @@ export function managedRuntime(
     readVerifiedArchive: read,
     assignments,
   });
-  return { sessions: tasks.sessions, workspace, organization, group, close: tasks.close, receipts: config.receipts };
+  return {
+    sessions: tasks.sessions,
+    workspace,
+    organization,
+    group,
+    close: tasks.close,
+    receipts: config.receipts,
+  };
 }

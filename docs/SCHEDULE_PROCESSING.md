@@ -69,3 +69,11 @@ For a missing rate, inspect the service, modifiers, setting and dates. Confirm i
 ### Finance
 
 Only a verified void with a unique original, matched settlement and acknowledged remittance qualifies. Confirm the settlement first. An independently approved correction must match the supplied source hash, original reference, provider, billed and paid amounts and payer control before Finance can record a local offset. Confirm staging separately. The immutable step record stores the negative amount once per scoped original and quarantines the supplied test 835. Replacement pricing, actual bank recovery, partner-format certification, publication and acknowledgment of the correction remain separate work. The abbreviated test envelope cannot establish production acceptance.
+
+## Unpaid replacements
+
+Replacement comparisons are off unless an active profile explicitly sets `replacementComparison` to `true`. Omit that field to disable it. Professional or outpatient processing must also be enabled for the submitted setting. Supply an independently verified `unpaidOriginal` on the assigned receipt with original ID, payerControl, form, billed cents and explicit NONE values for payment and remit. Absence of a bank record alone cannot establish this status.
+
+Pricing checks the original billed total against the replacement and compares each corrected line with a dated signed fee entry. Frequency 7 and the original payer control are preserved. Missing controls, conflicts, unsupported cases and unresolved rates prevent comparison confirmation. The reviewer can request evidence or dispute the finding. A prior settlement or 835 requires separate Finance review. Findings leave both the original record and payment hold in place.
+
+A dated amendment comparison identifies differences in service, setting, location, modifiers and effective dates. The same evidence is available manually. Optional prepared guidance is displayed after inspection by the assigned employee. No claim content is sent to a model.
