@@ -22,6 +22,8 @@ The supplied 837I and 837P test files each contain a billing NPI and an employer
 
 ## Scope, operational and partner risks
 
+[Contract evidence for R06, R07 and R09](DECISIONS.md#contract-evidence) lists the decisions and priced examples needed before enabling each method.
+
 | ID | Open question and exposure | Proposed lead | Interim control and evidence needed to close |
 | --- | --- | --- | --- |
 | R06 | Does the pilot cover direct contractual pricing only? Which HB and PB services, patient liability and benefit decisions apply? Scope expansion changes obligations. | Initiative owner and contract lead | Obtain a written service and responsibility matrix before launch commitments. Keep unapproved adjudication, clinical edits and formal appeals disabled. |

@@ -112,3 +112,9 @@ Open decisions are the authoritative plan and enrollment sources, who may publis
 For a single-line plan lookup, Claims Review and Benefits see the enrolled group, plan and provision separately from the dated schedule evidence. A matched provision can coexist with an unavailable rate. The application uses the exact routed version and checks its current signature status and inclusive dates. A signed schedule still requires individual service and rate checks.
 
 When the submitted group conflicts with enrollment, Benefits reconciles those records. Admin checks a missing employer route. Multiple applicable routes require site evidence. Never infer a health system from the first route. Pricing obtains a missing, unsigned or out-of-period schedule. These checks do not publish plan changes or change payments. Historical signature state requires separate history.
+
+## Lane 3 verification
+
+Run `node scripts/plan-approval-drill.mjs` in the built local workspace with disposable PostgreSQL available. A synthetic reviewer records a missing provision and confirms the written source. A second employee reviews the exact preview. Self-approval, unsigned substitution, missing confirmation and replay must fail. The linked hold and one matching unlinked hold receive a single comparison each. Claim, batch, ledger, bank, document and event fingerprints must stay unchanged.
+
+Run `node scripts/plan-manager-browser.mjs` for amendments, corrections, role visibility, history and rollback. The impact tests in `packages/db/tests/planImpact.postgres.test.ts` cover exclusions, missing inputs, overlap and prior payment. [Contract evidence](DECISIONS.md#contract-evidence) remains outstanding.
