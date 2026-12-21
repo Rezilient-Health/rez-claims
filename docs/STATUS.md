@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1744 Employee grants and RP-1790 replacement comparisons · awaiting_review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 Missing-rate investigation and manual resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -10,15 +10,15 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | RP-1744 Internal employee grants and sign-out |
-| Current item | RP-1790 Scoped amendment evidence and unpaid replacement comparison |
-| Current status | `awaiting_review` |
+| Previous item | RP-1744 employee grants and RP-1790 unpaid replacement comparison (#51) |
+| Current item | RP-1790 Missing-rate investigation and manual resolution |
+| Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1744-employee-grants / 8fc7ab6 |
-| Scope / paths | RP-1744 · Identity-only test credentials, internal employer grants and durable sign-out. RP-1790 · Recheck replacement rates against signed entries. |
-| Next concrete step | Validate authorized provider-specific guidance against the manual findings |
-| Next item in phase | Finance review for paid replacements, bank and 835 delivery readiness. Live Okta comes after the paused master goal. |
-| Next queued package | RP-1738 dated replies, reassessment and reporting for mixed-file requests |
+| Branch / base | work/rp-1790-investigation-parity / 0de1bfb |
+| Scope / paths | Assigned 837 evidence, dated amendments, review and follow-up |
+| Next concrete step | Compare matching, mismatched and absent amendments with assistance enabled and disabled |
+| Next item in phase | Expand investigation coverage, then Finance review of paid corrections |
+| Next queued package | RP-1738 dated replies and mixed-file requests during plan version work |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 379 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
@@ -80,6 +80,8 @@ Receipt and analyzer frames stayed fixed across segment selections. Close stayed
 [RP-1718 · Rezilient Claims Platform](https://rezilient.atlassian.net/browse/RP-1718) covers the eight phase tasks and 35 subtasks. Phase links · [A](https://rezilient.atlassian.net/browse/RP-1719) · [B](https://rezilient.atlassian.net/browse/RP-1722) · [C](https://rezilient.atlassian.net/browse/RP-1729) · [D](https://rezilient.atlassian.net/browse/RP-1734) · [E](https://rezilient.atlassian.net/browse/RP-1741) · [F](https://rezilient.atlassian.net/browse/RP-1745) · [G](https://rezilient.atlassian.net/browse/RP-1749) · [H](https://rezilient.atlassian.net/browse/RP-1753). The build checklist and release approvals remain separate from Jira assignment.
 
 ### Publication checkpoints
+
+- December 21 · [PR #51](https://github.com/Rezilient-Health/rez-claims/pull/51) merged. [PR head 9a8d036](https://github.com/Rezilient-Health/rez-claims/actions/runs/50853861928), [main 0de1bfb](https://github.com/Rezilient-Health/rez-claims/actions/runs/50856076468) and [main 8fc7ab6](https://github.com/Rezilient-Health/rez-claims/actions/runs/50852714837) passed. Timeline v127 still ends at #48. Daily review pending for #49–51 and RP-1790.
 
 - December 21 · [PR #50](https://github.com/Rezilient-Health/rez-claims/pull/50) merged at `8fc7ab6`. PR validation passed. Employee access changes pending daily review.
 
