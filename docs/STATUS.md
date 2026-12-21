@@ -8,7 +8,7 @@
 
 **Lane 5 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1751 · 5.4 Ledger and settlement · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1746 · 5.5 Remittance generation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.3 Bank connector · local, pending acceptance |
-| Current item | 5.4 Ledger and settlement · RP-1751 |
+| Previous item | 5.4 Ledger and settlement · local, pending acceptance |
+| Current item | 5.5 Remittance generation · RP-1746 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-bank-recovery / 140a488 |
-| Scope / paths | Settlement, reversal and reconciliation |
-| Next concrete step | Verify settlement and return reference integrity against the ledger |
-| Next item in phase | 5.5 Remittance generation |
-| Next queued package | 5.5 Remittance generation |
+| Branch / base | work/rp-1751-return-integrity / da68354 |
+| Scope / paths | Test remittance generation and independent reconciliation |
+| Next concrete step | Build balanced multi-claim remittance examples with staged test evidence |
+| Next item in phase | 5.6 Release and delivery |
+| Next queued package | 5.6 Release and delivery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 401 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 17 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 5.4 Ledger and settlement
+
+RP-1751 · Finance return review checks ledger integrity under lock. A disputed opening entry and reuse of a settlement reference blocked review without an audit completion. Ledger restore, concurrent reviews, 401 checks and responsive workflow checks passed. Mobile displays the entire selected title. Production reversal policy remains open.
 
 ## December 21 · 5.3 Bank connector
 

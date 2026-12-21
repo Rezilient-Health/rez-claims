@@ -63,6 +63,7 @@ await browserSandbox(async ({ root, url }) => {
             });
           for (const width of [1440, 768, 320]) {
             await page.setViewportSize({ width, height: 860 });
+            if (width === 320) await panel.getByRole("heading", {name: library.find(d => d.id === id).title, exact:true}).waitFor({timeout:3000});
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
             if (process.env.FLOW_SHOTS && id === (process.env.FLOW_ID ?? 'plans'))
               await panel.screenshot({ path: process.env.FLOW_SHOTS + width + '.png' });

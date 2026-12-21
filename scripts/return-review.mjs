@@ -113,6 +113,10 @@ await browserSandbox((lab) =>
       version: paid.version,
       reference: returnReference,
     });
+    await assert.rejects(store.operate({
+      action: 'return_payment', id, version: paid.version, reference: settlementReference,
+    }), /REFERENCE_CONFLICT/);
+    assert.deepEqual(await claim(), paid);
     await checkHold(postReturn);
     await postReturn();
     await assert.rejects(store.operate(cmd), /RETURN_REVIEW_CONFLICT/);
@@ -137,6 +141,21 @@ await browserSandbox((lab) =>
       await postReturn();
       await store.operate(cmd, finance);
     });
+    // Keep the bank and claim evidence intact but invalidate the opening ledger entry.
+    const shift = (seconds) => lab.db.query(
+      "UPDATE local_batches SET created_at=created_at + $2::int * interval '1 second' WHERE id=$1",
+      [batch, seconds],
+    );
+    await shift(1);
+    try {
+      await assert.rejects(store.operate(cmd, finance), /LEDGER_CONFLICT/);
+      assert.equal((await claim()).version, returned.version);
+      assert.equal((await lab.db.query(
+        "SELECT 1 FROM audit_events WHERE entity_id=$1 AND action='RETURN_REVIEWED'", [id],
+      )).rowCount, 0);
+    } finally {
+      await shift(-1);
+    }
     const outcomes = await Promise.allSettled([
       store.operate(cmd, finance),
       store.operate(cmd, { ...finance, employeeId: randomUUID() }),

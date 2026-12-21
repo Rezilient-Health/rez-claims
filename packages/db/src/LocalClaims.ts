@@ -2395,6 +2395,8 @@ export function createLocalClaims(
                 ).valid
               )
                 throw Error('BANK_EVIDENCE_MISMATCH');
+              // Match the Operations hold even if a caller bypasses the disabled control.
+              await requireRunLedger(tx, batch_id);
               await verifyGroup(tx, batch_id, c.id);
               if (
                 input.version !== c.version ||
