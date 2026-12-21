@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  PlanCorrection,
+  correctionLabels,
   WrittenReply,
   writtenSummary,
   PlanLibrary,
@@ -14,6 +16,7 @@ import {
   type PlanImpactRow,
   PlanLine,
   planRequests,
+  pendingCorrection,
   planSummary,
   samePlan,
   ruleTypes,
@@ -129,6 +132,12 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
       {!plan && row.reference && row.status === 'Matched' && (
         <small>Claims Review · {ruleTypes[row.reference.kind][1]}</small>
       )}
+      {row.correction && (
+        <small>
+          Benefits correction pending · {correctionLabels[row.correction]}. Check Change requests
+          for the returned version.
+        </small>
+      )}
       {row.canLink && (
         <button
           type="button"
@@ -231,10 +240,14 @@ function Library({
   const scopes = q.data.scopes.filter((s) =>
     (s.group + ' ' + s.plan).includes(search.trim().toUpperCase()),
   );
+  const returned = (row: (typeof requests)[number]) =>
+    (role === 'benefits' || role === 'sandbox') &&
+    !!row.decision?.correction &&
+    !requests.some((r) => samePlan(r.line, row.line) && r.version > row.version);
   const rows = requests.filter((r) =>
     target
       ? r.id === target
-      : (section === 'history' || !r.decision) &&
+      : (section === 'history' || !r.decision || returned(r)) &&
         (r.line.group + ' ' + r.line.reference.plan + ' ' + r.line.service).includes(
           search.trim().toUpperCase(),
         ),
@@ -339,6 +352,14 @@ function Library({
                     {new Date(row.decision.at).toLocaleString()}
                   </small>
                 )}
+                {returned(row) && section === 'requests' && (
+                  <Draft
+                    group={row.line.group}
+                    plan={row.line.reference.plan}
+                    events={q.data.events}
+                    original={row}
+                  />
+                )}
                 <details className="plan-links">
                   <summary>Linked claims · {row.links.length}</summary>
                   {row.links.map((l) => (
@@ -410,21 +431,32 @@ function Library({
   );
 }
 function status(decision?: PlanEvent) {
+  if (decision?.correction) return 'Changes requested · ' + correctionLabels[decision.correction];
   return decision?.action === 'publish'
     ? 'Published for comparison'
     : decision
       ? 'Rejected'
       : 'Pending review';
 }
-function Draft({ group, plan, events }: { group: string; plan: string; events: PlanEvent[] }) {
+function Draft({
+  group,
+  plan,
+  events,
+  original,
+}: {
+  group: string;
+  plan: string;
+  events: PlanEvent[];
+  original?: PlanEvent;
+}) {
   const change = usePlanChange();
   const [draft, set] = useState({
-    service: '',
-    section: '',
-    version: '',
-    kind: '',
-    start: '',
-    end: '',
+    service: original?.line.service ?? '',
+    section: original?.line.reference.section ?? '',
+    version: original?.line.reference.version ?? '',
+    kind: (original?.line.reference.kind as string) ?? '',
+    start: original?.line.reference.start ?? '',
+    end: original?.line.reference.end ?? '',
   });
   const [source, update] = useState({ authority: '', source: '', received: '' });
   const [checked, confirm] = useState(false);
@@ -435,6 +467,7 @@ function Draft({ group, plan, events }: { group: string; plan: string; events: P
   const { service, ...fields } = draft;
   const line = PlanLine.safeParse({ group, service, reference: { ...fields, plan } }).data;
   const previous = line ? planRequests(events).filter((r) => samePlan(r.line, line)) : [];
+  const unchanged = !!pendingCorrection(previous, line, written);
   const open = previous.some((r) => !r.decision);
   return (
     <details
@@ -443,7 +476,7 @@ function Draft({ group, plan, events }: { group: string; plan: string; events: P
         if ((e.target as HTMLInputElement).type !== 'checkbox') confirm(false);
       }}
     >
-      <summary>Propose a rule version</summary>
+      <summary>{original ? 'Prepare corrected version' : 'Propose a rule version'}</summary>
       <p>
         Use synthetic source identifiers. Dates must include the service period. To correct an
         existing period, match both dates exactly.
@@ -471,6 +504,7 @@ function Draft({ group, plan, events }: { group: string; plan: string; events: P
             }[k]
           }
           <input
+            readOnly={!!original && k === 'service'}
             value={draft[k]}
             type={k === 'start' || k === 'end' ? 'date' : 'text'}
             maxLength={20}
@@ -498,19 +532,20 @@ function Draft({ group, plan, events }: { group: string; plan: string; events: P
         </label>
       ))}
       {source.received && !written && <small role="alert">Check the IDs and received date.</small>}
+      {unchanged && <p>Update the provision or provide new written evidence.</p>}
       {open && <p>Review the existing change request first.</p>}
       <label className="zero-confirm">
         <input
           type="checkbox"
           checked={checked}
-          disabled={!line || !written || open}
+          disabled={!line || !written || unchanged || open}
           onChange={(e) => confirm(e.target.checked)}
         />
         <span>I verified this shared proposal against the written response.</span>
       </label>
       <button
         className="run-button"
-        disabled={!line || !checked || !written || open || change.isPending}
+        disabled={!line || !checked || !written || unchanged || open || change.isPending}
         onClick={() =>
           line &&
           written &&
@@ -563,6 +598,7 @@ function Impact({
 }) {
   const query = usePlanData('?impact=' + target, PlanImpact);
   const [confirmation, confirm] = useState('');
+  const [reason, choose] = useState('');
   const data = query.data;
   if (query.isError || (data && data.target !== target))
     return (
@@ -606,6 +642,34 @@ function Impact({
           Refresh preview
         </button>
       </div>
+      <label className="plan-correction">
+        Return for correction
+        <select
+          disabled={busy}
+          value={reason}
+          onChange={(e) => {
+            choose(e.target.value);
+            confirm('');
+          }}
+        >
+          <option value="">None</option>
+          {Object.entries({
+            SOURCE: 'Written source',
+            DATES: 'Effective dates',
+            PROVISION: 'Provision',
+          }).map(([code, label]) => (
+            <option key={code} value={code}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {reason && (
+        <small>
+          {correctionLabels[PlanCorrection.parse(reason)]}. This closes the current version.
+          Benefits must submit a new version with corrected evidence. Holds remain in place.
+        </small>
+      )}
       <label className="zero-confirm">
         <input
           type="checkbox"
@@ -616,16 +680,34 @@ function Impact({
         I checked the source, effective dates and claim impact for this version.
       </label>
       <div className="tools">
-        {(['publish', 'reject'] as const).map((action) => (
+        {reason ? (
           <button
-            key={action}
-            className={action === 'publish' ? 'run-button' : 'claim-button'}
-            disabled={busy || !checked || (action === 'publish' && data.conflicts.length > 0)}
-            onClick={() => decide({ action, target, confirmed: true, digest: data.digest })}
+            className="run-button"
+            disabled={busy || !checked}
+            onClick={() =>
+              decide({
+                action: 'reject',
+                correction: PlanCorrection.parse(reason),
+                target,
+                confirmed: true,
+                digest: data.digest,
+              })
+            }
           >
-            {action === 'publish' ? 'Publish for comparison' : 'Reject proposal'}
+            Request changes
           </button>
-        ))}
+        ) : (
+          (['publish', 'reject'] as const).map((action) => (
+            <button
+              key={action}
+              className={action === 'publish' ? 'run-button' : 'claim-button'}
+              disabled={busy || !checked || (action === 'publish' && data.conflicts.length > 0)}
+              onClick={() => decide({ action, target, confirmed: true, digest: data.digest })}
+            >
+              {action === 'publish' ? 'Publish for comparison' : 'Reject proposal'}
+            </button>
+          ))
+        )}
       </div>
     </section>
   );
@@ -654,7 +736,9 @@ function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent
         {decision?.action === 'publish'
           ? 'Published rule'
           : decision
-            ? 'Rejected rule'
+            ? decision.correction
+              ? status(decision)
+              : 'Rejected rule'
             : 'Proposed rule'}{' '}
         · {planSummary(data.line.reference)}
       </span>

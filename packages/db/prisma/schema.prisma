@@ -482,6 +482,7 @@ model local_service_reviews {
 }
 
 model local_plan_events {
+  correction String?
   written Json?
   impact_snapshot Json?
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

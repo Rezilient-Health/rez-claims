@@ -7,7 +7,7 @@ import {
   PlanFinding,
   PlanLine,
   PlanChange,
-  planRequests,
+  planRequests, pendingCorrection,
   samePlan,
   parseCanonicalClaim,
   type EmployeeAudit,
@@ -95,7 +95,8 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   const linked = requests.find((r) => r.decision?.action !== 'reject' && r.links.some((l) => l.claim === id));
   const previous = requests.filter(r => proposal && samePlan(r.line, proposal));
   const base = Math.max(0, ...previous.map(r => r.version));
-  const canSubmit =
+  const correction = pendingCorrection(previous,proposal,evidence?.written);
+  const canSubmit = !correction &&
     !!proposal && !!evidence?.written &&
     !linked &&
     !previous.some(r => {
@@ -120,6 +121,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
     batch: c.batch_id,
     finding: PlanFinding.parse({
       ...result,
+      correction,
       routing,
       claim: id,
       revision: c.version,
@@ -243,6 +245,7 @@ export async function savePlanChange(
     const prior = requests.filter((r) => samePlan(r.line, line));
     const last = Math.max(0, ...prior.map((r) => r.version));
     if (change.action === 'propose' && change.base !== last) throw Error('STALE');
+    if (action === 'propose' && pendingCorrection(prior,line,written)) throw Error('UNCHANGED');
     if (action === 'propose' && prior.some((r) => !r.decision)) throw Error('OPEN_REQUEST');
     version = action === 'propose' ? last + 1 : last;
   }
@@ -273,6 +276,7 @@ export async function savePlanChange(
       claim,
       batch,
       revision,
+      ...(change.action === 'reject' && change.correction && {correction: change.correction}),
       ...(written && { written }),
       ...(snapshot && { impact_snapshot: snapshot }),
     },
@@ -286,7 +290,7 @@ export async function savePlanChange(
       entity: 'plan_change',
       entity_id: id,
       actor: role,
-      action: 'PLAN_' + action.toUpperCase(),
+      action: row.correction ? 'PLAN_REQUEST_CHANGES' : 'PLAN_' + action.toUpperCase(),
       ...(employee && {
         employee_id: employee.employeeId,
         employee_role: employee.role,
@@ -312,7 +316,7 @@ export function planManager(db: PrismaClient) {
         audit.length !== 1 ||
         !entry ||
         entry.actor !== decision.actor ||
-        entry.action !== 'PLAN_' + decision.action.toUpperCase()
+        entry.action !== (decision.correction ? 'PLAN_REQUEST_CHANGES' : 'PLAN_' + decision.action.toUpperCase())
       )
         throw Error('UNAVAILABLE');
       return PlanDecisionEvidence.parse({
