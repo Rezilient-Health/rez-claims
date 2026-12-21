@@ -95,6 +95,9 @@ export function verifiedSettlement(item: Submission, p: Prior | undefined, step?
     !p ||
     step !== 'REVIEW_REVERSAL_AND_835' ||
     item.frequency !== '8' ||
+    item.issues.length !== 0 ||
+    item.form !== p.form ||
+    item.prior.length !== 1 ||
     item.prior[0] !== p.payerControl ||
     financeReview({ issues: p.issues, evidence: p }, p.bank, p.expected, p.acknowledged).step !==
       'CONFIRM_RECONCILIATION'

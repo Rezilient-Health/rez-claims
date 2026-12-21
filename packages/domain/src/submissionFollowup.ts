@@ -38,7 +38,20 @@ export function correctionReview(
       h.payerControl === item.prior[0],
   );
   const match = matches[0];
-  if (!match || matches.length !== 1 || !match.verified || !match.claimId)
+  if (
+    !match ||
+    matches.length !== 1 ||
+    match.verified !== true ||
+    !match.claimId?.trim() ||
+    history.some(
+      (h) =>
+        h !== match &&
+        h.organization === scope.organization &&
+        h.group === scope.group &&
+        h.form === item.form &&
+        h.claimId === match.claimId,
+    )
+  )
     return hold('VERIFY_ORIGINAL');
   const result =
     match.payment === 'PENDING'

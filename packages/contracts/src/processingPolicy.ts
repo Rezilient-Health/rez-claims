@@ -299,29 +299,20 @@ export const ManagedSettings = z
     ),
   })
   .superRefine(({ profiles, receipts }, ctx) => {
+    // One employer/group per runtime. A single original cannot back two
+    // assignments, even when one describes it as unpaid.
+    const originals = new Set<string>();
+    const controls = new Set<string>();
+    for (const { prior, unpaidOriginal } of receipts) {
+      const entry = prior ?? unpaidOriginal;
+      if (!entry) continue;
+      const control = entry.form + '/' + entry.payerControl;
+      if ((prior && unpaidOriginal) || originals.has(entry.original) || controls.has(control))
+        ctx.addIssue({ code: 'custom', message: 'Ambiguous original claim assignment' });
+      originals.add(entry.original);
+      controls.add(control);
+    }
     if (
-      receipts.some(
-        ({ unpaidOriginal: u }, i) =>
-          u &&
-          receipts.some(
-            ({ unpaidOriginal: v }, j) =>
-              i !== j &&
-              v &&
-              (v.original === u.original ||
-                (v.form === u.form && v.payerControl === u.payerControl)),
-          ),
-      ) ||
-      receipts.some(
-        ({ unpaidOriginal: u }) =>
-          u &&
-          receipts.some(
-            ({ prior: v }) =>
-              v &&
-              (v.original === u.original ||
-                (v.form === u.form && v.payerControl === u.payerControl)),
-          ),
-      ) ||
-      receipts.some((r) => r.prior && r.unpaidOriginal) ||
       profiles.some(
         (p) => p.organization !== profiles[0]?.organization || p.group !== profiles[0]?.group,
       ) ||
