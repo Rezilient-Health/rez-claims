@@ -20,7 +20,7 @@ export function syntheticEmployeeAccess(
 function verifier(
   publicKey: CryptoKey,
   lookup: (tokenId: string) => ActiveSession | undefined,
-  ledger?: SessionLedger,
+  managed?: { ledger: SessionLedger; digests: WeakMap<VerifiedEmployee, string> },
 ) {
   return async (authorization: string | undefined): Promise<VerifiedEmployee | null> => {
     if (!authorization?.startsWith('Bearer ')) return null;
@@ -47,21 +47,23 @@ function verifier(
       const current = lookup(payload.jti);
       if (!current || current.sub !== payload.sub) return null;
       const role = current.role;
-      if (ledger) {
+      if (managed) {
         if (
           payload.kind !== 'employee' ||
           payload.groups !== undefined ||
           payload.role !== undefined
         )
           return null;
-        if (await ledger.revoked(sessionDigest(payload.jti))) return null;
+        if (await managed.ledger.revoked(sessionDigest(payload.jti))) return null;
       } else if (mapLabEmployee(payload.kind, payload.groups).role !== role) return null;
-      return {
+      const actor = Object.freeze({
         role,
         employeeId: current.employeeId,
         expiresAt: payload.exp * 1000,
         workspaceKey: current.workspaceKey,
-      };
+      });
+      managed?.digests.set(actor, sessionDigest(payload.jti));
+      return actor;
     } catch {
       return null;
     }
@@ -83,6 +85,9 @@ export function scopedEmployeeAccess(
   grants: () => unknown,
   ledger: SessionLedger,
 ) {
+  // A directory refresh can replace the token between verification and logout.
+  // Bind only the authenticated request to its original revocation record.
+  const digests = new WeakMap<VerifiedEmployee, string>();
   const verify = verifier(
     publicKey,
     (id) => {
@@ -100,15 +105,13 @@ export function scopedEmployeeAccess(
         return;
       return { ...row, role: grant.role };
     },
-    ledger,
+    { ledger, digests },
   );
   return Object.assign(verify, {
     async signOut(actor: VerifiedEmployee) {
-      const row = ManagedSessions.parse(directory()).find(
-        (r) => r.workspaceKey === actor.workspaceKey && r.employeeId === actor.employeeId,
-      );
-      if (!row) throw Error('SESSION_CHANGED');
-      await ledger.end(sessionDigest(row.tokenId), actor);
+      const digest = digests.get(actor);
+      if (!digest) throw Error('SESSION_CHANGED');
+      await ledger.end(digest, actor);
     },
   });
 }

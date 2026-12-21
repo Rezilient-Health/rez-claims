@@ -216,6 +216,7 @@ export function createApiServer(
       let role: Operator;
       let simulationKey: string | undefined;
       let employee: VerifiedEmployee | undefined;
+      let authenticated: VerifiedEmployee | null = null;
       if (lab) {
         const session = lab(request, response);
         if (session && 'changed' in session) return send(200, { ok: true });
@@ -233,9 +234,8 @@ export function createApiServer(
           return send(401, { error: 'signed_out' });
         role = session?.role ?? 'observer';
       } else if (typeof access === 'function') {
-        const resolved = VerifiedEmployee.safeParse(
-          await access(request.headers.authorization).catch(() => null),
-        );
+        authenticated = await access(request.headers.authorization).catch(() => null);
+        const resolved = VerifiedEmployee.safeParse(authenticated);
         if (!resolved.success || resolved.data.expiresAt <= Date.now()) {
           response.setHeader('WWW-Authenticate', 'Bearer');
           return send(401, { error: 'unauthorized' });
@@ -290,9 +290,9 @@ export function createApiServer(
       }
       const signOut = typeof access === 'function' ? access.signOut : undefined;
       if (request.method === 'POST' && request.url === '/api/session/logout') {
-        if (!employee || !signOut || !displayed)
+        if (!authenticated || !signOut || !displayed)
           return send(403, { error: 'permission_denied' });
-        await signOut(employee);
+        await signOut(authenticated);
         return send(200, { ok: true });
       }
       if (request.method === 'GET' && request.url === '/api/session')

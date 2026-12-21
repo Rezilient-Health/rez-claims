@@ -93,3 +93,15 @@ Use the [decision register](DECISIONS.md) for ownership and the [14-case invento
 Repeat the isolated scenario drill and the mobile Operations walkthrough after changes to approval, payment or delivery. Verify the two release settings separately. Check that a returned payment, disputed 835 or missing bank posting prevents a clean reconciliation result even when the original intake passed. The full Demo remains an independent presentation.
 
 Local report checks include synthetic enrollment by service date, site totals, employer and carrier permissions, role changes during downloads, and offline expiry. Release evidence still requires verified external identities, production routing inputs, partner examples, human approvals and physical device testing.
+
+## Employee access · RP-1744
+
+| Step | Current evidence and remaining work |
+| --- | --- |
+| 9.1 Internal grants | Disposable signed employees only. Check assignment, organization, group and role on each request. Logout binds to the authenticated session across directory refresh. Replaying the old session after restoring its directory entry still fails. |
+| 9.2 Registration | Await tenant administrator confirmation of employee-only assignments, issuer, audience, exact callback and sign-out URLs by environment, credential provisioning path and rotation owner. Record references only. |
+| 9.3 Login | Live login remains disabled. Before release test the approved callback, failed and cancelled sign-in, session renewal, expiration and sign-out on the assigned test tenant. An identity alone grants no application role. Never fall back to sandbox access. |
+| 9.4 Authorization | Run scripts/managed-processing.mjs, employee-browser.mjs, signed-employee-browser.mjs and employee-audit.mjs with Node from the scripts directory or repository-relative paths. Repeat against approved test identities before cutover. Verify unassigned, conflicting, expired, revoked, external and wrong-employer cases cannot read or act. |
+| 9.5 Cutover | Rehearse directory outage, key rotation, session recovery and rollback with Security. Stop admission, revoke affected sessions, retain audit data and verify denials after restart before restoring access. Require separate approval for the reviewed revision. |
+
+External trading partners have no employee login. Complete remaining independent work before any live identity integration.
