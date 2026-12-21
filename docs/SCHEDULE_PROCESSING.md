@@ -143,3 +143,13 @@ The optional correctionStaging control requires replacementComparison and adjust
 Finance opens the authorized comparison, inspects each CLP amount and trace, then explicitly confirms the three records. The fixed test profile binds the original to the prior submission and the replacement to its 837 reference. Both carry the original payer control. A status 22 reversal must cancel billed and remitted cents. Distinct controls and traces and a unique authorization prevent duplicate staging. The record and audit event commit together. This abbreviated nonpayment profile has no partner approval, payment release or outbound delivery.
 
 Run node scripts/schedule-inbox-browser.mjs against the built workspace to exercise the before and after settlement replay, mismatched files, independent authorization, concurrent staging, audit retention and blocked retries.
+
+## Verified proposal intake · RP-1730
+
+The host constructs the store with an independently provisioned Ed25519 public key. Only isolated fixture callers explicitly select synthetic-fixtures. No browser upload, partner key or production importer is configured.
+
+For the internal test format, supply source bytes plus a detached signature over the UTF-8 prefix `rez-claims/proposal/v1\n` followed by JSON.stringify of the parsed Schedule. This binds the source SHA-256, dates, version, reference, settings, modifiers and integer terms. The test format needs independent approval before any partner use.
+
+Pricing should obtain a corrected source for invalid settings, duplicate terms or inclusive overlaps within a setting, code system, code width and modifier sequence. Site-specific precedence cannot be inferred. Return source or signature mismatches to the source owner. A conflicting version requires a new version. Never edit accepted source evidence.
+
+The import transaction saves an inactive proposal, audit ID, public key fingerprint, normalized digest and signature. Replaying the same proposal is idempotent. Database guards preserve its terms. Contract authority must separately approve use. Multiple signed versions covering a date remain ambiguous without a verified route. Run node scripts/schedule-tasks.postgres.mjs to verify these controls.

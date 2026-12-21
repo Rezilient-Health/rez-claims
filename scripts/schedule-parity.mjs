@@ -17,7 +17,7 @@ export async function verifyManualParity({
 }) {
   return browserSandbox(async ({ url, db }) => {
     const receipts = createReceiptStore(url),
-      schedules = createScheduleStore(url);
+      schedules = createScheduleStore(url, 'synthetic-fixtures');
     let runtime;
     try {
       const assignment = settings.receipts[0];

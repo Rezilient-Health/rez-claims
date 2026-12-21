@@ -104,7 +104,7 @@ export async function localRuns(
         ? new SyntheticApiExchange(lab.paths, lab.port, lab.token, archive)
         : archive;
   const claims = createLocalClaims(url),
-    schedules = createScheduleStore(url),
+    schedules = createScheduleStore(url, 'synthetic-fixtures'),
     rosters = createRosterStore(url);
   // Scope consecutive observations to the active batch, including after a restart.
   let current = '';

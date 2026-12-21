@@ -12,7 +12,7 @@ test('proposal import validates the entire version and cannot authorize rates', 
   assert.equal(target.search, '');
   const client = new Client({ connectionString: url });
   await client.connect();
-  const store = createScheduleStore(url);
+  const store = createScheduleStore(url, 'synthetic-fixtures');
   const version = randomUUID();
   t.after(async () => {
     await store.close();

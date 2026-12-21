@@ -25,7 +25,7 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
   const store = createLocalClaims(url, id, extended),
     receipts = createReceiptStore(url),
     rosters = createRosterStore(url),
-    schedules = createScheduleStore(url);
+    schedules = createScheduleStore(url, 'synthetic-fixtures');
   const prefix = root + 'exchange/inbound/' + id + '/';
   const work = root + 'processing/' + id + '/';
   async function pin(Key, Body) {

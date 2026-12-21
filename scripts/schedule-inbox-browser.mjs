@@ -15,7 +15,7 @@ import { route } from './submission-fixtures.mjs';
 await browserSandbox(async ({ url, root, db }) => {
   const receipts = createReceiptStore(url),
     local = createLocalClaims(url),
-    schedules = createScheduleStore(url);
+    schedules = createScheduleStore(url, 'synthetic-fixtures');
   const prior = {
     organization: policy.organization,
     group: policy.group,
