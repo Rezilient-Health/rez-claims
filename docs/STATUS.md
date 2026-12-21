@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1731 · 4.4 Provider evidence in Operations · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1735 · 4.5 Independent payee evidence · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.6 Workspace and exchange isolation · local, pending acceptance |
-| Current item | 4.4 Provider evidence in Operations · RP-1731 |
+| Previous item | 4.4 Dated provider evidence and Benefits handoff · local, pending acceptance |
+| Current item | 4.5 Independent payee evidence · RP-1735 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1720-isolated-checks / d38a171 |
-| Scope / paths | Provider participation and receipt evidence |
-| Next concrete step | Trace the archived service line to the authorized dated roster and show Benefits which provider role needs verification |
-| Next item in phase | 4.5 Independent payee evidence |
-| Next queued package | 4.5 Independent payee evidence |
+| Branch / base | work/rp-1731-provider-evidence / 5d08a43 |
+| Scope / paths | Managed 837 authority and Finance workspace |
+| Next concrete step | Bind a separate Finance lookup to the archived billing pair, site, group and payee directory revision without exposing bank details |
+| Next item in phase | 5.1 Enrollment and funding evidence |
+| Next queued package | 5.1 Enrollment and funding evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 417 local checks passed, 21 diagrams cover 212 actions. The review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 417 local checks passed, 21 diagrams cover 213 actions. The provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.4 Dated provider evidence and Benefits handoff
+
+RP-1731 · Original test 837P and outpatient 837I provider roles now route to Benefits when a scoped roster is provisioned. A revised roster requires a new check. Explicit confirmation creates a separate Pricing task without releasing funds. All 24 Demo walks, two concurrent confirmations, managed schedule regression and phone, tablet and desktop checks passed. Partner role policy and diagram approvals remain open.
 
 ## December 21 · 8.6 Workspace and exchange isolation
 

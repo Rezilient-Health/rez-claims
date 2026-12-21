@@ -1,3 +1,4 @@
+import { Participation } from './participation.js';
 import { z } from 'zod';
 
 // Loaded by a trusted test worker. A client, a claim or a model cannot set flags.
@@ -6,6 +7,7 @@ export const ProcessingPolicy = z.strictObject({
   organization: key,
   group: key,
   revision: z.int().positive(),
+  providerRoster: Participation.optional(),
   professional: z.boolean().default(false),
   outpatient: z.boolean().default(false),
   correctionStaging: z.literal(true).optional(),
@@ -34,13 +36,19 @@ export type ProcessingPolicy = z.infer<typeof ProcessingPolicy>;
 export const codingRoutes = ['SOURCE_CODING', 'INTERNAL_MAPPING'] as const;
 export const scheduleOutcomes = [
   'CONFIRM_COMPARISON',
+  'CONFIRM_PROVIDER',
   'REQUEST_EVIDENCE',
   'DISPUTE',
   ...codingRoutes,
 ] as const;
 
 const fingerprint = z.string().regex(/^[a-f0-9]{64}$/);
-const profile = ProcessingPolicy.omit({ mappings: true, sourceSha256: true }).extend({
+const profile = ProcessingPolicy.omit({
+  mappings: true,
+  sourceSha256: true,
+  providerRoster: true,
+}).extend({
+  rosterVersion: key.optional(),
   fingerprint,
 });
 export const ScheduleStep = z.enum([
@@ -220,6 +228,43 @@ export const ScheduleInbox = z.strictObject({
       reason: key,
       line: z.string().nullable(),
       comparable: z.boolean(),
+      participation: z
+        .strictObject({
+          version: key,
+          through: z.iso.date(),
+          matched: z.boolean(),
+          findings: z
+            .array(
+              z.strictObject({
+                line: key,
+                suffix: z
+                  .string()
+                  .regex(/^\d{4}$/)
+                  .nullable(),
+                override: z.boolean(),
+                periods: z.array(
+                  z.strictObject({
+                    start: z.iso.date(),
+                    end: z.iso.date(),
+                    participating: z.boolean(),
+                  }),
+                ),
+                role: z.enum(['billing', 'rendering', 'attending']),
+                result: z.enum([
+                  'Verify service date',
+                  'Verify provider identity',
+                  'Request current roster',
+                  'Clarify overlapping entries',
+                  'Request dated participation',
+                  'Matched',
+                  'Review nonparticipation',
+                ]),
+              }),
+            )
+            .min(1),
+        })
+        .optional(),
+      confirmedRoster: key.optional(),
       replacement: z
         .strictObject({
           original: key,

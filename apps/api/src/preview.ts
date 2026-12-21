@@ -6,6 +6,7 @@ import {
   demoPayout,
   demoPaymentTransitions,
   demoReferenceInput,
+  demoClinician,
   DemoReferenceSnapshot,
   matchesDemoReference,
   demoCompanionVisit,
@@ -345,13 +346,14 @@ function previewFromHistory(saved: string, save?: (contents: string) => void) {
     if (persist && request) {
       const input = demoReferenceInput(claim);
       event.snapshot = DemoReferenceSnapshot.parse({
-        version: 1,
+        version: input.record === 'provider roster' ? 2 : 1,
         claim: claim.id,
         run: claim.run,
         requestRevision: event.revision,
         ...input,
         response: {
           ...input.submitted,
+          ...(input.record === 'provider roster' && {clinician:demoClinician(claim)}),
           from: '2026-12-01',
           through: '2026-12-31',
           allowedCents: input.record === 'fee schedule' ? claim.pricedLines[0]?.allowed : null,

@@ -104,8 +104,13 @@ const DemoReferenceKey = z.strictObject({
   subject: z.string().min(1).max(80),
   context: z.string().min(1).max(80),
 });
+export function demoClinician(c: Claim) {
+  return c.type === 'Professional'
+    ? {role:'Rendering' as const, reference:'DEMO-CLINICIAN-P'}
+    : {role:'Attending' as const, reference:'DEMO-CLINICIAN-I'};
+}
 export const DemoReferenceSnapshot = z.strictObject({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   claim: ReviewCommand.shape.id,
   run: z.int().positive(),
   requestRevision: ReviewCommand.shape.revision,
@@ -114,6 +119,10 @@ export const DemoReferenceSnapshot = z.strictObject({
   serviceDate: z.iso.date(),
   original: z.string().min(1).max(160),
   response: DemoReferenceKey.extend({
+    clinician: z.strictObject({
+      role:z.enum(['Rendering','Attending']),
+      reference:z.string().regex(/^DEMO-CLINICIAN-[IP]$/),
+    }).optional(),
     from: z.iso.date(),
     through: z.iso.date(),
     allowedCents: z.int().positive().nullable(),
@@ -328,6 +337,11 @@ export function demoReferenceInput(c: Claim) {
 export function matchesDemoReference(c: Claim, s: DemoReferenceSnapshot) {
   const input = demoReferenceInput(c);
   return (
+    (s.version === 1
+      ? !s.response.clinician
+      : s.record === 'provider roster' &&
+        s.response.clinician?.role === demoClinician(c).role &&
+        s.response.clinician.reference === demoClinician(c).reference) &&
     s.claim === c.id &&
     s.run === c.run &&
     s.record === input.record &&

@@ -103,7 +103,7 @@ jobs:
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs
       - if: steps.scope.outputs.managed == 'true'
-        run: node scripts/managed-processing.mjs
+        run: node scripts/managed-processing.mjs && node scripts/provider-review-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/plan-manager-browser.mjs && node scripts/plan-approval-drill.mjs && node scripts/roster-freshness-browser.mjs && node scripts/copay-browser.mjs
       - if: steps.scope.outputs.full == 'true'

@@ -11,8 +11,19 @@ CB --> CC[Use line rendering override only for that line. Check attending for fa
 CC --> D[Compare role and effective participation]
 D --> E{Active entries?}
 E -->|Missing inactive or conflicting| F[Document gap and request correction]
-F --> C
-E -->|One| G[Confirm finding and sign return]
+F -->|Local claim| C
+F -->|Managed task| M[Benefits obtains corrected source outside the app]
+M --> R[Admin activates a new scoped roster revision]
+R --> RECHECK[Recheck original 837 and every line under the new revision]
+RECHECK --> CA
+E -->|Managed matches| SIGN{Benefits confirms all dated roles?}
+SIGN -->|Clarification| F
+SIGN -->|Confirmed| AUDIT[Link employee decision to roster and claim revision]
+AUDIT --> PRICE[Queue Pricing separately with payment held]
+E -->|Local claim match| G[Confirm finding and sign return]
 G --> H[Claims Review receives finding with payment held]
 H --> I[Provider recheck required]
+DEMO[Demo only, manual or assisted] --> SNAP[Compare sample roster with submitted provider roles and service date]
+SNAP -->|Reject or stale| RETAIN[Keep sample hold and request a new response]
+SNAP -->|Confirm matching response| RESUME[Resume Demo pricing only]
 ```
