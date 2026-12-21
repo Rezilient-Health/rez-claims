@@ -8,7 +8,7 @@
 
 **Lane 8 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1757 · 8.8 Demo regression · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.9 Launch evidence · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.6–8.7 Concurrent review and interrupted actions · local, pending acceptance |
-| Current item | 8.8 Demo regression · RP-1757 |
+| Previous item | 8.8 Demo regression · local, pending acceptance |
+| Current item | 8.9 Launch evidence · RP-1755 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1720-isolation / 2071c8f |
-| Scope / paths | Demo isolation and readiness |
-| Next concrete step | Exercise manual and assisted paths from intake through return recovery |
-| Next item in phase | 8.9 Launch evidence and pilot |
-| Next queued package | 8.9 Launch evidence and pilot |
+| Branch / base | work/rp-1757-demo-recovery / f4e68bf |
+| Scope / paths | Operational readiness |
+| Next concrete step | Reconcile pilot results and open launch gates |
+| Next item in phase | 9.1 Internal access foundation |
+| Next queued package | 9.1 Internal access foundation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 414 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 20 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 8.8 Demo regression
+
+RP-1757 · Isolated WM-10481 manual and assisted walkthroughs matched on priced lines, 21 actions and restored balances. One payout and one remittance per run. Return review survived preview restart and the next run retained history. No Operations API requests. Touch checks passed at 320, 390 and 430 pixels, plus concurrent handoff and all 24 Demo scenarios. Synthetic evidence only.
 
 ## December 21 · 8.6–8.7 Concurrent review and interrupted actions
 
