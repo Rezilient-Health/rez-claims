@@ -2,7 +2,7 @@ import { ClaimPlan, useClaimPlan } from './PlanManager.js';
 import { decisions } from './decisionLibrary.js';
 import { useState } from 'react';
 import {
-  clarificationReasons, withdrawalReasons, planReasons, PlanReason, planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
+  WrittenReply, writtenSummary, clarificationReasons, withdrawalReasons, planReasons, PlanReason, planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
   canRecordPolicyAbsence, PolicyAbsence, planResponseTask, ruleTypes, planSummary, type LocalCommand, type LocalRuns, type PlanStep,
 } from '@rez-claims/contracts';
 
@@ -52,6 +52,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const resume = previous && ['DRAFT','CORRECT','MATCH'].includes(previous) && options.includes('DRAFT');
   const [choice, select] = useState<PlanStep | ''>(options.length === 1 ? 'REQUEST' : resume ? 'DRAFT' : '');
   const [submission, setSubmission] = useState('');
+  const [authority,setAuthority]=useState('');
   const [source,setSource]=useState('');
   const [received,setReceived]=useState('');
   const [checked, confirm] = useState(false);
@@ -74,6 +75,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const reasons = clarifying ? clarificationReasons : withdrawing ? withdrawalReasons : undefined;
   const choose = (next: PlanStep | '') => {
     select(next);
+    setAuthority('');
     setSource('');
     setReceived('');
     setSubmission('');
@@ -95,13 +97,15 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const comparing = options.includes('VERIFY');
   const requesting = choice === 'REQUEST';
   const entering = ['DRAFT','CORRECT','MATCH'].includes(choice);
+  const written = entering && received <= new Date().toISOString().slice(0,10)
+    ? WrittenReply.safeParse({authority,source,received}).data : undefined;
   const reference = comparing ? latestPlan(claim.updates)?.plan_record?.reference
     : picking ? match?.reference : PlanReference.safeParse(fields).data;
   const applies = reference && planReferenceApplies(reference,lines);
   const original = prior ?? match?.reference;
   const unchanged = choice === 'CORRECT' && !!original && !!reference &&
     planSummary(original) === planSummary(reference);
-  const eligible = choice && (!noRule || !!absence) && (!submission || (!!proposal && !lookup.isFetching &&
+  const eligible = choice && (!entering || written) && (choice !== 'VERIFY' || saved?.written) && (!noRule || !!absence) && (!submission || (!!proposal && !lookup.isFetching &&
     submission === JSON.stringify(proposal))) && (!reasons || !!reason) && !unchanged && (!picking || !lookup.isFetching) &&
     (!(entering || choice === 'VERIFY') || applies);
   const change = (field:keyof typeof fields,value:string) => {
@@ -139,7 +143,9 @@ export function PlanRuleReview({claim,disabled,submit}: {
       <strong>{previous === 'DRAFT' ? 'Draft rule' : previous === 'CORRECT' ? 'Corrected rule' : 'Existing rule'}</strong>
       <span>{planSummary(reference)}</span>
       <p>{ruleTypes[reference.kind][1]}</p>
-      {previous !== 'MATCH' && (proposal ? <>
+      {saved?.written ? <small>{writtenSummary(saved.written)}</small> :
+        <small role="alert">This earlier entry has no dated response. Return for clarification to record the source.</small>}
+      {saved?.written && previous !== 'MATCH' && (proposal ? <>
         <strong>Plan Manager · {row?.group} · {row?.plan}</strong>
         <span>{proposal.target ? 'A matching request is pending. Link this claim to it.' :
           'Submit this service rule for independent Admin review, or limit verification to this claim.'}</span>
@@ -157,8 +163,8 @@ export function PlanRuleReview({claim,disabled,submit}: {
         } else choose(e.target.value as PlanStep | '');
       }}>
         <option value="">Choose an outcome</option>
-        {comparing && proposal && <option value="SUBMIT">{submitLabel}</option>}
-        {options.map(step => <option key={step} value={step} disabled={(step==='VERIFY' && !applies) || (step==='NO_RULE' && !canRecordAbsence)}>
+        {comparing && saved?.written && proposal && <option value="SUBMIT">{submitLabel}</option>}
+        {options.map(step => <option key={step} value={step} disabled={(step==='VERIFY' && (!applies || !saved?.written)) || (step==='NO_RULE' && !canRecordAbsence)}>
           {step === 'VERIFY' && previous !== 'MATCH' ? 'Verify for this claim only' : labels[step]}
         </option>)}
       </select>
@@ -177,6 +183,23 @@ export function PlanRuleReview({claim,disabled,submit}: {
           <button type="button" className="claim-button" disabled={disabled} onClick={()=>choose('DRAFT')}>Enter written provision</button>
           <button type="button" className="claim-button" disabled={disabled} onClick={()=>choose('CLARIFY')}>Prepare clarification</button>
         </>}
+    </div>}
+    {(entering && (!picking || match)) && <div className="zero-finding">
+      <strong>Written response</strong>
+      <small>Use synthetic IDs beginning with SYN- for the authority and reference.</small>
+      <label>Responding authority
+        <input disabled={disabled} maxLength={20} placeholder="SYN-PLAN" value={authority}
+          onChange={e=>{setAuthority(e.target.value.toUpperCase());confirm(false);}}/>
+      </label>
+      <label>Response reference
+        <input disabled={disabled} maxLength={20} placeholder="SYN-LETTER" value={source}
+          onChange={e=>{setSource(e.target.value.toUpperCase());confirm(false);}}/>
+      </label>
+      <label>Received on
+        <input disabled={disabled} type="date" value={received} max={new Date().toISOString().slice(0,10)}
+          onChange={e=>{setReceived(e.target.value);confirm(false);}}/>
+      </label>
+      {authority && source && received && !written && <small role="alert">Check both IDs and the received date.</small>}
     </div>}
     {noRule && <div className="zero-finding">
       <strong>Written confirmation required</strong>
@@ -241,6 +264,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
     {choice && (!picking || match) && <>
       <details><summary>Preview audit note</summary><p>{planNotes[choice]}</p>
         {reason && <p>{planReasons[reason]}</p>}
+        {written && <p>{writtenSummary(written)}</p>}
         {reference && entering && <p>{planSummary(reference)}</p>}
       </details>
       <label className="zero-confirm">
@@ -257,7 +281,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
       <button className="run-button" disabled={disabled || !checked || !eligible}
         onClick={() => submit({id:claim.id, version:claim.version, action:'review_update',
           operation:claim.owner ? 'NOTE' : 'ASSIGN', owner:claim.escalated ? 'BENEFITS' : 'REVIEWER',
-          planCheck:{step:choice, confirmed:true, ...(absence && {absence}), ...(submission && proposal && {submitRule:proposal}), ...(entering && {reference}),
+          planCheck:{step:choice, confirmed:true, ...(written && {written}), ...(absence && {absence}), ...(submission && proposal && {submitRule:proposal}), ...(entering && {reference}),
             ...(picking && {ruleId:match?.request}), ...(reason && {reason})}, note:planNote(choice)})}>{clarifying ? 'Record clarification request' : withdrawing ? 'Confirm withdrawal' :
               submission ? submitLabel : choice === 'DRAFT' ? 'Save rule draft' :
               choice === 'VERIFY' && previous !== 'MATCH' ? 'Use rule for this claim' : labels[choice]}</button>

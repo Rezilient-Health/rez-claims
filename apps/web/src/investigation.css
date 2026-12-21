@@ -387,8 +387,10 @@
   background: white;
   color: inherit;
 }
-.zero-decision .zero-confirm {
-  grid-template-columns: 20px 1fr;
+.zero-decision label.zero-confirm {
+  display: grid;
+  column-gap: 10px;
+  grid-template-columns: 20px minmax(0, 1fr);
   align-items: start;
 }
 .zero-decision .zero-confirm input {

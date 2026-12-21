@@ -86,3 +86,9 @@ Baseline sources are the [14 local intake cases](../packages/contracts/src/local
 A verified reference is structured evidence on one claim. The local plan manager tracks versions and impact comparisons separately. Production publication still requires an immutable source reference, issuer, received date, internal verifier, plan and group, service scope, dates, version and superseded version. Store the source securely outside free text. Validate overlaps and run an impact preview before a separately authorized internal publisher can activate a version. Confirm who may publish and whether independent approval is required. Production benefit adjudication remains outside the current launch scope per the [handoff](CLAIMS_BUILD_HANDOFF.md) and [open decisions](DECISIONS.md).
 
 Prioritize source capture and scope (P03–P06), follow-up ownership (P07–P08) and complete zero-dollar disposition (P10–P14) before automating closure. Do not let the administrative workflow override the payment hold.
+
+## Written evidence · RP-1738
+
+Use the responding authority ID, written response reference and received date when drafting, correcting or linking a provision. The received date identifies when evidence arrived. The effective interval controls whether the service date qualifies. The synthetic workspace accepts opaque IDs beginning with SYN-. External authorities never sign in.
+
+Claims Review or Benefits must actively confirm both entry and verification. The verification inherits the recorded response. Rejection preserves the original record and returns the case for clarification. An older pending draft with no response details must go through clarification before verification. Earlier completed history remains readable. Open Audit trail or export the review CSV to trace the authority, source, receipt date, provision and confirmation. A verified source cannot release payment.

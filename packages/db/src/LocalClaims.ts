@@ -771,6 +771,11 @@ export function createLocalClaims(
             (planStep === 'VERIFY' && !reference) ||
             (reference && !planReferenceApplies(reference,canonical.lines))) throw Error('REPRICE_REQUIRED');
         const { reason, ruleId, submitRule, absence } = command.planCheck;
+        if (proposing !== !!command.planCheck.written) throw Error('INVALID_REVIEW_UPDATE');
+        const written = planStep === 'VERIFY' ? PlanRecord.safeParse(latest?.plan_record).data?.written
+          : command.planCheck.written;
+        if ((planStep === 'VERIFY' && !written) || (written && written.received > new Date().toISOString().slice(0,10)))
+          throw Error('INVALID_REVIEW_UPDATE');
         if ((planStep === 'NO_RULE') !== !!absence) throw Error('INVALID_REVIEW_UPDATE');
         if (absence) {
           const current = await currentPlanFinding(tx,id,role);
@@ -793,7 +798,7 @@ export function createLocalClaims(
           if (match.status !== 'Matched' || match.request !== link || match.revision !== c.version ||
               JSON.stringify(match.reference) !== JSON.stringify(reference)) throw Error('STALE');
         }
-        planRecord = { ...(absence && {absence}), ...(reason && { reason }), ...(link && { ruleId:link }), step:planStep, confirmed:true, event:randomUUID(), employee:employee?.employeeId ?? null,
+        planRecord = { ...(written && { written }), ...(absence && {absence}), ...(reason && { reason }), ...(link && { ruleId:link }), step:planStep, confirmed:true, event:randomUUID(), employee:employee?.employeeId ?? null,
           ...(reference && {reference})};
       } else {
         if (note.startsWith(planPrefix)) throw Error('INVALID_REVIEW_UPDATE');

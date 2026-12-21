@@ -21,13 +21,13 @@ E --> EA[Record request and await written clarification]
 EA --> D
 D -->|Withdraw| EB[Record reason and retain hold with current owner]
 D -->|Existing rule| EC{Dated group, plan and service match?}
-EC -->|Yes| ED[Link exact comparison revision]
+EC -->|Yes| ED[Record written authority, reference and receipt date with exact revision]
 ED --> G
 EC -->|No| E
 EC -->|Written source available| F
-D -->|Written response| F[Draft or correct service rule and preview required evidence]
+D -->|Written response| F[Record written authority, reference and receipt date with draft or correction]
 F --> G{Verified by internal owner?}
-G -->|Rejected| D
+G -->|Rejected or missing written source| D
 G -->|Existing or claim only| H{Provision type}
 G -->|Submit shared rule| GA{One dated plan and eligible service?}
 GA -->|Missing or ambiguous| GB[Confirm enrollment in Employers or verify for this claim only]

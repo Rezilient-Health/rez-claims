@@ -1,5 +1,5 @@
 import { planReasons } from '@rez-claims/contracts';
-import { absenceSummary, planPrefix, planSummary, supportSummary, supportStatus } from '@rez-claims/contracts';
+import { writtenSummary, absenceSummary, planPrefix, planSummary, supportSummary, supportStatus } from '@rez-claims/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CsvDownload } from './CsvDownload.js';
 import { reviewAuditCsv, localPaymentAuditCsv, mayExportPaymentAudit } from '@rez-claims/contracts';
@@ -244,6 +244,7 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
             <small>Request · {u.support_record.request}</small>
             <p>Confirmation · {u.support_record.event}</p>
           </div>}
+          {u.plan_record?.written && <p>{writtenSummary(u.plan_record.written)}</p>}
           {u.plan_record?.absence && <p>{absenceSummary(u.plan_record.absence)}</p>}
           {u.plan_record?.reason && <p>{planReasons[u.plan_record.reason]}</p>}
           {u.plan_record?.ruleId && <p>Linked plan revision · {u.plan_record.ruleId}</p>}
