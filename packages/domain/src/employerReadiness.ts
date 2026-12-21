@@ -49,6 +49,7 @@ export function employerReadiness(
       schedule,
       funding,
       contract,
+      comparison: route.comparison,
       members: members.length,
       missing,
     };

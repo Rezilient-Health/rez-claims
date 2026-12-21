@@ -1,4 +1,9 @@
-import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
+import {
+  immediateCommand,
+  useWorkspaceEvidence,
+  useWorkspaceSubmit,
+  saveDirectoryChange,
+} from './commandAccess.js';
 import { planRouteGap } from '@rez-claims/domain/routing-preview';
 import { EmployerReadiness } from './EmployerReadiness.js';
 import { EnrollmentHistory } from './EnrollmentHistory.js';
@@ -42,6 +47,7 @@ export function Employers({
 }: Pick<React.ComponentProps<typeof RegisteredRoute>, 'batch' | 'selection'> & { role: Operator }) {
   const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
+  const [forms, setForms] = useState('');
   const [selected, select] = useState('');
   const [error, setError] = useState('');
   const key = ['operations', 'employers'];
@@ -73,6 +79,7 @@ export function Employers({
     },
     onSuccess: async (_, change) => {
       await client.invalidateQueries({ queryKey: key });
+      setForms('');
       select(change.group);
     },
     onError: (e) => setError(e.message),
@@ -98,7 +105,12 @@ export function Employers({
   function submit(event: FormEvent<HTMLFormElement>, action: EmployerChange['action']) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
+    const network = fields.network;
+    delete fields.network;
+    const confirmed = fields.confirmed === 'on';
+    delete fields.confirmed;
     const parsed = EmployerChange.safeParse({
+      ...(action === 'add_route' && forms ? { comparison: { network, forms, confirmed } } : {}),
       ...fields,
       action,
       ...(action === 'register_employer' ? { revision: 0 } : { group, revision: events.length }),
@@ -135,6 +147,7 @@ export function Employers({
               aria-label="Selected employer"
               value={group}
               onChange={(e) => {
+                setForms('');
                 select(e.target.value);
                 setError('');
                 save.reset();
@@ -157,7 +170,10 @@ export function Employers({
             {field('group', 'Group code', 'SYN-A')}
             {field('issuer', 'Identifier issuer', 'SYN-ISSUER')}
             {field('roster', 'Roster version', 'SYN-LAB-1')}
-            <small>Use the exact imported Reference data version for mixed-file eligibility. The roster employer must match the group code.</small>
+            <small>
+              Use the exact imported Reference data version for mixed-file eligibility. The roster
+              employer must match the group code.
+            </small>
             <button className="run-button" disabled={disabled}>
               Register employer
             </button>
@@ -179,15 +195,42 @@ export function Employers({
             <div className="tools">
               <h2>Plan routes</h2>
             </div>
-            <p>Use synthetic references. Each system and location needs a dated route.</p>
-            <form className="op-fields" onSubmit={(e) => submit(e, 'add_route')}>
+            <p>
+              Use one dated route per site. Comparison only checks the selected claim types. Payment
+              and live processing stay off.
+            </p>
+            <form
+              className="op-fields"
+              onChange={(event) => {
+                const form = event.currentTarget;
+                const checkbox = form.querySelector<HTMLInputElement>('input[name="confirmed"]');
+                if (checkbox && event.target !== checkbox) checkbox.checked = false;
+              }}
+              onSubmit={(e) => submit(e, 'add_route')}
+            >
               {field('plan', 'Plan code', 'SYN-BASIC')}
               {field('system', 'Health system', 'SYN-X')}
               {field('location', 'Location', 'SYN-NORTH')}
               {field('contract', 'Contract', 'SYN-AX')}
               {field('schedule', 'Schedule version', 'SYN-V1')}
               {field('funding', 'Funding account', 'SYN-FA')}
+              <label>
+                Claim comparison
+                <select value={forms} onChange={(e) => setForms(e.target.value)}>
+                  <option value="">Off</option>
+                  <option value="PB">Professional</option>
+                  <option value="HB_OUTPATIENT">Hospital outpatient</option>
+                  <option value="BOTH">Professional and hospital outpatient</option>
+                </select>
+              </label>
+              {forms && field('network', 'Provider network version', '')}
               {dates()}
+              {forms && (
+                <label key={forms} className="route-confirm">
+                  <input type="checkbox" name="confirmed" required />
+                  <span>I verified the network and claim types for this route.</span>
+                </label>
+              )}
               <button className="run-button" disabled={disabled}>
                 Add route
               </button>
@@ -268,9 +311,15 @@ export function Employers({
                   {c.action === 'register_employer'
                     ? c.issuer + ' · ' + c.roster
                     : c.action === 'add_route'
-                      ? [c.plan, c.system, c.location, c.contract, c.schedule, c.funding].join(
-                          ' · ',
-                        )
+                      ? [
+                          c.plan,
+                          c.system,
+                          c.location,
+                          c.contract,
+                          c.schedule,
+                          c.funding,
+                          ...(c.comparison ? [c.comparison.network] : []),
+                        ].join(' · ')
                       : [
                           people.find((p) => p.id === c.personId)?.token,
                           c.plan,

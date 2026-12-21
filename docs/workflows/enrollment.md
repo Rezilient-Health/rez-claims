@@ -2,7 +2,10 @@
 
 ```mermaid
 flowchart TD
-A[Register employer group and plan route] --> B[Record dated coverage for the patient]
+A[Admin registers employer and dated plan route] --> K{Compare claim types?}
+K -->|Off| B[Record dated coverage for the patient]
+K -->|Yes| L[Admin confirms network version and supported forms]
+L --> B
 C[Identify the patient from the 837] --> D{Unique enrollment on service date?}
 B --> D
 D -->|Yes| J{Roster evidence covers the service date?}
