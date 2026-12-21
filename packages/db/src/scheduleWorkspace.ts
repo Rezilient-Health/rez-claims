@@ -1,9 +1,11 @@
+import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   ProcessingPolicy,
   ScheduleCommand,
   ScheduleInbox,
   type EmployeeAudit,
+  type ManagedSettings,
 } from '@rez-claims/contracts';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
 import type { ClaimRoute } from '@rez-claims/x12';
@@ -36,7 +38,19 @@ export function scheduleWorkspace(
   db: PrismaClient,
   evaluate: ReturnType<typeof createScheduleTasks>['evaluate'],
   host: ScheduleHost,
+  guide?: ManagedSettings['guidance'],
 ) {
+  function currentGuide(value: unknown) {
+    if (!guide || !value || typeof value !== 'object') return false;
+    const { provider, version, kind, action, citations, gaps } = value as Record<string, unknown>;
+    return (
+      provider === guide.provider &&
+      version === guide.version &&
+      [guide.signed, guide.missing].some((result) =>
+        isDeepStrictEqual(result, { kind, action, citations, gaps }),
+      )
+    );
+  }
   const profiles = host.profiles.map((p) => ProcessingPolicy.parse(p));
   const first = profiles[0];
   if (
@@ -164,12 +178,13 @@ export function scheduleWorkspace(
             .map(({ data, receipt, ...row }) => ({
               ...row,
               ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),
-              guidance: data.guidance
-                ? {
-                    provider: data.guidance.provider,
-                    action: row.inspected ? data.guidance.action : null,
-                  }
-                : null,
+              guidance:
+                data.guidance && currentGuide(data.guidance)
+                  ? {
+                      provider: data.guidance.provider,
+                      action: row.inspected ? data.guidance.action : null,
+                    }
+                  : null,
               ...(data.replacement ? { replacement: data.replacement } : {}),
               settlement: data.settlement ?? null,
               amendment: data.amendment

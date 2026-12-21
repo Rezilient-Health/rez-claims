@@ -37,7 +37,11 @@ I -->|Zero or unsupported| M[Verify pricing basis and policy]
 I -->|Unique matches| N[Pricing checks dated entries]
 L --> LA{Guided review enabled?}
 LA -->|No| N
-LA -->|Yes| LB[Show prepared guidance to inspecting employee]
+LA -->|Yes| CIT{Current context and verified citations?}
+CIT -->|Yes| LB[Show prepared guidance to inspecting employee]
+CIT -->|Invalid or unavailable guide| N
+CIT -->|Changed claim or permissions| P
+LB -->|Interrupted| N
 LB --> LC{Accept guidance?}
 LC -->|No| N
 LC -->|Yes| LD[Prepare request for separate confirmation]
