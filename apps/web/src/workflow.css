@@ -184,3 +184,13 @@
   white-space: normal;
   text-align: center;
 }
+
+.plan-route {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #eff5ff;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

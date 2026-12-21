@@ -36,7 +36,10 @@ const events = [...version(1, '2026-01-01T00:00:00Z'), ...version(2, '2026-03-01
 test('inclusive dates, prior publication and corrections are reproducible', () => {
   for (const date of [start, end])
     assert.equal(resolvePlan(events, [coverage], { ...input, date }).version, 1);
-  assert.equal(resolvePlan(events, [coverage], { ...input, asOf: '2026-04-01T00:00:00Z' }).version, 2);
+  assert.equal(
+    resolvePlan(events, [coverage], { ...input, asOf: '2026-04-01T00:00:00Z' }).version,
+    2,
+  );
   assert.equal(
     resolvePlan(events, [coverage], { ...input, asOf: '2025-12-31T00:00:00Z' }).status,
     'Missing version',
@@ -76,4 +79,36 @@ test('isolate employer, person and service in mixed batches and withhold ambiguo
     ).status,
     'Missing version',
   );
+});
+
+import { planRoute } from '@rez-claims/domain';
+test('dated plan routing isolates employer, site, contract and recording time', () => {
+  const a = {
+    action: 'add_route' as const,
+    group,
+    plan,
+    start,
+    end,
+    recordedAt: coverage.recordedAt,
+    system: 'SYN-X',
+    location: 'SYN-A',
+    contract: 'SYN-C',
+    schedule: 'SYN-S',
+    revision: 1,
+    funding: 'SYN-F',
+  };
+  const b = { ...a, location: 'SYN-B', schedule: 'SYN-T' };
+  const q = { group, plan, date: start, asOf: input.asOf };
+  assert.equal(planRoute([a, b], q).status, 'Competing routes');
+  assert.equal(planRoute([a, b], { ...q, site: b, date: end }).schedule, b.schedule);
+  assert.equal(planRoute([a], { ...q, site: b }).status, 'Missing route');
+  assert.equal(planRoute([a], { ...q, submittedGroup: 'SYN-WRONG' }).status, 'Group conflict');
+  for (const change of [
+    { start: '2026-02-01' },
+    { recordedAt: '2026-04-01T00:00:00Z' },
+    { plan: 'SYN-Q' },
+    { group: 'SYN-OTHER' },
+  ]) {
+    assert.equal(planRoute([a, { ...b, ...change }], q).schedule, a.schedule);
+  }
 });
