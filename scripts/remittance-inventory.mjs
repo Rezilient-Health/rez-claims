@@ -1,0 +1,158 @@
+import { buildTestRemittance, inspectEnvelope } from '@rez-claims/x12';
+import { exampleRemittance } from '@rez-claims/x12/examples';
+
+// Run both source forms through the same generator used by the delivery rehearsal.
+// Each fault is isolated. Any changed outcome must be reviewed before regeneration.
+const cases = [
+  [
+    'Balanced batch',
+    'Ready for review',
+    'Finance',
+    'Compare payment, two claims and three service lines before release',
+  ],
+  [
+    'No profile',
+    'TEST_SCOPE_REQUIRED',
+    'Admin',
+    'Confirm the authorized profile and payee before retrying',
+    (x) => {
+      x.profile = undefined;
+    },
+  ],
+  [
+    'Zero payment',
+    'TEST_SCOPE_REQUIRED',
+    'Pricing',
+    'Obtain a zero-payment decision and keep release disabled',
+    ({ batch, profile }) => {
+      batch.amount = profile.payment.cents = 0;
+      for (const claim of batch.claims) {
+        claim.paid = 0;
+        for (const line of claim.lines) {
+          line.contractual = line.billed - line.responsibility;
+          line.paid = 0;
+        }
+      }
+    },
+  ],
+  [
+    'Different payee',
+    'CLAIM_SCOPE',
+    'Finance',
+    'Verify the enrolled recipient for each claim and regroup',
+    ({ batch }) => {
+      batch.claims[1].payee = 'SYN-OTHER';
+    },
+  ],
+  [
+    'Repeated control',
+    'DUPLICATE_REFERENCE',
+    'Claims Review',
+    'Match the original claims and controls before rebuilding',
+    ({ batch }) => {
+      batch.claims[1].control = batch.claims[0].control;
+    },
+  ],
+  [
+    'Invalid reference',
+    'TEST_REFERENCE',
+    'Operations',
+    'Check the archived claim reference against the profile',
+    ({ batch }) => {
+      batch.claims[0].reference = 'INVALID';
+    },
+  ],
+  [
+    'Negative amount',
+    'TEST_AMOUNT',
+    'Finance',
+    'Verify the adjustment and route any reversal separately',
+    ({ batch }) => {
+      batch.claims[0].lines[0].contractual = -1;
+    },
+  ],
+  [
+    'Invalid date',
+    'SERVICE_EVIDENCE',
+    'Claims Review',
+    'Compare service dates to the archived 837 and request correction',
+    ({ batch }) => {
+      batch.claims[0].lines[0].date = '2026-02-29';
+    },
+  ],
+  [
+    'Stale copay',
+    'COPAY_AUTHORITY',
+    'Benefits',
+    'Obtain responsibility approval for the current version',
+    ({ profile }) => {
+      profile.revision = 'SYN-V2';
+    },
+  ],
+  [
+    'Line variance',
+    'LINE_BALANCE',
+    'Pricing',
+    'Reconcile the service charge, adjustment and responsibility',
+    ({ batch }) => {
+      batch.claims[0].lines[0].contractual++;
+    },
+  ],
+  [
+    'Claim variance',
+    'CLAIM_BALANCE',
+    'Finance',
+    'Tie claim totals to the accepted service lines',
+    ({ batch }) => {
+      batch.claims[0].paid++;
+    },
+  ],
+  [
+    'Trace mismatch',
+    'PAYMENT_EVIDENCE',
+    'Finance',
+    'Verify the original bank trace without resubmitting payment',
+    ({ batch }) => {
+      batch.trace = 'SYN-T2';
+    },
+  ],
+  [
+    'Batch variance',
+    'PAYMENT_BALANCE',
+    'Finance',
+    'Compare the approved batch amount to all claim payments',
+    ({ batch, profile }) => {
+      batch.amount++;
+      profile.payment.cents++;
+    },
+  ],
+];
+
+export function remittanceInventory() {
+  return ['837P', '837I'].flatMap((form) =>
+    cases.map(([name, expected, owner, next, change]) => {
+      const input = exampleRemittance(form);
+      change?.(input);
+      let result = 'Ready for review';
+      let bytes;
+      try {
+        bytes = buildTestRemittance(input.batch, input.profile);
+      } catch (error) {
+        result = error.message;
+      }
+      if (result !== expected) throw Error(form + ' ' + name + ' returned ' + result);
+      if (bytes) {
+        const { segments } = inspectEnvelope(bytes, { usage: 'T', versions: ['005010X221A1'] });
+        const rows = (tag) => segments.filter((row) => row[0] === tag);
+        if (
+          rows('CLP').length !== 2 ||
+          rows('SVC').length !== 3 ||
+          rows('BPR')[0]?.[2] !== '175.00' ||
+          rows('SVC').some((row) => row[4] !== (form === '837I' ? '0450' : ''))
+        )
+          throw Error('Unexpected remittance evidence');
+      }
+      return { form, name, result, owner, next };
+    }),
+  );
+}

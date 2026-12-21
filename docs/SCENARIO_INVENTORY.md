@@ -51,6 +51,39 @@ All inputs default to disabled. The isolated profile below allows comparison onl
 | collision#2 | 837P | Held | INTAKE_REVIEW | repair, professional |
 | drug-detail#1 | 837P | Disabled | PROCESSING_DISABLED | drug, professional |
 
+## 835 generation · RP-1746 and RP-1790
+
+The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic inputs for each source form. Every error blocks generation. Continue manually with the listed role. No case permits payment or publication. Check [delivery](../apps/worker/tests/testDelivery.test.ts), response decisions below and [posting](../apps/worker/tests/posting.test.ts) separately.
+
+| Source | Case | Result | Owner | Manual next check |
+| --- | --- | --- | --- | --- |
+| 837P | Balanced batch | Ready for review | Finance | Compare payment, two claims and three service lines before release |
+| 837P | No profile | TEST_SCOPE_REQUIRED | Admin | Confirm the authorized profile and payee before retrying |
+| 837P | Zero payment | TEST_SCOPE_REQUIRED | Pricing | Obtain a zero-payment decision and keep release disabled |
+| 837P | Different payee | CLAIM_SCOPE | Finance | Verify the enrolled recipient for each claim and regroup |
+| 837P | Repeated control | DUPLICATE_REFERENCE | Claims Review | Match the original claims and controls before rebuilding |
+| 837P | Invalid reference | TEST_REFERENCE | Operations | Check the archived claim reference against the profile |
+| 837P | Negative amount | TEST_AMOUNT | Finance | Verify the adjustment and route any reversal separately |
+| 837P | Invalid date | SERVICE_EVIDENCE | Claims Review | Compare service dates to the archived 837 and request correction |
+| 837P | Stale copay | COPAY_AUTHORITY | Benefits | Obtain responsibility approval for the current version |
+| 837P | Line variance | LINE_BALANCE | Pricing | Reconcile the service charge, adjustment and responsibility |
+| 837P | Claim variance | CLAIM_BALANCE | Finance | Tie claim totals to the accepted service lines |
+| 837P | Trace mismatch | PAYMENT_EVIDENCE | Finance | Verify the original bank trace without resubmitting payment |
+| 837P | Batch variance | PAYMENT_BALANCE | Finance | Compare the approved batch amount to all claim payments |
+| 837I | Balanced batch | Ready for review | Finance | Compare payment, two claims and three service lines before release |
+| 837I | No profile | TEST_SCOPE_REQUIRED | Admin | Confirm the authorized profile and payee before retrying |
+| 837I | Zero payment | TEST_SCOPE_REQUIRED | Pricing | Obtain a zero-payment decision and keep release disabled |
+| 837I | Different payee | CLAIM_SCOPE | Finance | Verify the enrolled recipient for each claim and regroup |
+| 837I | Repeated control | DUPLICATE_REFERENCE | Claims Review | Match the original claims and controls before rebuilding |
+| 837I | Invalid reference | TEST_REFERENCE | Operations | Check the archived claim reference against the profile |
+| 837I | Negative amount | TEST_AMOUNT | Finance | Verify the adjustment and route any reversal separately |
+| 837I | Invalid date | SERVICE_EVIDENCE | Claims Review | Compare service dates to the archived 837 and request correction |
+| 837I | Stale copay | COPAY_AUTHORITY | Benefits | Obtain responsibility approval for the current version |
+| 837I | Line variance | LINE_BALANCE | Pricing | Reconcile the service charge, adjustment and responsibility |
+| 837I | Claim variance | CLAIM_BALANCE | Finance | Tie claim totals to the accepted service lines |
+| 837I | Trace mismatch | PAYMENT_EVIDENCE | Finance | Verify the original bank trace without resubmitting payment |
+| 837I | Batch variance | PAYMENT_BALANCE | Finance | Compare the approved batch amount to all claim payments |
+
 ## Schedule holds · RP-1736 and RP-1790
 
 See [gate tests](../scripts/schedule-gates.test.mjs) and the [schedule workflow](workflows/schedule-gates.md). Competing terms require written precedence. An applicable amendment alone cannot select a winner. Continue manually unless a separate authorized comparison is available.

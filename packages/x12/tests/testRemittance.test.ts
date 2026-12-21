@@ -1,66 +1,10 @@
+import { exampleRemittance } from '@rez-claims/x12/examples';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTestRemittance, inspectEnvelope, type TestRemittance } from '@rez-claims/x12';
 
 for (const form of ['837P', '837I'] as const) {
-  const payee = 'SYN-PROVIDER';
-  const revision = 'SYN-V1';
-  const profile = {
-    enabled: true as const,
-    form,
-    revision,
-    payee,
-    payment: { trace: 'SYN-T1', cents: 17500, control: '000000145' },
-    approvedCopay: [{ revision, claim: 'SYN-A', line: 'SYN-L1', cents: 1000 }],
-  };
-  const line = {
-    reference: 'SYN-L1',
-    procedure: '99283',
-    ...(form === '837I' && { revenue: '0450' }),
-    date: '2026-12-08',
-    units: 1,
-    billed: 10000,
-    paid: 6500,
-    contractual: 2500,
-    responsibility: 1000,
-  };
-  const other = {
-    ...line,
-    reference: 'SYN-L2',
-    procedure: '71046',
-    billed: 7000,
-    paid: 5500,
-    contractual: 1500,
-    responsibility: 0,
-  };
-  const batch: TestRemittance = {
-    payee,
-    control: '000000145',
-    trace: 'SYN-T1',
-    amount: 17500,
-    claims: [
-      {
-        payee,
-        form,
-        reference: 'SYN-A',
-        control: 'SYN-C1',
-        billed: 17000,
-        paid: 12000,
-        responsibility: 1000,
-        lines: [line, other],
-      },
-      {
-        payee,
-        form,
-        reference: 'SYN-B',
-        control: 'SYN-C2',
-        billed: 7000,
-        paid: 5500,
-        responsibility: 0,
-        lines: [other],
-      },
-    ],
-  };
+  const { batch, profile } = exampleRemittance(form);
   test(form + ' balances a test remittance across two claims and three services', () => {
     const bytes = buildTestRemittance(batch, profile);
     const { segments } = inspectEnvelope(bytes, { usage: 'T', versions: ['005010X221A1'] });
