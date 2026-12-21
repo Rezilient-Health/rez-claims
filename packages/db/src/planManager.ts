@@ -1,3 +1,4 @@
+import { planHistory } from './planHistory.js';
 import { randomUUID } from 'node:crypto';
 import {
   PlanEvent, PlanReassessments, PlanImpact,
@@ -437,6 +438,11 @@ export function planManager(db: PrismaClient) {
         },
         { isolationLevel: 'RepeatableRead' },
       );
+    },
+    async planHistory(claim: string, role: Operator) {
+      return db.$transaction((tx) => planHistory(tx, claim, role), {
+        isolationLevel: 'RepeatableRead',
+      });
     },
     async planLibrary() {
       return db.$transaction(async (tx) => PlanLibrary.parse(await library(tx)), {

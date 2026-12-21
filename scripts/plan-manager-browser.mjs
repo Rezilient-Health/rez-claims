@@ -378,6 +378,29 @@ await browserSandbox((lab) =>
           }
           await rechecks.getByRole('link').first().click();
           await page.waitForURL(/runs.*claim=/);
+          const history=await store.planHistory(claim.id,'reviewer');
+          assert.deepEqual(history.comparisons.map(r=>r.version),[4,3,1]);
+          assert.deepEqual(history.comparisons.map(r=>r.reference.version),['A','B','A']);
+          assert.equal(history.comparisons[2].digest,recorded.impact.digest);
+          assert.equal(history.verified[0].written.source,'SYN-TERM');
+          assert.ok(history.comparisons.every(r=>r.recordedCents===0));
+          await assert.rejects(store.planHistory(claim.id,'finance'),/FORBIDDEN/);
+          for(const width of [1440,320]){
+            await page.setViewportSize({width,height:900});
+            await open(0);
+            if(width===320) await button('Claim actions').click();
+            const past=page.locator('.plan-history:visible').first();
+            await past.locator('summary').click();
+            await past.getByText('View decision v4').waitFor();
+            assert.equal(await past.locator('option').count(),3);
+            await past.getByLabel('Compared version').selectOption({index:2});
+            await past.getByText('View decision v1').waitFor();
+            assert.ok(await past.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            await past.getByLabel('Compared version').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+            if(process.env.PLAN_SHOTS)await page.screenshot({path:process.env.PLAN_SHOTS+'past-'+width+'.png'});
+            await past.getByText('View decision v1').click();
+            await page.getByText(/ZERO · v1 · Published for comparison/).waitFor();
+          }
           const checkRoute=async()=> (await store.planFinding(claim.id,'reviewer')).routing;
           assert.equal((await checkRoute()).schedule,'SYN-V1');
           const schedules=createScheduleStore(lab.url,'synthetic-fixtures');
@@ -410,6 +433,7 @@ await browserSandbox((lab) =>
           assert.deepEqual(await store.planReassessments('benefits'),[]);
           await lab.db.query("UPDATE local_claims SET claim_state='APPROVED',reasons='{}',payment_state='SETTLED' WHERE id=$1",[second.id]);
           assert.equal((await store.planReassessments('reviewer')).length,1);
+          assert.deepEqual(await store.planHistory(claim.id,'reviewer'),history);
           assert.deepEqual(await store.planDecision(decision.id,'sandbox'),recorded);
           console.log(
             'Scoped proposal, explicit claim links, role gates, rejection, comparison and unchanged claims passed.',

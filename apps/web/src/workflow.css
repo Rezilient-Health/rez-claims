@@ -210,3 +210,26 @@
   width: 100%;
   min-width: 0;
 }
+
+.plan-shadow .history-list,
+.plan-shadow .history-list > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-shadow .history-list > div {
+  background: #f2f7ff;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.plan-shadow .history-list label {
+  display: grid;
+  gap: 6px;
+  height: auto;
+}
+.plan-shadow .history-list select {
+  min-width: 0;
+  width: 100%;
+}

@@ -9,6 +9,7 @@ import {
   writtenSummary,
   PlanLibrary,
   PlanReassessments,
+  ClaimPlanHistory,
   PlanEvent,
   PlanFinding,
   PlanImpact,
@@ -92,6 +93,7 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
           ? row.group + ' · ' + row.plan
           : 'Confirm dated enrollment before linking a plan.'}
       </small>
+      <ClaimHistory key={id + revision} id={id} />
       {row.routing && (
         <div className="plan-route">
           <strong>{row.routing.status}</strong>
@@ -938,5 +940,76 @@ function Reassessments() {
         ))
       )}
     </section>
+  );
+}
+
+function ClaimHistory({ id }: { id: string }) {
+  const [open, show] = useState(false);
+  return (
+    <details className="plan-history" onToggle={(e) => show(e.currentTarget.open)}>
+      <summary>Claim plan history</summary>
+      {open && <HistoryRows id={id} />}
+    </details>
+  );
+}
+function HistoryRows({ id }: { id: string }) {
+  const q = usePlanData('?history=' + id, ClaimPlanHistory);
+  const [selection, select] = useState('');
+  if (q.isError || (q.data && q.data.claim !== id))
+    return <p role="alert">Plan history unavailable. Close and reopen to retry.</p>;
+  if (!q.data) return <p role="status">Loading plan history…</p>;
+  const key = (r: ClaimPlanHistory['comparisons'][number]) => r.decision + '-' + r.lineNo;
+  const chosen = q.data.comparisons.find((r) => key(r) === selection) ?? q.data.comparisons[0];
+  return (
+    <div className="history-list">
+      <strong>Verified on this claim</strong>
+      {!q.data.verified.length && <small>No verified reference recorded.</small>}
+      {q.data.verified.map((r) => (
+        <div key={r.event}>
+          <small>
+            Revision {r.revision} · {new Date(r.at).toLocaleString()}
+          </small>
+          <span>{planSummary(r.reference)}</span>
+          <small>{r.written ? writtenSummary(r.written) : 'Written source unavailable'}</small>
+        </div>
+      ))}
+      <strong>Comparison history</strong>
+      <small>These checks did not change the amount payable.</small>
+      {!q.data.comparisons.length && <small>No comparisons recorded.</small>}
+      {chosen && q.data.comparisons.length > 1 && (
+        <label>
+          Compared version
+          <select value={key(chosen)} onChange={(e) => select(e.target.value)}>
+            {q.data.comparisons.map((r) => (
+              <option key={key(r)} value={key(r)}>
+                v{r.version} · Line {r.lineNo}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {(chosen ? [chosen] : []).map((r) => (
+        <div key={r.decision + '-' + r.lineNo}>
+          <strong>
+            v{r.version} · {r.linked ? 'Linked' : 'Matched by service'}
+          </strong>
+          <small>
+            {new Date(r.at).toLocaleString()} · Claim revision {r.revision}
+          </small>
+          <span>
+            Line {r.lineNo} · {r.service} · {r.date}
+          </span>
+          {r.prior && <small>Before · {planSummary(r.prior)}</small>}
+          <span>{planSummary(r.reference)}</span>
+          <small>Recorded payable · {lineAmount(r.recordedCents)}</small>
+          <Link
+            className="claim-button"
+            to={'/operations?tab=Benefits&section=history&request=' + r.request}
+          >
+            View decision v{r.version}
+          </Link>
+        </div>
+      ))}
+    </div>
   );
 }

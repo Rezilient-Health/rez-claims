@@ -11,7 +11,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
-  MixedQueue, MixedCommand, SiteConfirmation, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanReassessments, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
+  MixedQueue, MixedCommand, SiteConfirmation, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, ClaimPlanHistory, PlanReassessments, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
   ScheduleBatch,
   PaymentAuditQuery,
   localPaymentAuditCsv, reviewAuditCsv,
@@ -128,6 +128,7 @@ export function createApiServer(
   local?: {
     planDecision?(id:string,role:Operator,employee?:EmployeeAudit):Promise<PlanDecisionEvidence>;
     planImpact?(target:string,role:Operator,employee?:EmployeeAudit):Promise<PlanImpact>;
+    planHistory?(claim:string,role:Operator):Promise<ClaimPlanHistory>;
     planReassessments?(role:Operator):Promise<PlanReassessments>;
     planLibrary?():Promise<PlanLibrary>;
     planFinding?(id:string,role:Operator):Promise<PlanFinding>;
@@ -758,6 +759,20 @@ export function createApiServer(
         if(!local?.planLibrary||!local.planFinding||!local.planChange) return send(503,{error:'unavailable'});
         if(request.method==='GET'){
           const query=new URLSearchParams(request.url?.slice(path.length));
+          if(query.has('history')){
+            const claim=RegistryClaimId.safeParse(query.get('history'));
+            if(query.size!==1||!claim.success)return send(400,{error:'invalid_claim'});
+            if(!local.planHistory)return send(503,{error:'unavailable'});
+            try{
+              const result=await readForSession(local.planHistory(claim.data,role));
+              if(result){
+                const saved=ClaimPlanHistory.parse(result.data);
+                if(saved.claim!==claim.data)throw Error('STALE');
+                return send(200,saved);
+              }
+              return;
+            }catch{return send(409,{error:'unavailable'});}
+          }
           if(query.size===1 && query.get('rechecks')==='held'){
             if(!local.planReassessments) return send(503,{error:'unavailable'});
             try{
