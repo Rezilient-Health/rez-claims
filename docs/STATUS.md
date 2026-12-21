@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.2 Plan resolution · local, pending acceptance |
+| Previous item | 3.3 Mixed-file response review · local, pending acceptance |
 | Current item | 3.3 Written clarification · RP-1738 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1787-plan-routing / b7f6fc6 |
-| Scope / paths | Written clarification, dated evidence and continued holds |
-| Next concrete step | Reconcile the dated reply draft with current response handling |
+| Branch / base | work/rp-1738-reply-review / 7a71d82 |
+| Scope / paths | Plan provision evidence and audit history |
+| Next concrete step | Bind the source and received date to plan drafts and corrections |
 | Next item in phase | 3.4 Rule authoring |
 | Next queued package | 3.4 Rule authoring |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 387 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 3.3 Mixed-file response review
+
+RP-1738 · Reconciled the saved mixed-response draft without removing the original stash. Verified dated responses, clarification, confirmed withdrawal, source correction routing and continued holds. Browser and PostgreSQL drills covered mobile and desktop, competing writes, duplicate receipts and stale evidence. All 388 checks passed. Intake revision 99d32c09 awaits approval.
 
 ## December 21 · 3.2 Plan resolution
 
