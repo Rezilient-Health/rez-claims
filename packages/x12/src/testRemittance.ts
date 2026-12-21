@@ -1,0 +1,198 @@
+import { inspectEnvelope } from './envelope.js';
+
+type TestLine = {
+  reference: string;
+  procedure: string;
+  revenue?: string;
+  date: string;
+  units: number;
+  billed: number;
+  paid: number;
+  contractual: number;
+  responsibility: number;
+};
+type TestClaim = {
+  reference: string;
+  control: string;
+  form: '837P' | '837I';
+  payee: string;
+  billed: number;
+  paid: number;
+  responsibility: number;
+  lines: TestLine[];
+};
+export type TestRemittance = {
+  control: string;
+  trace: string;
+  payee: string;
+  amount: number;
+  claims: TestClaim[];
+};
+type Profile = {
+  enabled: true;
+  revision: string;
+  form: TestClaim['form'];
+  payee: string;
+  payment: { trace: string; cents: number; control: string };
+  approvedCopay?: { revision: string; claim: string; line: string; cents: number }[];
+};
+
+// Deliberately abbreviated synthetic profile. Never emits payment instructions.
+function ref(value: string) {
+  if (typeof value !== 'string' || !/^SYN-[A-Z0-9-]{1,32}$/.test(value))
+    throw Error('TEST_REFERENCE');
+  return value;
+}
+function amount(n: number) {
+  if (!Number.isSafeInteger(n) || n < 0 || n > 99999999999) throw Error('TEST_AMOUNT');
+  return Math.floor(n / 100) + '.' + String(n % 100).padStart(2, '0');
+}
+function unique(values: Set<string>, value: string) {
+  if (values.has(ref(value))) throw Error('DUPLICATE_REFERENCE');
+  values.add(value);
+}
+export function buildTestRemittance(batch: TestRemittance, profile?: Profile) {
+  if (
+    profile?.enabled !== true ||
+    !['837P', '837I'].includes(profile.form) ||
+    batch.payee !== profile.payee ||
+    !batch.claims.length ||
+    batch.amount <= 0 ||
+    typeof batch.control !== 'string' ||
+    !/^[0-9]{9}$/.test(batch.control)
+  )
+    throw Error('TEST_SCOPE_REQUIRED');
+  ref(profile.revision);
+  if (
+    !profile.payment ||
+    profile.payment.trace !== batch.trace ||
+    profile.payment.control !== batch.control ||
+    profile.payment.cents !== batch.amount
+  )
+    throw Error('PAYMENT_EVIDENCE');
+  const rows = [
+    'BPR*I*' + amount(batch.amount) + '*C*NON',
+    'TRN*1*' + ref(batch.trace),
+    'N1*PR*SAMPLE PLAN',
+    'REF*2U*SYN-PLAN',
+    'N1*PE*SAMPLE PROVIDER*XX*' + ref(batch.payee),
+  ];
+  const claims = new Set<string>(),
+    controls = new Set<string>();
+  const approvals = new Map<string, number>();
+  for (const a of profile.approvedCopay ?? []) {
+    if (ref(a.revision) !== profile.revision) throw Error('COPAY_AUTHORITY');
+    const key = ref(a.claim) + '/' + ref(a.line);
+    if (approvals.has(key) || a.cents <= 0) throw Error('COPAY_AUTHORITY');
+    amount(a.cents);
+    approvals.set(key, a.cents);
+  }
+  let payment = 0n;
+  for (const c of batch.claims) {
+    unique(claims, c.reference);
+    unique(controls, c.control);
+    if (c.form !== profile.form || c.payee !== batch.payee || !c.lines.length || c.paid <= 0)
+      throw Error('CLAIM_SCOPE');
+    rows.push(
+      [
+        'CLP',
+        c.reference,
+        '1',
+        amount(c.billed),
+        amount(c.paid),
+        amount(c.responsibility),
+        '',
+        c.control,
+      ].join('*'),
+    );
+    let billed = 0n,
+      paid = 0n,
+      responsibility = 0n;
+    const lines = new Set<string>();
+    for (const l of c.lines) {
+      unique(lines, l.reference);
+      const hb = c.form === '837I';
+      if (
+        typeof l.procedure !== 'string' ||
+        !/^[A-Z0-9]{5}$/.test(l.procedure) ||
+        (hb
+          ? typeof l.revenue !== 'string' || !/^\d{4}$/.test(l.revenue)
+          : l.revenue !== undefined) ||
+        !Number.isSafeInteger(l.units) ||
+        l.units < 1 ||
+        l.units > 999999999 ||
+        typeof l.date !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(l.date) ||
+        !Number.isFinite(Date.parse(l.date)) ||
+        new Date(l.date).toISOString().slice(0, 10) !== l.date
+      )
+        throw Error('SERVICE_EVIDENCE');
+      const key = c.reference + '/' + l.reference;
+      if (l.responsibility !== 0 && approvals.get(key) !== l.responsibility)
+        throw Error('COPAY_AUTHORITY');
+      if (l.responsibility) approvals.delete(key);
+      for (const n of [l.billed, l.paid, l.contractual, l.responsibility]) amount(n);
+      if (l.paid <= 0 || l.billed !== l.paid + l.contractual + l.responsibility)
+        throw Error('LINE_BALANCE');
+      rows.push(
+        [
+          'SVC',
+          'HC:' + l.procedure,
+          amount(l.billed),
+          amount(l.paid),
+          l.revenue ?? '',
+          l.units,
+          '',
+          l.units,
+        ].join('*'),
+        'DTM*472*' + l.date.replaceAll('-', ''),
+      );
+      if (l.contractual) rows.push('CAS*CO*45*' + amount(l.contractual));
+      if (l.responsibility) rows.push('CAS*PR*3*' + amount(l.responsibility));
+      rows.push('REF*6R*' + l.reference);
+      billed += BigInt(l.billed);
+      paid += BigInt(l.paid);
+      responsibility += BigInt(l.responsibility);
+    }
+    if (
+      billed !== BigInt(c.billed) ||
+      paid !== BigInt(c.paid) ||
+      responsibility !== BigInt(c.responsibility)
+    )
+      throw Error('CLAIM_BALANCE');
+    payment += paid;
+  }
+  if (approvals.size) throw Error('COPAY_AUTHORITY');
+  if (payment !== BigInt(batch.amount)) throw Error('PAYMENT_BALANCE');
+  const text = [
+    [
+      'ISA',
+      '00',
+      ' '.repeat(10),
+      '00',
+      ' '.repeat(10),
+      'ZZ',
+      'SYN-REZ'.padEnd(15),
+      'ZZ',
+      'SYN-PARTNER'.padEnd(15),
+      '261218',
+      '1200',
+      '^',
+      '00501',
+      batch.control,
+      '0',
+      'T',
+      ':',
+    ].join('*'),
+    'GS*HP*SYN-CLAIMS*SYN-INBOX*20261218*1200*1*X*005010X221A1',
+    'ST*835*0001',
+    ...rows,
+    'SE*' + (rows.length + 2) + '*0001',
+    'GE*1*1',
+    'IEA*1*' + batch.control,
+    '',
+  ].join('~');
+  const bytes = new TextEncoder().encode(text);
+  inspectEnvelope(bytes, { usage: 'T', versions: ['005010X221A1'] });
+  return bytes;
+}
