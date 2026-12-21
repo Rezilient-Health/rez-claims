@@ -77,6 +77,14 @@ See [gate tests](../scripts/schedule-gates.test.mjs) and the [schedule workflow]
 
 Each row identifies the review owner and suggested check. The service validates any action. The regression column links to the applicable drill or instruction test. A decision-only test does not prove an end-to-end workflow. Use the [scope map](SCOPE_LANES.md) for remaining approvals and external dependencies.
 
+### certification · RP-1805
+
+| Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
+| --- | --- | --- | --- | --- | --- | --- |
+| [certification/prepare](../docs/workflows/certification.md) | Admin | enrollment, contacts, guide, paired files, date, test criteria | Confirm test references and start a new run | Obtain missing partner records | Human | [certification/prepare](../scripts/certification-drill.mjs) |
+| [certification/test](../docs/workflows/certification.md) | Admin | dated result, scenario and direction | Record the test result and arrange retests for failures | Collect missing test evidence | Human | [certification/test](../scripts/certification-drill.mjs) |
+| [certification/response](../docs/workflows/certification.md) | Admin | written response, test history and revision | Record the written response and preserve live restrictions | Record a decline or request confirmation | Human | [certification/response](../scripts/certification-drill.mjs) |
+
 ### posting · RP-1803
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |

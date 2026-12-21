@@ -1,3 +1,4 @@
+import { CertificationPanel } from './CertificationPanel.js';
 import { EdiInspector } from './EdiInspector.js';
 import { EdiPair } from './EdiPair.js';
 import { EdiExamples } from './EdiExamples.js';
@@ -205,7 +206,7 @@ function Editor({ library, disabled }: { library: EdiVersion[]; disabled: boolea
           {field('partner')}{field('employer')}{field('environment', ['Test', 'Production'])}
         </div>
         <div className="edi-tabs" role="group" aria-label="Template sections">
-          {['Explore format', 'Transactions', 'Identifiers', 'Responses', 'Delivery', 'Test routes', 'Compare 835'].map((tab) =>
+          {['Explore format', 'Transactions', 'Identifiers', 'Responses', 'Delivery', 'Test routes', 'Compare 835', 'Certification'].map((tab) =>
             <button className="claim-button" key={tab} aria-pressed={section === tab} onClick={() => changeSection(tab)}>{tab}</button>)}
         </div>
         {section === 'Explore format' && <EdiInspector profile={draft} identify={() => changeSection('Identifiers')} />}
@@ -234,6 +235,9 @@ function Editor({ library, disabled }: { library: EdiVersion[]; disabled: boolea
           {field('release', ['Confirm', 'Initiation', 'Settlement'])}
           {field('batching', ['Confirm', 'By payee', 'By payment', 'One claim'])}
         </div>}
+        {section === 'Certification' && (base && !dirty && draft.environment==='Test'
+          ? <CertificationPanel key={JSON.stringify([id,base.version])} draft={base} older={older}/>
+          : <p>Save a Test template before recording certification evidence.</p>)}
         {section === 'Compare 835' && <EdiPair key={JSON.stringify(draft)} profile={draft} />}
         {section === 'Test routes' && (valid.success
           ? <EdiExamples key={JSON.stringify(valid.data)} profile={valid.data} />

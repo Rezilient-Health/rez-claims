@@ -61,6 +61,7 @@ const workflows = JSON.parse(
   readFileSync(new URL('../docs/workflows/catalog.json', import.meta.url)),
 );
 const sources = {
+  certification: 'certification-drill.mjs',
   posting: '../apps/worker/tests/posting.test.ts',
   benefits: 'copay-browser.mjs',
   submission: 'submission.test.mjs',
@@ -68,6 +69,7 @@ const sources = {
   managed: 'managed-processing.mjs',
 };
 const families = {
+  certification: 1805,
   posting: 1803,
   benefits: 1737,
   workspace: 1790,

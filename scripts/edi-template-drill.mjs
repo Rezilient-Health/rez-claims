@@ -1,3 +1,4 @@
+import {checkCertification} from './certification-drill.mjs';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {LocalFolderExchangeAdapter} from '@rez-claims/integrations';
@@ -255,9 +256,11 @@ await browserSandbox(async ({ url, root, db }) => {
       await field('TA1 · Interchange').selectOption('On error');
       await click('Save draft');
       await panel.getByText(/Saved draft v1/).waitFor();
+      const stale=await checkCertification(page,panel,local,origin,headers,db);
       await field('Response window (minutes)').fill('60');
       await click('Save draft');
       await panel.getByText(/Saved draft v2/).waitFor();
+      await stale();
       await field('Version history').selectOption('1');
       await panel.getByText(/Earlier draft/).waitFor();
       await click('Restore as draft');
@@ -296,6 +299,7 @@ await browserSandbox(async ({ url, root, db }) => {
       await panel.getByText(/Another version was saved/).waitFor();
       assert.equal(await field('Route alias').inputValue(), 'SYN-STALE');
       await page.request.post(origin + '/api/session', { headers: { ...headers, 'x-synthetic-operator': 'reviewer' } });
+      assert.equal((await page.request.get(origin+'/api/edi-certification')).status(),403);
       assert.equal((await page.request.get(api)).status(), 403);
       assert.equal((await post(wakeMedDraft())).status(), 403);
       await page.reload();

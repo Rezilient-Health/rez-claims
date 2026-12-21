@@ -104,3 +104,5 @@
 .source-comparison > div { display: grid; gap: 8px; margin-top: 10px; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)) }
 .source-comparison [role=alert] { color: #a02631 }
 .source-comparison p { margin-bottom: 0 }
+.edi-library .cert-confirm {grid-template-columns:20px 1fr;align-items:center;gap:10px;min-height:44px}
+.edi-library .cert-confirm input {width:20px;min-height:20px;margin:0}

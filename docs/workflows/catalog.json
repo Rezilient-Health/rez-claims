@@ -1,4 +1,5 @@
 [
+  {"id":"certification","title":"Partner certification","stage":"Test evidence","file":"docs/workflows/certification.md","coverage":["certification/prepare","certification/test","certification/response"]},
   {
     "id": "plans",
     "title": "Plan versions and corrections",

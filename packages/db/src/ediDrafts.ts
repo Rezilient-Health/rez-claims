@@ -1,4 +1,13 @@
-import { Settings, EdiChange, EdiVersion, ediKey, type EmployeeAudit } from '@rez-claims/contracts';
+import {
+  Certification,
+  CertificationLog,
+  verifyEntry,
+  Settings,
+  EdiChange,
+  EdiVersion,
+  ediKey,
+  type EmployeeAudit,
+} from '@rez-claims/contracts';
 import type { Prisma, PrismaClient, edi_drafts } from './generated/prisma/client.js';
 
 function present(row: edi_drafts) {
@@ -47,9 +56,106 @@ async function history(tx: Prisma.TransactionClient, key?: string) {
   return rows.map(present);
 }
 
+async function evidence(tx: Prisma.TransactionClient, drafts: EdiVersion[]) {
+  const rows = await tx.$queryRaw<
+    {
+      entry: unknown;
+      actor: string;
+      at: Date;
+      action: string;
+      profile_key: string;
+      version: number;
+      format: string;
+      sequence: number;
+      employee_id: string | null;
+      employee_role: string | null;
+    }[]
+  >`
+ SELECT c.*, a.actor,a.at,a.action,a.employee_id,a.employee_role FROM edi_certification c
+ FULL JOIN (SELECT * FROM audit_events WHERE entity='edi_certification') a ON a.entity_id=c.id
+ ORDER BY c.profile_key,c.version,c.format,c.sequence`;
+  const streams = new Map<string, Certification[]>();
+  return CertificationLog.parse(
+    rows.map((r) => {
+      const entry = Certification.parse(r.entry);
+      const draft = drafts.find(
+        (d) => ediKey(d.profile) === r.profile_key && d.version === r.version,
+      );
+      if (
+        !draft ||
+        entry.format !== r.format ||
+        entry.base !== r.sequence ||
+        r.action !== 'CERTIFICATION_' + entry.action.toUpperCase() ||
+        (r.employee_id === null
+          ? r.employee_role !== null
+          : r.actor !== 'admin' || r.employee_role !== 'admin')
+      )
+        throw Error('INVALID_HISTORY');
+      const id = JSON.stringify([r.profile_key, r.version, r.format]);
+      const stream = streams.get(id) ?? [];
+      const at = r.at.toISOString();
+      verifyEntry(draft, stream, entry, at.slice(0, 10));
+      stream.push(entry);
+      streams.set(id, stream);
+      return { entry, actor: r.actor, at };
+    }),
+  );
+}
+
 // Drafts are never used by intake, outbound or payment processing.
 export function ediDrafts(db: PrismaClient) {
   return {
+    certificationLog() {
+      return db.$transaction(async (tx) => evidence(tx, await history(tx)), {
+        isolationLevel: 'RepeatableRead',
+      });
+    },
+    saveCertification(input: Certification, role: 'admin' | 'sandbox', employee?: EmployeeAudit) {
+      if (!['admin', 'sandbox'].includes(role) || (employee && employee.role !== role))
+        throw Error('FORBIDDEN');
+      const entry = Certification.parse(input);
+      return db.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${entry.key}, 837))`;
+          const drafts = await history(tx);
+          const draft = drafts
+            .filter((d) => ediKey(d.profile) === entry.key)
+            .sort((a, b) => b.version - a.version)[0];
+          if (!draft) throw Error('STALE_EDI_DRAFT');
+          const log = await evidence(tx, drafts);
+          const entries = log
+            .map((e) => e.entry)
+            .filter(
+              (e) =>
+                e.key === entry.key && e.version === entry.version && e.format === entry.format,
+            );
+          const timestamps = await tx.$queryRaw<{ now: Date }[]>`SELECT CURRENT_TIMESTAMP AS now`;
+          verifyEntry(draft, entries, entry, timestamps[0]!.now.toISOString().slice(0, 10));
+          const row = await tx.edi_certification.create({
+            data: {
+              profile_key: entry.key,
+              version: entry.version,
+              format: entry.format,
+              sequence: entry.base,
+              entry,
+            },
+          });
+          await tx.audit_events.create({
+            data: {
+              entity: 'edi_certification',
+              entity_id: row.id,
+              actor: role,
+              action: 'CERTIFICATION_' + entry.action.toUpperCase(),
+              ...(employee
+                ? { employee_id: employee.employeeId, employee_role: employee.role }
+                : {}),
+            },
+          });
+          return evidence(tx, drafts);
+        },
+        { isolationLevel: 'ReadCommitted' },
+      );
+    },
     async ediSnapshot(key: string) {
       return db.$transaction(
         async (tx) => {

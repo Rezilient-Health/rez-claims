@@ -75,3 +75,11 @@ Finance compares the original archived test 835 with an independently confirmed,
 A missing row leaves the posted balance unknown. Zero means Epic reported no posted funds against an expected positive payment. Reversals require a workqueue and original event reference and remain unresolved. A full amount with an open workqueue still needs investigation. A variance on one service blocks a batch match even if another service offsets it.
 
 Run the [worker cases](../apps/worker/tests/posting.test.ts) with both forms and review the [Finance diagram](workflows/posting.md). R11 remains open pending signed mappings, Epic workqueue ownership, actual paired results and confirmation of reversal references. No Epic connection or authority to close balances is configured.
+
+## Certification by direction
+
+Admin opens Operations → Settings → EDI templates → Review template → Certification on a saved Test version. Record synthetic references to enrollment, partner contact, internal test owner, guide, paired files and agreed criteria. Keep actual contacts and documents in the authorized evidence system. The agreed test date starts the evidence window. A revised plan restarts all seven checks while preserving earlier entries.
+
+Follow the [certification workflow](workflows/certification.md) separately for inbound 837P, inbound 837I and outbound 835. Retest each failure with a new reference. A written response requires its own reference and date. The internal confirmation records what the administrator reviewed. It cannot verify the external document, authorize live exchange or establish Epic posting. No partner access is granted.
+
+R10 and R11 remain open. Obtain the agreed environment and identifiers, enrollment, schedule, guide, paired examples, TA1/999/277CA responsibility and timing, pickup and replay conventions and written results by direction. Confirm posting separately with the responsible HB and PB owners. Run `node scripts/edi-template-drill.mjs` in the isolated lab to verify the controls.

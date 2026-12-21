@@ -458,6 +458,7 @@ model local_intake_exercise {
 }
 
 model edi_drafts {
+ certification edi_certification[]
   id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   profile_key String
   version     Int
@@ -641,4 +642,15 @@ model local_mixed_replies {
   revision Int
   evidence Json
   @@unique([request_id, revision])
+}
+
+model edi_certification {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ profile_key String
+ version Int
+ format String
+ sequence Int
+ entry Json
+ draft edi_drafts @relation(fields:[profile_key,version],references:[profile_key,version],onDelete:NoAction,onUpdate:NoAction)
+ @@unique([profile_key,version,format,sequence])
 }
