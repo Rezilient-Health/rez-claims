@@ -109,3 +109,4 @@ export function inspectFixture837(bytes: Uint8Array) {
   return claims[0]!;
 }
 export { inspectTestSubmissions, type Submission } from './submission.js';
+export { buildTestRemittance, type TestRemittance } from './testRemittance.js';

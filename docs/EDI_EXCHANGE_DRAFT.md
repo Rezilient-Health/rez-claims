@@ -54,3 +54,9 @@ See X12's [institutional](https://x12.org/examples/005010x223/example-1a-institu
 - [ ] Agree which TA1, 999 and 277CA responses are expected, who issues each, where they go, their deadlines and how duplicates, reused controls and resubmissions are handled.
 - [ ] Confirm 835 aggregation, adjustment and remark codes, claim and service-line references, payment trace matching, rejection handling and whether release depends on initiation or settlement. See [CMS payment and remittance operating rules](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/operating-rules/eft-remittance-advice).
 - [ ] Retain test results for pickup, validation, posting, reconciliation and replay. Record who accepted each direction and which version of the requirements they approved.
+
+### Isolated remittance batch comparison
+
+[Generated 835 checks](../packages/x12/tests/testRemittance.test.ts) use a fixed test envelope and informational BPR. Each batch contains either professional or institutional services for one fictional payee. The test profile pins the control, payment trace and amount. Claim and line references identify each service. The separate copay example requires the exact claim, line, amount and profile revision. CO 45 and PR 3 are fixture conventions only. A failed comparison produces no document.
+
+Keep this abbreviated format isolated from transport. Require approved companion examples, signed adjustment and responsibility policy, identity loops, identifiers, controls and posting evidence before partner use. No zero-payment, denial, recovery or alternate adjustment policy is implied.

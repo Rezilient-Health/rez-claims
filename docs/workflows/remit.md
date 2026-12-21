@@ -2,8 +2,12 @@
 
 ```mermaid
 flowchart TD
-A[Agreed payment milestone] --> B[Validate and balance 835]
-B --> C[Rezilient places 835 in outbound S3]
+A[Agreed payment milestone] --> B{Trace, payee, claims and services balance?}
+B -->|No| I[Finance checks source evidence and liability revision]
+I --> B
+B -->|Yes| J{Release authorized for this route?}
+J -->|No| K[Retain test evidence without delivery]
+J -->|Yes| C[Rezilient places 835 in outbound S3]
 C --> D[FinThrive pickup]
 D --> E{Response matches?}
 E -->|Accepted| F[Record acknowledgment]
