@@ -116,6 +116,14 @@ export const PlanImpactRow = z.object({
   status: z.enum(['held', 'historical', 'other', 'excluded', 'unresolved']),
   reason: z.string(),
   payableCents: z.int().nullable(),
+  // Absent on legacy decisions. Never rebuild their projections from current policy.
+  comparison: z
+    .object({
+      afterCents: z.int().nonnegative().nullable(),
+      payment: z.string(),
+      nextCheck: z.string(),
+    })
+    .optional(),
 });
 export type PlanImpactRow = z.infer<typeof PlanImpactRow>;
 export const PlanImpact = z.object({
@@ -213,6 +221,9 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
         'prior_version',
         'prior_rule',
         'recorded_payable_cents',
+        'after_comparison_cents',
+        'payment_state',
+        'next_check',
         'recheck',
       ],
       ...rows.map((row) => [
@@ -227,6 +238,9 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
         row?.currentVersion,
         row?.current?.kind,
         row?.payableCents,
+        row?.comparison?.afterCents,
+        row?.comparison?.payment,
+        row?.comparison?.nextCheck,
         rechecks.find(
           (r) => r.claim === row?.claim && r.revision === row.revision && r.lineNo === row.lineNo,
         )?.finding,

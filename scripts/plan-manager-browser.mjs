@@ -161,6 +161,8 @@ await browserSandbox((lab) =>
           assert.equal(await preview.getByText(/Reference SYN-TERM/).count(),2);
           await preview.getByText('Held for review · 3').click();
           await preview.getByText(new RegExp('Claim ' + claim.id.slice(0, 8) + ' · Linked ·')).waitFor();
+          assert.equal(await preview.getByText('Before $0.00',{exact:true}).count(),3);
+          assert.equal(await preview.getByText('After comparison $0.00',{exact:true}).count(),3);
           const { digest } = await store.planImpact(proposal.id, 'sandbox');
           const publish = { action: 'publish', target: proposal.id, confirmed: true, digest };
           await assert.rejects(store.planChange(publish, 'benefits'));
@@ -169,6 +171,7 @@ await browserSandbox((lab) =>
           for (const width of [1440, 320]) {
             await page.setViewportSize({ width, height: 850 });
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+            if (process.env.PLAN_SHOTS) await preview.locator('.impact-amounts').first().locator('..').screenshot({path: process.env.PLAN_SHOTS+'amounts-'+width+'.png'});
             if (process.env.PLAN_MANAGER_SHOTS)
               await page
                 .getByRole('region', { name: 'Plan manager' })
@@ -195,6 +198,7 @@ await browserSandbox((lab) =>
             button('Export plan review').click(),
           ]);
           const report = await readFile(await download.path(), 'utf8');
+          assert.ok(report.includes('after_comparison_cents') && report.includes('next_check'));
           assert.ok(report.includes(digest) && report.includes('unsigned sandbox'));
           assert.equal(report.trim().split('\r\n').length, 4);
           await button('Close history').click();
