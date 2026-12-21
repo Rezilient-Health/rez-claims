@@ -30,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+ dispute_events local_dispute_events?
   coding_events local_coding_events?
   schedule_step local_schedule_steps?
   policy local_schedule_policies?
@@ -523,6 +524,7 @@ model local_mixed_requests {
 }
 
 model local_schedule_tasks {
+ dispute_events local_dispute_events[]
   coding_events local_coding_events[]
  steps local_schedule_steps[]
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -539,6 +541,7 @@ model local_schedule_tasks {
 }
 
 model local_schedule_reviews {
+ dispute_events local_dispute_events[]
   coding_events local_coding_events[]
  event_id String @id @db.Uuid
  event audit_events @relation(fields:[event_id],references:[id],onDelete:Restrict)
@@ -582,5 +585,23 @@ model local_coding_events {
  reference String?
  received DateTime? @db.Date
  @@unique([request_id,sequence])
+ @@unique([request_id,reference])
+}
+
+model local_dispute_events {
+ event_id String @id @db.Uuid
+ event audit_events @relation(fields:[event_id],references:[id],onDelete:Restrict)
+ request_id String @db.Uuid
+ request local_schedule_reviews @relation(fields:[request_id],references:[task_id],onDelete:Restrict)
+ task_id String @db.Uuid
+ task local_schedule_tasks @relation(fields:[task_id],references:[id],onDelete:Restrict)
+ sequence Int
+ decision String
+ reference String
+ reason String?
+ amount BigInt?
+ deadline DateTime? @db.Date
+ @@unique([request_id,sequence])
+ @@unique([request_id,decision])
  @@unique([request_id,reference])
 }

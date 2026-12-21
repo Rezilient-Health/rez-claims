@@ -1,3 +1,5 @@
+import { activeDispute, decideDispute, type DisputeDecision } from './dispute.js';
+import { DisputeOpening } from '@rez-claims/contracts';
 import { recordCodingResponse, type CodingCommand } from './codingResponse.js';
 import {
   compareReplacementLines,
@@ -38,6 +40,7 @@ type Review = {
   fingerprint: string;
   confirmed: true;
   outcome: (typeof scheduleOutcomes)[number];
+  dispute?: Extract<ScheduleCommand, { action: 'RECORD' }>['dispute'];
 };
 const roles: Record<string, string> = {
   'Claims Review': 'reviewer',
@@ -86,7 +89,8 @@ export function createScheduleTasks(
       configuration: unknown,
       sign?: {
         employee: EmployeeAudit;
-        review: Review | CodingCommand | Extract<ScheduleCommand, { action: 'STEP' }>;
+        review:
+          Review | DisputeDecision | CodingCommand | Extract<ScheduleCommand, { action: 'STEP' }>;
       },
     ) {
       const policy = ProcessingPolicy.parse(configuration);
@@ -302,9 +306,9 @@ export function createScheduleTasks(
                       }
                     : {}),
                   assignmentHash: digest(assignment),
-                  group: policy.group,
                 }
               : {}),
+            group: policy.group,
             organization: policy.organization,
             archive: receipt.sha256,
             schedule: policy.scheduleVersion,
@@ -421,6 +425,25 @@ export function createScheduleTasks(
                   (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')))
             )
               throw Error('REVIEW_NOT_ALLOWED');
+            const currentDispute = await activeDispute(tx, {
+              receipt: receiptId,
+              ordinal,
+              organization: policy.organization,
+              group: policy.group,
+              archive: receipt.sha256,
+              owner,
+            });
+            if ('action' in review && review.action === 'DISPUTE_DECISION') {
+              await decideDispute(tx, employee, review, currentDispute);
+              return {
+                taskId: latest.id,
+                revision: latest.revision,
+                fingerprint,
+                evidence,
+                outcome: latest.review?.outcome ?? null,
+              };
+            }
+            if (currentDispute) throw Error('DISPUTE_OPEN');
             if ('requestId' in review) {
               if (!assignment || owner !== 'pricing') throw Error('REVIEW_NOT_ALLOWED');
               await recordCodingResponse(tx, employee, review, {
@@ -552,6 +575,12 @@ export function createScheduleTasks(
               });
             } else {
               if (has('REVERSE') || has('STAGE_835')) throw Error('REVIEW_NOT_ALLOWED');
+              const opening = review.dispute && DisputeOpening.parse(review.dispute);
+              if (
+                (review.outcome === 'DISPUTE') !== !!opening ||
+                (opening && opening.deadline < new Date().toISOString().slice(0, 10))
+              )
+                throw Error('REVIEW_NOT_ALLOWED');
               const event = await tx.audit_events.create({
                 data: {
                   actor: owner,
@@ -570,6 +599,20 @@ export function createScheduleTasks(
                   confirmed: true,
                 },
               });
+              if (opening)
+                await tx.local_dispute_events.create({
+                  data: {
+                    event_id: event.id,
+                    task_id: latest.id,
+                    request_id: latest.id,
+                    sequence: 1,
+                    decision: 'OPEN',
+                    reason: opening.reason,
+                    amount: BigInt(opening.amount),
+                    deadline: new Date(opening.deadline),
+                    reference: opening.reference,
+                  },
+                });
             }
           }
           const task =

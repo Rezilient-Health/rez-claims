@@ -64,7 +64,19 @@ export const codingResults = [
   'MAPPING_CONFIRMED',
 ] as const;
 const reference = z.string().regex(/^SYN-[A-Z0-9]{4,24}$/);
+export const DisputeOpening = z.strictObject({
+  reason: z.enum(['RATE', 'CODING', 'PAYMENT', 'REMITTANCE']),
+  amount: z.int().min(0).max(99999999999),
+  deadline: z.iso.date(),
+  reference,
+});
 export const ScheduleCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    ...codingRequest,
+    action: z.literal('DISPUTE_DECISION'),
+    decision: z.enum(['ESCALATE', 'NO_CHANGE']),
+    reference,
+  }),
   z.strictObject({
     ...codingRequest,
     action: z.literal('CODING_REPLY'),
@@ -92,6 +104,7 @@ export const ScheduleCommand = z.discriminatedUnion('action', [
     fingerprint,
     confirmed: z.literal(true),
     outcome: z.enum(scheduleOutcomes),
+    dispute: DisputeOpening.optional(),
   }),
 ]);
 export type ScheduleCommand = z.infer<typeof ScheduleCommand>;
@@ -237,6 +250,25 @@ export const ScheduleInbox = z.strictObject({
       ),
       outcome: z.enum(scheduleOutcomes).nullable(),
       requestedAt: z.iso.datetime().optional(),
+      disputes: z
+        .array(
+          DisputeOpening.extend({
+            requestId: z.uuid(),
+            contract: key,
+            owner: key,
+            events: z
+              .array(
+                z.strictObject({
+                  mine: z.boolean(),
+                  decision: z.enum(['OPEN', 'ESCALATE', 'NO_CHANGE']),
+                  reference,
+                  recordedAt: z.iso.datetime(),
+                }),
+              )
+              .min(1),
+          }),
+        )
+        .optional(),
       codingHistory: z
         .array(
           z.strictObject({
