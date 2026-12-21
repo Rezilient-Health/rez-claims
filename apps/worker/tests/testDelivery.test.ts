@@ -1,0 +1,132 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
+import { buildTestRemittance } from '@rez-claims/x12';
+import { publishTest835, testDeliveryStatus } from '@rez-claims/worker';
+
+for (const form of ['837P', '837I'] as const)
+  test(form + ' release, pickup, response, retry and late evidence', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'claims-remit-'));
+    try {
+      const files = await LocalFolderExchangeAdapter.create(root);
+      const payee = 'SYN-P1',
+        control = '000000101',
+        trace = 'SYN-T1',
+        revision = 'SYN-V1';
+      const amounts = { billed: 10000, paid: 7500, responsibility: 0 };
+      const profile = {
+        enabled: true as const,
+        revision,
+        payee,
+        form,
+        payment: { trace, control, cents: 7500 },
+      };
+      const batch = {
+        payee,
+        control,
+        trace,
+        amount: 7500,
+        claims: [
+          {
+            payee,
+            form,
+            ...amounts,
+            reference: 'SYN-C',
+            control: 'SYN-R',
+            lines: [
+              {
+                ...amounts,
+                reference: 'SYN-L',
+                contractual: 2500,
+                units: 1,
+                procedure: '99213',
+                date: '2026-12-08',
+                ...(form === '837I' && { revenue: '0450' }),
+              },
+            ],
+          },
+        ],
+      };
+      const bytes = buildTestRemittance(batch, profile);
+      const digest = createHash('sha256').update(bytes).digest('hex');
+      const release = {
+        role: 'finance',
+        employee: 'SYN-F',
+        revision,
+        confirmed: true,
+        digest,
+        route: 'local-test',
+        timing: 'SETTLEMENT',
+        milestone: 'SETTLED',
+      } as const;
+      await assert.rejects(publishTest835(files, batch, profile), /RELEASE_HELD/);
+      for (const patch of [
+        { digest: 'bad' },
+        { revision: 'SYN-V2' },
+        { milestone: 'INITIATED' as const },
+      ]) {
+        await assert.rejects(
+          publishTest835(files, batch, profile, { ...release, ...patch }),
+          /RELEASE_HELD/,
+        );
+      }
+      assert.deepEqual(await readdir(join(root, 'outbound')), []);
+      const approved =
+        form === '837P'
+          ? release
+          : { ...release, timing: 'INITIATION' as const, milestone: 'INITIATED' as const };
+      const send = () => publishTest835(files, batch, profile, approved);
+      const race = await Promise.allSettled([send(), send()]);
+      assert.ok(race.some((r) => r.status === 'fulfilled'));
+      for (const result of race)
+        if (result.status === 'rejected') assert.match(result.reason.message, /VERIFY_PUBLICATION/);
+      const receipt = await send();
+      assert.deepEqual(await readdir(join(root, 'outbound')), [receipt.key]);
+      assert.deepEqual(await readFile(join(root, 'outbound', receipt.key)), Buffer.from(bytes));
+      assert.deepEqual(
+        JSON.parse(await readFile(join(root, 'archive', 'approval-' + control + '.json'), 'utf8')),
+        receipt,
+      );
+      await assert.rejects(
+        publishTest835(files, batch, profile, { ...approved, employee: 'SYN-X' }),
+        /OBJECT_CONTENT_CONFLICT/,
+      );
+      await rm(join(root, 'outbound', receipt.key));
+      const reopened = await LocalFolderExchangeAdapter.create(root);
+      await assert.rejects(
+        publishTest835(reopened, batch, profile, approved),
+        /VERIFY_PUBLICATION/,
+      );
+      assert.deepEqual(await readdir(join(root, 'outbound')), []);
+      const pickup = { ...receipt, at: 3 };
+      const reply = { ...pickup, at: 7, response: '999_ACCEPTED' };
+      const check = (response = reply) => testDeliveryStatus(receipt, 1, 6, 10, pickup, response);
+      assert.deepEqual(testDeliveryStatus(receipt, 1, 6, 10), {
+        status: 'Awaiting pickup',
+        late: true,
+      });
+      assert.equal(testDeliveryStatus(receipt, 1, 6, 5, pickup).status, 'Awaiting acknowledgment');
+      assert.equal(
+        testDeliveryStatus(receipt, 1, 6, 10, undefined, reply).status,
+        'Verify exchange evidence',
+      );
+      assert.deepEqual(check(), { status: 'Acknowledged', late: true });
+      for (const response of ['999_REJECTED', 'TA1_REJECTED'])
+        assert.equal(check({ ...reply, response }).status, 'Rejected');
+      for (const patch of [
+        { digest: 'wrong' },
+        { trace: 'wrong' },
+        { at: 2 },
+        { at: 11 },
+        { response: 'unknown' },
+      ]) {
+        assert.equal(check({ ...reply, ...patch }).status, 'Verify exchange evidence');
+      }
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });

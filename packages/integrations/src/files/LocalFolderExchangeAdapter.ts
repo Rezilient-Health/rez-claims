@@ -158,7 +158,15 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     return this.store('inbound', key, input);
   }
 
-  private async store(area: Area, key: string, input: Uint8Array): Promise<StoredObject> {
+  // The exclusive link winner alone can publish. Losing workers must verify
+  // the existing outbound bytes, even after a worker restart or file removal.
+  async claimPublication(key: string, evidence: Uint8Array): Promise<boolean> {
+    let acquired = false;
+    await this.store('archive', key, evidence, () => { acquired = true; });
+    return acquired;
+  }
+
+  private async store(area: Area, key: string, input: Uint8Array, created?: () => void): Promise<StoredObject> {
     // Snapshot before the first await so a caller cannot mutate in-flight bytes.
     const bytes = Buffer.from(input);
     let temporary: string | undefined;
@@ -178,7 +186,7 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
       const file = await open(temporary, 'wx', 0o600);
       try { await file.writeFile(bytes); await file.sync(); }
       finally { await file.close(); }
-      try { await link(temporary, target); }
+      try { await link(temporary, target); created?.(); }
       catch (error) { if (!isCode(error, 'EEXIST')) throw error; }
       // The same key/content is a retry; different content is never overwritten.
       const stored = await this.readFile(target);
