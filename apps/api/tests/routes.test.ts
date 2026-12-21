@@ -32,7 +32,14 @@ test('only admins can exercise isolated adapters and all test routes verify thei
           [flow]: template(flow, transport),
         });
         assert.equal(res.status, 200, flow + ' ' + transport);
-        assert.ok((await res.json()).steps.length >= 2);
+        const { steps } = await res.json();
+        assert.ok(steps.length >= 2);
+        if (flow === 'remit') {
+          assert.ok(steps.includes('Checked the separate 835 pickup directory'));
+          assert.ok(steps.includes(transport === 'S3'
+            ? 'Duplicate held for independent delivery verification'
+            : 'Verified identical retry without replacing the file'));
+        }
       }
   }
 });
