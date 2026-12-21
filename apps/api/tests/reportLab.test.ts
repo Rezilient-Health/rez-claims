@@ -24,6 +24,13 @@ test('YZ-01 report access is scoped server-side even on direct requests', async 
       const summary = await get('employer');
       assert.equal(summary.status, ['admin', 'observer'].includes(role) ? 200 : 403);
       assert.doesNotMatch(await summary.text(), /SYN-P1|detail|encounter"/);
+      const stop = await get('stop-loss');
+      assert.equal(stop.status, ['admin', 'finance'].includes(role) ? 200 : 403);
+      if (stop.ok) assert.doesNotMatch(await stop.text(), /SYN-[CE][0-9]|"detail"|"service":/);
+      assert.equal((await get('stop-loss', 'SYN-B')).status, 403);
+      for (const key of ['recipient=Yuzu', 'purpose=marketing', 'audience=stop-loss']) {
+        assert.equal((await get('carrier', 'SYN-A', '&' + key)).status, 400);
+      }
       const carrier = await get('carrier');
       assert.equal(carrier.status, ['admin', 'finance'].includes(role) ? 200 : 403);
       if (carrier.ok) assert.match(await carrier.text(), /SYN-P1/);
@@ -74,13 +81,15 @@ test('CSV repeats role and group checks at download time even after role change 
       'logout',
     ]) {
       await switchRole(role);
-      for (const audience of ['carrier', 'employer']) {
+      for (const audience of ['carrier', 'employer', 'stop-loss']) {
         for (const group of ['SYN-A', 'SYN-B']) {
           const response = await get(audience, group);
           const permit =
-            role === 'admin' ||
-            (group === 'SYN-A' &&
-              (audience === 'carrier' ? role === 'finance' : role === 'observer'));
+            audience === 'stop-loss'
+              ? group === 'SYN-A' && ['finance', 'admin'].includes(role)
+              : role === 'admin' ||
+                (group === 'SYN-A' &&
+                  (audience === 'carrier' ? role === 'finance' : role === 'observer'));
           assert.equal(response.status, role === 'logout' ? 401 : permit ? 200 : 403);
           assert.equal(response.headers.get('cache-control'), 'no-store');
           const text = await response.text();
@@ -91,7 +100,14 @@ test('CSV repeats role and group checks at download time even after role change 
           }
           assert.match(response.headers.get('content-type')!, /^text\/csv/);
           assert.match(response.headers.get('content-disposition')!, /^attachment;/);
-          if (audience === 'employer')
+          if (audience === 'stop-loss') {
+            assert.match(text, /SYN-P1/);
+            assert.equal(
+              text.split('\r\n')[0],
+              'group,basis,from,through,siteFilter,person,claims,liability,net',
+            );
+            assert.doesNotMatch(text, /SYN-[CE]\d|,encounter,|,claim,/);
+          } else if (audience === 'employer')
             assert.doesNotMatch(text, /SYN-[PEC]\d|,person,|,encounter,|,claim,/);
           else if (group === 'SYN-A') {
             assert.match(text, /SYN-P1/);

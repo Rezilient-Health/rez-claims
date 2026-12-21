@@ -114,6 +114,25 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
     totals: summarize(detail.filter((d) => d.site === pair.site && d.system === pair.system)),
   }));
   const common = { ...q, benchmarkSource: 'SYN-REFERENCE-2026', totals, bySite, ledgerNet };
+  if (q.audience === 'stop-loss') {
+    const people = new Map<
+      string,
+      { person: string; claims: number; liability: number; net: number }
+    >();
+    for (const line of detail) {
+      const item = people.get(line.person) ?? {
+        person: line.person,
+        claims: 0,
+        liability: 0,
+        net: 0,
+      };
+      item.claims++;
+      item.liability += line.liability;
+      item.net += line.net;
+      people.set(line.person, item);
+    }
+    return ReportResult.parse({ ...common, participants: [...people.values()] });
+  }
   return ReportResult.parse(
     q.audience === 'carrier'
       ? { ...common, audience: 'carrier', detail }

@@ -35,7 +35,7 @@ try {
     return csv;
   };
   await lab.getByText('Benchmark coverage · 2 of 3 claims').waitFor();
-  await lab.getByText('Benchmark coverage · 0 of 1 claims').waitFor();
+  await lab.getByText('Benchmark coverage · 0 of 1 claim').waitFor();
   await lab.getByText('Benchmark $195.00 · Allowed $150.00').waitFor();
   const employer = await exportText('Download employer sample CSV');
   assert.doesNotMatch(employer, /SYN-P1|person,|encounter,/);
@@ -54,6 +54,21 @@ try {
   const carrierFile = await exportText('Download carrier sample CSV');
   assert.match(carrierFile, /SYN-P1/);
   assert.doesNotMatch(carrierFile, /SYN-P2|SYN-P3/);
+  await lab.getByLabel('Preview audience').selectOption('stop-loss');
+  await lab.getByText(/Internal stop-loss review/).waitFor();
+  assert.equal(await lab.getByLabel('Report group').locator('option').count(),1);
+  const reduced=await exportText('Download stop-loss sample CSV');
+  assert.match(reduced,/SYN-P1/);
+  assert.doesNotMatch(reduced,/SYN-[CE]\d|SYN-P[23]/);
+  await checkPhonePanel(p,lab);
+  if(process.env.REPORT_SHOTS){
+    for(const width of [1440,320]){
+      await p.setViewportSize({width,height:740});
+      await lab.screenshot({path:process.env.REPORT_SHOTS+width+'.png'});
+    }
+  }
+  await lab.getByLabel('Preview audience').selectOption('carrier');
+  await lab.getByText('SYN-P1 · SYN-C1').waitFor();
   await lab.getByLabel('Report group').selectOption('SYN-B');
   await lab.getByText('SYN-P3 · SYN-C4').waitFor();
   assert.doesNotMatch(await exportText('Download carrier sample CSV'), /SYN-P1/);

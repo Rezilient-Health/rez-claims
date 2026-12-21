@@ -1,0 +1,23 @@
+# Reporting access and evidence
+
+```mermaid
+flowchart TD
+A[Internal employee selects a report and period] --> B{Role group and purpose permitted?}
+B -->|No| C[Deny view and export]
+B -->|Yes| D{Which evidence set?}
+D -->|Queue| E[Show stage owner and review clock across transfers]
+D -->|Finance| F[Separate settlement returns and pending responses]
+F --> G[Require independent posting evidence]
+D -->|Audience preview| H[Check group period site and sample ledger]
+H --> I{Recipient purpose}
+I -->|Employer| J[Aggregate utilization and plan funding. Withhold incomplete savings]
+I -->|Carrier| K[Authorized claim detail only]
+I -->|Stop loss| L[Authorized person totals only]
+J --> M{Session and scope still valid?}
+K --> M
+L --> M
+M -->|No| C
+M -->|Yes| N[Allow internal sample review and scoped CSV only]
+```
+
+Internal synthetic review only. No Yuzu delivery, partner access, payment authority or production export. The employee role and selected audience determine sample scope. The stop-loss view covers only SYN-A for Finance and administration. Confirm the actual recipient, agreement, purpose, minimum fields, delivery channel, retention, access audit and plan terms before enabling a production route. Returns reduce net paid without changing the reference savings calculation.
