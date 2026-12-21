@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ServiceBoard, ServiceCommand, serviceChoices } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, useWorkspaceSubmit, immediateCommand } from './commandAccess.js';
@@ -137,6 +137,11 @@ export function ServiceMonitor() {
   const { read, confirm } = useWorkspaceEvidence();
   const panel = useRef<HTMLElement>(null);
   const [selected, pick] = useState('');
+  const [focus, requestFocus] = useState<{
+    key: string;
+    revision: number;
+    count: number;
+  }>();
   const query = useQuery({
     queryKey: ['service-monitor'],
     retry: false,
@@ -155,6 +160,18 @@ export function ServiceMonitor() {
   useEffect(() => {
     if (row && selected !== row.key) pick(row.key);
   }, [selected, row?.key]);
+  // Refetch can finish before React commits the replacement form.
+  // Restore focus once for this action only, never on background polling.
+  useLayoutEffect(() => {
+    if (!focus) return;
+    if (row?.key === focus.key && row.revision === focus.revision && !query.isError) {
+      if (row.history.length < focus.count) return;
+      const view = panel.current;
+      const next = view?.querySelector<HTMLElement>('form select') ?? view?.querySelector<HTMLElement>('h3');
+      next?.focus();
+    }
+    requestFocus(undefined);
+  }, [focus, row, query.isError]);
   return (
     <section ref={panel} className="panel service-monitor" aria-label="Service follow-up">
       <h2>
@@ -232,14 +249,10 @@ export function ServiceMonitor() {
               refresh={async () => {
                 const result = await query.refetch();
                 if (!result.isSuccess) return;
-                requestAnimationFrame(() => {
-                  const view = panel.current;
-                  if (!view || view.querySelector('select')?.value !== row.key) return;
-                  const next =
-                    view.querySelector<HTMLElement>('form select') ??
-                    view.querySelector<HTMLElement>('h3');
-                  next?.focus();
-                });
+                const updated = result.data.find((r) => r.key === row.key);
+                if (updated?.revision === row.revision && updated.history.length > row.history.length) {
+                  requestFocus({ key: row.key, revision: row.revision, count: updated.history.length });
+                }
               }}
             />
           </div>
