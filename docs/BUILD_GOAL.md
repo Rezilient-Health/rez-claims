@@ -1,14 +1,34 @@
 # Claims build goal
 
+[Detailed work items by lane](SCOPE_LANES.md)
+
 [RP-1718](https://rezilient.atlassian.net/browse/RP-1718) · December 19, 2026 · [Current evidence](STATUS.md) · [Acceptance checklist](PHASES.md) · [Decisions](DECISIONS.md)
 
-Continue all achievable rez-claims work under RP-1718 using docs/BUILD_GOAL.md and the latest docs/STATUS.md handoff. Start PM3 with read-only impact for linked and unlinked claims, independent revision approval and safe reassessment, retrospective corrections and rollback. Finish mixed-batch routing, identity and MPI readiness, employer and plan onboarding, dated rosters and fees, cost share and accumulators, zero-pay decisions and exceptions. Deliver role-based manual workflows with optional evidence-scoped AI, internal Okta readiness, workflow diagrams and audit, partner-only file exchange, 837 acknowledgments, simulated employer-funded provider payments, 835, reconciliation, reporting, recovery and release checks. Keep Demo independent and verify desktop and mobile. Use generated fixtures, isolated tests and only new authorized rez-claims-demo S3 objects. Keep private data and workbooks out of Git and model prompts. No live AI, partner connections, unapproved pricing, assumed identifiers or real funds. Require human payment authorization. Track previous, current, status, next action and next item, test each slice, separate local proof from acceptance and continue around blockers until only external inputs or human decisions remain.
+Continue from the [current handoff](STATUS.md) and preserve [all acceptance packages](PHASES.md). Apply the [eight delivery requirements](../agent-ref.md#claims-workflow-and-delivery-requirements) throughout. Use isolated synthetic tests and only newly created authorized objects under rez-claims-demo. Keep private data and workbooks out of Git and model prompts. No live inference, partner activation, real funds, unapproved pricing or implicit authority. Require human payment authorization.
 
-## Current sequencing · December 21
+## Engineering scope additions · December 21
 
-The master goal remains paused. The active work covers internal employee grants and session controls, authorized claim investigations, replacement claims, then bank and outbound 835 readiness. Keep live Okta integration last, after the broader build. External partners retain file access only.
+[Current scope and acceptance tests](SCOPE_REVIEW.md) and [risk register](RISK_REGISTER.md) extend the existing packages. Lane 1 is active. See the item-level ticket and acceptance package map in [Scope lanes](SCOPE_LANES.md). Collect partner prerequisites early. Preserve the nine-step sequence and keep live Okta last.
 
-## What changes from the paused goal
+- Steps 1–4 · Revenue Integrity, coding exceptions and source correction tracking.
+- Steps 2, 5 and 7 · Disputes, underpayments and financial recovery.
+- Steps 5–8 · Epic posting evidence and HB/PB reconciliation.
+- Steps 1, 7 and 8 · Operational ownership, response times and escalation.
+- Steps 5, 6 and 8 · FinThrive enrollment, exchange certification and directional acceptance.
+
+## Execution order · December 21
+
+1. **Investigation and manual resolution** · RP-1790, RP-1739, RP-1742–1744, RP-1789. Verify the missing-rate baseline and inventory all scenarios. Trace the assigned archived line, dated evidence, inspection, recommendation, explicit decision, finding, follow-up and recheck. Compare assisted and manual results across the scenario catalog.
+2. **Corrections and recovery** · RP-1724, RP-1746, RP-1751–1752. Preserve unpaid comparison. Verify F8 links, mixed lines, financial exposure, concurrent resubmissions and duplicate protection. Finance owns paid corrections.
+3. **Plan and schedule versions** · RP-1787–1788, RP-1730, RP-1737–1738. Check remaining PM3 and PM4 gaps against merged previews. Include dated replies, independent approval, impact, reassessment and rollback.
+4. **Adjudication and identity** · RP-1731–1740. Cover mixed files, enrollment, identity, eligibility, rate routing, zero pay and accumulators. Keep MPI ownership open.
+5. **Bank and outbound 835** · RP-1746–1748, RP-1750–1752. Exercise provider payment, authorization, settlement, balancing, returns and recovery in isolation.
+6. **Onboarding and exchange** · RP-1723–1728, RP-1733. Complete scoped partner profiles, templates, directories, credential references, archival and replay. Bring prerequisites forward as needed.
+7. **Reports and audit** · RP-1721, RP-1756. Reconcile employer metrics and carrier detail against the ledger. Verify access boundaries and evidence exports.
+8. **Operational readiness** · RP-1720–1721, RP-1754–1755, RP-1757. Verify full flows, load, recovery, mobile accessibility, monitoring, rollback and launch gates.
+9. **Live Okta last** · RP-1744. Defer until all other achievable work and separate authorization. Keep internal grants and session checks active. External partners exchange files only.
+
+## Existing scope and ownership
 
 The old starting point was C2.7 at bf085d6. Retain that work as a regression target. PM1 added read-only version lookup and PM2 linked two held claims to a request at b89e51b. Those checks do not establish authority to publish rules. PM3 and PM4 now include a synthetic impact preview and held-line comparison findings. Continue from the latest handoff. Employee publication remains disabled by default.
 
@@ -20,7 +40,7 @@ The old starting point was C2.7 at bf085d6. Retain that work as a regression tar
 | Reviewer UX and audit | Require diagrams, revision-specific decisions and restricted access from the first slice | RP-1789 under RP-1741, workflow governance |
 | Exchange, funds, reports, pilot and Demo | Preserve all existing owners, test continuously and gate external activation separately | Covered by the existing backlog |
 
-## Execution order
+## Acceptance details by area
 
 Priority describes build order. Existing Jira priority, sprint and phase acceptance stay independent.
 
@@ -30,7 +50,7 @@ Priority describes build order. Existing Jira priority, sprint and phase accepta
 4. **Complete exchange and financial recovery.** Test controlled 837P/I intake, acknowledgments, archive integrity and connector isolation. Match WakeMed funding to the verified provider payee, reserve and authorize in the sandbox, balance the 835 and return it to FinThrive. Verify duplicate, rejected, missing and late responses, returns and uncertain settlements. Correlate ledger, bank and remittance without issuing a second payment.
 5. **Prove readiness.** Reconcile scoped employer totals, utilization and savings to the ledger. Test carrier and stop-loss detail separately, including Yuzu visibility boundaries. Exercise backup restoration, alert ownership, replays and end-to-end cases. Record external sign-offs separately from automated results.
 
-Run independent work in parallel when a decision blocks a step. Begin authorization, workflow coverage, optional AI, regression and mobile checks with PM3. Continue through every phase even when a partner environment is unavailable.
+Run independent work in parallel when a decision blocks a step. Apply authorization, workflow coverage, optional AI, regression and mobile checks throughout. Continue through every phase even when a partner environment is unavailable.
 
 ## Original Jira ownership
 

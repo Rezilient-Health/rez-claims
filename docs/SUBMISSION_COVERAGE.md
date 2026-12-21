@@ -31,3 +31,18 @@ The task planner is available to test tooling. Live polling, persisted work queu
 Request de-identified partner examples for dependent identity, institutional stays, cross-file corrections, reversals, mixed batches, prior payments, payer coordination, specialty units and matching 835s. Confirm sender controls, frequency conventions, provider identifiers, response codes and contract scope against the FinThrive companion guide before enabling any route. Pharmacy, dental adjudication, attachments, appeals and unfamiliar facility types remain outside this profile.
 
 Reference examples include [X12 professional claims](https://x12.org/examples/005010x222), [X12 institutional claims](https://x12.org/examples/005010x223), [CMS bill frequency codes](https://bluebutton.cms.gov/resources/variables/clm_freq_cd/) and [CMS place of service codes](https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets).
+
+## Investigation inventory · December 21
+
+The [decision table](GUIDED_ASSISTANCE.md) defines ownership and evidence for all 27 submission keys. Scenario classification, an employee finding and final adjudication are separate capabilities.
+
+| Submission keys | Current managed behavior | Remaining validation |
+| --- | --- | --- |
+| professional, outpatient, modifier, units | RP-1790 signed comparison within configured scope. Missing rates require Pricing inspection. Optional guidance requires an eligible amendment. | Expand multi-line, competing entries and institutional evidence tests |
+| replace, void, prior | RP-1724 and RP-1751 verify original linkage. Unpaid comparisons are opt-in. Settled voids require Finance gates. | Paid replacements, conflicting controls, repeated corrections |
+| identity, dependent, provider, coordination, authorization | Benefits instructions and held review | RP-1735 dated provider and eligibility responses, identity ownership and coverage authority |
+| drug, time, transport, lab, revenue, basis, span, telehealth | Pricing instructions for special methods. No general pricing authority. | RP-1736 verified contract methods and partner examples |
+| interim, late, nonpayment, inpatient, zero | Claims Review instructions and source checks | RP-1738 case-specific follow-up and policy authority |
+| unsupported, repair | Operations scope and intake checks | RP-1727 isolated rejection, recovery and partner confirmation |
+
+Special scenarios remain subject to processing flags and earlier blocking checks. The decision table alone cannot authorize model use or release a hold.

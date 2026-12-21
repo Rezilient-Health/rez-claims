@@ -102,6 +102,20 @@ export const ScheduleInbox = z.strictObject({
         .optional(),
       steps: z.array(ScheduleStep),
       inspected: z.boolean(),
+      rateEvidence: z
+        .strictObject({
+          line: key,
+          service: key,
+          modifiers: z.array(key),
+          location: z.string(),
+          date: z.iso.date(),
+          schedule: key,
+          from: z.iso.date(),
+          through: z.iso.date(),
+          setting: z.enum(['PROFESSIONAL', 'OUTPATIENT']),
+          basis: z.enum(['APPLICABLE', 'CONFLICT', 'MISSING']),
+        })
+        .optional(),
       guidance: z.strictObject({ provider: z.string(), action: z.string().nullable() }).nullable(),
       amendment: z
         .strictObject({

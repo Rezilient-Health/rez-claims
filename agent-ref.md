@@ -4,6 +4,17 @@
 
 Start with the current item in [Status](docs/STATUS.md), its [phase checklist](docs/PHASES.md) and [open decisions](docs/DECISIONS.md). Use the [build specification](docs/CLAIMS_BUILD_HANDOFF.md), [stack handoff](docs/CLAIMS_PLATFORM_STACK_HANDOFF.md), [sources](docs/SOURCES.md) and [engineering standards](docs/reference/engineering-standards.md) for the affected area.
 
+## Claims workflow and delivery requirements
+
+1. **Manual and AI parity.** Every assisted workflow needs a complete manual path with the same application services, permissions, evidence, confirmations, audit obligations and outcomes. Test disabled, unavailable, declined and interrupted assistance. Never silently execute a fallback decision.
+2. **Default-off processing.** Disable unsupported, uncontracted and unapproved claim types, settings and methods by default. Enforce employer and version flags in both API and worker. Preserve disabled submissions for review without pricing, payment or transmission. Test both states.
+3. **Fee schedules first.** Prioritize verified 837P and 837I schedules. Check service dates, location, service, modifiers, units and applicable plan. Distinguish absent, competing, expired and zero rates. Never infer rates from models or fixtures. Isolate additional scenarios until verified.
+4. **Workflow governance.** Each changed or new workflow requires a diagram and catalog coverage, accountable role, server authorization, audit trail and role-specific UI with evidence and next action. Audit review, decline, referral, resolution and reopening separately. Verify rendering and mobile layouts. Require approval for the exact revision.
+5. **Demo isolation.** Mirror user-facing workflows with independent Demo data, preferences, routes, actions and history. Restrict scripts to Demo and controlled tests. Exercise Operations with synthetic inputs through real application services.
+6. **Continuous delivery.** Continue independent authorized work during PR review, routine QA and external delays. Record blockers, decisions and next steps. Respect explicit pauses, human approvals and dependencies on affected actions.
+7. **CI verification.** Check required runs for the PR head and the resulting main merge commit. Record commit IDs, run links and pending checks. Diagnose failures, fix them and verify reruns. Avoid duplicate billed runs and preserve validation strength.
+8. **Separate readiness states.** Record implementation, local verification, sandbox verification, human acceptance, partner validation and production readiness independently with evidence and blockers per item. Tests, merges and synthetic results grant no approval or permission to activate production.
+
 ## Phase tracking
 
 Keep Status, the checklist and the README summary aligned. Record the previous item, active item and status, next concrete action and next item in the phase. Include the branch, scope, verification results, outstanding decisions and blockers in the handoff. Preserve dated evidence. Use `awaiting_review` until required human acceptance is recorded.
@@ -16,7 +27,7 @@ Keep a new or changed revision awaiting approval until an authorized decision fo
 
 ## Workspace boundaries
 
-Treat every surface outside Demo as a production workflow under development. Drive actions from the assigned role and supplied evidence. Keep scripted outcomes in Demo and fixtures in test tooling. Share presentation and rules where useful. Separate receipt sources, actions, history and preference keys. Check both mobile and desktop views and verify that opening Demo never requests Operations receipts.
+Treat every surface outside Demo as a production workflow under development. Share presentation and rules where useful. Verify on mobile and desktop that opening Demo never requests Operations receipts.
 
 ## Claim processing
 

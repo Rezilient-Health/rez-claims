@@ -1,5 +1,7 @@
 # WakeMed and FinThrive exchange requirements
 
+[Delivery lanes and ticket map](SCOPE_LANES.md) · Engineering work can proceed with isolated fixtures. Partner decisions and production authorization remain open.
+
 **Working draft for partner review.** No production identifiers, approved payer designation or partner sign-off are recorded here.
 
 ## Who sets the format?
@@ -29,6 +31,20 @@ All three supplied files carried the test usage indicator. Each contained one tr
 Both 837s identify the subscriber as the patient. Request a dependent example with separate patient and subscriber identities. In the professional pair, patient, payer and provider identifiers align, as do procedure codes and service dates. Each billed line balances against its payment and adjustments. Line payments sum to the claim payment, the payment header agrees, and patient responsibility matches the corresponding adjustments. A payment trace is present. These checks do not establish actual bank settlement or correct fee schedule application.
 
 The institutional example needs a corresponding expected 835. No source files, identifiers, patient details or amounts are included here. Keep the supplied examples outside Git. The local exercises use generated fixtures.
+
+## Billing provider and payee evidence
+
+December 21 · Local inspection of the supplied test files. Identifier values are intentionally omitted.
+
+| Evidence | 837I hospital billing | 837P professional billing |
+| --- | --- | --- |
+| Billing provider NPI | NM1*85, NM108 = XX, ten digits in NM109 | Same fields, different value |
+| Billing tax ID | REF*EI, nine digits in REF02 within the billing provider block | Same fields, different value |
+| Other provider | Attending NPI differs from billing NPI | Rendering NPI differs from billing NPI |
+| Pay-to address | No NM1*87 observed | No NM1*87 observed |
+| Corresponding 835 | Expected institutional example outstanding | N1*PE with XX in N103 and payee NPI in N104 matching the 837P billing NPI |
+
+See X12's [institutional](https://x12.org/examples/005010x223/example-1a-institutional-claim) and [professional](https://x12.org/examples/005010x222/example-6-chiropractic) examples for field context. Validate against the agreed partner guide before activation. The professional pair confirms an NPI match only. It does not validate tax ID matching on the 835 or authorize payment routing. Keep [R01–R05](RISK_REGISTER.md#payee-and-routing-decisions) open.
 
 ## Partner review checklist
 

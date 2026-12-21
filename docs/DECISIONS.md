@@ -1,6 +1,10 @@
 # Decisions, blockers and source questions
 
+[Delivery lanes and ticket map](SCOPE_LANES.md) · Engineering work can proceed with isolated fixtures. Partner decisions and production authorization remain open.
+
 Richard confirmed the local integration direction on December 16, 2026. The production decisions below remain open unless explicitly resolved. Source defaults are provisional requirements, not recorded approvals. Named people below come from the source; proposed technical owners are marked as such. Record the decision date, actual approver, evidence link, affected packages and changed requirements when resolving an entry.
+
+See the [open risk register](RISK_REGISTER.md) and [scope review](SCOPE_REVIEW.md). Record formal decisions here with the relevant risk ID.
 
 ## Prior claims and zero-payment review · proposal for review · December 18, 2026
 

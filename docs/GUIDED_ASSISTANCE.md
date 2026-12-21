@@ -25,7 +25,7 @@ The first field contains exact catalog keys or additional hold and plan outcomes
 | Keys | Owner | Method | Evidence | Question | Supported next check | Missing or conflicting evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | workspace/STEP | Specialist | Human | task revision, assigned role | Does this action match the next allowed step? | Record one reviewed step | Refresh evidence |
-| managed/INSPECT | Pricing | Human | service, authorized dated amendment | Was this line reviewed against the amendment? | Record employee inspection | Obtain the current terms |
+| managed/INSPECT | Pricing | Human | service, dated schedule, available amendment | Did Pricing check the line and any available terms? | Record employee inspection | Obtain the current terms |
 | managed/ACCEPT_GUIDANCE | Pricing | Human | inspection, suggestion | Is a written request appropriate? | Prepare a draft for separate confirmation | Continue manually |
 | managed/DECLINE_GUIDANCE | Pricing | Human | inspection, suggestion | Should the employee continue manually? | Retain the hold and manual actions | Keep the review open |
 | managed/MATCH_SETTLEMENT | Finance | Human | original, bank match, acknowledgment | Is the original settlement reconciled? | Record the checked settlement | Reconcile the discrepancy |

@@ -17,6 +17,7 @@ import {
 import {
   submissionGate,
   replacementGate,
+  rateReviewTask,
   followupRoute,
   type FollowupEvidence,
 } from '@rez-claims/domain';
@@ -185,11 +186,49 @@ export function createScheduleTasks(
             gate.reason === 'RATE_MISSING'
               ? compareAmendment(item, gate.line, policy, assignment?.amendment)
               : null;
+          const missing =
+            assignment && owner === 'pricing' && gate.reason === 'RATE_MISSING'
+              ? item.lines.find((l) => l.number === gate.line)
+              : undefined;
+          const rateEvidence =
+            missing && schedule
+              ? {
+                  line: missing.number,
+                  service: missing.code,
+                  modifiers: missing.modifiers,
+                  date: missing.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3'),
+                  location: item.form === '837P' ? missing.pos : item.facility,
+                  setting: item.form === '837P' ? 'PROFESSIONAL' : 'OUTPATIENT',
+                  schedule: policy.scheduleVersion,
+                  from: schedule.effectiveFrom,
+                  through: schedule.effectiveThrough,
+                  basis: !amendment ? 'MISSING' : amendment.matches ? 'APPLICABLE' : 'CONFLICT',
+                }
+              : undefined;
           const settlement = verifiedSettlement(item, assignment?.prior, followup?.step);
+          const decision = rateEvidence
+            ? rateReviewTask(library, gate, policy, {
+                role: owner,
+                current: true,
+                pending: false,
+                enabled: !!guide,
+                amendment: amendment?.digest ?? null,
+                inspected: [],
+              })
+            : undefined;
           const guidance =
-            amendment && policy.assistance && guide
+            decision?.kind === 'COMPARE' &&
+            'sources' in decision &&
+            'key' in decision &&
+            'question' in decision &&
+            amendment &&
+            policy.assistance &&
+            guide
               ? {
                   version: guide.version,
+                  question: decision.question,
+                  sources: decision.sources,
+                  instruction: decision.key,
                   provider: guide.provider,
                   action: (amendment.matches ? guide.signed : guide.missing).action,
                 }
@@ -197,6 +236,7 @@ export function createScheduleTasks(
           const evidence = {
             ...(assignment
               ? {
+                  ...(rateEvidence ? { rateEvidence } : {}),
                   amendment,
                   guidance,
                   settlement,
@@ -248,6 +288,27 @@ export function createScheduleTasks(
               (latest.evidence as { organization: string }).organization !== policy.organization)
           )
             throw Error('STALE_POLICY');
+          // Do not reopen a completed pre-upgrade finding just to add display fields.
+          if (
+            latest?.review &&
+            rateEvidence &&
+            !submission &&
+            !('rateEvidence' in (latest.evidence as object))
+          ) {
+            const { rateEvidence: detail, ...legacy } = evidence;
+            if (guidance) {
+              const { question, sources, instruction, ...oldGuide } = guidance;
+              Object.assign(legacy, { guidance: oldGuide });
+            }
+            if (digest({ receiptId, policyHash, evidence: legacy }) === latest.fingerprint)
+              return {
+                taskId: latest.id,
+                revision: latest.revision,
+                fingerprint: latest.fingerprint,
+                evidence,
+                outcome: latest.review.outcome,
+              };
+          }
           if (submission) {
             const { employee, review } = submission;
             if (
@@ -272,21 +333,25 @@ export function createScheduleTasks(
               include: { event: true },
             });
             const has = (key: string) => prior.some((r) => r.step === key);
+            const signed = prior.some(
+              (r) => r.step === 'INSPECT' && r.event.employee_id === employee.employeeId,
+            );
+            if (rateEvidence && 'outcome' in review && !signed) throw Error('INSPECTION_REQUIRED');
             if ('step' in review) {
               const { step } = review;
               const pricing = ['INSPECT', 'ACCEPT_GUIDANCE', 'DECLINE_GUIDANCE'].includes(step);
               if (pricing) {
-                const signed = prior.some(
-                  (r) => r.step === 'INSPECT' && r.event.employee_id === employee.employeeId,
-                );
                 if (
-                  !guidance ||
-                  !policy.assistance ||
-                  !amendment ||
+                  !rateEvidence ||
                   owner !== 'pricing' ||
-                  has('ACCEPT_GUIDANCE') ||
-                  has('DECLINE_GUIDANCE') ||
-                  (step === 'INSPECT' ? signed : !signed)
+                  (step === 'INSPECT'
+                    ? signed
+                    : !signed ||
+                      !guidance ||
+                      !policy.assistance ||
+                      !amendment ||
+                      has('ACCEPT_GUIDANCE') ||
+                      has('DECLINE_GUIDANCE'))
                 )
                   throw Error('REVIEW_NOT_ALLOWED');
               } else {

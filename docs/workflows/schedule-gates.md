@@ -25,14 +25,17 @@ H -->|Yes| HR{Replacement comparison enabled?}
 HR -->|No| C
 HR -->|Yes| I
 D -->|Original| I{Signed schedule covers every line?}
-I -->|Missing or competing rate| J{New authorized terms?}
-J -->|No| K[Pricing requests evidence and holds]
-J -->|Yes| L[Manual comparison or optional assistance]
+I -->|Competing rates| M
+I -->|Missing rate| IR[Pricing reviews line and active schedule]
+IR --> J{Usable dated amendment?}
+J -->|No| K[Confirm missing evidence and retain hold]
+K --> NA
+J -->|Yes| L[Confirm comparison and record discrepancies]
 I -->|Zero or unsupported| M[Verify pricing basis and policy]
 I -->|Unique matches| N[Pricing checks dated entries]
 L --> LA{Guided review enabled?}
 LA -->|No| N
-LA -->|Yes| LB[Pricing signs evidence inspection]
+LA -->|Yes| LB[Show prepared guidance to inspecting employee]
 LB --> LC{Accept guidance?}
 LC -->|No| N
 LC -->|Yes| LD[Prepare request for separate confirmation]
@@ -41,6 +44,8 @@ N --> NA[Assigned team inspects evidence]
 NA --> O{Current revision and explicit employee confirmation?}
 O -->|No| P[Keep held and refresh evidence]
 O -->|Yes| Q[Record comparison, request or dispute and retain hold]
+Q -->|Terms requested| WAIT[Pricing awaits signed terms]
+WAIT -->|Verified revision activated| AD
 G --> R[Compare 835 and bank evidence separately]
 R --> S{Original settlement matched and acknowledged?}
 S -->|No| T[Hold for reconciliation]
