@@ -265,6 +265,8 @@ Version 8 records a reviewer finding before the earlier claim is paid and a link
 
 Version 9 also verifies a corrected 835 and its historical service review. The synthetic rehearsal temporarily changes one service amount before publication, records an Operations finding and restores the original amount. It retains a separate fingerprint of the finding and audit attribution. Verification compares the restored history before resuming delivery and after each worker pass. Keep the manifest and its original fingerprint separately from the dump. If the check fails, preserve the original artifacts and investigate the missing evidence before resuming. Earlier versions cannot verify paired loss of this review and audit event.
 
+Version 10 includes an open service transfer and its independent clock and employee audit fingerprint. Check the manifest before restarting and after each worker pass. Historical versions continue to verify only their declared evidence. Version 9 can verify 835 service review but has no queue ownership evidence.
+
 If review evidence differs, preserve both copies and inspect the original hold, referral, specialist notes and transfer history in the isolated database. Keep the claim on hold. Never recreate a note, reassign the claim or release a payment to make the check pass.
 
 If the check fails, keep the original handoff intact. Verify the retained fingerprint and matching application version, including the generated fixture definitions. Review the family index and archive in an isolated copy. Never repair a restore by creating replacement patients or assigning a subscriber's identity to a dependent.
@@ -336,3 +338,18 @@ With a managed service grant, Operations → Overview → Service follow-up list
 The host supplies the employer-scoped manifest, policy and recovery evidence. Missing feeds require a unique expected delivery reference per window. Only one verified receipt in that employer can clear it. Monitor response delays, stalled or exhausted jobs, funding waits and bank or reconciliation exceptions from the full scoped source. Retain prior observations for reconciliation. Never infer success when an item disappears from a filtered page. A disputed closure requires source review. The current adapter uses the isolated test host only. Production scheduling, owner grants, notification delivery, automated recovery feeds and calendars remain unapproved. No application role is granted to a partner.
 
 Run `node scripts/service-monitor-browser.mjs` against disposable PostgreSQL after building the workspace. Confirm that a missing delivery cannot close before the matching receipt, revocation blocks writes, and Demo makes no monitor request.
+
+### Pilot incident and rollback · RP-1755
+
+1. Operations records the affected scope, last known good release, open assignments, oldest wait, archive and database fingerprints and outstanding bank and file instructions. Stop new dispatch and processing for the affected scope. Keep original receipts and audit events intact.
+2. Engineering restores a consistent database and file snapshot to an isolated target. Compare the original manifest, payment register, reference versions and service assignments. Stop on any gap. Finance independently checks payment exposure before retrying a bank lookup. Never resend an instruction to discover its status.
+3. Rehearse an application rollback only with a reviewed build compatible with the restored schema. Run the following from the repository root with the separate prior build in the indicated location. This exercises generated records only.
+
+```sh
+node --input-type=module -e "import {localRuns} from './.local/prior/apps/worker/dist/localRuns.js'; import {rehearseRollback} from './scripts/worker-rollback.mjs'; await rehearseRollback(localRuns)"
+```
+
+4. Confirm one original settlement, one published 835 and unchanged service history after two polls on each build. Stop on mismatched amounts, duplicate actions, missing evidence or incompatible migrations. Keep the source stopped and recover forward if an older binary cannot safely use the current schema. Do not downgrade the database to make a rehearsal pass.
+5. Record elapsed recovery time, observed data loss, incident owner, evidence and unresolved effects. Operations and Finance must reconcile the actual partner and bank records separately before considering any live restart. Recovery objectives, escalation contacts and release authority remain unconfirmed.
+
+Local evidence on December 21 used prior worker 495a300 and candidate 8c00cee with an additive service log. The result covers this worker pair and the disposable database only.
