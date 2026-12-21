@@ -1,0 +1,70 @@
+import type { ScheduleInbox } from '@rez-claims/contracts';
+type Row = ScheduleInbox['rows'][number];
+type Request = NonNullable<Row['codingHistory']>[number];
+
+export function responseReady(row: Row, request: Request) {
+  const last = request.events.at(-1);
+  return request.route === 'SOURCE_CODING'
+    ? last?.result === 'CODE_CONFIRMED'
+    : last?.result === 'MAPPING_CONFIRMED' &&
+        last.revision === row.revision &&
+        row.comparable &&
+        row.revision > request.revision &&
+        row.matches.filter((m) => m.line === request.line).length === 1;
+}
+
+export const reviewStates = ['Review', 'Waiting', 'Recorded'] as const;
+export function scheduleQueueItem(row: Row): {
+  state: (typeof reviewStates)[number];
+  next: string;
+} {
+  const request = row.codingHistory?.find((r) => r.events.at(-1)?.result !== 'CLOSED');
+  if (request) {
+    const last = request.events.at(-1);
+    if (responseReady(row, request))
+      return { state: 'Review', next: 'Verify the response before closing the request' };
+    if (request.route === 'SOURCE_CODING')
+      return {
+        state: 'Waiting',
+        next:
+          last?.result === 'CORRECTION_REQUIRED'
+            ? 'Await a corrected 837'
+            : 'Await Revenue Integrity confirmation',
+      };
+    if (row.comparable && row.matches.some((m) => m.line === request.line))
+      return { state: 'Review', next: 'Check the revised mapping and record the response' };
+    return { state: 'Waiting', next: 'Await a verified mapping revision' };
+  }
+  if (row.outcome === 'REQUEST_EVIDENCE')
+    return {
+      state: 'Waiting',
+      next: row.rateEvidence ? 'Await signed schedule terms' : 'Await requested evidence',
+    };
+  if (row.outcome === 'DISPUTE')
+    return { state: 'Waiting', next: 'Await a response to the dispute' };
+  if (row.outcome)
+    return {
+      state: 'Recorded',
+      next:
+        row.outcome === 'CONFIRM_COMPARISON'
+          ? 'Comparison saved · Payment held'
+          : 'Request closed · Payment held',
+    };
+  if (row.steps.includes('STAGE_835'))
+    return { state: 'Recorded', next: 'Corrected 835 in quarantine' };
+  if (row.steps.includes('REVERSE'))
+    return { state: 'Review', next: 'Verify the reversal and stage the corrected 835' };
+  if (row.steps.includes('MATCH_SETTLEMENT'))
+    return row.settlement?.authorized
+      ? { state: 'Review', next: 'Verify the approved correction before reversal' }
+      : { state: 'Waiting', next: 'Await an authorized correction' };
+  if (row.reason === 'AWAIT_ACKNOWLEDGMENT')
+    return { state: 'Waiting', next: 'Await acknowledgment of the 835' };
+  if (row.reason === 'AWAIT_SETTLEMENT') return { state: 'Waiting', next: 'Await bank settlement' };
+  if (row.settlement)
+    return { state: 'Review', next: 'Verify settlement and the acknowledged 835' };
+  if (row.inspected) return { state: 'Review', next: 'Inspection confirmed · Record a finding' };
+  if (row.codingHistory?.length)
+    return { state: 'Review', next: 'Follow-up closed · Check the current comparison' };
+  return { state: 'Review', next: '' };
+}

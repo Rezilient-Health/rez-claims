@@ -1,3 +1,4 @@
+import { reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp } from './CodingFollowUp.js';
 import { createContext, useContext, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -57,6 +58,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
   const { read, confirm } = useWorkspaceEvidence();
   const submit = useWorkspaceSubmit();
   const [selected, pick] = useState('');
+  const [filter, filterBy] = useState('');
   const [page, setPage] = useState(0);
   const [guidedTask, setGuidedTask] = useState('');
   const [finding, choose] = useState('');
@@ -88,7 +90,15 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
     onSuccess: async (result, command) => {
       if (command.action === 'RECORD' || command.action === 'ACTIVATE') pick('');
       choose('');
-      await query.refetch();
+      const refreshed = await query.refetch();
+      if (filter && 'taskId' in command) {
+        const rows = refreshed.data?.rows ?? [];
+        const index = rows.findIndex((row) => row.taskId === command.taskId);
+        if (index >= 0 && scheduleQueueItem(rows[index]!).state !== filter) {
+          filterBy('');
+          setPage(Math.floor(index / 5));
+        }
+      }
     },
   });
   if (!enabled) return null;
@@ -111,30 +121,58 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
     );
   if (!data || (!controls && !data.rows.length)) return null;
   const active = data.active;
-  const pending = data.rows.filter((r) => !r.outcome && !r.steps.includes('STAGE_835'));
   const openRequest = (r: ScheduleInbox['rows'][number]) =>
     r.codingHistory?.some((request) => request.events.at(-1)?.result !== 'CLOSED');
-  const waiting = data.rows
-    .flatMap((r) => r.codingHistory ?? [])
-    .filter((r) => r.events.at(-1)?.result !== 'CLOSED').length;
-  const offset = Math.min(page, Math.max(0, Math.ceil(data.rows.length / 5) - 1)) * 5;
+  const queue = data.rows.map((row) => ({ row, ...scheduleQueueItem(row) }));
+  const count = (state: string) => queue.filter((item) => item.state === state).length;
+  const visible = filter ? queue.filter((item) => item.state === filter) : queue;
+  const offset = Math.min(page, Math.max(0, Math.ceil(visible.length / 5) - 1)) * 5;
   const disabled = save.isPending || query.isFetching;
   return (
     <section className="panel schedule-inbox" aria-label="Schedule review">
       <h2>
         {controls
           ? 'Schedule processing'
-          : (teamNames[role as keyof typeof teamNames] ?? 'Review') +
-            ' · Schedule review · ' +
-            pending.length +
-            ' open'}
+          : (teamNames[role as keyof typeof teamNames] ?? 'Review') + ' · Schedule review'}
       </h2>
       <small>
         {active
           ? active.organization + ' · ' + active.group + ' · ' + describe(active)
           : 'No active revision. Comparisons are off.'}
       </small>
-      {waiting > 0 && <small>{waiting} awaiting coding or mapping evidence</small>}
+      {!controls && (
+        <div className="schedule-summary">
+          <span aria-live="polite">
+            {count('Review')} to review · {count('Waiting')} waiting · {count('Recorded')} recorded
+          </span>
+          {(queue.length > 1 || filter) && (
+            <label>
+              Show
+              <select
+                aria-label="Filter schedule work"
+                value={filter}
+                disabled={disabled}
+                onChange={(event) => {
+                  filterBy(event.target.value);
+                  setPage(0);
+                  pick('');
+                  choose('');
+                  setGuidedTask('');
+                  save.reset();
+                }}
+              >
+                <option value="">All work</option>
+                {reviewStates.map((state) => (
+                  <option key={state} value={state}>
+                    {state} ({count(state)})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      {!controls && visible.length === 0 && <p role="status">No tasks match this filter.</p>}
       {controls && data.outstanding > 0 && (
         <p role="status">
           {data.outstanding} pending rechecks · Waiting for the worker to verify the archived
@@ -200,7 +238,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
         </>
       ) : (
         <>
-          {data.rows.slice(offset, offset + 5).map((row) => (
+          {visible.slice(offset, offset + 5).map(({ row, state, next }) => (
             <article key={row.fingerprint}>
               <button
                 type="button"
@@ -217,33 +255,28 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                 <span>
                   <b>{title(row.reason)}</b>
                   <small>
-                    {row.form} · Claim {row.ordinal} · Task {row.taskId.slice(0, 8)} · Revision{' '}
-                    {row.revision}
+                    {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
                   </small>
+                  <small>
+                    {row.lines.length} {row.lines.length === 1 ? 'line' : 'lines'} ·{' '}
+                    {currency.format(
+                      row.lines.reduce((sum, line) => sum + line.billedCents, 0) / 100,
+                    )}{' '}
+                    billed
+                    {row.rateEvidence &&
+                      ' · ' + row.rateEvidence.service + ' · ' + row.rateEvidence.date}
+                  </small>
+                  {next && <small className="queue-next">{next}</small>}
                 </span>
-                <strong>
-                  {selected === row.fingerprint
-                    ? 'Close'
-                    : openRequest(row)
-                      ? 'Follow-up'
-                      : row.codingHistory?.some(
-                            (r) =>
-                              r.requestId === row.taskId && r.events.at(-1)?.result === 'CLOSED',
-                          )
-                        ? 'Request closed'
-                        : row.outcome === 'SOURCE_CODING'
-                          ? 'Coding follow-up'
-                          : row.outcome === 'INTERNAL_MAPPING'
-                            ? 'Mapping review'
-                            : row.rateEvidence && row.outcome === 'REQUEST_EVIDENCE'
-                              ? 'Awaiting terms'
-                              : row.outcome || row.steps.includes('STAGE_835')
-                                ? 'Recorded'
-                                : 'Review'}
+                <strong className="schedule-state" data-state={state}>
+                  {selected === row.fingerprint ? 'Close' : state}
                 </strong>
               </button>
               {selected === row.fingerprint && (
                 <div className="schedule-proof">
+                  <small>
+                    Claim {row.ordinal} in this submission · Task {row.taskId.slice(0, 8)}
+                  </small>
                   {row.codingHistory?.map((request) => (
                     <CodingFollowUp
                       key={request.requestId + '/' + request.events.length}
@@ -407,7 +440,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
               )}
             </article>
           ))}
-          {data.rows.length > 5 && (
+          {visible.length > 5 && (
             <div className="tools">
               <button
                 className="claim-button"
@@ -421,7 +454,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
               </button>
               <button
                 className="claim-button"
-                disabled={offset + 5 >= data.rows.length || disabled}
+                disabled={offset + 5 >= visible.length || disabled}
                 onClick={() => {
                   pick('');
                   setPage(offset / 5 + 1);

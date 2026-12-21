@@ -1,3 +1,4 @@
+import { verifyManualParity } from './schedule-parity.mjs';
 import { prepareGuidance } from './analysis/prepare-guidance.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -542,9 +543,12 @@ await browserSandbox(async ({ url, db, root }) => {
           if (process.env.SCOPE_SHOTS)
             await panel.screenshot({ path: process.env.SCOPE_SHOTS + width + '.png' });
         }
+        await panel.getByText('Verify the approved correction before reversal').waitFor();
         await confirm('Record local reversal');
+        await panel.getByText('Verify the reversal and stage the corrected 835').waitFor();
         await confirm('Stage corrected 835');
         await panel.getByText(/Corrected 835 staged/).waitFor();
+        await panel.getByText('0 to review · 0 waiting · 1 recorded').waitFor();
         await logout();
         assert.equal(
           (await db.query('SELECT count(*) FROM local_employee_signouts')).rows[0].count,
@@ -575,6 +579,21 @@ await browserSandbox(async ({ url, db, root }) => {
         'REQUEST_EVIDENCE',
       ]);
     }
+    const reviewed = (await w.inbox(pricing)).rows.find((r) => r.taskId === pr.taskId);
+    const manual = await verifyManualParity({
+      settings,
+      readVerifiedArchive,
+      admin,
+      pricing,
+      initial: pr,
+      reviewed,
+      events: (
+        await db.query(
+          "SELECT action,employee_id FROM audit_events WHERE entity='schedule_task' AND entity_id=$1",
+          [pr.taskId],
+        )
+      ).rows,
+    });
     await activate(1);
     await tick();
     assert.equal((await w.inbox(admin)).outstanding, 0);
@@ -602,6 +621,14 @@ await browserSandbox(async ({ url, db, root }) => {
         )
       ).rows[0].count,
       '3',
+    );
+    const correctedTask = await w.process(settings.receipts[0].id, 1);
+    const assisted = rechecked.find((r) => r.taskId === correctedTask.taskId);
+    await w.command(pricing, { ...request(assisted), outcome: 'CONFIRM_COMPARISON' });
+    const signed = (await w.inbox(pricing)).rows.find((r) => r.taskId === correctedTask.taskId);
+    assert.deepEqual(
+      { matches: signed.matches, outcome: signed.outcome, lines: signed.lines },
+      manual,
     );
     await activate(3);
     await tick();
@@ -804,8 +831,25 @@ await browserSandbox(async ({ url, db, root }) => {
       async (page, origin) => {
         await page.goto(origin + '/');
         const panel = page.getByRole('region', { name: 'Schedule review' });
+        const filter = panel.getByLabel('Filter schedule work');
+        await filter.selectOption('Waiting');
+        assert.equal(await panel.locator('.schedule-row').count(), 1);
+        await panel.getByText('Await Revenue Integrity confirmation').waitFor();
+        await filter.selectOption('Review');
+        await panel.getByText('Check the revised mapping and record the response').waitFor();
+        assert.equal(await panel.getByText('Await Revenue Integrity confirmation').count(), 0);
+        await filter.selectOption('Recorded');
+        await panel.getByText('No tasks match this filter.').waitFor();
+        await filter.selectOption('');
+        for (const width of [320, 768, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.SCOPE_SHOTS)
+            await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'queue-' + width + '.png' });
+        }
         for (const row of resumed) {
           const source = row.codingHistory[0].route === 'SOURCE_CODING';
+          if (source) await filter.selectOption('Waiting');
           await panel
             .locator('.schedule-row')
             .filter({ hasText: row.taskId.slice(0, 8) })
@@ -852,6 +896,8 @@ await browserSandbox(async ({ url, db, root }) => {
           }
           await button('Save response').click();
           await button('Close request').waitFor();
+          if (source) assert.equal(await filter.inputValue(), '');
+          await panel.getByText('Verify the response before closing the request').waitFor();
           assert.ok(await button('Close request').isDisabled());
           await box.getByRole('checkbox').check();
           await button('Close request').click();

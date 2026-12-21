@@ -150,3 +150,26 @@
 .schedule-inbox .coding-request time { white-space: nowrap; }
 .schedule-inbox .coding-request button { min-height: 44px; width: 100%; }
 .schedule-inbox .schedule-check input { accent-color: #2058db; }
+.schedule-summary,
+.schedule-inbox .schedule-summary label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.schedule-summary {
+  justify-content: space-between;
+  color: #425f7c;
+}
+.schedule-inbox .schedule-summary label { width: auto; }
+.schedule-inbox .schedule-summary select { width: auto; }
+.schedule-row .queue-next { color: #103467; }
+.schedule-inbox .schedule-state {
+  background: #edf4ff;
+  color: #164abe;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.schedule-state[data-state="Waiting"] { background: #fff4db; color: #854500; }
+.schedule-state[data-state="Recorded"] { background: #edf2f7; color: #385570; }

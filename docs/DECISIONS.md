@@ -6,6 +6,20 @@ Richard confirmed the local integration direction on December 16, 2026. The prod
 
 See the [open risk register](RISK_REGISTER.md) and [scope review](SCOPE_REVIEW.md). Record formal decisions here with the relevant risk ID.
 
+## Coding ownership proposal · RP-1801 · December 21, 2026
+
+**Open · 1.9 · R06–R08 and R13.** Claims Operations should obtain written agreement from the initiative owner, WakeMed Revenue Integrity and FinThrive for each row. The table proposes a division of work for testing. No external responsibility, denial policy, channel or service deadline is approved.
+
+| Finding | Proposed source of clarification | Internal next action | Evidence required to proceed |
+| --- | --- | --- | --- |
+| Missing or invalid envelope, duplicate control | FinThrive exchange team | Operations compares control history and acknowledgment before replay | Agreed acknowledgment level and disposition for duplicate, changed and missing files |
+| Questionable submitted modifier, code, units or revenue line | WakeMed Revenue Integrity checks Epic source billing | Pricing retains the archived line, records the dated reply and holds the claim | Written confirmation of original coding or a linked corrected 837 through FinThrive |
+| Correct source code with missing, competing or incorrect rate mapping | Contract owner and Pricing | Pricing checks service date, site, modifiers and applicable schedule | Signed mapping or precedence, new comparison and human confirmation |
+| Correct zero rate with unclear benefit handling | Plan authority through Benefits | Benefits or Claims records the provision and effective dates | Governing version, applicable exception and written zero-payment rule |
+| Change after remittance or payment | Finance with WakeMed posting evidence | Check financial exposure before any replacement disposition | Original trace, posting, adjustment authority and remittance instructions |
+
+Confirm for HB and PB separately which edits run in Epic, which FinThrive enforces, and which Rezilient may reject, hold or refer. Request sanitized accepted and rejected examples with expected responses, corrected claim identifiers, a named escalation destination and backup, reply windows and restart rules. Record the decision, owner, date and guide revision against each affected risk. Until approved, retain holds and keep automatic denials and outbound correction requests disabled.
+
 ## Prior claims and zero-payment review · proposal for review · December 18, 2026
 
 The Operations replay picker selects a reusable fee schedule and roster. It does not decide whether two claims represent the same visit. E2.43 implements reviewer-confirmed comparisons for synthetic zero-payment and possible-duplicate holds. An earlier approved claim remains searchable. Each pair drops out of the comparison picker after confirmation and remains visible in History. A finding is evidence only. The separate resolution, production identity and AI policies below still need review.

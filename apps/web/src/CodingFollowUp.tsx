@@ -1,3 +1,4 @@
+import { responseReady } from './scheduleQueue.js';
 import { useState } from 'react';
 import type { ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 type Row = ScheduleInbox['rows'][number];
@@ -34,9 +35,7 @@ export function CodingFollowUp({
     row.matches.find((m) => m.line === request.line);
   const closed = last?.result === 'CLOSED';
   const days = Math.max(0, Math.floor((Date.now() - Date.parse(request.requestedAt)) / 86400000));
-  const ready = source
-    ? last?.result === 'CODE_CONFIRMED'
-    : !!entry && last?.result === 'MAPPING_CONFIRMED' && last.revision === row.revision;
+  const ready = responseReady(row, request);
   const base = {
     taskId: row.taskId,
     fingerprint: row.fingerprint,
