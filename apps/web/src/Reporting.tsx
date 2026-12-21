@@ -1,3 +1,4 @@
+import {QueueAging} from './QueueAging.js';
 import { ComparisonEvidence } from './ComparisonEvidence.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { PaymentEvidence } from './PaymentEvidence.js';
@@ -25,7 +26,7 @@ export function Reports({ data }: { data: Overview }) {
   const params = new URLSearchParams(filters);
   const parsed = DailyQuery.safeParse(filters);
   const valid = parsed.success;
-  const { daily, holds, evidence, conflicts, reserved, totals, csv } = dailyReport(
+  const { rows, daily, holds, evidence, conflicts, reserved, totals, csv } = dailyReport(
     valid ? data : { runs: [], rows: [] },
     parsed.data ?? {},
   );
@@ -92,6 +93,7 @@ export function Reports({ data }: { data: Overview }) {
         {notice && <p role="alert">{notice}</p>}
         {!valid && <p role="alert">Choose an end date on or after the start date.</p>}
       </section>
+      {valid && <QueueAging key={params.toString()} rows={rows} />}
       {conflicts > 0 && (
         <p className="panel" role="alert">
           Payment totals and the daily CSV are paused. Verify payment evidence for {conflicts}{' '}

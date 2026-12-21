@@ -87,7 +87,7 @@ function nextStep(row: Alerts['rows'][number]) {
 }
 
 const storage = 'synthetic-alert-settings';
-function initial() {
+export function savedAlertSettings() {
   try {
     const { review, response, worker } = AlertSettings.parse(
       JSON.parse(localStorage.getItem(storage) ?? '{}'),
@@ -122,7 +122,7 @@ export function AlertPanel({
     }
   }
   const [params, navigate] = useSearchParams();
-  const [local, setLocal] = useState(initial);
+  const [local, setLocal] = useState(savedAlertSettings);
   const [localTeam, setLocalTeam] = useState('');
   const expanded = remember && params.has('alerts');
   const route = AlertSettings.safeParse({
