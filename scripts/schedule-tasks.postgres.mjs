@@ -1,3 +1,4 @@
+import { checkScheduleSource } from './schedule-source.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReceiptStore, createScheduleTasks, createScheduleStore } from '@rez-claims/db';
@@ -12,7 +13,7 @@ import { file, library, policy, schedule } from './schedule-task-fixtures.mjs';
 
 await browserSandbox(async ({ url, db }) => {
   const receipts = createReceiptStore(url),
-    schedules = createScheduleStore(url);
+    schedules = createScheduleStore(url, 'synthetic-fixtures');
   let tasks = createScheduleTasks(url, library);
   try {
     const bytes = file('office');
@@ -91,3 +92,5 @@ await browserSandbox(async ({ url, db }) => {
     await Promise.all([tasks.close(), receipts.close(), schedules.close()]);
   }
 });
+
+await checkScheduleSource();

@@ -8,6 +8,11 @@ GRANT -->|Yes| VIEW[Open assigned role workspace]
 VIEW -->|Sign out| END[Record revocation and clear workspace]
 END --> DENY
 VIEW -->|Admin| AA
+SRC[Provisioned source intake] --> VERIFY{File digest, pinned source signature and terms valid?}
+VERIFY -->|No| STOPIMPORT[Reject import and report reason to Pricing]
+VERIFY -->|Yes| DRAFT[Store inactive proposal and immutable source evidence]
+DRAFT --> HUMAN[Await independent contract approval and provisioning]
+HUMAN --> AA
 VIEW -->|Assigned team| QUEUE{Current task state}
 QUEUE -->|Review| NA
 NA -->|Dispute| CASE[Record reason, amount, deadline, evidence and original contract]

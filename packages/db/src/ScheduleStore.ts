@@ -1,16 +1,26 @@
-import { createHash } from 'node:crypto';
+import { verifySource, type SourceProof } from './scheduleSource.js';
+import { matchesProposal } from './localReference.js';
+import { createHash, type KeyObject } from 'node:crypto';
 import { claimsAdapter } from './claimsAdapter.js';
 import { Schedule } from '@rez-claims/contracts';
 import { PrismaClient } from './generated/prisma/client.js';
 
-export function createScheduleStore(url: string) {
+export function createScheduleStore(url: string, trust: KeyObject | 'synthetic-fixtures') {
+  const sourceKey = trust === 'synthetic-fixtures' ? undefined : trust;
+  if (
+    trust !== 'synthetic-fixtures' &&
+    (sourceKey?.type !== 'public' || sourceKey.asymmetricKeyType !== 'ed25519')
+  )
+    throw Error('SOURCE_KEY_REQUIRED');
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
-    async importProposal(input: unknown) {
+    async importProposal(input: unknown, proof?: SourceProof) {
       const parsed = Schedule.safeParse(input);
       if (!parsed.success) throw new Error('INVALID_SCHEDULE');
       const s = parsed.data;
       if (s.status !== 'PROPOSED') throw new Error('HUMAN_SIGN_OFF_REQUIRED');
+      if (!sourceKey && proof) throw Error('SOURCE_KEY_REQUIRED');
+      const verified = sourceKey ? verifySource(s, sourceKey, proof) : undefined;
       const hash = createHash('sha256').update(JSON.stringify(s)).digest('hex');
       return db.$transaction(async (tx) => {
         const [row] = await tx.fee_schedules.createManyAndReturn({
@@ -32,6 +42,23 @@ export function createScheduleStore(url: string) {
             where: { version: s.version },
           });
           if (existing.import_hash !== hash) throw new Error('SCHEDULE_VERSION_CONFLICT');
+          if (verified) {
+            const stored = await tx.schedule_sources.findUnique({
+              where: { schedule_id: existing.id },
+            });
+            if (
+              !stored ||
+              stored.proposal_digest !== hash ||
+              stored.key_digest !== verified.key_digest ||
+              !verified.signature.equals(stored.signature)
+            )
+              throw Error('SOURCE_CONFLICT');
+            const proposal = await tx.fee_schedules.findUniqueOrThrow({
+              where: { id: existing.id },
+              include: { entries: true },
+            });
+            if (!matchesProposal(proposal, s)) throw Error('PROPOSAL_CHANGED');
+          }
           return existing.id;
         }
         await tx.fee_schedule_entries.createMany({
@@ -48,7 +75,7 @@ export function createScheduleStore(url: string) {
             percent_bps: e.percentBps,
           })),
         });
-        await tx.audit_events.create({
+        const audit = await tx.audit_events.create({
           data: {
             actor: 'system',
             action: 'PROPOSAL_IMPORTED',
@@ -56,6 +83,10 @@ export function createScheduleStore(url: string) {
             entity_id: row.id,
           },
         });
+        if (verified)
+          await tx.schedule_sources.create({
+            data: { schedule_id: row.id, event_id: audit.id, proposal_digest: hash, ...verified },
+          });
         return row.id;
       });
     },
@@ -69,7 +100,22 @@ export function createScheduleStore(url: string) {
         take: 2,
       });
       if (rows.length > 1) throw new Error('AMBIGUOUS_SCHEDULE');
-      return rows[0] ?? null;
+      const row = rows[0];
+      if (!row) return null;
+      if (!row.signed_by?.trim()) throw Error('INVALID_SIGNER');
+      if (sourceKey) {
+        const evidence = await db.schedule_sources.findUnique({ where: { schedule_id: row.id } });
+        if (
+          !evidence ||
+          evidence.key_digest !==
+            createHash('sha256')
+              .update(sourceKey.export({ format: 'der', type: 'spki' }))
+              .digest('hex') ||
+          row.import_hash !== evidence.proposal_digest
+        )
+          throw Error('SOURCE_CONFLICT');
+      }
+      return row;
     },
     close: () => db.$disconnect(),
   };

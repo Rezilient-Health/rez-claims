@@ -624,3 +624,11 @@ model local_correction_controls {
  chain local_correction_chains @relation(fields:[event_id],references:[event_id],onDelete:Restrict)
  scope_key String @id @db.Char(64)
 }
+
+model schedule_sources {
+  schedule_id String @id @db.Uuid
+  event_id String @unique @db.Uuid
+  key_digest String @db.Char(64)
+  proposal_digest String @db.Char(64)
+  signature Bytes
+}

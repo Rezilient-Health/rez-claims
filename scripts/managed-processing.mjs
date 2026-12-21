@@ -113,7 +113,7 @@ for (const change of [
 }
 await browserSandbox(async ({ url, db, root }) => {
   const receipts = createReceiptStore(url),
-    schedules = createScheduleStore(url),
+    schedules = createScheduleStore(url, 'synthetic-fixtures'),
     local = createLocalClaims(url);
   const files = new Map(),
     readVerifiedArchive = async (sha) => files.get(sha);
