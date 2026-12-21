@@ -82,7 +82,7 @@ const SiteReview = z.object({
 export type SiteReview = z.infer<typeof SiteReview>;
 
 export const MixedEligibility = z.object({
-  outcome: z.enum(['History unavailable', 'Missing identity', 'Overlapping coverage', 'No coverage',
+  outcome: z.enum(['Site history unavailable', 'History unavailable', 'Missing identity', 'Overlapping coverage', 'No coverage',
     'Group or plan changed', 'Group conflict', 'Roster unavailable', 'Eligibility check failed',
     'No dated route', 'Site required', 'Check site', 'Funding conflict', 'Rate review', 'Rate comparison']),
   owner: z.enum(['Benefits', 'Admin', 'Pricing', 'Finance', 'Claims Review']),
@@ -161,7 +161,7 @@ export const MixedQueue = z.strictObject({
   role: mixedRole,
   rows: z.array(z.strictObject({
     claim:z.uuid(), receipt:z.uuid(), reference:z.string(), received:z.iso.datetime(),
-    outcome:SpecialistHold.shape.outcome, action:FollowupAction.optional(), stage:MixedStage.optional(),
+    outcome:SpecialistHold.shape.outcome.or(z.literal('Site history unavailable')), action:FollowupAction.optional(), stage:MixedStage.optional(),
   })),
 });
 export type MixedQueue = z.infer<typeof MixedQueue>;

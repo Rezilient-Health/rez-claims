@@ -337,6 +337,23 @@ await browserSandbox(async ({ url, root: base, db }) => {
       priorPerson,
     ]);
     await startup();
+    const siblings = async () => (await receipts.detail(original.id,true,'reviewer')).claims.slice(1);
+    const beforeDamage = await siblings();
+    await db.query("INSERT INTO audit_events(entity,entity_id,actor,action) VALUES ('service_site',$1,'reviewer','CONFIRM_SITE')",[command.claim]);
+    assert.deepEqual(await siblings(),beforeDamage);
+    assert.equal(await readSite(),undefined);
+    await assert.rejects(receipts.confirmSite(command,'reviewer'),/SITE_HISTORY/);
+    const isolated = (await receipts.mixedQueue('admin')).rows;
+    assert.deepEqual(isolated.map(r=>[r.claim,r.outcome]),[[command.claim,'Site history unavailable']]);
+    for (const role of ['finance','pricing','benefits'])
+      assert.ok(!(await receipts.mixedQueue(role)).rows.some(r=>r.claim===command.claim));
+    if (process.argv.includes('--browser')) {
+      const local = createLocalClaims(url);
+      try {
+        const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
+        await reviewMixedFiles(base,receipts,original,duplicate,null,local,{specialist:'admin',isolated:true});
+      } finally { await local.close(); }
+    }
     await db.query(
       "INSERT INTO audit_events(entity,entity_id,actor,action) VALUES ('inbound_file',$1,'system','MIXED_CLAIMS_INDEXED')",
       [duplicate.id],

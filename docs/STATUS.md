@@ -8,7 +8,7 @@
 
 **Lane 4 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 4.2 Mixed batches · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1735 · 4.3 Eligibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.1 Patient registry · local, pending acceptance |
-| Current item | 4.2 Mixed batches · RP-1733 |
+| Previous item | 4.2 Mixed batches · local, pending acceptance |
+| Current item | 4.3 Eligibility · RP-1735 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1732-patient-boundaries / 7f21e74 |
-| Scope / paths | Mixed receipt evidence and sibling isolation |
-| Next concrete step | Verify independent routing across employers and service sites |
-| Next item in phase | 4.3 Eligibility |
-| Next queued package | 4.3 Eligibility |
+| Branch / base | work/rp-1733-mixed-isolation / 63a62b0 |
+| Scope / paths | Roster and dated eligibility evidence |
+| Next concrete step | Verify roster freshness, stale evidence and competing terms |
+| Next item in phase | 4.4 Provider participation |
+| Next queued package | 4.4 Provider participation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 390 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.2 Mixed batches
+
+RP-1733 · A mismatch between site evidence and the audit trail hides all comparisons for that claim and routes it to Admin. Siblings remain readable. Writes against the affected claim fail. Receipt and identity checks stay strict. All 390 tests, mixed PostgreSQL and browser drills, and workflow rendering passed. Desktop and phone layouts inspected. Diagram revision awaits approval.
 
 ## December 21 · 4.1 Patient registry
 

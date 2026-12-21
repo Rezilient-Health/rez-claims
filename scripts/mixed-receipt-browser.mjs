@@ -38,6 +38,20 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.equal(snapshot.rows[0].receipt,original.id);
       assert.doesNotMatch(JSON.stringify(snapshot),/fingerprint|source|location|system|claimsPatientId/);
       const detail = await (await page.request.get(origin+'/api/intake/'+original.id)).json();
+      if (paging.isolated) {
+        assert.equal(detail.claims[0].eligibility.outcome,'Site history unavailable');
+        await page.goto(origin+'/');
+        await page.getByRole('region',{name:'Mixed-file holds'}).getByRole('button',{name:'Review hold'}).click();
+        const held = page.locator('details[data-focused][open]').getByRole('region',{name:'Dated eligibility'});
+        await held.getByText(/Admin must reconcile/).waitFor();
+        assert.equal(await held.locator('button,input,select').count(),0);
+        for (const width of [1280,320]) {
+          await page.setViewportSize({width,height:840});
+          assert.ok(await held.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          if (process.env.PLAN_SHOTS) await held.screenshot({path:process.env.PLAN_SHOTS+'isolated-'+width+'.png'});
+        }
+        return;
+      }
       const command = {action:paging.action,claim:snapshot.rows[0].claim,receipt:original.id,
         fingerprint:detail.claims[1].work.fingerprint,confirmed:true};
       const headers = {'x-synthetic-run':'1'};
