@@ -112,3 +112,80 @@ export function verifiedSettlement(item: Submission, p: Prior | undefined, step?
     payee: p.correction?.payee ?? null,
   };
 }
+
+// The assigned snapshot must explicitly establish stable 6R controls across
+// versions. LX order or a similar charge is never proof of line identity.
+export function compareReplacementLines(
+  item: Submission,
+  prior: NonNullable<Assignment['unpaidOriginal']>,
+  matches: readonly { line: string; allowedCents: number }[],
+) {
+  const source = prior.comparison;
+  if (
+    !source?.stableControls ||
+    prior.form !== item.form ||
+    item.frequency !== '7' ||
+    item.issues.length ||
+    !item.lines.length ||
+    item.prior.length !== 1 ||
+    item.prior[0] !== prior.payerControl ||
+    matches.length !== item.lines.length ||
+    source.lines.reduce((sum, l) => sum + l.billed, 0) !== prior.billed ||
+    source.lines.some((l) => (l.revenue !== null) !== (item.form === '837I'))
+  )
+    return null;
+  type Service = (typeof source.lines)[number];
+  const original = new Map(source.lines.map((l) => [l.control, l]));
+  if (original.size !== source.lines.length) return null;
+  const seen = new Set<string>();
+  const changes: {
+    kind: 'Added' | 'Removed' | 'Changed' | 'Unchanged';
+    before: Service | null;
+    after: Service | null;
+    allowed: number | null;
+  }[] = [];
+  for (const l of item.lines) {
+    const control = l.control;
+    const match = matches.find((m) => m.line === l.number);
+    if (
+      !control ||
+      !/^[A-Za-z0-9_.:-]{1,80}$/.test(control) ||
+      seen.has(control) ||
+      !match ||
+      !/^[A-Za-z0-9_.:-]{1,80}$/.test(l.code) ||
+      l.modifiers.some((m) => !/^[A-Za-z0-9_.:-]{1,80}$/.test(m))
+    )
+      return null;
+    seen.add(control);
+    const before = original.get(control) ?? null;
+    const after: Service = {
+      control,
+      service: l.code,
+      modifiers: l.modifiers,
+      date: l.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3'),
+      location: item.form === '837I' ? item.facility : l.pos,
+      revenue: l.revenue || null,
+      units: Number(l.units),
+      billed: l.cents,
+    };
+    const same =
+      before &&
+      before.service === after.service &&
+      before.date === after.date &&
+      before.location === after.location &&
+      before.revenue === after.revenue &&
+      before.units === after.units &&
+      before.billed === after.billed &&
+      JSON.stringify(before.modifiers) === JSON.stringify(after.modifiers);
+    changes.push({
+      kind: !before ? 'Added' : same ? 'Unchanged' : 'Changed',
+      before,
+      after,
+      allowed: match.allowedCents,
+    });
+  }
+  for (const before of original.values())
+    if (!seen.has(before.control))
+      changes.push({ kind: 'Removed', before, after: null, allowed: null });
+  return changes;
+}

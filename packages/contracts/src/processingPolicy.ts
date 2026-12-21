@@ -114,6 +114,25 @@ export const PricingGuide = z.strictObject({
     action: z.literal('Obtain a signed entry from the schedule owner'),
   }),
 });
+const correctionLine = z.strictObject({
+  control: key,
+  service: key,
+  modifiers: z.array(key),
+  date: z.iso.date(),
+  location: z.string().regex(/^\d{2}$/),
+  revenue: z
+    .string()
+    .regex(/^\d{4}$/)
+    .nullable(),
+  units: z.int().positive(),
+  billed: z.int().nonnegative(),
+});
+const correctionDiff = z.strictObject({
+  kind: z.enum(['Added', 'Removed', 'Changed', 'Unchanged']),
+  before: correctionLine.nullable(),
+  after: correctionLine.nullable(),
+  allowed: z.int().nonnegative().nullable(),
+});
 export const ScheduleInbox = z.strictObject({
   outstanding: z.int().nonnegative(),
   active: profile.nullable(),
@@ -132,6 +151,7 @@ export const ScheduleInbox = z.strictObject({
         .strictObject({
           original: key,
           payerControl: key,
+          changes: z.array(correctionDiff).optional(),
           billed: z.int().nonnegative(),
           reason: key,
         })
@@ -279,6 +299,12 @@ export const ManagedSettings = z
             payerControl: key,
             form: z.enum(['837P', '837I']),
             billed: cents,
+            comparison: z
+              .strictObject({
+                stableControls: z.literal(true),
+                lines: z.array(correctionLine).min(1),
+              })
+              .optional(),
             payment: z.literal('NONE'),
             remit: z.literal('NONE'),
           })

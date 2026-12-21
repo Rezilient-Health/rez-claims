@@ -207,6 +207,21 @@ await browserSandbox(async ({ url, db, root }) => {
                   payerControl: 'SYN-UNPAID',
                   form: '837P',
                   billed: 9000,
+                  comparison: {
+                    stableControls: true,
+                    lines: [
+                      {
+                        control: 'SYN-000000930-A',
+                        service: '99213',
+                        modifiers: [],
+                        date: '2026-12-08',
+                        location: '11',
+                        revenue: null,
+                        units: 1,
+                        billed: 9000,
+                      },
+                    ],
+                  },
                   payment: 'NONE',
                   remit: 'NONE',
                 },
@@ -343,6 +358,27 @@ await browserSandbox(async ({ url, db, root }) => {
         confirmed: true,
       });
     await activate(0);
+    const incomplete = structuredClone(settings);
+    delete incomplete.receipts[2].unpaidOriginal.comparison;
+    const held = managedRuntime(url, incomplete, readVerifiedArchive);
+    try {
+      await managedTick(held, receipts, { readVerifiedArchive })();
+      const row = (await held.workspace.inbox(pricing)).rows.find((r) => r.replacement);
+      assert.equal(row.comparable, false);
+      assert.deepEqual(row.matches, []);
+      await assert.rejects(
+        held.workspace.command(pricing, {
+          action: 'RECORD',
+          taskId: row.taskId,
+          fingerprint: row.fingerprint,
+          confirmed: true,
+          outcome: 'CONFIRM_COMPARISON',
+        }),
+        /REVIEW_NOT_ALLOWED/,
+      );
+    } finally {
+      await held.close();
+    }
     await tick();
     await tick();
     const step = (row, step) => ({
@@ -375,6 +411,8 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.equal(replacement.comparable, true);
     assert.equal(replacement.matches[0].allowedCents, 1000);
     assert.equal(replacement.replacement.original, 'SYN-OLD');
+    assert.equal(replacement.replacement.changes[0].kind, 'Changed');
+    assert.equal(replacement.replacement.changes[0].allowed, 1000);
     assert.deepEqual(pr.amendment.differences, []);
     assert.equal(pr.amendment.matches, true);
     assert.equal(pr.guidance.action, null);

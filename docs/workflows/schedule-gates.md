@@ -39,7 +39,12 @@ J -->|No| K[Confirm missing evidence and retain hold]
 K --> NA
 J -->|Yes| L[Confirm comparison and record discrepancies]
 I -->|Zero or unsupported| M[Verify pricing basis and policy]
-I -->|Unique matches| N[Pricing checks dated entries]
+I -->|Unique matches| PAIR{Unpaid replacement?}
+PAIR -->|No| N[Pricing checks dated entries]
+PAIR -->|Yes| LINES{Verified stable line controls and balanced original?}
+LINES -->|No| ER
+LINES -->|Yes| DIFF[Compare added, removed, changed and unchanged services]
+DIFF --> N
 L --> LA{Guided review enabled?}
 LA -->|No| N
 LA -->|Yes| CIT{Current context and verified citations?}

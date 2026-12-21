@@ -4,6 +4,7 @@ import { inspectEnvelope } from './envelope.js';
 const guides = { '005010X222A1': '837P', '005010X223A2': '837I', '005010X224A2': '837D' } as const;
 type Form = (typeof guides)[keyof typeof guides];
 type Line = {
+  control?: string;
   number: string;
   code: string;
   modifiers: string[];
@@ -217,6 +218,10 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
         (institutional && !/^\d{4}$/.test(a))
       )
         claim.issues.push('SERVICE_CODE');
+    }
+    if (tag === 'REF' && a === '6R' && line) {
+      // Repeating even the same control makes a line unsafe to pair.
+      line.control = line.control === undefined ? b.trim() : '';
     }
     if (tag === 'DTP' && a === '472' && line) {
       if (line.dates.length) claim.issues.push('MULTIPLE_DATES');
