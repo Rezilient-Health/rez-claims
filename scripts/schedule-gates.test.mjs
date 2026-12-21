@@ -258,3 +258,73 @@ test('professional and institutional corrections require a one-to-one scoped F8 
     }
   }
 });
+test('unpaid corrections compare only signed rates with stable line evidence and retain the hold', async () => {
+  const { replacementGate } = await import('@rez-claims/domain');
+  const { compareReplacementLines } = await import('../packages/db/dist/managedEvidence.js');
+  for (const prefix of ['I', 'P']) {
+    const item = claim(prefix + '-replace');
+    const plan = submissionTasks(item, library);
+    const enabled = { ...policy, replacementComparison: true };
+    const run = (p, s = schedule) => replacementGate(item, plan, p, s);
+    assert.equal(run(policy).reason, 'PROCESSING_DISABLED');
+    assert.equal(
+      run(enabled, { ...schedule, status: 'PROPOSED', signedBy: null }).matches.length,
+      0,
+    );
+    const gate = run(enabled);
+    assert.equal(gate.paymentAllowed, false);
+    assert.equal(gate.matches[0].allowedCents, 1000);
+    const l = item.lines[0];
+    const before = {
+      control: l.control,
+      service: l.code,
+      modifiers: [],
+      date: '2026-12-08',
+      location: l.pos || item.facility,
+      revenue: l.revenue || null,
+      units: 1,
+      billed: l.cents,
+    };
+    const snapshot = (lines) => ({
+      original: 'OLD',
+      form: item.form,
+      payerControl: item.prior[0],
+      billed: lines.reduce((sum, x) => sum + x.billed, 0),
+      payment: 'NONE',
+      remit: 'NONE',
+      comparison: { stableControls: true, lines },
+    });
+    const original = snapshot([before]);
+    const compare = (p, i = item) => compareReplacementLines(i, p, gate.matches);
+    assert.equal(compare(original)[0].kind, 'Unchanged');
+    assert.equal(compare({ ...original, comparison: undefined }), null);
+    assert.equal(compare({ ...original, billed: 0 }), null);
+    assert.equal(compare(snapshot([before, before])), null);
+    assert.equal(compare(original, { ...item, lines: [{ ...l, control: '' }] }), null);
+    const prior = snapshot([
+      { ...before, control: 'REMOVED' },
+      { ...before, units: 2 },
+    ]);
+    const second = { ...l, number: '2', control: 'ADDED' };
+    const corrected = { ...item, lines: [l, second], cents: 2 * l.cents };
+    const rates = replacementGate(corrected, plan, enabled, schedule).matches;
+    const versions = structuredClone([corrected, prior]);
+    assert.deepEqual(
+      compareReplacementLines(corrected, prior, rates).map((r) => [r.kind, r.allowed]),
+      [
+        ['Changed', 1000],
+        ['Added', 1000],
+        ['Removed', null],
+      ],
+    );
+    assert.deepEqual([corrected, prior], versions);
+    assert.equal(
+      compareReplacementLines(
+        { ...corrected, lines: [l, { ...second, control: l.control }] },
+        prior,
+        rates,
+      ),
+      null,
+    );
+  }
+});

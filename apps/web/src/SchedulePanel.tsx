@@ -311,9 +311,50 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       </small>
                     </div>
                   )}
+                  {row.replacement?.reason === 'LINE_REVIEW' && (
+                    <p>
+                      Request the original service lines and verify dates, units and unique line
+                      references before confirming this comparison.
+                    </p>
+                  )}
+                  {row.replacement?.changes?.map(({ kind, before, after, allowed }, i) => (
+                    <div className="replacement-change" key={i}>
+                      <b>
+                        {kind} · {after?.control ?? before?.control}
+                      </b>
+                      <div className="replacement-pair">
+                        {[before, after].map((service, index) => (
+                          <div key={index}>
+                            <b>{index ? 'Replacement' : 'Original'}</b>
+                            {service ? (
+                              <>
+                                <span>
+                                  {[service.service, ...service.modifiers].join(' · ')} ×{' '}
+                                  {service.units}
+                                </span>
+                                <span>
+                                  {service.date} · Site {service.location}
+                                  {service.revenue && ' · Revenue ' + service.revenue}
+                                </span>
+                                <span>{currency.format(service.billed / 100)} billed</span>
+                              </>
+                            ) : (
+                              <span>No line</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      {allowed !== null && (
+                        <b>
+                          Entry {row.matches[i]?.entry} · {currency.format(allowed / 100)} allowed
+                        </b>
+                      )}
+                    </div>
+                  ))}
                   {row.rateEvidence && <RateEvidence row={row} />}
                   {!row.rateEvidence && row.line && <b>Check service line {row.line}</b>}
                   {!row.rateEvidence &&
+                    !row.replacement?.changes &&
                     row.lines.map((line, i) => {
                       const match = row.matches.find((m) => m.line === line.line);
                       return (

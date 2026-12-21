@@ -173,3 +173,17 @@
 }
 .schedule-state[data-state="Waiting"] { background: #fff4db; color: #854500; }
 .schedule-state[data-state="Recorded"] { background: #edf2f7; color: #385570; }
+.replacement-change,
+.replacement-pair {
+  display: grid;
+  gap: 10px;
+}
+.replacement-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.replacement-pair > div {
+  padding: 12px;
+  background: white;
+  border: 1px solid #d5e3f3;
+  border-radius: 8px;
+}

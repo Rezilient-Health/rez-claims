@@ -1,5 +1,9 @@
 import { recordCodingResponse, type CodingCommand } from './codingResponse.js';
-import { compareAmendment, verifiedSettlement } from './managedEvidence.js';
+import {
+  compareReplacementLines,
+  compareAmendment,
+  verifiedSettlement,
+} from './managedEvidence.js';
 import type { ScheduleCommand } from '@rez-claims/contracts';
 import {
   digest,
@@ -185,6 +189,12 @@ export function createScheduleTasks(
               ? unpaid
               : undefined;
           if (replacement) gate = replacementGate(item, plan, policy, schedule);
+          const changes =
+            replacement && gate.status === 'REVIEW_REQUIRED'
+              ? compareReplacementLines(item, replacement, gate.matches)
+              : undefined;
+          if (changes === null)
+            gate = { ...gate, reason: 'LINE_REVIEW', status: 'HELD', matches: [] };
           const amendment =
             gate.reason === 'RATE_MISSING'
               ? compareAmendment(item, gate.line, policy, assignment?.amendment)
@@ -256,6 +266,7 @@ export function createScheduleTasks(
                   ...(replacement
                     ? {
                         replacement: {
+                          ...(changes ? { changes } : {}),
                           original: replacement.original,
                           payerControl: replacement.payerControl,
                           billed: replacement.billed,
