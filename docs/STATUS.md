@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1718 · Scope evidence review · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.1 Payee change controls · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.2 HB and PB generation coverage · local, pending acceptance |
-| Current item | Scope evidence review · RP-1718 |
+| Previous item | 77-item evidence review · local, pending acceptance |
+| Current item | 5.1 Payee change controls · RP-1750 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-remittance-inventory / 2f7f74e |
-| Scope / paths | Cross-lane acceptance and test coverage |
-| Next concrete step | Check each acceptance outcome against the corresponding PR and identify open local gaps |
-| Next item in phase | 5.1 Payee enrollment and change controls |
-| Next queued package | 5.1 Payee enrollment and change controls |
+| Branch / base | work/rp-1718-scope-evidence / 92d5ff3 |
+| Scope / paths | Local enrollment controls |
+| Next concrete step | Bind verified directory evidence to an immutable local enrollment history with separate Finance approval |
+| Next item in phase | 5.2 Funding recheck after enrollment changes |
+| Next queued package | 5.2 Funding recheck after enrollment changes |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 414 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 20 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 77-item evidence review
+
+RP-1718 · [Scope map](SCOPE_LANES.md) links all 77 unchanged outcomes to implementation or prerequisite evidence. Decision rows remain open. Lane 5 still needs durable local payee history across changes and revocations.
 
 ## December 21 · 1.2 HB and PB generation coverage
 
