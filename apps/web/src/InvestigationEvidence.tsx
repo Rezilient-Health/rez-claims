@@ -35,6 +35,7 @@ export function pricingMatches(c: Local) {
 
 function checks(check: Check) {
   return Object.entries({
+    ...(check.verifiedThrough && { ['Roster verified through ' + check.verifiedThrough]: check.date <= check.verifiedThrough }),
     Coverage: check.covered,
     Provider: check.providerListed,
     Employer: check.employerActive,

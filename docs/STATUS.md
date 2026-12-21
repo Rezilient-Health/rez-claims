@@ -8,7 +8,7 @@
 
 **Lane 4 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1735 · 4.3 Eligibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1731 · 4.4 Provider participation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.2 Mixed batches · local, pending acceptance |
-| Current item | 4.3 Eligibility · RP-1735 |
+| Previous item | 4.3 Eligibility · local, pending acceptance |
+| Current item | 4.4 Provider participation · RP-1731 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-mixed-isolation / 63a62b0 |
-| Scope / paths | Roster and dated eligibility evidence |
-| Next concrete step | Verify roster freshness, stale evidence and competing terms |
-| Next item in phase | 4.4 Provider participation |
-| Next queued package | 4.4 Provider participation |
+| Branch / base | work/rp-1735-roster-freshness / 559e9c8 |
+| Scope / paths | Provider roles and dated participation |
+| Next concrete step | Compare separate billing, rendering and attending evidence by date |
+| Next item in phase | 4.5 Payee matching |
+| Next queued package | 4.5 Payee matching |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 390 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 392 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.3 Eligibility
+
+RP-1735 · A roster can carry a source verification cutoff independently of schedule dates. Later services need Benefits review. Overlapping entries cannot pass. Existing synthetic versions without a cutoff retain their dated checks. R15 still requires an authoritative source, refresh policy and approved pilot criteria. All 392 checks, responsive workflow rendering and a saved-version browser and worker drill passed. Desktop and phone layouts inspected. Diagram approval pending.
 
 ## December 21 · 4.2 Mixed batches
 

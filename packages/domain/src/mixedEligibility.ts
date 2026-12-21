@@ -32,6 +32,8 @@ export function mixedEligibility(
       const checked = checkEligibility(snapshot, {
         memberId: claim.memberId, employerId: group, billingNpi: claim.billingNpi, serviceDates: [date],
       });
+      if (snapshot.records.verifiedThrough && date > snapshot.records.verifiedThrough)
+        return { ...line, group, plan, roster, issue: 'Roster update required', verifiedThrough: snapshot.records.verifiedThrough };
       const count = routes.filter(r => r.group === group && r.plan === plan && r.start <= date && date <= r.end).length;
       return { ...line, group, plan, roster, evidence: checked.evidence[0]!, routes: count,
         ...(checked.holds.length && { issue: 'Eligibility check failed' }) };
@@ -41,6 +43,8 @@ export function mixedEligibility(
     if (!history) return result('History unavailable', 'Admin');
     if ('reason' in combined) return result(combined.reason, 'Benefits');
     if (lines.some(l => l.issue === 'Group conflict')) return result('Group conflict', 'Benefits');
+    if (lines.some(l => l.issue === 'Roster unavailable')) return result('Roster unavailable', 'Admin');
+    if (lines.some(l => l.issue === 'Roster update required')) return result('Roster update required', 'Benefits');
     if (lines.some(l => !l.evidence)) return result('Roster unavailable', 'Admin');
     if (lines.some(l => l.issue)) return result('Eligibility check failed', 'Benefits');
     if (lines.some(l => !l.routes)) return result('No dated route', 'Pricing');

@@ -23,17 +23,20 @@ export function checkEligibility(snapshot: Snapshot, claim: Intake) {
     )
       throw new Error('INVALID_SERVICE_DATE');
     const active = (row: { start: string; end: string }) => row.start <= date && date <= row.end;
-    const member = candidates.find(active);
+    const { verifiedThrough } = snapshot.records;
+    const stale = verifiedThrough !== undefined && date > verifiedThrough;
+    const matches = candidates.filter(active);
+    const member = matches.length === 1 ? matches[0] : undefined;
     const engaged = member?.engaged === 'Y';
     const raleigh = member?.raleigh === 'Y';
     const employerActive =
       member?.employer === claim.employerId &&
-      employers.some((e) => e.employer === claim.employerId && active(e));
-    const providerListed = providers.some((p) => p.npi === claim.billingNpi && active(p));
+      employers.filter((e) => e.employer === claim.employerId && active(e)).length === 1;
+    const providerListed = providers.filter((p) => p.npi === claim.billingNpi && active(p)).length === 1;
     if (!candidates.length) holds.add('MEMBER_NOT_FOUND');
-    else if (!engaged || !raleigh || !employerActive) holds.add('NOT_ELIGIBLE_ON_DOS');
+    else if (stale || !engaged || !raleigh || !employerActive) holds.add('NOT_ELIGIBLE_ON_DOS');
     if (!providerListed) holds.add('PROVIDER_NOT_ON_LIST');
-    return { date, covered: !!member, engaged, raleigh, employerActive, providerListed };
+    return { date, ...(verifiedThrough && { verifiedThrough }), covered: !!member, engaged, raleigh, employerActive, providerListed };
   });
   return { snapshotId: snapshot.id, sourceHash: snapshot.sourceHash, evidence, holds: [...holds] };
 }
