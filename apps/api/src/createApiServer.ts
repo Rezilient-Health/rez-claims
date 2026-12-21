@@ -11,7 +11,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
-  MixedQueue, MixedCommand, SiteConfirmation, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
+  MixedQueue, MixedCommand, SiteConfirmation, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanReassessments, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
   ScheduleBatch,
   PaymentAuditQuery,
   localPaymentAuditCsv, reviewAuditCsv,
@@ -128,6 +128,7 @@ export function createApiServer(
   local?: {
     planDecision?(id:string,role:Operator,employee?:EmployeeAudit):Promise<PlanDecisionEvidence>;
     planImpact?(target:string,role:Operator,employee?:EmployeeAudit):Promise<PlanImpact>;
+    planReassessments?(role:Operator):Promise<PlanReassessments>;
     planLibrary?():Promise<PlanLibrary>;
     planFinding?(id:string,role:Operator):Promise<PlanFinding>;
     planChange?(change:PlanChange,role:Operator,employee?:EmployeeAudit):Promise<PlanEvent>;
@@ -757,6 +758,14 @@ export function createApiServer(
         if(!local?.planLibrary||!local.planFinding||!local.planChange) return send(503,{error:'unavailable'});
         if(request.method==='GET'){
           const query=new URLSearchParams(request.url?.slice(path.length));
+          if(query.size===1 && query.get('rechecks')==='held'){
+            if(!local.planReassessments) return send(503,{error:'unavailable'});
+            try{
+              const result=await readForSession(local.planReassessments(role));
+              if(result) return send(200,PlanReassessments.parse(result.data));
+              return;
+            }catch{return send(409,{error:'unavailable'});}
+          }
           if(query.has('impact') || query.has('decision')){
             if(role!=='sandbox' && !comparisonReviewer) return send(403,{error:'permission_denied'});
             const historical=query.has('decision');

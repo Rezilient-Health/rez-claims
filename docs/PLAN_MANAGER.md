@@ -18,6 +18,8 @@ Sandbox decisions cover unsigned synthetic examples only. For attributed request
 
 Publication stores the reviewed snapshot and new findings in one transaction. Each matching held line is rechecked once per decision and revision. Conflicting evidence aborts the transaction. Use **View reviewed impact** in version history to inspect the original comparison and follow-up evidence. No payment, enrollment, claim state or 835 changes. To reverse an amendment, submit the prior provision as a fresh version with its original dates and repeat the review. Earlier decisions remain readable. Historical claims require separate authorized correction review.
 
+Operations → Benefits → Held claims lists current comparison findings for Claims Review and Benefits by assignment. Admin and sandbox views show all teams, including active Pricing escalations. Existing claim permissions govern the linked review. A new revision, changed enrollment, superseded rule, payment or remittance removes the stale comparison from this view. Publication never removes other holds. The decision and original findings remain in version history.
+
 AI may explain the current provision and suggest the next evidence check only from scoped sources. When the same evidence has already been reviewed, continue manually or collect the missing source. AI cannot confirm the preview, approve a request or authorize a payment.
 
 ## Where work happens

@@ -362,6 +362,22 @@ await browserSandbox((lab) =>
           await fix.getByRole('button').click();
           await page.getByText(/ZERO · v6 · Pending review/).waitFor();
           assert.equal(await page.getByText('Prepare corrected version').count(),0);
+          const heldRows=await store.planReassessments('reviewer');
+          assert.equal(heldRows.length,3);
+          assert.ok(heldRows.every(r=>r.version===4 && r.previous.version==='B' && r.current.version==='A'));
+          assert.deepEqual(await store.planReassessments('benefits'),[]);
+          await assert.rejects(store.planReassessments('finance'),/FORBIDDEN/);
+          await page.goto(origin+'/operations?tab=Benefits&section=rechecks');
+          const rechecks = page.getByRole('region',{name:'Held claim comparisons'});
+          await rechecks.getByText(/Current v4/).first().waitFor();
+          assert.equal(await rechecks.getByRole('link').count(),3);
+          for(const width of [320,1440]){
+            await page.setViewportSize({width,height:900});
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+            if(process.env.PLAN_SHOTS) await rechecks.locator('article').first().screenshot({path:process.env.PLAN_SHOTS+'held-'+width+'.png'});
+          }
+          await rechecks.getByRole('link').first().click();
+          await page.waitForURL(/runs.*claim=/);
           const checkRoute=async()=> (await store.planFinding(claim.id,'reviewer')).routing;
           assert.equal((await checkRoute()).schedule,'SYN-V1');
           const schedules=createScheduleStore(lab.url,'synthetic-fixtures');
@@ -382,6 +398,19 @@ await browserSandbox((lab) =>
             (await lab.db.query('SELECT count(*)::int AS n FROM local_plan_rechecks')).rows[0].n,
             9,
           );
+          // Alter disposable records only after verifying the entire financial fingerprint.
+          await lab.db.query("UPDATE local_claims SET owner='BENEFITS', escalated=true, reasons=array_append(reasons,'PROVIDER_NOT_ON_LIST') WHERE id=$1",[claim.id]);
+          const assigned=await store.planReassessments('benefits');
+          assert.equal(assigned.length,1);
+          assert.equal(assigned[0].team,'Benefits');
+          assert.ok(assigned[0].otherHolds);
+          assert.equal((await store.planReassessments('reviewer')).length,2);
+          await lab.db.query("UPDATE local_claims SET version=version+1 WHERE id=$1",[claim.id]);
+          assert.equal((await store.planReassessments('reviewer')).length,2);
+          assert.deepEqual(await store.planReassessments('benefits'),[]);
+          await lab.db.query("UPDATE local_claims SET claim_state='APPROVED',reasons='{}',payment_state='SETTLED' WHERE id=$1",[second.id]);
+          assert.equal((await store.planReassessments('reviewer')).length,1);
+          assert.deepEqual(await store.planDecision(decision.id,'sandbox'),recorded);
           console.log(
             'Scoped proposal, explicit claim links, role gates, rejection, comparison and unchanged claims passed.',
           );
