@@ -1270,9 +1270,9 @@ export function createLocalClaims(
         payment = 'AWAITING_FUNDS';
         label = 'FUNDING_SHORTFALL';
       } else {
-        // Legacy approvals have no stored amount. The fresh repricing gate above still applies.
+        // Never consume a prior approval that did not record its authorized amount.
         const result = c.events.find((e) => e.action === 'APPROVE');
-        if (!result || result.consumed_at || (result.amount !== null && result.amount !== amount))
+        if (!result || result.consumed_at || result.amount !== amount)
           throw new Error('INVALID_RESULT');
         await tx.local_events.update({
           where: { id: result.id, consumed_at: null },

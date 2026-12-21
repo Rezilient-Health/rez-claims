@@ -74,6 +74,21 @@ await sandbox(async (lab) => {
     const group = { action: 'group', batch, total: 52500, items };
     await assert.rejects(store.operate({ ...group, total: 52501 }));
     await check(1, 500000, 0, 0, 0, 0);
+    // An incomplete second approval must not consume the first or reserve any money.
+    const setAmount = (amount) => db.query(
+      "UPDATE local_events SET amount=$2 WHERE claim_id=$1 AND action='APPROVE'",
+      [items[1].id, amount],
+    );
+    await setAmount(null);
+    try {
+      await assert.rejects(store.operate(group), /INVALID_RESULT/);
+      assert.equal((await claim(a)).payment, 'NONE');
+      assert.equal((await claim(b)).payment, 'NONE');
+      assert.equal((await claim(a)).events.find(e => e.action === 'APPROVE').consumedAt, null);
+      assert.equal((await postings(db,batch)).length, 1);
+    } finally {
+      await setAmount(40000);
+    }
     // Force the second posting to fail after the first has been written.
     // The temporary constraint lives only in this disposable drill database.
     const prepared = await snapshot();
