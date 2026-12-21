@@ -1,3 +1,4 @@
+import { DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp } from './CodingFollowUp.js';
 import { createContext, useContext, useState } from 'react';
@@ -65,6 +66,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
   const [filter, filterBy] = useState('');
   const [page, setPage] = useState(0);
   const [guidedTask, setGuidedTask] = useState('');
+  const [edit, resetConfirmation] = useState(0);
   const [finding, choose] = useState('');
   const query = useQuery({
     queryKey: ['schedule-inbox', role],
@@ -126,7 +128,9 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
   if (!data || (!controls && !data.rows.length)) return null;
   const active = data.active;
   const openRequest = (r: ScheduleInbox['rows'][number]) =>
-    r.codingHistory?.some((request) => request.events.at(-1)?.result !== 'CLOSED');
+    r.disputes?.some(
+      (d) => d.events.at(-1)?.decision !== 'NO_CHANGE' || d.requestId === r.taskId,
+    ) || r.codingHistory?.some((request) => request.events.at(-1)?.result !== 'CLOSED');
   const queue = data.rows.map((row) => ({ row, ...scheduleQueueItem(row) }));
   const count = (state: string) => queue.filter((item) => item.state === state).length;
   const visible = filter ? queue.filter((item) => item.state === filter) : queue;
@@ -304,6 +308,15 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       </small>
                     </div>
                   )}
+                  {row.disputes?.map((record) => (
+                    <ScheduleDispute
+                      key={record.requestId + '/' + record.events.length}
+                      row={row}
+                      record={record}
+                      disabled={disabled}
+                      save={(cmd) => save.mutate(cmd)}
+                    />
+                  ))}
                   {row.codingHistory?.map((request) => (
                     <CodingFollowUp
                       key={request.requestId + '/' + request.events.length}
@@ -462,6 +475,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                             fingerprint: row.fingerprint,
                             confirmed: true,
                             outcome,
+                            ...(outcome === 'DISPUTE' ? { dispute: opening(e.currentTarget) } : {}),
                           });
                         }}
                       >
@@ -493,12 +507,17 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                               ))}
                           </select>
                         </label>
+                        {finding === 'DISPUTE' && (
+                          <div onChange={() => resetConfirmation((v) => v + 1)}>
+                            <DisputeFields />
+                          </div>
+                        )}
                         {codingRoutes.some((route) => route === finding) && (
                           <CodingRequest route={finding} />
                         )}
                         <small>Requests are recorded internally. Payment stays on hold.</small>
                         <Confirm
-                          key={finding}
+                          key={finding + edit}
                           disabled={disabled}
                           label="Record finding"
                           text="I reviewed the evidence and confirm this finding."

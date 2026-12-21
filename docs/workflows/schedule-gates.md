@@ -10,6 +10,12 @@ END --> DENY
 VIEW -->|Admin| AA
 VIEW -->|Assigned team| QUEUE{Current task state}
 QUEUE -->|Review| NA
+NA -->|Dispute| CASE[Record reason, amount, deadline, evidence and original contract]
+CASE --> OWNER[Responsible internal team verifies new response evidence]
+OWNER -->|Escalate once| ESC[Request independent review and retain hold]
+ESC --> SECOND[Different employee on the owning team reviews response]
+SECOND -->|Confirm no change| CLOSE
+OWNER -->|Confirm no change| CLOSE[Close dispute only and preserve payment hold]
 QUEUE -->|Waiting| FOLLOW[Show missing evidence and responsible team]
 FOLLOW -->|Dated coding or mapping response| RESP
 FOLLOW -->|Verified revision| AD

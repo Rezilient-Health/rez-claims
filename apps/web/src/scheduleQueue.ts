@@ -18,6 +18,24 @@ export function scheduleQueueItem(row: Row): {
   state: (typeof reviewStates)[number];
   next: string;
 } {
+  const dispute = row.disputes?.at(-1);
+  if (dispute && dispute.events.at(-1)?.decision !== 'NO_CHANGE')
+    return {
+      state:
+        dispute.events.at(-1)?.decision === 'ESCALATE'
+          ? dispute.events.at(-1)?.mine
+            ? 'Waiting'
+            : 'Review'
+          : dispute.deadline < new Date().toISOString().slice(0, 10)
+            ? 'Review'
+            : 'Waiting',
+      next:
+        (dispute.events.length > 1 ? 'Independent review' : 'Dispute response') +
+        ' due ' +
+        dispute.deadline,
+    };
+  if (dispute?.requestId === row.taskId)
+    return { state: 'Recorded', next: 'Dispute closed · Payment held' };
   const request = row.codingHistory?.find((r) => r.events.at(-1)?.result !== 'CLOSED');
   if (request) {
     const last = request.events.at(-1);

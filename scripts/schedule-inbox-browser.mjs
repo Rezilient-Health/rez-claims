@@ -115,6 +115,35 @@ await browserSandbox(async ({ url, root, db }) => {
           if (process.env.SCOPE_SHOTS)
             await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'finance-' + width + '.png' });
         }
+        await panel.getByLabel('Finding', { exact: true }).selectOption('DISPUTE');
+        await panel.getByLabel('Dispute reason').selectOption('REMITTANCE');
+        await panel.getByLabel(/Disputed amount/).fill('1.00');
+        await panel.getByLabel('Response deadline').fill('2099-01-01');
+        await panel.getByLabel(/Evidence reference/).fill('SYN-OPEN');
+        await panel.getByRole('checkbox').check();
+        await panel.getByLabel(/Disputed amount/).fill('0.75');
+        assert.ok(await button('Record finding').isDisabled());
+        await panel.getByRole('checkbox').check();
+        await button('Record finding').click();
+        await panel.getByText(/Dispute response due/).waitFor();
+        const original = (await workspace.inbox(finance)).rows.find((r) => r.disputes?.length);
+        const dispute = original.disputes[0];
+        assert.equal(dispute.amount, 75);
+        assert.equal(dispute.owner, 'finance');
+        assert.equal(dispute.contract, policy.scheduleVersion);
+        const decision = {
+          action: 'DISPUTE_DECISION',
+          decision: 'ESCALATE',
+          taskId: original.taskId,
+          fingerprint: original.fingerprint,
+          requestId: original.taskId,
+          sequence: 1,
+          reference: 'SYN-ESC1',
+          confirmed: true,
+        };
+        await assert.rejects(workspace.command(pricing, decision));
+        await assert.rejects(workspace.command(finance, { ...decision, reference: 'SYN-OPEN' }));
+        await assert.rejects(workspace.command(finance, { ...decision, confirmed: false }));
         history.settlement.acknowledged = true;
         prior.remit = 'ACKNOWLEDGED';
         assert.equal(
@@ -125,6 +154,83 @@ await browserSandbox(async ({ url, root, db }) => {
           (await workspace.process(ids[2], 1)).evidence.followup,
           'REVIEW_REVERSAL_AND_835',
         );
+        await assert.rejects(workspace.command(finance, decision));
+        const updated = (await workspace.inbox(finance)).rows.find((r) => r.disputes?.length);
+        assert.notEqual(updated.taskId, original.taskId);
+        await assert.rejects(
+          workspace.command(finance, {
+            action: 'RECORD',
+            taskId: updated.taskId,
+            fingerprint: updated.fingerprint,
+            confirmed: true,
+            outcome: 'REQUEST_EVIDENCE',
+          }),
+          /DISPUTE_OPEN/,
+        );
+        await page.reload();
+        await panel.locator('.schedule-row').filter({ hasText: 'Dispute response due' }).click();
+        for (const [choice, ref, expected] of [
+          ['ESCALATE', 'SYN-ESC1', 'Escalated for independent review'],
+          ['NO_CHANGE', 'SYN-DONE', 'Dispute closed · Payment held'],
+        ]) {
+          if (choice === 'NO_CHANGE') {
+            await panel.getByText(/Another member of your team/).waitFor();
+            await assert.rejects(
+              workspace.command(finance, {
+                ...decision,
+                taskId: updated.taskId,
+                fingerprint: updated.fingerprint,
+                sequence: 2,
+                decision: choice,
+                reference: ref,
+              }),
+              /INDEPENDENT_REVIEW_REQUIRED/,
+            );
+            current = person('finance');
+            await page.reload();
+            await panel
+              .locator('.schedule-row')
+              .filter({ hasText: 'Independent review due' })
+              .click();
+          }
+          await panel.getByLabel('Dispute decision').selectOption(choice);
+          await panel.getByLabel(/Evidence reference/).fill(ref);
+          const save = button('Save dispute decision');
+          assert.ok(await save.isDisabled());
+          await panel.getByRole('checkbox').check();
+          if (choice === 'NO_CHANGE')
+            for (const width of [320, 1440]) {
+              await page.setViewportSize({ width, height: 900 });
+              assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+              if (process.env.SCOPE_SHOTS)
+                await panel.screenshot({
+                  path: process.env.SCOPE_SHOTS + 'dispute-' + width + '.png',
+                });
+            }
+          await save.click();
+          await panel
+            .locator('.schedule-proof')
+            .getByText(expected, { exact: false })
+            .first()
+            .waitFor();
+        }
+        const closed = (await workspace.inbox(finance)).rows.find(
+          (r) => r.taskId === updated.taskId,
+        );
+        assert.deepEqual(
+          closed.disputes[0].events.map((e) => e.decision),
+          ['OPEN', 'ESCALATE', 'NO_CHANGE'],
+        );
+        await assert.rejects(
+          workspace.command(finance, {
+            ...decision,
+            taskId: updated.taskId,
+            fingerprint: updated.fingerprint,
+            sequence: 3,
+            reference: 'SYN-AGAIN',
+          }),
+        );
+        await assert.rejects(db.query('DELETE FROM local_dispute_events'), /immutable/);
         const rows = (await workspace.inbox(pricing)).rows;
         assert.equal(rows.length, 1);
         const cmd = {

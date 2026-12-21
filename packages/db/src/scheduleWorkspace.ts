@@ -155,11 +155,26 @@ export function scheduleWorkspace(
                   followup?: string;
                 };
                 codingHistory: unknown;
+                disputes: unknown;
                 requested: Date | null;
                 outcome: string | null;
               }>
             >`
  SELECT COALESCE((
+ SELECT jsonb_agg(jsonb_build_object('requestId',old.id,'reason',d.reason,'amount',d.amount,
+ 'deadline',to_char(d.deadline,'YYYY-MM-DD'),'reference',d.reference,
+ 'contract',old.evidence->>'schedule','owner',old.evidence->>'owner',
+ 'events',(SELECT jsonb_agg(jsonb_build_object('decision',e.decision,'reference',e.reference,
+ 'mine',a.employee_id=${employee.employeeId}::uuid,
+ 'recordedAt',to_char(a.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY e.sequence)
+ FROM local_dispute_events e JOIN audit_events a ON a.id=e.event_id WHERE e.request_id=old.id))
+ ORDER BY old.revision)
+ FROM local_schedule_tasks old JOIN local_dispute_events d ON d.request_id=old.id AND d.sequence=1
+ WHERE old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal AND old.revision<=t.revision
+ AND old.evidence->>'archive'=t.evidence->>'archive' AND old.evidence->>'owner'=t.evidence->>'owner'
+ AND old.evidence->>'organization'=t.evidence->>'organization'
+ AND old.evidence->>'group'=t.evidence->>'group'
+ ),'[]'::jsonb) AS disputes, COALESCE((
  SELECT jsonb_agg(jsonb_build_object('revision',old.revision,'route',finding.outcome,'requestId',old.id,
  'events',COALESCE((SELECT jsonb_agg(jsonb_build_object('result',log.result,'received',log.received,
  'revision',checked.revision,'reference',log.reference,

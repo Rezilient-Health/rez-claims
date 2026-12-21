@@ -8,7 +8,7 @@
 
 **Lane 2 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1802 · 2.6 Dispute case · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1802 · 2.7 Underpayment and overpayment · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.5 Voids and reversals · local, pending acceptance |
-| Current item | 2.6 Dispute case · RP-1802 |
+| Previous item | 2.6 Dispute case · local, pending acceptance |
+| Current item | 2.7 Underpayment and overpayment · RP-1802 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1751-void-retries / f187ab6 |
+| Branch / base | work/claims-disputes / d1b9dbf |
 | Scope / paths | Correction evidence, schedule review and financial exposure |
-| Next concrete step | Connect disputed schedule findings to owned cases with deadlines and decisions |
-| Next item in phase | 2.7 Underpayment and overpayment |
-| Next queued package | 2.7 Underpayment and overpayment |
+| Next concrete step | Compare expected, paid, remitted and posted amounts before independent authorization |
+| Next item in phase | 2.8 Corrected remittance |
+| Next queued package | 2.8 Corrected remittance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 386 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · RP-1802 · Disputed findings
+
+The opening task retains the owner, contract version, disputed cents, reason, deadline and evidence. Tested a remittance dispute across acknowledgment changes, stale decisions, duplicated references, same-employee rejection after escalation and independent no-change closure. The first browser drill found missing group scope on unassigned fixtures. Rechecked both archive paths, desktop and mobile layouts, PostgreSQL restart, all 386 tests and 16 diagrams. Revision 9b5acbc2 awaits approval. R09 remains open for deadlines and financial authority.
 
 ## December 21 · RP-1751 · Void review
 

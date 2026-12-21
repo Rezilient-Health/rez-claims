@@ -123,3 +123,9 @@ Neither route edits the 837, approves payment or issues a denial. History follow
 4. A confirmed original code or verified mapping allows a separate **Close request** action. A newer mapping revision requires a new verification. Closure leaves the original request and replies visible. It never clears the claim hold, approves a rate or authorizes funds.
 
 The worker verifies the current archive, employer assignment, task fingerprint, role and ordered response history under lock on every write. The request blocks another finding on that assigned task until closure. Duplicate references within a request, concurrent repeats, pre-request dates and future dates fail. Every accepted response and closure has an immutable event with employee, role, time, task and request linkage. Review the [workflow](workflows/schedule-gates.md) before approving this revision.
+
+## Disputed findings
+
+The assigned team selects Dispute finding, records the reason, disputed dollars, response deadline and a synthetic evidence reference, then confirms the decision. The opening task fixes the contract version and owner. The user enters the deadline because contractual response times are unconfirmed. Dates use UTC. The same team can inspect the history after a revision for the same archived submission and employer group.
+
+A fresh response reference and confirmation are required to escalate or close without adjustment. After escalation, a different employee on the same team must review the response. This is a local safeguard pending R09. The team coordinates externally. No partner account or outbound message is created. Closure records the dispute decision only. The claim and any financial holds remain in place. Financial adjustments require separate authorization.
