@@ -8,23 +8,44 @@ export interface BankPort {
   lookup(payment: Payout): Promise<BankRecord | null>;
 }
 
+// Only an explicit absence permits a new instruction. A malformed reply is
+// never evidence that the provider has no record of the payment.
+function verifiedRecord(request: Payout, record: BankRecord) {
+  if (
+    !record ||
+    record.clientReference !== request.clientReference ||
+    record.amountCents !== request.amountCents ||
+    typeof record.bankReference !== 'string' ||
+    !record.bankReference.trim() ||
+    !['ACCEPTED', 'SETTLED', 'REJECTED', 'RETURNED'].includes(record.state) ||
+    (record.state === 'RETURNED'
+      ? typeof record.returnReference !== 'string' ||
+        !record.returnReference.trim() ||
+        record.returnReference === record.bankReference
+      : 'returnReference' in record)
+  )
+    throw Error('BANK_MISMATCH');
+  return record;
+}
+
 // A submission with an uncertain result is never retried by this operation.
 export async function submitReserved(bank: BankPort, payment: Payout) {
   const request = Object.freeze({ ...payment });
   if (!Number.isSafeInteger(request.amountCents) || request.amountCents <= 0)
     throw Error('INVALID_AMOUNT');
   const existing = await bank.lookup(request);
-  if (existing) return existing;
+  if (existing !== null) return verifiedRecord(request, existing);
   const available = await bank.availableCents();
   if (!Number.isSafeInteger(available) || available < 0) throw Error('INVALID_BALANCE');
   if (available < request.amountCents) throw Error('AWAITING_FUNDS');
+  let result;
   try {
-    return await bank.submit(request);
+    result = await bank.submit(request);
   } catch {
-    const result = await bank.lookup(request).catch(() => null);
+    result = await bank.lookup(request).catch(() => null);
     if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
-    return result;
   }
+  return verifiedRecord(request, result);
 }
 
 export type SyntheticClaimBank = BankPort & { readonly kind: 'loopback-claims-bank' };
@@ -41,17 +62,19 @@ export async function dispatchReserved(
   const prepared = await run('inspect');
   if (!prepared) throw Error('INVALID_RESULT');
   const payment = Object.freeze(prepared.payment);
+  if (
+    typeof prepared.pending !== 'boolean' ||
+    !Number.isSafeInteger(payment.amountCents) ||
+    payment.amountCents <= 0 ||
+    !payment.clientReference.trim()
+  )
+    throw Error('INVALID_RESULT');
   let result = await bank.lookup(payment);
   if (!prepared.pending) {
-    if (result) {
+    if (result !== null) {
       // A restored snapshot may predate a real authorization in the test bank.
       // Persist the hold under the claim lock before reporting a conflict.
-      if (
-        result.clientReference !== payment.clientReference ||
-        result.amountCents !== payment.amountCents
-      )
-        throw Error('BANK_MISMATCH');
-      await run({ unmatched: result });
+      await run({ unmatched: verifiedRecord(payment, result) });
       throw Error('BANK_AUTHORIZATION_MISSING');
     }
     const funds = await bank.availableCents();
@@ -65,6 +88,6 @@ export async function dispatchReserved(
     }
   }
   if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
-  await run(result);
+  await run(verifiedRecord(payment, result));
   if (result.state === 'REJECTED') throw Error('BANK_REJECTED');
 }

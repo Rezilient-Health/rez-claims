@@ -33,9 +33,53 @@ test('reject malformed, mismatched or unrecognized bank status and preserve reje
     { amountCents: 12501 },
     { currency: 'CAD' },
     { state: 'RETURNED' },
+    { state: 'ACCEPTED', returnReference: randomUUID() },
+    { state: 'RETURNED', returnReference: valid.bankReference },
     { state: 'unknown' },
     { bankReference: '' },
   ])
     await assert.rejects(submitReserved(from(patch), payment), /BANK_MISMATCH|INVALID_BANK_STATE/);
   assert.equal((await submitReserved(from({}), payment)).state, 'REJECTED');
+});
+
+import { dispatchReserved, type BankRecord } from '@rez-claims/domain';
+test('a malformed bank reply never authorizes a retry or records another payout', async () => {
+  const wrong = {
+    ...payment,
+    bankReference: randomUUID(),
+    state: 'ACCEPTED' as const,
+    clientReference: randomUUID(),
+  };
+  for (const phase of ['initial', 'pending', 'timeout', 'submit']) {
+    let posts = 0,
+      lookups = 0;
+    const steps: string[] = [];
+    const client = {
+      kind: 'loopback-claims-bank' as const,
+      availableCents: async () => 12500,
+      lookup: async () => {
+        lookups++;
+        if (phase === 'initial') return undefined as unknown as BankRecord;
+        return phase === 'pending' || lookups > 1 ? wrong : null;
+      },
+      submit: async () => {
+        posts++;
+        if (phase === 'timeout') throw Error('timeout');
+        return wrong;
+      },
+    };
+    await assert.rejects(
+      dispatchReserved(client, async (step) => {
+        steps.push(typeof step === 'string' ? step : 'persist');
+        return step === 'inspect' ? { payment, pending: phase === 'pending' } : undefined;
+      }),
+      /BANK_MISMATCH/,
+    );
+    const submitted = phase === 'timeout' || phase === 'submit';
+    assert.equal(posts, submitted ? 1 : 0);
+    assert.deepEqual(steps, submitted ? ['inspect', 'authorize'] : ['inspect']);
+    lookups = 0;
+    await assert.rejects(submitReserved(client, payment), /BANK_MISMATCH/);
+    assert.equal(posts, submitted ? 2 : 0);
+  }
 });

@@ -18,5 +18,9 @@ C -->|Yes| E[Reserve employer funds]
 E --> F[Independent payment authorization]
 F -->|Approved| G[Initiate payment to verified provider]
 F -->|Rejected| H[Review payout exception]
-G --> I[Track bank trace and remittance]
+G --> T{Confirmed amount, reference and status?}
+T -->|Missing or contradictory| U[Finance holds funds and checks status by original reference only]
+U --> T
+T -->|Rejected| H
+T -->|Accepted or settled| I[Track bank trace and remittance]
 ```
