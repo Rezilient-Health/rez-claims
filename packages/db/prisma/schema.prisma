@@ -30,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+  policy local_schedule_policies?
   schedule_review local_schedule_reviews?
  investigation_step local_investigation_steps?
  review_confirmation local_review_confirmations?
@@ -540,4 +541,14 @@ model local_schedule_reviews {
  task local_schedule_tasks @relation(fields:[task_id],references:[id],onDelete:Restrict)
  outcome String
  confirmed Boolean
+}
+
+model local_schedule_policies {
+  organization String
+  employer_group String
+  revision Int
+  policy_hash String @db.Char(64)
+  event_id String @unique @db.Uuid
+  event audit_events @relation(fields:[event_id], references:[id],onDelete:Restrict)
+  @@id([organization,employer_group,revision])
 }

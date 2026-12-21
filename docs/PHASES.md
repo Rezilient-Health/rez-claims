@@ -10,7 +10,9 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-Previous work routed generated 837 claims. Verify disabled processing, signed schedule comparisons and role-specific outcomes. Next, bind workspace policy and employee review to these persisted tasks.
+Previous work gated schedule comparisons. Managed review is awaiting review. Verify activation, rechecks and recorded findings before connecting deployment identity and financial evidence.
+
+- [x] **RP-1790** — [Managed review](SCHEDULE_PROCESSING.md) with an isolated employee host, signed schedule checks, guided pricing examples and correction routing.
 
 - [x] **RP-1790** — Gate test comparisons by approved schedule context, preserve review revisions and exercise corrections and financial follow-up.
 - [x] **RP-1724 / RP-1790** — Generate test 837s and verify claim-level routing and role handoffs without downstream writes.

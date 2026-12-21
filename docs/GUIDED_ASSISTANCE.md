@@ -24,6 +24,8 @@ The first field contains exact catalog keys or additional hold and plan outcomes
 
 | Keys | Owner | Method | Evidence | Question | Supported next check | Missing or conflicting evidence |
 | --- | --- | --- | --- | --- | --- | --- |
+| workspace/ACTIVATE | Admin | Human | approved profile, group, signature | Is this a newer authorized scope for this employer? | Record activation and recheck submissions | Retain the current revision |
+| workspace/RECORD | Specialist | Human | assigned task, evidence revision, selected finding | Are the sources current for this finding? | Record the confirmed finding and retain the hold | Refresh evidence with the assigned team |
 | schedule/CONFIRM_COMPARISON | Pricing | Human | signed version, service date, matched entries | Is the comparison current for every submitted line? | Record the checked comparison and retain all other holds | Obtain current signed terms |
 | schedule/REQUEST_EVIDENCE | Specialist | Human | assigned finding, missing source | What written evidence is still needed? | Record the request and await new evidence | Retain the hold with the assigned team |
 | schedule/DISPUTE | Specialist | Human | source version, disputed entry | What conflicts with the supplied evidence? | Record the dispute for correction | Request an authoritative correction |

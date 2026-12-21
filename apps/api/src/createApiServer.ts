@@ -1,3 +1,4 @@
+import { ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
 import { refreshReads } from './refreshReads.js';
@@ -161,6 +162,10 @@ export function createApiServer(
   rehearsal = paymentRehearsal(),
   recoveryFolder?: string,
   comparisonReviewers: ReadonlySet<string> = new Set(),
+  scheduleAccess?:(employee:VerifiedEmployee)=>{
+    inbox(actor:EmployeeAudit):Promise<ScheduleInbox>;
+    command(actor:EmployeeAudit,command:ScheduleCommand):Promise<void>;
+  }|undefined,
 ) {
   const overviews = refreshReads<Overview>();
   const registers = refreshReads<LocalRuns>();
@@ -281,6 +286,7 @@ export function createApiServer(
           role,
           expiresAt: employee?.expiresAt ?? null,
           workspaceKey: employee?.workspaceKey,
+          ...(employee && scheduleAccess?.(employee) && role!=='observer'?{scheduleReview:true}:{}),
         });
       if (local && request.method === 'GET' && request.url === '/api/hold-checks') {
         response.setHeader('Cache-Control', 'no-store');
@@ -331,6 +337,37 @@ export function createApiServer(
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
+      if(path==='/api/schedule-inbox'){
+        response.setHeader('Cache-Control','no-store');
+        const workspace=employee && scheduleAccess?.(employee);
+        if(!workspace || !attribution || !['admin','pricing','benefits','reviewer','finance'].includes(role))
+          return send(403,{error:'permission_denied'});
+        if(request.method==='GET'){
+          try{
+            const result=await readForSession(workspace.inbox(attribution));
+            if(result)return send(200,ScheduleInbox.parse(result.data));
+            return;
+          }catch{return send(409,{error:'unverified_evidence'});}
+        }
+        if(request.method!=='POST')return send(405,{error:'invalid_method'});
+        if(!displayed||request.headers['content-type']!=='application/json'||request.headers['x-synthetic-run']!=='1')
+          return send(403,{error:'permission_denied'});
+        let body='';
+        for await(const chunk of request){
+          body+=chunk;
+          if(body.length>1024)return send(413,{error:'too_large'});
+        }
+        let command:ScheduleCommand;
+        try{command=ScheduleCommand.parse(JSON.parse(body));}
+        catch{return send(400,{error:'invalid_request'});}
+        if(command.action==='ACTIVATE'&&role!=='admin')return send(403,{error:'permission_denied'});
+        if(!(await maySubmit()))return;
+        try{
+          await workspace.command(attribution,command);
+          if(!(await currentAccess()))return send(401,{error:'unauthorized'});
+          return send(200,{recorded:true});
+        }catch{return send(409,{error:'evidence_changed'});}
+      }
       if (
         local &&
         request.method === 'GET' &&

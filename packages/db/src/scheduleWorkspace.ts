@@ -1,0 +1,220 @@
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  ProcessingPolicy,
+  ScheduleCommand,
+  ScheduleInbox,
+  type EmployeeAudit,
+} from '@rez-claims/contracts';
+import type { Prisma, PrismaClient } from './generated/prisma/client.js';
+import type { ClaimRoute } from '@rez-claims/x12';
+import type { createScheduleTasks } from './scheduleTasks.js';
+
+export const digest = (value: unknown) =>
+  createHash('sha256').update(JSON.stringify(value)).digest('hex');
+type Tx = Prisma.TransactionClient;
+export async function currentPolicy(tx: Tx, p: ProcessingPolicy) {
+  const { organization, group: employer_group } = p;
+  await tx.$executeRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${JSON.stringify([organization, employer_group])}, 8))`;
+  return tx.local_schedule_policies.findFirst({
+    where: { organization, employer_group },
+    orderBy: { revision: 'desc' },
+  });
+}
+export type ScheduleHost = {
+  profiles: readonly unknown[];
+  route: ClaimRoute;
+  readVerifiedArchive: (hash: string) => Promise<Uint8Array | null | undefined>;
+};
+function summary(p: ProcessingPolicy) {
+  const { mappings, sourceSha256, ...profile } = p;
+  return { ...profile, fingerprint: digest(p) };
+}
+
+// One trusted host per employer scope. Only preconfigured profiles can be selected.
+export function scheduleWorkspace(
+  db: PrismaClient,
+  evaluate: ReturnType<typeof createScheduleTasks>['evaluate'],
+  host: ScheduleHost,
+) {
+  const profiles = host.profiles.map((p) => ProcessingPolicy.parse(p));
+  const first = profiles[0];
+  if (
+    !first ||
+    profiles.some((p) => p.organization !== first.organization || p.group !== first.group) ||
+    new Set(profiles.map((p) => p.revision)).size !== profiles.length
+  )
+    throw Error('INVALID_SCOPE');
+  const scope = first;
+  const route = structuredClone(host.route);
+  async function active(tx: Tx) {
+    const row = await currentPolicy(tx, scope);
+    if (!row) return null;
+    const profile = profiles.find(
+      (p) => digest(p) === row.policy_hash && p.revision === row.revision,
+    );
+    if (!profile) throw Error('UNKNOWN_POLICY');
+    return profile;
+  }
+  async function load(receiptId: string) {
+    const receipt = await db.inbound_files.findUniqueOrThrow({ where: { receipt_id: receiptId } });
+    const bytes = await host.readVerifiedArchive(receipt.sha256);
+    if (!bytes) throw Error('ARCHIVE_READ_FAILED');
+    return bytes;
+  }
+  // A changed scope must not silently discard work from an earlier activation.
+  async function stale(tx: Tx, p: ProcessingPolicy) {
+    return tx.$queryRaw<Array<{ receipt: string; ordinal: number }>>`
+ SELECT t.receipt_id AS receipt,t.ordinal FROM local_schedule_tasks t
+ JOIN local_schedule_policies a ON a.policy_hash=t.policy_hash
+ WHERE a.organization=${p.organization} AND a.employer_group=${p.group} AND a.revision<${p.revision}
+ AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id AND n.ordinal=t.ordinal AND n.revision>t.revision)
+ ORDER BY t.receipt_id,t.ordinal`;
+  }
+  return {
+    async recheck() {
+      const { profile, rows } = await db.$transaction(async (tx) => {
+        const profile = await active(tx);
+        if (!profile) throw Error('NO_POLICY');
+        return { profile, rows: await stale(tx, profile) };
+      });
+      let failed = 0;
+      for (const { receipt, ordinal } of rows) {
+        try {
+          await evaluate(receipt, ordinal, await load(receipt), route, profile);
+        } catch {
+          failed++;
+        }
+      }
+      return { checked: rows.length - failed, failed };
+    },
+    async process(receiptId: string, ordinal: number) {
+      const p = await db.$transaction(active);
+      if (!p) throw Error('NO_POLICY');
+      return evaluate(receiptId, ordinal, await load(receiptId), route, p);
+    },
+    async inbox(employee: EmployeeAudit) {
+      return db.$transaction(async (tx) => {
+        const p = await active(tx);
+        const choices =
+          employee.role === 'admin'
+            ? profiles.filter((v) => v.revision > (p?.revision ?? 0)).map(summary)
+            : [];
+        const rows = p
+          ? await tx.$queryRaw<
+              Array<{
+                taskId: string;
+                fingerprint: string;
+                ordinal: number;
+                revision: number;
+                data: {
+                  lines?: unknown[];
+                  form: string;
+                  gate: { reason: string; line: string | null; status: string; matches: unknown[] };
+                  followup?: string;
+                };
+                outcome: string | null;
+              }>
+            >`
+ SELECT t.id AS "taskId", t.fingerprint,t.ordinal,t.revision,t.evidence AS data,r.outcome
+ FROM local_schedule_tasks t LEFT JOIN local_schedule_reviews r ON r.task_id=t.id
+ WHERE t.policy_hash=${digest(p)} AND t.evidence->>'owner'=${employee.role}
+ AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id AND n.ordinal=t.ordinal AND n.revision>t.revision)
+ ORDER BY r.outcome IS NOT NULL,t.id`
+          : [];
+        return ScheduleInbox.parse({
+          outstanding: p && employee.role === 'admin' ? (await stale(tx, p)).length : 0,
+          active: p ? summary(p) : null,
+          choices,
+          rows: rows.map(({ data, ...row }) => ({
+            ...row,
+            lines: data.lines ?? [],
+            form: data.form,
+            reason: data.followup ?? data.gate.reason,
+            line: data.gate.line,
+            matches: data.gate.matches,
+            comparable: data.gate.status === 'REVIEW_REQUIRED',
+          })),
+        });
+      });
+    },
+    async command(employee: EmployeeAudit, input: ScheduleCommand) {
+      const cmd = ScheduleCommand.parse(input);
+      if (cmd.action === 'ACTIVATE') {
+        const profile = profiles.find((v) => digest(v) === cmd.fingerprint);
+        if (employee.role !== 'admin' || !profile || profile.revision <= cmd.previous)
+          throw Error('NOT_ALLOWED');
+        return db.$transaction(async (tx) => {
+          const prev = await active(tx);
+          if ((prev?.revision ?? 0) !== cmd.previous) throw Error('STALE_POLICY');
+          if (profile.professional || profile.outpatient) {
+            await tx.$queryRaw`SELECT id FROM fee_schedules WHERE version=${profile.scheduleVersion} FOR UPDATE`;
+            await tx.$queryRaw`SELECT entry_id FROM fee_schedule_entries WHERE schedule_id IN (SELECT id FROM fee_schedules WHERE version=${profile.scheduleVersion}) ORDER BY entry_id FOR SHARE`;
+            const s = await tx.fee_schedules.findUnique({
+              where: { version: profile.scheduleVersion },
+              include: { entries: true },
+            });
+            if (
+              !s ||
+              s.status !== 'SIGNED' ||
+              !s.signed_by?.trim() ||
+              s.source_sha256 !== profile.sourceSha256 ||
+              s.effective_from > s.effective_through
+            )
+              throw Error('UNSIGNED');
+            for (const setting of ['PROFESSIONAL', 'OUTPATIENT']) {
+              if (!(setting === 'PROFESSIONAL' ? profile.professional : profile.outpatient))
+                continue;
+              const maps = profile.mappings.filter((m) => m.setting === setting);
+              if (
+                !maps.length ||
+                maps.some(
+                  (m) =>
+                    !s.entries.some(
+                      (e) =>
+                        e.setting === setting && e.entry_id === m.entry && e.basis === 'PER_UNIT',
+                    ),
+                )
+              )
+                throw Error('INVALID_MAPPING');
+            }
+          }
+          const event = await tx.audit_events.create({
+            data: {
+              actor: 'admin',
+              employee_id: employee.employeeId,
+              employee_role: 'admin',
+              entity: 'schedule_policy',
+              entity_id: randomUUID(),
+              action: 'ACTIVATE',
+            },
+          });
+          await tx.local_schedule_policies.create({
+            data: {
+              organization: profile.organization,
+              employer_group: profile.group,
+              revision: profile.revision,
+              policy_hash: cmd.fingerprint,
+              event_id: event.id,
+            },
+          });
+        });
+      }
+      const { task, p } = await db.$transaction(async (tx) => {
+        const p = await active(tx);
+        const task = await tx.local_schedule_tasks.findUniqueOrThrow({ where: { id: cmd.taskId } });
+        if (
+          !p ||
+          task.policy_hash !== digest(p) ||
+          task.fingerprint !== cmd.fingerprint ||
+          (task.evidence as { owner: string }).owner !== employee.role
+        )
+          throw Error('STALE_REVIEW');
+        return { task, p };
+      });
+      await evaluate(task.receipt_id, task.ordinal, await load(task.receipt_id), route, p, {
+        employee,
+        review: cmd,
+      });
+    },
+  };
+}

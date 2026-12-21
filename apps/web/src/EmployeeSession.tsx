@@ -5,11 +5,12 @@ import { ManagedEmployee, Operator } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
 export const employeeSession = z.union([
-  ManagedEmployee.extend({ mode: z.literal('managed') }),
+  ManagedEmployee.extend({ mode: z.literal('managed'),scheduleReview:z.boolean().optional() }),
   z.strictObject({
     mode: z.literal('managed'),
     role: Operator.exclude(['sandbox']),
     expiresAt: z.null(),
+    scheduleReview:z.boolean().optional(),
     workspaceKey: z.never().optional(),
   }),
   z.strictObject({

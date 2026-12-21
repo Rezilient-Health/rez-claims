@@ -1,0 +1,96 @@
+.schedule-inbox {
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.schedule-inbox h2,
+.schedule-inbox p {
+  margin: 0;
+}
+.schedule-inbox article {
+  border-top: 1px solid #d5e3f3;
+}
+.schedule-inbox .schedule-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  background: white;
+  color: #062548;
+  gap: 12px;
+  padding: 14px 0;
+  border: 0;
+  min-height: 48px;
+  white-space: normal;
+}
+.schedule-row strong {
+  color: #194bce;
+}
+.schedule-inbox small,
+.schedule-proof span {
+  display: block;
+  color: #425f7c;
+  margin-top: 4px;
+}
+.schedule-proof,
+.schedule-inbox form {
+  background: #f2f7ff;
+  border-radius: 10px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.schedule-proof form {
+  padding: 0;
+}
+.schedule-inbox label {
+  display: grid;
+  gap: 8px;
+  height: auto;
+  min-width: 0;
+}
+.schedule-inbox select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.schedule-inbox .schedule-check {
+  display: flex;
+  align-items: flex-start;
+  line-height: 1.5;
+}
+.schedule-inbox .schedule-check input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.schedule-inbox .claim-button {
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .schedule-inbox .schedule-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+}
+.schedule-inbox article {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+.panel.schedule-inbox > h2 {
+  padding: 0;
+}
+.schedule-inbox .schedule-check {
+  flex-wrap: nowrap;
+}
+.schedule-inbox form {
+  max-width: 640px;
+  grid-template-columns: minmax(0, 1fr);
+}

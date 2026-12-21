@@ -121,11 +121,21 @@ const byQuestion = new Map(
   examples.map(([key, finding, ...facts]) => [instruction(key).question, { finding, facts }]),
 );
 
-export function exampleTask(key, input) {
+function fixture(key, variant) {
+  if (variant === 'signed' && key === 'hold/CODE_NOT_ON_SCHEDULE') return {
+    finding:'SUPPORTS',
+    facts:['The April 10 service is LAB at the office.', 'The only modifier is SYNM.',
+      'An authorized amendment effective April 1 through April 30 explicitly covers office LAB with SYNM.']
+  };
+  if (variant !== undefined) throw Error('Unsupported fixture');
+  return byQuestion.get(instruction(key).question);
+}
+
+export function exampleTask(key, input, variant) {
   const decision = guide(key, input);
   if (decision.kind !== 'COMPARE') return;
   const { task } = decision;
-  const example = byQuestion.get(task.question);
+  const example = fixture(key,variant);
   if (!example || example.facts.length !== task.sources.length)
     throw Error('Missing synthetic comparison ' + key);
   const slots = task.sources.map((s) => s.slot);
@@ -152,9 +162,9 @@ export function exampleTask(key, input) {
 
 // Only injected test doubles are used by the suite. Recheck the current decision
 // after completion. The independent fixture verdict is never included in the prompt.
-export async function rehearse(key, snapshot, provider, timeout = 1000) {
+export async function rehearse(key, snapshot, provider, timeout = 1000, variant) {
   const initial = structuredClone(snapshot());
-  const task = exampleTask(key, initial.state);
+  const task = exampleTask(key, initial.state, variant);
   if (!task) return guide(key, initial.state);
   try {
     return await runAnalysis(provider, task, timeout, (answer) => {
@@ -164,7 +174,7 @@ export async function rehearse(key, snapshot, provider, timeout = 1000) {
         JSON.stringify(current.state) !== JSON.stringify(initial.state)
       )
         return { kind: 'REFRESH' };
-      const expected = byQuestion.get(instruction(key).question).finding;
+      const expected = fixture(key,variant).finding;
       if (
         answer?.finding !== expected ||
         (expected === 'INSUFFICIENT' &&

@@ -1,4 +1,9 @@
-import { createHash } from 'node:crypto';
+import {
+  digest,
+  currentPolicy,
+  scheduleWorkspace,
+  type ScheduleHost,
+} from './scheduleWorkspace.js';
 import {
   ProcessingPolicy,
   scheduleOutcomes,
@@ -6,13 +11,12 @@ import {
   type decisionLibrary,
   type EmployeeAudit,
 } from '@rez-claims/contracts';
-import { submissionGate } from '@rez-claims/domain';
+import { submissionGate, followupRoute, type FollowupEvidence } from '@rez-claims/domain';
 import { indexClaimArchive, inspectTestSubmissions, type ClaimRoute } from '@rez-claims/x12';
 import { controlScope } from './controlExamples.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { claimsAdapter } from './claimsAdapter.js';
 
-const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 type Review = {
   taskId: string;
   fingerprint: string;
@@ -29,9 +33,20 @@ const roles: Record<string, string> = {
 
 // Worker-only boundary. Configuration and authenticated employee come from the
 // host. Every action reopens the original and re-evaluates the pinned schedule.
-export function createScheduleTasks(url: string, library: ReturnType<typeof decisionLibrary>) {
+export function createScheduleTasks(
+  url: string,
+  library: ReturnType<typeof decisionLibrary>,
+  readHistory?: (
+    receiptId: string,
+    ordinal: number,
+    policy: ProcessingPolicy,
+  ) => Promise<FollowupEvidence>,
+) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
-  return {
+  const store = {
+    workspace(host: ScheduleHost) {
+      return scheduleWorkspace(db, store.evaluate, host);
+    },
     close: () => db.$disconnect(),
     async evaluate(
       receiptId: string,
@@ -50,6 +65,8 @@ export function createScheduleTasks(url: string, library: ReturnType<typeof deci
       return db.$transaction(
         async (tx) => {
           await tx.$executeRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${receiptId}, 3))`;
+          const pinned = await currentPolicy(tx, policy);
+          if (pinned && pinned.policy_hash !== digest(policy)) throw Error('STALE_POLICY');
           const receipt = await tx.inbound_files.findUniqueOrThrow({
             where: { receipt_id: receiptId },
             include: { test_control: true },
@@ -114,13 +131,28 @@ export function createScheduleTasks(url: string, library: ReturnType<typeof deci
                 : ['INTAKE_REVIEW', 'NON_ORIGINAL', 'SPECIAL_REVIEW'].includes(gate.reason)
                   ? plan.primary.owner
                   : 'Pricing';
-          const owner = roles[primary];
+          const history =
+            gate.reason === 'NON_ORIGINAL' && readHistory
+              ? await readHistory(receiptId, ordinal, structuredClone(policy))
+              : undefined;
+          const followup =
+            gate.reason === 'NON_ORIGINAL'
+              ? followupRoute(item, policy, history ?? { history: [] })
+              : undefined;
+          const owner = followup?.role ?? roles[primary];
           if (!owner) throw Error('UNKNOWN_OWNER');
           const evidence = {
             organization: policy.organization,
             archive: receipt.sha256,
             schedule: policy.scheduleVersion,
             scheduleHash: digest(schedule),
+            ...(followup ? { followup: followup.step, historyHash: digest(history ?? null) } : {}),
+            lines: item.lines.map((l) => ({
+              line: l.number,
+              billedCents: l.cents,
+              units: l.units,
+              dates: l.dates,
+            })),
             form: item.form,
             owner,
             gate,
@@ -205,4 +237,5 @@ export function createScheduleTasks(url: string, library: ReturnType<typeof deci
       );
     },
   };
+  return store;
 }

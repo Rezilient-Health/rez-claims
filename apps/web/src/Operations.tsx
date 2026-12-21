@@ -1,3 +1,4 @@
+import { SchedulePanel } from './SchedulePanel.js';
 import { WorkflowLibrary } from './WorkflowLibrary.js';
 import { ReviewLab } from './ReviewAnalysis.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
@@ -1615,6 +1616,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
           <WorkbookReview />
         </>
       )}
+      {tab==='Reference data' && role==='admin' && <SchedulePanel controls role={role}/>}
+      {tab === 'Claims' && <SchedulePanel role={role}/>}
       {tab === 'Reference data' &&
         (versions.data ? (
           <ReferenceAdmin

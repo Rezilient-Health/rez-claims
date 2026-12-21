@@ -28,4 +28,17 @@ The existing private workbook preview stays browser-only. Opening a proposal can
 
 Run `npm run check`, then `npm run replay:837`. The task report separates the disabled default from an explicit fictional comparison profile. Run `node scripts/schedule-tasks.postgres.mjs` and `node scripts/schedule-scope-browser.mjs` with the local sandbox database available. The database drill uses an isolated database and a fictional signature.
 
-Before wider use, add governed policy storage, bind it to the authenticated workspace and current signed schedule, connect employee actions to the persisted task queue, and verify all downstream effects against partner data. Configuration and employee identity in these tests are trusted worker inputs. No production toggle or external send is enabled.
+## Managed employee review
+
+A trusted host creates one `createScheduleTasks(...).workspace(host)` per employer group. It supplies the approved profile list, trusted test route and verified archive reader. Retain the active profile during deployment. Resolve the workspace from verified employee membership through the schedule access callback on `createApiServer`. The standard local server has no such membership resolver. Simulation roles and Demo cannot enable this panel.
+
+1. In **Operations → Reference data**, an administrator reviews the group, version and settings and explicitly confirms activation. An enabled comparison requires a signed schedule with matching digest and mapped per-unit entries. To suspend comparisons, provision a newer revision with both settings off. No browser request can supply a new rate or edit a profile.
+2. The worker calls `process(receiptId, ordinal)` for each registered, scoped receipt. After a change call `recheck()` to replay prior managed tasks. Pending rechecks remain counted for Operations. Failed reads need investigation and a new worker pass. The previous revision remains in history.
+3. **Review queue** and **Operations → Claims** show the assigned team's current tasks. Inspect the service evidence, choose a finding and check the confirmation box. Only a complete comparison permits confirmation. A dispute or evidence request records an internal finding. The source and policy are checked again on submission.
+4. A trusted history reader may supply verified prior controls and an independently matched settlement snapshot for the receipt and ordinal. Refresh after evidence changes. A missing original remains with review. A prior payout or remittance requires Finance. A balanced settlement still needs reversal review. The host must ensure consistent snapshots. No bank action, reversal, remittance or partner contact is performed.
+
+Run `node scripts/schedule-inbox-browser.mjs` with the isolated database available after building. This exercises the managed host with disposable employee identities. Production directory mapping, automatic worker scheduling, authoritative history feeds and partner signoff remain open.
+
+## Pricing investigation lab
+
+With the local AI lab enabled, start `npm run ai:lab` and open **Operations → Tests**. Select a fictional missing rate, dated amendment or competing entry and confirm the scenario. The lab accepts only fixed case keys. It passes fictional facts through the shared question, citation checks and configured model adapter. An applicable amendment leads to a linked recheck for human review. Missing terms or precedence require written clarification from Pricing. An invalid response leaves the manual check available. The lab has no access to managed review actions or real claim data.

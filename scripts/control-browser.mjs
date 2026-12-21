@@ -5,8 +5,8 @@ import { preview } from 'vite';
 import { createApiServer, createPreview } from '@rez-claims/api';
 import { checkResizing, checkPhonePanel } from './phone-layout.mjs';
 
-export async function withControlBrowser(root, intake, visit, local, outDir = 'dist') {
-  const server = createApiServer(createPreview(root), intake, local);
+export async function withControlBrowser(root, intake, visit, local, outDir = 'dist', managed) {
+  const server = createApiServer(createPreview(root), intake, local, managed?.access, undefined, undefined, undefined, managed?.schedule);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   let web, browser;
