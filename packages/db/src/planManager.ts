@@ -96,7 +96,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   const previous = requests.filter(r => proposal && samePlan(r.line, proposal));
   const base = Math.max(0, ...previous.map(r => r.version));
   const canSubmit =
-    !!proposal &&
+    !!proposal && !!evidence?.written &&
     !linked &&
     !previous.some(r => {
       if (r.decision?.action !== 'publish') return false;
@@ -114,6 +114,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
       (role === 'benefits' && c.owner === 'BENEFITS') ||
       (role === 'reviewer' && c.owner === 'REVIEWER'));
   return {
+    written: evidence?.written,
     proposal: evidence?.step === 'VERIFY' ? proposal : undefined,
     base,
     batch: c.batch_id,
@@ -187,6 +188,7 @@ export async function savePlanChange(
     revision = null,
     request = id;
   let line: PlanLine, version: number;
+  let written: PlanEvent['written'];
   let snapshot: Awaited<ReturnType<typeof impact>> | undefined;
   if (change.action === 'publish' || change.action === 'reject') {
     const row = requests.find((e) => e.id === change.target);
@@ -211,7 +213,8 @@ export async function savePlanChange(
     }
   } else {
     if (change.action === 'link') {
-      const { proposal, finding, batch: run, base } = await inspect(tx, lib, change.claim, role);
+      const { proposal, finding, batch: run, base, written: source } = await inspect(tx, lib, change.claim, role);
+      written = source;
       if (
         !proposal ||
         !finding.canLink ||
@@ -231,8 +234,12 @@ export async function savePlanChange(
         if (!source || Boolean(source.employee_id) !== Boolean(employee)) throw Error('FORBIDDEN');
         request = change.target;
       } else action = 'propose';
-    } else if (change.action === 'propose') line = change.line;
+    } else if (change.action === 'propose') {
+      line = change.line;
+      written = change.written;
+    }
     else throw Error('INVALID');
+    if (!written || written.received > new Date().toISOString().slice(0,10)) throw Error('INVALID_SOURCE');
     const prior = requests.filter((r) => samePlan(r.line, line));
     const last = Math.max(0, ...prior.map((r) => r.version));
     if (change.action === 'propose' && change.base !== last) throw Error('STALE');
@@ -266,6 +273,7 @@ export async function savePlanChange(
       claim,
       batch,
       revision,
+      ...(written && { written }),
       ...(snapshot && { impact_snapshot: snapshot }),
     },
   });

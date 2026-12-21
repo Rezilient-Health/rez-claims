@@ -104,6 +104,7 @@ await browserSandbox((lab) =>
           await page.getByText('View linked request').waitFor();
           const [proposal] = (await store.planLibrary()).events;
           assert.equal(proposal.action, 'propose');
+          assert.equal(proposal.written.source,'SYN-TERM');
           assert.equal(proposal.claim, claim.id);
           assert.equal(proposal.revision, claim.version);
           assert.deepEqual(proposal.line.reference, reference);
@@ -156,8 +157,10 @@ await browserSandbox((lab) =>
           await button('Preview impact').click();
           const preview = page.getByRole('region', { name: 'Impact preview' });
           await preview.getByText('Linked 2', { exact: true }).waitFor();
+          await preview.getByText('Written sources · 2').click();
+          assert.equal(await preview.getByText(/Reference SYN-TERM/).count(),2);
           await preview.getByText('Held for review · 3').click();
-          await preview.getByText(new RegExp('Claim ' + claim.id.slice(0, 8))).waitFor();
+          await preview.getByText(new RegExp('Claim ' + claim.id.slice(0, 8) + ' · Linked ·')).waitFor();
           const { digest } = await store.planImpact(proposal.id, 'sandbox');
           const publish = { action: 'publish', target: proposal.id, confirmed: true, digest };
           await assert.rejects(store.planChange(publish, 'benefits'));
@@ -226,7 +229,8 @@ await browserSandbox((lab) =>
           }
           await page.setViewportSize({width:1440,height:900});
           const next = {
-            action: 'propose',
+            action: 'propose', confirmed:true,
+            written:{authority:'SYN-PLAN',source:'SYN-AMEND',received:'2026-01-01'},
             base: 1,
             line: { ...proposal.line, reference: { ...reference, version: 'B' } },
           };
@@ -237,6 +241,8 @@ await browserSandbox((lab) =>
             ),
             /OVERLAP/,
           );
+          await assert.rejects(store.planChange({...next,confirmed:false},'benefits'));
+          await assert.rejects(store.planChange({...next,written:{...next.written,received:'2099-01-01'}},'benefits'));
           const draft = await store.planChange(next, 'benefits');
           const impact = await store.planImpact(draft.id, 'sandbox');
           await store.planChange(
@@ -281,6 +287,30 @@ await browserSandbox((lab) =>
           );
           const restored = await store.planFinding(claim.id, 'reviewer');
           assert.equal(restored.version, 4);
+          await page.goto(origin + '/operations?tab=Benefits&section=plans');
+          await page.getByText(/SYN-A · SYN-P · .* versions/).click();
+          const form = page.locator('details').filter({has:page.getByText('Propose a rule version')}).last();
+          await form.locator('summary').click();
+          await form.locator('select').selectOption({index:1});
+          for (const [label,value] of Object.entries({
+            'Service code':'VISIT','Document section':'SYN-B','Source version':'SYN-C',
+            'Effective from':start,Through:end,'Responding authority':'SYN-A',
+            'Response reference':'SYN-B','Received on':'2026-04-11'
+          })) await form.getByLabel(label).fill(value);
+          const confirm = form.getByRole('checkbox');
+          await confirm.check();
+          assert.ok(await form.getByRole('button').isEnabled());
+          await form.getByLabel('Response reference').fill('SYN-C');
+          assert.equal(await confirm.isChecked(),false);
+          assert.ok(await form.getByRole('button').isDisabled());
+          for(const width of [1280,320]){
+            await page.setViewportSize({width,height:920});
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+            const box = await confirm.boundingBox();
+            const caption = await form.getByText('I verified this shared proposal against the written response.').boundingBox();
+            assert.ok(caption.x >= box.x + box.width && Math.abs(caption.y-box.y)<5);
+            if(process.env.PLAN_SHOTS)await form.screenshot({path:process.env.PLAN_SHOTS+'draft-'+width+'.png'});
+          }
           const checkRoute=async()=> (await store.planFinding(claim.id,'reviewer')).routing;
           assert.equal((await checkRoute()).schedule,'SYN-V1');
           const schedules=createScheduleStore(lab.url,'synthetic-fixtures');

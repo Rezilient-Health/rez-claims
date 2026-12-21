@@ -23,9 +23,19 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
   const rule = line.reference;
   const links = new Map(draft.links.map((l) => [l.claim!, l.revision]));
   const conflicts: string[] = [];
+  const sources = [draft, ...draft.links.filter((link) => link.id !== draft.id)]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .flatMap((entry) => {
+      if (!entry.written || entry.written.received > entry.at.slice(0, 10)) {
+        conflicts.push('Missing dated source for request event ' + entry.id.slice(0, 8));
+        return [];
+      }
+      return [{ event: entry.id, claim: entry.claim, written: entry.written }];
+    });
   const rows: PlanImpactRow[] = [];
   for (const prior of requests) {
-    if (prior.id === target || prior.decision?.action === 'reject' || !samePlan(line, prior.line)) continue;
+    if (prior.id === target || prior.decision?.action === 'reject' || !samePlan(line, prior.line))
+      continue;
     const ref = prior.line.reference;
     if (ref.start > rule.end || ref.end < rule.start) continue;
     if (!prior.decision || ref.start !== rule.start || ref.end !== rule.end)
@@ -138,7 +148,11 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           row.reason = 'Different employer group or plan';
         } else if (c.claim_state === 'REJECTED') {
           row.reason = 'Rejected at intake';
-        } else if (c.claim_state === 'APPROVED' || c.payment_state !== 'NONE' || c.remit_state !== 'NONE') {
+        } else if (
+          c.claim_state === 'APPROVED' ||
+          c.payment_state !== 'NONE' ||
+          c.remit_state !== 'NONE'
+        ) {
           row.status = 'historical';
           row.reason = 'Approved, payment started or remitted. Review separately.';
         } else if (c.claim_state === 'HELD') {
@@ -167,7 +181,8 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
     }
   }
   for (const id of links.keys())
-    if (!claims.some((c) => c.id === id)) conflicts.push('Missing linked claim · ' + id.slice(0, 8));
+    if (!claims.some((c) => c.id === id))
+      conflicts.push('Missing linked claim · ' + id.slice(0, 8));
   // Bind the complete displayed snapshot without binding the time of the read.
   const digest = createHash('sha256')
     .update(
@@ -176,10 +191,11 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         version,
         line,
         conflicts,
+        sources,
         evidence,
         rows,
       }),
     )
     .digest('hex');
-  return PlanImpact.parse({ target, version, line, rows, conflicts, digest });
+  return PlanImpact.parse({ target, version, line, rows, conflicts, sources, digest });
 }
