@@ -296,6 +296,7 @@
       "workspace/RECORD",
       "workspace/CODING_REPLY",
       "workspace/CLOSE_REQUEST",
+      "workspace/ADJUSTMENT",
       "workspace/DISPUTE_DECISION",
       "workspace/STEP",
       "managed/INSPECT",

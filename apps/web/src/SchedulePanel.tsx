@@ -1,4 +1,4 @@
-import { DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
+import { FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp } from './CodingFollowUp.js';
 import { createContext, useContext, useState } from 'react';
@@ -285,38 +285,57 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <small>
                     Claim {row.ordinal} in this submission · Task {row.taskId.slice(0, 8)}
                   </small>
-                  {row.exposure && (
-                    <div>
-                      <b>{row.exposure.kind} · Prior financial activity</b>
-                      <span>Expected · {currency.format(row.exposure.expected / 100)}</span>
-                      <span>
-                        Bank · {row.exposure.bank ? title(row.exposure.bank) : 'No record'}
-                        {row.exposure.bankAmount !== null &&
-                          ' · ' + currency.format(row.exposure.bankAmount / 100)}
-                      </span>
-                      <span>
-                        835 ·{' '}
-                        {row.exposure.paid === null
-                          ? 'Amount unavailable'
-                          : currency.format(row.exposure.paid / 100)}
-                        {row.exposure.acknowledged
-                          ? ' · Acknowledged'
-                          : ' · Acknowledgment pending'}
-                      </span>
-                      <small>
-                        Payment blocked. Verify the original before requesting an adjustment.
-                      </small>
-                    </div>
+                  {row.exposure?.adjustment ? (
+                    <FinancialComparison data={row.exposure.adjustment} />
+                  ) : (
+                    row.exposure && (
+                      <div>
+                        <b>{row.exposure.kind} · Prior financial activity</b>
+                        <span>Expected · {currency.format(row.exposure.expected / 100)}</span>
+                        <span>
+                          Bank · {row.exposure.bank ? title(row.exposure.bank) : 'No record'}
+                          {row.exposure.bankAmount !== null &&
+                            ' · ' + currency.format(row.exposure.bankAmount / 100)}
+                        </span>
+                        <span>
+                          835 ·{' '}
+                          {row.exposure.paid === null
+                            ? 'Amount unavailable'
+                            : currency.format(row.exposure.paid / 100)}
+                          {row.exposure.acknowledged
+                            ? ' · Acknowledged'
+                            : ' · Acknowledgment pending'}
+                        </span>
+                        <small>
+                          Payment blocked. Verify the original before requesting an adjustment.
+                        </small>
+                      </div>
+                    )
                   )}
-                  {row.disputes?.map((record) => (
-                    <ScheduleDispute
-                      key={record.requestId + '/' + record.events.length}
-                      row={row}
-                      record={record}
-                      disabled={disabled}
-                      save={(cmd) => save.mutate(cmd)}
-                    />
-                  ))}
+                  {row.disputes
+                    ?.slice()
+                    .reverse()
+                    .map((record, index) => {
+                      const card = (
+                        <ScheduleDispute
+                          key={record.requestId + '/' + record.events.length}
+                          row={row}
+                          record={record}
+                          disabled={disabled}
+                          save={(cmd) => save.mutate(cmd)}
+                        />
+                      );
+                      return index > 0 ? (
+                        <details key={record.requestId}>
+                          <summary>
+                            Earlier dispute · {currency.format(record.amount / 100)}
+                          </summary>
+                          {card}
+                        </details>
+                      ) : (
+                        card
+                      );
+                    })}
                   {row.codingHistory?.map((request) => (
                     <CodingFollowUp
                       key={request.requestId + '/' + request.events.length}

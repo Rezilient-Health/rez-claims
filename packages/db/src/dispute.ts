@@ -1,7 +1,11 @@
-import { ScheduleCommand, type EmployeeAudit } from '@rez-claims/contracts';
+import { isDeepStrictEqual } from 'node:util';
+import { type Adjustment, ScheduleCommand, type EmployeeAudit } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
-export type DisputeDecision = Extract<ScheduleCommand, { action: 'DISPUTE_DECISION' }>;
+export type DisputeDecision = Extract<
+  ScheduleCommand,
+  { action: 'DISPUTE_DECISION' | 'ADJUSTMENT' }
+>;
 type Scope = {
   receipt: string;
   ordinal: number;
@@ -33,10 +37,12 @@ export async function decideDispute(
   actor: EmployeeAudit,
   input: DisputeDecision,
   current: Awaited<ReturnType<typeof activeDispute>>,
+  adjustment?: Adjustment,
+  authorizationKey?: string,
 ) {
   const cmd = ScheduleCommand.parse(input);
   if (
-    cmd.action !== 'DISPUTE_DECISION' ||
+    (cmd.action !== 'DISPUTE_DECISION' && cmd.action !== 'ADJUSTMENT') ||
     !current ||
     current.task_id !== cmd.requestId ||
     current.dispute_events.length !== cmd.sequence ||
@@ -49,6 +55,35 @@ export async function decideDispute(
     )
   )
     throw Error('INDEPENDENT_REVIEW_REQUIRED');
+  const events = current.dispute_events;
+  const last = events.at(-1)!;
+  const proposal = last.decision === 'PROPOSE';
+  if (last.decision === 'AUTHORIZE') throw Error('STALE_REVIEW');
+  if (cmd.action === 'ADJUSTMENT') {
+    if (
+      actor.role !== 'finance' ||
+      !actor.employeeId ||
+      (cmd.decision === 'PROPOSE'
+        ? proposal ||
+          !adjustment ||
+          !authorizationKey ||
+          adjustment.kind === 'BALANCED' ||
+          BigInt(adjustment.amount) !== events[0]!.amount ||
+          !['PAYMENT', 'REMITTANCE', 'RATE'].includes(events[0]!.reason ?? '')
+        : !proposal || last.event.employee_id === actor.employeeId)
+    )
+      throw Error('REVIEW_NOT_ALLOWED');
+    if (
+      cmd.decision === 'AUTHORIZE' &&
+      (!authorizationKey ||
+        last.task_id !== cmd.taskId ||
+        !isDeepStrictEqual(adjustment, last.adjustment) ||
+        (await tx.local_schedule_steps.findFirst({
+          where: { original_key: authorizationKey, step: { in: ['REVERSE', 'VOID_UNPAID'] } },
+        })))
+    )
+      throw Error('STALE_REVIEW');
+  } else if (proposal) throw Error('REVIEW_NOT_ALLOWED');
   const event = await tx.audit_events.create({
     data: {
       actor: actor.role,
@@ -65,6 +100,13 @@ export async function decideDispute(
       task_id: cmd.taskId,
       request_id: cmd.requestId,
       sequence: cmd.sequence + 1,
+      ...(cmd.action === 'ADJUSTMENT'
+        ? {
+            adjustment:
+              cmd.decision === 'DECLINE' ? (last.adjustment as Prisma.InputJsonValue) : adjustment!,
+            ...(cmd.decision === 'AUTHORIZE' ? { authorization_key: authorizationKey! } : {}),
+          }
+        : {}),
       decision: cmd.decision,
       reference: cmd.reference,
     },
