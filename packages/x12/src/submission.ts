@@ -18,6 +18,8 @@ type Line = Clinicians & {
 };
 export type Submission = Clinicians & {
   billingNpi?: string;
+  // Read only inside the verified archive comparison. Excluded from serialization.
+  billingTaxId?: string;
   form: Form;
   transaction: number;
   ordinal: number;
@@ -71,6 +73,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
   const results: Submission[] = [];
   let form: Form | undefined, claim: Submission | undefined, line: Line | undefined;
   let billingNpi: string | undefined;
+  let taxId: string | undefined, billingParty = false;
   let transaction = 0,
     start = 0,
     guide = '',
@@ -96,7 +99,8 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       start = results.length;
       ids.clear();
       level = billing = insured = group = order = '';
-      billingNpi = undefined;
+      taxId = billingNpi = undefined;
+      billingParty = false;
       provider = subscriber = patient = false;
     }
     if (tag === 'SE') {
@@ -111,7 +115,8 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       level = c;
       if (c === '20' && !b) {
         billing = a;
-        billingNpi = undefined;
+        taxId = billingNpi = undefined;
+        billingParty = false;
         insured = '';
         provider = subscriber = patient = false;
         group = order = '';
@@ -122,7 +127,11 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       } else if (c === '23' && insured && b === insured) patient = false;
       else throw Error('INVALID_HIERARCHY');
     }
+    if (!claim && level === '20' && tag === 'REF' && a === 'EI' && billingParty) {
+      taxId = taxId === undefined && /^\d{9}$/.test(b) ? b : '';
+    }
     if (!claim && tag === 'NM1') {
+      billingParty = level === '20' && a === '85';
       if (level === '20' && a === '85') {
         billingNpi = billingNpi === undefined && s[8] === 'XX' ? s[9]?.trim() ?? '' : '';
         provider = !!billingNpi;
@@ -169,6 +178,8 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
         !frequency
       )
         claim.issues.push('CLAIM_HEADER');
+      if (billingNpi && taxId)
+        Object.defineProperty(claim, 'billingTaxId', { value:taxId, enumerable:false });
       results.push(claim);
     }
     if (!claim) continue;
