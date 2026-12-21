@@ -174,7 +174,7 @@ jobs:
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/phone-demo.mjs
       - if: env.FULL == 'true'
-        run: node scripts/demo-handoff.mjs
+        run: node scripts/demo-handoff.mjs && node scripts/demo-parity.mjs
       - if: env.FULL == 'true'
         run: node scripts/demo-scenarios.mjs
       - if: env.FULL == 'true'
