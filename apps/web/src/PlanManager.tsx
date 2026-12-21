@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  WrittenReply,
+  writtenSummary,
   PlanLibrary,
   PlanEvent,
   PlanFinding,
@@ -23,7 +25,7 @@ import { BenefitLab } from './BenefitLab.js';
 
 const path = '/api/plan-manager';
 
-function usePlanData<T>(key: string, schema: { parse(input: unknown): T }, revision?:number) {
+function usePlanData<T>(key: string, schema: { parse(input: unknown): T }, revision?: number) {
   const { read, confirm } = useWorkspaceEvidence();
   return useQuery({
     queryKey: ['plan-manager', key, revision],
@@ -82,26 +84,36 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
     <div className="plan-shadow">
       <strong>Plan lookup · {row.status}</strong>
       <small>
-        {row.group ? row.group + ' · ' + row.plan : 'Confirm dated enrollment before linking a plan.'}
+        {row.group
+          ? row.group + ' · ' + row.plan
+          : 'Confirm dated enrollment before linking a plan.'}
       </small>
       {row.routing && (
         <div className="plan-route">
           <strong>{row.routing.status}</strong>
           <small>Service date · {row.date}</small>
-          {'schedule' in row.routing && <>
-            <small>Site · {row.routing.system} / {row.routing.location}</small>
-            <small>Contract · {row.routing.contract}</small>
-            <small>Schedule · {row.routing.schedule}</small>
-          </>}
-          <small>{{
-            'Group conflict': 'Benefits must reconcile the submitted group with enrollment.',
-            'Missing route': 'Ask Admin to verify the dated employer route.',
-            'Competing routes': 'Confirm the health system and service location with Benefits.',
-            'Missing schedule': 'Ask Pricing for the referenced schedule.',
-            'Unsigned schedule': 'Pricing must obtain a signed version.',
-            'Outside effective dates': 'Ask Pricing for a version covering the service date.',
-            'Signed schedule': 'Verify service codes and rates separately.',
-          }[row.routing.status]}</small>
+          {'schedule' in row.routing && (
+            <>
+              <small>
+                Site · {row.routing.system} / {row.routing.location}
+              </small>
+              <small>Contract · {row.routing.contract}</small>
+              <small>Schedule · {row.routing.schedule}</small>
+            </>
+          )}
+          <small>
+            {
+              {
+                'Group conflict': 'Benefits must reconcile the submitted group with enrollment.',
+                'Missing route': 'Ask Admin to verify the dated employer route.',
+                'Competing routes': 'Confirm the health system and service location with Benefits.',
+                'Missing schedule': 'Ask Pricing for the referenced schedule.',
+                'Unsigned schedule': 'Pricing must obtain a signed version.',
+                'Outside effective dates': 'Ask Pricing for a version covering the service date.',
+                'Signed schedule': 'Verify service codes and rates separately.',
+              }[row.routing.status]
+            }
+          </small>
         </div>
       )}
       {plan && row.plan && row.plan !== plan && (
@@ -134,11 +146,23 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
           {row.candidate ? 'Link existing change request' : 'Create plan change request'}
         </button>
       )}
-      {row.linkedStatus && <small role="status">Plan Manager · {row.linkedStatus}
-        {row.linkedStatus === 'Pending approval' && ' · Independent Admin review required.'}</small>}
-      {plan && !row.group && <small>Claim only. Ask an internal Admin to confirm coverage for {row.date} in Operations → Employers, then reopen this claim to submit the rule.</small>}
+      {row.linkedStatus && (
+        <small role="status">
+          Plan Manager · {row.linkedStatus}
+          {row.linkedStatus === 'Pending approval' && ' · Independent Admin review required.'}
+        </small>
+      )}
+      {plan && !row.group && (
+        <small>
+          Claim only. Ask an internal Admin to confirm coverage for {row.date} in Operations →
+          Employers, then reopen this claim to submit the rule.
+        </small>
+      )}
       {request && (
-        <Link className="claim-button" to={'/operations?tab=Benefits&section=requests&request=' + request}>
+        <Link
+          className="claim-button"
+          to={'/operations?tab=Benefits&section=requests&request=' + request}
+        >
           {row.linked ? 'View linked request' : 'View plan history'}
         </Link>
       )}
@@ -180,7 +204,15 @@ export function PlanManager({ role }: { role: Operator }) {
   );
 }
 
-function Library({ role, section, target }: { role: Operator; section: string; target: string | null }) {
+function Library({
+  role,
+  section,
+  target,
+}: {
+  role: Operator;
+  section: string;
+  target: string | null;
+}) {
   const q = usePlanData('', PlanLibrary);
   const change = usePlanChange();
   const [search, filter] = useState('');
@@ -196,7 +228,9 @@ function Library({ role, section, target }: { role: Operator; section: string; t
     );
   if (!q.data) return <p role="status">Loading plans…</p>;
   const requests = planRequests(q.data.events);
-  const scopes = q.data.scopes.filter((s) => (s.group + ' ' + s.plan).includes(search.trim().toUpperCase()));
+  const scopes = q.data.scopes.filter((s) =>
+    (s.group + ' ' + s.plan).includes(search.trim().toUpperCase()),
+  );
   const rows = requests.filter((r) =>
     target
       ? r.id === target
@@ -209,7 +243,11 @@ function Library({ role, section, target }: { role: Operator; section: string; t
     <section className="panel plan-library" aria-label="Plan manager">
       <div className="tools">
         <h2>
-          {section === 'plans' ? 'Plans' : section === 'history' ? 'Version history' : 'Change requests'}
+          {section === 'plans'
+            ? 'Plans'
+            : section === 'history'
+              ? 'Version history'
+              : 'Change requests'}
         </h2>
         {!target && (
           <input
@@ -356,14 +394,16 @@ function Library({ role, section, target }: { role: Operator; section: string; t
                   'target' in change.variables &&
                   change.variables.target === row.id && (
                     <p role="alert">
-                      Decision not confirmed. Refresh the request and preview the latest impact before trying
-                      again.
+                      Decision not confirmed. Refresh the request and preview the latest impact
+                      before trying again.
                     </p>
                   )}
               </article>
             );
           })}
-          {change.isSuccess && <p role="status">Decision recorded. View version history for the result.</p>}
+          {change.isSuccess && (
+            <p role="status">Decision recorded. View version history for the result.</p>
+          )}
         </>
       )}
     </section>
@@ -378,17 +418,35 @@ function status(decision?: PlanEvent) {
 }
 function Draft({ group, plan, events }: { group: string; plan: string; events: PlanEvent[] }) {
   const change = usePlanChange();
-  const [draft, set] = useState({ service: '', section: '', version: '', kind: '', start: '', end: '' });
+  const [draft, set] = useState({
+    service: '',
+    section: '',
+    version: '',
+    kind: '',
+    start: '',
+    end: '',
+  });
+  const [source, update] = useState({ authority: '', source: '', received: '' });
+  const [checked, confirm] = useState(false);
+  const written =
+    source.received <= new Date().toISOString().slice(0, 10)
+      ? WrittenReply.safeParse(source).data
+      : undefined;
   const { service, ...fields } = draft;
   const line = PlanLine.safeParse({ group, service, reference: { ...fields, plan } }).data;
   const previous = line ? planRequests(events).filter((r) => samePlan(r.line, line)) : [];
   const open = previous.some((r) => !r.decision);
   return (
-    <details className="zero-decision">
+    <details
+      className="zero-decision"
+      onChange={(e) => {
+        if ((e.target as HTMLInputElement).type !== 'checkbox') confirm(false);
+      }}
+    >
       <summary>Propose a rule version</summary>
       <p>
-        Use synthetic source identifiers. Dates must include the service period. To correct an existing
-        period, match both dates exactly.
+        Use synthetic source identifiers. Dates must include the service period. To correct an
+        existing period, match both dates exactly.
       </p>
       <label>
         Provision
@@ -420,16 +478,57 @@ function Draft({ group, plan, events }: { group: string; plan: string; events: P
           />
         </label>
       ))}
+      <strong>Written authority</strong>
+      <small>Enter the two synthetic IDs beginning with SYN- and the date received.</small>
+      {(['authority', 'source', 'received'] as const).map((k) => (
+        <label key={k}>
+          {
+            {
+              authority: 'Responding authority',
+              source: 'Response reference',
+              received: 'Received on',
+            }[k]
+          }
+          <input
+            value={source[k]}
+            type={k === 'received' ? 'date' : 'text'}
+            maxLength={20}
+            onChange={(e) => update({ ...source, [k]: e.target.value.toUpperCase() })}
+          />
+        </label>
+      ))}
+      {source.received && !written && <small role="alert">Check the IDs and received date.</small>}
       {open && <p>Review the existing change request first.</p>}
+      <label className="zero-confirm">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={!line || !written || open}
+          onChange={(e) => confirm(e.target.checked)}
+        />
+        <span>I verified this shared proposal against the written response.</span>
+      </label>
       <button
         className="run-button"
-        disabled={!line || open || change.isPending}
+        disabled={!line || !checked || !written || open || change.isPending}
         onClick={() =>
           line &&
+          written &&
+          checked &&
           change.mutate(
-            { action: 'propose', line, base: Math.max(0, ...previous.map((r) => r.version)) },
             {
-              onSuccess: () => set({ service: '', section: '', version: '', kind: '', start: '', end: '' }),
+              action: 'propose',
+              written,
+              confirmed: true,
+              line,
+              base: Math.max(0, ...previous.map((r) => r.version)),
+            },
+            {
+              onSuccess: () => {
+                confirm(false);
+                update({ authority: '', source: '', received: '' });
+                set({ service: '', section: '', version: '', kind: '', start: '', end: '' });
+              },
             },
           )
         }
@@ -548,13 +647,32 @@ function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent
         </span>
       </div>
       <span>
-        {decision?.action === 'publish' ? 'Published rule' : decision ? 'Rejected rule' : 'Proposed rule'} ·{' '}
-        {planSummary(data.line.reference)}
+        {decision?.action === 'publish'
+          ? 'Published rule'
+          : decision
+            ? 'Rejected rule'
+            : 'Proposed rule'}{' '}
+        · {planSummary(data.line.reference)}
       </span>
       <small>
-        Payable amounts stay unchanged. Any adjustment requires policy review. A claim may appear in multiple
-        groups by service line.
+        Payable amounts stay unchanged. Any adjustment requires policy review. A claim may appear in
+        multiple groups by service line.
       </small>
+      {data.sources?.length ? (
+        <details>
+          <summary>Written sources · {data.sources.length}</summary>
+          {data.sources.map((source) => (
+            <div className="impact-line" key={source.event}>
+              <strong>
+                {source.claim ? 'Claim ' + source.claim.slice(0, 8) : 'Plan proposal'}
+              </strong>
+              <span>{writtenSummary(source.written)}</span>
+            </div>
+          ))}
+        </details>
+      ) : (
+        <small>No written source was recorded for this snapshot.</small>
+      )}
       {data.conflicts.map((message, i) => (
         <strong role="alert" key={i}>
           {message}
@@ -571,7 +689,8 @@ function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent
             {rows.map((r, i) => (
               <div className="impact-line" key={i}>
                 <strong>
-                  Claim {r.claim.slice(0, 8)} · {r.linked ? 'Linked' : 'Unlinked'} · Revision {r.revision}
+                  Claim {r.claim.slice(0, 8)} · {r.linked ? 'Linked' : 'Unlinked'} · Revision{' '}
+                  {r.revision}
                 </strong>
                 <span>
                   {r.lineNo !== undefined && 'Line ' + r.lineNo + ' · '}
@@ -593,11 +712,15 @@ function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent
                 </span>
                 <strong>{r.reason}</strong>
                 <span>
-                  Line payable · {r.payableCents === null ? 'Unknown' : currency.format(r.payableCents / 100)}{' '}
-                  · Unchanged
+                  Line payable ·{' '}
+                  {r.payableCents === null ? 'Unknown' : currency.format(r.payableCents / 100)} ·
+                  Unchanged
                 </span>
                 {!decision && (
-                  <Link className="claim-button" to={'/runs?batch=' + r.batch + '&claim=' + r.claim}>
+                  <Link
+                    className="claim-button"
+                    to={'/runs?batch=' + r.batch + '&claim=' + r.claim}
+                  >
                     Review claim
                   </Link>
                 )}
@@ -618,7 +741,9 @@ function DecisionHistory({ event, close }: { event: PlanEvent; close: () => void
       <strong>Reviewed impact · v{event.version}</strong>
       {isError ||
       (data && (data.impact.target !== event.request || data.impact.version !== event.version)) ? (
-        <span role="alert">The reviewed impact is unavailable. Check your access and the request.</span>
+        <span role="alert">
+          The reviewed impact is unavailable. Check your access and the request.
+        </span>
       ) : !data ? (
         <span role="status">Loading reviewed impact…</span>
       ) : (

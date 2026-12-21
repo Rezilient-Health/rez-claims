@@ -353,7 +353,7 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await store.operate({action:'add_route',revision:1,group,plan,start,end,system:'SYN-X',location:'SYN-N',schedule:'SYN-V1',contract:'SYN-C',funding:'SYN-F'});
     await store.operate({action:'add_coverage',revision:2,group,plan,start,end,eligibilityId:'SYN-M',individual:'SYN-I',personId:second.personId});
     const reference={plan, start,end,kind:'EXCLUSION',section:'B-5',version:'V2'};
-    const proposal=await store.planChange({action:'propose',line:{group,service:'ZERO',reference},base:0},'benefits');
+    const proposal=await store.planChange({action:'propose',confirmed:true,written,line:{group,service:'ZERO',reference},base:0},'benefits');
     const {digest}=await store.planImpact(proposal.id,'sandbox');
     await store.planChange({action:'publish',confirmed:true,target:proposal.id,digest},'sandbox');
     await open(ids[1]);

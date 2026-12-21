@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PlanReference } from './planRule.js';
+import { PlanReference, WrittenReply, writtenSummary } from './planRule.js';
 
 const scope = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
 const id = z.uuid();
@@ -10,7 +10,13 @@ export const PlanLine = z.strictObject({
 });
 export type PlanLine = z.infer<typeof PlanLine>;
 export const PlanChange = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('propose'), line: PlanLine, base: z.int().nonnegative() }),
+  z.strictObject({
+    action: z.literal('propose'),
+    written: WrittenReply,
+    confirmed: z.literal(true),
+    line: PlanLine,
+    base: z.int().nonnegative(),
+  }),
   z.strictObject({
     action: z.literal('link'),
     claim: id,
@@ -27,6 +33,7 @@ export const PlanChange = z.discriminatedUnion('action', [
 export type PlanChange = z.infer<typeof PlanChange>;
 export const PlanEvent = z.object({
   hasImpact: z.boolean().optional(),
+  written: WrittenReply.nullish(),
   id,
   at: z.iso.datetime(),
   actor: z.enum(['admin', 'sandbox', 'reviewer', 'benefits']),
@@ -58,13 +65,23 @@ export function planRequests(events: PlanEvent[]) {
     });
 }
 export const PlanFinding = z.object({
-  routing: z.union([
-    z.object({ status: z.enum(['Group conflict', 'Missing route', 'Competing routes']) }),
-    z.object({
-      status: z.enum(['Missing schedule', 'Unsigned schedule', 'Outside effective dates', 'Signed schedule']),
-      system: scope, location: scope, contract: scope, schedule: scope,
-    }),
-  ]).optional(),
+  routing: z
+    .union([
+      z.object({ status: z.enum(['Group conflict', 'Missing route', 'Competing routes']) }),
+      z.object({
+        status: z.enum([
+          'Missing schedule',
+          'Unsigned schedule',
+          'Outside effective dates',
+          'Signed schedule',
+        ]),
+        system: scope,
+        location: scope,
+        contract: scope,
+        schedule: scope,
+      }),
+    ])
+    .optional(),
   status: z.string(),
   group: scope.optional(),
   plan: scope.optional(),
@@ -102,6 +119,7 @@ export const PlanImpactRow = z.object({
 });
 export type PlanImpactRow = z.infer<typeof PlanImpactRow>;
 export const PlanImpact = z.object({
+  sources: z.array(z.object({ event: id, claim: id.nullable(), written: WrittenReply })).optional(),
   target: id,
   version: z.int(),
   line: PlanLine,
@@ -158,6 +176,9 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
     impact.line.reference.start,
     impact.line.reference.end,
     impact.conflicts.join(' | '),
+    impact.sources
+      ?.map((s) => [s.event, s.claim ?? 'Plan', writtenSummary(s.written)].join(' · '))
+      .join(' | '),
   ];
   const rows = impact.rows.length ? impact.rows : [null];
   return (
@@ -181,6 +202,7 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
         'effective_from',
         'effective_to',
         'conflicts',
+        'written_sources',
         'claim_id',
         'claim_revision',
         'line',
@@ -205,8 +227,9 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
         row?.currentVersion,
         row?.current?.kind,
         row?.payableCents,
-        rechecks.find((r) => r.claim === row?.claim && r.revision === row.revision && r.lineNo === row.lineNo)
-          ?.finding,
+        rechecks.find(
+          (r) => r.claim === row?.claim && r.revision === row.revision && r.lineNo === row.lineNo,
+        )?.finding,
       ]),
     ]
       .map((row) => row.map(quote).join(','))

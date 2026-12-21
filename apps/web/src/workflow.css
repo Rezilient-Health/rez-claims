@@ -131,12 +131,12 @@
   width: 100%;
   min-height: 44px;
 }
-.ops .plan-library .zero-decision label {
+.ops .plan-library .zero-decision label:not(.zero-confirm) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
-.ops .plan-library .zero-decision input {
+.ops .plan-library .zero-decision input:not([type="checkbox"]) {
   width: 100%;
 }
 .ops .plan-library summary {

@@ -19,6 +19,7 @@ const personId = randomUUID(),
 const recordedAt = '2025-10-01T00:00:00.000Z';
 const enrollment = { personId, group, plan, start, end, recordedAt };
 const draft: PlanEvent = {
+  written: { authority: 'SYN-PLAN', source: 'SYN-EVIDENCE', received: '2025-09-30' },
   id: target,
   request: target,
   action: 'propose',
@@ -92,15 +93,26 @@ function fixture(id: string, person: string | null, dates = [start]) {
 
 // The preview may only access a single read operation. No mutable delegate is available.
 function reader(...claims: ReturnType<typeof fixture>[]) {
-  return { local_claims: { findMany: async () => claims } } as unknown as Parameters<typeof impact>[0];
+  return { local_claims: { findMany: async () => claims } } as unknown as Parameters<
+    typeof impact
+  >[0];
 }
 test('plan impact preserves dated line distinctions, isolates prior payments and detects changes', async () => {
   const other = randomUUID();
   const held = fixture(claim, personId);
   const additional = fixture(randomUUID(), personId, [end, '2027-01-01']);
   const paid = { ...fixture(randomUUID(), personId), payment_state: 'SETTLED' };
-  const tx = reader(held, additional, paid, fixture(randomUUID(), other), fixture(randomUUID(), null));
-  const lib = { events: [draft], coverage: [enrollment, { ...enrollment, group: 'SYN-B', personId: other }] };
+  const tx = reader(
+    held,
+    additional,
+    paid,
+    fixture(randomUUID(), other),
+    fixture(randomUUID(), null),
+  );
+  const lib = {
+    events: [draft],
+    coverage: [enrollment, { ...enrollment, group: 'SYN-B', personId: other }],
+  };
   const before = structuredClone([lib, held, additional, paid]);
   const result = await impact(tx, lib, target);
   assert.deepEqual(
@@ -115,6 +127,15 @@ test('plan impact preserves dated line distinctions, isolates prior payments and
   assert.equal(result.rows[2]?.lineNo, 2);
   assert.equal(result.rows[4]?.group, 'SYN-B');
   assert.deepEqual(result.conflicts, []);
+  assert.equal(result.sources?.length, 1);
+  const absent = await impact(tx, { ...lib, events: [{ ...draft, written: null }] }, target);
+  assert.match(absent.conflicts.join(), /Missing dated source/);
+  const changed = await impact(
+    tx,
+    { ...lib, events: [{ ...draft, written: { ...draft.written!, source: 'SYN-NEW' } }] },
+    target,
+  );
+  assert.notEqual(changed.digest, result.digest);
   assert.deepEqual(result, await impact(tx, lib, target));
   assert.deepEqual([lib, held, additional, paid], before);
   additional.version++;

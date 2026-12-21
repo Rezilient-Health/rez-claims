@@ -34,7 +34,10 @@ GA -->|Missing or ambiguous| GB[Confirm enrollment in Employers or verify for th
 GB --> G
 GA -->|Yes| GC[Save verification and create or link matching change request together]
 GC --> H
-GC --> GD[Independent Admin reviews impact and approves for comparison or rejects]
+BEN[Benefits confirms a shared proposal and its written source] --> SOURCE
+GC --> SOURCE{Dated evidence for proposal and every claim link?}
+SOURCE -->|Missing| REJECT[Block publication and request a sourced revision]
+SOURCE -->|Present| GD[Independent Admin reviews sources and impact and approves for comparison or rejects]
 GD --> GE[Keep payment held and preserve decision history]
 H --> I[Bundled service — verify related visit]
 H --> J[Exclusion — verify applicability]
