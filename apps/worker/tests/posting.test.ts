@@ -1,0 +1,153 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
+import { buildTestRemittance } from '@rez-claims/x12';
+import { inspectTestPosting } from '@rez-claims/worker';
+
+for (const form of ['837I', '837P'] as const)
+  test(form + ' requires independent posting on every service', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'claims-posting-'));
+    try {
+      const files = await LocalFolderExchangeAdapter.create(root);
+      const payee = 'SYN-P',
+        revision = 'SYN-V',
+        trace = 'SYN-T',
+        control = '000000111',
+        employer = 'SYN-G';
+      const claims = ['A', 'B'].map((id) => ({
+        form,
+        payee,
+        reference: 'SYN-' + id,
+        control: 'SYN-R' + id,
+        billed: 20000,
+        paid: 14000,
+        responsibility: 1000,
+        lines: [1, 2].map((n) => ({
+          reference: 'SYN-L' + n,
+          procedure: '99213',
+          ...(form === '837I' ? { revenue: '0450' } : {}),
+          units: 1,
+          date: '2026-12-08',
+          billed: 10000,
+          paid: 7000,
+          contractual: 2500,
+          responsibility: 500,
+        })),
+      }));
+      const batch = { claims, control, trace, payee, amount: 28000 };
+      const rows = claims.flatMap((c) =>
+        c.lines.map((l) => ({
+          claim: c.reference,
+          control: c.control,
+          line: l.reference,
+          event: c.reference + '-' + l.reference,
+          posted: 7000,
+          co45: 2500,
+          pr3: 500,
+        })),
+      );
+      const profile = {
+        enabled: true as const,
+        form,
+        payee,
+        revision,
+        payment: { trace, control, cents: 28000 },
+        approvedCopay: rows.map(({ claim, line }) => ({ claim, line, revision, cents: 500 })),
+      };
+      const bytes = buildTestRemittance(batch, profile);
+      const digest = createHash('sha256').update(bytes).digest('hex');
+      const scope = {
+        enabled: true,
+        role: 'finance',
+        employee: 'SYN-F',
+        revision,
+        digest,
+        employer,
+      };
+      const report = {
+        billing: form === '837I' ? 'HB' : 'PB',
+        payee,
+        trace,
+        interchange: control,
+        revision,
+        digest,
+        employer,
+        rows,
+        source: 'SYN-FULL',
+        observedAt: '2026-12-21T14:12:11Z',
+        confirmed: true,
+      };
+      const check = (evidence?: unknown) =>
+        inspectTestPosting(files, batch, profile, scope, evidence);
+      await assert.rejects(check(report), /POSTING_SOURCE/);
+      await files.archive(digest + '.bin', bytes);
+      for (const grant of [
+        undefined,
+        { ...scope, enabled: false },
+        { ...scope, role: 'reviewer' },
+        { ...scope, digest: '0'.repeat(64) },
+      ])
+        await assert.rejects(
+          inspectTestPosting(files, batch, profile, grant, report),
+          /POSTING_DISABLED|POSTING_SOURCE/,
+        );
+      assert.ok(
+        (await check()).lines.every((l) => l.outcome === 'MISSING' && l.outstanding === null),
+      );
+      const full = await check(report);
+      assert.ok(full.matched);
+      assert.equal(full.billing, report.billing);
+      assert.equal(full.lines[0]?.allowed, 7500);
+      assert.deepEqual(await check(report), full);
+      const first = rows[0]!;
+      const change = (patch: object) => [{ ...first, ...patch }, ...rows.slice(1)];
+      await assert.rejects(
+        check({ ...report, rows: change({ posted: 5 }) }),
+        /OBJECT_CONTENT_CONFLICT/,
+      );
+      for (const patch of [
+        { billing: form === '837P' ? 'HB' : 'PB' },
+        { interchange: '123456789' },
+        { trace: 'SYN-X' },
+        { payee: 'SYN-X' },
+        { revision: 'SYN-X' },
+        { employer: 'SYN-X' },
+        { confirmed: false },
+        { rows: change({ posted: -1 }) },
+        { rows: [...rows, first] },
+        { rows: change({ event: rows[1]!.event }) },
+        { rows: change({ reversedEvent: first.event, workqueue: 'SYN-W', posted: 0 }) },
+      ])
+        await assert.rejects(
+          check({ ...report, ...patch }),
+          /POSTING_SCOPE|INVALID_POSTING_REPORT|DUPLICATE_POSTING|INVALID_REVERSAL/,
+        );
+      const variants: [object, string][] = [
+        [{ posted: 6000 }, 'PARTIAL'],
+        [{ posted: 0 }, 'ZERO'],
+        [{ posted: 7100 }, 'VARIANCE'],
+        [{ co45: 2400, pr3: 600 }, 'VARIANCE'],
+        [{ workqueue: 'SYN-W' }, 'UNMATCHED'],
+        [{ posted: 0, reversedEvent: 'SYN-OLD', workqueue: 'SYN-W' }, 'REVERSED'],
+        [{ control: 'SYN-X' }, 'MISSING'],
+      ];
+      for (const [i, [patch, outcome]] of variants.entries()) {
+        const result = await check({ ...report, source: 'SYN-OBS-' + i, rows: change(patch) });
+        assert.equal(result.matched, false);
+        assert.equal(result.lines[0]?.outcome, outcome);
+        assert.equal(result.lines[1]?.outcome, 'FULL');
+        if (outcome === 'MISSING') assert.deepEqual(result.unmatched, [first.event]);
+      }
+      const stored = JSON.parse(
+        await readFile(join(root, 'archive', 'posting-SYN-FULL.json'), 'utf8'),
+      );
+      assert.deepEqual(stored.data, report);
+      assert.equal(stored.result.scope.employee, 'SYN-F');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });

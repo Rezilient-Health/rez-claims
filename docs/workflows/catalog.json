@@ -319,5 +319,20 @@
       "managed/VOID_UNPAID",
       "managed/STAGE_835"
     ]
+  },
+  {
+    "id": "posting",
+    "title": "Epic posting and financial review",
+    "stage": "Finance",
+    "file": "docs/workflows/posting.md",
+    "coverage": [
+      "posting/FULL",
+      "posting/PARTIAL",
+      "posting/ZERO",
+      "posting/UNMATCHED",
+      "posting/REVERSED",
+      "posting/VARIANCE",
+      "posting/MISSING"
+    ]
   }
 ]

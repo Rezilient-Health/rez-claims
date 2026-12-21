@@ -56,3 +56,4 @@ export { verifyLabResponse } from './labResponse.js';
 export { inspectEnrollment, inspectPayee, inspectParticipation, preflight837, register837, reviewTest837, planTest837 } from './claimArchive.js';
 export {managedTick} from './managedTick.js';
 export { publishTest835, testDeliveryStatus } from './testDelivery.js';
+export { inspectTestPosting } from './posting.js';
