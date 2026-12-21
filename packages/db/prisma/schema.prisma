@@ -30,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+  service local_service_log?
  correction_chain local_correction_chains?
  dispute_events local_dispute_events?
   coding_events local_coding_events?
@@ -653,4 +654,14 @@ model edi_certification {
  entry Json
  draft edi_drafts @relation(fields:[profile_key,version],references:[profile_key,version],onDelete:NoAction,onUpdate:NoAction)
  @@unique([profile_key,version,format,sequence])
+}
+
+model local_service_log {
+  id String @id @db.Uuid
+  audit audit_events @relation(fields: [id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  employer String
+  case_key String
+  sequence Int
+  entry Json
+  @@unique([employer, case_key, sequence])
 }
