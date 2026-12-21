@@ -11,7 +11,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
-  MixedQueue, MixedCommand, SiteConfirmation, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, ClaimPlanHistory, PlanReassessments, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
+  MixedQueue, MixedCommand, SiteConfirmation, Certification, CertificationLog, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, ClaimPlanHistory, PlanReassessments, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
   ScheduleBatch,
   PaymentAuditQuery,
   localPaymentAuditCsv, reviewAuditCsv,
@@ -133,6 +133,8 @@ export function createApiServer(
     planLibrary?():Promise<PlanLibrary>;
     planFinding?(id:string,role:Operator):Promise<PlanFinding>;
     planChange?(change:PlanChange,role:Operator,employee?:EmployeeAudit):Promise<PlanEvent>;
+    certificationLog?(): Promise<CertificationLog>;
+    saveCertification?(input: Certification, role: 'admin' | 'sandbox', employee?: EmployeeAudit): Promise<CertificationLog>;
     ediVersions?(): Promise<EdiVersion[]>;
     saveEdi?(input: EdiChange, role: 'admin' | 'sandbox', employee?: EmployeeAudit): Promise<EdiVersion>;
     audit?(input: AuditFilter): Promise<AuditPage>;
@@ -844,6 +846,41 @@ export function createApiServer(
           if (result) return send(200,result.data);
           return;
         } catch { return send(503,{error:'workflows_unavailable'}); }
+      }
+      if (request.url === '/api/edi-certification') {
+        if (role !== 'sandbox' && role !== 'admin') return send(403, { error: 'permission_denied' });
+        if (!local?.certificationLog || !local.saveCertification) return send(503, { error: 'unavailable' });
+        if (request.method === 'GET') {
+          try {
+            const result = await readForSession(local.certificationLog());
+            if (result) return send(200, CertificationLog.parse(result.data));
+          } catch {
+            return send(503, { error: 'edi_history_unverified' });
+          }
+          return;
+        }
+        if (request.method !== 'POST') return send(405, { error: 'invalid_method' });
+        if (request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1') return send(403, { error: 'synthetic_only' });
+        let body = '';
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 8192) return send(413, { error: 'too_large' });
+        }
+        let change: Certification;
+        try { change = Certification.parse(JSON.parse(body)); }
+        catch { return send(400, { error: 'invalid_draft' }); }
+        if (!(await maySubmit())) return;
+        try {
+          const saved = await local.saveCertification(change, role, attribution);
+          if (!(await currentAccess())) return send(401, { error: 'unauthorized' });
+          return send(200, CertificationLog.parse(saved));
+        } catch (error) {
+          if (error instanceof Error && error.message === 'STALE_EDI_DRAFT')
+            return send(409, { error: 'stale_draft' });
+          if (error instanceof Error && error.message === 'INVALID_EVIDENCE') return send(400, { error: 'invalid_evidence' });
+          return send(503, { error: 'save_unverified' });
+        }
       }
       if (request.url === '/api/edi-drafts') {
         if (role !== 'sandbox' && role !== 'admin') return send(403, { error: 'permission_denied' });

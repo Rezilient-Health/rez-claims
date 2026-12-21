@@ -2,7 +2,7 @@
 
 [Scenario inventory](SCENARIO_INVENTORY.md) · 1.2 local coverage includes synthetic comparisons and manual alternatives. Approval remains open.
 
-December 21, 2026 · Lane 6 active · [Current progress](STATUS.md)
+December 21, 2026 · Lane 7 active · [Current progress](STATUS.md)
 
 [Scope boundaries](SCOPE_REVIEW.md) · [Risk register](RISK_REGISTER.md) · [Build order](BUILD_GOAL.md) · [Original acceptance criteria](PHASES.md)
 

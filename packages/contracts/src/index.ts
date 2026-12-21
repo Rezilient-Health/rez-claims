@@ -49,3 +49,4 @@ export * from './participation.js';
 export * from './payee.js';
 export * from './posting.js';
 export * from './financialClose.js';
+export * from './certification.js';

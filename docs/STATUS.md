@@ -6,9 +6,9 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**Lane 6 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
+**Lane 7 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1805 · 6.7 Certification preparation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 7.1 Operations reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.4–6.6 Intake recovery and inspection · local, pending acceptance |
-| Current item | 6.7 Certification preparation · RP-1805 |
+| Previous item | 6.7–6.8 Certification tracking · local, pending acceptance |
+| Current item | 7.1 Operations reporting · RP-1743 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1725-lifecycle / 7f9986c |
-| Scope / paths | Partner certification evidence |
-| Next concrete step | Track test readiness and required proof independently by format and direction |
-| Next item in phase | 6.8 Certification execution |
-| Next queued package | 6.8 Certification execution |
+| Branch / base | work/claims-certification / 23da6d9 |
+| Scope / paths | Reporting and audit |
+| Next concrete step | Verify queue stages, role ownership, aging and overdue work |
+| Next item in phase | 7.2 Financial reporting |
+| Next queued package | 7.2 Financial reporting |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 411 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 18 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 411 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 19 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 6.7–6.8 Certification tracking
+
+RP-1805 · Saved Test templates now track each transaction direction independently. The PostgreSQL and browser drill verified concurrent submissions, mandatory confirmation, failed replay and retest, written response, stale version rejection, append-only history and role denial. Inspected desktop and phone. The isolated transport and acknowledgment drills support local preparation only. R10 and R11 remain open for FinThrive certification and Epic posting. The certification diagram awaits approval.
 
 ## December 21 · 6.4–6.6 Intake recovery and inspection
 

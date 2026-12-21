@@ -1,0 +1,287 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Certification,
+  CertificationLog,
+  certificationCases,
+  progressFor,
+  ediKey,
+  formats,
+  type EdiVersion,
+} from '@rez-claims/contracts';
+import { useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
+
+const path = '/api/edi-certification';
+const refs = {
+  enrollment: 'Enrollment',
+  contact: 'Partner contact',
+  owner: 'Test owner',
+  guide: 'Companion guide',
+  pair: 'Test file pair',
+  criteria: 'Test criteria',
+};
+type Format = Certification['format'];
+export function CertificationPanel({ draft, older }: { draft: EdiVersion; older: boolean }) {
+  const { read, confirm } = useWorkspaceEvidence();
+  const enabled = (['837P', '837I', '835'] as Format[]).filter((f) => draft.profile[formats[f]]);
+  const [format, select] = useState(enabled[0]!);
+  const query = useQuery({
+    queryKey: [path],
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const r = await read(path, { signal });
+      if (!r.ok) throw Error();
+      const data = CertificationLog.parse(await r.json());
+      await confirm(signal);
+      return data;
+    },
+  });
+  const log = query.data?.filter(
+    ({ entry: e }) =>
+      e.key === ediKey(draft.profile) && e.version === draft.version && e.format === format,
+  );
+  return (
+    <section className="edi-examples" aria-label="Partner certification">
+      <div className="edi-tabs">
+        {enabled.map((f) => (
+          <button
+            key={f}
+            className="claim-button"
+            aria-pressed={format === f}
+            onClick={() => select(f)}
+          >
+            {f} · {f === '835' ? 'Outbound' : 'Inbound'}
+          </button>
+        ))}
+      </div>
+      {query.isError ? (
+        <p role="alert">History could not be verified. Reload before recording evidence.</p>
+      ) : log ? (
+        <RecordPanel key={format + '-' + log.length} {...{ draft, format, log, older }} />
+      ) : (
+        <p>Checking history…</p>
+      )}
+    </section>
+  );
+}
+
+function RecordPanel({
+  draft,
+  format,
+  log,
+  older,
+}: {
+  draft: EdiVersion;
+  format: Format;
+  log: CertificationLog;
+  older: boolean;
+}) {
+  const submit = useWorkspaceSubmit(),
+    client = useQueryClient();
+  const state = progressFor(log.map((x) => x.entry));
+  const last = log.at(-1)?.entry;
+  const [action, choose] = useState(
+    !last ? 'prepare' : state.complete && !state.response ? 'response' : 'test',
+  );
+  const [error, setError] = useState('');
+  const mutation = useMutation({
+    retry: false,
+    mutationFn: async (entry: Certification) => {
+      const r = await submit(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        body: JSON.stringify(entry),
+      });
+      if (!r.ok)
+        throw Error(
+          r.status === 409
+            ? 'The template or evidence changed. Reload before continuing.'
+            : r.status === 400
+              ? 'Use a new evidence ID and a date from the last entry through today.'
+              : 'Save unverified. Reload to check history.',
+        );
+      return CertificationLog.parse(await r.json());
+    },
+    onSuccess: (data) => client.setQueryData([path], data),
+  });
+  const p = draft.profile;
+  return (
+    <>
+      <div className="edi-summary">
+        <div>
+          <strong>
+            {format} · Test v{draft.version} · {state.passed} of 7 passed
+          </strong>
+          <p>
+            {!last
+              ? 'Record the test plan first.'
+              : state.response
+                ? 'Written test response · ' + state.response
+                : state.complete
+                  ? 'Written response pending.'
+                  : 'Record each result and retest failures.'}
+          </p>
+        </div>
+        <span>{p.guides[format]}</span>
+      </div>
+      <p>Test evidence only. Live exchange and Epic posting require separate approval.</p>
+      {last && (
+        <details className="edi-result">
+          <summary>Results and history · {log.length}</summary>
+          {certificationCases.map((c) => (
+            <div className="edi-comparison" key={c}>
+              <strong>{c}</strong>
+              <span>{state.results.get(c) ?? 'Pending'}</span>
+            </div>
+          ))}
+          {log
+            .slice()
+            .reverse()
+            .map(({ entry: e, actor, at }) => (
+              <div key={e.base}>
+                <strong>
+                  {e.date} ·{' '}
+                  {e.action === 'prepare'
+                    ? 'Test plan'
+                    : (e.action === 'test' ? e.scenario : 'Written response') + ' · ' + e.result}
+                </strong>
+                <p>
+                  {e.action === 'prepare'
+                    ? Object.entries(refs)
+                        .map(([k, label]) => label + ' · ' + e[k as keyof typeof refs])
+                        .join(' / ')
+                    : e.reference}
+                </p>
+                <p>
+                  {actor} · {new Date(at).toLocaleString()}
+                </p>
+              </div>
+            ))}
+        </details>
+      )}
+      {!older && (
+        <form
+          onChange={(e) => {
+            const box = e.currentTarget.querySelector<HTMLInputElement>('[name=confirmed]');
+            if (box && e.target !== box) box.checked = false;
+          }}
+          className="edi-examples"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = Object.fromEntries(new FormData(event.currentTarget));
+            const parsed = Certification.safeParse({
+              ...data,
+              action,
+              confirmed: data.confirmed === 'on',
+              format,
+              key: ediKey(p),
+              version: draft.version,
+              base: log.length,
+            });
+            if (!parsed.success) return setError('Check the date, references and confirmation.');
+            setError('');
+            mutation.mutate(parsed.data);
+          }}
+        >
+          <fieldset disabled={mutation.isPending}>
+            {last && (
+              <label>
+                Record type
+                <select
+                  value={action}
+                  onChange={(e) => {
+                    choose(e.target.value);
+                    setError('');
+                    mutation.reset();
+                  }}
+                >
+                  <option value="test">Test result</option>
+                  {last.action === 'test' && <option value="response">Written response</option>}
+                  <option value="prepare">New test plan · reset results</option>
+                </select>
+              </label>
+            )}
+            <p>
+              Use synthetic reference IDs such as SYN-GUIDE. Keep names and files outside this
+              record.
+            </p>
+            <div className="edi-fields" key={action}>
+              {action === 'prepare' ? (
+                Object.entries(refs).map(([k, label]) => (
+                  <label key={k}>
+                    {label}
+                    <input
+                      name={k}
+                      required
+                      pattern="SYN-[A-Z0-9][A-Z0-9\\-]{0,35}"
+                      maxLength={40}
+                    />
+                  </label>
+                ))
+              ) : (
+                <>
+                  {action === 'test' && (
+                    <label>
+                      Scenario
+                      <select
+                        name="scenario"
+                        defaultValue={certificationCases.find(
+                          (c) => state.results.get(c) !== 'Pass',
+                        )}
+                      >
+                        {certificationCases.map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <label>
+                    Result
+                    <select required name="result" defaultValue="">
+                      <option value="">Choose a result</option>
+                      {(action === 'test'
+                        ? ['Pass', 'Fail']
+                        : state.complete
+                          ? ['Accepted', 'Declined']
+                          : ['Declined']
+                      ).map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Evidence ID
+                    <input required name="reference" maxLength={40} />
+                  </label>
+                </>
+              )}
+              <label>
+                {action === 'prepare' ? 'Agreed test date' : 'Evidence date'}
+                <input
+                  required
+                  name="date"
+                  type="date"
+                  min={action === 'prepare' ? undefined : last?.date}
+                  max={action === 'prepare' ? undefined : new Date().toISOString().slice(0, 10)}
+                />
+              </label>
+            </div>
+            <label className="cert-confirm" key={'confirm-' + action}>
+              <input type="checkbox" name="confirmed" required />I checked these references for{' '}
+              {format} v{draft.version}.
+            </label>
+            {(error || mutation.isError) && <p role="alert">{error || mutation.error?.message}</p>}
+            <button className="claim-button primary">
+              {action === 'prepare'
+                ? 'Record test plan'
+                : action === 'test'
+                  ? 'Record test result'
+                  : 'Record written response'}
+            </button>
+          </fieldset>
+        </form>
+      )}
+    </>
+  );
+}
