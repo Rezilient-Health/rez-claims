@@ -1,5 +1,5 @@
 import {managedTestRoute} from '@rez-claims/db';
-import { submissionGate } from '@rez-claims/domain';
+import { providerParticipation, submissionGate } from '@rez-claims/domain';
 import { controlScope } from '@rez-claims/db';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
@@ -48,6 +48,18 @@ export async function planTest837(library:ReturnType<typeof decisionLibrary>, ..
     return {form:item.form,issues:item.issues,...plan,gate:submissionGate(item,plan,null,null)};
   });
   return {status:'planned' as const,receiptId:id,claims};
+}
+
+// Read-only Benefits comparison. External responses cannot authorize a release.
+export async function inspectParticipation(
+  organization: string, roster: unknown, ...args: Parameters<typeof verified837>
+) {
+  const verified = await verified837(...args);
+  if (verified.status === 'duplicate') return verified;
+  const claims = inspectTestSubmissions(verified.bytes).map(item => ({
+    ordinal: item.ordinal, ...providerParticipation(item, organization, roster),
+  }));
+  return {status:'compared' as const, receiptId:verified.receiptId, claims};
 }
 
 // Separate from read-only preflight. Scope ISA13 to the interchange parties,

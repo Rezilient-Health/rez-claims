@@ -4,9 +4,13 @@
 flowchart TD
 A[Provider missing on service date] --> B[Refer to Benefits]
 B --> C[Obtain dated roster response]
-C --> D[Compare billing NPI and effective periods]
+C --> CA{Verified roster covers group and service date?}
+CA -->|No| F
+CA -->|Yes| CB[Compare billing and each required clinician separately]
+CB --> CC[Use line rendering override only for that line. Check attending for facility]
+CC --> D[Compare role and effective participation]
 D --> E{Active entries?}
-E -->|None or conflicting| F[Document gap and request correction]
+E -->|Missing inactive or conflicting| F[Document gap and request correction]
 F --> C
 E -->|One| G[Confirm finding and sign return]
 G --> H[Claims Review receives finding with payment held]

@@ -46,3 +46,9 @@ The [decision table](GUIDED_ASSISTANCE.md) defines ownership and evidence for al
 | unsupported, repair | Operations scope and intake checks | RP-1727 isolated rejection, recovery and partner confirmation |
 
 Special scenarios remain subject to processing flags and earlier blocking checks. The decision table alone cannot authorize model use or release a hold.
+
+### Provider participation evidence
+
+The read-only worker comparison reopens a verified test archive. Benefits compares the billing provider with the dated roster separately from the professional rendering provider and facility attending provider. A service-level rendering identifier applies only to that service. Missing identity, an outdated roster, conflicting or inactive entries and unsupported date ranges require follow-up. Compare a corrected version against the original file and retain the earlier response. Claims Review must confirm any finding.
+
+This conservative synthetic profile does not establish which clinician roles the partner requires. The comparison returns roles, service line numbers, roster version and findings. Identifiers stay out of the returned report. The existing signed billing roster response remains limited to one service. Multi-role findings cannot use that sign-off to clear a hold. Production participation rules and evidence ownership remain open under R15.
