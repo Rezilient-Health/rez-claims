@@ -120,5 +120,5 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     assert.deepEqual(await current(),before);
     assert.equal((await current()).payment,'NONE');
     console.log('Analysis remained separate from the claim decision.',live ? 'Live adapter' : 'Test adapter');
-  }, store).finally(() => receipts.close());
+  }, store, process.env.CLAIMS_ANALYSIS_DIST ?? "dist").finally(() => receipts.close());
 }));

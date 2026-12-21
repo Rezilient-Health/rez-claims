@@ -4,7 +4,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
 import type { ClaimFileExchangePort, InboundObject, StoredObject } from '@rez-claims/domain';
 
-type Area = 'inbound' | 'archive' | 'outbound';
+const areas = ['inbound','archive','outbound','work','quarantine','error'] as const;
+type Area = typeof areas[number];
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const isCode = (error: unknown, code: string) =>
   error instanceof Error && 'code' in error && error.code === code;
@@ -36,7 +37,7 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
       await mkdir(absolute, { recursive: true, mode: 0o700 });
       if ((await lstat(absolute)).isSymbolicLink()) throw new Error('UNSAFE_LOCAL_ROOT');
       const canonical = await realpath(absolute);
-      for (const area of ['inbound', 'archive', 'outbound'] as const) {
+      for (const area of areas) {
         const path = join(canonical, area);
         await mkdir(path, { recursive: true, mode: 0o700 });
         if (!(await lstat(path)).isDirectory() || (await lstat(path)).isSymbolicLink()) {
@@ -131,6 +132,23 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
       if(isCode(error,'ENOENT'))return null;
       throw new Error('ARCHIVE_READ_FAILED');
     }
+  }
+
+  // Private, content-addressed milestones. Never copy source records, partner
+  // filenames or error strings into these directories.
+  async recordIntakeStage(
+    receipt: string, ordinal: number, revision: number, digest: string,
+    stage: 'STARTED' | 'PROCESSED' | 'SOURCE_CHANGED' | 'DUPLICATE' | 'REUSED_CONTROL' | 'RETRY',
+  ) {
+    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(receipt) ||
+        !Number.isSafeInteger(ordinal) || ordinal < 1 ||
+        !Number.isSafeInteger(revision) || revision < 1 || !/^[a-f0-9]{64}$/.test(digest) ||
+        !['STARTED','PROCESSED','SOURCE_CHANGED','DUPLICATE','REUSED_CONTROL','RETRY'].includes(stage))
+      throw Error('INVALID_INTAKE_STAGE');
+    const area = stage === 'RETRY' ? 'error' :
+      stage === 'STARTED' || stage === 'PROCESSED' ? 'work' : 'quarantine';
+    const data = Buffer.from(JSON.stringify({ receipt, ordinal, revision, digest, stage }));
+    return this.store(area, hash(data) + '.json', data);
   }
 
   archive(key: string, bytes: Uint8Array): Promise<StoredObject> {

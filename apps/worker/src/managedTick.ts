@@ -7,9 +7,11 @@ import { register837 } from './claimArchive.js';
 export function managedTick(
   runtime: ReturnType<typeof managedRuntime>,
   receipts: ReturnType<typeof createReceiptStore>,
-  archive: Pick<LocalFolderExchangeAdapter, 'readVerifiedArchive'>,
+  archive: Pick<LocalFolderExchangeAdapter, 'readVerifiedArchive'> &
+    Partial<Pick<LocalFolderExchangeAdapter, 'recordIntakeStage'>>,
 ) {
   let revision = 0;
+  const held = new Set<string>();
   const done = new Set<string>();
   return async () => {
     const current = await runtime.workspace.activeRevision();
@@ -17,20 +19,45 @@ export function managedTick(
     if (revision !== current) {
       revision = current;
       done.clear();
+      held.clear();
     }
     let failures = 0;
     for (const row of runtime.receipts) {
       const key = row.id + '/' + row.ordinal;
       if (done.has(key)) continue;
+      if (held.has(key)) {
+        failures++;
+        continue;
+      }
+      const mark = (stage: Parameters<LocalFolderExchangeAdapter['recordIntakeStage']>[4]) =>
+        archive.recordIntakeStage?.(row.id, row.ordinal, current, row.sha256, stage);
+      let quarantine = false;
       try {
+        await mark('STARTED');
         const metadata = await receipts.archiveMetadata(row.id);
-        if (metadata?.sha256 !== row.sha256) throw Error('SOURCE_CHANGED');
-        const registered = await register837(receipts, archive, row.id, managedTestRoute);
-        if (registered.status !== 'indexed' || registered.index.sha256 !== row.sha256)
+        if (metadata?.sha256 !== row.sha256) {
+          await mark('SOURCE_CHANGED');
+          quarantine = true;
           throw Error('SOURCE_CHANGED');
+        }
+        const registered = await register837(receipts, archive, row.id, managedTestRoute);
+        if (registered.status !== 'indexed' || registered.index.sha256 !== row.sha256) {
+          await mark(
+            registered.status === 'duplicate'
+              ? 'DUPLICATE'
+              : registered.status === 'conflict'
+                ? 'REUSED_CONTROL'
+                : 'SOURCE_CHANGED',
+          );
+          quarantine = true;
+          throw Error('SOURCE_CHANGED');
+        }
         await runtime.workspace.process(row.id, row.ordinal);
+        await mark('PROCESSED');
         done.add(key);
       } catch {
+        if (quarantine) held.add(key);
+        else await mark('RETRY')?.catch(() => undefined);
         failures++;
       }
     }

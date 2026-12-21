@@ -2,6 +2,20 @@
 
 This runbook covers synthetic local development. Pilot operators, retention, thresholds, access and escalation channels need approval before use with partner traffic. The Demo has independent history. Completing a Demo step cannot resolve an operational alert.
 
+## Managed intake recovery
+
+Use one isolated local test root. Only inbound and outbound are exchange paths. The worker retains the original bytes in the private archive. Three additional private directories contain content-addressed milestone records with receipt ID, ordinal, configuration revision, digest and stage. They contain no source filenames, error text or claim payload. These records supplement the database audit. Never use the presence of a file as payment authority.
+
+| Directory | Meaning | Operations response |
+| --- | --- | --- |
+| `work` | A comparison started or processed for a revision | Verify the database task and funding hold before proceeding. A start alone is incomplete. |
+| `quarantine` | A source changed, a receipt repeated or an interchange control collided | Check the original digest and prior control. Preserve both receipts. Require a verified correction before another comparison. |
+| `error` | A technical failure interrupted the worker | Restore the missing dependency and check the same receipt. A retry can coexist with a later success. |
+
+A running worker skips quarantined assignments for the rest of that revision and keeps readiness degraded. Restart rechecks source evidence. Technical failures retry against the same receipt. A repeated milestone reuses its original file. Keep all private directories outside partner permissions. External object retention, workqueue ownership and partner acknowledgment timing remain open.
+
+For local QA run `node scripts/acknowledgment-drill.mjs`, `node scripts/acknowledgment-restore.mjs` and `node scripts/mixed-receipt-drill.mjs` against the disposable test database. Check both 999 and 277CA independently and preserve TA1 for the envelope rejection examples. Partner responsibility and deadlines still require a written guide.
+
 ## Local readiness
 
 1. Start Compose and build the workspace per [local development](LOCAL_DEVELOPMENT.md).
