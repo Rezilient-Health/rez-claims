@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { dailyReport, queueTiming, DailyQuery, type CaseRow, type Overview } from '@rez-claims/contracts';
+import { dailyReport, paymentTiming, queueTiming, DailyQuery, type CaseRow, type Overview } from '@rez-claims/contracts';
 
 const run = (s3: boolean): Overview['runs'][number] => ({
   id: randomUUID(),
@@ -220,4 +220,11 @@ test('review deadline survives a transfer and missing timing never implies a tim
     null,
   );
   assert.equal(queueTiming(held, start, 1).team, null);
+});
+
+test('daily timing separates outstanding stages from exceptions without assuming Epic posted',()=>{
+ const matched={...current,payment:'RECONCILED',remit:'ACKNOWLEDGED'};
+ assert.deepEqual(paymentTiming([current,matched,{...matched,returned:true},{...current,remit:'ACKNOWLEDGED'},
+  {...current,remit:'REJECTED'},{...current,claim:'HELD'},{...current,payment:'RESERVED'}]),
+ {settlement:1,remittance:1,reconciliation:1,posting:1,exceptions:2});
 });

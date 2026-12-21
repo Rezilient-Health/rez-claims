@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { stage } from './contention.mjs';
 import { sandbox, archiveDatabase } from './recovery-lab.mjs';
-import { compareLocalClose, ledgerMatches, registerOnHold, paymentRegister } from '@rez-claims/contracts';
+import { postingPosition, compareLocalClose, ledgerMatches, registerOnHold, paymentRegister } from '@rez-claims/contracts';
 
 async function databaseBalances(db, batch) {
   const { rows: [row] } = await db.query(
@@ -155,6 +155,25 @@ await sandbox(async (lab) => {
     for (const patch of [{ role: 'reviewer' }, { batch: randomUUID() }, { version: 0 }])
       assert.throws(() => compareLocalClose(reconciled, { ...grant, ...patch }), /CLOSE_DISABLED|REFRESH_CLAIM/);
     assert.equal(compareLocalClose(reconciled, grant).route, 'REQUEST_POSTING');
+    const position=(patch={})=>postingPosition(reconciled,[{grant,posting:{...posting,...patch}}]);
+    assert.deepEqual(position().totals,{billed:30000,allowed:12500,adjusted:17500,paid:12500,returned:0,outstanding:0,unknown:0,posted:12500,postingDifference:0,discrepancies:0});
+    assert.equal(postingPosition(reconciled,[{grant}]).totals.posted,null);
+    assert.equal(postingPosition(reconciled,[{grant}]).rows[0].status,'Posting pending');
+    assert.throws(()=>postingPosition(reconciled,[{grant},{grant}]),/DUPLICATE_SELECTION/);
+    assert.throws(()=>postingPosition(reconciled,[{grant:{...grant,role:'reviewer'}}]),/CLOSE_DISABLED/);
+    const partial=position({lines:[{...posting.lines[0],posted:12499}]});
+    assert.equal(partial.totals.postingDifference,1);
+    assert.equal(partial.totals.outstanding,0);
+    assert.equal(partial.totals.discrepancies,1);
+    assert.equal(position({lines:[{...posting.lines[0],posted:0}]}).totals.posted,0);
+    assert.equal(position({lines:[{...posting.lines[0],line:2}]}).totals.posted,null);
+    assert.equal(position({lines:[{...posting.lines[0],adjustment:17501}]}).totals.discrepancies,1);
+    const other=reconciled.claims.find(c=>c.id!==grant.claim && c.claim==='APPROVED');
+    assert.throws(()=>postingPosition(reconciled,[{grant,posting},{grant:{...grant,employee:randomUUID(),claim:other.id,version:other.version}}]),/CLOSE_DISABLED/);
+    const all=postingPosition(reconciled,[{grant,posting},{grant:{...grant,claim:other.id,version:other.version}}]);
+    assert.equal(all.totals.paid,(await databaseBalances(db,batch))[4]);
+    assert.equal(all.totals.posted,null);
+    assert.equal(all.totals.unknown,1);
     assert.equal(compare({}).route, 'FINANCE_SIGN_OFF');
     assert.equal(compare({}).lines[0].outstanding, 0);
     for (const patch of [{ billing: 'HB' }, { bankReference: randomUUID() },
@@ -177,6 +196,8 @@ await sandbox(async (lab) => {
     const afterReturn = await snapshot();
     assert.throws(() => compareLocalClose(afterReturn, grant, posting), /REFRESH_CLAIM/);
     const current = { ...grant, version: (await claim(a)).version };
+    const returned=postingPosition(afterReturn,[{grant:current}]).totals;
+    assert.deepEqual([returned.returned,returned.paid,returned.outstanding,returned.posted],[12500,0,12500,null]);
     assert.match(compareLocalClose(afterReturn, current, posting).reason, /bank return/);
     const saved = await postings(db, batch);
     assert.deepEqual(saved.filter((r) => r.kind !== 'PAYMENT_RETURNED'), before);

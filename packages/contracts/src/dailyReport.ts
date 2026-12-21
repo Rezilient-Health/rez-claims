@@ -128,3 +128,27 @@ export function queueTiming(row: CaseRow, now: number, reviewMinutes: number) {
     overdue: review === null ? null : review > reviewMinutes * 60000,
   };
 }
+
+// The daily feed carries settlement and 835 status only. Posting comparisons
+// require a separate, authorized postingPosition evidence selection.
+export function paymentTiming(rows: CaseRow[]) {
+  const counts = { settlement: 0, remittance: 0, reconciliation: 0, posting: 0, exceptions: 0 };
+  for (const r of rows) {
+    if (r.claim !== 'APPROVED') continue;
+    if (
+      r.returned ||
+      r.remit === 'REJECTED' ||
+      r.dispatchOutcome === 'REJECTED' ||
+      r.bankIssue ||
+      r.responseIssue ||
+      r.ledgerIssue ||
+      r.serviceWork
+    )
+      counts.exceptions++;
+    else if (!['SETTLED', 'RECONCILED'].includes(r.payment)) counts.settlement++;
+    else if (r.remit !== 'ACKNOWLEDGED') counts.remittance++;
+    else if (r.payment !== 'RECONCILED') counts.reconciliation++;
+    else counts.posting++;
+  }
+  return counts;
+}
