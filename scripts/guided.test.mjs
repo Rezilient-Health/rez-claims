@@ -516,7 +516,19 @@ test('do not start or repeat a comparison without a usable new source', async ()
 
 test('the published scenario inventory matches all current decisions and gated 837 fixtures', async () => {
   const { inventory, renderInventory } = await import('./scenario-inventory.mjs');
-  const { claims, decisions, blockers } = inventory();
+  const { claims, decisions, blockers, remittances } = inventory();
+  const errors = new Set([
+    'TEST_SCOPE_REQUIRED', 'CLAIM_SCOPE', 'TEST_REFERENCE', 'TEST_AMOUNT',
+    'DUPLICATE_REFERENCE', 'SERVICE_EVIDENCE', 'COPAY_AUTHORITY', 'LINE_BALANCE',
+    'CLAIM_BALANCE', 'PAYMENT_EVIDENCE', 'PAYMENT_BALANCE',
+  ]);
+  for (const form of ['837I', '837P']) {
+    const rows = remittances.filter((r) => r.form === form);
+    assert.equal(rows.filter((r) => r.result === 'Ready for review').length, 1);
+    assert.deepEqual(new Set(rows.filter((r) => r.name !== 'Balanced batch').map((r) => r.result)), errors);
+    assert.ok(rows.every((r) => r.owner && r.next));
+    assert.equal(new Set(rows.map((r) => r.name)).size, rows.length);
+  }
   const { submissionHoldReasons } = await import('@rez-claims/domain');
   assert.deepEqual(new Set(submissionHoldReasons), new Set(Object.keys(blockers)));
   for (const c of claims)

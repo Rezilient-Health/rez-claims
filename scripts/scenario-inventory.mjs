@@ -1,3 +1,4 @@
+import { remittanceInventory } from './remittance-inventory.mjs';
 // Derive the review inventory from the same fictional inputs and policy as the regression suite.
 import { readFileSync } from 'node:fs';
 import { codingRoutes, submissionTasks } from '@rez-claims/contracts';
@@ -144,11 +145,11 @@ export function inventory() {
       suite: coding ? sources.managed : (sources[family] ?? 'guided.test.mjs'),
     };
   });
-  return { claims, decisions, blockers };
+  return { claims, decisions, blockers, remittances: remittanceInventory() };
 }
 
 export function renderInventory() {
-  const { claims, decisions } = inventory();
+  const { claims, decisions, remittances } = inventory();
   const table = (headers, rows) =>
     [headers, headers.map(() => '---'), ...rows]
       .map((row) => '| ' + row.map((v) => String(v).replaceAll('|', '&#124;')).join(' | ') + ' |')
@@ -177,6 +178,15 @@ export function renderInventory() {
         c.reason,
         c.tasks.map((k) => k.slice('submission/'.length)).join(', '),
       ]),
+    ),
+    '',
+    '## 835 generation · RP-1746 and RP-1790',
+    '',
+    'The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic inputs for each source form. Every error blocks generation. Continue manually with the listed role. No case permits payment or publication. Check [delivery](../apps/worker/tests/testDelivery.test.ts), response decisions below and [posting](../apps/worker/tests/posting.test.ts) separately.',
+    '',
+    table(
+      ['Source', 'Case', 'Result', 'Owner', 'Manual next check'],
+      remittances.map((r) => [r.form, r.name, r.result, r.owner, r.next]),
     ),
     '',
     '## Schedule holds · RP-1736 and RP-1790',
