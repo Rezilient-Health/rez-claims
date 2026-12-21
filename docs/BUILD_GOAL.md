@@ -1,12 +1,24 @@
 # Claims build goal
 
+[Detailed work items by lane](SCOPE_LANES.md)
+
 [RP-1718](https://rezilient.atlassian.net/browse/RP-1718) · December 19, 2026 · [Current evidence](STATUS.md) · [Acceptance checklist](PHASES.md) · [Decisions](DECISIONS.md)
 
 Continue from the [current handoff](STATUS.md) and preserve [all acceptance packages](PHASES.md). Apply the [eight delivery requirements](../agent-ref.md#claims-workflow-and-delivery-requirements) throughout. Use isolated synthetic tests and only newly created authorized objects under rez-claims-demo. Keep private data and workbooks out of Git and model prompts. No live inference, partner activation, real funds, unapproved pricing or implicit authority. Require human payment authorization.
 
+## Engineering scope additions · December 21
+
+[Current scope and acceptance tests](SCOPE_REVIEW.md) and [risk register](RISK_REGISTER.md) extend the existing packages. Lane 1 is active. See the item-level ticket and acceptance package map in [Scope lanes](SCOPE_LANES.md). Collect partner prerequisites early. Preserve the nine-step sequence and keep live Okta last.
+
+- Steps 1–4 · Revenue Integrity, coding exceptions and source correction tracking.
+- Steps 2, 5 and 7 · Disputes, underpayments and financial recovery.
+- Steps 5–8 · Epic posting evidence and HB/PB reconciliation.
+- Steps 1, 7 and 8 · Operational ownership, response times and escalation.
+- Steps 5, 6 and 8 · FinThrive enrollment, exchange certification and directional acceptance.
+
 ## Execution order · December 21
 
-1. **Investigation and manual resolution** · RP-1790, RP-1739, RP-1742–1744, RP-1789. Begin with missing rates. Trace the assigned archived line, dated evidence, inspection, recommendation, explicit decision, finding, follow-up and recheck. Compare assisted and manual results across the scenario catalog.
+1. **Investigation and manual resolution** · RP-1790, RP-1739, RP-1742–1744, RP-1789. Verify the missing-rate baseline and inventory all scenarios. Trace the assigned archived line, dated evidence, inspection, recommendation, explicit decision, finding, follow-up and recheck. Compare assisted and manual results across the scenario catalog.
 2. **Corrections and recovery** · RP-1724, RP-1746, RP-1751–1752. Preserve unpaid comparison. Verify F8 links, mixed lines, financial exposure, concurrent resubmissions and duplicate protection. Finance owns paid corrections.
 3. **Plan and schedule versions** · RP-1787–1788, RP-1730, RP-1737–1738. Check remaining PM3 and PM4 gaps against merged previews. Include dated replies, independent approval, impact, reassessment and rollback.
 4. **Adjudication and identity** · RP-1731–1740. Cover mixed files, enrollment, identity, eligibility, rate routing, zero pay and accumulators. Keep MPI ownership open.
