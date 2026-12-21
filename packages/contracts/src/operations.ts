@@ -209,6 +209,7 @@ export const Overview = z.object({
       escalated: z.boolean(),
       approvedAt: z.string().nullable().optional(),
       escalatedAt: z.string().nullable().optional(),
+      reviewStartedAt: z.iso.datetime().optional(),
       teamSince: z.string().nullable().optional(),
       claim: z.string(),
       payment: z.string(),

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { dailyReport, DailyQuery, type CaseRow, type Overview } from '@rez-claims/contracts';
+import { dailyReport, queueTiming, DailyQuery, type CaseRow, type Overview } from '@rez-claims/contracts';
 
 const run = (s3: boolean): Overview['runs'][number] => ({
   id: randomUUID(),
@@ -196,4 +196,28 @@ test('approved reference disputes pause only the affected daily selection', () =
   assert.ok(dailyReport(selection, { source: 's3' }).csv);
   assert.ok(dailyReport(selection, { from: '2026-04-11' }).csv);
   assert.ok(dailyReport({ ...selection, rows: [current, other] }, {}).csv);
+});
+
+test('review deadline survives a transfer and missing timing never implies a timely review', () => {
+  const start = Date.parse(current.at);
+  const held = {
+    ...current,
+    claim: 'HELD',
+    escalated: true,
+    reviewStartedAt: current.at,
+    teamSince: new Date(start + 59000).toISOString(),
+  };
+  assert.equal(queueTiming(held, start + 60000, 1).overdue, false);
+  assert.deepEqual(queueTiming(held, start + 60001, 1), {
+    age: 60001,
+    review: 60001,
+    team: 1001,
+    overdue: true,
+  });
+  assert.equal(queueTiming(current, start + 60001, 1).overdue, null);
+  assert.equal(
+    queueTiming({ ...held, reviewStartedAt: 'invalid' }, start + 60001, 1).overdue,
+    null,
+  );
+  assert.equal(queueTiming(held, start, 1).team, null);
 });

@@ -1740,6 +1740,7 @@ export function createLocalClaims(
         replayHistory,
         replayProblems,
         ledgers,
+        reviewStarts,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -1894,6 +1895,11 @@ export function createLocalClaims(
             checks,
             await replayFindings(tx, checks),
             await localLedgers(tx, result[1].map((batch) => batch.id)),
+            // Mirror the review alert clock, independent of the paginated activity feed.
+            new Map((await tx.local_events.findMany({
+              where: { revision: 0 },
+              select: { claim_id: true, at: true },
+            })).map(e => [e.claim_id, e.at])),
           ] as const;
         },
         // The queue verifies all runs, including historical bank and receipt
@@ -1990,6 +1996,9 @@ export function createLocalClaims(
               owner: c.owner,
               escalated: c.escalated,
               approvedAt: history.find((e) => e.action === 'APPROVE')?.at.toISOString() ?? null,
+              ...(['REVIEW','HELD'].includes(c.claim_state)
+                ? { reviewStartedAt: (reviewStarts.get(c.id) ?? b.created_at).toISOString() }
+                : {}),
               ...escalationTiming(c.escalated, c.owner, routingByClaim.get(c.id) ?? []),
               ...supportByClaim.get(c.id),
               claim: c.claim_state,

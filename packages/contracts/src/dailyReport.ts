@@ -107,8 +107,24 @@ export function dailyReport(
     evidence,
     conflicts,
     reserved,
+    rows,
     totals: claimTotals(rows),
     daily,
     csv: conflicts || !daily.length ? null : csv,
+  };
+}
+
+// Review alerts use the initial event. Transfers change the team clock only.
+export function queueTiming(row: CaseRow, now: number, reviewMinutes: number) {
+  const elapsed = (iso?: string | null) => {
+    const start = Date.parse(iso ?? '');
+    return Number.isFinite(start) && start <= now ? now - start : null;
+  };
+  const review = ['REVIEW', 'HELD'].includes(row.claim) ? elapsed(row.reviewStartedAt) : null;
+  return {
+    age: elapsed(row.at),
+    review,
+    team: row.escalated ? elapsed(row.teamSince) : null,
+    overdue: review === null ? null : review > reviewMinutes * 60000,
   };
 }
