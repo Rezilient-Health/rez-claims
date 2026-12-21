@@ -8,7 +8,7 @@
 
 **Lane 3 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1738 · 3.3 Written clarification · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1787 · 3.4 Rule authoring · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.3 Mixed-file response review · local, pending acceptance |
-| Current item | 3.3 Written clarification · RP-1738 |
+| Previous item | 3.3 Written clarification · local, pending acceptance |
+| Current item | 3.4 Rule authoring · RP-1787 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1738-reply-review / 7a71d82 |
-| Scope / paths | Plan provision evidence and audit history |
-| Next concrete step | Bind the source and received date to plan drafts and corrections |
-| Next item in phase | 3.4 Rule authoring |
-| Next queued package | 3.4 Rule authoring |
+| Branch / base | work/rp-1738-plan-sources / 0c66b13 |
+| Scope / paths | Claim-only verification and shared plan proposals |
+| Next concrete step | Verify claim-specific and reusable authority with the same source evidence |
+| Next item in phase | 3.5 Impact preview |
+| Next queued package | 3.5 Impact preview |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 387 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 3.3 Written clarification
+
+RP-1738 · Plan drafts, corrections and existing-rule links require written source evidence. Missing or future dates block confirmation. The review and export retain the evidence through verification. Both role paths, Plan Manager, supporting evidence, diagrams and 388 checks passed. Zero-payment revision ff0f8903 awaits approval.
 
 ## December 21 · 3.3 Mixed-file response review
 

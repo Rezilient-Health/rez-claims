@@ -40,7 +40,7 @@ await browserSandbox((lab) =>
             owner: 'REVIEWER',
             operation: step === 'REQUEST' ? 'ASSIGN' : 'NOTE',
             note: planNote(step),
-            planCheck: { step, confirmed: true, ...(step === 'DRAFT' && { reference }) },
+            planCheck: { step, confirmed: true, ...(step === 'DRAFT' && { reference, written:{authority:'SYN-PLAN',source:'SYN-TERM',received:'2026-04-11'} }) },
           },
           'reviewer',
         );

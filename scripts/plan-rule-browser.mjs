@@ -23,7 +23,14 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
       await page.goto(origin+'/runs?batch='+batch+'&claim='+c.id);
       await page.locator('.claim-id-tools').waitFor();
     };
+    const written = {authority:'SYN-PLAN',source:'SYN-TERM',received:'2026-04-11'};
+    const fillSource = async () => {
+      await box.getByLabel('Responding authority').fill(written.authority);
+      await box.getByLabel('Response reference').fill(written.source);
+      await box.getByLabel('Received on').fill(written.received);
+    };
     const enter = async kind => {
+      await fillSource();
       await box.getByLabel('Rule type').selectOption(kind);
       for (const [label,value] of Object.entries({'Plan ID':'ALPHA',Section:'B-4','Document version':'V2',
         'Effective from':'2026-01-01',Through:'2026-01-31'})) await box.getByLabel(label,{exact:true}).fill(value);
@@ -96,10 +103,13 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     const draft = {...request,operation:'NOTE',version:waitingForRule.version,note:planNote('DRAFT'),
       planCheck:{step:'DRAFT',confirmed:true}};
     await assert.rejects(store.command(draft,'reviewer'));
+    const ref={kind:'BUNDLE',plan:'A',section:'S',version:'V',start:'2026-01-01',end:'2026-12-31'};
+    for(const response of [undefined,{...written,received:'2099-01-01'}])
+      await assert.rejects(store.command({...draft,planCheck:{...draft.planCheck,reference:ref,written:response}},'reviewer'));
     for (const [step,reason] of [['CLARIFY',undefined],['CANCEL','DATES'],['CLARIFY','RATE']]) {
       await assert.rejects(store.command({...draft,note:planNote(step),planCheck:{step,reason,confirmed:true}},'reviewer'));
     }
-    await assert.rejects(store.command({...draft,planCheck:{...draft.planCheck,reference:{
+    await assert.rejects(store.command({...draft,planCheck:{...draft.planCheck,written,reference:{
       kind:'BUNDLE',plan:'A',section:'S',version:'V',start:'2025-01-01',end:'2025-12-31'}}},'reviewer'));
     await box.getByRole('combobox').selectOption('MATCH');
     await box.getByText(/Missing enrollment/).waitFor();
@@ -123,7 +133,15 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await click(ids[0],'Record external request','REQUEST');
     await box.getByRole('combobox').selectOption('DRAFT');
     await enter('BUNDLE');
-    if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'entry.png'});
+    for(const width of [1440,320]){
+      await page.setViewportSize({width,height:900});
+      if(width===320)await button('Claim actions').click();
+      const response=box.locator('.zero-finding').filter({hasText:'Written response'});
+      await response.scrollIntoViewIfNeeded();
+      assert.ok(await response.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS)await response.screenshot({path:process.env.PLAN_SHOTS+'written-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1440,height:900});
     await box.getByText('How to handle ZERO').waitFor();
     await click(ids[0],'Save rule draft','DRAFT');
     await box.getByText(/Missing enrollment/).waitFor();
@@ -262,6 +280,7 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     assert.equal(csv.split(held.updates.at(-1).support_record.request).length>=6,true);
     await assert.rejects(lab.db.query("UPDATE local_review_actions SET note='Edited' WHERE claim_id=$1 AND support_record IS NOT NULL",[first.id]), /immutable/);
     assert.match(csv,/Section B-5/);
+    assert.match(csv,/Authority SYN-PLAN · Reference SYN-TERM · Received 2026-04-11/);
     await assert.rejects(lab.db.query("UPDATE local_review_actions SET note='Edited' WHERE claim_id=$1 AND plan_record IS NOT NULL",[first.id]), /immutable/);
     await button('Audit trail').click();
     await page.getByRole('dialog').getByText(/I rejected the proposed rule/).waitFor();
@@ -343,8 +362,9 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'link.png'});
     const latest=await current(ids[1]);
     await assert.rejects(store.command({id:latest.id,version:latest.version,action:'review_update',operation:'NOTE',
-      owner:'BENEFITS',note:planNote('MATCH'),planCheck:{step:'MATCH',confirmed:true,ruleId:proposal.id,
+      owner:'BENEFITS',note:planNote('MATCH'),planCheck:{step:'MATCH',confirmed:true,ruleId:proposal.id,written,
         reference:{...reference,section:'WRONG'}}},'benefits'));
+    await fillSource();
     await click(ids[1],'Link the existing rule','MATCH');
     await box.getByRole('combobox').selectOption('VERIFY');
     await click(ids[1],'Confirm rule reference','VERIFY');

@@ -65,7 +65,14 @@ export function canRecordPolicyAbsence(status:string) {
 export function validPolicyAbsence(value:{step:PlanStep;absence?:PolicyAbsence | undefined}) {
   return (value.step==='NO_RULE') === !!value.absence;
 }
+export const WrittenReply = PolicyAbsence.pick({source:true, received:true}).extend({
+  authority:PolicyAbsence.shape.source,
+});
+export function writtenSummary(reply:z.infer<typeof WrittenReply>){
+  return 'Authority '+reply.authority+' · Reference '+reply.source+' · Received '+reply.received;
+}
 export const PlanRecord = z.strictObject({
+  written:WrittenReply.optional(),
   absence:PolicyAbsence.optional(),
   step:PlanStep, reference:PlanReference.optional(), confirmed:z.literal(true),
   reason:PlanReason.optional(), ruleId:z.uuid().optional(),
