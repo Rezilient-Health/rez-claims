@@ -57,7 +57,7 @@ export function createScheduleTasks(
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   const store = {
     workspace(host: ScheduleHost) {
-      return scheduleWorkspace(db, store.evaluate, host);
+      return scheduleWorkspace(db, store.evaluate, host, guide);
     },
     sessions: {
       async revoked(digest: string) {
@@ -241,7 +241,7 @@ export function createScheduleTasks(
                   sources: decision.sources,
                   instruction: decision.key,
                   provider: guide.provider,
-                  action: (amendment.matches ? guide.signed : guide.missing).action,
+                  ...(amendment.matches ? guide.signed : guide.missing),
                 }
               : null;
           const evidence = {
@@ -282,7 +282,7 @@ export function createScheduleTasks(
             plan,
           };
           const policyHash = digest(policy);
-          const fingerprint = digest({ receiptId, policyHash, evidence });
+          let fingerprint = digest({ receiptId, policyHash, evidence });
           const latest = await tx.local_schedule_tasks.findFirst({
             where: { receipt_id: receiptId, ordinal },
             orderBy: { revision: 'desc' },
@@ -299,6 +299,45 @@ export function createScheduleTasks(
               (latest.evidence as { organization: string }).organization !== policy.organization)
           )
             throw Error('STALE_POLICY');
+          // JSONB reorders object keys. Rebuild the prior advisory fields in their
+          // original order and use the freshly verified claim facts for every other field.
+          if (latest && rateEvidence && latest.fingerprint !== fingerprint) {
+            const prior = (latest.evidence as { guidance?: typeof guidance }).guidance;
+            const previousGuide = prior
+              ? {
+                  version: prior.version,
+                  question: prior.question,
+                  sources: prior.sources,
+                  instruction: prior.instruction,
+                  provider: prior.provider,
+                  ...(prior.citations
+                    ? { citations: prior.citations, gaps: prior.gaps, kind: prior.kind }
+                    : {}),
+                  action: prior.action,
+                }
+              : null;
+            const original = { ...evidence, guidance: previousGuide };
+            if (digest({ receiptId, policyHash, evidence: original }) === latest.fingerprint) {
+              // Guide changes cannot invalidate a signed human inspection or
+              // reopen a completed case. Never accept an obsolete proposal.
+              const review = submission?.review;
+              if (
+                review &&
+                'step' in review &&
+                (review.step === 'ACCEPT_GUIDANCE' || review.step === 'DECLINE_GUIDANCE')
+              )
+                throw Error('STALE_REVIEW');
+              fingerprint = latest.fingerprint;
+              if (!submission)
+                return {
+                  taskId: latest.id,
+                  revision: latest.revision,
+                  fingerprint,
+                  evidence: { ...evidence, guidance: null },
+                  outcome: latest.review?.outcome ?? null,
+                };
+            }
+          }
           // Do not reopen a completed pre-upgrade finding just to add display fields.
           if (
             latest?.review &&
@@ -308,7 +347,8 @@ export function createScheduleTasks(
           ) {
             const { rateEvidence: detail, ...legacy } = evidence;
             if (guidance) {
-              const { question, sources, instruction, ...oldGuide } = guidance;
+              const { question, sources, instruction, citations, gaps, kind, ...oldGuide } =
+                guidance;
               Object.assign(legacy, { guidance: oldGuide });
             }
             if (digest({ receiptId, policyHash, evidence: legacy }) === latest.fingerprint)

@@ -206,3 +206,22 @@ test('only an applicable signed lab example can support a linked recheck',async(
  assert.equal((await investigateRate('signed',provider)).kind,'HUMAN_REVIEW');
  assert.equal((await investigateRate('missing',provider)).kind,'MANUAL');
 });
+
+test('prepared pricing advice preserves independently verified citations and gaps across adapters',async()=>{
+ const { prepareGuidance } = await import('./analysis/prepare-guidance.mjs');
+ const { PricingGuide } = await import('@rez-claims/contracts');
+ const answer = ({evidence})=>JSON.stringify(evidence.sources.at(-1).fact.includes('explicitly covers')
+   ? {finding:'SUPPORTS',citations:[3,1,2],gaps:[]}
+   : {finding:'INSUFFICIENT',citations:[2,1],gaps:[3]});
+ const local=await prepareGuidance({name:'Local',complete:async request=>answer(request)});
+ const cli=await prepareGuidance({name:'CLI',complete:request=>complete(request,async(_cmd,args,_opts,_prompt)=>{
+   await writeFile(args[args.indexOf('--output-last-message')+1],answer(request));
+ })});
+ assert.deepEqual({...local,provider:'CLI'},cli);
+ assert.deepEqual(local.signed.citations,['service code','modifiers','dated schedule']);
+ assert.deepEqual(local.missing.gaps,['dated schedule']);
+ assert.deepEqual(local.missing.citations,['service code','modifiers']);
+ for (const patch of [{citations:[]},{citations:['modifiers','modifiers']},{gaps:[]},{action:'Release payment'}])
+   assert.equal(PricingGuide.safeParse({...local,missing:{...local.missing,...patch}}).success,false);
+ await assert.rejects(prepareGuidance({name:'Invalid',complete:async()=>JSON.stringify({finding:'SUPPORTS',citations:[1,1,3],gaps:[]})}));
+});

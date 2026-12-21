@@ -8,7 +8,7 @@
 
 **Lane 1 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.4 Guidance contract · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.6 Specialist handoff · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.3 Scoped competing-rate evidence · local, pending acceptance |
-| Current item | 1.4 Guidance contract · RP-1790 |
+| Previous item | 1.4–1.5 Pricing adapter and manual fallback · local, pending acceptance |
+| Current item | 1.6 Specialist handoff · RP-1790 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-competing-rates / 0e3a913 |
+| Branch / base | work/rp-1790-cited-guidance / 2b09f27 |
 | Scope / paths | Guided decisions, 837 and 835 fixtures, hold reasons and workflow coverage |
-| Next concrete step | Verify evidence citations and manual fallback across adapters |
-| Next item in phase | 1.5 Manual parity |
-| Next queued package | 1.6 Specialist handoff and 1.7 Revenue Integrity |
+| Next concrete step | Compare outstanding specialist requests with the original held decisions |
+| Next item in phase | 1.7 Revenue Integrity |
+| Next queued package | 1.8 Role-specific review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 379 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · RP-1790 · Pricing guidance and manual fallback
+
+383 tests passed locally. The managed drill retained signed evidence when the adapter became unavailable. Verified missing citations, changes to local scope, stale suggestions, decline, manual completion and replay. Both adapter tests used fictional responses with no live invocation. All 16 diagrams rendered at phone, tablet and desktop widths. Exact workflow approval and parity for other specialist routes remain open.
 
 ## December 21 · RP-1790 · Competing schedule evidence
 
@@ -102,6 +106,8 @@ Receipt and analyzer frames stayed fixed across segment selections. Close stayed
 [RP-1718 · Rezilient Claims Platform](https://rezilient.atlassian.net/browse/RP-1718) covers the eight phase tasks and 35 subtasks. Phase links · [A](https://rezilient.atlassian.net/browse/RP-1719) · [B](https://rezilient.atlassian.net/browse/RP-1722) · [C](https://rezilient.atlassian.net/browse/RP-1729) · [D](https://rezilient.atlassian.net/browse/RP-1734) · [E](https://rezilient.atlassian.net/browse/RP-1741) · [F](https://rezilient.atlassian.net/browse/RP-1745) · [G](https://rezilient.atlassian.net/browse/RP-1749) · [H](https://rezilient.atlassian.net/browse/RP-1753). The build checklist and release approvals remain separate from Jira assignment.
 
 ### Publication checkpoints
+
+- December 21 · [PR #54](https://github.com/Rezilient-Health/rez-claims/pull/54) opened at 2b09f27 after #52 and #53. The integration log v130 includes all commits through 2b09f27. Jira updates after b89e51b await approval.
 
 - December 21 · [PR #51](https://github.com/Rezilient-Health/rez-claims/pull/51) merged. [PR head 9a8d036](https://github.com/Rezilient-Health/rez-claims/actions/runs/50853861928), [main 0de1bfb](https://github.com/Rezilient-Health/rez-claims/actions/runs/50856076468) and [main 8fc7ab6](https://github.com/Rezilient-Health/rez-claims/actions/runs/50852714837) passed. Timeline v127 still ends at #48. Daily review pending for #49–51 and RP-1790.
 

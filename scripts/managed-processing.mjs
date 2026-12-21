@@ -1,3 +1,4 @@
+import { prepareGuidance } from './analysis/prepare-guidance.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { generateKeyPair, SignJWT } from 'jose';
@@ -107,12 +108,15 @@ await browserSandbox(async ({ url, db, root }) => {
   const files = new Map(),
     readVerifiedArchive = async (sha) => files.get(sha);
   const settings = {
-    guidance: {
-      version: 'guided-claims-v1',
-      provider: 'Test adapter',
-      signed: { kind: 'HUMAN_REVIEW', action: 'Compare the cited amendment in a linked recheck' },
-      missing: { kind: 'INSUFFICIENT', action: 'Obtain a signed entry from the schedule owner' },
-    },
+    guidance: await prepareGuidance({
+      name: 'Test adapter',
+      complete: async ({ evidence }) =>
+        JSON.stringify(
+          evidence.sources.at(-1).fact.includes('explicitly covers')
+            ? { finding: 'SUPPORTS', citations: [1, 2, 3], gaps: [] }
+            : { finding: 'INSUFFICIENT', citations: [1, 2], gaps: [3] },
+        ),
+    }),
     profiles: [
       {
         ...policy,
@@ -359,6 +363,7 @@ await browserSandbox(async ({ url, db, root }) => {
     await assert.rejects(w.command(finance, step(fin, 'REVERSE')));
     await assert.rejects(w.command(pricing, step(fin, 'MATCH_SETTLEMENT')));
     let token = pricingToken;
+    let workspace = w;
     await withControlBrowser(
       root,
       receipts,
@@ -413,6 +418,25 @@ await browserSandbox(async ({ url, db, root }) => {
           w.command({ ...pricing, employeeId: randomUUID() }, request(pr)),
           /INSPECTION_REQUIRED/,
         );
+        // Invalid adapter metadata removes guidance without clearing the inspection.
+        const invalid = structuredClone(settings);
+        invalid.guidance.signed.citations = [];
+        const offline = managedRuntime(url, invalid, readVerifiedArchive);
+        try {
+          const manual = (await offline.workspace.inbox(pricing)).rows.find(
+            (r) => r.taskId === pr.taskId,
+          );
+          assert.equal(manual.guidance, null);
+          assert.equal(manual.inspected, true);
+          await assert.rejects(
+            offline.workspace.command(pricing, step(pr, 'ACCEPT_GUIDANCE')),
+            /STALE_REVIEW/,
+          );
+          const replay = await offline.workspace.process(settings.receipts[0].id, 1);
+          assert.equal(replay.taskId, pr.taskId);
+        } finally {
+          await offline.close();
+        }
         await panel.getByRole('button', { name: 'Prepare evidence request' }).click();
         await panel.getByText(/Evidence request prepared/).waitFor();
         assert.equal(
@@ -450,16 +474,31 @@ await browserSandbox(async ({ url, db, root }) => {
             await panel.getByRole('button', { name: 'Continue manually' }).click();
             await panel.getByText(/Suggestion declined/).waitFor();
           }
-          await page.reload();
-          await expand(row);
-          await panel.getByText(/Evidence review confirmed/).waitFor();
-          assert.equal(await panel.getByLabel('Finding', { exact: true }).inputValue(), '');
-          await panel.getByLabel('Finding', { exact: true }).selectOption('REQUEST_EVIDENCE');
-          await confirm('Record finding');
-          await panel.getByText(/Finding recorded/).waitFor();
-          await expand(row);
-          await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
-          assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
+          // Lose assistance after decline and finish from the same signed evidence.
+          const disconnected = managedRuntime(
+            url,
+            { ...settings, guidance: undefined },
+            readVerifiedArchive,
+          );
+          workspace = disconnected.workspace;
+          try {
+            await page.reload();
+            await expand(row);
+            await panel.getByText(/Evidence review confirmed/).waitFor();
+            assert.equal(await panel.getByLabel('Finding', { exact: true }).inputValue(), '');
+            await panel.getByLabel('Finding', { exact: true }).selectOption('REQUEST_EVIDENCE');
+            await confirm('Record finding');
+            await panel.getByText(/Finding recorded/).waitFor();
+            await expand(row);
+            await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
+            assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
+            const closed = await workspace.process(settings.receipts[0].id, 1);
+            assert.equal(closed.taskId, pr.taskId);
+            assert.equal(closed.outcome, 'REQUEST_EVIDENCE');
+          } finally {
+            workspace = w;
+            await disconnected.close();
+          }
           const saved = (await w.inbox(pricing)).rows.find((r) => r.taskId === row.taskId);
           assert.equal(saved.outcome, 'REQUEST_EVIDENCE');
           assert.deepEqual(
@@ -509,7 +548,7 @@ await browserSandbox(async ({ url, db, root }) => {
       'dist',
       {
         access: Object.assign(() => verify(token), { signOut: verify.signOut }),
-        schedule: () => w,
+        schedule: () => workspace,
       },
     );
     await assert.rejects(w.command(finance, step(fin, 'REVERSE')));

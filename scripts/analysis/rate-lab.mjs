@@ -44,10 +44,17 @@ export async function investigateRate(topic, provider, timeout = 65000) {
     variant,
   );
   const sources = exampleTask(decision.key, state, variant).evidence.sources;
-  const verified = ['HUMAN_REVIEW', 'INSUFFICIENT'].includes(result.kind);
+  const verified =
+    ['HUMAN_REVIEW', 'INSUFFICIENT'].includes(result.kind) &&
+    Array.isArray(result.citations) &&
+    result.citations.length > 0;
+  const citations = verified
+    ? decision.sources.filter((label) => result.citations.includes(label))
+    : [];
   return {
     kind: verified ? result.kind : 'MANUAL',
     sources,
+    citations,
     action: verified ? result.action : decision.manual.action,
     gaps: result.kind === 'INSUFFICIENT' ? result.gaps : [],
   };

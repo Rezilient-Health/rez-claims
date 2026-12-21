@@ -70,10 +70,18 @@ export const PricingGuide = z.strictObject({
   version: z.literal('guided-claims-v1'),
   provider: z.string().regex(/^[A-Za-z0-9 ._-]{1,32}$/),
   signed: z.strictObject({
+    citations: z.tuple([
+      z.literal('service code'),
+      z.literal('modifiers'),
+      z.literal('dated schedule'),
+    ]),
+    gaps: z.tuple([]),
     kind: z.literal('HUMAN_REVIEW'),
     action: z.literal('Compare the cited amendment in a linked recheck'),
   }),
   missing: z.strictObject({
+    citations: z.tuple([z.literal('service code'), z.literal('modifiers')]),
+    gaps: z.tuple([z.literal('dated schedule')]),
     kind: z.literal('INSUFFICIENT'),
     action: z.literal('Obtain a signed entry from the schedule owner'),
   }),

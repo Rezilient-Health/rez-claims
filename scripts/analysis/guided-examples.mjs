@@ -1,4 +1,5 @@
 // Every comparison uses fixed fictional evidence. Keep raw files and caller text out.
+import { isDeepStrictEqual } from 'node:util';
 import { guide, instruction, evaluate } from './guided.mjs';
 import { runAnalysis } from './framework.mjs';
 
@@ -122,11 +123,15 @@ const byQuestion = new Map(
 );
 
 function fixture(key, variant) {
-  if (variant === 'signed' && key === 'hold/CODE_NOT_ON_SCHEDULE') return {
-    finding:'SUPPORTS',
-    facts:['The April 10 service is LAB at the office.', 'The only modifier is SYNM.',
-      'An authorized amendment effective April 1 through April 30 explicitly covers office LAB with SYNM.']
-  };
+  if (variant === 'signed' && key === 'hold/CODE_NOT_ON_SCHEDULE')
+    return {
+      finding: 'SUPPORTS',
+      facts: [
+        'The April 10 service is LAB at the office.',
+        'The only modifier is SYNM.',
+        'An authorized amendment effective April 1 through April 30 explicitly covers office LAB with SYNM.',
+      ],
+    };
   if (variant !== undefined) throw Error('Unsupported fixture');
   return byQuestion.get(instruction(key).question);
 }
@@ -135,7 +140,7 @@ export function exampleTask(key, input, variant) {
   const decision = guide(key, input);
   if (decision.kind !== 'COMPARE') return;
   const { task } = decision;
-  const example = fixture(key,variant);
+  const example = fixture(key, variant);
   if (!example || example.facts.length !== task.sources.length)
     throw Error('Missing synthetic comparison ' + key);
   const slots = task.sources.map((s) => s.slot);
@@ -166,30 +171,22 @@ export async function rehearse(key, snapshot, provider, timeout = 1000, variant)
   const initial = structuredClone(snapshot());
   const task = exampleTask(key, initial.state, variant);
   if (!task) return guide(key, initial.state);
+  let answer;
   try {
-    return await runAnalysis(provider, task, timeout, (answer) => {
-      const current = snapshot();
-      if (
-        initial.revision !== current.revision ||
-        JSON.stringify(current.state) !== JSON.stringify(initial.state)
-      )
-        return { kind: 'REFRESH' };
-      const expected = fixture(key,variant).finding;
-      if (
-        answer?.finding !== expected ||
-        (expected === 'INSUFFICIENT' &&
-          (answer.gaps?.length !== 1 || answer.gaps[0] !== instruction(key).evidence.length))
-      )
-        throw Error('Unsupported finding');
-      return evaluate(key, current.state, answer);
-    });
+    answer = await runAnalysis(provider, task, timeout, (value) => value);
   } catch {
-    const current = snapshot();
-    if (
-      initial.revision !== current.revision ||
-      JSON.stringify(current.state) !== JSON.stringify(initial.state)
-    )
-      return { kind: 'REFRESH' };
-    return guide(key, { ...current.state, enabled: false });
+    // Even transport failure needs fresh authorization before returning manual work.
   }
+  const current = snapshot();
+  // The scope, grant, evidence identifiers and policy are local snapshot fields.
+  // Only the fixed fictional task above crosses the adapter boundary.
+  if (!isDeepStrictEqual(initial, current)) return { kind: 'REFRESH' };
+  const expected = fixture(key, variant).finding;
+  if (
+    answer?.finding !== expected ||
+    (expected === 'INSUFFICIENT' &&
+      (answer.gaps?.length !== 1 || answer.gaps[0] !== instruction(key).evidence.length))
+  )
+    return guide(key, { ...current.state, enabled: false });
+  return evaluate(key, current.state, answer);
 }

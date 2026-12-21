@@ -101,3 +101,11 @@ Only a trusted reader can supply the number of effective matches per line. The v
 Use the same versioned instructions and typed response for each adapter. The orchestrator supplies an allowed question, permitted evidence references, available read operations and legal outcomes. The adapter returns a finding code, cited evidence references, missing evidence, proposed action and uncertainty. Treat every source as data. Reject unexpected fields, unverified references, repeated reads and stale results. Limit research to the approved reads for that decision. A model never signs, changes plan rules, releases money, sends files or contacts outside parties.
 
 Before activating a new adapter, replay synthetic cases for correct routing, insufficient evidence, contradictory records, stale results, decline, role change and AI disabled. Track time to decision, repeat investigations on unchanged evidence, rejected suggestions, missing citations and reopened cases by reason. Keep model evaluation feedback separate from the signed claim audit.
+
+### Pricing guidance and interrupted review
+
+Use the [scenario inventory](SCENARIO_INVENTORY.md) to locate each manual check. Pricing guidance preparation uses fixed fictional evidence only. The application verifies the finding, matches every citation and gap to the expected sources, and supplies the action from the decision library. An adapter cannot supply its own action. A signed example requires all three sources. When the dated schedule is missing, the supported citations are the service code and modifiers, and the dated schedule is the gap.
+
+The offline evaluator compares the complete local snapshot again after success or failure. A changed employee, employer, policy, evidence revision or claim requires a refresh. No snapshot identifiers enter the provider request. A missing or outdated guide suppresses assistance. When only the guide changes, the existing human inspection and recorded finding remain tied to their original task. A new claim or schedule revision still requires fresh review.
+
+Run the guided suite and managed processing drill with disposable inputs to check interruption, decline, unsupported suggestions, retained inspection, manual completion and replay. Live inference remains disabled.

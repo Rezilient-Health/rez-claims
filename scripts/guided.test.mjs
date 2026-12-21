@@ -533,3 +533,37 @@ test('the published scenario inventory matches all current decisions and gated 8
     'Scenario coverage changed. Review the diff from npm run inventory.',
   );
 });
+
+test('local scope and evidence changes discard late answers even when the claim revision stays fixed', async () => {
+  const key = 'hold/CODE_NOT_ON_SCHEDULE';
+  const original = {
+    revision: 1,
+    employee: 'EMPLOYEE-PRIVATE',
+    employer: 'ORG-PRIVATE',
+    policy: 'POLICY-PRIVATE',
+    source: 'SOURCE-PRIVATE',
+    state: state(key, { facts: ['confirmed', 'confirmed', 'interpret'] }),
+  };
+  for (const field of ['employee', 'employer', 'policy', 'source']) {
+    for (const fail of [false, true]) {
+      const current = structuredClone(original);
+      let sent;
+      const result = await rehearse(
+        key,
+        () => current,
+        {
+          complete: async (request) => {
+            sent = JSON.stringify(request);
+            current[field] += '-changed';
+            if (fail) throw Error('Unavailable');
+            return JSON.stringify({ finding: 'SUPPORTS', citations: [1, 2, 3], gaps: [] });
+          },
+        },
+        1000,
+        'signed',
+      );
+      assert.ok(sent && !sent.includes('PRIVATE'));
+      assert.deepEqual(result, { kind: 'REFRESH' });
+    }
+  }
+});

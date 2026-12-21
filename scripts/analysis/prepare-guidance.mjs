@@ -11,8 +11,18 @@ export async function prepareGuidance(provider) {
   return PricingGuide.parse({
     version: 'guided-claims-v1',
     provider: provider.name,
-    signed: { kind: signed.kind, action: signed.action },
-    missing: { kind: missing.kind, action: missing.action },
+    signed: {
+      kind: signed.kind,
+      action: signed.action,
+      citations: signed.citations,
+      gaps: signed.gaps,
+    },
+    missing: {
+      kind: missing.kind,
+      action: missing.action,
+      citations: missing.citations,
+      gaps: missing.gaps,
+    },
   });
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
