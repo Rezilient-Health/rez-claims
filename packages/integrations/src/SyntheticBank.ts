@@ -60,7 +60,12 @@ export class SyntheticBank implements BankPort {
     )
       throw Error('BANK_MISMATCH');
     const base = { clientReference, amountCents, bankReference: row.bankReference };
-    if (row.state === 'RETURNED' && uuid(row.returnReference))
+    if (row.state !== 'RETURNED' && 'returnReference' in row) throw Error('INVALID_BANK_STATE');
+    if (
+      row.state === 'RETURNED' &&
+      uuid(row.returnReference) &&
+      row.returnReference !== row.bankReference
+    )
       return { ...base, state: 'RETURNED', returnReference: row.returnReference };
     if (['ACCEPTED', 'SETTLED', 'REJECTED'].includes(row.state))
       return { ...base, state: row.state };
