@@ -62,6 +62,7 @@ const workflows = JSON.parse(
   readFileSync(new URL('../docs/workflows/catalog.json', import.meta.url)),
 );
 const sources = {
+  enrollment: 'enrollment-drill.mjs',
   clock: 'service-clock-drill.mjs',
   audience: 'report-browser.mjs',
   certification: 'certification-drill.mjs',
@@ -72,6 +73,7 @@ const sources = {
   managed: 'managed-processing.mjs',
 };
 const families = {
+  enrollment: 1750,
   clock: 1804,
   audience: 1756,
   certification: 1805,

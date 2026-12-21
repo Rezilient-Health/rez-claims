@@ -265,6 +265,10 @@ Version 8 records a reviewer finding before the earlier claim is paid and a link
 
 Version 9 also verifies a corrected 835 and its historical service review. The synthetic rehearsal temporarily changes one service amount before publication, records an Operations finding and restores the original amount. It retains a separate fingerprint of the finding and audit attribution. Verification compares the restored history before resuming delivery and after each worker pass. Keep the manifest and its original fingerprint separately from the dump. If the check fails, preserve the original artifacts and investigate the missing evidence before resuming. Earlier versions cannot verify paired loss of this review and audit event.
 
+Version 11 additionally compares an independent digest of the local payee history and its employee audit records before and after worker restart. A missing or changed version blocks verification. A version 10 result cannot verify enrollment.
+
+The isolated Finance drill in `node scripts/operations-drill.mjs` prepares a dated enrollment against an approved synthetic directory row. A different Finance employee must confirm that revision. A new pending record invalidates the earlier funding comparison. A revoked revision cannot be reapproved or reused. Look up the current record again before comparing funding. A successful comparison does not reserve funds. The directory and scoped employees are supplied by the test host only. No account instructions, live directory or payment authorization are included.
+
 Version 10 includes an open service transfer and its independent clock and employee audit fingerprint. Check the manifest before restarting and after each worker pass. Historical versions continue to verify only their declared evidence. Version 9 can verify 835 service review but has no queue ownership evidence.
 
 If review evidence differs, preserve both copies and inspect the original hold, referral, specialist notes and transfer history in the isolated database. Keep the claim on hold. Never recreate a note, reassign the claim or release a payment to make the check pass.

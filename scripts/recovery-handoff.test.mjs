@@ -30,7 +30,8 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 10, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 11, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /Payee enrollment/);
     assert.match(verified.stdout, /Service clock and ownership audit/);
     assert.match(verified.stdout, /835 review and audit/);
     assert.match(verified.stdout, /Linked reassessment and original finding/);
@@ -182,9 +183,10 @@ try {
     );
   }
   // Earlier manifests verify only their declared evidence.
-  for (const version of [3, 4, 5, 6, 8, 9]) {
+  for (const version of [3, 4, 5, 6, 8, 9, 10]) {
     const legacy = { ...record, version };
-    delete legacy.clocks;
+    delete legacy.enrollments;
+    if (version < 10) delete legacy.clocks;
     if (version < 9) delete legacy.services;
     if (version < 7) delete legacy.comparison;
     if (version < 6) delete legacy.followUp;
@@ -203,7 +205,8 @@ try {
     assert.equal(previous.stdout.includes('Benefits follow-up'), version >= 6);
     assert.equal(previous.stdout.includes('Signed comparison'), version >= 7);
     assert.equal(previous.stdout.includes('835 review and audit'), version >= 9);
-    assert.doesNotMatch(previous.stdout, /Service clock and ownership audit/);
+    assert.equal(previous.stdout.includes('Service clock and ownership audit'), version >= 10);
+    assert.doesNotMatch(previous.stdout, /Payee enrollment/);
   }
 
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
@@ -216,6 +219,7 @@ try {
     'review',
     'dispatch',
     'followUp',
+    'enrollments',
     'clocks',
     'services',
     'comparison',
@@ -224,6 +228,7 @@ try {
     const mismatch = structuredClone(record);
     if (field === 'version') mismatch.version = 5;
     else if (
+      field === 'enrollments' ||
       field === 'clocks' ||
       field === 'services' ||
       field === 'comparison' ||

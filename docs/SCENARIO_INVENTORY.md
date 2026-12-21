@@ -110,6 +110,14 @@ See [gate tests](../scripts/schedule-gates.test.mjs) and the [schedule workflow]
 
 Each row identifies the review owner and suggested check. The service validates any action. The regression column links to the applicable drill or instruction test. A decision-only test does not prove an end-to-end workflow. Use the [scope map](SCOPE_LANES.md) for remaining approvals and external dependencies.
 
+### enrollment · RP-1750
+
+| Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
+| --- | --- | --- | --- | --- | --- | --- |
+| [enrollment/prepare](../docs/workflows/funding.md) | Finance | approved directory, dated authority | Record the pending version and block the old one | Request verified instructions | Human | [enrollment/prepare](../scripts/enrollment-drill.mjs) |
+| [enrollment/approve](../docs/workflows/funding.md) | Finance | pending version, independent confirmation | Confirm the exact revision independently | Hold the enrollment for correction | Human | [enrollment/approve](../scripts/enrollment-drill.mjs) |
+| [enrollment/revoke](../docs/workflows/funding.md) | Finance | current revision, withdrawal evidence | Revoke the current version and keep funding blocked | Verify withdrawal authority | Human | [enrollment/revoke](../scripts/enrollment-drill.mjs) |
+
 ### clock · RP-1804
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |

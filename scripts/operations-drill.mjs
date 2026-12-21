@@ -1,3 +1,4 @@
+import { checkEnrollment } from './enrollment-drill.mjs';
 import { checkServiceIsolation } from './service-isolation.mjs';
 import { checkServiceDesk } from './service-clock-drill.mjs';
 import { reviewReadiness } from '@rez-claims/domain/review-readiness';
@@ -20,6 +21,7 @@ await sandbox((lab) =>
   stage(lab, 1, async ({ store, worker, ids: [batch] }) => {
     const get = async () => (await store.list(undefined, batch))[0];
     const run = await get();
+    await checkEnrollment(lab);
     await checkServiceDesk(lab);
     await checkServiceIsolation(lab);
     const readiness = reviewReadiness(run);

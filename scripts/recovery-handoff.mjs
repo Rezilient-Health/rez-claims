@@ -1,3 +1,4 @@
+import { checkEnrollment, enrollmentDigest } from './enrollment-drill.mjs';
 import { serviceDigest as clockDigest, prepareServiceRecovery } from './service-clock-backup.mjs';
 import { serviceDigest, stageServiceReview } from './service-backup.mjs';
 import { stageComparison, stageReassessment, comparisonDigest } from './comparison-backup.mjs';
@@ -115,6 +116,7 @@ async function resumeRemittance(target, store, manifest) {
     assert.equal(files.find(([name]) => name === file)?.[2], settlement.content);
     await verifyEmployerDigest(target.db, manifest.members);
     if (manifest.version >= 10) assert.equal(await clockDigest(target.db), manifest.clocks);
+    if (manifest.version >= 11) assert.equal(await enrollmentDigest(target.db), manifest.enrollments);
     if (manifest.version >= 9) assert.equal(await serviceDigest(target.db, store, batch), manifest.services);
     if (manifest.version >= 7)
       assert.equal(await comparisonDigest(target.db, store, manifest.batch, manifest.version), manifest.comparison);
@@ -183,6 +185,8 @@ async function prepare() {
       } finally {
         await registry.close();
       }
+      await checkEnrollment(source);
+      const enrollments = await enrollmentDigest(source.db);
       await prepareServiceRecovery(source);
       const clocks = await clockDigest(source.db);
       const members = await employerDigest(source.db);
@@ -194,7 +198,8 @@ async function prepare() {
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
       return {
-        version: 10,
+        version: 11,
+        enrollments,
         clocks,
         services,
         comparison,
@@ -231,7 +236,9 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(manifest.version));
+  assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(manifest.version));
+  assert.equal(Object.hasOwn(manifest, 'enrollments'), manifest.version >= 11);
+  if (manifest.version >= 11) assert.match(manifest.enrollments, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'clocks'), manifest.version >= 10);
   if (manifest.version >= 10) assert.match(manifest.clocks, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'services'), manifest.version >= 9);
@@ -270,6 +277,7 @@ async function verify(fingerprint) {
       );
       await verifyEmployerDigest(target.db, manifest.members);
       if (manifest.version >= 10) assert.equal(await clockDigest(target.db), manifest.clocks);
+      if (manifest.version >= 11) assert.equal(await enrollmentDigest(target.db), manifest.enrollments);
       // An older handoff can predate optional employee audit fields. Upgrade only
       // the restored disposable database, leaving the original backup untouched.
       target.migrate();
@@ -306,6 +314,7 @@ async function verify(fingerprint) {
     { migrate: false },
   );
   await publish({ state: 'verified', version: manifest.version });
+  if (manifest.version >= 11) console.log('Payee enrollment and revocation history verified after restart.');
   if (manifest.version >= 10) console.log('Service clock and ownership audit verified across worker restart.');
   if (manifest.version >= 9) console.log('835 review and audit verified across worker restart.');
   if (manifest.version >= 8)

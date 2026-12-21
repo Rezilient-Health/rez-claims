@@ -7,6 +7,12 @@ J -->|No| K[Finance holds and verifies directory]
 J -->|Yes| L{One approved billing NPI and TIN mapping for all service dates?}
 L -->|Missing expired conflicting or revoked| K
 L -->|Yes| M[Finance independently verifies payee and separate bank enrollment]
+M -->|New or changed| V[Finance records pending revision and blocks earlier enrollment]
+V --> W{Different Finance employee confirms unchanged directory and revision?}
+W -->|No| K
+W -->|Yes| N
+M -->|Withdrawal| X[Revoke current version and preserve decisions]
+X --> K
 M -->|Unconfirmed| K
 M -->|Confirmed| N{Current enrollment and independent Finance confirmation?}
 N -->|Pending changed expired or revoked| K

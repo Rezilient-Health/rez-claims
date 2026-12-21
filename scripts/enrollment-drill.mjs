@@ -1,0 +1,167 @@
+import { createHash, randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { createEnrollmentHistory } from '@rez-claims/db';
+import { compareEnrollment, checkEnrolledFunding } from '@rez-claims/domain';
+
+export async function checkEnrollment({ url, db }) {
+  const user = () => ({
+    role: 'finance',
+    employeeId: randomUUID(),
+    workspaceKey: randomUUID(),
+    expiresAt: Date.now() + 60000,
+  });
+  const first = user(),
+    second = user();
+  let employee = first;
+  const scope = {
+    organization: 'SYN-ORG',
+    group: 'SYN-A',
+    location: 'SYN-SITE',
+    plan: 'SYN-PLAN',
+    contract: 'SYN-C',
+    revision: 'SYN-R1',
+    enabled: true,
+  };
+  const dates = { start: '2026-01-01', end: '2026-12-31' };
+  const mapping = 'SYN-MAP';
+  const row = {
+    ...dates,
+    form: '837P',
+    payee: 'SYN-P',
+    mapping,
+    billingNpi: '0000000006',
+    tin: '123456789',
+    status: 'approved',
+    approvalRevision: scope.revision,
+  };
+  const directory = { scope, rows: [row] };
+  const open = () => createEnrollmentHistory(url, async () => ({ employee, directory }));
+  let store = open();
+  const review = (command) => store.review(mapping, command);
+  const command = (step, base, revision = 'SYN-V1') => ({
+    step,
+    base,
+    revision,
+    evidence: 'SYN-REF',
+    confirmed: true,
+    ...(step === 'prepare' && dates),
+  });
+  const employerId = randomUUID();
+  const claim = {
+    id: randomUUID(),
+    employerId,
+    accountId: randomUUID(),
+    payeeId: row.payee,
+    batchId: randomUUID(),
+    held: false,
+    dueCents: 1100,
+  };
+  const run = {
+    ...claim,
+    preparedBy: first.employeeId,
+    totalCents: 1100,
+    claims: [claim],
+    mapping,
+    enrollmentRevision: 'SYN-V1',
+    directoryRevision: scope.revision,
+  };
+  async function funding() {
+    const item = {
+      form: '837P',
+      group: scope.group,
+      billingNpi: row.billingNpi,
+      billingTaxId: row.tin,
+      issues: [],
+      lines: [{ dates: ['20260601'] }],
+    };
+    const enrollment = compareEnrollment(
+      item,
+      scope,
+      directory,
+      { revision: run.enrollmentRevision, date: '2026-06-02' },
+      (await review()).current,
+    );
+    return checkEnrolledFunding(
+      {
+        verifyBearer: async () => second.employeeId,
+        grant: async (actorId) => ({ actorId, employerId, role: 'payment_approver' }),
+      },
+      'Bearer fixture',
+      run,
+      { id: claim.accountId, employerId, availableCents: 1100 },
+      new Map([
+        [
+          claim.id,
+          {
+            ...claim,
+            claimId: claim.id,
+            approvedCents: 1100,
+            preparedBy: first.employeeId,
+            consumed: false,
+            enrollment,
+          },
+        ],
+      ]),
+    );
+  }
+  try {
+    await assert.rejects(review({ ...command('prepare', 0), confirmed: false }));
+    await review(command('prepare', 0));
+    await assert.rejects(review(command('approve', 1)), /INDEPENDENT/);
+    employee = second;
+    row.tin = '123456788';
+    await assert.rejects(review(command('approve', 1)), /DIRECTORY_CHANGED/);
+    row.tin = '123456789';
+    const results = await Promise.allSettled([
+      review(command('approve', 1)),
+      review(command('approve', 1)),
+    ]);
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    await store.close();
+    store = open();
+    assert.deepEqual(await funding(), {
+      result: 'FUNDS_AVAILABLE',
+      shortfallCents: 0,
+      paymentAllowed: false,
+    });
+    scope.group = 'SYN-B';
+    assert.equal((await review()).current, null);
+    scope.group = 'SYN-A';
+    employee = { ...second, role: 'reviewer' };
+    await assert.rejects(review(), /FINANCE_REQUIRED/);
+    employee = first;
+    await review(command('prepare', 2, 'SYN-V2'));
+    await assert.rejects(funding(), /ENROLLMENT_RECHECK/);
+    employee = second;
+    await review(command('approve', 3, 'SYN-V2'));
+    await assert.rejects(funding(), /ENROLLMENT_RECHECK/);
+    run.enrollmentRevision = 'SYN-V2';
+    assert.equal((await funding()).paymentAllowed, false);
+    await review(command('revoke', 4, 'SYN-V2'));
+    await assert.rejects(funding(), /ENROLLMENT_RECHECK/);
+    await assert.rejects(review(command('prepare', 5)), /INVALID_ENROLLMENT_VERSION/);
+    assert.deepEqual(
+      (await review()).history.map((x) => x.status),
+      ['pending', 'approved', 'pending', 'approved', 'revoked'],
+    );
+    await assert.rejects(db.query('DELETE FROM local_payee_history'), /append only/);
+    console.log(
+      'Independent enrollment approval, competing updates, stale funding, revocation and immutable history passed.',
+    );
+  } finally {
+    await store.close();
+  }
+}
+
+// Independent of the dump checksum. Include unmatched audit and enrollment rows.
+export async function enrollmentDigest(db) {
+  const { rows } = await db.query(`
+    SELECT jsonb_build_array(l.id,l.stream,l.sequence,l.entry,a.id,a.actor,a.action,
+      a.entity_id,a.employee_id,a.employee_role,a.at AT TIME ZONE 'UTC')::text AS entry
+    FROM local_payee_history l FULL JOIN
+      (SELECT * FROM audit_events WHERE entity='payee_history') a ON l.id=a.id
+    ORDER BY coalesce(l.id,a.id)`);
+  const digest = createHash('sha256');
+  for (const row of rows) digest.update(row.entry + '\n');
+  return digest.digest('hex');
+}
