@@ -1,4 +1,5 @@
-import { localFundingExample } from '@rez-claims/contracts';
+import { reviewTimeline } from './reviewTimeline.js';
+import { localFundingExample, type TimelineRequest } from '@rez-claims/contracts';
 import { clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
 import { SupportRecord as SavedSupport } from '@rez-claims/contracts';
@@ -920,6 +921,7 @@ export function createLocalClaims(
       });
       const reviewAction = await tx.local_review_actions.create({
         data: {
+          audit_expected: true,
           claim_id: id,
           revision,
           actor_id: actor.actorId,
@@ -936,7 +938,7 @@ export function createLocalClaims(
       });
       const event = await tx.audit_events.create({
         data: {
-          ...((comparison || confirmedReview || rosterRecord || planRecord || supportRecord) && { at: reviewAction.at }),
+          at: reviewAction.at, review_revision: revision,
           ...(planRecord && {id:planRecord.event}),
           ...(supportRecord && {id:supportRecord.event}),
           ...(rosterRecord && {id:rosterRecord.event}),
@@ -1125,8 +1127,9 @@ export function createLocalClaims(
         where: { id, version: c.version },
         data: { version: revision, owner: 'PRICING', escalated: true },
       });
-      await tx.local_review_actions.create({
+      const proposalAction = await tx.local_review_actions.create({
         data: {
+          audit_expected: true,
           claim_id: id,
           revision,
           actor_id: actor.actorId,
@@ -1139,7 +1142,7 @@ export function createLocalClaims(
       });
       await tx.audit_events.create({
         data: {
-          ...attribution(employee),
+          ...attribution(employee), at: proposalAction.at, review_revision: revision,
           entity: 'local_claim',
           entity_id: id,
           actor: 'simulated reviewer',
@@ -1707,6 +1710,9 @@ export function createLocalClaims(
         });
         return id;
       });
+    },
+    async reviewTimeline(request: TimelineRequest, role: Operator, employee?: EmployeeAudit) {
+      return db.$transaction((tx) => reviewTimeline(tx, request, role, employee), { isolationLevel: 'RepeatableRead' });
     },
     async audit(filter: AuditFilter) {
       return db.$transaction((tx) => readAudit(tx, filter), { isolationLevel: 'RepeatableRead' });

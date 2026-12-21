@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.5 Claim event continuity · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1720 · 8.6 Role and employer scope regression · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.5–7.6 Closed posting evidence and audit download · local, pending acceptance |
-| Current item | 7.5 Claim event continuity · RP-1721 |
+| Previous item | 7.5–7.6 Claim review history and 8.5 recovery · local, pending acceptance |
+| Current item | 8.6 Role and employer scope regression · RP-1720 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-posting-audit / 603e6fc |
-| Scope / paths | Claim history, review evidence and employee events |
-| Next concrete step | Compare the review confirmation export with saved referrals, declines, edits and reopening events for one claim |
-| Next item in phase | 7.6 Role-filtered claim timeline export |
-| Next queued package | 7.6 Role-filtered claim timeline export |
+| Branch / base | work/rp-1721-review-history / a12bdc0 |
+| Scope / paths | CI scope and isolation drills |
+| Next concrete step | Check which role and employer boundary tests can run without the full application stack and measure CI cost |
+| Next item in phase | 4.4 Provider evidence in Operations |
+| Next queued package | 4.4 Provider evidence in Operations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 417 local checks passed, 21 diagrams cover 211 actions. The funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 417 local checks passed, 21 diagrams cover 212 actions. The review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 7.5–7.6 Claim review history and 8.5 recovery
+
+RP-1721 and RP-1755 · Separate claim review export and version 12 recovery passed. Legacy actions retain explicit uncertainty. Verified two transfers, a decline, confirmation, return and re-escalation, wrong note, revocation and damaged restore. Review workflow approval remains pending.
 
 ## December 21 · 7.5–7.6 Closed posting evidence and audit download
 

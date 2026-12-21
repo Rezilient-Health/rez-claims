@@ -154,6 +154,23 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     assert.ok(csv.includes('DECLINED'));
     assert.equal(csv.split('REVIEWED').length - 1, 5);
     await history.getByText('AI suggestion declined', { exact: true }).waitFor();
+    const timeline=history.locator('details.review-timeline');
+    await timeline.locator('summary').click();
+    for (const width of [1440,768,320]) {
+      await page.setViewportSize({width,height:920});
+      const save=timeline.getByRole('button',{name:'Download review history'});
+      assert.ok(await save.isDisabled());
+      await timeline.getByRole('checkbox').check();
+      assert.ok(await timeline.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      if (process.env.TIMELINE_SHOTS) await timeline.screenshot({path:process.env.TIMELINE_SHOTS+width+'.png'});
+      const [file]=await Promise.all([page.waitForEvent('download'),save.click()]);
+      const log=await readFile(await file.path(),'utf8');
+      for(const value of ['REVIEW_ESCALATE','REVIEW_NOTE','REVIEW_RETURN','INVESTIGATION_DECLINED','Simulation']) assert.ok(log.includes(value));
+      assert.ok(!log.includes(note));
+      await timeline.getByText('Review history download started.').waitFor();
+    }
+    await page.setViewportSize({width:1440,height:950});
+    await timeline.locator('summary').click();
     await history.getByLabel('Review confirmation report scope').selectOption('run');
     const full = page.waitForEvent('download');
     await history.getByRole('button', { name: 'Export review confirmations' }).click();

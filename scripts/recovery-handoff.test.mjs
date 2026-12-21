@@ -30,7 +30,8 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 11, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 12, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /Review event links/);
     assert.match(verified.stdout, /Payee enrollment/);
     assert.match(verified.stdout, /Service clock and ownership audit/);
     assert.match(verified.stdout, /835 review and audit/);
@@ -90,6 +91,18 @@ try {
     }
   }
   await rejectReplacement(missing);
+  const alteredLink = await sandbox(async target => {
+    archiveDatabase('pg_restore', target.name, ['--exit-on-error', '--no-owner', '--no-acl'], dump);
+    await target.db.query('ALTER TABLE audit_events DISABLE TRIGGER preserve_review_link');
+    const changed = await target.db.query(
+      `UPDATE audit_events SET review_digest=repeat('0',64)
+       WHERE id=(SELECT id FROM audit_events WHERE review_revision IS NOT NULL LIMIT 1)`);
+    assert.equal(changed.rowCount, 1);
+    await target.db.query('ALTER TABLE audit_events ENABLE TRIGGER preserve_review_link');
+    return archiveDatabase('pg_dump', target.name, ['-Fc', '--no-owner', '--no-acl']);
+  }, { migrate: false });
+  await rejectReplacement(alteredLink);
+  console.log('Restore rejected altered review links despite a matching dump checksum.');
   // Retain the archive and receipt digest, but alter a service on an unpaid claim.
   const wrongService = await sandbox(async target => {
     archiveDatabase('pg_restore', target.name, ['--exit-on-error', '--no-owner', '--no-acl'], dump);
@@ -183,9 +196,10 @@ try {
     );
   }
   // Earlier manifests verify only their declared evidence.
-  for (const version of [3, 4, 5, 6, 8, 9, 10]) {
+  for (const version of [3, 4, 5, 6, 8, 9, 10, 11]) {
     const legacy = { ...record, version };
-    delete legacy.enrollments;
+    delete legacy.reviewLinks;
+    if (version < 11) delete legacy.enrollments;
     if (version < 10) delete legacy.clocks;
     if (version < 9) delete legacy.services;
     if (version < 7) delete legacy.comparison;
@@ -206,7 +220,8 @@ try {
     assert.equal(previous.stdout.includes('Signed comparison'), version >= 7);
     assert.equal(previous.stdout.includes('835 review and audit'), version >= 9);
     assert.equal(previous.stdout.includes('Service clock and ownership audit'), version >= 10);
-    assert.doesNotMatch(previous.stdout, /Payee enrollment/);
+    assert.equal(previous.stdout.includes('Payee enrollment'), version >= 11);
+    assert.doesNotMatch(previous.stdout, /Review event links/);
   }
 
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
@@ -219,6 +234,7 @@ try {
     'review',
     'dispatch',
     'followUp',
+    'reviewLinks',
     'enrollments',
     'clocks',
     'services',
@@ -228,6 +244,7 @@ try {
     const mismatch = structuredClone(record);
     if (field === 'version') mismatch.version = 5;
     else if (
+      field === 'reviewLinks' ||
       field === 'enrollments' ||
       field === 'clocks' ||
       field === 'services' ||

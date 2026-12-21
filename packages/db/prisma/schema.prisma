@@ -30,6 +30,8 @@ model inbound_files {
 }
 
 model audit_events {
+  review_revision Int?
+  review_digest String? @db.Char(64)
   enrollment local_payee_history?
   service local_service_log?
  correction_chain local_correction_chains?
@@ -221,6 +223,7 @@ model local_review_confirmations {
  @@unique([claim_id,revision])
 }
 model local_review_actions {
+ audit_expected Boolean @default(false)
  roster_record Json?
  plan_record Json?
  support_record Json?

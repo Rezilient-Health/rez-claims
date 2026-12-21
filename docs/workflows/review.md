@@ -28,6 +28,11 @@ I -->|Same evidence| J[Keep hold and compare updated references]
 J -->|New question from reviewer| E
 J -->|Revised evidence| A
 C -->|Findings complete| I
+I --> U[Admin or observer reviews the single claim timeline]
+U --> V{Confirmed export and current verified evidence?}
+V -->|No| X[Withhold download and refresh]
+V -->|Yes| Y[Record preparation and recheck session before download]
+Y --> Z[Separate linked employee actions, simulations and unverified legacy entries]
 ```
 
 [Guided assistance instructions](../GUIDED_ASSISTANCE.md) cover read-only synthetic evaluation. The comparison adapter remains offline. Human decisions and manual work remain available independently.

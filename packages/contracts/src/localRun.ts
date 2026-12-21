@@ -649,3 +649,11 @@ export function reviewAuditCsv(batch: LocalRuns[number], claimId: string) {
     }).join(',')),
   ].join('\r\n') + '\r\n';
 }
+
+export const TimelineRequest = z.strictObject({
+  action: z.literal('EXPORT_REVIEW_HISTORY'),
+  batch: z.uuid(), claim: z.uuid(), version: z.int().nonnegative(),
+  updates: z.int().nonnegative(), investigations: z.int().nonnegative(),
+  confirmed: z.literal(true),
+});
+export type TimelineRequest = z.infer<typeof TimelineRequest>;

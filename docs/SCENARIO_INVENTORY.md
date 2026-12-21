@@ -486,12 +486,13 @@ Each row identifies the review owner and suggested check. The service validates 
 | [investigation/REVIEWED](../docs/workflows/review.md) | Claims Review | signed evidence, decision revision | Inspect the signed step and respect a decline | Require fresh confirmation on changed evidence | Human | [investigation/REVIEWED](../scripts/guided.test.mjs) |
 | [investigation/DECLINED](../docs/workflows/review.md) | Claims Review | signed evidence, decision revision | Inspect the signed step and respect a decline | Require fresh confirmation on changed evidence | Human | [investigation/DECLINED](../scripts/guided.test.mjs) |
 
-### review · RP-1742
+### review · RP-1742, RP-1721
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
 | --- | --- | --- | --- | --- | --- | --- |
 | [review/ASSIGN](../docs/workflows/review.md) | Claims Review | active findings, role ownership | Prepare one scoped referral | Confirm the responsible team and missing item | Human | [review/ASSIGN](../scripts/guided.test.mjs) |
 | [review/ESCALATE](../docs/workflows/review.md) | Claims Review | active findings, role ownership | Prepare one scoped referral | Confirm the responsible team and missing item | Human | [review/ESCALATE](../scripts/guided.test.mjs) |
+| [review/EXPORT_REVIEW_HISTORY](../docs/workflows/review.md) | Operations | authorized audit role, claim version, recorded actions | Confirm a single internal review history export | Withhold the file and refresh the claim | Human | [review/EXPORT_REVIEW_HISTORY](../scripts/investigation-drill.mjs) |
 | [review/NOTE](../docs/workflows/review.md) | Specialist | original referral, saved finding, remaining holds | Show the finding for explicit return or follow-up | Request evidence from the responsible team and retain the hold | Human | [review/NOTE](../scripts/guided.test.mjs) |
 | [review/RETURN](../docs/workflows/review.md) | Specialist | original referral, saved finding, remaining holds | Show the finding for explicit return or follow-up | Request evidence from the responsible team and retain the hold | Human | [review/RETURN](../scripts/guided.test.mjs) |
 

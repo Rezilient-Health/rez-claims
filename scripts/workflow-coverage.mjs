@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import {
-  PostingAuditRequest, EnrollmentCommand, serviceSteps, ReportRequest, Certification, postingOutcomes,
+  TimelineRequest, PostingAuditRequest, EnrollmentCommand, serviceSteps, ReportRequest, Certification, postingOutcomes,
   LabEvent, LocalCommand,
   OpsCommand,
   PlanChange,
@@ -43,7 +43,7 @@ const required = {
   rule: PlanStep.options,
   support: SupportStep.options,
   roster: commands(RosterStep, 'step'),
-  review: review.shape.operation.options,
+  review: [...review.shape.operation.options, TimelineRequest.shape.action.value],
   investigation: investigation.shape.step.options,
   flow: Object.keys(flows),
 };
