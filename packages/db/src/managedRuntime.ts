@@ -59,6 +59,12 @@ export function managedRuntime(
           },
         ],
         settlement: {
+          ...(prior.correctionFiles &&
+          prior.correctionFiles.submittedReference === prior.submittedReference &&
+          prior.correctionFiles.provider === prior.provider &&
+          prior.correctionFiles.billed === prior.billed
+            ? { correctionFiles: prior.correctionFiles }
+            : {}),
           ...(prior.posting ? { posting: prior.posting } : {}),
           original: prior.original,
           expected: prior.expected,

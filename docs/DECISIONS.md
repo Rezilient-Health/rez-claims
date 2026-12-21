@@ -6,6 +6,12 @@ Richard confirmed the local integration direction on December 16, 2026. The prod
 
 See the [open risk register](RISK_REGISTER.md) and [scope review](SCOPE_REVIEW.md). Record formal decisions here with the relevant risk ID.
 
+## Financial authority and deadlines · RP-1802 · R09
+
+Open · Lane 2.9 · G3 and F1 · December 21, 2026. Finance and the contract owner must document who may close disputes, authorize supplements or recoveries, approve a corrected remittance and release funds. Confirm limits, dispute windows, clock start and suspension rules, escalation ownership and evidence of downstream posting for each outcome.
+
+Proposed interim split — Pricing verifies contract terms. Finance documents the difference and another authorized Finance employee reviews it. Require independent release authority and verified posting before closure. Keep all external actions disabled until written decisions and a reconciled partner example exist. The local authorization permits internal staging only. A test deadline does not establish service obligations.
+
 ## Coding ownership proposal · RP-1801 · December 21, 2026
 
 **Open · 1.9 · R06–R08 and R13.** Claims Operations should obtain written agreement from the initiative owner, WakeMed Revenue Integrity and FinThrive for each row. The table proposes a division of work for testing. No external responsibility, denial policy, channel or service deadline is approved.

@@ -21,7 +21,11 @@ export function scheduleQueueItem(row: Row): {
   const dispute = row.disputes?.at(-1);
   const latest = dispute?.events.at(-1);
   if (latest?.decision === 'AUTHORIZE')
-    return { state: 'Recorded', next: 'Adjustment authorized · Payment held' };
+    return dispute?.staged
+      ? { state: 'Recorded', next: 'Linked 835s staged · Payment held' }
+      : latest.current && row.exposure?.chain
+        ? { state: 'Review', next: 'Verify linked 835s' }
+        : { state: 'Waiting', next: 'Adjustment authorized · Payment held' };
   if (latest?.decision === 'PROPOSE')
     return {
       state: latest.mine ? 'Waiting' : 'Review',

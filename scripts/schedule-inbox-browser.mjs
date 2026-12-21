@@ -42,7 +42,7 @@ await browserSandbox(async ({ url, root, db }) => {
   const host = {
     route,
     profiles: [
-      { ...policy, replacementComparison: true, adjustmentReview: true },
+      { ...policy, replacementComparison: true, adjustmentReview: true, correctionStaging: true },
       { ...policy, revision: 2, professional: false, outpatient: false },
     ],
     readVerifiedArchive: async (hash) => files.get(hash),
@@ -114,7 +114,21 @@ await browserSandbox(async ({ url, root, db }) => {
         await button('Activate revision').click();
         await panel.getByText(/Revision activated/).waitFor();
         await assert.rejects(workspace.command(admin, activate), /STALE_POLICY/);
+        const originalHistory = structuredClone(history);
+        const unpaid = { history: [{ ...prior, payment: 'NONE', remit: 'NONE' }] };
+        const before = createScheduleTasks(url, library, async () => unpaid);
+        try {
+          const pending = before.workspace(host);
+          const review = await pending.process(ids[1], 1);
+          assert.equal(review.evidence.followup, 'COMPARE_REPLACEMENT');
+          assert.equal(review.evidence.owner, 'pricing');
+          assert.equal(review.evidence.lines.length, 2);
+          assert.equal((await pending.process(ids[1], 1)).taskId, review.taskId);
+        } finally {
+          await before.close();
+        }
         for (const id of ids) await workspace.process(id, 1);
+        assert.deepEqual(history, originalHistory);
         assert.equal((await workspace.inbox(finance)).rows.length, 2);
         assert.equal((await workspace.inbox(finance)).rows[0].reason, 'AWAIT_ACKNOWLEDGMENT');
         current = finance;

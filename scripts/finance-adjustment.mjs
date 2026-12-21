@@ -1,3 +1,20 @@
+import { createHash } from 'node:crypto';
+import { generatedPair } from '@rez-claims/x12/examples';
+function remit(control, trace, clp) {
+  const envelope = generatedPair('837P').remit.replace('000000103', control).split('~').slice(0, 3);
+  const document = [
+    ...envelope,
+    'BPR*I*0*C*NON',
+    'TRN*1*' + trace,
+    'N1*PE*SAMPLE PROVIDER*XX*SYN-PROVIDER',
+    'CLP*' + clp + '*0**SYN-ORIGINAL',
+    'SE*6*0001',
+    'GE*1*1',
+    'IEA*1*' + control,
+    '',
+  ].join('~');
+  return { document, approvedDigest: createHash('sha256').update(document).digest('hex') };
+}
 import assert from 'node:assert/strict';
 
 export async function verifyAdjustment({
@@ -66,7 +83,25 @@ export async function verifyAdjustment({
     reference: 'SYN-NONE',
   });
   history.settlement = snapshot;
+  const docs = {
+    submittedReference: 'SYN-P',
+    provider: 'SYN-PROVIDER',
+    billed: 10000,
+    original: remit('000000701', 'X', 'SYN-P*1*100.00*1.00'),
+    reversal: remit('000000702', 'SYN-REV', 'SYN-P*22*-100.00*-1.00'),
+    subsequent: remit('000000703', 'SYN-NEW', 'SYN-000000913*1*150.25*30.00'),
+  };
+  for (const reversal of [
+    remit('000000702', 'SYN-REV', 'SYN-P*22*-100.00*-2.00'),
+    remit('000000702', 'X', 'SYN-P*22*-100.00*-1.00'),
+    { ...docs.reversal, approvedDigest: '0'.repeat(64) },
+  ]) {
+    history.settlement.correctionFiles = { ...docs, reversal };
+    assert.equal((await review()).exposure.chain, undefined);
+  }
+  history.settlement.correctionFiles = docs;
   const task = await review();
+  assert.equal(task.exposure.chain?.subsequent.amount, 3000);
   const proof = task.exposure.adjustment;
   assert.deepEqual(
     [proof.kind, proof.amount, proof.expected, proof.entries.length],
@@ -121,9 +156,53 @@ export async function verifyAdjustment({
     if (process.env.SCOPE_SHOTS)
       await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'adjustment-' + width + '.png' });
   }
+  const stage = { ...base, action: 'STAGE_CORRECTION', requestId: task.taskId, sequence: 3 };
+  await assert.rejects(workspace.command(other, { ...stage, sequence: 2 }));
   await send('AUTHORIZE', 'SYN-APPROVE');
   await panel.getByText(/Authorized for internal staging only/).waitFor();
   await assert.rejects(workspace.command(other, decision));
+  await assert.rejects(workspace.command(pricing, stage));
+  await assert.rejects(workspace.command(other, { ...stage, confirmed: false }));
+  docs.reversal.document += '!';
+  await assert.rejects(workspace.command(other, stage));
+  docs.reversal.document = docs.reversal.document.slice(0, -1);
+  const stageButton = panel.getByRole('button', { name: 'Stage linked 835s' });
+  assert.ok(await stageButton.isDisabled());
+  await panel.getByRole('button', { name: 'Inspect reversal 835' }).click();
+  await page
+    .getByRole('dialog', { name: 'Linked remittance' })
+    .getByText('-1.00', { exact: true })
+    .first()
+    .waitFor();
+  await page.getByRole('button', { name: 'Close analysis' }).click();
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    if (process.env.SCOPE_SHOTS)
+      await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'chain-' + width + '.png' });
+  }
+  await panel.getByRole('checkbox').check();
+  // Submit the same reviewed command concurrently, before either request completes.
+  let successes;
+  await page.route('**/api/schedule-inbox', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const results = await Promise.all([route.fetch(), route.fetch()]);
+    successes = results.filter((r) => r.ok()).length;
+    await route.fulfill({ response: results.find((r) => r.ok()) ?? results[0] });
+  });
+  await stageButton.click();
+  await panel.getByText('Linked 835s staged', { exact: true }).waitFor();
+  assert.equal(successes, 1);
+  await page.unroute('**/api/schedule-inbox');
+  await open(other);
+  assert.equal(await stageButton.count(), 0);
+  const retries = await Promise.allSettled(
+    [finance, other].map((actor) => workspace.command(actor, stage)),
+  );
+  assert.ok(retries.every((r) => r.status === 'rejected'));
+  assert.equal((await db.query('SELECT * FROM local_correction_controls')).rowCount, 6);
+  assert.equal((await db.query('SELECT * FROM local_correction_chains')).rowCount, 1);
+  await assert.rejects(db.query('DELETE FROM local_correction_chains'));
   const result = await db.query(
     "SELECT adjustment,authorization_key FROM local_dispute_events WHERE decision='AUTHORIZE'",
   );

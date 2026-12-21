@@ -8,6 +8,7 @@ export const ProcessingPolicy = z.strictObject({
   revision: z.int().positive(),
   professional: z.boolean().default(false),
   outpatient: z.boolean().default(false),
+  correctionStaging: z.literal(true).optional(),
   adjustmentReview: z.literal(true).optional(),
   replacementComparison: z.literal(true).optional(),
   assistance: z.boolean().default(false),
@@ -95,7 +96,34 @@ export const Adjustment = z.strictObject({
     .min(1),
 });
 export type Adjustment = z.infer<typeof Adjustment>;
+const correctionFile = z.strictObject({
+  document: z.string().max(32000),
+  approvedDigest: fingerprint,
+});
+export const CorrectionFiles = z.strictObject({
+  submittedReference: key,
+  provider: key,
+  billed: z.int().positive(),
+  original: correctionFile,
+  reversal: correctionFile,
+  subsequent: correctionFile,
+});
+export type CorrectionFiles = z.infer<typeof CorrectionFiles>;
+const correctionLink = z.strictObject({
+  document: z.string().max(32000),
+  trace: key,
+  control: key,
+  reference: key,
+  amount: z.int(),
+});
+export const CorrectionChain = z.strictObject({
+  original: correctionLink,
+  reversal: correctionLink,
+  subsequent: correctionLink,
+});
+export type CorrectionChain = z.infer<typeof CorrectionChain>;
 export const ScheduleCommand = z.discriminatedUnion('action', [
+  z.strictObject({ ...codingRequest, action: z.literal('STAGE_CORRECTION') }),
   z.strictObject({
     ...codingRequest,
     action: z.literal('ADJUSTMENT'),
@@ -250,6 +278,7 @@ export const ScheduleInbox = z.strictObject({
         .nullable(),
       exposure: z
         .strictObject({
+          chain: CorrectionChain.optional(),
           adjustment: Adjustment.optional(),
           kind: z.enum(['Replacement', 'Void']),
           expected: z.int().nonnegative(),
@@ -285,6 +314,9 @@ export const ScheduleInbox = z.strictObject({
       disputes: z
         .array(
           DisputeOpening.extend({
+            staged: z
+              .strictObject({ chain: CorrectionChain, recordedAt: z.iso.datetime() })
+              .nullable(),
             requestId: z.uuid(),
             contract: key,
             owner: key,
@@ -342,6 +374,7 @@ export type ScheduleInbox = z.infer<typeof ScheduleInbox>;
 // of the employer identifier submitted by a trading partner.
 const cents = z.int().nonnegative();
 const snapshot = z.strictObject({
+  correctionFiles: CorrectionFiles.optional(),
   posting: PostingEvidence.optional(),
   original: key,
   payerControl: key,
