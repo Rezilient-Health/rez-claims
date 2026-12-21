@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { stage } from './contention.mjs';
 import { sandbox, archiveDatabase } from './recovery-lab.mjs';
-import { ledgerMatches, registerOnHold, paymentRegister } from '@rez-claims/contracts';
+import { compareLocalClose, ledgerMatches, registerOnHold, paymentRegister } from '@rez-claims/contracts';
 
 async function databaseBalances(db, batch) {
   const { rows: [row] } = await db.query(
@@ -138,12 +138,46 @@ await sandbox(async (lab) => {
     await disputed(() => store.command(reconcile, 'finance'));
     await store.command(reconcile, 'finance');
     await check(7, 447500, 0, 0, 52500, 0);
+    const reconciled = await snapshot();
+    const paidClaim = reconciled.claims.find(c => c.id === settle.id);
+    const grant = {
+      enabled: true, role: 'finance', employee: randomUUID(),
+      batch, claim: settle.id, version: paidClaim.version, reviewedAt: new Date().toISOString(),
+    };
+    const posting = {
+      batch, trace: settle.id, claimReference: paidClaim.submission.claimReference,
+      billing: 'PB', bankReference: settle.bankReference, document: remit.id,
+      digest: remit.sha256, source: randomUUID(), observedAt: grant.reviewedAt,
+      confirmed: true, lines: [{ event: randomUUID(), line: 1, posted: 12500, adjustment: 17500 }],
+    };
+    const compare = (patch) => compareLocalClose(reconciled, grant, { ...posting, ...patch });
+    assert.throws(() => compareLocalClose(reconciled), /CLOSE_DISABLED/);
+    for (const patch of [{ role: 'reviewer' }, { batch: randomUUID() }, { version: 0 }])
+      assert.throws(() => compareLocalClose(reconciled, { ...grant, ...patch }), /CLOSE_DISABLED|REFRESH_CLAIM/);
+    assert.equal(compareLocalClose(reconciled, grant).route, 'REQUEST_POSTING');
+    assert.equal(compare({}).route, 'FINANCE_SIGN_OFF');
+    assert.equal(compare({}).lines[0].outstanding, 0);
+    for (const patch of [{ billing: 'HB' }, { bankReference: randomUUID() },
+      { digest: '0'.repeat(64) }, { observedAt: '2999-01-01T00:00:00Z' }, { observedAt: '2020-01-01T00:00:00Z' }])
+      assert.throws(() => compare(patch), /POSTING_MISMATCH/);
+    assert.throws(() => compare({ lines: [...posting.lines, ...posting.lines] }), /INVALID_POSTING/);
+    for (const patch of [{ posted: 12499 }, { adjustment: 17501 }, { line: 2 },
+      { posted: 0, reversalOf: randomUUID(), workqueue: randomUUID() }]) {
+      const discrepancy = compare({ lines: [{ ...posting.lines[0], ...patch }] });
+      assert.equal(discrepancy.route, 'FINANCE_DISPUTE');
+      assert.equal(discrepancy.ticket, 'RP-1802');
+    }
+    assert.deepEqual(await snapshot(), reconciled);
     const before = await postings(db, batch);
     const ret = await command(a, 'return_payment', { reference: randomUUID() });
     await disputed(() => store.operate(ret));
     await Promise.all([store.operate(ret), store.operate(ret)]);
     await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));
     await check(8, 447500, 0, 0, 40000, 12500);
+    const afterReturn = await snapshot();
+    assert.throws(() => compareLocalClose(afterReturn, grant, posting), /REFRESH_CLAIM/);
+    const current = { ...grant, version: (await claim(a)).version };
+    assert.match(compareLocalClose(afterReturn, current, posting).reason, /bank return/);
     const saved = await postings(db, batch);
     assert.deepEqual(saved.filter((r) => r.kind !== 'PAYMENT_RETURNED'), before);
     assert.equal(saved.find((r) => r.kind === 'PAYMENT_RETURNED').bank_ref, ret.reference);
