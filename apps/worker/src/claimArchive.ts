@@ -1,5 +1,5 @@
 import {managedTestRoute} from '@rez-claims/db';
-import { reviewPayee, providerParticipation, submissionGate } from '@rez-claims/domain';
+import { compareEnrollment, reviewPayee, providerParticipation, submissionGate } from '@rez-claims/domain';
 import { controlScope } from '@rez-claims/db';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
@@ -71,6 +71,26 @@ export async function inspectPayee(
   const item = inspectTestSubmissions(verified.bytes)[ordinal - 1];
   if (!item || item.ordinal !== ordinal) throw Error('INVALID_CLAIM_ORDINAL');
   return {receiptId:verified.receiptId, ordinal, ...reviewPayee(item,scope,directory)};
+}
+
+// Finance records are trusted host inputs, separate from both the directory and the 837.
+export async function inspectEnrollment(
+  ordinal: number,
+  scope: unknown,
+  directory: unknown,
+  current: Parameters<typeof compareEnrollment>[3],
+  record: unknown,
+  ...args: Parameters<typeof verified837>
+) {
+  const verified = await verified837(...args);
+  if (verified.status === 'duplicate') return verified;
+  const item = inspectTestSubmissions(verified.bytes)[ordinal - 1];
+  if (!item || item.ordinal !== ordinal) throw Error('INVALID_CLAIM_ORDINAL');
+  return {
+    receiptId: verified.receiptId,
+    ordinal,
+    ...compareEnrollment(item, scope, directory, current, record),
+  };
 }
 
 // Separate from read-only preflight. Scope ISA13 to the interchange parties,

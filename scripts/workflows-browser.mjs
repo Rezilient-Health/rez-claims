@@ -64,7 +64,7 @@ await browserSandbox(async ({ root, url }) => {
           for (const width of [1440, 768, 320]) {
             await page.setViewportSize({ width, height: 860 });
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-            if (process.env.FLOW_SHOTS && id === 'plans')
+            if (process.env.FLOW_SHOTS && id === (process.env.FLOW_ID ?? 'plans'))
               await panel.screenshot({ path: process.env.FLOW_SHOTS + width + '.png' });
             await panel.getByText('Fit width').click();
             await panel.getByText('100%').click();

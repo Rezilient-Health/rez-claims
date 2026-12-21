@@ -1,3 +1,4 @@
+import { localFundingExample } from '@rez-claims/contracts';
 import { initialZeroReview, needsZeroDecision, ZeroPayment } from './ZeroPayment.js';
 import { ClaimAnalysis } from './ReceiptExplorer.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
@@ -800,7 +801,12 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                 Bank totals paused · Verify {holdReason}.
               </div>
             ) : (
-              <div className="run-bank">
+              <section className="run-bank" aria-label="Test funding account">
+                <header className="funding-parties">
+                  <div>Funded by<b>{localFundingExample.employer}</b></div>
+                  <div>Administered by<b>{localFundingExample.administrator}</b></div>
+                  <div>Test payee<b>{localFundingExample.payee}</b></div>
+                </header>
                 <div>
                   Local bank<b>Simulated</b>
                 </div>
@@ -819,7 +825,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                 <div>
                   835 timing<b>{readable(batch.trigger)}</b>
                 </div>
-              </div>
+              </section>
             )}
           </div>
           <details className="case-picker panel" ref={picker}>

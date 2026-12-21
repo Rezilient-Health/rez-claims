@@ -343,3 +343,24 @@
 .payment-register td small {
   display: block;
 }
+
+.run-bank .funding-parties {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #ffffff38;
+}
+@media (max-width: 640px) {
+  .run-bank .funding-parties {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .run-bank .funding-parties div:last-child {
+    grid-column: 1 / -1;
+  }
+  .run-bank .funding-parties b {
+    font-size: 15px;
+  }
+}
