@@ -430,7 +430,8 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                             : 'Request recorded'}{' '}
                       · Payment held
                     </b>
-                  ) : row.steps.includes('REVERSE') ||
+                  ) : row.steps.includes('VOID_UNPAID') ||
+                    row.steps.includes('REVERSE') ||
                     (row.rateEvidence &&
                       (!row.inspected ||
                         (guidedTask === row.taskId &&
@@ -439,7 +440,8 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                     <OtherFinding
                       collapse={
                         !row.rateEvidence &&
-                        (!!row.settlement ||
+                        (!!row.unpaidVoid ||
+                          !!row.settlement ||
                           !!(
                             row.guidance &&
                             !row.steps.includes('ACCEPT_GUIDANCE') &&
@@ -718,6 +720,28 @@ function ManagedSteps({
       <Confirm label={label} text={text} disabled={disabled} />
     </form>
   );
+  if (row.unpaidVoid)
+    return (
+      <div>
+        <b>Unpaid original · {row.unpaidVoid.original}</b>
+        <span>
+          Payer control {row.unpaidVoid.payerControl} ·{' '}
+          {currency.format(row.unpaidVoid.billed / 100)} billed
+        </span>
+        <span>No payment or 835 recorded. The original stays on file.</span>
+        {steps.includes('VOID_UNPAID') ? (
+          <p role="status">
+            Unpaid void recorded. No reversal or corrected 835 required for this test record.
+          </p>
+        ) : (
+          action(
+            'VOID_UNPAID',
+            'Record unpaid void',
+            'I verified the original, the void request and the absence of payment and remittance.',
+          )
+        )}
+      </div>
+    );
   if (settlement)
     return (
       <div>

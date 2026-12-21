@@ -163,17 +163,24 @@ await browserSandbox(async ({ url, db, root }) => {
   };
   let runtime;
   try {
-    for (const name of ['multiple', 'P-void', 'P-replace', 'absent', 'mismatch']) {
+    for (const name of ['multiple', 'P-void', 'P-replace', 'absent', 'mismatch', 'unpaid-void']) {
       const bytes =
-          name === 'P-replace'
-            ? Buffer.from(file(name).toString().replace('SYN-ORIGINAL', 'SYN-UNPAID'))
-            : ['absent', 'mismatch'].includes(name)
-              ? Buffer.from(
-                  file('multiple')
-                    .toString()
-                    .replaceAll('000000913', name === 'absent' ? '000009613' : '000009614'),
-                )
-              : file(name),
+          name === 'unpaid-void'
+            ? Buffer.from(
+                file('P-void')
+                  .toString()
+                  .replaceAll('000000932', '000009615')
+                  .replace('SYN-ORIGINAL', 'SYN-VOID'),
+              )
+            : name === 'P-replace'
+              ? Buffer.from(file(name).toString().replace('SYN-ORIGINAL', 'SYN-UNPAID'))
+              : ['absent', 'mismatch'].includes(name)
+                ? Buffer.from(
+                    file('multiple')
+                      .toString()
+                      .replaceAll('000000913', name === 'absent' ? '000009613' : '000009614'),
+                  )
+                : file(name),
         sha256 = hash(bytes);
       files.set(sha256, bytes);
       await receipts.record({
@@ -237,7 +244,18 @@ await browserSandbox(async ({ url, db, root }) => {
                       digest: 'b'.repeat(64),
                     },
                   }
-                : { prior }),
+                : name === 'unpaid-void'
+                  ? {
+                      unpaidOriginal: {
+                        original: 'SYN-VOID-OLD',
+                        payerControl: 'SYN-VOID',
+                        form: '837P',
+                        billed: 10025,
+                        payment: 'NONE',
+                        remit: 'NONE',
+                      },
+                    }
+                  : { prior }),
       });
     }
     const item = inspectTestSubmissions(file('P-replace'))[0];
@@ -346,6 +364,8 @@ await browserSandbox(async ({ url, db, root }) => {
     const admin = await verify(adminToken),
       pricing = await verify(pricingToken),
       finance = await verify(financeToken);
+    const reviewerToken = await issue('reviewer');
+    const reviewer = await verify(reviewerToken);
     const { workspace: w } = runtime;
     const tick = managedTick(runtime, receipts, { readVerifiedArchive });
     await tick();
@@ -585,6 +605,22 @@ await browserSandbox(async ({ url, db, root }) => {
           assert.equal(await verifier()(token), null);
         };
         await logout();
+        token = reviewerToken;
+        await open();
+        const unpaid = (await w.inbox(reviewer)).rows.find((r) => r.unpaidVoid);
+        assert.ok(unpaid);
+        await assert.rejects(w.command(finance, step(unpaid, 'VOID_UNPAID')));
+        await assert.rejects(w.command(reviewer, step(unpaid, 'REVERSE')));
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.SCOPE_SHOTS)
+            await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'void-' + width + '.png' });
+        }
+        await confirm('Record unpaid void');
+        await panel.getByText(/Unpaid void recorded. No reversal/).waitFor();
+        await assert.rejects(w.command(reviewer, step(unpaid, 'VOID_UNPAID')));
+        await logout();
         token = financeToken;
         await open();
         await confirm('Confirm settlement');
@@ -596,6 +632,25 @@ await browserSandbox(async ({ url, db, root }) => {
             await panel.screenshot({ path: process.env.SCOPE_SHOTS + width + '.png' });
         }
         await panel.getByText('Verify the approved correction before reversal').waitFor();
+        // A failed offset rolls back its audit record and leaves staging blocked.
+        await db.query(
+          "ALTER TABLE local_schedule_steps ADD CONSTRAINT test_offset_failure CHECK (step <> 'REVERSE')",
+        );
+        try {
+          await assert.rejects(w.command(finance, step(fin, 'REVERSE')), /test_offset_failure/);
+          await assert.rejects(w.command(finance, step(fin, 'STAGE_835')));
+          assert.equal(
+            (
+              await db.query(
+                "SELECT count(*) FROM audit_events WHERE entity_id=$1 AND action='REVERSE'",
+                [fin.taskId],
+              )
+            ).rows[0].count,
+            '0',
+          );
+        } finally {
+          await db.query('ALTER TABLE local_schedule_steps DROP CONSTRAINT test_offset_failure');
+        }
         await confirm('Record local reversal');
         await panel.getByText('Verify the reversal and stage the corrected 835').waitFor();
         await confirm('Stage corrected 835');
@@ -604,7 +659,7 @@ await browserSandbox(async ({ url, db, root }) => {
         await logout();
         assert.equal(
           (await db.query('SELECT count(*) FROM local_employee_signouts')).rows[0].count,
-          '2',
+          '3',
         );
       },
       local,
@@ -649,10 +704,25 @@ await browserSandbox(async ({ url, db, root }) => {
     await activate(1);
     await tick();
     assert.equal((await w.inbox(admin)).outstanding, 0);
-    assert.equal((await w.inbox(admin)).rows.length, 5);
+    assert.equal((await w.inbox(admin)).rows.length, 6);
     await assert.rejects(w.command(finance, step(fin, 'MATCH_SETTLEMENT')));
     await activate(2);
     await tick();
+    const repeated = (await w.inbox(finance)).rows.find((r) => r.settlement);
+    assert.deepEqual(repeated.steps.sort(), ['REVERSE', 'STAGE_835']);
+    for (const action of ['MATCH_SETTLEMENT', 'REVERSE', 'STAGE_835'])
+      await assert.rejects(w.command(finance, step(repeated, action)));
+    const priorVoid = (await w.inbox(reviewer)).rows.find((r) => r.unpaidVoid);
+    assert.deepEqual(priorVoid.steps, ['VOID_UNPAID']);
+    await assert.rejects(w.command(reviewer, step(priorVoid, 'VOID_UNPAID')));
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*) FROM local_schedule_steps WHERE step='VOID_UNPAID' AND document IS NULL AND delta_cents IS NULL",
+        )
+      ).rows[0].count,
+      '1',
+    );
     await assert.rejects(w.command(pricing, request(pr)), /STALE_REVIEW/);
     const rechecked = (await w.inbox(pricing)).rows.filter((r) => r.reason === 'VERIFY_SCHEDULE');
     assert.equal(rechecked.length, 3);

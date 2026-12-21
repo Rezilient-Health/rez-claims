@@ -48,6 +48,7 @@ export const ScheduleStep = z.enum([
   'MATCH_SETTLEMENT',
   'REVERSE',
   'STAGE_835',
+  'VOID_UNPAID',
 ]);
 const codingRequest = {
   taskId: z.uuid(),
@@ -155,6 +156,9 @@ export const ScheduleInbox = z.strictObject({
           billed: z.int().nonnegative(),
           reason: key,
         })
+        .optional(),
+      unpaidVoid: z
+        .strictObject({ original: key, payerControl: key, billed: z.int().nonnegative() })
         .optional(),
       steps: z.array(ScheduleStep),
       inspected: z.boolean(),

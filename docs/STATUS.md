@@ -8,7 +8,7 @@
 
 **Lane 2 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1751 · 2.5 Voids and reversals · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1802 · 2.6 Dispute case · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.4 Prior financial exposure · local, pending acceptance |
-| Current item | 2.5 Voids and reversals · RP-1751 |
+| Previous item | 2.5 Voids and reversals · local, pending acceptance |
+| Current item | 2.6 Dispute case · RP-1802 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1752-exposure / f35aaa0 |
+| Branch / base | work/rp-1751-void-retries / f187ab6 |
 | Scope / paths | Correction evidence, schedule review and financial exposure |
-| Next concrete step | Check duplicate, failed and unremitted voids across task revisions |
-| Next item in phase | 2.6 Dispute case |
-| Next queued package | 2.6 Dispute case |
+| Next concrete step | Connect disputed schedule findings to owned cases with deadlines and decisions |
+| Next item in phase | 2.7 Underpayment and overpayment |
+| Next queued package | 2.7 Underpayment and overpayment |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 386 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · RP-1751 · Void review
+
+Claims Review can confirm a verified unpaid void. Failed offsets rolled back the audit entry and prevented staging. Rechecking the same assignment under a new schedule retained completed voids, reversals and staged corrections. The guidance coverage test caught a missing instruction. Added the decision and regenerated the inventory. All 386 checks passed. Inspected phone and desktop and rendered 16 diagrams. Revision e081c3dc awaits approval. External void handling remains open.
 
 ## December 21 · RP-1752 · Prior financial exposure
 

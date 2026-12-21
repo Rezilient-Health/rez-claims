@@ -133,6 +133,7 @@ export function scheduleWorkspace(
                   assignmentHash?: string;
                   replacement?: unknown;
                   settlement?: unknown;
+                  unpaidVoid?: unknown;
                   exposure?: unknown;
                   amendment?: {
                     differences?: string[];
@@ -180,7 +181,14 @@ export function scheduleWorkspace(
  AND old.evidence->>'archive'=t.evidence->>'archive'
  AND old.evidence->>'assignmentHash'=t.evidence->>'assignmentHash'
  ),'[]'::jsonb) AS "codingHistory",
- ARRAY(SELECT step FROM local_schedule_steps WHERE task_id=t.id) AS steps,
+ ARRAY(SELECT s.step FROM local_schedule_steps s JOIN local_schedule_tasks old ON old.id=s.task_id
+ WHERE old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal AND (old.id=t.id OR (
+ old.revision<t.revision AND s.step IN ('VOID_UNPAID','REVERSE','STAGE_835')
+ AND old.evidence->>'assignmentHash'=t.evidence->>'assignmentHash'
+ AND old.evidence->>'organization'=t.evidence->>'organization'
+ AND old.evidence->>'group'=t.evidence->>'group'
+ AND old.evidence->>'owner'=t.evidence->>'owner'
+ AND (t.evidence->>'settlement' IS NOT NULL OR t.evidence->>'unpaidVoid' IS NOT NULL)))) AS steps,
  EXISTS(SELECT 1 FROM local_schedule_steps e JOIN audit_events a ON a.id=e.event_id WHERE e.task_id=t.id AND e.step='INSPECT' AND a.employee_id=${employee.employeeId}::uuid) AS inspected,
  t.receipt_id AS receipt,t.id AS "taskId", t.fingerprint,t.ordinal,t.revision,t.evidence AS data,r.outcome,a.at AS requested
  FROM local_schedule_tasks t LEFT JOIN local_schedule_reviews r ON r.task_id=t.id
@@ -217,6 +225,7 @@ export function scheduleWorkspace(
                   : null,
               ...(data.replacement ? { replacement: data.replacement } : {}),
               ...(data.exposure && employee.role === 'finance' ? { exposure: data.exposure } : {}),
+              ...(data.unpaidVoid ? { unpaidVoid: data.unpaidVoid } : {}),
               settlement: data.settlement ?? null,
               amendment: data.amendment
                 ? {
