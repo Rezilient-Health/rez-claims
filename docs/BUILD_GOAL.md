@@ -10,7 +10,7 @@ Continue from the [current handoff](STATUS.md) and preserve [all acceptance pack
 
 ## Engineering scope additions · December 21
 
-[Current scope and acceptance tests](SCOPE_REVIEW.md) and [risk register](RISK_REGISTER.md) extend the existing packages. Lane 5 is active. [Contract decisions](DECISIONS.md#contract-evidence) remain open. Lane 1 coding ownership remains open. See the item-level ticket and acceptance package map in [Scope lanes](SCOPE_LANES.md). Collect partner prerequisites early. Preserve the nine-step sequence and keep live Okta last.
+[Current scope and acceptance tests](SCOPE_REVIEW.md) and [risk register](RISK_REGISTER.md) extend the existing packages. Lane 6 is active. [Contract decisions](DECISIONS.md#contract-evidence) remain open. Lane 1 coding ownership remains open. See the item-level ticket and acceptance package map in [Scope lanes](SCOPE_LANES.md). Collect partner prerequisites early. Preserve the nine-step sequence and keep live Okta last.
 
 - Steps 1–4 · RP-1801 · Revenue Integrity, coding exceptions and source correction tracking.
 - Steps 2, 5 and 7 · RP-1802 · Disputes, underpayments and financial recovery.

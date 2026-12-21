@@ -1,0 +1,139 @@
+import { z } from 'zod';
+import type { LocalRuns } from './localRun.js';
+import { ledgerMatches, paymentRegister, registerOnHold } from './register.js';
+import { remittanceLinesAgree } from './paymentRecords.js';
+
+const cents = z.int().nonnegative();
+const scope = z.strictObject({
+  enabled: z.literal(true),
+  role: z.literal('finance'),
+  employee: z.uuid(),
+  batch: z.uuid(),
+  claim: z.uuid(),
+  version: z.int().nonnegative(),
+  reviewedAt: z.iso.datetime(),
+});
+const report = z.strictObject({
+  batch: z.uuid(),
+  trace: z.uuid(),
+  claimReference: z.string().min(1),
+  billing: z.enum(['PB', 'HB']),
+  bankReference: z.uuid(),
+  document: z.uuid(),
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  source: z.uuid(),
+  confirmed: z.literal(true),
+  observedAt: z.iso.datetime(),
+  lines: z
+    .array(
+      z.strictObject({
+        event: z.uuid(),
+        line: z.int().positive(),
+        posted: cents,
+        adjustment: cents,
+        workqueue: z.uuid().optional(),
+        reversalOf: z.uuid().optional(),
+      }),
+    )
+    .min(1),
+});
+
+// Internal comparison only. The authenticated host supplies the fresh run and
+// claim grant. Local 835 summaries use ordinal lines and no member liability.
+export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input?: unknown) {
+  const access = scope.safeParse(grant);
+  if (!access.success || access.data.batch !== run.id || run.s3Demo) throw Error('CLOSE_DISABLED');
+  const auth = access.data;
+  const claims = run.claims.filter((c) => c.id === auth.claim);
+  const claim = claims[0];
+  if (claims.length !== 1 || !claim || claim.version !== auth.version) throw Error('REFRESH_CLAIM');
+  const row = paymentRegister(run).rows.find((r) => r.trace === claim.id);
+  const doc = claim.documents.find((d) => d.kind === '835');
+  const hold = (reason: string) => ({
+    route: 'FINANCE_DISPUTE' as const,
+    ticket: 'RP-1802',
+    reason,
+    auth,
+  });
+  if (
+    !run.ready ||
+    run.problem ||
+    !run.funded ||
+    !ledgerMatches(run) ||
+    registerOnHold(run) ||
+    !row ||
+    row.verification === 'Needs verification'
+  )
+    return hold('Verify ledger, payment approval and bank history');
+  if (row.returnedCents) return hold('Review the bank return and prior posting before recovery');
+  if (
+    !row.reference ||
+    !doc?.sent ||
+    !doc.sha256 ||
+    !doc.summary ||
+    !doc.sentAt ||
+    !claim.submission ||
+    !remittanceLinesAgree(claim) ||
+    row.verification !== 'Verified'
+  )
+    return { route: 'WAIT_FOR_SETTLEMENT' as const, auth };
+  if (input === undefined) return { route: 'REQUEST_POSTING' as const, auth };
+  const evidence = report.safeParse(input);
+  if (!evidence.success) throw Error('INVALID_POSTING');
+  const data = evidence.data;
+  const sent = Date.parse(doc.sentAt);
+  if (
+    data.batch !== run.id ||
+    data.trace !== claim.id ||
+    data.claimReference !== claim.submission.claimReference ||
+    data.billing !== (claim.submission.type === '837P' ? 'PB' : 'HB') ||
+    data.bankReference !== row.reference ||
+    data.document !== doc.id ||
+    data.digest !== doc.sha256 ||
+    !Number.isFinite(sent) ||
+    Date.parse(data.observedAt) < sent ||
+    Date.parse(data.observedAt) > Date.parse(auth.reviewedAt) ||
+    [doc.id, claim.id, row.reference].includes(data.source)
+  )
+    throw Error('POSTING_MISMATCH');
+  const observations = new Map(data.lines.map((l) => [l.line, l]));
+  const events = data.lines.flatMap((l) => (l.reversalOf ? [l.event, l.reversalOf] : [l.event]));
+  if (
+    new Set(events).size !== events.length ||
+    observations.size !== data.lines.length ||
+    data.lines.some((l) => l.reversalOf && (!l.workqueue || l.posted !== 0))
+  )
+    throw Error('INVALID_POSTING');
+  const lines = doc.summary.lines.map((line, i) => {
+    const item = observations.get(i + 1);
+    observations.delete(i + 1);
+    const allowed = line.billed - line.adjustment!;
+    return {
+      line: i + 1,
+      billed: line.billed,
+      allowed,
+      adjustment: line.adjustment,
+      remitted: line.paid,
+      posted: item?.posted ?? null,
+      outstanding: item ? allowed - item.posted : null,
+      matched:
+        !!item &&
+        !item.workqueue &&
+        !item.reversalOf &&
+        item.posted === allowed &&
+        item.adjustment === line.adjustment,
+    };
+  });
+  const matched =
+    !observations.size && lines.every((l) => l.matched) && row.paidCents === doc.summary.amount;
+  return {
+    ...(matched
+      ? { route: 'FINANCE_SIGN_OFF' as const, auth }
+      : hold('Trace posting differences by service before adjustment')),
+    evidence: data,
+    lines,
+    bankPaid: row.paidCents,
+    remitted: doc.summary.amount,
+    unlinked: [...observations.keys()],
+  };
+}

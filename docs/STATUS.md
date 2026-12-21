@@ -6,9 +6,9 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**Lane 5 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
+**Lane 6 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 5.9 Financial close · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 · 6.1 Employer setup · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.7–5.8 Epic posting · local, pending acceptance |
-| Current item | 5.9 Financial close · RP-1752 |
+| Previous item | 5.9–5.10 Financial close and decisions · local, pending acceptance |
+| Current item | 6.1 Employer setup · RP-1733 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/claims-posting / 6dc14eb |
-| Scope / paths | Financial reconciliation |
-| Next concrete step | Compare ledger, bank, remittance and posting evidence for the same service |
-| Next item in phase | 5.10 Finance decisions |
-| Next queued package | 5.10 Finance decisions |
+| Branch / base | work/rp-1752-financial-close / 7c40449 |
+| Scope / paths | Employer configuration and processing gates |
+| Next concrete step | Verify employer scope and dated assignments before enabling test processing |
+| Next item in phase | 6.2 Partner profiles |
+| Next queued package | 6.2 Partner profiles |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 409 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 18 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 5.9–5.10 Financial close and decisions
+
+RP-1752 · Local ledger drill matched the funded claim to a bank reference, balanced synthetic 835 and separate posting. A stale grant failed after return. Restored balances and append-only records agreed. Finance receives a proposed lane 2 route for differences. No automatic case creation, financial closure, live transactions or Epic access. See [Finance decisions](DECISIONS.md#finance-and-posting-authority).
 
 ## December 21 · 5.7–5.8 Epic posting
 

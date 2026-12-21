@@ -6,6 +6,19 @@ Richard confirmed the local integration direction on December 16, 2026. The prod
 
 See the [open risk register](RISK_REGISTER.md) and [scope review](SCOPE_REVIEW.md). Record formal decisions here with the relevant risk ID.
 
+## Finance and posting authority
+
+Open · Lane 5.10 · RP-1750, RP-1752 and RP-1803 · R01–R05, R09, R11 and R12 · December 21, 2026
+
+| Proposed owner | Evidence needed | Until confirmed |
+| --- | --- | --- |
+| Finance and provider contracting | Dated authorized payee and account mapping, enrollment change process and HB/PB grouping | Keep WakeMed funding separate from the provider receiving payment. Restrict comparisons to isolated test profiles. |
+| Treasury and Finance | Bank method, independent release rights, return resolution and recovery controls | Use the local ledger. Refer differences for review under RP-1802 without moving funds. |
+| Finance and Integrations | Written 835 trigger, delivery deadlines and repayment, denial and zero-payment conventions | Compare initiation and settlement fixtures separately. Suppress unapproved release and unsupported adjustment codes. |
+| Integrations and WakeMed Epic lead | Paired HB and PB reports with service identifiers, partial and unapplied amounts, reversal provenance and named sign-off | Keep posting separate from acknowledgment. Preserve the hold on any disputed line. |
+
+The [ledger drill](../scripts/ledger-drill.mjs) checks one local claim against its original lines, approved amount, bank settlement, local 835 and a separate synthetic report. The report uses ordinal services in the local format. The [batch comparison](EDI_EXCHANGE_DRAFT.md#epic-posting-crosswalk-for-rp-1803) uses explicit references. No interchange between formats is authorized. Finance sign-off is a proposed next action only. A production report adapter, review queue handoff and actual sign-off require approved sources and access.
+
 ## Identity and pilot boundaries
 
 Open · Lane 4.11 · RP-1731 · R15 · December 21, 2026
