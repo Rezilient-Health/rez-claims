@@ -6,7 +6,7 @@ import { postCommand, useWorkspaceSubmit } from './commandAccess.js';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   allowed,
-  reviewDecision,
+  reviewDecision, returnedReferral,
   investigationPrefix, reviewEvidenceText,
   ownsEscalation,
   type Claim,
@@ -93,7 +93,7 @@ export function localReviewTask(local:Local, role:Operator, hasWork:boolean) {
     submitted: local.submission?.lines ?? [],
     reasons: local.reasons, owner: local.owner, escalated: local.escalated,
     review: local.review, authorized, blocked: !!blocker,
-    pricingReturned: !!returned, hasWork,
+    pricingReturned: !!returned, hasWork: hasWork || (!local.escalated && !!returnedReferral(local.reasons, local.updates)),
   });
   return {route, blocker, returned, authorized};
 }

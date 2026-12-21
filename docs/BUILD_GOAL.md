@@ -12,11 +12,11 @@ Continue from the [current handoff](STATUS.md) and preserve [all acceptance pack
 
 [Current scope and acceptance tests](SCOPE_REVIEW.md) and [risk register](RISK_REGISTER.md) extend the existing packages. Lane 1 is active. See the item-level ticket and acceptance package map in [Scope lanes](SCOPE_LANES.md). Collect partner prerequisites early. Preserve the nine-step sequence and keep live Okta last.
 
-- Steps 1–4 · Revenue Integrity, coding exceptions and source correction tracking.
-- Steps 2, 5 and 7 · Disputes, underpayments and financial recovery.
-- Steps 5–8 · Epic posting evidence and HB/PB reconciliation.
-- Steps 1, 7 and 8 · Operational ownership, response times and escalation.
-- Steps 5, 6 and 8 · FinThrive enrollment, exchange certification and directional acceptance.
+- Steps 1–4 · RP-1801 · Revenue Integrity, coding exceptions and source correction tracking.
+- Steps 2, 5 and 7 · RP-1802 · Disputes, underpayments and financial recovery.
+- Steps 5–8 · RP-1803 · Epic posting evidence and HB/PB reconciliation.
+- Steps 1, 7 and 8 · RP-1804 · Operational ownership, response times and escalation.
+- Steps 5, 6 and 8 · RP-1805 · FinThrive enrollment, exchange certification and directional acceptance.
 
 ## Execution order · December 21
 

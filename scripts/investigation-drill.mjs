@@ -160,7 +160,11 @@ await browserSandbox((lab) =>
       assert.equal(csv.includes(returning.note), false);
       await assert.rejects(lab.db.query('DELETE FROM local_review_confirmations WHERE event_id=$1',
         [record.event_id]), /immutable/);
-      await api.run('reviewer', plan(returned));
+      await assert.rejects(api.run('reviewer', plan(returned)), /command_conflict/);
+      assert.deepEqual(await find('unlisted'), returned);
+      // A reviewer can still ask a new question explicitly.
+      await api.run('reviewer', { ...plan(returned), investigation: undefined,
+        note: 'Please check the revised schedule from the contract owner.' });
       await api.run('pricing', plan(await find('unlisted')));
       const reopened = await find('unlisted');
       assert.equal(reopened.updates.filter((u) => u.action === 'NOTE' && u.investigation).length, 2);

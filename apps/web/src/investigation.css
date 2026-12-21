@@ -585,3 +585,10 @@
 }
 .provider-reply .roster-event { display:grid; gap: 4px; }
 .provider-reply .roster-event + .roster-event { border-top:1px solid #d8e6ff; padding-top:10px; }
+
+.next-step > .zero-finding {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.next-step > .zero-finding p { margin: 0; }
