@@ -150,6 +150,7 @@ function Chart({ item }: { item: Diagram }) {
     <>
       <div className="tools">
         <div>
+          <h3 className="workflow-mobile-title">{item.title}</h3>
           <strong>{item.stage}</strong> ·{' '}
           {item.approval ? (
             <>

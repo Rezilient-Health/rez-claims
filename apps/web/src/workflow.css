@@ -233,3 +233,19 @@
   min-width: 0;
   width: 100%;
 }
+
+.workflow-mobile-title {
+  display: none;
+}
+@media (max-width: 640px) {
+  .workflow select {
+    min-width: 0;
+    padding-right: 24px;
+    text-overflow: ellipsis;
+  }
+  .workflow .workflow-mobile-title {
+    display: block;
+    margin: 0 0 8px;
+    line-height: 1.35;
+  }
+}
