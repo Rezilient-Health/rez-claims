@@ -133,6 +133,7 @@ export function scheduleWorkspace(
                   assignmentHash?: string;
                   replacement?: unknown;
                   settlement?: unknown;
+                  exposure?: unknown;
                   amendment?: {
                     differences?: string[];
                     submitted: string;
@@ -215,6 +216,7 @@ export function scheduleWorkspace(
                     }
                   : null,
               ...(data.replacement ? { replacement: data.replacement } : {}),
+              ...(data.exposure && employee.role === 'finance' ? { exposure: data.exposure } : {}),
               settlement: data.settlement ?? null,
               amendment: data.amendment
                 ? {

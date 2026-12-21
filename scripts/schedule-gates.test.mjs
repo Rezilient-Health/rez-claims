@@ -328,3 +328,51 @@ test('unpaid corrections compare only signed rates with stable line evidence and
     );
   }
 });
+test('Finance blocks corrections against conflicting, pending, returned and remitted originals', async () => {
+  const { followupRoute } = await import('@rez-claims/domain');
+  for (const name of ['I-replace', 'P-replace', 'P-void', 'I-void']) {
+    const item = claim(name);
+    const h = {
+      organization: policy.organization,
+      group: policy.group,
+      form: item.form,
+      payerControl: item.prior[0],
+      claimId: 'old',
+      verified: true,
+      payment: 'SETTLED',
+      remit: 'ACKNOWLEDGED',
+    };
+    const settlement = {
+      original: 'old',
+      expected: 100,
+      acknowledged: true,
+      bank: { state: 'SETTLED', trace: 'bank', amount: 100 },
+      report: { issues: [], evidence: { trace: 'bank', payment: 100, paid: 100 } },
+    };
+    for (const [history, entry, step] of [
+      [h, undefined, 'VERIFY_PRIOR_FINANCES'],
+      [{ ...h, payment: 'NONE', remit: 'NONE' }, settlement, 'VERIFY_PRIOR_FINANCES'],
+      [h, { ...settlement, original: 'unrelated' }, 'VERIFY_PRIOR_FINANCES'],
+      [{ ...h, remit: 'SENT' }, settlement, 'VERIFY_PRIOR_FINANCES'],
+      [
+        { ...h, payment: 'PENDING' },
+        { ...settlement, bank: { ...settlement.bank, state: 'PENDING' } },
+        'CHECK_PENDING_PAYMENT',
+      ],
+      [
+        { ...h, payment: 'RETURNED' },
+        { ...settlement, bank: { ...settlement.bank, state: 'RETURNED' } },
+        'RECONCILE_RETURN',
+      ],
+      [{ ...h, payment: 'NONE' }, { ...settlement, bank: null }, 'MATCH_BANK_TRACE'],
+      [
+        h,
+        settlement,
+        item.frequency === '7' ? 'REVIEW_PAID_REPLACEMENT' : 'REVIEW_REVERSAL_AND_835',
+      ],
+    ]) {
+      const r = followupRoute(item, policy, { history: [history], settlement: entry });
+      assert.deepEqual([r.step, r.role, r.paymentAllowed], [step, 'finance', false]);
+    }
+  }
+});
