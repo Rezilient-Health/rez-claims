@@ -513,3 +513,23 @@ test('do not start or repeat a comparison without a usable new source', async ()
     'MANUAL_REVIEW',
   );
 });
+
+test('the published scenario inventory matches all current decisions and gated 837 fixtures', async () => {
+  const { inventory, renderInventory } = await import('./scenario-inventory.mjs');
+  const { claims, decisions, blockers } = inventory();
+  const { submissionHoldReasons } = await import('@rez-claims/domain');
+  assert.deepEqual(new Set(submissionHoldReasons), new Set(Object.keys(blockers)));
+  for (const c of claims)
+    assert.ok(c.reason === 'VERIFY_SCHEDULE' || Object.hasOwn(blockers, c.reason));
+  assert.deepEqual(decisions.map((d) => d.key).toSorted(), keys.toSorted());
+  assert.equal(new Set(claims.map((c) => c.name)).size, claims.length);
+  for (const d of decisions) {
+    assert.ok(d.owner && d.evidence.length && d.next && d.missing, d.key);
+    assert.ok(readFileSync(new URL(d.suite, import.meta.url)).length, d.suite);
+  }
+  assert.equal(
+    readFileSync(new URL('../docs/SCENARIO_INVENTORY.md', import.meta.url), 'utf8'),
+    renderInventory(),
+    'Scenario coverage changed. Review the diff from npm run inventory.',
+  );
+});

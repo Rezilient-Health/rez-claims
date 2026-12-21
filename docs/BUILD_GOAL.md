@@ -1,5 +1,7 @@
 # Claims build goal
 
+[Scenario inventory](SCENARIO_INVENTORY.md) · 1.2 local coverage includes synthetic comparisons and manual alternatives. Approval remains open.
+
 [Detailed work items by lane](SCOPE_LANES.md)
 
 [RP-1718](https://rezilient.atlassian.net/browse/RP-1718) · December 19, 2026 · [Current evidence](STATUS.md) · [Acceptance checklist](PHASES.md) · [Decisions](DECISIONS.md)
