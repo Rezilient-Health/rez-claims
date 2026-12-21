@@ -164,6 +164,9 @@ export function scheduleWorkspace(
  SELECT jsonb_agg(jsonb_build_object('requestId',old.id,'reason',d.reason,'amount',d.amount,
  'deadline',to_char(d.deadline,'YYYY-MM-DD'),'reference',d.reference,
  'contract',old.evidence->>'schedule','owner',old.evidence->>'owner',
+ 'staged',(SELECT jsonb_build_object('chain',q.chain,'recordedAt',to_char(ev.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+ FROM local_correction_chains q JOIN audit_events ev ON ev.id=q.event_id
+ JOIN local_dispute_events auth ON auth.event_id=q.authorization_id WHERE auth.request_id=old.id),
  'events',(SELECT jsonb_agg(jsonb_build_object('decision',e.decision,'reference',e.reference,
  'adjustment',e.adjustment,'current',e.task_id=t.id,
  'mine',a.employee_id=${employee.employeeId}::uuid,

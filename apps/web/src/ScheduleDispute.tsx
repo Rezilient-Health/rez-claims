@@ -1,3 +1,4 @@
+import { CorrectionReview } from './CorrectionReview.js';
 import { useState } from 'react';
 import type { ScheduleInbox, ScheduleCommand } from '@rez-claims/contracts';
 type Row = ScheduleInbox['rows'][number];
@@ -145,7 +146,16 @@ export function ScheduleDispute({
         </>
       )}
       {last.decision === 'AUTHORIZE' ? (
-        <b>Authorized for internal staging only. Payment remains blocked.</b>
+        <>
+          <b>Authorized for internal staging only. Payment remains blocked.</b>
+          <CorrectionReview
+            key={row.fingerprint}
+            row={row}
+            record={record}
+            disabled={disabled}
+            save={save}
+          />
+        </>
       ) : closed ? (
         <b>Dispute closed · Payment held</b>
       ) : (pending || last.decision === 'ESCALATE') && last.mine ? (

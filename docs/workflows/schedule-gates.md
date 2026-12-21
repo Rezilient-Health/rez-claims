@@ -24,6 +24,10 @@ FIXP --> APPROVE
 MONEY --> APPROVE
 APPROVE -->|Decline or stale| FH
 APPROVE -->|Approve once| QUAR[Record authorization only and retain payment hold]
+QUAR --> LINK{Current authorization and verified test documents?}
+LINK -->|Missing or inconsistent| FH
+LINK -->|Complete| STAGE[Finance confirms original, reversal and replacement 835]
+STAGE --> ONCE[Store one linked chain with no delivery or ledger movement]
 OWNER -->|Escalate once| ESC[Request independent review and retain hold]
 ESC --> SECOND[Different employee on the owning team reviews response]
 SECOND -->|Confirm no change| CLOSE

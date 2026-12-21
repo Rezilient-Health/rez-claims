@@ -1,3 +1,4 @@
+import { verifyCorrectionChain, stageCorrection, type StageCorrection } from './correctionChain.js';
 import { activeDispute, decideDispute, type DisputeDecision } from './dispute.js';
 import { DisputeOpening } from '@rez-claims/contracts';
 import { recordCodingResponse, type CodingCommand } from './codingResponse.js';
@@ -91,7 +92,11 @@ export function createScheduleTasks(
       sign?: {
         employee: EmployeeAudit;
         review:
-          Review | DisputeDecision | CodingCommand | Extract<ScheduleCommand, { action: 'STEP' }>;
+          | Review
+          | StageCorrection
+          | DisputeDecision
+          | CodingCommand
+          | Extract<ScheduleCommand, { action: 'STEP' }>;
       },
     ) {
       const policy = ProcessingPolicy.parse(configuration);
@@ -286,10 +291,15 @@ export function createScheduleTasks(
             financial && corrected?.status === 'REVIEW_REQUIRED'
               ? compareAdjustment(financial, policy.scheduleVersion, corrected.matches)
               : undefined;
+          const chain =
+            policy.correctionStaging && adjustment && financial
+              ? verifyCorrectionChain(item, adjustment, financial.correctionFiles)
+              : undefined;
           const evidence = {
             ...(financial && followup?.step !== 'VERIFY_PRIOR_FINANCES' && !settlement
               ? {
                   exposure: {
+                    ...(chain ? { chain } : {}),
                     ...(adjustment ? { adjustment } : {}),
                     kind: item.frequency === '7' ? 'Replacement' : 'Void',
                     expected: financial.expected,
@@ -446,6 +456,24 @@ export function createScheduleTasks(
               archive: receipt.sha256,
               owner,
             });
+            if ('action' in review && review.action === 'STAGE_CORRECTION') {
+              await stageCorrection(
+                tx,
+                employee,
+                review,
+                currentDispute,
+                chain,
+                adjustment,
+                policy,
+              );
+              return {
+                taskId: latest.id,
+                revision: latest.revision,
+                fingerprint,
+                evidence,
+                outcome: latest.review?.outcome ?? null,
+              };
+            }
             if (
               'action' in review &&
               (review.action === 'DISPUTE_DECISION' || review.action === 'ADJUSTMENT')
