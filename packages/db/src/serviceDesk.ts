@@ -1,0 +1,122 @@
+import { isDeepStrictEqual } from 'node:util';
+import { randomUUID } from 'node:crypto';
+import {
+  serviceClock,
+  ServicePolicy,
+  VerifiedEmployee,
+  type ServiceCase,
+  type ServiceEvent,
+} from '@rez-claims/contracts';
+import { claimsAdapter } from './claimsAdapter.js';
+import { PrismaClient } from './generated/prisma/client.js';
+
+type Team = ServiceEvent['role'];
+type Access = { employee: VerifiedEmployee; team: Team; employer: string };
+type Decision = Pick<ServiceEvent, 'step' | 'confirmed' | 'evidence'> & { base: number };
+function permitted({ employee, team }: Access) {
+  return (
+    employee.role === team.toLowerCase() ||
+    (employee.role === 'admin' && (team === 'Operations' || team === 'Engineering'))
+  );
+}
+
+// Pilot only. The trusted host binds an immutable source and policy, and resolves the session
+// again inside the transaction. The browser cannot nominate a team, employer or start time.
+export function createServiceDesk(url: string, authorize: () => Promise<Access | null>) {
+  const db = new PrismaClient({ adapter: claimsAdapter(url) });
+  async function apply(record: ServiceCase, configured: ServicePolicy, decision?: Decision) {
+    const item = structuredClone(record);
+    const policy = ServicePolicy.parse(configured);
+    const command = decision && { ...decision };
+    serviceClock(policy, item, [], new Date().toISOString());
+    return db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${item.employer}),hashtext(${item.key}))`;
+      const access = await authorize();
+      if (!access || access.employer !== item.employer || !permitted(access))
+        throw Error('SERVICE_DENIED');
+      const employee = VerifiedEmployee.parse(access.employee);
+      const rows = await tx.local_service_log.findMany({
+        where: { employer: item.employer, case_key: item.key },
+        include: { audit: true },
+        orderBy: { sequence: 'asc' },
+      });
+      const at = new Date();
+      const now = at.toISOString();
+      if (employee.expiresAt <= at.getTime()) throw Error('SERVICE_DENIED');
+      const history: ServiceEvent[] = [];
+      for (const [i, row] of rows.entries()) {
+        const saved = row.entry as {
+          event: ServiceEvent;
+          item?: ServiceCase;
+          policy?: ServicePolicy;
+        };
+        if (
+          i === 0 &&
+          (!isDeepStrictEqual(saved.item, item) || !isDeepStrictEqual(saved.policy, policy))
+        )
+          throw Error('SERVICE_CHANGED');
+        const event = saved.event;
+        const a = row.audit;
+        if (
+          row.sequence !== i + 1 ||
+          event.sequence !== row.sequence ||
+          a.actor !== event.role ||
+          a.employee_id !== event.actor ||
+          a.at.toISOString() !== event.at ||
+          a.action !== 'SERVICE_' + event.step ||
+          a.entity !== 'service_case' ||
+          a.entity_id !== row.id ||
+          a.employee_role !==
+            (['Engineering', 'Operations'].includes(event.role)
+              ? 'admin'
+              : event.role.toLowerCase())
+        )
+          throw Error('SERVICE_AUDIT');
+        history.push(event);
+      }
+      const before = serviceClock(policy, item, history, now);
+      if (access.team !== before.primary && access.team !== before.backup)
+        throw Error('SERVICE_DENIED');
+      if (!command) return { clock: before, history };
+      if (command.base !== history.length) throw Error('SERVICE_CHANGED');
+      const event: ServiceEvent = {
+        employer: item.employer,
+        key: item.key,
+        revision: item.revision,
+        at: now,
+        actor: employee.employeeId,
+        role: access.team,
+        sequence: history.length + 1,
+        confirmed: command.confirmed,
+        evidence: command.evidence,
+        step: command.step,
+      };
+      history.push(event);
+      const clock = serviceClock(policy, item, history, now);
+      const id = randomUUID();
+      await tx.audit_events.create({
+        data: {
+          id,
+          at,
+          actor: access.team,
+          employee_id: employee.employeeId,
+          employee_role: employee.role,
+          entity: 'service_case',
+          entity_id: id,
+          action: 'SERVICE_' + event.step,
+        },
+      });
+      await tx.local_service_log.create({
+        data: {
+          id,
+          employer: item.employer,
+          case_key: item.key,
+          sequence: event.sequence,
+          entry: event.sequence === 1 ? { event, item, policy } : { event },
+        },
+      });
+      return { clock, history };
+    });
+  }
+  return { apply, close: () => db.$disconnect() };
+}

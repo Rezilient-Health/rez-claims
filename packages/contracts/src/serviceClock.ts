@@ -1,0 +1,164 @@
+import { z } from 'zod';
+import { AlertTeam } from './alerts.js';
+
+const ref = z.string().regex(/^SYN-[A-Z0-9-]{1,40}$/);
+const stamp = z.iso.datetime({ precision: 3 });
+const roles = AlertTeam;
+export const serviceSteps = ['acknowledge', 'wait', 'resume', 'transfer', 'close'] as const;
+const queues = z.enum([
+  ...roles.options,
+  'Failed file',
+  'Payment discrepancy',
+  'External follow-up',
+]);
+const owner = z
+  .strictObject({ primary: roles, backup: roles })
+  .refine((x) => x.primary !== x.backup);
+export const ServicePolicy = z
+  .strictObject({
+    employer: ref,
+    revision: z.int().positive(),
+    calendar: ref,
+    owners: z.record(queues, owner),
+    // Explicit UTC intervals account for holidays, DST changes and split shifts.
+    shifts: z
+      .array(z.tuple([stamp, stamp]))
+      .min(1)
+      .max(1500),
+    targetMinutes: z.int().positive().max(525600),
+    remindBefore: z.int().positive(),
+    pauseExternal: z.boolean(),
+  })
+  .refine(
+    (x) =>
+      x.remindBefore < x.targetMinutes &&
+      x.shifts.every(([start, end], i) => start < end && (!i || x.shifts[i - 1]![1] <= start)),
+  );
+export type ServicePolicy = z.infer<typeof ServicePolicy>;
+
+const Case = z.strictObject({
+  employer: ref,
+  key: ref,
+  revision: z.int().positive(),
+  queue: queues,
+  opened: stamp,
+});
+const Event = z.strictObject({
+  ...Case.pick({ employer: true, key: true, revision: true }).shape,
+  sequence: z.int().positive(),
+  at: stamp,
+  actor: z.uuidv4(),
+  role: roles,
+  confirmed: z.literal(true),
+  step: z.enum(serviceSteps),
+  evidence: ref,
+});
+export type ServiceEvent = z.infer<typeof Event>;
+export type ServiceCase = z.infer<typeof Case>;
+
+// Read-only replay of trusted employee events. Routing never grants access to claim actions.
+export function serviceClock(
+  policy: ServicePolicy,
+  record: ServiceCase,
+  history: readonly ServiceEvent[],
+  asOf: string,
+) {
+  const rules = ServicePolicy.parse(policy);
+  const item = Case.parse(record);
+  const now = Date.parse(stamp.parse(asOf));
+  let cursor = Date.parse(item.opened);
+  if (item.employer !== rules.employer || item.revision !== rules.revision || cursor > now)
+    throw Error('SERVICE_SCOPE');
+  const shifts = rules.shifts.map(([s, e]) => ({ start: Date.parse(s), end: Date.parse(e) }));
+  const target = rules.targetMinutes * 60000;
+  let active = 0,
+    waiting = false,
+    closed = false,
+    acknowledged = false;
+  let { primary, backup } = rules.owners[item.queue];
+  let due: number | null = null;
+  function advance(until: number) {
+    if (!closed && !(waiting && rules.pauseExternal)) {
+      for (const { start, end } of shifts) {
+        const from = Math.max(cursor, start);
+        const elapsed = Math.max(0, Math.min(until, end) - from);
+        if (active < target && active + elapsed >= target) due = from + target - active;
+        active += elapsed;
+      }
+    }
+    cursor = until;
+  }
+  for (const [index, raw] of history.entries()) {
+    const e = Event.parse(raw);
+    const at = Date.parse(e.at);
+    if (
+      closed ||
+      e.key !== item.key ||
+      e.employer !== item.employer ||
+      e.revision !== item.revision ||
+      e.sequence !== index + 1 ||
+      e.role !== primary ||
+      at < cursor ||
+      at > now
+    )
+      throw Error('INVALID_SERVICE_HISTORY');
+    advance(at);
+    switch (e.step) {
+      case 'acknowledge':
+        if (acknowledged) throw Error('ALREADY_ACKNOWLEDGED');
+        acknowledged = true;
+        break;
+      case 'transfer':
+        [primary, backup] = [backup, primary];
+        acknowledged = false;
+        break;
+      case 'wait':
+        if (!acknowledged || waiting) throw Error('INVALID_WAIT');
+        waiting = true;
+        break;
+      case 'resume':
+        if (!acknowledged || !waiting) throw Error('INVALID_RESUME');
+        waiting = false;
+        break;
+      case 'close':
+        if (!acknowledged || waiting) throw Error('INVALID_CLOSURE');
+        closed = true;
+        break;
+    }
+  }
+  advance(now);
+  const suspended = waiting && rules.pauseExternal;
+  if (!closed && !suspended && active < target) {
+    let left = target - active;
+    for (const { start, end } of shifts) {
+      const from = Math.max(start, now);
+      if (end - from >= left) {
+        due = from + left;
+        break;
+      }
+      left -= Math.max(0, end - from);
+    }
+  }
+  const status = closed
+    ? 'Closed'
+    : active >= target
+      ? 'Overdue'
+      : suspended
+        ? 'Suspended'
+        : due === null
+          ? 'Calendar needed'
+          : active >= target - rules.remindBefore * 60000
+            ? 'Reminder'
+            : 'Open';
+  return {
+    primary,
+    backup,
+    acknowledged,
+    waiting,
+    suspended,
+    status,
+    elapsedMs: active,
+    dueAt: due === null ? null : new Date(due).toISOString(),
+    notify: status === 'Overdue' ? backup : status === 'Reminder' ? primary : null,
+  };
+}

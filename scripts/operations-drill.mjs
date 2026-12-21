@@ -1,3 +1,4 @@
+import { checkServiceDesk } from './service-clock-drill.mjs';
 import { reviewReadiness } from '@rez-claims/domain/review-readiness';
 import { createReceiptStore } from '@rez-claims/db';
 import { browserSandbox as sandbox } from './lab-db.mjs';
@@ -18,6 +19,7 @@ await sandbox((lab) =>
   stage(lab, 1, async ({ store, worker, ids: [batch] }) => {
     const get = async () => (await store.list(undefined, batch))[0];
     const run = await get();
+    await checkServiceDesk(lab);
     const readiness = reviewReadiness(run);
     assert.equal(readiness.accepted, 11);
     assert.equal(readiness.matched, 0);
