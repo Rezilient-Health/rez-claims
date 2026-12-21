@@ -49,7 +49,29 @@ export const ScheduleStep = z.enum([
   'REVERSE',
   'STAGE_835',
 ]);
+const codingRequest = {
+  taskId: z.uuid(),
+  fingerprint,
+  requestId: z.uuid(),
+  sequence: z.int().nonnegative(),
+  confirmed: z.literal(true),
+};
+export const codingResults = [
+  'INCOMPLETE',
+  'CORRECTION_REQUIRED',
+  'CODE_CONFIRMED',
+  'MAPPING_CONFIRMED',
+] as const;
+const reference = z.string().regex(/^SYN-[A-Z0-9]{4,24}$/);
 export const ScheduleCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    ...codingRequest,
+    action: z.literal('CODING_REPLY'),
+    result: z.enum(codingResults),
+    reference,
+    received: z.iso.date(),
+  }),
+  z.strictObject({ ...codingRequest, action: z.literal('CLOSE_REQUEST') }),
   z.strictObject({
     action: z.literal('STEP'),
     taskId: z.uuid(),
@@ -184,6 +206,19 @@ export const ScheduleInbox = z.strictObject({
       codingHistory: z
         .array(
           z.strictObject({
+            service: key,
+            modifiers: z.array(key),
+            date: z.iso.date(),
+            requestId: z.uuid(),
+            events: z.array(
+              z.strictObject({
+                result: z.enum([...codingResults, 'CLOSED']),
+                reference: reference.nullable(),
+                received: z.iso.date().nullable(),
+                recordedAt: z.iso.datetime(),
+                revision: z.int().positive(),
+              }),
+            ),
             route: z.enum(codingRoutes),
             revision: z.int().positive(),
             line: key,

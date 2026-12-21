@@ -77,12 +77,14 @@ See [gate tests](../scripts/schedule-gates.test.mjs) and the [schedule workflow]
 
 Each row identifies the review owner and suggested check. The service validates any action. The regression column links to the applicable drill or instruction test. A decision-only test does not prove an end-to-end workflow. Use the [scope map](SCOPE_LANES.md) for remaining approvals and external dependencies.
 
-### workspace · RP-1790
+### workspace · RP-1790, RP-1801
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
 | --- | --- | --- | --- | --- | --- | --- |
 | [workspace/STEP](../docs/workflows/schedule-gates.md) | Specialist | task revision, assigned role | Record one reviewed step | Refresh evidence | Human | [workspace/STEP](../scripts/guided.test.mjs) |
 | [workspace/ACTIVATE](../docs/workflows/schedule-gates.md) | Admin | approved profile, group, signature | Record activation and recheck submissions | Retain the current revision | Human | [workspace/ACTIVATE](../scripts/guided.test.mjs) |
+| [workspace/CODING_REPLY](../docs/workflows/schedule-gates.md) | Pricing | prior request, dated response, archived line | Confirm the response and retain the original | Obtain a complete reply or corrected submission | Human | [workspace/CODING_REPLY](../scripts/managed-processing.mjs) |
+| [workspace/CLOSE_REQUEST](../docs/workflows/schedule-gates.md) | Pricing | recorded response, original line, current comparison | Confirm request closure and preserve payment holds | Obtain coding confirmation or a verified mapping revision | Human | [workspace/CLOSE_REQUEST](../scripts/managed-processing.mjs) |
 | [workspace/RECORD](../docs/workflows/schedule-gates.md) | Specialist | assigned task, evidence revision, selected finding | Record the confirmed finding and retain the hold | Refresh evidence with the assigned team | Human | [workspace/RECORD](../scripts/guided.test.mjs) |
 
 ### managed · RP-1790

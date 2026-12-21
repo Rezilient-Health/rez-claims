@@ -294,6 +294,8 @@
       "schedule/DISPUTE",
       "workspace/ACTIVATE",
       "workspace/RECORD",
+      "workspace/CODING_REPLY",
+      "workspace/CLOSE_REQUEST",
       "workspace/STEP",
       "managed/INSPECT",
       "managed/ACCEPT_GUIDANCE",

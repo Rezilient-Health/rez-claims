@@ -158,12 +158,20 @@ export function scheduleWorkspace(
               }>
             >`
  SELECT COALESCE((
- SELECT jsonb_agg(jsonb_build_object('revision',old.revision,'route',finding.outcome,
+ SELECT jsonb_agg(jsonb_build_object('revision',old.revision,'route',finding.outcome,'requestId',old.id,
+ 'events',COALESCE((SELECT jsonb_agg(jsonb_build_object('result',log.result,'received',log.received,
+ 'revision',checked.revision,'reference',log.reference,
+ 'recordedAt',to_char(audit.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY log.sequence)
+ FROM local_coding_events log JOIN audit_events audit ON audit.id=log.event_id
+ JOIN local_schedule_tasks checked ON checked.id=log.task_id
+ WHERE log.request_id=old.id),'[]'::jsonb),
+ 'service',old.evidence#>>'{rateEvidence,service}', 'date',old.evidence#>>'{rateEvidence,date}',
+ 'modifiers',old.evidence#>'{rateEvidence,modifiers}',
  'line',old.evidence#>>'{rateEvidence,line}',
  'requestedAt',to_char(ev.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY old.revision)
  FROM local_schedule_tasks old JOIN local_schedule_reviews finding ON finding.task_id=old.id
  JOIN audit_events ev ON ev.id=finding.event_id AND ev.entity_id=old.id
- WHERE old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal AND old.revision<t.revision
+ WHERE old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal AND old.revision<=t.revision
  AND finding.outcome IN ('SOURCE_CODING','INTERNAL_MAPPING')
  AND old.evidence->>'owner'='pricing' AND t.evidence->>'owner'='pricing'
  AND old.evidence->>'organization'=t.evidence->>'organization'

@@ -140,3 +140,13 @@
   background: #eef5ff;
   overflow-wrap: anywhere;
 }
+.schedule-inbox .coding-request input:not([type=checkbox]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.schedule-inbox .coding-request { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.schedule-inbox .coding-request time { white-space: nowrap; }
+.schedule-inbox .coding-request button { min-height: 44px; width: 100%; }
+.schedule-inbox .schedule-check input { accent-color: #2058db; }
