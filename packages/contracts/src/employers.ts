@@ -61,6 +61,7 @@ export const ClaimsPatients = z.array(
     claims: z.array(
       encounter.extend({
         sourceUnverified: z.literal(false).optional(),
+        relationship: z.enum(['Self','Child']).optional(),
         submittedPayerId: code,
         serviceDate: z.iso.date(),
         type: z.enum(['837P', '837I']),
@@ -164,3 +165,18 @@ export function checkedRegistryPage(query: RegistryQuery, data: unknown) {
   } else if (profile.id !== (query.selected ?? people[0]?.id)) fail();
   return result;
 }
+
+// Internal synthetic boundary only. The authority must be supplied independently of claim fields.
+export const IdentityScope = z.strictObject({
+  authority: code,
+  patientId: RegistryClaimId,
+  revision: registryRevision,
+  serviceDate: z.iso.date(),
+});
+export type IdentityScope = z.infer<typeof IdentityScope>;
+export const IdentityEvidence = IdentityScope.extend({
+  candidates:z.array(z.strictObject({
+    reference: z.string().regex(/^SYN-MPI-[A-Z0-9-]{1,24}$/),
+    start: z.iso.date(), end:z.iso.date(),
+  }).refine(r=>r.start<=r.end)).max(100),
+});

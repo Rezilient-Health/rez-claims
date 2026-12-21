@@ -170,6 +170,11 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       const find = registry.getByLabel('Find a patient or claim');
       await find.fill('Riley Example');
       await registry.getByText('Claim history · 5').waitFor();
+      assert.equal(await registry.getByText('Relationship on 837 · Dependent child').count(),5);
+      for(const width of [320,1440]){
+        await page.setViewportSize({width,height:900});
+        if(process.env.PLAN_SHOTS)await registry.locator('article').first().screenshot({path:process.env.PLAN_SHOTS+'dependent-'+width+'.png'});
+      }
       const patients = await (await page.request.get(origin + '/api/patients')).json();
       const person = patients.find((p) => p.name === 'Riley Example');
       await checkPhonePanel(page, registry);
@@ -177,6 +182,8 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await registry.getByText('Claim history · 1').waitFor();
       await registry.getByText(person.id).waitFor();
       await find.fill('Avery Example');
+      await registry.getByText('Relationship on 837 · Subscriber').waitFor();
+      assert.equal(await registry.getByText('Relationship on 837 · Dependent child').count(),0);
       await registry.getByText('Claim history · 1').waitFor();
       await registry.getByText('Submitted payer (837) · SYN-P · Unverified').waitFor();
       await checkResizing(page, registry);
@@ -219,6 +226,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.deepEqual(result.profile, person);
       await registry.getByText(person.id, { exact: true }).waitFor();
       await registry.getByText('Claim history · 5').waitFor();
+      assert.equal(await registry.getByText('Relationship on 837 · Dependent child').count(),5);
       assert.equal(await registry.locator('article').count(), 5);
       assert.equal(await registry.getByText('Avery Example').count(), 0);
       await checkPhonePanel(page, registry);

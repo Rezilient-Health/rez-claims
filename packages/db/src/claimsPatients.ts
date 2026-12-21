@@ -44,6 +44,7 @@ export async function claimsPatients(tx: Prisma.TransactionClient, claimId?: str
       type: string;
       batch: string | null;
       state: string;
+      relationship: 'Self'|'Child'|null;
       linked: boolean;
       family: boolean;
       segment: number | null;
@@ -84,6 +85,7 @@ export async function claimsPatients(tx: Prisma.TransactionClient, claimId?: str
     profile.claims.push(checked({
       id: row.id,
       receipt: row.receipt,
+      ...(row.family && row.relationship && {relationship:row.relationship}),
       submittedPayerId: row.payer,
       receivedAt: row.received.toISOString(),
       serviceDate: row.service,
@@ -113,6 +115,8 @@ async function resolvePatient(tx: Prisma.TransactionClient, claimId?: string) {
 }
 
 function encounters(personId?: string) {
+  const family=familyExample();
+  const expected=family.companions.map(c=>({segment:c.claimSegment,member:c.companion.memberId,parties:c.companion.syntheticParties}));
   return Prisma.sql` WITH encounters AS (
  SELECT c.id,c.person_id AS person,c.receipt_id AS receipt,c.canonical,c.batch_id AS batch,c.claim_state AS state,NULL::int AS segment, (${matchesPatient}) AS expected
  FROM local_claims c ${expectedPatientJoin} WHERE c.person_id IS NOT NULL
@@ -122,10 +126,15 @@ function encounters(personId?: string) {
  )
  SELECT e.id,e.person,e.receipt,f.received_at AS received,e.canonical->>'payerId' AS payer,
  e.canonical #>> '{lines,0,serviceDate}' AS service,e.canonical->>'type' AS type,e.batch,e.state,e.segment,
- (e.expected AND f.archive_ref=f.sha256||'.bin' AND f.duplicate_of IS NULL AND p.namespace='synthetic-v1' AND p.person_token=e.canonical->>'memberId'
+ e.canonical #>> '{syntheticParties,relationship}' AS relationship,
+ (e.expected AND (CASE WHEN f.sha256=${createHash('sha256').update(family.bytes).digest('hex')}
+ THEN fam.member=e.canonical->>'memberId' AND fam.parties=e.canonical->'syntheticParties'
+ ELSE e.batch IS NOT NULL OR NOT (e.canonical ? 'syntheticParties') END)
+ AND f.archive_ref=f.sha256||'.bin' AND f.duplicate_of IS NULL AND p.namespace='synthetic-v1' AND p.person_token=e.canonical->>'memberId'
  AND e.canonical #>> '{source,receiptId}'=f.receipt_id::text AND e.canonical #>> '{source,sha256}'=f.sha256) AS linked,
  (f.sha256=${createHash('sha256').update(familyExample().bytes).digest('hex')}) AS family
  FROM encounters e JOIN inbound_files f ON f.receipt_id=e.receipt
+ LEFT JOIN jsonb_to_recordset(${JSON.stringify(expected)}::jsonb) fam(segment int,member text,parties jsonb) ON fam.segment=e.segment
  LEFT JOIN local_claim_people p ON p.id=e.person
  ${personId ? Prisma.sql`WHERE e.person=${personId}::uuid` : Prisma.empty}
 `;
@@ -201,8 +210,9 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
   if (!current) throw Error('PATIENT_SELECTION_CHANGED');
   const historyTotal = current.personal ? current.count : current.matches;
   const offset = request.historyPage * registryPageSize;
-  const claims = await tx.$queryRaw<ClaimsPatients[number]['claims']>`
-    SELECT id,receipt,payer AS "submittedPayerId",service AS "serviceDate",type,batch,state,
+  type IndexedVisit = Omit<Extract<Visit,{serviceDate:string}>, 'relationship'> & { relationship: 'Child'|'Self'|null };
+  const claims = await tx.$queryRaw<IndexedVisit[]>`
+    SELECT id,receipt,CASE WHEN family THEN relationship END AS relationship,payer AS "submittedPayerId",service AS "serviceDate",type,batch,state,
       to_char(received AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "receivedAt"
     FROM (${encounters(current.id)}) v
     WHERE ${current.personal} OR strpos(id::text,${term})>0
@@ -228,7 +238,7 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
       name: current.name,
       birthDate: current.birth,
       coverage,
-      claims: claims.map(await checkSources(tx, claims)),
+      claims: claims.map(({relationship,...visit})=>relationship?{...visit,relationship}:visit).map(await checkSources(tx, claims)),
     },
     historyTotal,
   });
