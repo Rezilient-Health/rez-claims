@@ -91,3 +91,11 @@ In the managed Pricing queue, open the affected service. The archived 837 line, 
 Prepared guidance uses the shared decision table and an optional validated response for fixed fictional examples. Only the inspecting employee can act on the suggestion. Decline keeps manual findings available. Acceptance prepares a request for separate confirmation. Neither choice approves a rate. A recorded request remains visible as **Awaiting terms**. Pricing coordinates follow-up outside Claims. The worker rechecks the receipt after activation and preserves the prior finding. A new comparison requires a fresh decision.
 
 Run `node scripts/managed-processing.mjs` after a build against disposable PostgreSQL. The three missing-rate cases verify employee inspection, decline, manual fallback, signed findings, review after reload, unchanged prior requests, stale submission rejection and recomputation of both lines. External correspondence and plan publication remain separate.
+
+## Competing schedule entries
+
+Pricing sees the affected archived service line, dated schedule and entries mapped exactly once to the site and revenue code. The entire claim stays held even if the employee can see only one eligible entry. Never infer precedence from entry order, amount or a matching amendment.
+
+The assigned Pricing employee confirms inspection before recording a request or dispute. Obtain written precedence from the schedule owner outside Claims. No second investigation is offered without a source that can establish precedence. Recheck the archive after a corrected signed revision is activated. An inspection from an earlier revision or another employee cannot authorize this finding.
+
+Run `node scripts/managed-processing.mjs` against the disposable test database to verify the two visible rates, excluded site, manual confirmation and held request. The [workflow](workflows/schedule-gates.md) awaits revision approval.

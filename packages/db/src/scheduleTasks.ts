@@ -17,6 +17,7 @@ import {
 import {
   submissionGate,
   replacementGate,
+  competingTerms,
   rateReviewTask,
   followupRoute,
   type FollowupEvidence,
@@ -186,23 +187,33 @@ export function createScheduleTasks(
             gate.reason === 'RATE_MISSING'
               ? compareAmendment(item, gate.line, policy, assignment?.amendment)
               : null;
-          const missing =
-            assignment && owner === 'pricing' && gate.reason === 'RATE_MISSING'
+          const competing = gate.reason === 'AMBIGUOUS_RATE';
+          const affected =
+            assignment && owner === 'pricing' && (competing || gate.reason === 'RATE_MISSING')
               ? item.lines.find((l) => l.number === gate.line)
               : undefined;
           const rateEvidence =
-            missing && schedule
+            affected && schedule
               ? {
-                  line: missing.number,
-                  service: missing.code,
-                  modifiers: missing.modifiers,
-                  date: missing.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3'),
-                  location: item.form === '837P' ? missing.pos : item.facility,
+                  line: affected.number,
+                  service: affected.code,
+                  modifiers: affected.modifiers,
+                  date: affected.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3'),
+                  location: item.form === '837P' ? affected.pos : item.facility,
                   setting: item.form === '837P' ? 'PROFESSIONAL' : 'OUTPATIENT',
                   schedule: policy.scheduleVersion,
                   from: schedule.effectiveFrom,
                   through: schedule.effectiveThrough,
-                  basis: !amendment ? 'MISSING' : amendment.matches ? 'APPLICABLE' : 'CONFLICT',
+                  ...(competing
+                    ? { candidates: competingTerms(item, gate.line, policy, schedule) }
+                    : {}),
+                  basis: competing
+                    ? 'COMPETING'
+                    : !amendment
+                      ? 'MISSING'
+                      : amendment.matches
+                        ? 'APPLICABLE'
+                        : 'CONFLICT',
                 }
               : undefined;
           const settlement = verifiedSettlement(item, assignment?.prior, followup?.step);

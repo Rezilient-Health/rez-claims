@@ -129,6 +129,14 @@ await browserSandbox(async ({ url, db, root }) => {
         outpatient: false,
         revision: 3,
       },
+      {
+        ...policy,
+        scheduleVersion: 'SYN-ROUTE-4',
+        sourceSha256: 'e'.repeat(64),
+        revision: 4,
+        assistance: true,
+        mappings: [...policy.mappings, { ...policy.mappings[1], entry: 'P3' }],
+      },
     ],
     receipts: [],
   };
@@ -249,6 +257,21 @@ await browserSandbox(async ({ url, db, root }) => {
     });
     await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-TEST' WHERE id=$1", [
       corrected,
+    ]);
+    const disputed = await schedules.importProposal({
+      ...schedule,
+      version: 'SYN-ROUTE-4',
+      sourceSha256: 'e'.repeat(64),
+      status: 'PROPOSED',
+      signedBy: null,
+      entries: [
+        ...schedule.entries,
+        { ...schedule.entries[1], id: 'P3', rateCents: 1250 },
+        { ...schedule.entries[1], id: 'OTHER-SITE', rateCents: 8800 },
+      ],
+    });
+    await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-TEST' WHERE id=$1", [
+      disputed,
     ]);
     runtime = managedRuntime(url, settings, readVerifiedArchive);
     const verifier = () =>
@@ -534,6 +557,73 @@ await browserSandbox(async ({ url, db, root }) => {
       ).rows[0].count,
       '3',
     );
+    await activate(3);
+    await tick();
+    const competing = (await w.inbox(pricing)).rows.find((r) => r.reason === 'AMBIGUOUS_RATE');
+    assert.equal(competing.rateEvidence.line, '2');
+    assert.deepEqual(
+      competing.rateEvidence.candidates.map((e) => [e.id, e.rateCents]),
+      [
+        ['P2', 1000],
+        ['P3', 1250],
+      ],
+    );
+    assert.equal(competing.guidance, null);
+    assert.equal(competing.comparable, false);
+    assert.deepEqual(competing.matches, []);
+    await assert.rejects(w.command(pricing, request(competing)), /INSPECTION_REQUIRED/);
+    await assert.rejects(w.command(finance, step(competing, 'INSPECT')));
+    const newToken = await issue('pricing');
+    const signer = await verify(newToken);
+    await withControlBrowser(
+      root,
+      receipts,
+      async (page, origin) => {
+        await page.goto(origin + '/');
+        const panel = page.getByRole('region', { name: 'Schedule review' });
+        const expand = () =>
+          panel
+            .locator('.schedule-row')
+            .filter({ hasText: competing.taskId.slice(0, 8) })
+            .click();
+        await expand();
+        await panel.getByText('P3 · $12.50 per unit').waitFor();
+        assert.equal(await panel.getByLabel('Guided review').count(), 0);
+        assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
+        for (const width of [320, 768, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.SCOPE_SHOTS)
+            await panel
+              .locator('.schedule-proof')
+              .screenshot({ path: process.env.SCOPE_SHOTS + 'competing-' + width + '.png' });
+        }
+        await panel.getByLabel(/I reviewed the schedule conflict/).check();
+        await panel.getByRole('button', { name: 'Confirm evidence review' }).click();
+        await panel.getByText(/Evidence review confirmed/).waitFor();
+        await assert.rejects(w.command(signer, step(competing, 'ACCEPT_GUIDANCE')));
+        await assert.rejects(
+          w.command(signer, { ...request(competing), outcome: 'CONFIRM_COMPARISON' }),
+        );
+        await panel.getByLabel('Finding', { exact: true }).selectOption('REQUEST_EVIDENCE');
+        await panel.getByLabel(/I reviewed the evidence and confirm/).check();
+        await panel.getByRole('button', { name: 'Record finding' }).click();
+        await panel.getByText(/Finding recorded/).waitFor();
+        await page.reload();
+        await expand();
+        await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
+        await assert.rejects(w.command(signer, request(competing)));
+      },
+      local,
+      'dist',
+      {
+        access: Object.assign(() => verify(newToken), { signOut: verify.signOut }),
+        schedule: () => w,
+      },
+    );
+    const savedConflict = (await w.inbox(signer)).rows.find((r) => r.taskId === competing.taskId);
+    assert.deepEqual(savedConflict.steps, ['INSPECT']);
+    assert.equal(savedConflict.outcome, 'REQUEST_EVIDENCE');
     console.log(
       'Managed sessions, assignment, rechecks, inspection, settlement, reversal and staged test 835 passed.',
     );

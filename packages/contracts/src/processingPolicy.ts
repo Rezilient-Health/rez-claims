@@ -113,7 +113,17 @@ export const ScheduleInbox = z.strictObject({
           from: z.iso.date(),
           through: z.iso.date(),
           setting: z.enum(['PROFESSIONAL', 'OUTPATIENT']),
-          basis: z.enum(['APPLICABLE', 'CONFLICT', 'MISSING']),
+          basis: z.enum(['APPLICABLE', 'CONFLICT', 'MISSING', 'COMPETING']),
+          candidates: z
+            .array(
+              z.strictObject({
+                id: key,
+                basis: z.enum(['PER_UNIT', 'FLAT', 'PER_DIEM', 'PERCENT_OF_CHARGES', 'DRG']),
+                rateCents: z.int().nonnegative().nullable(),
+                percentBps: z.int().nonnegative().nullable(),
+              }),
+            )
+            .optional(),
         })
         .optional(),
       guidance: z.strictObject({ provider: z.string(), action: z.string().nullable() }).nullable(),

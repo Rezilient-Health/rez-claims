@@ -8,7 +8,7 @@
 
 **Lane 1 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.3 Scoped evidence retrieval · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.4 Guidance contract · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.2 Scenario inventory · local, pending acceptance |
-| Current item | 1.3 Scoped evidence retrieval · RP-1790 |
+| Previous item | 1.3 Scoped competing-rate evidence · local, pending acceptance |
+| Current item | 1.4 Guidance contract · RP-1790 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-scenario-inventory / b47b606 |
+| Branch / base | work/rp-1790-competing-rates / 0e3a913 |
 | Scope / paths | Guided decisions, 837 and 835 fixtures, hold reasons and workflow coverage |
-| Next concrete step | Scope competing entries to the archived service, schedule and role |
-| Next item in phase | 1.4 Guidance contract |
-| Next queued package | 1.5 Manual parity and 1.6 specialist handoff |
+| Next concrete step | Verify evidence citations and manual fallback across adapters |
+| Next item in phase | 1.5 Manual parity |
+| Next queued package | 1.6 Specialist handoff and 1.7 Revenue Integrity |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 379 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · RP-1790 · Competing schedule evidence
+
+[Inventory PR #53](https://github.com/Rezilient-Health/rez-claims/pull/53) opened against #52 at 0e3a913. Daily log v129 covers that checkpoint. Local verification passed 381 tests, the managed browser and database drill and workflow rendering. Professional and outpatient terms are filtered by authorized site and revenue mapping. The Pricing screen displayed the two expected amounts at phone, tablet and desktop widths. The unrelated entry stayed hidden. Only a recorded request or dispute is available after inspection. Cross-employer evidence, broader manual parity and approval remain open beyond this slice.
 
 ## December 21 · RP-1790 · Scenario inventory
 
