@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ProcessingPolicy, submissionTasks } from '@rez-claims/contracts';
 import {
   submissionGate,
+  competingTerms,
   rateReviewTask,
   correctionReview,
   financeReview,
@@ -155,5 +156,48 @@ test('Finance checks the 835 separately from settlement, returns and acknowledgm
         'REVIEW_835',
       );
     }
+  }
+});
+
+test('competing terms stay scoped to the effective signed schedule and authorized site', () => {
+  for (const [name, index] of [
+    ['office', 0],
+    ['outpatient', 2],
+  ]) {
+    const item = claim(name);
+    const original = schedule.entries[index];
+    const entry = policy.mappings[index];
+    const conflict = {
+      ...schedule,
+      entries: [
+        original,
+        { ...original, id: 'B', rateCents: 1250 },
+        { ...original, id: 'UNRELATED', rateCents: 50000 },
+      ],
+    };
+    const profile = {
+      ...policy,
+      mappings: [entry, { ...entry, entry: 'B' }, { ...entry, entry: 'UNRELATED', location: '99' }],
+    };
+    const result = gate(name, profile, conflict);
+    assert.equal(result.reason, 'AMBIGUOUS_RATE');
+    assert.equal(result.paymentAllowed, false);
+    assert.deepEqual(result.matches, []);
+    const lookup = (p, s) => competingTerms(item, result.line, p, s);
+    assert.deepEqual(
+      lookup(profile, conflict).map((c) => c.rateCents),
+      [1000, 1250],
+    );
+    assert.deepEqual(lookup({ ...profile, mappings: [] }, conflict), []);
+    for (const patch of [
+      { group: 'OTHER' },
+      { professional: false, outpatient: false },
+      { sourceSha256: 'a'.repeat(64) },
+    ])
+      assert.throws(() => lookup({ ...profile, ...patch }, conflict), /STALE_SCHEDULE/);
+    assert.throws(
+      () => lookup(profile, { ...conflict, effectiveThrough: '2026-01-01' }),
+      /STALE_SCHEDULE/,
+    );
   }
 });

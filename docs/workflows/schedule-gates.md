@@ -25,7 +25,9 @@ H -->|Yes| HR{Replacement comparison enabled?}
 HR -->|No| C
 HR -->|Yes| I
 D -->|Original| I{Signed schedule covers every line?}
-I -->|Competing rates| M
+I -->|Competing rates| CR[Show only mapped entries for this line]
+CR --> CP[Pricing confirms conflict and requests written precedence or disputes]
+CP --> NA
 I -->|Missing rate| IR[Pricing reviews line and active schedule]
 IR --> J{Usable dated amendment?}
 J -->|No| K[Confirm missing evidence and retain hold]

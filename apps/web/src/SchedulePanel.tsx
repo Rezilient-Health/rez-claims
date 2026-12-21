@@ -439,7 +439,34 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
         <span>
           {source.from} – {source.through}
         </span>
-        <span>No matching rate for this service and modifier combination.</span>
+        {source.basis === 'COMPETING' ? (
+          <>
+            <span>Multiple entries match this service. No rate was selected.</span>
+            {source.candidates?.map((entry) => (
+              <span key={entry.id}>
+                {entry.id} ·{' '}
+                {entry.rateCents === null
+                  ? Number(entry.percentBps) / 100 + '% of charges'
+                  : currency.format(entry.rateCents / 100) +
+                    ' ' +
+                    {
+                      PER_UNIT: 'per unit',
+                      FLAT: 'flat',
+                      PER_DIEM: 'per day',
+                      DRG: 'per DRG',
+                      PERCENT_OF_CHARGES: 'of charges',
+                    }[entry.basis]}
+              </span>
+            ))}
+            <small>
+              {source.candidates?.length
+                ? 'Only entries mapped to this site and revenue code are shown.'
+                : 'No entries are mapped uniquely to this site and revenue code.'}
+            </small>
+          </>
+        ) : (
+          <span>No matching rate for this service and modifier combination.</span>
+        )}
       </div>
       {amendment && (
         <div>
@@ -466,11 +493,13 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
               : 'Pricing · Evidence needed'}
         </b>
         <span>
-          {source.basis === 'APPLICABLE'
-            ? 'Obtain a signed schedule revision covering this amendment.'
-            : source.basis === 'CONFLICT'
-              ? 'Ask the schedule owner for corrected terms covering this line.'
-              : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
+          {source.basis === 'COMPETING'
+            ? 'Ask the schedule owner which entry applies. Obtain written precedence and a corrected signed schedule.'
+            : source.basis === 'APPLICABLE'
+              ? 'Obtain a signed schedule revision covering this amendment.'
+              : source.basis === 'CONFLICT'
+                ? 'Ask the schedule owner for corrected terms covering this line.'
+                : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
         </span>
         {row.outcome && (
           <span>
@@ -566,9 +595,11 @@ function ManagedSteps({
         action(
           'INSPECT',
           'Confirm evidence review',
-          amendment
-            ? 'I compared the service with the schedule and dated amendment.'
-            : 'I checked the service and schedule and found no supporting amendment.',
+          row.rateEvidence.basis === 'COMPETING'
+            ? 'I reviewed the schedule conflict for this service.'
+            : amendment
+              ? 'I compared the service with the schedule and dated amendment.'
+              : 'I checked the service and schedule and found no supporting amendment.',
         )}
       {row.inspected && <small>Evidence review confirmed for this revision.</small>}
       {row.inspected && guide && assisted && row.guidance && !decided && (

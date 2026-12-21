@@ -41,6 +41,58 @@ type Input = {
 type Plan = ReturnType<typeof submissionTasks>;
 type Match = { line: string; entry: string; allowedCents: number };
 
+function serviceEntries(signed: Schedule, setting: string, l: Input['lines'][number]) {
+  return signed.entries.filter(
+    (e) =>
+      e.setting === setting &&
+      e.codeSystem === 'HC' &&
+      e.codeStart === l.code &&
+      e.codeEnd === l.code &&
+      JSON.stringify(e.modifiers) === JSON.stringify(l.modifiers),
+  );
+}
+
+// Restrict displayed terms to entries mapped once to this exact site and revenue.
+// No display filter can resolve the ambiguity detected by the comparison gate.
+export function competingTerms(
+  item: Input,
+  line: string | null,
+  policy: ProcessingPolicy,
+  source: unknown,
+) {
+  const signed = Schedule.parse(source);
+  const target = item.lines.find((l) => l.number === line);
+  if (
+    !target ||
+    signed.version !== policy.scheduleVersion ||
+    signed.sourceSha256 !== policy.sourceSha256 ||
+    target.dates.length !== 1 ||
+    scheduleHold(signed, [target.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3')]) ||
+    item.drugDetail ||
+    !(item.form === '837P'
+      ? policy.professional
+      : item.form === '837I' && item.facility === '13' && policy.outpatient) ||
+    item.group !== policy.group
+  )
+    throw Error('STALE_SCHEDULE');
+  const setting = item.form === '837P' ? 'PROFESSIONAL' : 'OUTPATIENT';
+  const location = setting === 'PROFESSIONAL' ? target.pos : item.facility;
+  const entries = serviceEntries(signed, setting, target);
+  if (entries.length < 2) throw Error('STALE_SCHEDULE');
+  return entries
+    .filter(
+      (e) =>
+        policy.mappings.filter(
+          (m) =>
+            m.setting === setting &&
+            m.location === location &&
+            m.revenue === (target.revenue || null) &&
+            m.entry === e.id,
+        ).length === 1,
+    )
+    .map(({ id, basis, rateCents, percentBps }) => ({ id, basis, rateCents, percentBps }));
+}
+
 // Test comparison only. Deterministic gates run before any optional assistance.
 export function submissionGate(item: Input, plan: Plan, configuration: unknown, schedule: unknown) {
   return compareRates(item, plan, configuration, schedule, false);
@@ -119,14 +171,7 @@ function compareRates(
     const hold = scheduleHold(signed, [date]);
     if (hold) return stop(hold, l.number);
     const location = setting === 'PROFESSIONAL' ? l.pos : item.facility;
-    const entries = signed.entries.filter(
-      (e) =>
-        e.setting === setting &&
-        e.codeSystem === 'HC' &&
-        e.codeStart === l.code &&
-        e.codeEnd === l.code &&
-        JSON.stringify(e.modifiers) === JSON.stringify(l.modifiers),
-    );
+    const entries = serviceEntries(signed, setting, l);
     if (entries.length !== 1)
       return stop(entries.length ? 'AMBIGUOUS_RATE' : 'RATE_MISSING', l.number);
     const entry = entries[0]!;
