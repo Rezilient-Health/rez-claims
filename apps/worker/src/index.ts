@@ -57,3 +57,4 @@ export { inspectEmployerRoute, inspectEnrollment, inspectPayee, inspectParticipa
 export {managedTick} from './managedTick.js';
 export { publishTest835, testDeliveryStatus } from './testDelivery.js';
 export { inspectTestPosting } from './posting.js';
+export { inspectProfileArchive } from './profileInspection.js';

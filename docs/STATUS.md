@@ -8,7 +8,7 @@
 
 **Lane 6 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1723 · 6.2 Partner profiles · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1725 · 6.4 File lifecycle · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.1 Employer setup · local, pending acceptance |
-| Current item | 6.2 Partner profiles · RP-1723 |
+| Previous item | 6.2–6.3 Partner profiles and connector checks · local, pending acceptance |
+| Current item | 6.4 File lifecycle · RP-1725 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-employer-scope / e846fd1 |
-| Scope / paths | EDI profile and environment validation |
-| Next concrete step | Verify versioned test profiles against archived directions and configured exchange routes |
-| Next item in phase | 6.3 Connector administration |
-| Next queued package | 6.3 Connector administration |
+| Branch / base | work/rp-1723-partner-profiles / 1772a1c |
+| Scope / paths | File lifecycle and recovery |
+| Next concrete step | Verify isolated work, archive, quarantine and error paths across restart |
+| Next item in phase | 6.5 Intake and acknowledgments |
+| Next queued package | 6.5 Intake and acknowledgments |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 410 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 18 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 6.2–6.3 Partner profiles and connector checks
+
+RP-1723 and RP-1728 · Checked stored revision history against audit events and compared archived 837P, 837I and 835 fixtures to the selected test route. Verified the separate remittance directory, restricted role checks and duplicate behavior. Both HTTP and SFTP local exercises passed 14 scenarios, acknowledgment recovery, timeout and return. S3 probe uses memory only. No partner testing or authorization. Integration routes revision pending approval.
 
 ## December 21 · 6.1 Employer setup
 

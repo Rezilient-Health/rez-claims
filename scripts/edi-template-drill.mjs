@@ -1,4 +1,8 @@
-import { generatedPair } from '@rez-claims/x12/examples';
+import {createHash} from 'node:crypto';
+import {join} from 'node:path';
+import {LocalFolderExchangeAdapter} from '@rez-claims/integrations';
+import {inspectProfileArchive} from '@rez-claims/worker';
+import { generatedPair,exampleIds } from '@rez-claims/x12/examples';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createLocalClaims, createReceiptStore } from '@rez-claims/db';
@@ -301,6 +305,45 @@ await browserSandbox(async ({ url, root, db }) => {
     assert.deepEqual((await local.overview()).settings, before);
     assert.equal((await db.query("SELECT 1 FROM audit_events WHERE action = 'EDI_DRAFT_SAVED'")).rowCount, 5);
     assert.equal((await db.query('SELECT 1 FROM edi_drafts')).rowCount, 5);
+    const latest = (await local.ediVersions()).find(v => v.profile.partner === 'New Exchange' && v.version === 2);
+    assert.ok(latest);
+    await db.query(`UPDATE audit_events SET actor='observer' WHERE entity='edi_draft'
+      AND entity_id IN (SELECT id FROM edi_drafts WHERE profile->>'partner'='New Exchange' AND version=1)`);
+    await assert.rejects(local.ediVersions(), /INVALID_PROFILE_HISTORY/);
+    await assert.rejects(local.saveEdi({profile:latest.profile,base:2},'admin'), /INVALID_PROFILE_HISTORY/);
+    assert.equal((await db.query('SELECT 1 FROM edi_drafts')).rowCount, 5);
+    // A separate test profile can still be inspected without using the damaged profile.
+    const files=await LocalFolderExchangeAdapter.create(join(root,'profile'));
+    const alias=before.partner;
+    const draft={...wakeMedDraft(),...exampleIds,partner:'Test clearinghouse',routeAlias:alias};
+    await local.saveEdi({profile:draft,base:0},'admin');
+    const inspect=async(text,format,patch={})=>{
+      const bytes=Buffer.from(text);
+      const digest=createHash('sha256').update(bytes).digest('hex');
+      await files.archive(digest+'.bin',bytes);
+      return inspectProfileArchive(local,files,{role:'admin',enabled:true,partner:draft.partner,
+        employer:draft.employer,revision:1,settingsRevision:2,alias,digest,format,...patch});
+    };
+    await local.operate({action:'configure',version:0,settings:{...before,environment:'local'}});
+    const pair=generatedPair('837P');
+    await assert.rejects(inspect(pair.claim,'837P',{settingsRevision:1}),/ROUTE_UNVERIFIED/);
+    await local.operate({action:'configure',version:1,settings:{...before,environment:'test-preview'}});
+    for(const form of ['837P','837I']){
+      const {claim,remit}=generatedPair(form);
+      for(const [text,format] of [[claim,form],[remit,'835']]){
+        const result=await inspect(text,format);
+        assert.equal(result.transactions,1);
+        assert.equal(result.deliveryAllowed,false);
+        await assert.rejects(inspect(text.replace('SYN-PLAN','SYN-OTHER'),format),/PAYER_UNVERIFIED/);
+        await assert.rejects(inspect(text,format,{role:'reviewer'}),/INSPECTION_DISABLED/);
+      }
+    }
+    await assert.rejects(inspect(pair.claim,'835'));
+    await assert.rejects(inspect(pair.claim,'837P',{alias:'SYN-WRONG'}),/ROUTE_UNVERIFIED/);
+    await assert.rejects(inspect(pair.claim,'837P',{settingsRevision:1}),/ROUTE_UNVERIFIED/);
+    await local.saveEdi({profile:{...draft,professional:false},base:1},'admin');
+    await assert.rejects(inspect(pair.claim,'837P'),/PROFILE_CHANGED/);
+    await assert.rejects(inspect(pair.claim,'837P',{revision:2}),/ROUTE_UNVERIFIED/);
     console.log('Partner draft creation, mobile, download, restore, copy, role denial, stale saves and isolated settings passed.');
   } finally {
     await Promise.all([local.close(), receipts.close()]);

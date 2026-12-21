@@ -14,10 +14,11 @@ export async function routeProbe(flow, { transport, path }) {
     key = id + '.json';
   const bytes = Buffer.from(JSON.stringify({ synthetic: true, id, flow }));
   const root = 'rez-claims-demo/' + id + '/';
+  const remit = flow === 'remit';
   const paths = {
     inbound: inbound ? path : root + 'in/',
-    outbound: inbound ? root + 'out/' : path,
-    remit: root + 'remit/',
+    outbound: inbound || remit ? root + 'out/' : path,
+    remit: remit ? path : root + 'remit/',
     response: root + 'response/',
   };
   const results = ['Validated test path and authentication selection'];
@@ -72,7 +73,7 @@ export async function routeProbe(flow, { transport, path }) {
               };
             if (constructor.name === 'PutObjectCommand') {
               assert.equal(input.IfNoneMatch, '*');
-              assert.ok(!storage.has(input.Key));
+              if (storage.has(input.Key)) throw Object.assign(Error(), { $metadata: { httpStatusCode: 412 } });
               storage.set(input.Key, Buffer.from(input.Body));
               return { ChecksumSHA256: createHash('sha256').update(input.Body).digest('base64') };
             }
@@ -84,7 +85,7 @@ export async function routeProbe(flow, { transport, path }) {
           exchangeBucket: 'synthetic-exchange',
           archiveBucket: 'synthetic-archive',
           inboundPrefix: paths.inbound,
-          outboundPrefix: paths.outbound,
+          outboundPrefix: remit ? paths.remit : paths.outbound,
           archivePrefix: path,
           maxBytes: 4096,
         },
@@ -99,6 +100,8 @@ export async function routeProbe(flow, { transport, path }) {
             { key, size: bytes.length, revision: hash(bytes), modifiedAt: new Date() },
           ]);
         if (init.method === 'PUT') {
+          assert.equal(init.headers.get('If-None-Match'), '*');
+          if (storage.has(name)) return new Response(null, { status: 412 });
           storage.set(name, Buffer.from(init.body));
           return new Response(null, { status: 201 });
         }
@@ -115,7 +118,16 @@ export async function routeProbe(flow, { transport, path }) {
       assert.equal(hash(await adapter.readInbound(key)), hash(bytes));
       results.push('Listed and verified a generated inbound file');
     } else {
-      await adapter.publishOutbound(key, bytes, 'probe');
+      const publish = () => adapter.publishOutbound(key, bytes, remit ? '835' : 'probe');
+      const first = await publish();
+      if (transport === 'S3') {
+        await assert.rejects(publish(), /OUTBOUND_UNCONFIRMED/);
+        results.push('Duplicate held for independent delivery verification');
+      } else {
+        assert.deepEqual(await publish(), first);
+        results.push('Verified identical retry without replacing the file');
+      }
+      if (remit) results.push('Checked the separate 835 pickup directory');
       assert.equal(hash(storage.get(path + key)), hash(bytes));
       results.push('Verified generated outbound file at the test receiver');
     }

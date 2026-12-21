@@ -1,26 +1,25 @@
 # Employee access and partner file exchange
 
-Richard confirmed the partner boundary and role-based escalation ownership on December 17, 2026. Okta is the proposed identity provider for Rezilient employees. The organization names, directory layout and employee group assignments below still need confirmation before provisioning.
+FinThrive is the proposed file exchange partner for WakeMed. S3 folders, enrollment and access remain unverified. Employees review the evidence internally. Neither external organization needs an application login.
 
 ```mermaid
-flowchart LR
-  Employee[Rezilient employee] --> IdP[Employee sign-in · Okta proposed]
-  IdP --> Roles[Claims role mapping]
-  Roles --> UI[Claims Operations]
-  Partner[External organization] -->|Upload 837 and responses| Drop[Rezilient SFTP · inbound]
-  Drop --> Worker[Claims worker]
-  Worker -->|Verify originals| Archive[(Private archive)]
-  Worker --> Queue[Review queue]
-  UI --> Queue
-  Queue -->|Escalate| Specialist[Pricing or Benefits]
-  Specialist -->|Findings| Queue
-  Queue -->|Approve| Finance[Finance]
-  Finance -->|Authorized payout| Bank[Bank connector]
-  Bank -->|Settlement and returns| Finance
-  Worker -->|Acknowledgments| Pickup[Rezilient SFTP · outbound]
-  Finance -->|835 at configured trigger| Pickup
-  Pickup -->|Download| Partner
+flowchart TD
+  A[Admin verifies test profile and route revisions] --> B{History and environment match?}
+  B -->|No| C[Hold and review settings with Admin]
+  B -->|Yes| D[Compare archived guide, payer and addresses]
+  D --> E{Both directions certified and release authorized?}
+  E -->|No| F[Keep offline and request missing evidence]
+  E -->|Yes| G[Planned FinThrive S3 exchange]
+  G -->|837| H[Rezilient archives and checks original]
+  H --> I[Internal claim review and exceptions]
+  I --> J[Independent Finance approval]
+  J --> K[Bank pays verified provider from WakeMed funds]
+  J --> L[Release balanced 835 at approved milestone]
+  L --> M[FinThrive picks up from outbound S3]
+  M --> N[Verify acknowledgment and Epic posting separately]
 ```
+
+The isolated worker compares archived test bytes only. It rereads the saved test profile and connection revision before returning a finding. An invalid audit chain, disabled form, conflicting partner alias, wrong direction or changed payer blocks a match. The result grants no release rights. Use `node scripts/edi-template-drill.mjs` for the disposable PostgreSQL rehearsal.
 
 ## Employee permissions
 
@@ -47,7 +46,7 @@ Run `node scripts/employee-audit.mjs` against the local preview with disposable 
 
 ## Connector inventory
 
-All paths are relative to one organization's isolated SFTP root in one environment. Folder names are proposals. The test harness uses generated paths under `rez-claims-demo/`. The worker has its own identity.
+Paths are relative to one isolated partner and environment. SFTP is an alternate adapter tested on loopback. Folder names are proposals. The test harness uses generated paths under `rez-claims-demo/`. The worker has its own identity.
 
 | Connector | Direction and access | Responsible role | Remaining input |
 | --- | --- | --- | --- |
@@ -60,7 +59,7 @@ All paths are relative to one organization's isolated SFTP root in one environme
 | Eligibility and provider roster | Approved feed to dated internal snapshots | Benefits | Source, schema, update cadence and stale-data policy |
 | Bank | Dedicated bank service identity for balances, instructions, status and returns | Finance | Provider sandbox, release policy, settlement and return formats |
 
-Use distinct keys and isolated roots per partner and environment. Allow inbound create and completion of a new upload only. Deny inbound listing, readback, replacement and deletion. Allow outbound listing and download only. Deny shell, forwarding, archive, working directories, other organizations and direct storage access. Confirm pickup evidence separately from a business acknowledgment.
+Use distinct keys and isolated roots per partner and environment. Allow inbound create and completion of a new upload only. Deny inbound listing, readback, replacement and deletion. Allow outbound listing and download only. Restrict access to the agreed exchange prefixes. Deny archive, working directories and other organizations. Disable shell and forwarding for SFTP. Confirm pickup evidence separately from a business acknowledgment.
 
 ## What is verified
 

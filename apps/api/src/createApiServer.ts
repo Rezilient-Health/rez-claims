@@ -619,6 +619,7 @@ export function createApiServer(
         testing = true;
         try {
           const steps = await routeProbe(flow, profile.data[flow]);
+          if (!(await currentAccess())) return send(401, { error: 'unauthorized' });
           return send(200, { steps, at: new Date().toISOString() });
         } catch {
           return send(503, { error: 'probe_failed' });
@@ -848,8 +849,12 @@ export function createApiServer(
         if (role !== 'sandbox' && role !== 'admin') return send(403, { error: 'permission_denied' });
         if (!local?.ediVersions || !local.saveEdi) return send(503, { error: 'unavailable' });
         if (request.method === 'GET') {
-          const result = await readForSession(local.ediVersions());
-          if (result) return send(200, EdiLibrary.parse(result.data));
+          try {
+            const result = await readForSession(local.ediVersions());
+            if (result) return send(200, EdiLibrary.parse(result.data));
+          } catch {
+            return send(503, { error: 'edi_history_unverified' });
+          }
           return;
         }
         if (request.method !== 'POST') return send(405, { error: 'invalid_method' });
