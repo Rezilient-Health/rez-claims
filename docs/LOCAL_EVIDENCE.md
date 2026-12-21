@@ -389,7 +389,7 @@ The complete restore preserves two historical decisions and their attribution. A
 
 ### B2.43 · Historical 835 service review
 
-Run `npm run test:handoff` with the disposable PostgreSQL rehearsal. The version 9 manifest covers the historical line discrepancy, claim and document, review revision, evidence key, employee, role and audit timestamp. The test re-exports an isolated copy without the service review or its audit event and supplies the matching dump checksum while retaining the original review fingerprint. Verification must fail. A complete restore must publish one pending 835 across two worker passes and retain the original simulated $125 settlement. Only a verified version 9 result exposes the service review check on the recovery panel.
+Run `npm run test:handoff` with the disposable PostgreSQL rehearsal. Version 10 adds a service transfer and independent clock digest. The version 9 manifest covers the historical line discrepancy, claim and document, review revision, evidence key, employee, role and audit timestamp. The test re-exports an isolated copy without the service review or its audit event and supplies the matching dump checksum while retaining the original review fingerprint. Verification must fail. A complete restore must publish one pending 835 across two worker passes and retain the original simulated $125 settlement. Only a verified version 9 result exposes the service review check on the recovery panel.
 
 ### B2.44 · Interrupted acknowledgment recovery
 

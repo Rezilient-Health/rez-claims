@@ -1,7 +1,7 @@
 import { createServiceDesk } from '@rez-claims/db';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
-export async function checkServiceDesk({ db, url }) {
+export function serviceFixture() {
   const employer = 'SYN-OPS';
   const revision = 1;
   const scope = { employer, revision };
@@ -40,6 +40,10 @@ export async function checkServiceDesk({ db, url }) {
   });
   const primary = account('Operations'),
     backup = account('Engineering');
+  return { primary, backup, policy, item };
+}
+export async function checkServiceDesk({ db, url }) {
+  const { primary, backup, policy, item } = serviceFixture();
   let access = primary;
   const desk = createServiceDesk(url, async () => access);
   const apply = (step, base) =>
@@ -50,7 +54,7 @@ export async function checkServiceDesk({ db, url }) {
     assert.equal(pair.filter((x) => x.status === 'fulfilled').length, 1);
     assert.match(pair.find((x) => x.status === 'rejected').reason.message, /SERVICE_CHANGED/);
     await assert.rejects(desk.apply(item, { ...policy, targetMinutes: 90 }), /SERVICE_CHANGED/);
-    await assert.rejects(desk.apply({ ...item, opened: at(-1) }, policy), /SERVICE_CHANGED/);
+    await assert.rejects(desk.apply({ ...item, opened: new Date(Date.parse(item.opened) + 1000).toISOString() }, policy), /SERVICE_CHANGED/);
     await apply('wait', 1);
     await apply('transfer', 2);
     await assert.rejects(apply('resume', 3), /INVALID_SERVICE_HISTORY/);

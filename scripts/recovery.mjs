@@ -1,3 +1,4 @@
+import {prepareServiceRecovery} from './service-clock-backup.mjs';
 import { employerDigest, verifyEmployerDigest } from './employer-backup.mjs';
 import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { paymentRegister, registerCSV, bankReferences } from '@rez-claims/contracts';
@@ -56,6 +57,7 @@ await sandbox(async (source) => {
     [id],
   );
   assert.equal(clock.rows[0].current, true, 'Stored run time should agree with database time');
+  const verifyServiceRecovery = await prepareServiceRecovery(source);
   // Source is quiescent. Capture the database and the corresponding filesystem together.
   const dump = archiveDatabase('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
   const fingerprint = hash(dump);
@@ -74,6 +76,7 @@ await sandbox(async (source) => {
       await cp(source.root, target.root, { recursive: true });
       assert.deepEqual(await files(target.root), manifest);
       await verifyEmployerDigest(target.db, expectedDirectory);
+      await verifyServiceRecovery(target);
       const enrollment = (
         await target.db.query(
           "SELECT id FROM local_employer_history WHERE group_code='SYN-G2026' AND revision=2",
