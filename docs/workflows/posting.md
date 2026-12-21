@@ -14,5 +14,10 @@ I --> J{All amounts agree?}
 J -->|No| G
 J -->|Yes| K[Present comparison for independent Finance review]
 H --> G
-G --> L[Retain hold and refer disputed amounts for review]
+G --> L[Finance acknowledges discrepancy and retains original posting]
+L --> M[Request corrected report and record wait]
+M --> N{Newer report matches all lines, trace and adjustments?}
+N -->|No| M
+N -->|Yes| O[Resume and confirm service closure only. No payout or correction]
+O --> P[Finance confirms closed history and prepares internal audit extract]
 ```

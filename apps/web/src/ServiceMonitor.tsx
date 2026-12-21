@@ -3,6 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { ServiceBoard, ServiceCommand, serviceChoices } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, useWorkspaceSubmit, immediateCommand } from './commandAccess.js';
 import './serviceMonitor.css';
+const money = (cents: number) =>
+  (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const path = '/api/service-monitor';
 const labels = {
   acknowledge: 'Acknowledge',
@@ -17,6 +19,8 @@ const guidance = {
   'Dead letter': 'Verify failed attempts and prior effects before replay.',
   'Job stalled': 'Check the worker lease and recovery history.',
   'Funding wait': 'Compare available funds with the required reservation.',
+  'Posting discrepancy':
+    'Compare the 835 with the posting report. Request a corrected report before closing. Do not repeat payment.',
   'Bank mismatch': 'Match the settlement amount and bank trace.',
   'Reconciliation overdue': 'Compare payment, remittance and acceptance records.',
 };
@@ -40,6 +44,7 @@ function Decision({
     employer: row.employer,
     revision: row.revision,
     base: row.history.length,
+    postingDigest: row.posting?.digest,
   });
   const save = useMutation({
     ...immediateCommand,
@@ -84,24 +89,26 @@ function Decision({
         if (command.success && !save.isPending) save.mutate(command.data);
       }}
     >
-      <label>
-        Next action
-        <select
-          disabled={save.isPending}
-          value={step}
-          onChange={(e) => {
-            choose(actions.find((x) => x === e.target.value) ?? step);
-            confirm(false);
-            set('');
-          }}
-        >
-          {actions.map((x) => (
-            <option value={x} key={x}>
-              {x === 'transfer' ? 'Transfer to ' + row.clock.backup : labels[x]}
-            </option>
-          ))}
-        </select>
-      </label>
+      {actions.length > 1 && (
+        <label>
+          Next action
+          <select
+            disabled={save.isPending}
+            value={step}
+            onChange={(e) => {
+              choose(actions.find((x) => x === e.target.value) ?? step);
+              confirm(false);
+              set('');
+            }}
+          >
+            {actions.map((x) => (
+              <option value={x} key={x}>
+                {x === 'transfer' ? 'Transfer to ' + row.clock.backup : labels[x]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Evidence reference
         <input
@@ -167,7 +174,10 @@ export function ServiceMonitor() {
     if (row?.key === focus.key && row.revision === focus.revision && !query.isError) {
       if (row.history.length < focus.count) return;
       const view = panel.current;
-      const next = view?.querySelector<HTMLElement>('form select') ?? view?.querySelector<HTMLElement>('h3');
+      const next =
+        view?.querySelector<HTMLElement>('form select') ??
+        view?.querySelector<HTMLElement>('form input') ??
+        view?.querySelector<HTMLElement>('h3');
       next?.focus();
     }
     requestFocus(undefined);
@@ -190,16 +200,18 @@ export function ServiceMonitor() {
         <p>{query.isPending ? 'Checking assignments…' : 'No assigned service alerts.'}</p>
       ) : (
         <>
-          <label>
-            Assigned alerts
-            <select value={row.key} onChange={(e) => pick(e.target.value)}>
-              {rows.map((r) => (
-                <option key={r.key} value={r.key}>
-                  {r.reason} · {r.clock.status} · {r.key.slice(-8)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {rows.length > 1 && (
+            <label>
+              Assigned alerts
+              <select value={row.key} onChange={(e) => pick(e.target.value)}>
+                {rows.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {r.reason} · {r.clock.status} · {r.key.slice(-8)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="service-body">
             <div>
               <h3 tabIndex={-1}>{row.reason}</h3>
@@ -213,9 +225,31 @@ export function ServiceMonitor() {
                 </p>
               ) : (
                 <p>
-                  <b>{row.clock.status}</b> · {row.clock.primary} owns this alert. Backup ·{' '}
-                  {row.clock.backup}
+                  <b>{row.clock.status}</b> · {row.clock.primary} owns this alert.
+                  {!row.posting && ' Backup · ' + row.clock.backup}
                 </p>
+              )}
+              {row.posting && (
+                <div>
+                  <strong>{row.posting.billing} · Posting review</strong>
+                  <p>835 amount · {money(row.posting.remitted)}</p>
+                  <p>
+                    Posted ·{' '}
+                    {row.posting.posted === null ? 'Match required' : money(row.posting.posted)}
+                  </p>
+                  {row.posting.posted !== null && row.posting.remitted !== row.posting.posted && (
+                    <p>
+                      <strong>
+                        {money(Math.abs(row.posting.remitted - row.posting.posted))}{' '}
+                        {row.posting.posted < row.posting.remitted ? 'below' : 'above'} remittance
+                      </strong>
+                    </p>
+                  )}
+                  {!!row.posting.lines.length && (
+                    <p>Check service lines · {row.posting.lines.join(', ')}</p>
+                  )}
+                  {!!row.posting.unlinked && <p>Unmatched entries · {row.posting.unlinked}</p>}
+                </div>
               )}
               <p>Detected {new Date(row.opened).toLocaleString()}</p>
               {row.clock.status !== 'Closed' && (
@@ -226,7 +260,9 @@ export function ServiceMonitor() {
                       ? 'Recovery verified. Review the evidence before closure.'
                       : guidance[row.reason] + ' Closure requires verified recovery.'}
                   </p>
-                  {row.clock.notify && <strong>Follow-up due · {row.clock.notify}</strong>}
+                  {!row.posting && row.clock.notify && (
+                    <strong>Follow-up due · {row.clock.notify}</strong>
+                  )}
                 </>
               )}
               {row.clock.status !== 'Closed' && row.history.length > 0 && (
@@ -244,14 +280,28 @@ export function ServiceMonitor() {
               </details>
             </div>
             <Decision
-              key={[row.key, row.revision, row.history.length, row.resolved, row.team].join('/')}
+              key={[
+                row.key,
+                row.revision,
+                row.history.length,
+                row.resolved,
+                row.team,
+                row.posting?.digest,
+              ].join('/')}
               row={row}
               refresh={async () => {
                 const result = await query.refetch();
                 if (!result.isSuccess) return;
                 const updated = result.data.find((r) => r.key === row.key);
-                if (updated?.revision === row.revision && updated.history.length > row.history.length) {
-                  requestFocus({ key: row.key, revision: row.revision, count: updated.history.length });
+                if (
+                  updated?.revision === row.revision &&
+                  updated.history.length > row.history.length
+                ) {
+                  requestFocus({
+                    key: row.key,
+                    revision: row.revision,
+                    count: updated.history.length,
+                  });
                 }
               }}
             />

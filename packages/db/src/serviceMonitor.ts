@@ -17,6 +17,7 @@ type Observation = {
   reason: ServiceBoard[number]['reason'];
   opened: string;
   resolved: boolean;
+  posting?: ServiceBoard[number]['posting'];
 };
 // A dated manifest from the host must identify exactly which feed was expected.
 export function missedFeed(
@@ -131,6 +132,7 @@ export function serviceMonitor(
                 .map((v) => v.slice(0, 8).toUpperCase())
                 .join('-'),
         reason: signal.reason,
+        ...(signal.posting && { posting: signal.posting }),
         resolved: signal.resolved,
         clock,
         history: history.map(({ sequence, at, role, step, evidence, confirmed }) => ({
@@ -143,9 +145,17 @@ export function serviceMonitor(
         })),
       };
       const row = ServiceBoard.parse([raw])[0]!;
-      if (clock.status === 'Closed' && !signal.resolved) throw Error('RECOVERY_DISPUTED');
+      if (
+        clock.status === 'Closed' &&
+        (!signal.resolved || history.at(-1)?.postingDigest !== signal.posting?.digest)
+      )
+        throw Error('RECOVERY_DISPUTED');
       if (change) {
-        if (!serviceChoices(row).includes(change.step)) throw Error('SERVICE_CHANGED');
+        if (
+          change.postingDigest !== signal.posting?.digest ||
+          !serviceChoices(row).includes(change.step)
+        )
+          throw Error('SERVICE_CHANGED');
         await desk.apply(item, rules, change, grant, async () => {
           const current = (await read()).filter(
             (r) =>
@@ -154,7 +164,11 @@ export function serviceMonitor(
               r.reason === signal.reason &&
               r.source === signal.source,
           );
-          return current.length === 1 && current[0]!.resolved === signal.resolved;
+          return (
+            current.length === 1 &&
+            current[0]!.resolved === signal.resolved &&
+            current[0]!.posting?.digest === signal.posting?.digest
+          );
         });
         return [];
       }
