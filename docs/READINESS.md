@@ -1,6 +1,30 @@
-# Local readiness review · December 18, 2026
+# Local readiness review · December 21, 2026
 
 [Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
+
+## Launch decision · RP-1755 · December 21, 2026
+
+**Hold deployment.** Every gate below is open. Review the [77 scope items](SCOPE_LANES.md), [original acceptance packages](PHASES.md) and [15 risks](RISK_REGISTER.md) against the exact candidate commit. The coordinators are proposed internal roles. They retain written external replies without granting partner access.
+
+| Gate | Proposed coordinator | Evidence still required |
+| --- | --- | --- |
+| Covered services and pricing · R06–R08, R15 | Benefits and Pricing | Signed HB/PB scope, effective fee schedules, exclusions, modifier and plan rules, eligibility and provider sources, identity ownership, independent line totals and edit responsibilities |
+| Corrections and disputes · R08–R09 | Claims Review and Finance | Source correction route, replacement and void examples, deadlines, adjustment authority and separate recovery authorization |
+| Exchange and posting · R10–R11 | Integrations | Approved guides, controls, test folders, enrollment, FinThrive sign-off per 837P, 837I and 835 direction, and independent Epic posting results for HB and PB. File acknowledgment alone cannot establish posting. |
+| Money movement · R01–R05, R12 | Finance | Authorized provider and group matching, account change verification, employer funding, bank enrollment, grouping, dual approval, remittance timing, returns and independent ledger reconciliation |
+| Support and reporting · R13–R14 | Operations | Named primary and backup contacts, service calendars, alert destinations, external response windows, report recipients, thresholds and acceptance of outstanding balances |
+| Privacy and access | Security | Approved data boundary, retention and deletion tests, audit export access, AI permission and manual alternative, signed employee scope and revocation, tenant registration and rollback rehearsal |
+| Release and recovery | Engineering | Passing candidate and resulting main checks, exact workflow revision approvals, device review, production-like restore and rollback with agreed recovery time and data loss targets |
+| Go-live | Initiative owner | Dated business, partner, Finance, Security and release decisions tied to the reviewed commit, configuration and open exceptions. Obtain separate permission before any activation. |
+
+Record the decision, owner, timestamp, evidence location, applicable environment, expiry and revision in the controlled release record. Reopen the affected gate when an input changes. Keep secrets and patient records out of repository evidence.
+
+### Rehearsal and rollback
+
+- Run `node scripts/pilot-evidence.mjs` against disposable local data. Both initiation and settlement passed 14 baseline comparisons each, 11 fault challenges each, rejected facility responses and independent grouped replies.
+- Run `npm run test:restore` and `npm run test:handoff`. An interruption after two claims recovered the original receipts. The restored pilot verified 14 receipts, 11 jobs, one settlement and one resumed 835. A separate correction drill retained two reconciliations, one return and $125 net. A changed service history blocked recovery even with a matching dump checksum.
+- Repeat `npm run test:exchange -- --browser --restore` with and without `--return-first`. Loopback HTTP and SFTP recovered accepted and rejected 999s and rejected TA1s. Return-first cases retained the outstanding balance after acknowledgment. No external partner participated.
+- Stop new intake and outbound work on scope leakage, missing evidence, duplicate delivery, stale approvals or unexplained totals. Preserve the original archive and audit log. Keep uncertain bank requests blocked pending trace lookup. Restore into isolation and compare each receipt, hold, job, remittance and ledger entry. Roll back only to a schema-compatible build. Reconcile externally observed effects before replay. Require independent Finance and release approval before resuming.
 
 ## Non-Demo build
 
