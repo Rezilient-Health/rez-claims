@@ -72,3 +72,61 @@ export async function checkFunding(
     } as const;
   return { result: 'FUNDS_AVAILABLE', shortfallCents: 0 } as const;
 }
+
+type EnrollmentReview = ReturnType<typeof import('./payee.js').compareEnrollment>;
+type FundingSnapshot = {
+  claimId: string;
+  held: boolean;
+  consumed: boolean;
+  employerId: string;
+  accountId: string;
+  batchId: string;
+  approvedCents: number;
+  preparedBy: string;
+  enrollment: EnrollmentReview;
+};
+
+// Read-only preflight for a single proposed group. The host supplies fresh
+// claim evidence independently from the submitted run and the account balance.
+export async function checkEnrolledFunding(
+  port: Parameters<typeof requireGrant>[0],
+  bearer: string | undefined,
+  run: Run & { enrollmentRevision: string; mapping: string; directoryRevision: string },
+  account: Parameters<typeof checkFunding>[3],
+  snapshots: ReadonlyMap<string, FundingSnapshot>,
+) {
+  const proposal = structuredClone(run);
+  const evidence = structuredClone(snapshots);
+  const result = await checkFunding(port, bearer, proposal, structuredClone(account));
+  if (evidence.size !== proposal.claims.length) throw Error('FUNDING_EVIDENCE_MISMATCH');
+  for (const claim of proposal.claims) {
+    const current = evidence.get(claim.id);
+    if (
+      !current ||
+      current.claimId !== claim.id ||
+      current.held !== false ||
+      current.consumed !== false ||
+      current.employerId !== claim.employerId ||
+      current.batchId !== claim.batchId ||
+      current.accountId !== claim.accountId ||
+      current.approvedCents !== claim.dueCents ||
+      current.preparedBy !== proposal.preparedBy
+    )
+      throw Error('FUNDING_EVIDENCE_MISMATCH');
+    const match = current.enrollment;
+    if (
+      !match ||
+      !('enrollmentRevision' in match) ||
+      !match.enrollmentRevision ||
+      !match.mapping ||
+      !match.revision ||
+      match.paymentAllowed !== false ||
+      match.enrollmentRevision !== proposal.enrollmentRevision ||
+      match.mapping !== proposal.mapping ||
+      match.revision !== proposal.directoryRevision ||
+      match.payee !== claim.payeeId
+    )
+      throw Error('ENROLLMENT_RECHECK_REQUIRED');
+  }
+  return { ...result, paymentAllowed: false as const };
+}

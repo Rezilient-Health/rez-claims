@@ -23,7 +23,9 @@ export function reservationEvidence(
     approvals.length !== 1 ||
     approval.actor_id !== syntheticPreparer ||
     !total ||
+    !Number.isSafeInteger(total) ||
     total < 0 ||
+    (pending && approval.amount === null) ||
     (approval.amount !== null && approval.amount !== total)
   )
     return { valid: false, label: 'Approval needs review' };

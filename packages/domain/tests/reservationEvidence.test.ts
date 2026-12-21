@@ -21,6 +21,7 @@ test('only a pending approval can be reserved, including after a shortfall', () 
       [consumed],
       [approval, approval],
       [approval, reserve],
+      [{ ...approval, amount: null }],
       [{ ...approval, amount: 12501 }],
     ])
       assert.equal(reservationEvidence(state, 12500, rows).valid, false);
