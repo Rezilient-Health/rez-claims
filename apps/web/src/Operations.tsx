@@ -975,7 +975,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         <EvidenceSection folded={inExceptions} title="Reprocess in a fresh local run"
                           expanded={needsPricingRecovery(focus) || location.state?.compareSchedule === c.id} icon="automation" finding={replayLinks.length ? replayLinks.length + (replayLinks.length === 1 ? ' linked run' : ' linked runs') : 'Compare schedule and roster'}>
                           <ReplayReference
-                            correction={location.state?.compareSchedule === c.id
+                            correction={location.state?.compareSchedule === c.id || c.updates.at(-1)?.support_record?.step === 'RATE_DISPUTE'
                               ? { claim: c, current: batch.referenceVersion } : undefined}
                             versions={versions.data}
                             failed={versions.isError}
@@ -991,6 +991,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
                                 action: 'start',
                                 id: crypto.randomUUID(),
                                 replayOf: c.id,
+                                ...(c.updates.at(-1)?.support_record?.step === 'RATE_DISPUTE'
+                                  ? {disputeEvent:c.updates.at(-1)!.support_record!.event} : {}),
                                 trigger: settings.trigger,
                                 empty: settings.empty,
                                 ...(revision ? { referenceVersion: revision } : {}),

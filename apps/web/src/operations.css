@@ -512,7 +512,8 @@
   padding-right: 92px;
 }
 .ops .replay-picker .MuiAutocomplete-endAdornment {
-  top: calc(50% - 22px);
+  top: 50%;
+  transform: translateY(-50%);
   right: 4px;
 }
 .ops .replay-picker .MuiAutocomplete-endAdornment button {
@@ -520,7 +521,9 @@
   height: 44px;
   margin: 0;
 }
-.ops .replay-picker [role=status] {grid-column: 1 / -1;}
+.ops .replay-picker [role=status] {grid-column: 1 / -1; display:grid; gap:8px;}
+.ops .replay-picker [role=status] p {margin:0;}
+.ops .replay-picker [role=status] small {overflow-wrap:anywhere;}
 .ops .replay-picker .run-button {min-height: 44px;}
 .ops .op-grid > section:nth-child(3) {grid-column: 1 / -1;}
 @media(max-width:700px){

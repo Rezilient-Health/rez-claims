@@ -8,7 +8,7 @@
 
 **Lane 4 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1738 · 4.8 Zero-pay resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1737 · 4.9 Benefit design · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.7 Duplicate prevention · local, pending acceptance |
-| Current item | 4.8 Zero-pay resolution · RP-1738 |
+| Previous item | 4.8 Zero-pay resolution · local, pending acceptance |
+| Current item | 4.9 Benefit design · RP-1737 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1727-duplicate-evidence / f6b601c |
-| Scope / paths | Plan support, zero payment and corrected pricing |
-| Next concrete step | Verify supported zero and changed rate dispositions against original evidence |
-| Next item in phase | 4.9 Benefit design |
-| Next queued package | 4.9 Benefit design |
+| Branch / base | work/rp-1738-zero-evidence / 29b1bd4 |
+| Scope / paths | Benefit lab only, no liability activation |
+| Next concrete step | Exercise capped copays, deductible and coinsurance order in isolated examples |
+| Next item in phase | 4.10 Finalization |
+| Next queued package | 4.10 Finalization |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 397 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.8 Zero-pay resolution
+
+RP-1738 · Active rate disputes require the current evidence event and a corrected dated per-unit amount equal to the written allowance. An unrelated positive comparison cannot start a replay. Verified mismatched, matching, stale and missing events. The original remains held. All 397 checks, specialist return, responsive diagrams and plan-rule browser drill passed. Inspected phone and desktop layouts. Final disposition and diagram approval remain open.
 
 ## December 21 · 4.7 Duplicate prevention
 

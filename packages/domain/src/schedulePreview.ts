@@ -17,6 +17,18 @@ export function previewZeroRate(claim: SyntheticClaim, reference: Reference) {
 
 import type { Reference, ScheduleCoverage, ScheduleRow } from '@rez-claims/contracts';
 
+export function compareWrittenRate(reference: Reference, serviceDate: string, code: string, allowed: number) {
+  if (reference.roster.verifiedThrough && serviceDate > reference.roster.verifiedThrough)
+    return 'Obtain a roster that covers the service date.';
+  const matching = reference.entries.filter(e => e.setting === 'PROFESSIONAL' && e.codeSystem === 'SYN' &&
+    e.codeStart === code && e.codeEnd === code && !e.modifiers.length);
+  if (serviceDate < reference.effectiveFrom || serviceDate > reference.effectiveThrough ||
+      matching.length !== 1 || matching[0]?.basis !== 'PER_UNIT' || allowed <= 0)
+    return 'Pricing needs one effective per-unit entry for this service.';
+  if (matching[0].rateCents !== allowed)
+    return 'The proposed rate differs from the written allowance. Keep the hold and request clarification.';
+}
+
 // Browser-only proposal experiments. No claim, payment, or production price output.
 export type SampleLine = {
   section: 'Professional' | 'ASP' | 'IP' | 'OP';

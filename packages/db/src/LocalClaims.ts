@@ -1,4 +1,6 @@
 import { clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
+import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
+import { SupportRecord as SavedSupport } from '@rez-claims/contracts';
 import { recordPlanSupport } from './planSupport.js';
 import { currentPlanFinding, planManager, savePlanChange } from './planManager.js';
 import { rosterNotes, type RosterRecord } from '@rez-claims/contracts';
@@ -1452,6 +1454,33 @@ export function createLocalClaims(
           },
         })
       : null;
+    if (source?.scenario === 'zero-pay') {
+      await lock(tx, source.batch_id);
+      const original = await tx.local_claims.findUniqueOrThrow({
+        where:{id:source.id}, include:{...identityEvidence,batch:true},
+      });
+      const update = await tx.local_review_actions.findUnique({
+        where:{claim_id_revision:{claim_id:source.id, revision:original.version}},
+      });
+      const record = update?.support_record ? SavedSupport.parse(update.support_record) : undefined;
+      if (record?.step === 'RATE_DISPUTE' || command.disputeEvent) {
+        if (record?.step !== 'RATE_DISPUTE' || record.event !== command.disputeEvent ||
+            !command.referenceVersion || command.referenceVersion === source.batch.reference_version ||
+            !record.reply?.balances || original.claim_state !== 'HELD' || !original.escalated ||
+            original.owner !== 'PRICING' || original.payment_state !== 'NONE' || original.remit_state !== 'NONE')
+          throw Error('STALE');
+        await requireOriginalSubmission(tx,original);
+        const claim = parseCanonicalClaim(original.canonical);
+        const line = claim.lines[0];
+        const reference = await tx.local_references.findUniqueOrThrow({where:{version:command.referenceVersion}});
+        const candidate = savedReference({reference_version:reference.version,reference});
+        if (!candidate || !line?.code || claim.lines.length !== 1 || claim.type !== '837P' ||
+            line.units !== '1' || line.modifiers.length || line.code !== record.pricing?.code ||
+            line.serviceDate !== record.serviceDate || record.reply.balances.allowed > line.billedCents ||
+            compareWrittenRate(candidate,line.serviceDate,line.code,record.reply.balances.allowed))
+          throw Error('STALE');
+      }
+    } else if (command.disputeEvent) throw Error('STALE');
     const [created] = await tx.local_batches.createManyAndReturn({
       data: [
         {
