@@ -20,6 +20,16 @@ function services(c: CanonicalClaim) {
   );
 }
 
+// Exclude archive positions and order, but keep each service's financial and coding facts.
+// A reused reference alone cannot prove a second delivery is an exact duplicate.
+function submittedTerms(c: CanonicalClaim) {
+  const lines = c.lines.map(l => JSON.stringify([
+    l.serviceDate, l.codeSystem, l.code, l.modifiers, l.revenueCode, l.units, l.billedCents,
+  ])).sort();
+  return JSON.stringify([c.type, c.billType, c.payerId, c.filingIndicator, c.billedCents,
+    c.syntheticParties?.groupNumber, c.syntheticParties?.subscriberId, lines]);
+}
+
 // Only compare with distinct, previously accepted submissions. Transport replay is handled upstream.
 export function intakeChecks(input: unknown, payer: string, prior: readonly CanonicalClaim[]) {
   if (!payer.trim()) throw new Error('PAYER_CONFIGURATION_REQUIRED');
@@ -35,8 +45,10 @@ export function intakeChecks(input: unknown, payer: string, prior: readonly Cano
   const similar = prior.filter(
     (p) => p.memberId === c.memberId && p.billingNpi === c.billingNpi && dates(p) === dates(c),
   );
-  if (similar.some((p) => p.claimReference === c.claimReference)) errors.push('EXACT_DUPLICATE');
-  const possible = !errors.length && similar.some((p) => services(p) === services(c));
+  const reused = similar.filter(p => p.claimReference === c.claimReference);
+  const terms = submittedTerms(c);
+  if (reused.some(p => submittedTerms(p) === terms)) errors.push('EXACT_DUPLICATE');
+  const possible = !errors.length && (reused.length > 0 || similar.some((p) => services(p) === services(c)));
   return { errors, holds: possible ? ['POTENTIAL_DUPLICATE'] : [] };
 }
 
@@ -44,6 +56,7 @@ export function intakeChecks(input: unknown, payer: string, prior: readonly Cano
 // before this step. Only claims passing intake can establish duplicate history.
 export function mixedIntake(claims: readonly CanonicalClaim[], payer: string) {
   const first = claims[0]?.source;
+  const exact = new Map<string, CanonicalClaim>();
   const references = new Map<string, CanonicalClaim>();
   const encounters = new Map<string, CanonicalClaim>();
   let previous = 0;
@@ -60,10 +73,12 @@ export function mixedIntake(claims: readonly CanonicalClaim[], payer: string) {
     const match = [claim.memberId, claim.billingNpi, dates(claim)];
     const ref = JSON.stringify([...match, claim.claimReference]);
     const encounter = JSON.stringify([...match, services(claim)]);
-    const prior = references.get(ref) ?? encounters.get(encounter);
+    const key = JSON.stringify([ref, submittedTerms(claim)]);
+    const prior = exact.get(key) ?? references.get(ref) ?? encounters.get(encounter);
     const { errors, holds } = intakeChecks(claim, payer, prior ? [prior] : []);
     if (!errors.length) {
-      references.set(ref, claim);
+      exact.set(key, claim);
+      if (!references.has(ref)) references.set(ref, claim);
       if (!encounters.has(encounter)) encounters.set(encounter, claim);
     }
     return {
