@@ -724,6 +724,26 @@ await browserSandbox(async ({ url, db, root }) => {
     const savedConflict = (await w.inbox(signer)).rows.find((r) => r.taskId === competing.taskId);
     assert.deepEqual(savedConflict.steps, ['INSPECT']);
     assert.equal(savedConflict.outcome, 'REQUEST_EVIDENCE');
+    const today = new Date().toISOString().slice(0, 10);
+    const follow = (row, seq = 0) => ({
+      taskId: row.taskId,
+      fingerprint: row.fingerprint,
+      confirmed: true,
+      requestId: row.codingHistory[0].requestId,
+      sequence: seq,
+    });
+    const reply = (row) => ({
+      ...follow(row),
+      action: 'CODING_REPLY',
+      received: today,
+      reference: 'SYN-PART1',
+      result: 'INCOMPLETE',
+    });
+    const before = (await w.inbox(signer)).rows.find((row) => row.outcome === 'INTERNAL_MAPPING');
+    await assert.rejects(
+      w.command(signer, { ...reply(before), result: 'MAPPING_CONFIRMED' }),
+      /REVIEW_NOT_ALLOWED/,
+    );
     await activate(4);
     await tick();
     await tick();
@@ -746,6 +766,38 @@ await browserSandbox(async ({ url, db, root }) => {
         /REVIEW_NOT_ALLOWED/,
       );
     }
+    await assert.rejects(w.command(signer, reply(before)), /STALE_REVIEW/);
+    for (const row of resumed) {
+      await assert.rejects(
+        w.command(signer, { ...request(row), outcome: 'CONFIRM_COMPARISON' }),
+        /CODING_REQUEST_OPEN/,
+      );
+      const cmd = reply(row);
+      const other = resumed.find((r) => r.taskId !== row.taskId);
+      await assert.rejects(w.command(finance, cmd));
+      await assert.rejects(
+        w.command(signer, { ...cmd, requestId: other.codingHistory[0].requestId }),
+        /STALE_REVIEW/,
+      );
+      for (const patch of [
+        { received: '2020-01-01' },
+        { received: '2999-01-01' },
+        { confirmed: false },
+        { reference: 'free text' },
+        {
+          result:
+            row.codingHistory[0].route === 'SOURCE_CODING' ? 'MAPPING_CONFIRMED' : 'CODE_CONFIRMED',
+        },
+      ])
+        await assert.rejects(w.command(signer, { ...cmd, ...patch }));
+      const attempts = await Promise.allSettled([w.command(signer, cmd), w.command(signer, cmd)]);
+      assert.equal(attempts.filter((x) => x.status === 'fulfilled').length, 1);
+      await assert.rejects(w.command(signer, { ...cmd, sequence: 1 }), /REVIEW_NOT_ALLOWED/);
+      await assert.rejects(
+        w.command(signer, { ...follow(row, 1), action: 'CLOSE_REQUEST' }),
+        /REVIEW_NOT_ALLOWED/,
+      );
+    }
     await withControlBrowser(
       root,
       receipts,
@@ -765,17 +817,83 @@ await browserSandbox(async ({ url, db, root }) => {
             await page.setViewportSize({ width, height: 900 });
             assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
             if (process.env.SCOPE_SHOTS)
-              await panel
-                .locator('.schedule-proof')
-                .screenshot({
-                  path:
-                    process.env.SCOPE_SHOTS +
-                    'resumed-' +
-                    row.codingHistory[0].route +
-                    width +
-                    '.png',
-                });
+              await panel.locator('.schedule-proof').screenshot({
+                path:
+                  process.env.SCOPE_SHOTS +
+                  'resumed-' +
+                  row.codingHistory[0].route +
+                  width +
+                  '.png',
+              });
           }
+          const box = panel.getByRole('region', { name: 'Pricing follow-up' });
+          const button = (name) => box.getByRole('button', { name, exact: true });
+          assert.equal(await button('Close request').count(), 0);
+          await button('Record another response').click();
+          await box.getByLabel('Response received (UTC)').fill(today);
+          await box.getByLabel('Evidence reference').fill('SYN-PART1');
+          await box.getByText(/already recorded/).waitFor();
+          await box
+            .getByLabel('Response finding')
+            .selectOption(source ? 'CODE_CONFIRMED' : 'MAPPING_CONFIRMED');
+          await box.getByRole('checkbox').check();
+          assert.ok(await button('Save response').isDisabled());
+          await box.getByLabel('Evidence reference').fill('SYN-FINAL2');
+          assert.ok(!(await box.getByRole('checkbox').isChecked()));
+          await box.getByRole('checkbox').check();
+          for (const width of [320, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.SCOPE_SHOTS)
+              await box.screenshot({
+                path:
+                  process.env.SCOPE_SHOTS + 'reply-' + row.codingHistory[0].route + width + '.png',
+              });
+          }
+          await button('Save response').click();
+          await button('Close request').waitFor();
+          assert.ok(await button('Close request').isDisabled());
+          await box.getByRole('checkbox').check();
+          await button('Close request').click();
+          await box.getByText(/Only this request is closed/).waitFor();
+          await page.reload();
+          await panel
+            .locator('.schedule-row')
+            .filter({ hasText: row.taskId.slice(0, 8) })
+            .click();
+          await box.getByText('Response history · 3').click();
+          await box.getByText(/Received.*FINAL2|FINAL2.*Received/).waitFor();
+          assert.equal(await button('Close request').count(), 0);
+          const updated = (await w.inbox(signer)).rows.find((r) => r.taskId === row.taskId);
+          assert.equal(updated.outcome, null);
+          await panel.getByLabel('Finding', { exact: true }).waitFor();
+          assert.deepEqual(
+            updated.codingHistory[0].events.map((e) => e.result),
+            ['INCOMPLETE', source ? 'CODE_CONFIRMED' : 'MAPPING_CONFIRMED', 'CLOSED'],
+          );
+          await assert.rejects(
+            w.command(signer, { ...follow(row, 3), action: 'CLOSE_REQUEST' }),
+            /STALE_REVIEW/,
+          );
+          const audit = await db.query(
+            'SELECT a.employee_id,a.employee_role,a.action,a.entity_id FROM audit_events a JOIN local_coding_events c ON c.event_id=a.id WHERE c.request_id=$1 ORDER BY c.sequence',
+            [follow(row).requestId],
+          );
+          assert.deepEqual(
+            audit.rows,
+            updated.codingHistory[0].events.map((e) => ({
+              employee_id: signer.employeeId,
+              employee_role: 'pricing',
+              action: 'CODING_' + e.result,
+              entity_id: row.taskId,
+            })),
+          );
+          await assert.rejects(
+            db.query('DELETE FROM local_coding_events WHERE request_id=$1', [
+              follow(row).requestId,
+            ]),
+            /immutable/,
+          );
         }
       },
       local,

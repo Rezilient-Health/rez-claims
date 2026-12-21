@@ -1,3 +1,4 @@
+import { recordCodingResponse, type CodingCommand } from './codingResponse.js';
 import { compareAmendment, verifiedSettlement } from './managedEvidence.js';
 import type { ScheduleCommand } from '@rez-claims/contracts';
 import {
@@ -81,7 +82,7 @@ export function createScheduleTasks(
       configuration: unknown,
       sign?: {
         employee: EmployeeAudit;
-        review: Review | Extract<ScheduleCommand, { action: 'STEP' }>;
+        review: Review | CodingCommand | Extract<ScheduleCommand, { action: 'STEP' }>;
       },
     ) {
       const policy = ProcessingPolicy.parse(configuration);
@@ -365,7 +366,7 @@ export function createScheduleTasks(
             const { employee, review } = submission;
             if (
               !latest ||
-              latest.review ||
+              (latest.review && !('requestId' in review)) ||
               latest.id !== review.taskId ||
               latest.fingerprint !== fingerprint ||
               review.fingerprint !== fingerprint
@@ -382,6 +383,42 @@ export function createScheduleTasks(
                   (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')))
             )
               throw Error('REVIEW_NOT_ALLOWED');
+            if ('requestId' in review) {
+              if (!assignment || owner !== 'pricing') throw Error('REVIEW_NOT_ALLOWED');
+              await recordCodingResponse(tx, employee, review, {
+                receipt: receiptId,
+                ordinal,
+                revision: latest.revision,
+                organization: policy.organization,
+                group: policy.group,
+                archive: receipt.sha256,
+                assignmentHash: digest(assignment),
+                matchedLines:
+                  gate.status === 'REVIEW_REQUIRED' ? gate.matches.map((m) => m.line) : [],
+              });
+              return {
+                taskId: latest.id,
+                revision: latest.revision,
+                fingerprint,
+                evidence,
+                outcome: latest.review?.outcome ?? null,
+              };
+            }
+            if (assignment && owner === 'pricing') {
+              const outstanding = await tx.local_schedule_reviews.findFirst({
+                where: {
+                  outcome: { in: [...codingRoutes] },
+                  task: {
+                    receipt_id: receiptId,
+                    ordinal,
+                    evidence: { path: ['assignmentHash'], equals: digest(assignment) },
+                  },
+                  coding_events: { none: { result: 'CLOSED' } },
+                },
+                select: { task_id: true },
+              });
+              if (outstanding) throw Error('CODING_REQUEST_OPEN');
+            }
             const prior = await tx.local_schedule_steps.findMany({
               where: { task_id: latest.id },
               include: { event: true },

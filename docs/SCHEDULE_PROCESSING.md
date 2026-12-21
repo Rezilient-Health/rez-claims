@@ -107,4 +107,13 @@ In the managed Pricing inbox, inspect the affected service and signed terms. A m
 - **Question the submitted code or modifier** records an internal follow-up for Pricing to obtain Revenue Integrity confirmation through the agreed channel. The application sends nothing. A schedule revision cannot correct the original submission.
 - **Request a mapping correction from Pricing** records the internal discrepancy. After an authorized revision the worker rechecks the archived line. Pricing sees the prior request, its time and the matching entry or remaining gap. A new comparison requires a separate review.
 
-Neither route edits the 837, approves payment or issues a denial. History follows the same organization, group, assignment, archive and claim ordinal within Pricing. External response validation, corrected claim linkage and explicit closure remain open. R06–R08 and R13 govern channel, responsibilities and timing.
+Neither route edits the 837, approves payment or issues a denial. History follows the same organization, group, assignment, archive and claim ordinal within Pricing. Partner authentication and corrected 837 linkage remain open. R06–R08 and R13 govern channel, responsibilities and timing.
+
+### Dated replies and request closure
+
+1. Open the Pricing follow-up. Compare the archived service, modifiers, date and request revision with the response obtained outside Claims. The elapsed time starts when the request was recorded. No service deadline is assumed.
+2. Enter the receipt date in UTC and a synthetic evidence reference. The employee attests to the reviewed source. This step stores an internal record and does not authenticate an outside document. Changing the date, reference or outcome clears the confirmation.
+3. A partial reply or correction request stays open. For a submitted error, await a corrected 837 through the agreed channel. A changed schedule never corrects the submitted code. For a mapping issue, the current recheck must match the original line before Pricing can confirm the mapping.
+4. A confirmed original code or verified mapping allows a separate **Close request** action. A newer mapping revision requires a new verification. Closure leaves the original request and replies visible. It never clears the claim hold, approves a rate or authorizes funds.
+
+The worker verifies the current archive, employer assignment, task fingerprint, role and ordered response history under lock on every write. The request blocks another finding on that assigned task until closure. Duplicate references within a request, concurrent repeats, pre-request dates and future dates fail. Every accepted response and closure has an immutable event with employee, role, time, task and request linkage. Review the [workflow](workflows/schedule-gates.md) before approving this revision.

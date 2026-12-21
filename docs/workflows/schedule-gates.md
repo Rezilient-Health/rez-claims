@@ -53,7 +53,13 @@ O -->|Yes| Q[Record comparison, request or dispute and retain hold]
 Q -->|Terms requested| WAIT[Pricing awaits signed terms]
 WAIT -->|Verified revision activated| AD
 Q -->|Submitted code or modifier questioned| SRC[Pricing records request for Revenue Integrity]
-SRC -->|Await external evidence| SRC
+SRC -->|Dated response| RESP[Pricing verifies source and records response]
+MAP -->|Dated response| RESP
+RESP -->|Partial or correction required| HOLD[Await clarification or corrected evidence]
+HOLD -->|New reply| RESP
+RESP -->|Original coding confirmed| FINAL[Pricing separately confirms request closure]
+RESP -->|Mapping confirmed after linked recheck| FINAL
+FINAL --> HELD[Preserve all payment and claim holds]
 SRC -->|Corrected 837 received separately| E
 Q -->|Internal mapping questioned| MAP[Pricing awaits verified mapping revision]
 MAP -->|No revision| MAP

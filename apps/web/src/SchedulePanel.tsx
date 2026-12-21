@@ -1,3 +1,4 @@
+import { CodingFollowUp } from './CodingFollowUp.js';
 import { createContext, useContext, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
@@ -85,7 +86,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
       if (!res.ok) throw Error();
     },
     onSuccess: async (result, command) => {
-      if (command.action !== 'STEP') pick('');
+      if (command.action === 'RECORD' || command.action === 'ACTIVATE') pick('');
       choose('');
       await query.refetch();
     },
@@ -111,9 +112,11 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
   if (!data || (!controls && !data.rows.length)) return null;
   const active = data.active;
   const pending = data.rows.filter((r) => !r.outcome && !r.steps.includes('STAGE_835'));
-  const waiting = data.rows.filter(
-    (r) => r.outcome && codingRoutes.some((route) => route === r.outcome),
-  ).length;
+  const openRequest = (r: ScheduleInbox['rows'][number]) =>
+    r.codingHistory?.some((request) => request.events.at(-1)?.result !== 'CLOSED');
+  const waiting = data.rows
+    .flatMap((r) => r.codingHistory ?? [])
+    .filter((r) => r.events.at(-1)?.result !== 'CLOSED').length;
   const offset = Math.min(page, Math.max(0, Math.ceil(data.rows.length / 5) - 1)) * 5;
   const disabled = save.isPending || query.isFetching;
   return (
@@ -142,9 +145,13 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
         <p role="status">
           {save.variables.action === 'ACTIVATE'
             ? 'Revision activated. Rechecks are queued.'
-            : save.variables.action === 'STEP'
-              ? 'Review step saved. No payment or file was sent.'
-              : 'Finding recorded. Payment stays on hold.'}
+            : save.variables.action === 'CODING_REPLY'
+              ? 'Response recorded. Payment stays on hold.'
+              : save.variables.action === 'CLOSE_REQUEST'
+                ? 'Request closed. Payment stays on hold.'
+                : save.variables.action === 'STEP'
+                  ? 'Review step saved. No payment or file was sent.'
+                  : 'Finding recorded. Payment stays on hold.'}
         </p>
       )}
       {controls ? (
@@ -217,39 +224,35 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                 <strong>
                   {selected === row.fingerprint
                     ? 'Close'
-                    : row.outcome === 'SOURCE_CODING'
-                      ? 'Coding follow-up'
-                      : row.outcome === 'INTERNAL_MAPPING'
-                        ? 'Mapping review'
-                        : row.rateEvidence && row.outcome === 'REQUEST_EVIDENCE'
-                          ? 'Awaiting terms'
-                          : row.outcome || row.steps.includes('STAGE_835')
-                            ? 'Recorded'
-                            : 'Review'}
+                    : openRequest(row)
+                      ? 'Follow-up'
+                      : row.codingHistory?.some(
+                            (r) =>
+                              r.requestId === row.taskId && r.events.at(-1)?.result === 'CLOSED',
+                          )
+                        ? 'Request closed'
+                        : row.outcome === 'SOURCE_CODING'
+                          ? 'Coding follow-up'
+                          : row.outcome === 'INTERNAL_MAPPING'
+                            ? 'Mapping review'
+                            : row.rateEvidence && row.outcome === 'REQUEST_EVIDENCE'
+                              ? 'Awaiting terms'
+                              : row.outcome || row.steps.includes('STAGE_835')
+                                ? 'Recorded'
+                                : 'Review'}
                 </strong>
               </button>
               {selected === row.fingerprint && (
                 <div className="schedule-proof">
-                  {row.codingHistory?.map((previous) => {
-                    const entry = row.matches.find((match) => match.line === previous.line);
-                    return (
-                      <div className="coding-request" key={previous.revision}>
-                        <b>
-                          Line {previous.line} · Follow-up from revision {previous.revision}
-                        </b>
-                        <span>
-                          {previous.route === 'SOURCE_CODING'
-                            ? 'Coding confirmation still needed. A schedule change cannot correct the submitted 837.'
-                            : entry
-                              ? 'Rechecked against entry ' +
-                                entry.entry +
-                                '. Verify the new mapping before confirming.'
-                              : 'No verified mapping for this line. Keep the hold with Pricing.'}
-                        </span>
-                        <small>Requested {new Date(previous.requestedAt).toLocaleString()}</small>
-                      </div>
-                    );
-                  })}
+                  {row.codingHistory?.map((request) => (
+                    <CodingFollowUp
+                      key={request.requestId + '/' + request.events.length}
+                      row={row}
+                      request={request}
+                      disabled={disabled}
+                      save={(cmd) => save.mutate(cmd)}
+                    />
+                  ))}
                   {row.replacement && (
                     <div>
                       <b>Original claim · {row.replacement.original}</b>
@@ -301,7 +304,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                         </div>
                       );
                     })}
-                  {!row.outcome && (
+                  {!row.outcome && !openRequest(row) && (
                     <ManagedSteps
                       key={row.taskId + row.steps.join()}
                       guide={guidedTask === row.taskId}
@@ -315,13 +318,15 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       submit={(cmd) => save.mutate(cmd)}
                     />
                   )}
-                  {row.outcome ? (
+                  {openRequest(row) ? null : row.outcome ? (
                     <b>
                       {row.outcome === 'CONFIRM_COMPARISON'
                         ? 'Comparison confirmed'
                         : row.outcome === 'DISPUTE'
                           ? 'Finding disputed'
-                          : 'Request recorded'}{' '}
+                          : codingRoutes.some((route) => route === row.outcome)
+                            ? 'Request closed'
+                            : 'Request recorded'}{' '}
                       · Payment held
                     </b>
                   ) : row.steps.includes('REVERSE') ||
@@ -550,7 +555,9 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
         </div>
       )}
       {row.outcome === 'SOURCE_CODING' || row.outcome === 'INTERNAL_MAPPING' ? (
-        <CodingRequest route={row.outcome} at={row.requestedAt} />
+        row.codingHistory?.some((r) => r.requestId === row.taskId && r.events.length) ? null : (
+          <CodingRequest route={row.outcome} at={row.requestedAt} />
+        )
       ) : (
         <div>
           <b>
