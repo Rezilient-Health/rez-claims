@@ -12,7 +12,9 @@ import { PrismaClient } from './generated/prisma/client.js';
 
 type Team = ServiceEvent['role'];
 type Access = { employee: VerifiedEmployee; team: Team; employer: string };
-type Decision = Pick<ServiceEvent, 'step' | 'confirmed' | 'evidence'> & { base: number };
+type Decision = Pick<ServiceEvent, 'step' | 'confirmed' | 'evidence' | 'postingDigest'> & {
+  base: number;
+};
 function permitted({ employee, team }: Access) {
   return (
     employee.role === team.toLowerCase() ||
@@ -30,6 +32,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
     decision?: Decision,
     expected?: Access,
     recheck?: () => Promise<boolean>,
+    audit?: { confirmed: true; count: number; digest: string },
   ) {
     const pinned = structuredClone(expected);
     const item = structuredClone(record);
@@ -89,6 +92,59 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
       const before = serviceClock(policy, item, history, now);
       if (access.team !== before.primary && access.team !== before.backup)
         throw Error('SERVICE_DENIED');
+      if (audit) {
+        if (
+          command ||
+          !pinned ||
+          !recheck ||
+          audit.confirmed !== true ||
+          employee.role !== 'finance' ||
+          access.team !== 'Finance' ||
+          item.queue !== 'Payment discrepancy' ||
+          before.status !== 'Closed' ||
+          history.length !== audit.count ||
+          history.at(-1)?.postingDigest !== audit.digest ||
+          history.some((e) => e.role !== 'Finance' || !e.postingDigest) ||
+          !(await recheck()) ||
+          !isDeepStrictEqual(access, await authorize()) ||
+          employee.expiresAt <= Date.now()
+        )
+          throw Error('SERVICE_DENIED');
+        const request = randomUUID();
+        await tx.audit_events.create({
+          data: {
+            actor: 'finance',
+            employee_id: employee.employeeId,
+            employee_role: 'finance',
+            entity: 'posting_export',
+            entity_id: request,
+            action: 'PREPARE_POSTING_AUDIT',
+          },
+        });
+        // Every column is constrained by ServicePolicy and replayed ServiceEvent schemas.
+        const csv =
+          [
+            'request,case,policy,sequence,time,actor,role,reason,action,confirmed,evidence,posting_digest,result',
+            ...history.map((e) =>
+              [
+                request,
+                e.key,
+                e.revision,
+                e.sequence,
+                e.at,
+                e.actor,
+                e.role,
+                'Posting discrepancy',
+                e.step,
+                e.confirmed,
+                e.evidence,
+                e.postingDigest,
+                e.step === 'close' ? 'Closed' : e.step === 'wait' ? 'Waiting' : 'Active',
+              ].join(','),
+            ),
+          ].join('\r\n') + '\r\n';
+        return { clock: before, history, csv, request };
+      }
       if (!command) return { clock: before, history };
       if (command.base !== history.length) throw Error('SERVICE_CHANGED');
       // A read may have waited behind another employee or a delayed source response.
@@ -106,6 +162,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
         sequence: history.length + 1,
         confirmed: command.confirmed,
         evidence: command.evidence,
+        ...(command.postingDigest && { postingDigest: command.postingDigest }),
         step: command.step,
       };
       history.push(event);

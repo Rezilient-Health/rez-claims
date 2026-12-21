@@ -1,3 +1,4 @@
+import { verifyPostingCase } from './posting-followup.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -186,6 +187,7 @@ await sandbox(async (lab) => {
       assert.equal(discrepancy.route, 'FINANCE_DISPUTE');
       assert.equal(discrepancy.ticket, 'RP-1802');
     }
+    await verifyPostingCase(lab, store, snapshot, grant, posting);
     assert.deepEqual(await snapshot(), reconciled);
     const before = await postings(db, batch);
     const ret = await command(a, 'return_payment', { reference: randomUUID() });

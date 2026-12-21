@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 5.9 Financial close follow-up · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 7.5 Cross-source audit review · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,24 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | CI scope and browser efficiency · local, pending acceptance |
-| Current item | 5.9 Financial close follow-up · RP-1752 |
+| Previous item | 5.9 Posting discrepancy follow-up and 7.5–7.6 Finance audit · local, pending acceptance |
+| Current item | 7.5 Cross-source audit review · RP-1721 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1720-ci-scope / 3dd630e |
-| Scope / paths | Financial close and disputes |
-| Next concrete step | Verify durable routing of posting differences into dispute review without initiating a correction |
-| Next item in phase | 7.5 Cross-source audit review |
-| Next queued package | 7.5 Cross-source audit review |
+| Branch / base | work/rp-1752-posting-followup / f4fa8a3 |
+| Scope / paths | Claims, ledger and employee audit |
+| Next concrete step | Check evidence continuity from receipt to financial recovery across the existing audit views |
+| Next item in phase | 7.6 Role-filtered evidence export review |
+| Next queued package | 7.6 Role-filtered evidence export review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 417 local checks passed, 21 diagrams cover 210 actions. The funding revision awaits approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 417 local checks passed, 21 diagrams cover 210 actions. The funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 5.9 Posting discrepancy follow-up and 7.5–7.6 Finance audit
+
+RP-1752 and RP-1721 · A trusted test host can present a posting discrepancy under Operations → Overview → Service follow-up. Finance verifies the difference, acknowledges it, records a wait, resumes and closes the alert only with a newer matching report. Changed postings require new event references. A changed source after closure blocks reuse. Explicit internal audit preparation after closure records the requester and returns the four signed actions with evidence digests. No browser export, external report delivery, posting correction or payment release. The posting diagram awaits approval.
+
+QA with disposable PostgreSQL and Chromium after npm run check. Run `CLAIMS_RESTORE_LOCAL_PORT=54329 node scripts/ledger-drill.mjs --posting-browser`. Verify a one-cent difference, required confirmation, stale closure denial, corrected report, protected audit and unchanged claim. The service monitor and workflow browser drills also passed. Desktop and phone reviewed.
 
 ## December 21 · CI scope and browser efficiency
 

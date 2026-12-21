@@ -43,6 +43,7 @@ const Case = z.strictObject({
   queue: queues,
   opened: stamp,
 });
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const Event = z.strictObject({
   ...Case.pick({ employer: true, key: true, revision: true }).shape,
   sequence: z.int().positive(),
@@ -52,6 +53,7 @@ const Event = z.strictObject({
   confirmed: z.literal(true),
   step: z.enum(serviceSteps),
   evidence: ref,
+  postingDigest: digest.optional(),
 });
 export type ServiceEvent = z.infer<typeof Event>;
 export type ServiceCase = z.infer<typeof Case>;
@@ -171,6 +173,7 @@ export const ServiceCommand = z.strictObject({
   step: z.enum(serviceSteps),
   confirmed: z.literal(true),
   evidence: ref,
+  postingDigest: digest.optional(),
 });
 export type ServiceCommand = z.infer<typeof ServiceCommand>;
 export const serviceReasons = [
@@ -181,12 +184,23 @@ export const serviceReasons = [
   'Funding wait',
   'Reconciliation overdue',
   'Bank mismatch',
+  'Posting discrepancy',
 ] as const;
 export const ServiceBoard = z.array(
   z.strictObject({
     ...Case.shape,
     reference: ref,
     reason: z.enum(serviceReasons),
+    posting: z
+      .strictObject({
+        digest,
+        billing: z.enum(['HB', 'PB']),
+        lines: z.array(z.int().positive()),
+        unlinked: z.int().nonnegative(),
+        remitted: z.int().nonnegative(),
+        posted: z.int().nonnegative().nullable(),
+      })
+      .optional(),
     resolved: z.boolean(),
     team: roles,
     history: z.array(Event.omit({ actor: true, employer: true, key: true, revision: true })),
@@ -205,11 +219,18 @@ export const ServiceBoard = z.array(
 );
 export type ServiceBoard = z.infer<typeof ServiceBoard>;
 export function serviceChoices({
+  posting,
   clock,
   team,
   resolved,
 }: ServiceBoard[number]): ServiceEvent['step'][] {
   if (clock.status === 'Closed' || clock.primary !== team) return [];
+  // Posting evidence stays with Finance until an authorized backup role exists.
+  if (posting) {
+    if (!clock.acknowledged) return ['acknowledge'];
+    if (clock.waiting) return ['resume'];
+    return [resolved ? 'close' : 'wait'];
+  }
   if (!clock.acknowledged) return ['acknowledge', 'transfer'];
   if (clock.waiting) return ['resume', 'transfer'];
   return [resolved ? 'close' : 'wait', 'transfer'];
