@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.5 Cross-source audit review · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 7.5 Claim event continuity · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,24 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.9 Posting discrepancy follow-up and 7.5–7.6 Finance audit · local, pending acceptance |
-| Current item | 7.5 Cross-source audit review · RP-1721 |
+| Previous item | 7.5–7.6 Closed posting evidence and audit download · local, pending acceptance |
+| Current item | 7.5 Claim event continuity · RP-1721 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1752-posting-followup / f4fa8a3 |
-| Scope / paths | Claims, ledger and employee audit |
-| Next concrete step | Check evidence continuity from receipt to financial recovery across the existing audit views |
-| Next item in phase | 7.6 Role-filtered evidence export review |
-| Next queued package | 7.6 Role-filtered evidence export review |
+| Branch / base | work/rp-1721-posting-audit / 603e6fc |
+| Scope / paths | Claim history, review evidence and employee events |
+| Next concrete step | Compare the review confirmation export with saved referrals, declines, edits and reopening events for one claim |
+| Next item in phase | 7.6 Role-filtered claim timeline export |
+| Next queued package | 7.6 Role-filtered claim timeline export |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 417 local checks passed, 21 diagrams cover 210 actions. The funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 417 local checks passed, 21 diagrams cover 211 actions. The funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 7.5–7.6 Closed posting evidence and audit download
+
+RP-1721 · In an assigned test Finance workspace, open Operations → Overview → Service follow-up after closing a posting discrepancy. Review Activity, confirm the export and download the posting audit. The file records the signed actions, employee IDs and posting versions with the stored 837 and 835 fingerprints. It omits patient details, bank references and raw documents. Each download preparation links to the closing event. Withhold the file on changed scope, stale evidence or session loss. The current fingerprints identify stored sources. Raw partner files and live Epic posting remain outside this test.
+
+QA · Run `CLAIMS_RESTORE_LOCAL_PORT=54329 node scripts/ledger-drill.mjs --posting-browser` with local disposable PostgreSQL after npm run check. Verified four actions, matching desktop, tablet and phone data apart from the request ID, role restrictions, an altered receipt fingerprint and session revocation during download. An initial missing guidance entry failed inventory comparison and was added. A diagram browser run timed out on Reporting. Subsequent complete diagram runs passed without changing the assertion or timeout.
 
 ## December 21 · 5.9 Posting discrepancy follow-up and 7.5–7.6 Finance audit
 

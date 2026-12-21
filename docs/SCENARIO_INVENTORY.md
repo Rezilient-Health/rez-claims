@@ -144,10 +144,11 @@ Each row identifies the review owner and suggested check. The service validates 
 | [certification/test](../docs/workflows/certification.md) | Admin | dated result, scenario and direction | Record the test result and arrange retests for failures | Collect missing test evidence | Human | [certification/test](../scripts/certification-drill.mjs) |
 | [certification/response](../docs/workflows/certification.md) | Admin | written response, test history and revision | Record the written response and preserve live restrictions | Record a decline or request confirmation | Human | [certification/response](../scripts/certification-drill.mjs) |
 
-### posting · RP-1803
+### posting · RP-1721, RP-1803
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
 | --- | --- | --- | --- | --- | --- | --- |
+| [posting/EXPORT_AUDIT](../docs/workflows/posting.md) | Finance | closed case, employee assignment, 837 and 835 fingerprints, signed actions | Confirm the internal audit export and verify the session | Withhold the file and refresh history and access | Human | [posting/EXPORT_AUDIT](../scripts/posting-followup.mjs) |
 | [posting/FULL](../docs/workflows/posting.md) | Finance | exact service, payment trace, adjustments | Compare bank and ledger before sign-off | Request the complete posting report | Human | [posting/FULL](../scripts/../apps/worker/tests/posting.test.ts) |
 | [posting/PARTIAL](../docs/workflows/posting.md) | Finance | expected payment, applied amount, workqueue | Refer the difference for dispute review | Request itemized posting evidence | Check | [posting/PARTIAL](../scripts/../apps/worker/tests/posting.test.ts) |
 | [posting/ZERO](../docs/workflows/posting.md) | Finance | positive payment, zero posting, workqueue | Trace the unpaid service with the posting team | Request payment application details | Check | [posting/ZERO](../scripts/../apps/worker/tests/posting.test.ts) |

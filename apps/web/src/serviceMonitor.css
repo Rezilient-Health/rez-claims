@@ -38,6 +38,7 @@
   min-height: 44px;
 }
 .service-monitor .service-sign input {
+  accent-color: #2059e8;
   flex: none;
   width: 20px;
   height: 20px;
@@ -56,7 +57,7 @@
   padding: 0;
   margin: 0;
 }
-.ops .service-monitor form label.service-sign {
+.ops .service-monitor .service-body label.service-sign {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr);
   align-items: center;

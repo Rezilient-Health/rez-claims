@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
+  PostingAuditRequest,
   serviceClock,
   ServicePolicy,
   VerifiedEmployee,
@@ -32,7 +33,12 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
     decision?: Decision,
     expected?: Access,
     recheck?: () => Promise<boolean>,
-    audit?: { confirmed: true; count: number; digest: string },
+    exportScope?: {
+      request: PostingAuditRequest;
+      claim: string;
+      version: number;
+      document: string;
+    },
   ) {
     const pinned = structuredClone(expected);
     const item = structuredClone(record);
@@ -92,7 +98,15 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
       const before = serviceClock(policy, item, history, now);
       if (access.team !== before.primary && access.team !== before.backup)
         throw Error('SERVICE_DENIED');
-      if (audit) {
+      if (exportScope) {
+        const { claim, version, document } = exportScope;
+        const audit = PostingAuditRequest.parse(exportScope.request);
+        if (
+          audit.key !== item.key ||
+          audit.employer !== item.employer ||
+          audit.revision !== item.revision
+        )
+          throw Error('SERVICE_CHANGED');
         if (
           command ||
           !pinned ||
@@ -105,10 +119,31 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
           history.length !== audit.count ||
           history.at(-1)?.postingDigest !== audit.digest ||
           history.some((e) => e.role !== 'Finance' || !e.postingDigest) ||
-          !(await recheck()) ||
-          !isDeepStrictEqual(access, await authorize()) ||
-          employee.expiresAt <= Date.now()
+          !(await recheck())
         )
+          throw Error('SERVICE_DENIED');
+        // Lock the exact claim and documents through export preparation. The caller
+        // supplies only the displayed digests. The trusted host selects the claim.
+        const sources = await tx.$queryRaw<{ payload: unknown }[]>`SELECT d.payload
+          FROM local_claims c JOIN local_batches b ON b.id=c.batch_id
+          JOIN inbound_files f ON f.receipt_id=c.receipt_id
+          JOIN local_documents d ON d.claim_id=c.id
+          WHERE NOT b.s3_demo AND c.id=${claim}::uuid AND c.version=${version}
+            AND f.archive_ref=f.sha256 || '.bin' AND f.sha256=${audit.source837}
+            AND c.canonical #>> '{source,receiptId}'=f.receipt_id::text
+            AND c.canonical #>> '{source,sha256}'=f.sha256
+            AND d.id=${document}::uuid AND d.kind='835' AND d.sent_at IS NOT NULL
+            AND d.sha256=${audit.source835}
+            AND (SELECT count(*)=1 AND bool_and(actor='worker') FROM audit_events
+              WHERE entity='local_document' AND entity_id=d.id AND action='LOCAL_PUBLICATION')
+          FOR SHARE OF c,f,d`;
+        if (
+          sources.length !== 1 ||
+          createHash('sha256').update(JSON.stringify(sources[0]!.payload)).digest('hex') !==
+            audit.source835
+        )
+          throw Error('SERVICE_CHANGED');
+        if (!isDeepStrictEqual(access, await authorize()) || employee.expiresAt <= Date.now())
           throw Error('SERVICE_DENIED');
         const request = randomUUID();
         await tx.audit_events.create({
@@ -117,14 +152,15 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
             employee_id: employee.employeeId,
             employee_role: 'finance',
             entity: 'posting_export',
-            entity_id: request,
+            id: request,
+            entity_id: rows.at(-1)!.id,
             action: 'PREPARE_POSTING_AUDIT',
           },
         });
         // Every column is constrained by ServicePolicy and replayed ServiceEvent schemas.
         const csv =
           [
-            'request,case,policy,sequence,time,actor,role,reason,action,confirmed,evidence,posting_digest,result',
+            'request,case,policy,sequence,time,actor,role,reason,action,confirmed,evidence,posting_digest,result,source_837_sha256,remittance_835_sha256',
             ...history.map((e) =>
               [
                 request,
@@ -140,6 +176,8 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
                 e.evidence,
                 e.postingDigest,
                 e.step === 'close' ? 'Closed' : e.step === 'wait' ? 'Waiting' : 'Active',
+                audit.source837,
+                audit.source835,
               ].join(','),
             ),
           ].join('\r\n') + '\r\n';

@@ -1,8 +1,9 @@
-import { useWorkspaceEvidence } from './commandAccess.js';
+import { useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
 import { useState, useLayoutEffect, useRef } from 'react';
 
 type Props = {
   path: string;
+  confirmation?: { body: string; checked: boolean; onComplete: () => void };
   filename: string;
   expected?: string;
   label: string;
@@ -16,21 +17,39 @@ export function CsvDownload(props: Props) {
   return <DownloadButton key={props.path} {...props} />;
 }
 
-function DownloadButton({ path, filename, label, notify, refresh, expected, className }: Props) {
+function DownloadButton({
+  confirmation,
+  path,
+  filename,
+  label,
+  notify,
+  refresh,
+  expected,
+  className,
+}: Props) {
+  const submit = useWorkspaceSubmit();
   const { read, confirm } = useWorkspaceEvidence();
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => pending.current?.abort(), []);
   async function download() {
-    if (pending.current) return;
+    if (pending.current || (confirmation && !confirmation.checked)) return;
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
     notify('');
     try {
-      const res = await read(path, {
-        signal: controller.signal,
-      });
+      const res = confirmation
+        ? await submit(path, {
+            signal: controller.signal,
+            method: 'POST',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+            body: confirmation.body,
+          })
+        : await read(path, {
+            signal: controller.signal,
+          });
       if (controller.signal.aborted) return;
       if (res.status === 503 && path.startsWith('/api/payment-')) {
         notify('Payment records could not be loaded. No file was downloaded. Try again shortly.');
@@ -43,7 +62,7 @@ function DownloadButton({ path, filename, label, notify, refresh, expected, clas
       ) {
         notify(
           res.status === 412
-            ? 'The report changed. Review the refreshed totals before downloading again.'
+            ? 'The report changed. Review the refreshed evidence before downloading again.'
             : 'Download unavailable. Check your access and the latest report.',
         );
         refresh();
@@ -68,6 +87,7 @@ function DownloadButton({ path, filename, label, notify, refresh, expected, clas
       link.download = filename;
       document.body.append(link);
       link.click();
+      confirmation?.onComplete();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
     } catch {
@@ -79,8 +99,12 @@ function DownloadButton({ path, filename, label, notify, refresh, expected, clas
     }
   }
   return (
-    <button className={className ?? 'link'} disabled={busy} onClick={download}>
-      {busy ? 'Checking totals…' : label}
+    <button
+      className={className ?? 'link'}
+      disabled={busy || confirmation?.checked === false}
+      onClick={download}
+    >
+      {busy ? (confirmation ? 'Checking history…' : 'Checking totals…') : label}
     </button>
   );
 }

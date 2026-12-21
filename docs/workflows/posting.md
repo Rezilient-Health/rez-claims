@@ -19,5 +19,8 @@ L --> M[Request corrected report and record wait]
 M --> N{Newer report matches all lines, trace and adjustments?}
 N -->|No| M
 N -->|Yes| O[Resume and confirm service closure only. No payout or correction]
-O --> P[Finance confirms closed history and prepares internal audit extract]
+O --> P[Finance reviews closed history and confirms audit export]
+P --> Q{Same employee, case, 837 and 835 sources and posting evidence?}
+Q -->|No| R[Withhold file and refresh access and history]
+Q -->|Yes| S[Record export preparation and verify session before CSV download]
 ```
