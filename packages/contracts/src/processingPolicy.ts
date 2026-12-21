@@ -200,6 +200,16 @@ export const ScheduleInbox = z.strictObject({
           modifier: key.nullable(),
         })
         .nullable(),
+      exposure: z
+        .strictObject({
+          kind: z.enum(['Replacement', 'Void']),
+          expected: z.int().nonnegative(),
+          bank: z.enum(['PENDING', 'SETTLED', 'RETURNED']).nullable(),
+          bankAmount: z.int().nonnegative().nullable(),
+          paid: z.int().nonnegative().nullable(),
+          acknowledged: z.boolean(),
+        })
+        .optional(),
       settlement: z
         .strictObject({
           original: key,

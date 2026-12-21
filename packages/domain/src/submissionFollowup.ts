@@ -115,14 +115,28 @@ export function followupRoute(
 ) {
   const route = correctionReview(item, scope, source.history);
   const entry = source.settlement;
+  if (!route || !('original' in route)) return route;
+  const hold = (step: string) => ({ step, role: 'finance', paymentAllowed: false as const });
+  if (!entry)
+    return route.step === 'REVIEW_REVERSAL_AND_835' ? hold('VERIFY_PRIOR_FINANCES') : route;
+  if (entry.original !== route.original || route.role !== 'finance')
+    return hold('VERIFY_PRIOR_FINANCES');
+  const original = source.history.find(
+    (h) =>
+      h.organization === scope.organization &&
+      h.group === scope.group &&
+      h.form === item.form &&
+      h.claimId === route.original,
+  );
   if (
-    !route ||
-    !('original' in route) ||
-    !entry ||
-    entry.original !== route.original ||
-    route.step !== 'REVIEW_REVERSAL_AND_835'
+    !original ||
+    original.payment !== (entry.bank?.state ?? 'NONE') ||
+    (original.remit === 'ACKNOWLEDGED') !== entry.acknowledged ||
+    (original.remit === 'NONE' && entry.report.evidence)
   )
-    return route;
+    return hold('VERIFY_PRIOR_FINANCES');
+  if (route.step !== 'REVIEW_REVERSAL_AND_835') return route;
   const next = financeReview(entry.report, entry.bank, entry.expected, entry.acknowledged);
-  return next.step === 'CONFIRM_RECONCILIATION' ? route : next;
+  if (next.step !== 'CONFIRM_RECONCILIATION') return next;
+  return item.frequency === '7' ? hold('REVIEW_PAID_REPLACEMENT') : route;
 }

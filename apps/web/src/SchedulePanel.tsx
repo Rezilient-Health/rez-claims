@@ -30,6 +30,10 @@ const guidance: Record<string, string> = {
   GROUP_MISMATCH: 'Verify employer group and coverage',
   PROCESSING_DISABLED: 'Check whether this service is in scope',
   REVIEW_REVERSAL_AND_835: 'Review the prior settlement and 835 before reversal',
+  CHECK_PENDING_PAYMENT: 'Check the original payment with the bank',
+  VERIFY_PRIOR_FINANCES: 'Obtain consistent original payment and 835 records',
+  REVIEW_PAID_REPLACEMENT: 'Review the paid original before any adjustment',
+  AWAIT_ACKNOWLEDGMENT: 'Verify receipt of the original 835',
   MATCH_BANK_TRACE: 'Match the bank reference to the 835',
   REVIEW_835: 'Check the remittance amount and trace',
   RECONCILE_RETURN: 'Reconcile the returned payment',
@@ -277,6 +281,29 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <small>
                     Claim {row.ordinal} in this submission · Task {row.taskId.slice(0, 8)}
                   </small>
+                  {row.exposure && (
+                    <div>
+                      <b>{row.exposure.kind} · Prior financial activity</b>
+                      <span>Expected · {currency.format(row.exposure.expected / 100)}</span>
+                      <span>
+                        Bank · {row.exposure.bank ? title(row.exposure.bank) : 'No record'}
+                        {row.exposure.bankAmount !== null &&
+                          ' · ' + currency.format(row.exposure.bankAmount / 100)}
+                      </span>
+                      <span>
+                        835 ·{' '}
+                        {row.exposure.paid === null
+                          ? 'Amount unavailable'
+                          : currency.format(row.exposure.paid / 100)}
+                        {row.exposure.acknowledged
+                          ? ' · Acknowledged'
+                          : ' · Acknowledgment pending'}
+                      </span>
+                      <small>
+                        Payment blocked. Verify the original before requesting an adjustment.
+                      </small>
+                    </div>
+                  )}
                   {row.codingHistory?.map((request) => (
                     <CodingFollowUp
                       key={request.requestId + '/' + request.events.length}

@@ -104,9 +104,25 @@ await browserSandbox(async ({ url, root, db }) => {
         for (const id of ids) await workspace.process(id, 1);
         assert.equal((await workspace.inbox(finance)).rows.length, 2);
         assert.equal((await workspace.inbox(finance)).rows[0].reason, 'AWAIT_ACKNOWLEDGMENT');
+        current = finance;
+        await page.goto(origin + '/');
+        await panel.locator('.schedule-row').first().click();
+        await panel.getByText(/Prior financial activity/).waitFor();
+        await panel.getByText(/Bank · Settled/).waitFor();
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.SCOPE_SHOTS)
+            await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'finance-' + width + '.png' });
+        }
         history.settlement.acknowledged = true;
+        prior.remit = 'ACKNOWLEDGED';
         assert.equal(
           (await workspace.process(ids[1], 1)).evidence.followup,
+          'REVIEW_PAID_REPLACEMENT',
+        );
+        assert.equal(
+          (await workspace.process(ids[2], 1)).evidence.followup,
           'REVIEW_REVERSAL_AND_835',
         );
         const rows = (await workspace.inbox(pricing)).rows;

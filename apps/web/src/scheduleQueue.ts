@@ -58,6 +58,13 @@ export function scheduleQueueItem(row: Row): {
     return row.settlement?.authorized
       ? { state: 'Review', next: 'Verify the approved correction before reversal' }
       : { state: 'Waiting', next: 'Await an authorized correction' };
+  if (row.reason === 'CHECK_PENDING_PAYMENT')
+    return { state: 'Waiting', next: 'Await the bank outcome before adjusting the claim' };
+  if (row.reason === 'REVIEW_PAID_REPLACEMENT')
+    return {
+      state: 'Review',
+      next: 'Obtain independent adjustment approval or dispute the amount',
+    };
   if (row.reason === 'AWAIT_ACKNOWLEDGMENT')
     return { state: 'Waiting', next: 'Await acknowledgment of the 835' };
   if (row.reason === 'AWAIT_SETTLEMENT') return { state: 'Waiting', next: 'Await bank settlement' };

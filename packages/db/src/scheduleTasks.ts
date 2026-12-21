@@ -256,7 +256,20 @@ export function createScheduleTasks(
                   ...(amendment.matches ? guide.signed : guide.missing),
                 }
               : null;
+          const financial = owner === 'finance' && history?.settlement;
           const evidence = {
+            ...(financial && followup?.step !== 'VERIFY_PRIOR_FINANCES' && !settlement
+              ? {
+                  exposure: {
+                    kind: item.frequency === '7' ? 'Replacement' : 'Void',
+                    expected: financial.expected,
+                    bank: financial.bank?.state ?? null,
+                    bankAmount: financial.bank?.amount ?? null,
+                    paid: financial.report.evidence?.paid ?? null,
+                    acknowledged: financial.acknowledged,
+                  },
+                }
+              : {}),
             ...(assignment
               ? {
                   ...(rateEvidence ? { rateEvidence } : {}),

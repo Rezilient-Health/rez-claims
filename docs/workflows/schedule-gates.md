@@ -75,6 +75,9 @@ Q -->|Internal mapping questioned| MAP[Pricing awaits verified mapping revision]
 MAP -->|No revision| MAP
 MAP -->|Verified revision activated| AD
 G --> R[Compare 835 and bank evidence separately]
+F -->|Conflicting history| FH[Finance requests consistent original evidence]
+R -->|Pending or returned| FH
+R -->|Paid replacement| HOLDPAY[Keep payment blocked pending independent adjustment review]
 R --> S{Original settlement matched and acknowledged?}
 S -->|No| T[Hold for reconciliation]
 S -->|Yes| U[Finance confirms settlement]
