@@ -115,6 +115,7 @@ export function scheduleWorkspace(
                 revision: number;
                 data: {
                   guidance?: { provider: string; action: string };
+                  rateEvidence?: unknown;
                   assignmentHash?: string;
                   replacement?: unknown;
                   settlement?: unknown;
@@ -162,6 +163,7 @@ export function scheduleWorkspace(
             )
             .map(({ data, receipt, ...row }) => ({
               ...row,
+              ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),
               guidance: data.guidance
                 ? {
                     provider: data.guidance.provider,

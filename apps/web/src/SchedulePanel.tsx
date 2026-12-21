@@ -50,6 +50,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
   const submit = useWorkspaceSubmit();
   const [selected, pick] = useState('');
   const [page, setPage] = useState(0);
+  const [guidedTask, setGuidedTask] = useState('');
   const [finding, choose] = useState('');
   const query = useQuery({
     queryKey: ['schedule-inbox', role],
@@ -189,6 +190,8 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                 aria-expanded={selected === row.fingerprint}
                 disabled={disabled}
                 onClick={() => {
+                  save.reset();
+                  setGuidedTask('');
                   choose('');
                   pick(selected === row.fingerprint ? '' : row.fingerprint);
                 }}
@@ -203,9 +206,11 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                 <strong>
                   {selected === row.fingerprint
                     ? 'Close'
-                    : row.outcome || row.steps.includes('STAGE_835')
-                      ? 'Recorded'
-                      : 'Review'}
+                    : row.rateEvidence && row.outcome === 'REQUEST_EVIDENCE'
+                      ? 'Awaiting terms'
+                      : row.outcome || row.steps.includes('STAGE_835')
+                        ? 'Recorded'
+                        : 'Review'}
                 </strong>
               </button>
               {selected === row.fingerprint && (
@@ -235,33 +240,40 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       </small>
                     </div>
                   )}
-                  {row.line && <b>Check service line {row.line}</b>}
-                  {row.lines.map((line, i) => {
-                    const match = row.matches.find((m) => m.line === line.line);
-                    return (
-                      <div key={i}>
-                        <b>
-                          Line {line.line} ·{' '}
-                          {line.dates
-                            .map((d) => d.replace(/^(....)(..)(..)$/, '$1-$2-$3'))
-                            .join(' – ')}
-                        </b>
-                        <span>
-                          {line.units} {line.units === '1' ? 'unit' : 'units'} ·{' '}
-                          {currency.format(line.billedCents / 100)} billed
-                        </span>
-                        {match && (
+                  {row.rateEvidence && <RateEvidence row={row} />}
+                  {!row.rateEvidence && row.line && <b>Check service line {row.line}</b>}
+                  {!row.rateEvidence &&
+                    row.lines.map((line, i) => {
+                      const match = row.matches.find((m) => m.line === line.line);
+                      return (
+                        <div key={i}>
+                          <b>
+                            Line {line.line} ·{' '}
+                            {line.dates
+                              .map((d) => d.replace(/^(....)(..)(..)$/, '$1-$2-$3'))
+                              .join(' – ')}
+                          </b>
                           <span>
-                            Entry {match.entry} · {currency.format(match.allowedCents / 100)}{' '}
-                            allowed
+                            {line.units} {line.units === '1' ? 'unit' : 'units'} ·{' '}
+                            {currency.format(line.billedCents / 100)} billed
                           </span>
-                        )}
-                      </div>
-                    );
-                  })}
+                          {match && (
+                            <span>
+                              Entry {match.entry} · {currency.format(match.allowedCents / 100)}{' '}
+                              allowed
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                   {!row.outcome && (
                     <ManagedSteps
                       key={row.taskId + row.steps.join()}
+                      guide={guidedTask === row.taskId}
+                      setGuide={(value) => {
+                        setGuidedTask(value ? row.taskId : '');
+                        choose('');
+                      }}
                       row={row}
                       disabled={disabled}
                       assisted={!!active?.assistance}
@@ -277,15 +289,21 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                           : 'Evidence requested'}{' '}
                       · Payment held
                     </b>
-                  ) : row.steps.includes('REVERSE') ? null : (
+                  ) : row.steps.includes('REVERSE') ||
+                    (row.rateEvidence &&
+                      (!row.inspected ||
+                        (guidedTask === row.taskId &&
+                          !row.steps.includes('ACCEPT_GUIDANCE') &&
+                          !row.steps.includes('DECLINE_GUIDANCE')))) ? null : (
                     <OtherFinding
                       collapse={
-                        !!row.settlement ||
-                        !!(
-                          row.guidance &&
-                          !row.steps.includes('ACCEPT_GUIDANCE') &&
-                          !row.steps.includes('DECLINE_GUIDANCE')
-                        )
+                        !row.rateEvidence &&
+                        (!!row.settlement ||
+                          !!(
+                            row.guidance &&
+                            !row.steps.includes('ACCEPT_GUIDANCE') &&
+                            !row.steps.includes('DECLINE_GUIDANCE')
+                          ))
                       }
                     >
                       <form
@@ -312,7 +330,9 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                             name="outcome"
                             required
                             defaultValue={
-                              row.steps.includes('ACCEPT_GUIDANCE') ? 'REQUEST_EVIDENCE' : ''
+                              guidedTask === row.taskId && row.steps.includes('ACCEPT_GUIDANCE')
+                                ? 'REQUEST_EVIDENCE'
+                                : ''
                             }
                           >
                             <option value="">Choose a finding</option>
@@ -394,7 +414,78 @@ function OtherFinding({ collapse, children }: { collapse: boolean; children: Rea
   );
 }
 type Step = Extract<ScheduleCommand, { action: 'STEP' }>;
+function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
+  const source = row.rateEvidence!;
+  const line = row.lines.find((l) => l.line === source.line);
+  const amendment = row.amendment;
+  return (
+    <div className="rate-review">
+      <div>
+        <b>
+          837 · Line {source.line} · {source.service}
+        </b>
+        <span>
+          {source.date} · {source.setting === 'PROFESSIONAL' ? 'Professional' : 'Outpatient'} · Site{' '}
+          {source.location}
+        </span>
+        <span>
+          {source.modifiers.join(', ') || 'No modifier'} · {line?.units}{' '}
+          {line?.units === '1' ? 'unit' : 'units'}
+          {line && ' · ' + currency.format(line.billedCents / 100) + ' billed'}
+        </span>
+      </div>
+      <div>
+        <b>Schedule · {source.schedule}</b>
+        <span>
+          {source.from} – {source.through}
+        </span>
+        <span>No matching rate for this service and modifier combination.</span>
+      </div>
+      {amendment && (
+        <div>
+          <b>Amendment · {amendment.document}</b>
+          <span>
+            {amendment.service} · {amendment.modifier ?? 'No modifier'} · Site {amendment.location}
+          </span>
+          <span>
+            {amendment.from} – {amendment.through}
+          </span>
+          <span>
+            {source.basis === 'APPLICABLE'
+              ? 'Terms match this line. The active schedule still lacks a rate.'
+              : 'Mismatch in ' + amendment.differences?.join(', ') + '.'}
+          </span>
+        </div>
+      )}
+      <div>
+        <b>
+          {row.outcome === 'REQUEST_EVIDENCE'
+            ? 'Pricing · Awaiting signed terms'
+            : row.outcome === 'DISPUTE'
+              ? 'Pricing · Disputed terms'
+              : 'Pricing · Evidence needed'}
+        </b>
+        <span>
+          {source.basis === 'APPLICABLE'
+            ? 'Obtain a signed schedule revision covering this amendment.'
+            : source.basis === 'CONFLICT'
+              ? 'Ask the schedule owner for corrected terms covering this line.'
+              : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
+        </span>
+        {row.outcome && (
+          <span>
+            Pricing follows up with the schedule owner outside Claims. Activating a verified
+            revision triggers a fresh comparison of the archived 837.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ManagedSteps({
+  guide,
+  setGuide,
   row,
   disabled,
   assisted,
@@ -402,10 +493,11 @@ function ManagedSteps({
 }: {
   row: ScheduleInbox['rows'][number];
   disabled: boolean;
+  guide: boolean;
+  setGuide: (value: boolean) => void;
   assisted: boolean;
   submit: (cmd: Step) => void;
 }) {
-  const [guide, setGuide] = useState(row.inspected);
   const { taskId, fingerprint, steps, amendment, settlement } = row;
   const send = (step: Step['step']) =>
     submit({ action: 'STEP', taskId, fingerprint, confirmed: true, step });
@@ -460,67 +552,50 @@ function ManagedSteps({
         )}
       </div>
     );
-  if (!amendment) return null;
+  if (!row.rateEvidence) return null;
   const decided = steps.includes('ACCEPT_GUIDANCE') || steps.includes('DECLINE_GUIDANCE');
   return (
     <div>
-      <b>Submitted service</b>
-      <span>
-        {amendment.submitted} · {amendment.submittedModifiers.join(', ') || 'No modifier'} · Site{' '}
-        {amendment.submittedLocation}
-      </span>
-      <b>Amendment · {amendment.document}</b>
-      <span>
-        {amendment.service} · {amendment.modifier ?? 'No modifier'} · Site {amendment.location} ·{' '}
-        {amendment.from} – {amendment.through}
-      </span>
-      <span>
-        {amendment.matches
-          ? 'Service, setting, modifiers and date match. Request a signed schedule update.'
-          : amendment.differences?.length
-            ? 'Mismatch in ' + amendment.differences.join(', ') + '. Request corrected terms.'
-            : 'The amendment does not cover this line. Request corrected terms.'}
-      </span>
       {assisted && row.guidance && !decided && (
-        <>
-          <label className="schedule-check">
-            <input type="checkbox" checked={guide} onChange={(e) => setGuide(e.target.checked)} />
-            Guided review
-          </label>
-          {guide &&
-            (row.inspected ? (
-              <div>
-                <b>Suggested next step</b>
-                <span>{row.guidance.action}</span>
-                <small>{row.guidance.provider} · Prepared guidance applied locally</small>
-
-                <button
-                  type="button"
-                  className="claim-button"
-                  disabled={disabled}
-                  onClick={() => send('ACCEPT_GUIDANCE')}
-                >
-                  Prepare evidence request
-                </button>
-                <button
-                  type="button"
-                  className="claim-button"
-                  disabled={disabled}
-                  onClick={() => send('DECLINE_GUIDANCE')}
-                >
-                  Continue manually
-                </button>
-              </div>
-            ) : (
-              action(
-                'INSPECT',
-                'Confirm evidence review',
-                'I compared this service with the dated amendment.',
-              )
-            ))}
-        </>
+        <label className="schedule-check">
+          <input type="checkbox" checked={guide} onChange={(e) => setGuide(e.target.checked)} />
+          Guided review
+        </label>
       )}
-      {decided && (
+      {!row.inspected &&
+        action(
+          'INSPECT',
+          'Confirm evidence review',
+          amendment
+            ? 'I compared the service with the schedule and dated amendment.'
+            : 'I checked the service and schedule and found no supporting amendment.',
+        )}
+      {row.inspected && <small>Evidence review confirmed for this revision.</small>}
+      {row.inspected && guide && assisted && row.guidance && !decided && (
+        <div>
+          <b>Suggested next step</b>
+          <span>{row.guidance.action}</span>
+          <small>{row.guidance.provider} · Prepared guidance applied locally</small>
+
+          <button
+            type="button"
+            className="claim-button"
+            disabled={disabled}
+            onClick={() => send('ACCEPT_GUIDANCE')}
+          >
+            Prepare evidence request
+          </button>
+          <button
+            type="button"
+            className="claim-button"
+            disabled={disabled}
+            onClick={() => send('DECLINE_GUIDANCE')}
+          >
+            Continue manually
+          </button>
+        </div>
+      )}
+      {decided && guide && row.inspected && (
         <small>
           {steps.includes('ACCEPT_GUIDANCE')
             ? 'Evidence request prepared. Review and confirm the finding below.'

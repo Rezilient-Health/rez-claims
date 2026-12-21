@@ -122,16 +122,29 @@ await browserSandbox(async ({ url, db, root }) => {
         outpatient: false,
       },
       { ...policy, professional: false, outpatient: false, revision: 2 },
+      {
+        ...policy,
+        scheduleVersion: 'SYN-ROUTE-3',
+        sourceSha256: 'c'.repeat(64),
+        outpatient: false,
+        revision: 3,
+      },
     ],
     receipts: [],
   };
   let runtime;
   try {
-    for (const name of ['multiple', 'P-void', 'P-replace']) {
+    for (const name of ['multiple', 'P-void', 'P-replace', 'absent', 'mismatch']) {
       const bytes =
           name === 'P-replace'
             ? Buffer.from(file(name).toString().replace('SYN-ORIGINAL', 'SYN-UNPAID'))
-            : file(name),
+            : ['absent', 'mismatch'].includes(name)
+              ? Buffer.from(
+                  file('multiple')
+                    .toString()
+                    .replaceAll('000000913', name === 'absent' ? '000009613' : '000009614'),
+                )
+              : file(name),
         sha256 = hash(bytes);
       files.set(sha256, bytes);
       await receipts.record({
@@ -169,7 +182,18 @@ await browserSandbox(async ({ url, db, root }) => {
                   remit: 'NONE',
                 },
               }
-            : { prior }),
+            : name === 'absent'
+              ? {}
+              : name === 'mismatch'
+                ? {
+                    amendment: {
+                      ...settings.receipts[0].amendment,
+                      location: '12',
+                      document: 'TEST-B',
+                      digest: 'b'.repeat(64),
+                    },
+                  }
+                : { prior }),
       });
     }
     const item = inspectTestSubmissions(file('P-replace'))[0];
@@ -214,6 +238,17 @@ await browserSandbox(async ({ url, db, root }) => {
     });
     await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-TEST' WHERE id=$1", [
       sid,
+    ]);
+    const corrected = await schedules.importProposal({
+      ...schedule,
+      version: 'SYN-ROUTE-3',
+      sourceSha256: 'c'.repeat(64),
+      status: 'PROPOSED',
+      signedBy: null,
+      entries: schedule.entries.slice(0, 2),
+    });
+    await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-TEST' WHERE id=$1", [
+      corrected,
     ]);
     runtime = managedRuntime(url, settings, readVerifiedArchive);
     const verifier = () =>
@@ -269,7 +304,23 @@ await browserSandbox(async ({ url, db, root }) => {
       confirmed: true,
     });
     const rows = (await w.inbox(pricing)).rows;
-    const pr = rows.find((r) => r.amendment);
+    const pr = rows.find((r) => r.amendment?.matches);
+    const absent = rows.find((r) => r.rateEvidence?.basis === 'MISSING');
+    const mismatch = rows.find((r) => r.rateEvidence?.basis === 'CONFLICT');
+    assert.equal(absent.guidance, null);
+    assert.equal(absent.rateEvidence.service, '71046');
+    assert.deepEqual(mismatch.amendment.differences, ['location']);
+    const request = (row) => ({
+      action: 'RECORD',
+      taskId: row.taskId,
+      fingerprint: row.fingerprint,
+      confirmed: true,
+      outcome: 'REQUEST_EVIDENCE',
+    });
+    for (const row of [pr, absent, mismatch]) {
+      await assert.rejects(w.command(pricing, request(row)), /INSPECTION_REQUIRED/);
+      await assert.rejects(w.command(finance, step(row, 'INSPECT')));
+    }
     const replacement = rows.find((r) => r.replacement);
     assert.equal(replacement.reason, 'COMPARE_REPLACEMENT');
     assert.equal(replacement.comparable, true);
@@ -335,15 +386,64 @@ await browserSandbox(async ({ url, db, root }) => {
         await assert.rejects(
           w.command({ ...pricing, employeeId: randomUUID() }, step(pr, 'ACCEPT_GUIDANCE')),
         );
+        await assert.rejects(
+          w.command({ ...pricing, employeeId: randomUUID() }, request(pr)),
+          /INSPECTION_REQUIRED/,
+        );
         await panel.getByRole('button', { name: 'Prepare evidence request' }).click();
         await panel.getByText(/Evidence request prepared/).waitFor();
         assert.equal(
           await panel.getByLabel('Finding', { exact: true }).inputValue(),
           'REQUEST_EVIDENCE',
         );
-        assert.equal((await w.inbox(pricing)).rows.find((r) => r.amendment).outcome, null);
+        assert.equal((await w.inbox(pricing)).rows.find((r) => r.amendment?.matches).outcome, null);
         await confirm('Record finding');
         await panel.getByText(/Finding recorded/).waitFor();
+        const expand = (row) =>
+          panel
+            .locator('.schedule-row')
+            .filter({ hasText: row.taskId.slice(0, 8) })
+            .click();
+        await assert.rejects(w.command(pricing, request(pr)));
+        for (const row of [mismatch, absent]) {
+          await expand(row);
+          const missing = row === absent;
+          await panel.getByText(missing ? /No usable amendment/ : /Mismatch in location/).waitFor();
+          assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
+          if (missing) assert.equal(await panel.getByLabel('Guided review').count(), 0);
+          else await panel.getByLabel('Guided review').check();
+          for (const width of [320, 390, 430, 768, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.SCOPE_SHOTS)
+              await panel.screenshot({
+                path: process.env.SCOPE_SHOTS + row.rateEvidence.basis + width + '.png',
+              });
+          }
+          await confirm('Confirm evidence review');
+          await panel.getByText(/Evidence review confirmed/).waitFor();
+          if (!missing) {
+            await panel.getByText('Obtain a signed entry from the schedule owner').waitFor();
+            await panel.getByRole('button', { name: 'Continue manually' }).click();
+            await panel.getByText(/Suggestion declined/).waitFor();
+          }
+          await page.reload();
+          await expand(row);
+          await panel.getByText(/Evidence review confirmed/).waitFor();
+          assert.equal(await panel.getByLabel('Finding', { exact: true }).inputValue(), '');
+          await panel.getByLabel('Finding', { exact: true }).selectOption('REQUEST_EVIDENCE');
+          await confirm('Record finding');
+          await panel.getByText(/Finding recorded/).waitFor();
+          await expand(row);
+          await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
+          assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
+          const saved = (await w.inbox(pricing)).rows.find((r) => r.taskId === row.taskId);
+          assert.equal(saved.outcome, 'REQUEST_EVIDENCE');
+          assert.deepEqual(
+            saved.steps.sort(),
+            missing ? ['INSPECT'] : ['DECLINE_GUIDANCE', 'INSPECT'],
+          );
+        }
         const logout = async () => {
           assert.equal(
             await page.evaluate(
@@ -394,11 +494,46 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.equal(events.rows.filter((e) => e.step === 'REVERSE').length, 1);
     assert.equal(Number(events.rows.find((e) => e.step === 'REVERSE').delta_cents), -7500);
     assert.equal(events.rows.find((e) => e.step === 'STAGE_835').document, document);
+    for (const row of [pr, mismatch, absent]) {
+      const audit = await db.query(
+        "SELECT action,employee_id FROM audit_events WHERE entity='schedule_task' AND entity_id=$1",
+        [row.taskId],
+      );
+      assert.ok(audit.rows.every((e) => e.employee_id === pricing.employeeId));
+      assert.deepEqual(audit.rows.map((e) => e.action).sort(), [
+        ...(row === absent ? [] : [row === pr ? 'ACCEPT_GUIDANCE' : 'DECLINE_GUIDANCE']),
+        'INSPECT',
+        'REQUEST_EVIDENCE',
+      ]);
+    }
     await activate(1);
     await tick();
     assert.equal((await w.inbox(admin)).outstanding, 0);
-    assert.equal((await w.inbox(admin)).rows.length, 3);
+    assert.equal((await w.inbox(admin)).rows.length, 5);
     await assert.rejects(w.command(finance, step(fin, 'MATCH_SETTLEMENT')));
+    await activate(2);
+    await tick();
+    await assert.rejects(w.command(pricing, request(pr)), /STALE_REVIEW/);
+    const rechecked = (await w.inbox(pricing)).rows.filter((r) => r.reason === 'VERIFY_SCHEDULE');
+    assert.equal(rechecked.length, 3);
+    for (const task of rechecked) {
+      assert.equal(task.revision, 3);
+      assert.equal(task.outcome, null);
+      assert.equal(task.inspected, false);
+      assert.equal(task.guidance, null);
+      assert.deepEqual(
+        task.matches.map((m) => m.allowedCents),
+        [2 * 1000, 1 * 1000],
+      );
+    }
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*) FROM local_schedule_reviews WHERE outcome='REQUEST_EVIDENCE'",
+        )
+      ).rows[0].count,
+      '3',
+    );
     console.log(
       'Managed sessions, assignment, rechecks, inspection, settlement, reversal and staged test 835 passed.',
     );

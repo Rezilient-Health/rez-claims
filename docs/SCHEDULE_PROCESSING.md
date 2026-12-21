@@ -77,3 +77,17 @@ Replacement comparisons are off unless an active profile explicitly sets `replac
 Pricing checks the original billed total against the replacement and compares each corrected line with a dated signed fee entry. Frequency 7 and the original payer control are preserved. Missing controls, conflicts, unsupported cases and unresolved rates prevent comparison confirmation. The reviewer can request evidence or dispute the finding. A prior settlement or 835 requires separate Finance review. Findings leave both the original record and payment hold in place.
 
 A dated amendment comparison identifies differences in service, setting, location, modifiers and effective dates. The same evidence is available manually. Optional prepared guidance is displayed after inspection by the assigned employee. No claim content is sent to a model.
+
+## Missing-rate investigation · RP-1790
+
+In the managed Pricing queue, open the affected service. The archived 837 line, active schedule dates and applicable amendment are pinned to the task revision. Confirm inspection before choosing a finding. The server reopens the archive and checks the active assignment, role, employee and evidence fingerprint.
+
+| Available evidence | Pricing action | Recheck |
+| --- | --- | --- |
+| Amendment matches | Request a signed schedule revision | Compare the line after activation |
+| Amendment conflicts | Request terms addressing the listed differences | Compare corrected terms against the original line |
+| No usable amendment | Obtain a dated entry from the schedule owner manually | Wait for authorized terms |
+
+Prepared guidance uses the shared decision table and an optional validated response for fixed fictional examples. Only the inspecting employee can act on the suggestion. Decline keeps manual findings available. Acceptance prepares a request for separate confirmation. Neither choice approves a rate. A recorded request remains visible as **Awaiting terms**. Pricing coordinates follow-up outside Claims. The worker rechecks the receipt after activation and preserves the prior finding. A new comparison requires a fresh decision.
+
+Run `node scripts/managed-processing.mjs` after a build against disposable PostgreSQL. The three missing-rate cases verify employee inspection, decline, manual fallback, signed findings, review after reload, unchanged prior requests, stale submission rejection and recomputation of both lines. External correspondence and plan publication remain separate.

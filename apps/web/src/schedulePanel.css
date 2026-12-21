@@ -121,3 +121,14 @@
   height: 20px;
   min-height: 20px;
 }
+.schedule-proof .rate-review {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+}
+.rate-review > div {
+  padding: 12px;
+  background: white;
+  border-radius: 10px;
+  border: 1px solid #d5e3f3;
+}
