@@ -1,4 +1,6 @@
+import re
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from ci_scope import DRILLS, changed, select
@@ -42,6 +44,30 @@ class ValidationScope(unittest.TestCase):
             self.assertFalse(plan["runtime"])
         plan = select("pull_request", set(DRILLS) | {"apps/web/src/main.tsx"})
         self.assertTrue(all(enabled for key, enabled in plan.items() if key != "full"))
+
+    def test_selector_outputs_match_workflow(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/validate.yml").read_text()
+        used = set(re.findall(r"steps\.scope\.outputs\.(\w+)", workflow))
+        self.assertEqual(used, set(select("push", set())))
+
+    def test_isolation_boundaries(self):
+        for event in ("push", "pull_request"):
+            for script in ("api-exchange-drill", "reply-restore", "reply-audit-browser"):
+                plan = select(event, {"scripts/" + script + ".mjs"})
+                self.assertTrue(plan["exchange"] and plan["return_first"])
+                self.assertFalse(plan["runtime"] or plan["workspace"])
+            scoped = select(event, {"scripts/workspace-action-browser.mjs", "docs/STATUS.md"})
+            self.assertTrue(scoped["workspace"])
+            self.assertFalse(scoped["exchange"] or scoped["runtime"])
+            for script in ("employee-browser", "signed-employee-browser", "employee-audit", "operator-lab", "lab-db", "phone-layout"):
+                self.assertTrue(select(event, {"scripts/" + script + ".mjs"})["runtime"])
+        for path in (".github/workflows/validate.yml", "scripts/ci_scope.py"):
+            launch = select("pull_request", {path})
+            self.assertTrue(launch["runtime"] and launch["workspace"] and launch["return_first"])
+        regular = select("pull_request", {"packages/db/src/LocalClaims.ts"})
+        self.assertTrue(regular["exchange"])
+        self.assertFalse(regular["return_first"] or regular["workspace"])
+        self.assertTrue(all(select("push", {"packages/db/src/LocalClaims.ts"}).values()))
 
     def test_fallback(self):
         for paths in (set(), {"docs/GUIDED_ASSISTANCE.md"}, {"scripts/analysis/instructions.md"},
