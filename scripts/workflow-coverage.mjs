@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import {
-  serviceSteps, ReportRequest, Certification, postingOutcomes,
+  EnrollmentCommand, serviceSteps, ReportRequest, Certification, postingOutcomes,
   LabEvent, LocalCommand,
   OpsCommand,
   PlanChange,
@@ -22,6 +22,7 @@ const commands = (schema, field = 'action') =>
 const review = LocalCommand.options.find((s) => s.shape.action.value === 'review_update');
 const investigation = LocalCommand.options.find((s) => s.shape.action.value === 'investigation_step');
 const required = {
+  enrollment: commands(EnrollmentCommand, 'step'),
   clock: serviceSteps,
   audience: ReportRequest.shape.audience.options,
   certification: commands(Certification),

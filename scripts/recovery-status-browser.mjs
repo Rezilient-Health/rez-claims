@@ -89,13 +89,18 @@ try {
   assert.equal(await clock.count(), 0);
   assert.equal(await set({ ...success, version: 10 }), 200);
   await clock.waitFor();
+  const payee = panel.getByText('Payee history verified');
+  assert.equal(await payee.count(), 0);
+  assert.equal(await set({ ...success, version: 11 }), 200);
+  await payee.waitFor();
   if(process.env.RECOVERY_SHOTS)for(const width of [1440,768,320]){
     await page.setViewportSize({width,height:820});
-    await clock.locator('..').screenshot({path:process.env.RECOVERY_SHOTS+width+'.png'});
+    await payee.locator('..').screenshot({path:process.env.RECOVERY_SHOTS+width+'.png'});
   }
   await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
   await panel.getByText(/Result unavailable/).waitFor();
+  assert.equal(await payee.count(), 0);
   assert.equal(await service.count(), 0);
   assert.equal(await transfers.count(), 0);
   assert.equal(await comparison.count(), 0);

@@ -58,3 +58,22 @@ export const PayeeEnrollment = z.strictObject({
     })
     .optional(),
 });
+
+const confirmation = {
+  base: z.int().nonnegative(),
+  confirmed: z.literal(true),
+  evidence: id,
+  revision: id,
+};
+export const EnrollmentCommand = z.discriminatedUnion('step', [
+  z.strictObject({
+    ...confirmation,
+    step: z.literal('prepare'),
+    start: z.iso.date(),
+    end: z.iso.date(),
+  }),
+  z.strictObject({ ...confirmation, step: z.literal('approve') }),
+  z.strictObject({ ...confirmation, step: z.literal('revoke') }),
+]);
+export type EnrollmentCommand = z.infer<typeof EnrollmentCommand>;
+export type PayeeEnrollment = z.infer<typeof PayeeEnrollment>;

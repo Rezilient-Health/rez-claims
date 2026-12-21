@@ -30,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+  enrollment local_payee_history?
   service local_service_log?
  correction_chain local_correction_chains?
  dispute_events local_dispute_events?
@@ -664,4 +665,13 @@ model local_service_log {
   sequence Int
   entry Json
   @@unique([employer, case_key, sequence])
+}
+
+model local_payee_history {
+  id String @id @db.Uuid
+  audit audit_events @relation(fields: [id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  stream String
+  sequence Int
+  entry Json
+  @@unique([stream, sequence])
 }

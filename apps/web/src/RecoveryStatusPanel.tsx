@@ -75,6 +75,12 @@ export function RecoveryStatusPanel() {
                   <span>Referral, specialist note, evidence and audit history matched</span>
                 </div>
               )}
+              {data.version >= 11 && (
+                <div className="op-line">
+                  <strong>Payee history verified</strong>
+                  <span>Enrollment changes, independent approvals and revocations matched after restart.</span>
+                </div>
+              )}
               {data.version >= 10 && (
                 <div className="op-line">
                   <strong>Service handoff verified</strong>

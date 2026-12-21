@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.1 Payee change controls · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 5.9 Financial close follow-up · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 77-item evidence review · local, pending acceptance |
-| Current item | 5.1 Payee change controls · RP-1750 |
+| Previous item | 5.1–5.2 Enrollment history and funding recheck · local, pending acceptance |
+| Current item | 5.9 Financial close follow-up · RP-1752 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1718-scope-evidence / 92d5ff3 |
-| Scope / paths | Local enrollment controls |
-| Next concrete step | Bind verified directory evidence to an immutable local enrollment history with separate Finance approval |
-| Next item in phase | 5.2 Funding recheck after enrollment changes |
-| Next queued package | 5.2 Funding recheck after enrollment changes |
+| Branch / base | work/rp-1750-enrollment-history / f0c09e0 |
+| Scope / paths | Financial close and disputes |
+| Next concrete step | Verify durable routing of posting differences into dispute review without initiating a correction |
+| Next item in phase | 7.5 Cross-source audit review |
+| Next queued package | 7.5 Cross-source audit review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 414 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 20 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 5.1–5.2 Enrollment history and funding recheck
+
+RP-1750 · Synthetic Finance changes require fresh independent confirmation. Competing approvals, altered directory, stale funding, revocation, restart and history checks passed. Version 11 verifies enrollment and audit records separately from the dump. Both fresh processes and legacy manifest checks passed. Reviewed phone and desktop restore status and funding diagram 00e25f47, pending approval. Added the keyboard focus fix from #108 to this branch. Live authority remains open.
 
 ## December 21 · 77-item evidence review
 

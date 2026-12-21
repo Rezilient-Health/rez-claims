@@ -24,6 +24,9 @@ The first field contains exact catalog keys or additional hold and plan outcomes
 
 | Keys | Owner | Method | Evidence | Question | Supported next check | Missing or conflicting evidence |
 | --- | --- | --- | --- | --- | --- | --- |
+| enrollment/prepare | Finance | Human | approved directory, dated authority | Is a new enrollment version required? | Record the pending version and block the old one | Request verified instructions |
+| enrollment/approve | Finance | Human | pending version, independent confirmation | Is the same mapping still approved? | Confirm the exact revision independently | Hold the enrollment for correction |
+| enrollment/revoke | Finance | Human | current revision, withdrawal evidence | Is the enrollment withdrawn? | Revoke the current version and keep funding blocked | Verify withdrawal authority |
 | clock/acknowledge | Operations | Human | assignment, case revision | Does the employee own this queue item? | Confirm receipt | Ask the primary team to review |
 | clock/wait | Operations | Human | acknowledgment, written request, calendar | Is external evidence outstanding? | Record wait and apply the assigned clock policy | Keep the item active |
 | clock/resume | Operations | Human | pending request, dated response | Has the missing evidence arrived? | Resume the remaining time | Keep waiting and monitor the deadline |
