@@ -8,7 +8,7 @@
 
 **Lane 8 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1720 · 8.6 Performance and isolation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1757 · 8.8 Demo regression · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.5 Recovery and worker rollback · local, pending acceptance |
-| Current item | 8.6 Performance and isolation · RP-1720 |
+| Previous item | 8.6–8.7 Concurrent review and interrupted actions · local, pending acceptance |
+| Current item | 8.8 Demo regression · RP-1757 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-recovery / 8c00cee |
-| Scope / paths | Load and isolation |
-| Next concrete step | Check mixed inputs and concurrent sessions across employers under delayed reads and revocation |
-| Next item in phase | 8.7 UI and accessibility |
-| Next queued package | 8.7 UI and accessibility |
+| Branch / base | work/rp-1720-isolation / 2071c8f |
+| Scope / paths | Demo isolation and readiness |
+| Next concrete step | Exercise manual and assisted paths from intake through return recovery |
+| Next item in phase | 8.9 Launch evidence and pilot |
+| Next queued package | 8.9 Launch evidence and pilot |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 414 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 20 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 8.6–8.7 Concurrent review and interrupted actions
+
+RP-1720 and RP-1743 · 210 synthetic claims, 165 priced jobs, 15 remittances, 240 competing actions, 180 stale attempts and no dead letters in 17.2 seconds locally. Two employers shared a feed reference but retained distinct acknowledgments. Revocation and changed evidence stopped delayed saves. 417 checks, mixed receipts, keyboard, touch, interrupted response recovery, desktop, tablet, phone and the opt-in offline analysis adapter passed. No production capacity claim.
 
 ## December 21 · 8.5 Recovery and worker rollback
 

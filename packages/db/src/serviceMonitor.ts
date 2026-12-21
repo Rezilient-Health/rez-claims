@@ -66,16 +66,17 @@ export function monitorAlert(
 // never constitutes resolution. The host supplies only evidence for this employer.
 export function serviceMonitor(
   desk: ReturnType<typeof createServiceDesk>,
-  grant: Grant,
+  assignment: Grant,
   policy: ServicePolicy,
   read: () => Promise<Observation[]>,
 ) {
+  const grant = structuredClone(assignment);
   return async (input?: ServiceCommand) => {
     const change = input && ServiceCommand.parse(input);
     const rules = ServicePolicy.parse(policy);
     if (grant.employer !== rules.employer) throw Error('SERVICE_DENIED');
     const items = new Map<string, { item: ServiceCase; signal: Observation }>();
-    for (const signal of await read()) {
+    for (const signal of structuredClone(await read())) {
       if (signal.employer !== grant.employer) throw Error('SERVICE_DENIED');
       const { source, reason, opened } = signal;
       if (!source || typeof signal.resolved !== 'boolean') throw Error('INVALID_SOURCE');
@@ -145,7 +146,16 @@ export function serviceMonitor(
       if (clock.status === 'Closed' && !signal.resolved) throw Error('RECOVERY_DISPUTED');
       if (change) {
         if (!serviceChoices(row).includes(change.step)) throw Error('SERVICE_CHANGED');
-        await desk.apply(item, rules, change, grant);
+        await desk.apply(item, rules, change, grant, async () => {
+          const current = (await read()).filter(
+            (r) =>
+              r.employer === grant.employer &&
+              r.opened === signal.opened &&
+              r.reason === signal.reason &&
+              r.source === signal.source,
+          );
+          return current.length === 1 && current[0]!.resolved === signal.resolved;
+        });
         return [];
       }
       if (!history.length && signal.resolved) continue;

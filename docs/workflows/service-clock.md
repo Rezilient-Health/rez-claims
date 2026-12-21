@@ -19,12 +19,16 @@ K -->|Transfer| M[Swap owner and backup. Keep time]
 K -->|Wait| N[Apply external wait policy]
 K -->|Resume| O[Continue remaining time]
 K -->|Close| P[Require acknowledgment and verified recovery]
-L --> Q[Record employee and evidence]
-M --> Q
-N --> Q
-O --> Q
-P --> Q
-Q --> D
+L --> R{Scope and source still current?}
+M --> R
+N --> R
+O --> R
+P --> R
+R -->|No| C
+R -->|Yes| Q[Record employee and evidence]
+Q -->|Save response received| D
+Q -->|Response lost| S[Refresh history before another decision]
+S --> D
 ```
 
 Internal pilot only. The primary role confirms each change manually. A backup can inspect the case but needs a recorded transfer and fresh acknowledgment before handling it. Closing the service item cannot resolve the underlying claim or move funds. Notification targets are read-only. Production roles, calendars, deadlines, suspension rules and escalation contacts require approval.
