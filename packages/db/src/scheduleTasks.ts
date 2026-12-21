@@ -228,6 +228,19 @@ export function createScheduleTasks(
                         : 'CONFLICT',
                 }
               : undefined;
+          const unpaidVoid =
+            unpaid &&
+            followup?.step === 'CONFIRM_VOID' &&
+            'original' in followup &&
+            followup.original === unpaid.original &&
+            item.form === unpaid.form &&
+            item.prior[0] === unpaid.payerControl
+              ? {
+                  original: unpaid.original,
+                  payerControl: unpaid.payerControl,
+                  billed: unpaid.billed,
+                }
+              : undefined;
           const settlement = verifiedSettlement(item, assignment?.prior, followup?.step);
           const decision = rateEvidence
             ? rateReviewTask(library, gate, policy, {
@@ -276,6 +289,7 @@ export function createScheduleTasks(
                   amendment,
                   guidance,
                   settlement,
+                  ...(unpaidVoid ? { unpaidVoid } : {}),
                   ...(replacement
                     ? {
                         replacement: {
@@ -444,10 +458,33 @@ export function createScheduleTasks(
               if (outstanding) throw Error('CODING_REQUEST_OPEN');
             }
             const prior = await tx.local_schedule_steps.findMany({
-              where: { task_id: latest.id },
+              where: {
+                OR: [
+                  { task_id: latest.id },
+                  ...((settlement || unpaidVoid) && assignment
+                    ? [
+                        {
+                          step: { in: ['REVERSE', 'STAGE_835', 'VOID_UNPAID'] },
+                          task: {
+                            receipt_id: receiptId,
+                            ordinal,
+                            AND: [
+                              {
+                                evidence: { path: ['assignmentHash'], equals: digest(assignment) },
+                              },
+                              { evidence: { path: ['organization'], equals: policy.organization } },
+                              { evidence: { path: ['group'], equals: policy.group } },
+                            ],
+                          },
+                        },
+                      ]
+                    : []),
+                ],
+              },
               include: { event: true },
             });
             const has = (key: string) => prior.some((r) => r.step === key);
+            if (has('VOID_UNPAID')) throw Error('REVIEW_NOT_ALLOWED');
             const signed = prior.some(
               (r) => r.step === 'INSPECT' && r.event.employee_id === employee.employeeId,
             );
@@ -469,6 +506,8 @@ export function createScheduleTasks(
                       has('DECLINE_GUIDANCE'))
                 )
                   throw Error('REVIEW_NOT_ALLOWED');
+              } else if (step === 'VOID_UNPAID') {
+                if (owner !== 'reviewer' || !unpaidVoid) throw Error('REVIEW_NOT_ALLOWED');
               } else {
                 const next = has('REVERSE')
                   ? 'STAGE_835'
@@ -504,7 +543,7 @@ export function createScheduleTasks(
                     : digest([
                         policy.organization,
                         policy.group,
-                        settlement!.original,
+                        (unpaidVoid ?? settlement)!.original,
                         ...(step === 'MATCH_SETTLEMENT' ? [latest.id] : []),
                       ]),
                   delta_cents: step === 'REVERSE' ? -BigInt(settlement!.amount) : null,

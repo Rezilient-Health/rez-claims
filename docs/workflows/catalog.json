@@ -302,6 +302,7 @@
       "managed/DECLINE_GUIDANCE",
       "managed/MATCH_SETTLEMENT",
       "managed/REVERSE",
+      "managed/VOID_UNPAID",
       "managed/STAGE_835"
     ]
   }

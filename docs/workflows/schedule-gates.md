@@ -25,7 +25,10 @@ E -->|Missing, conflicting or reused| ER[Hold for original claim evidence]
 E -->|Verified| F{Prior payment or 835?}
 F -->|Yes| G[Finance reviews reversal and return exposure]
 F -->|No| H{Replacement with verified unpaid original?}
-H -->|Void| HV[Verify void separately]
+H -->|Void| HV{Verified unpaid original without an 835?}
+HV -->|No| ER
+HV -->|Yes| UV[Claims reviewer confirms unpaid void with no ledger entry]
+UV --> DONE[Preserve original and block duplicate voids]
 H -->|Yes| HR{Replacement comparison enabled?}
 HR -->|No| C
 HR -->|Yes| I
@@ -84,7 +87,10 @@ S -->|Yes| U[Finance confirms settlement]
 U --> V{Verified void and approved test correction?}
 V -->|No| T
 V -->|Yes| W[Finance confirms one local reversal]
-W --> X[Finance confirms staging in quarantine]
+W -->|Failed| T
+W -->|Recorded once| X[Finance confirms staging in quarantine]
+X --> DONE
+R -->|Prior reversal on identical evidence| X
 ```
 
 No step releases a claim, transfers money, overwrites a prior adjudication or sends a file.

@@ -50,6 +50,8 @@ export function scheduleQueueItem(row: Row): {
           ? 'Comparison saved · Payment held'
           : 'Request closed · Payment held',
     };
+  if (row.steps.includes('VOID_UNPAID'))
+    return { state: 'Recorded', next: 'Unpaid void recorded · No ledger change' };
   if (row.steps.includes('STAGE_835'))
     return { state: 'Recorded', next: 'Corrected 835 in quarantine' };
   if (row.steps.includes('REVERSE'))

@@ -28,6 +28,7 @@ The first field contains exact catalog keys or additional hold and plan outcomes
 | managed/INSPECT | Pricing | Human | service, dated schedule, available amendment | Did Pricing check the line and any available terms? | Record employee inspection | Obtain the current terms |
 | managed/ACCEPT_GUIDANCE | Pricing | Human | inspection, suggestion | Is a written request appropriate? | Prepare a draft for separate confirmation | Continue manually |
 | managed/DECLINE_GUIDANCE | Pricing | Human | inspection, suggestion | Should the employee continue manually? | Retain the hold and manual actions | Keep the review open |
+| managed/VOID_UNPAID | Claims Review | Human | original control, verified unpaid status, absent remittance | Is the original unpaid and unremitted? | Record the confirmed void without a ledger change | Keep the hold and verify the original with Finance |
 | managed/MATCH_SETTLEMENT | Finance | Human | original, bank match, acknowledgment | Is the original settlement reconciled? | Record the checked settlement | Reconcile the discrepancy |
 | managed/REVERSE | Finance | Human | matched settlement, approved void | Can the local entry be reversed once? | Post one local offset | Keep the original payment intact |
 | managed/STAGE_835 | Finance | Human | reversal, authorized remittance | Does the test correction match the approved document? | Quarantine the correction | Ask Finance for corrected evidence |
