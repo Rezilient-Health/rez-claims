@@ -358,6 +358,19 @@ await browserSandbox(async ({ url, db, root }) => {
     grants.pop();
     sessions.pop();
     assert.equal(await verify(revoked), null);
+    // Rotate the directory while logout is in flight. Only the verified token
+    // should be revoked, even if the directory reuses the same workspace.
+    const originalToken = await issue('reviewer');
+    const originalRow = sessions.at(-1);
+    const originalActor = await verify(originalToken);
+    assert.ok(originalActor);
+    const replacementId = randomUUID();
+    sessions[sessions.length - 1] = { ...originalRow, tokenId: replacementId };
+    await assert.rejects(verify.signOut({ ...originalActor }), /SESSION_CHANGED/);
+    await verify.signOut(originalActor);
+    assert.equal(await runtime.sessions.revoked(hash(replacementId)), false);
+    sessions[sessions.length - 1] = originalRow;
+    assert.equal(await verifier()(originalToken), null);
     const adminToken = await issue('admin'),
       pricingToken = await issue('pricing'),
       financeToken = await issue('finance');
@@ -657,10 +670,18 @@ await browserSandbox(async ({ url, db, root }) => {
         await panel.getByText(/Corrected 835 staged/).waitFor();
         await panel.getByText('0 to review · 0 waiting · 1 recorded').waitFor();
         await logout();
-        assert.equal(
-          (await db.query('SELECT count(*) FROM local_employee_signouts')).rows[0].count,
-          '3',
+        const exits = await db.query(
+          'SELECT session_digest, employee_id, employee_role FROM local_employee_signouts',
         );
+        assert.equal(exits.rows.length, 4);
+        for (const actor of [originalActor, pricing, reviewer, finance]) {
+          const row = sessions.find((s) => s.workspaceKey === actor.workspaceKey);
+          assert.deepEqual(exits.rows.find((e) => e.employee_id === actor.employeeId), {
+            employee_id: actor.employeeId,
+            employee_role: actor.role,
+            session_digest: hash(row.tokenId),
+          });
+        }
       },
       local,
       'dist',
