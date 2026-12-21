@@ -8,6 +8,7 @@ export const ProcessingPolicy = z.strictObject({
   revision: z.int().positive(),
   professional: z.boolean().default(false),
   outpatient: z.boolean().default(false),
+  replacementComparison: z.literal(true).optional(),
   assistance: z.boolean().default(false),
   scheduleVersion: key,
   sourceSha256: z.string().regex(/^[a-f0-9]{64}$/),
@@ -91,6 +92,14 @@ export const ScheduleInbox = z.strictObject({
       reason: key,
       line: z.string().nullable(),
       comparable: z.boolean(),
+      replacement: z
+        .strictObject({
+          original: key,
+          payerControl: key,
+          billed: z.int().nonnegative(),
+          reason: key,
+        })
+        .optional(),
       steps: z.array(ScheduleStep),
       inspected: z.boolean(),
       guidance: z.strictObject({ provider: z.string(), action: z.string().nullable() }).nullable(),
@@ -100,6 +109,9 @@ export const ScheduleInbox = z.strictObject({
           from: z.iso.date(),
           through: z.iso.date(),
           matches: z.boolean(),
+          differences: z
+            .array(z.enum(['setting', 'location', 'service', 'modifiers', 'effective dates']))
+            .optional(),
           submitted: key,
           submittedModifiers: z.array(key),
           location: key,
@@ -177,6 +189,16 @@ export const ManagedSettings = z
         sha256: fingerprint,
         ordinal: z.int().positive(),
         prior: snapshot.optional(),
+        unpaidOriginal: z
+          .strictObject({
+            original: key,
+            payerControl: key,
+            form: z.enum(['837P', '837I']),
+            billed: cents,
+            payment: z.literal('NONE'),
+            remit: z.literal('NONE'),
+          })
+          .optional(),
         amendment: z
           .strictObject({
             document: key,
@@ -194,6 +216,28 @@ export const ManagedSettings = z
   })
   .superRefine(({ profiles, receipts }, ctx) => {
     if (
+      receipts.some(
+        ({ unpaidOriginal: u }, i) =>
+          u &&
+          receipts.some(
+            ({ unpaidOriginal: v }, j) =>
+              i !== j &&
+              v &&
+              (v.original === u.original ||
+                (v.form === u.form && v.payerControl === u.payerControl)),
+          ),
+      ) ||
+      receipts.some(
+        ({ unpaidOriginal: u }) =>
+          u &&
+          receipts.some(
+            ({ prior: v }) =>
+              v &&
+              (v.original === u.original ||
+                (v.form === u.form && v.payerControl === u.payerControl)),
+          ),
+      ) ||
+      receipts.some((r) => r.prior && r.unpaidOriginal) ||
       profiles.some(
         (p) => p.organization !== profiles[0]?.organization || p.group !== profiles[0]?.group,
       ) ||
@@ -210,6 +254,22 @@ export const ManagedSessions = z
       sub: key,
       employeeId: z.uuidv4(),
       workspaceKey: z.uuidv4(),
+      grantId: z.uuidv4(),
+      expectedRole: z.enum(['admin', 'benefits', 'pricing', 'finance', 'reviewer', 'observer']),
+    }),
+  )
+  .refine(
+    (rows) =>
+      new Set(rows.map((r) => r.tokenId)).size === rows.length &&
+      new Set(rows.map((r) => r.workspaceKey)).size === rows.length,
+  );
+
+export const EmployeeGrants = z
+  .array(
+    z.strictObject({
+      grantId: z.uuidv4(),
+      employeeId: z.uuidv4(),
+      sub: key,
       organization: key,
       group: key,
       role: z.enum(['admin', 'benefits', 'pricing', 'finance', 'reviewer', 'observer']),
@@ -217,6 +277,7 @@ export const ManagedSessions = z
   )
   .refine(
     (rows) =>
-      new Set(rows.map((r) => r.tokenId)).size === rows.length &&
-      new Set(rows.map((r) => r.workspaceKey)).size === rows.length,
+      new Set(rows.map((r) => r.grantId)).size === rows.length &&
+      new Set(rows.map((r) => r.sub)).size === rows.length &&
+      new Set(rows.map((r) => r.employeeId)).size === rows.length,
   );

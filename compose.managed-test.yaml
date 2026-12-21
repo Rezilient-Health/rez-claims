@@ -19,7 +19,7 @@ services:
     volumes: !override
       - review_data:/app/.local/review
       - exchange_data:/app/.local/exchange:ro
-    secrets: [claims_workspace, claims_public_key, claims_sessions]
+    secrets: [claims_workspace, claims_public_key, claims_sessions, claims_grants]
   worker:
     environment:
       CLAIMS_MANAGED_TEST: "on"
@@ -29,5 +29,7 @@ secrets:
     file: ./.local/managed/workspace.json
   claims_public_key:
     file: ./.local/managed/public.pem
+  claims_grants:
+    file: ./.local/managed/grants.json
   claims_sessions:
     file: ./.local/managed/sessions.json

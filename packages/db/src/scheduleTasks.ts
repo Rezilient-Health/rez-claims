@@ -14,7 +14,12 @@ import {
   type EmployeeAudit,
   type ManagedSettings,
 } from '@rez-claims/contracts';
-import { submissionGate, followupRoute, type FollowupEvidence } from '@rez-claims/domain';
+import {
+  submissionGate,
+  replacementGate,
+  followupRoute,
+  type FollowupEvidence,
+} from '@rez-claims/domain';
 import { indexClaimArchive, inspectTestSubmissions, type ClaimRoute } from '@rez-claims/x12';
 import { controlScope } from './controlExamples.js';
 import { PrismaClient } from './generated/prisma/client.js';
@@ -51,6 +56,18 @@ export function createScheduleTasks(
   const store = {
     workspace(host: ScheduleHost) {
       return scheduleWorkspace(db, store.evaluate, host);
+    },
+    sessions: {
+      async revoked(digest: string) {
+        const result = await db.$queryRaw<
+          Array<{ revoked: boolean }>
+        >`SELECT EXISTS (SELECT 1 FROM local_employee_signouts WHERE session_digest = ${digest}) AS revoked`;
+        return result[0]?.revoked !== false;
+      },
+      async end(digest: string, actor: EmployeeAudit) {
+        await db.$executeRaw`INSERT INTO local_employee_signouts(session_digest, employee_id, employee_role)
+          VALUES (${digest}, ${actor.employeeId}::uuid, ${actor.role}) ON CONFLICT DO NOTHING`;
+      },
     },
     close: () => db.$disconnect(),
     async evaluate(
@@ -134,7 +151,7 @@ export function createScheduleTasks(
               percentBps: e.percent_bps,
             })),
           };
-          const gate = submissionGate(item, plan, policy, schedule);
+          let gate = submissionGate(item, plan, policy, schedule);
           const primary =
             gate.reason === 'GROUP_MISMATCH'
               ? 'Benefits'
@@ -153,6 +170,17 @@ export function createScheduleTasks(
               : undefined;
           const owner = followup?.role ?? roles[primary];
           if (!owner) throw Error('UNKNOWN_OWNER');
+          const unpaid = assignment?.unpaidOriginal;
+          const replacement =
+            unpaid &&
+            followup?.step === 'COMPARE_REPLACEMENT' &&
+            'original' in followup &&
+            followup.original === unpaid.original &&
+            item.prior[0] === unpaid.payerControl &&
+            item.form === unpaid.form
+              ? unpaid
+              : undefined;
+          if (replacement) gate = replacementGate(item, plan, policy, schedule);
           const amendment =
             gate.reason === 'RATE_MISSING'
               ? compareAmendment(item, gate.line, policy, assignment?.amendment)
@@ -172,6 +200,16 @@ export function createScheduleTasks(
                   amendment,
                   guidance,
                   settlement,
+                  ...(replacement
+                    ? {
+                        replacement: {
+                          original: replacement.original,
+                          payerControl: replacement.payerControl,
+                          billed: replacement.billed,
+                          reason: gate.reason,
+                        },
+                      }
+                    : {}),
                   assignmentHash: digest(assignment),
                   group: policy.group,
                 }

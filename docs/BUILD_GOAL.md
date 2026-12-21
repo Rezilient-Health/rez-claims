@@ -4,6 +4,10 @@
 
 Continue all achievable rez-claims work under RP-1718 using docs/BUILD_GOAL.md and the latest docs/STATUS.md handoff. Start PM3 with read-only impact for linked and unlinked claims, independent revision approval and safe reassessment, retrospective corrections and rollback. Finish mixed-batch routing, identity and MPI readiness, employer and plan onboarding, dated rosters and fees, cost share and accumulators, zero-pay decisions and exceptions. Deliver role-based manual workflows with optional evidence-scoped AI, internal Okta readiness, workflow diagrams and audit, partner-only file exchange, 837 acknowledgments, simulated employer-funded provider payments, 835, reconciliation, reporting, recovery and release checks. Keep Demo independent and verify desktop and mobile. Use generated fixtures, isolated tests and only new authorized rez-claims-demo S3 objects. Keep private data and workbooks out of Git and model prompts. No live AI, partner connections, unapproved pricing, assumed identifiers or real funds. Require human payment authorization. Track previous, current, status, next action and next item, test each slice, separate local proof from acceptance and continue around blockers until only external inputs or human decisions remain.
 
+## Current sequencing · December 21
+
+The master goal remains paused. The active work covers internal employee grants and session controls, authorized claim investigations, replacement claims, then bank and outbound 835 readiness. Keep live Okta integration last, after the broader build. External partners retain file access only.
+
 ## What changes from the paused goal
 
 The old starting point was C2.7 at bf085d6. Retain that work as a regression target. PM1 added read-only version lookup and PM2 linked two held claims to a request at b89e51b. Those checks do not establish authority to publish rules. PM3 and PM4 now include a synthetic impact preview and held-line comparison findings. Continue from the latest handoff. Employee publication remains disabled by default.

@@ -37,6 +37,7 @@ function describe(p: ScheduleInbox['choices'][number]) {
     'Revision ' + p.revision,
     p.professional ? 'Professional' : '',
     p.outpatient ? 'Outpatient' : '',
+    p.replacementComparison ? 'Replacement comparison' : '',
     !p.professional && !p.outpatient ? 'Comparisons off' : '',
     p.assistance ? 'Assistance permitted' : '',
   ]
@@ -209,6 +210,31 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
               </button>
               {selected === row.fingerprint && (
                 <div className="schedule-proof">
+                  {row.replacement && (
+                    <div>
+                      <b>Original claim · {row.replacement.original}</b>
+                      <span>
+                        Payer control {row.replacement.payerControl} ·{' '}
+                        {currency.format(row.replacement.billed / 100)} billed
+                      </span>
+                      <span>No payment or 835 recorded</span>
+                      <b>
+                        Replacement ·{' '}
+                        {currency.format(
+                          row.lines.reduce((sum, line) => sum + line.billedCents, 0) / 100,
+                        )}{' '}
+                        billed
+                      </b>
+                      <span>
+                        {row.replacement.reason === 'PROCESSING_DISABLED'
+                          ? 'Replacement comparison is disabled for this revision.'
+                          : title(row.replacement.reason)}
+                      </span>
+                      <small>
+                        Comparison only. The original stays on file and payment remains on hold.
+                      </small>
+                    </div>
+                  )}
                   {row.line && <b>Check service line {row.line}</b>}
                   {row.lines.map((line, i) => {
                     const match = row.matches.find((m) => m.line === line.line);
@@ -451,7 +477,9 @@ function ManagedSteps({
       <span>
         {amendment.matches
           ? 'Service, setting, modifiers and date match. Request a signed schedule update.'
-          : 'The amendment does not cover this line. Request corrected terms.'}
+          : amendment.differences?.length
+            ? 'Mismatch in ' + amendment.differences.join(', ') + '. Request corrected terms.'
+            : 'The amendment does not cover this line. Request corrected terms.'}
       </span>
       {assisted && row.guidance && !decided && (
         <>

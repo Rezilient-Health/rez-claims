@@ -1,16 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ManagedEmployee, Operator } from '@rez-claims/contracts';
+import { commandWorkspace, ManagedEmployee, Operator } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
 export const employeeSession = z.union([
-  ManagedEmployee.extend({ mode: z.literal('managed'),scheduleReview:z.boolean().optional() }),
+  ManagedEmployee.extend({
+    mode: z.literal('managed'),
+    canSignOut: z.literal(true).optional(),
+    scheduleReview: z.boolean().optional(),
+  }),
   z.strictObject({
     mode: z.literal('managed'),
     role: Operator.exclude(['sandbox']),
     expiresAt: z.null(),
-    scheduleReview:z.boolean().optional(),
+    scheduleReview: z.boolean().optional(),
     workspaceKey: z.never().optional(),
   }),
   z.strictObject({
@@ -43,7 +47,7 @@ export function useEmployeeSession(protectedView: boolean) {
   const expiry = query.data?.expiresAt;
   useEffect(() => {
     if (!protectedView) {
-      client.removeQueries({queryKey:['employee-session']});
+      client.removeQueries({ queryKey: ['employee-session'] });
       return;
     }
     // Send no identity or role between tabs. Drop protected views until the API confirms access.
@@ -123,17 +127,26 @@ export function EmployeeSession({
   async function change(next: string) {
     setBusy(true);
     try {
-      const res = await fetch('/api/session', {
-        method: 'POST',
-        headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': next },
-      });
+      const res =
+        session.mode === 'managed'
+          ? await fetch('/api/session/logout', {
+              method: 'POST',
+              headers: {
+                'X-Claims-Workspace': commandWorkspace(session.role, session.workspaceKey),
+              },
+            })
+          : await fetch('/api/session', {
+              method: 'POST',
+              headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': next },
+            });
       if (!res.ok) throw Error();
       if (typeof BroadcastChannel !== 'undefined') {
         const channel = new BroadcastChannel(sessionChannel);
         channel.postMessage('changed');
         channel.close();
       }
-      location.reload();
+      if (session.mode === 'managed') location.replace('/?signed-out');
+      else location.reload();
     } catch {
       fail(true);
       setBusy(false);
@@ -142,7 +155,7 @@ export function EmployeeSession({
   const body = (
     <>
       <div className="eyebrow">Rezilient employees · Synthetic data</div>
-      <h2>{session.role ? 'Employee session' : 'Sign in to Operations'}</h2>
+      {inline && <h2>{session.role ? 'Employee session' : 'Sign in to Operations'}</h2>}
       {session.role && (
         <p>
           Current role · <strong>{human(session.role.toUpperCase())}</strong>
@@ -183,6 +196,13 @@ export function EmployeeSession({
           </div>
           {failed && <p role="alert">Session change failed. Try again.</p>}
         </>
+      ) : 'canSignOut' in session && session.canSignOut ? (
+        <>
+          <button className="run-button" disabled={busy} onClick={() => change('logout')}>
+            Sign out of Claims
+          </button>
+          {failed && <p role="alert">Could not sign out. Try again.</p>}
+        </>
       ) : (
         <p>Your identity provider manages this session.</p>
       )}
@@ -203,7 +223,7 @@ export function EmployeeSession({
       >
         {session.role ? human(session.role.toUpperCase()) : 'Sign in'}
       </button>
-      <dialog ref={dialog} className="employee-session" aria-label="Employee session">
+      <dialog data-mode={session.mode} ref={dialog} className="employee-session" aria-label="Employee session">
         <div className="popup-heading">
           <strong>Employee session</strong>
           <button type="button" className="claim-button" onClick={() => dialog.current?.close()}>
