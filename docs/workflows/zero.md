@@ -76,6 +76,9 @@ BE --> BF[Compare written allowance and dated schedule with optional guidance]
 BF --> BG{Pricing confirms which source needs correction}
 BG -->|Schedule| BH[Keep held for linked schedule comparison by Operations]
 BG -->|Written allowance| BI[Return to Claims Review for corrected response]
+BH --> BR{Current dispute and matching written allowance?}
+BR -->|No| BS[Keep original on hold and clarify discrepancy]
+BR -->|Yes| BT[Start linked comparison only. Preserve original hold]
 BH -->|Revised finding| BI
 BI --> R
 BD -->|No| L

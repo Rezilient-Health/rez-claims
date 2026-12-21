@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { planNote, planProgress, reviewAuditCsv } from '@rez-claims/contracts';
+import { randomUUID } from 'node:crypto';
+import { referenceTemplate, planNote, planProgress, reviewAuditCsv } from '@rez-claims/contracts';
 import { createReceiptStore } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
@@ -316,6 +317,36 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     const correction = price.getByRole('link',{name:'Compare corrected schedule'});
     await correction.waitFor();
     assert.ok((await correction.getAttribute('href')).includes(first.id));
+    const disputed = await current(ids[0]);
+    const disputeEvent = disputed.updates.at(-1).support_record.event;
+    for (const [version,rateCents] of [['SYN-LAB-WRONG',9500],['SYN-LAB-RIGHT',12500]]) {
+      await store.importReference({...referenceTemplate,version,
+        entries:referenceTemplate.entries.map(e=>e.codeStart==='ZERO'?{...e,rateCents}:e)});
+    }
+    const replay = {action:'start',trigger:'SETTLEMENT',id:randomUUID(),replayOf:first.id,
+      disputeEvent,referenceVersion:'SYN-LAB-RIGHT'};
+    await assert.rejects(store.command({...replay,referenceVersion:'SYN-LAB-WRONG'}),/STALE/);
+    await assert.rejects(store.command({...replay,disputeEvent:undefined}),/STALE/);
+    await assert.rejects(store.command({...replay,disputeEvent:randomUUID()}),/STALE/);
+    await correction.click();
+    const picker = page.getByRole('combobox',{name:'Replay reference'});
+    await picker.fill('WRONG');
+    await page.getByRole('option',{name:'SYN-LAB-WRONG'}).click();
+    await page.getByText(/The proposed rate differs/).waitFor();
+    const startReplay = button('Replay with references');
+    assert.ok(await startReplay.isDisabled());
+    for(const width of [1440,320]) {
+      await page.setViewportSize({width,height:850});
+      const chooser = page.locator('.replay-picker');
+      assert.ok(await chooser.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS) await chooser.screenshot({path:process.env.PLAN_SHOTS+'disputed-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1440,height:900});
+    await picker.fill('RIGHT');
+    await page.getByRole('option',{name:'SYN-LAB-RIGHT'}).click();
+    assert.ok(await startReplay.isEnabled());
+    await store.command(replay);
+    assert.equal((await current(ids[0])).version,disputed.version);
     await page.goto(origin+'/?team=admin&search=Compare%20corrected%20schedule');
     await page.getByText('Operations · Compare corrected schedule',{exact:true}).waitFor();
     await page.getByRole('link',{name:first.id.slice(0,8).toUpperCase(),exact:true}).click();
@@ -327,6 +358,7 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await button('Return for clarification').click();
     await support.getByText('Clarification requested').waitFor();
     await verifyQueue('Obtain corrected allowance',390);
+    await assert.rejects(store.command({...replay,id:randomUUID()}),/STALE/);
     const correctedSource = await current(ids[0]);
     assert.deepEqual([correctedSource.owner,correctedSource.escalated,correctedSource.claim,correctedSource.payment],
       ['REVIEWER',false,'HELD','NONE']);

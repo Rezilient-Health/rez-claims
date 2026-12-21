@@ -221,6 +221,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('start'),
     replayOf: z.uuid().optional(),
+    disputeEvent: z.uuid().optional(),
     referenceVersion: z
       .string()
       .regex(/^SYN-LAB-[A-Z0-9_-]{1,30}$/)
