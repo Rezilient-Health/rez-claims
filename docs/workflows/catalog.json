@@ -61,6 +61,10 @@
     "stage": "Intake",
     "file": "docs/workflows/intake.md",
     "coverage": [
+      "reply/record_reply",
+      "reply/clarify_reply",
+      "reply/accept_reply",
+      "reply/withdraw_reply",
       "followup/verify_site",
       "followup/verify_rate",
       "followup/verify_route",

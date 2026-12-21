@@ -153,3 +153,11 @@ For the internal test format, supply source bytes plus a detached signature over
 Pricing should obtain a corrected source for invalid settings, duplicate terms or inclusive overlaps within a setting, code system, code width and modifier sequence. Site-specific precedence cannot be inferred. Return source or signature mismatches to the source owner. A conflicting version requires a new version. Never edit accepted source evidence.
 
 The import transaction saves an inactive proposal, audit ID, public key fingerprint, normalized digest and signature. Replaying the same proposal is idempotent. Database guards preserve its terms. Contract authority must separately approve use. Multiple signed versions covering a date remain ambiguous without a verified route. Run node scripts/schedule-tasks.postgres.mjs to verify these controls.
+
+## Mixed-file written responses · RP-1738
+
+From Review queue → Mixed-file holds, Pricing or Finance opens the original receipt and confirms a verification request. Benefits handles site and policy responses. Admin handles internal schedule and route checks. Record the source reference, date received, effective interval and finding after obtaining evidence outside the application. The external party has no login. No message is sent.
+
+The requesting specialist checks all affected service dates. Clarification sends the reason back to the internal owner. An inconclusive reply or partial interval cannot be accepted. A confirmed correction goes to the owner for a source change and recheck. A matching response or withdrawal remains on manual hold for specialist review. The reply cannot set rates or release funds. View dated decisions under Follow-up history. Earlier evidence and duplicate receipts are read-only.
+
+Run node scripts/mixed-receipt-drill.mjs --browser against the built workspace for the role handoff and correction drill.

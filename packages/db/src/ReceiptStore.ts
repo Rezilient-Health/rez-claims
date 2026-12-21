@@ -1,5 +1,5 @@
 import { mixedDetail } from './mixedDetail.js';
-import { MixedQueue, MixedRequest, SiteConfirmation, type EmployeeAudit, type Operator } from '@rez-claims/contracts';
+import { MixedQueue, MixedCommand, SiteConfirmation, type EmployeeAudit, type Operator } from '@rez-claims/contracts';
 import { isDeepStrictEqual } from 'node:util';
 import { inspectFixture837 } from '@rez-claims/x12';
 import { patientLinkFindings } from './patientLinkIssues.js';
@@ -375,19 +375,21 @@ export function createReceiptStore(url: string) {
             if (c.work?.team !== team) continue;
             rows.push({claim:c.claimId,receipt:receipt.receipt_id,reference:c.claimReference,
               received:receipt.received_at.toISOString(),outcome:c.work.outcome,
-              action:c.work.requests.find(r=>r.current)?.action});
+              stage:c.work.stage, action:c.work.requests.find(r=>r.current)?.action});
           }
         }
         return MixedQueue.parse({role:team,rows});
       },{isolationLevel:'RepeatableRead',timeout:15000});
     },
-    async requestMixed(input: MixedRequest, role: Operator, employee?: EmployeeAudit) {
-      if (role !== 'finance' && role !== 'pricing') throw Error('FORBIDDEN');
-      const request = MixedRequest.parse(input);
+    async requestMixed(input: MixedCommand, role: Operator, employee?: EmployeeAudit) {
+      const request = MixedCommand.parse(input);
+      if (!MixedQueue.shape.role.safeParse(role).success ||
+          (request.action === 'record_reply' ? !['benefits','admin'].includes(role) :
+            !['finance','pricing'].includes(role))) throw Error('FORBIDDEN');
       await db.$transaction(async tx => {
         const receipt = await tx.inbound_files.findUniqueOrThrow({where:{receipt_id:request.receipt}});
         if (receipt.duplicate_of || receipt.archive_ref !== receipt.sha256 + '.bin') throw Error('ORIGINAL_REQUIRED');
-        await mixedDetail(tx,db,request.receipt,receipt,false,role,undefined,{request,employee});
+        await mixedDetail(tx,db,request.receipt,receipt,role==='admin'||role==='benefits',role,undefined,{request,employee});
       },{isolationLevel:'Serializable'});
     },
     async confirmSite(input: SiteConfirmation, role: Operator, employee?: EmployeeAudit) {
@@ -448,7 +450,7 @@ export function createReceiptStore(url: string) {
           const file = await mixedDetail(tx,db,original,receipt,withCoverage,siteRole);
           if (id !== original && file.format === 'MIXED_837') {
             for (const claim of file.claims) {
-              if (claim.work) claim.work.options = [];
+              if (claim.work) { claim.work.options = []; claim.work.canRespond = false; }
               for (const line of claim.eligibility?.lines ?? []) {
                 if (line.site) { line.site.canConfirm=false; line.site.choices=[]; }
               }

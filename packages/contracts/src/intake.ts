@@ -122,12 +122,38 @@ export type MixedRequest = z.infer<typeof MixedRequest>;
 export const requestOwner = (action: MixedRequest['action']) =>
   action === 'verify_site' || action === 'verify_policy' ? 'benefits' : 'admin';
 const mixedRole = z.enum(['pricing','finance','admin','benefits']);
+
+const replyBase = MixedRequest.omit({action:true}).extend({
+  requestId:z.uuid(), revision:z.int().nonnegative(),
+});
+export const MixedReply = z.discriminatedUnion('action', [
+  replyBase.extend({
+    action:z.literal('record_reply'), source:siteCode, received:z.iso.date(),
+    start:z.iso.date(), end:z.iso.date(),
+    finding:z.enum(['matches','correction','inconclusive']),
+  }),
+  replyBase.extend({
+    action:z.literal('clarify_reply'), reason:z.enum(['dates','source','conflict']),
+  }),
+  replyBase.extend({action:z.literal('accept_reply')}),
+  replyBase.extend({action:z.literal('withdraw_reply'),reason:z.enum(['superseded','incorrect'])}),
+]);
+export type MixedReply = z.infer<typeof MixedReply>;
+export const MixedCommand = z.union([MixedRequest,MixedReply]);
+export type MixedCommand = z.infer<typeof MixedCommand>;
+const replyEvent = z.strictObject({
+  id:z.uuid(), at:z.iso.datetime(), by:mixedRole, decision:MixedReply,
+});
+export type ReplyEvent = z.infer<typeof replyEvent>;
+export const MixedStage = z.enum(['respond','review','clarify','correct','manual']);
+export type MixedStage = z.infer<typeof MixedStage>;
 export const MixedWork = z.strictObject({
   team: mixedRole, outcome: SpecialistHold.shape.outcome, fingerprint: SiteConfirmation.shape.context,
   options: z.array(FollowupAction),
+  stage:MixedStage.optional(), canRespond:z.boolean(), dates:z.array(z.iso.date()),
   requests: z.array(z.strictObject({
     id: z.uuid(), action: FollowupAction, by: z.enum(['pricing','finance']), at: z.iso.datetime(),
-    current: z.boolean(), outcome: SpecialistHold.shape.outcome,
+    current: z.boolean(), outcome: SpecialistHold.shape.outcome, replies:z.array(replyEvent),
   })),
 });
 export type MixedWork = z.infer<typeof MixedWork>;
@@ -135,7 +161,7 @@ export const MixedQueue = z.strictObject({
   role: mixedRole,
   rows: z.array(z.strictObject({
     claim:z.uuid(), receipt:z.uuid(), reference:z.string(), received:z.iso.datetime(),
-    outcome:SpecialistHold.shape.outcome, action:FollowupAction.optional(),
+    outcome:SpecialistHold.shape.outcome, action:FollowupAction.optional(), stage:MixedStage.optional(),
   })),
 });
 export type MixedQueue = z.infer<typeof MixedQueue>;

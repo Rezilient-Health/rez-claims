@@ -1,7 +1,8 @@
+import { MixedResponse, replyText } from './MixedResponse.js';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
-import { requestOwner, type MixedWork, type MixedRequest } from '@rez-claims/contracts';
+import { requestOwner, type MixedCommand, type MixedWork, type MixedRequest } from '@rez-claims/contracts';
 import { useWorkspaceSubmit } from './commandAccess.js';
 
 export const task = {
@@ -24,7 +25,7 @@ export function MixedFollowup({work,receipt,claim,recipient}: {work:MixedWork;re
   };
   const save = useMutation({
     retry:false,
-    mutationFn: async (command:MixedRequest) => {
+    mutationFn: async (command:MixedCommand) => {
       const response = await submit('/api/mixed-queue',{
         method:'POST',headers:{'Content-Type':'application/json','X-Synthetic-Run':'1'},
         body:JSON.stringify(command),
@@ -42,6 +43,8 @@ export function MixedFollowup({work,receipt,claim,recipient}: {work:MixedWork;re
       {recipient && current.action === 'verify_rate' && <Link className="claim-button" to="/operations?tab=Reference%20data">Check Reference data</Link>}
       {recipient && current.action === 'verify_route' && <Link className="claim-button" to="/operations?tab=Employers">Check employer routes</Link>}
       <span>Payment stays on hold until the source is verified and the claim is rechecked.</span>
+      <MixedResponse key={current.id+current.replies.length} claim={claim} receipt={receipt} work={work} request={current} disabled={save.isPending||save.isError} onSave={cmd=>save.mutate(cmd)} />
+      {save.isError && <button className="claim-button" onClick={async()=>{await refresh();save.reset();}}>Evidence changed or unavailable · Refresh</button>}
     </div> : work.options.length > 0 && <fieldset disabled={save.isPending || save.isSuccess}>
       <legend>Request verification</legend>
       {work.options.length > 1 ? <label>What needs verification?
@@ -80,6 +83,7 @@ export function FollowupHistory({entries}:{entries:MixedWork['requests']}) {
         <b>{entry.outcome} · {entry.current ? 'Current' : 'Earlier evidence'}</b>
         <span>{task[entry.action]} · {teams[entry.by]} → {teams[requestOwner(entry.action)]}</span>
         <small>{new Date(entry.at).toLocaleString()} · Review confirmed</small>
+        {entry.replies.map(r=><small key={r.id}>{teams[r.by]} · {new Date(r.at).toLocaleString()} · {replyText(r.decision)}</small>)}
       </div>)}
     </details>}
   </div>;

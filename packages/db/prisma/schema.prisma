@@ -632,3 +632,11 @@ model schedule_sources {
   proposal_digest String @db.Char(64)
   signature Bytes
 }
+
+model local_mixed_replies {
+  id String @id @db.Uuid
+  request_id String @db.Uuid
+  revision Int
+  evidence Json
+  @@unique([request_id, revision])
+}

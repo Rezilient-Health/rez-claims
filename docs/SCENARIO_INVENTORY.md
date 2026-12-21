@@ -332,6 +332,15 @@ Each row identifies the review owner and suggested check. The service validates 
 | [followup/verify_route](../docs/workflows/intake.md) | Admin | employer group, service site, dated route | Review linked routing for every line | Obtain unambiguous dated routing before funding | Check | [followup/verify_route](../scripts/guided.test.mjs) |
 | [followup/verify_policy](../docs/workflows/intake.md) | Benefits | service date, plan identification, outstanding request | Review available responses before another request | Obtain dated written confirmation internally | Human | [followup/verify_policy](../scripts/guided.test.mjs) |
 
+### reply · RP-1738
+
+| Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
+| --- | --- | --- | --- | --- | --- | --- |
+| [reply/record_reply](../docs/workflows/intake.md) | Specialist | written reference, received date, effective dates, service dates | Record the dated finding for the requesting team | Obtain a written response | Human | [reply/record_reply](../scripts/guided.test.mjs) |
+| [reply/clarify_reply](../docs/workflows/intake.md) | Specialist | written finding, missing dates, conflicting references | Identify the gap for the original internal owner | Retain the hold and obtain clarification | Human | [reply/clarify_reply](../scripts/guided.test.mjs) |
+| [reply/withdraw_reply](../docs/workflows/intake.md) | Specialist | request history, withdrawal reason | Confirm withdrawal and keep the original hold | Refer the case for manual review | Human | [reply/withdraw_reply](../scripts/guided.test.mjs) |
+| [reply/accept_reply](../docs/workflows/intake.md) | Specialist | verified source, service dates, finding | Route any correction to the source owner or retain manual review | Clarify incomplete findings before acceptance | Human | [reply/accept_reply](../scripts/guided.test.mjs) |
+
 ### site · RP-1733
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |

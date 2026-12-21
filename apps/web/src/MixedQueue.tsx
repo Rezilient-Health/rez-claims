@@ -1,3 +1,4 @@
+import { stages } from './MixedResponse.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MixedQueue, type Operator } from '@rez-claims/contracts';
@@ -35,6 +36,7 @@ export function MixedQueuePanel({role,team}: {role:Operator;team:string}) {
       <h2>{teams[data.role]} · Mixed-file holds · {data.rows.length}</h2>
       {data.rows.slice(offset,offset+5).map(row=><div key={row.claim}>
         <span><b>{row.action ? task[row.action] : row.outcome}</b>
+          {row.stage&&<small>{stages[row.stage]}</small>}
           <small>Claim {row.reference} · {row.claim.slice(0,8)} · Received {new Date(row.received).toLocaleDateString()}</small>
         </span>
         <button className="claim-button" onClick={()=>select(row)}>Review hold</button>

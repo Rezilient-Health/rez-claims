@@ -90,7 +90,33 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         await page.waitForURL(/tab=Reference(%20|\+)data/);
         await page.getByRole('heading',{name:'Reference library'}).waitFor();
         await page.waitForLoadState('networkidle');
-      } else await card.getByText(/Check the date and site/).waitFor();
+      } else {
+        await card.getByText(/Check the date and site/).waitFor();
+        await card.getByLabel('Written source reference').fill('SYN-LETTER');
+        await card.getByLabel('Received on').fill('2026-01-01');
+        await card.getByLabel('Effective from').fill('2026-01-01');
+        await card.getByLabel('Effective through').fill('2026-12-31');
+        await card.getByLabel('Finding').selectOption('inconclusive');
+        const save=card.getByRole('button',{name:'Record response'});
+        assert.ok(await save.isDisabled());
+        for(const width of [320,1440]){
+          await page.setViewportSize({width,height:900});
+          assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          if(process.env.MIXED_SHOTS)await card.screenshot({path:process.env.MIXED_SHOTS+'response-'+width+'.png'});
+        }
+        await card.getByRole('checkbox').check();
+        await save.click();
+        await queue.waitFor({state:'detached'});
+        await page.request.post(origin+'/api/session',{headers:{...headers,'x-synthetic-operator':paging.specialist}});
+        await page.reload();
+        await queue.getByRole('button',{name:'Review hold'}).click();
+        await card.getByLabel('Response decision').selectOption('clarify_reply');
+        assert.equal(await card.locator('option[value=accept_reply]').count(),0);
+        await card.getByLabel('Reason').selectOption('source');
+        await card.getByRole('checkbox').check();
+        await card.getByRole('button',{name:'Record decision'}).click();
+        await queue.waitFor({state:'detached'});
+      }
       return;
     }
     if (paging) {

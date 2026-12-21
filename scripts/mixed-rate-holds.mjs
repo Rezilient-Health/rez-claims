@@ -90,6 +90,29 @@ export async function checkMixedRates(root, url, db, receipts, first) {
     assert.equal(received.requests.filter(r=>r.current).length,1);
     assert.equal(received.options.length,0);
     assert.equal(received.team,recipient);
+    const current=received.requests.find(r=>r.current);
+    const revision=current.replies.length;
+    const base={...command,requestId:current.id,revision};
+    const reply={...base,action:'record_reply',source:'SYN-WRITTEN',received:'2026-01-01',
+      start:'2026-01-01',end:'2026-01-02',finding:'matches'};
+    for(const patch of [{end:'2025-01-01'},{received:'2099-01-01'},{confirmed:false},{source:'private'},{receipt:first.duplicate},{revision:revision+1}]){
+      await assert.rejects(receipts.requestMixed({...reply,...patch},recipient));
+    }
+    await assert.rejects(receipts.requestMixed(reply,role));
+    const racing=await Promise.allSettled([1,2].map(()=>receipts.requestMixed(reply,recipient)));
+    assert.equal(racing.filter(r=>r.status==='fulfilled').length,1);
+    const accept={...base,action:'accept_reply',revision:revision+1};
+    await assert.rejects(receipts.requestMixed(accept,role));
+    assert.equal((await receipts.mixedQueue(role)).rows[0].stage,'review');
+    await receipts.requestMixed({...accept,action:'clarify_reply',reason:'dates'},role);
+    assert.equal((await receipts.mixedQueue(recipient)).rows[0].stage,'clarify');
+    await receipts.requestMixed({...reply,revision:revision+2,end:'2026-12-31',finding:'correction',source:'SYN-UPDATE'},recipient);
+    const final=reason?{...accept,revision:revision+3}:{...accept,revision:revision+3,action:'withdraw_reply',reason:'incorrect'};
+    await assert.rejects(receipts.requestMixed(final,recipient));
+    await receipts.requestMixed(final,role);
+    await assert.rejects(receipts.requestMixed(final,role));
+    assert.equal((await receipts.mixedQueue(reason?recipient:role)).rows[0].stage,reason?'correct':'manual');
+    assert.equal((await read()).eligibility.outcome,outcome);
     assert.equal((await read()).eligibility.outcome,outcome);
   };
 
@@ -119,6 +142,7 @@ export async function checkMixedRates(root, url, db, receipts, first) {
     assert.ok(prior.length && prior.every(r=>!r.current));
   }
   assert.equal((await db.query('SELECT count(*)::int n FROM local_mixed_requests')).rows[0].n,6);
+  await assert.rejects(db.query('DELETE FROM local_mixed_replies'),/immutable/);
   await assert.rejects(db.query('DELETE FROM local_mixed_requests'),/immutable/);
   await assert.rejects(db.query("DELETE FROM audit_events WHERE entity='mixed_request'"),/immutable/);
   console.log('Specialist queue ownership, confirmation, concurrent handoff, stale evidence and audit retention passed.');

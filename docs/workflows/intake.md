@@ -40,8 +40,13 @@ AE --> AF
 AF -->|Site or zero-payment policy| AG[Benefits verifies written evidence]
 AF -->|Route or schedule| AH[Admin checks configuration and source]
 AF -->|Evidence changed| AI[Reload current hold before acting]
-AG --> AJ[Record documented correction and recheck. Payment stays blocked]
-AH --> AJ
+AG --> AR[Internal owner records dated source and response]
+AH --> AR
+AR --> AS{Original specialist compares all dates and findings}
+AS -->|Unclear or dates differ| AT[Confirm clarification and return to owner]
+AT --> AR
+AS -->|Withdraw or no correction| AU[Keep manual hold and retain history]
+AS -->|Correction confirmed| AJ[Owner corrects source and rechecks. Payment stays blocked]
 AJ --> L
 H -->|Processing error| I[Retry with the same receipt]
 I --> H

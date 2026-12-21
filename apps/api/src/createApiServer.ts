@@ -11,7 +11,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
-  MixedQueue, MixedRequest, SiteConfirmation, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
+  MixedQueue, MixedCommand, SiteConfirmation, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
   ScheduleBatch,
   PaymentAuditQuery,
   localPaymentAuditCsv, reviewAuditCsv,
@@ -120,7 +120,7 @@ export function createApiServer(
     exerciseStatus?(): Promise<{ state: string; attempt: number }>;
     requestExercise?(restage?: number): Promise<void>;
     mixedQueue?(role: Operator): Promise<MixedQueue>;
-    requestMixed?(input: MixedRequest, role: Operator, employee?: EmployeeAudit): Promise<void>;
+    requestMixed?(input: MixedCommand, role: Operator, employee?: EmployeeAudit): Promise<void>;
     confirmSite?(input: SiteConfirmation, role: Operator, employee?: EmployeeAudit): Promise<void>;
     detail?(id: string, withCoverage?: boolean, siteRole?: Operator): Promise<ReceivedFile | null>;
     list(): Promise<IntakeResponse['receipts']>;
@@ -883,7 +883,6 @@ export function createApiServer(
           } catch { return send(409,{error:'unverified_evidence'}); }
         }
         if (request.method !== 'POST') return send(405,{error:'invalid_method'});
-        if (role !== 'finance' && role !== 'pricing') return send(403,{error:'permission_denied'});
         if (!intake?.requestMixed) return send(503,{error:'intake_unavailable'});
         if (request.headers['content-type'] !== 'application/json' || request.headers['x-synthetic-run'] !== '1')
           return send(403,{error:'synthetic_only'});
@@ -892,9 +891,11 @@ export function createApiServer(
           body += chunk;
           if (body.length > 2048) return send(413,{error:'too_large'});
         }
-        let command: MixedRequest;
-        try { command = MixedRequest.parse(JSON.parse(body)); }
+        let command: MixedCommand;
+        try { command = MixedCommand.parse(JSON.parse(body)); }
         catch { return send(400,{error:'invalid_request'}); }
+        if (command.action === 'record_reply' ? !['admin','benefits'].includes(role) :
+            !['pricing','finance'].includes(role)) return send(403,{error:'permission_denied'});
         if (!(await maySubmit())) return;
         try {
           await intake.requestMixed(command,role,attribution);
