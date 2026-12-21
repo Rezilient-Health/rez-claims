@@ -589,6 +589,8 @@ model local_coding_events {
 }
 
 model local_dispute_events {
+ adjustment Json?
+ authorization_key String? @unique @db.Char(64)
  event_id String @id @db.Uuid
  event audit_events @relation(fields:[event_id],references:[id],onDelete:Restrict)
  request_id String @db.Uuid

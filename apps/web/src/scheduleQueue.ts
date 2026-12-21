@@ -19,6 +19,16 @@ export function scheduleQueueItem(row: Row): {
   next: string;
 } {
   const dispute = row.disputes?.at(-1);
+  const latest = dispute?.events.at(-1);
+  if (latest?.decision === 'AUTHORIZE')
+    return { state: 'Recorded', next: 'Adjustment authorized · Payment held' };
+  if (latest?.decision === 'PROPOSE')
+    return {
+      state: latest.mine ? 'Waiting' : 'Review',
+      next: latest.mine ? 'Await independent Finance review' : 'Review the proposed adjustment',
+    };
+  if (latest?.decision === 'DECLINE')
+    return { state: 'Review', next: 'Adjustment declined · Review the dispute' };
   if (dispute && dispute.events.at(-1)?.decision !== 'NO_CHANGE')
     return {
       state:

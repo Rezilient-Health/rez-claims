@@ -1,3 +1,4 @@
+import { verifyAdjustment } from './finance-adjustment.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { browserSandbox } from './lab-db.mjs';
@@ -40,7 +41,10 @@ await browserSandbox(async ({ url, root, db }) => {
     ids = [];
   const host = {
     route,
-    profiles: [policy, { ...policy, revision: 2, professional: false, outpatient: false }],
+    profiles: [
+      { ...policy, replacementComparison: true, adjustmentReview: true },
+      { ...policy, revision: 2, professional: false, outpatient: false },
+    ],
     readVerifiedArchive: async (hash) => files.get(hash),
   };
   const workspace = tasks.workspace(host);
@@ -56,7 +60,16 @@ await browserSandbox(async ({ url, root, db }) => {
   let current = admin;
   try {
     for (const name of ['office', 'P-replace', 'P-void']) {
-      const bytes = file(name),
+      const bytes =
+          name === 'P-replace'
+            ? Buffer.from(
+                file('multiple')
+                  .toString()
+                  .replace('11:B:1', '11:B:7')
+                  .replace('~HI*', '~REF*F8*SYN-ORIGINAL~HI*')
+                  .replace('SE*28*', 'SE*29*'),
+              )
+            : file(name),
         sha256 = createHash('sha256').update(bytes).digest('hex');
       files.set(sha256, bytes);
       await receipts.record({
@@ -231,6 +244,20 @@ await browserSandbox(async ({ url, root, db }) => {
           }),
         );
         await assert.rejects(db.query('DELETE FROM local_dispute_events'), /immutable/);
+        await verifyAdjustment({
+          history,
+          workspace,
+          id: ids[1],
+          finance,
+          pricing,
+          other: person('finance'),
+          page,
+          panel,
+          db,
+          selectActor: (actor) => {
+            current = actor;
+          },
+        });
         const rows = (await workspace.inbox(pricing)).rows;
         assert.equal(rows.length, 1);
         const cmd = {

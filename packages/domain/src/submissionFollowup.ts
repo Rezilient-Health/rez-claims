@@ -99,6 +99,7 @@ export function financeReview(
 export type FollowupEvidence = {
   history: readonly History[];
   settlement?: {
+    posting?: import('@rez-claims/contracts').PostingEvidence;
     original: string;
     report: Parameters<typeof financeReview>[0];
     bank: Parameters<typeof financeReview>[1];

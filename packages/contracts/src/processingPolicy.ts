@@ -8,6 +8,7 @@ export const ProcessingPolicy = z.strictObject({
   revision: z.int().positive(),
   professional: z.boolean().default(false),
   outpatient: z.boolean().default(false),
+  adjustmentReview: z.literal(true).optional(),
   replacementComparison: z.literal(true).optional(),
   assistance: z.boolean().default(false),
   scheduleVersion: key,
@@ -70,7 +71,37 @@ export const DisputeOpening = z.strictObject({
   deadline: z.iso.date(),
   reference,
 });
+export const PostingEvidence = z.strictObject({
+  original: key,
+  trace: key,
+  reference,
+  amount: z.int().nonnegative(),
+  verified: z.literal(true),
+});
+export type PostingEvidence = z.infer<typeof PostingEvidence>;
+export const Adjustment = z.strictObject({
+  original: key,
+  trace: key,
+  posting: reference,
+  contract: key,
+  kind: z.enum(['SUPPLEMENT', 'RECOVERY', 'CORRECT_835', 'CORRECT_POSTING', 'BALANCED']),
+  amount: z.int().nonnegative(),
+  expected: z.int().nonnegative(),
+  paid: z.int().nonnegative(),
+  remitted: z.int().nonnegative(),
+  posted: z.int().nonnegative(),
+  entries: z
+    .array(z.strictObject({ line: key, entry: key, allowedCents: z.int().positive() }))
+    .min(1),
+});
+export type Adjustment = z.infer<typeof Adjustment>;
 export const ScheduleCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    ...codingRequest,
+    action: z.literal('ADJUSTMENT'),
+    decision: z.enum(['PROPOSE', 'AUTHORIZE', 'DECLINE']),
+    reference,
+  }),
   z.strictObject({
     ...codingRequest,
     action: z.literal('DISPUTE_DECISION'),
@@ -219,6 +250,7 @@ export const ScheduleInbox = z.strictObject({
         .nullable(),
       exposure: z
         .strictObject({
+          adjustment: Adjustment.optional(),
           kind: z.enum(['Replacement', 'Void']),
           expected: z.int().nonnegative(),
           bank: z.enum(['PENDING', 'SETTLED', 'RETURNED']).nullable(),
@@ -260,7 +292,16 @@ export const ScheduleInbox = z.strictObject({
               .array(
                 z.strictObject({
                   mine: z.boolean(),
-                  decision: z.enum(['OPEN', 'ESCALATE', 'NO_CHANGE']),
+                  decision: z.enum([
+                    'OPEN',
+                    'ESCALATE',
+                    'NO_CHANGE',
+                    'PROPOSE',
+                    'AUTHORIZE',
+                    'DECLINE',
+                  ]),
+                  adjustment: Adjustment.nullable(),
+                  current: z.boolean(),
                   reference,
                   recordedAt: z.iso.datetime(),
                 }),
@@ -301,6 +342,7 @@ export type ScheduleInbox = z.infer<typeof ScheduleInbox>;
 // of the employer identifier submitted by a trading partner.
 const cents = z.int().nonnegative();
 const snapshot = z.strictObject({
+  posting: PostingEvidence.optional(),
   original: key,
   payerControl: key,
   submittedReference: key,

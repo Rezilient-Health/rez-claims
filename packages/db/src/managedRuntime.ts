@@ -59,6 +59,7 @@ export function managedRuntime(
           },
         ],
         settlement: {
+          ...(prior.posting ? { posting: prior.posting } : {}),
           original: prior.original,
           expected: prior.expected,
           acknowledged: prior.acknowledged,

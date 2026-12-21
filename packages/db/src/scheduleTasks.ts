@@ -23,6 +23,7 @@ import {
   type ManagedSettings,
 } from '@rez-claims/contracts';
 import {
+  compareAdjustment,
   submissionGate,
   replacementGate,
   competingTerms,
@@ -274,10 +275,22 @@ export function createScheduleTasks(
                 }
               : null;
           const financial = owner === 'finance' && history?.settlement;
+          const corrected =
+            financial &&
+            policy.adjustmentReview &&
+            item.frequency === '7' &&
+            followup?.step !== 'VERIFY_PRIOR_FINANCES'
+              ? replacementGate(item, plan, policy, schedule)
+              : undefined;
+          const adjustment =
+            financial && corrected?.status === 'REVIEW_REQUIRED'
+              ? compareAdjustment(financial, policy.scheduleVersion, corrected.matches)
+              : undefined;
           const evidence = {
             ...(financial && followup?.step !== 'VERIFY_PRIOR_FINANCES' && !settlement
               ? {
                   exposure: {
+                    ...(adjustment ? { adjustment } : {}),
                     kind: item.frequency === '7' ? 'Replacement' : 'Void',
                     expected: financial.expected,
                     bank: financial.bank?.state ?? null,
@@ -433,8 +446,20 @@ export function createScheduleTasks(
               archive: receipt.sha256,
               owner,
             });
-            if ('action' in review && review.action === 'DISPUTE_DECISION') {
-              await decideDispute(tx, employee, review, currentDispute);
+            if (
+              'action' in review &&
+              (review.action === 'DISPUTE_DECISION' || review.action === 'ADJUSTMENT')
+            ) {
+              await decideDispute(
+                tx,
+                employee,
+                review,
+                currentDispute,
+                adjustment,
+                adjustment
+                  ? digest([policy.organization, policy.group, adjustment.original])
+                  : undefined,
+              );
               return {
                 taskId: latest.id,
                 revision: latest.revision,
@@ -546,6 +571,16 @@ export function createScheduleTasks(
                 )
                   throw Error('REVIEW_NOT_ALLOWED');
               }
+              const original = (unpaidVoid ?? settlement)?.original;
+              if (
+                original &&
+                (await tx.local_dispute_events.findUnique({
+                  where: {
+                    authorization_key: digest([policy.organization, policy.group, original]),
+                  },
+                }))
+              )
+                throw Error('ADJUSTMENT_ALREADY_AUTHORIZED');
               const event = await tx.audit_events.create({
                 data: {
                   actor: owner,

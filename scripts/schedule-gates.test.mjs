@@ -376,3 +376,50 @@ test('Finance blocks corrections against conflicting, pending, returned and remi
     }
   }
 });
+test('signed replacement amounts separate true differences from posting and 835 errors', async () => {
+  const { compareAdjustment } = await import('@rez-claims/domain');
+  const entries = [
+    { line: '1', entry: 'A', allowedCents: 750 },
+    { line: '2', entry: 'B', allowedCents: 250 },
+  ];
+  const run = (paid, remitted = paid, posted = remitted, patch = {}) =>
+    compareAdjustment(
+      {
+        original: 'OLD',
+        acknowledged: true,
+        expected: paid,
+        report: { issues: [], evidence: { trace: 'TRACE', paid: remitted, payment: remitted } },
+        bank: { state: 'SETTLED', trace: 'TRACE', amount: paid },
+        posting: {
+          original: 'OLD',
+          verified: true,
+          amount: posted,
+          trace: 'TRACE',
+          reference: 'SYN-POST',
+        },
+        ...patch,
+      },
+      'V1',
+      entries,
+    );
+  for (const [args, kind, amount] of [
+    [[700], 'SUPPLEMENT', 300],
+    [[1001], 'RECOVERY', 1],
+    [[900, 800, 700], 'CORRECT_835', 100],
+    [[1100, 1100, 0], 'CORRECT_POSTING', 1100],
+    [[1000], 'BALANCED', 0],
+  ]) {
+    const a = run(...args);
+    assert.deepEqual([a.kind, a.amount, a.expected], [kind, amount, 1000]);
+  }
+  for (const patch of [
+    { posting: undefined },
+    { original: 'OTHER' },
+    { acknowledged: false },
+    { bank: { state: 'RETURNED', trace: 'TRACE', amount: 500 } },
+    { bank: { state: 'PENDING', trace: 'TRACE', amount: 500 } },
+    { bank: { state: 'SETTLED', trace: 'OTHER', amount: 500 } },
+  ])
+    assert.equal(run(500, 500, 500, patch), undefined);
+  assert.equal(ProcessingPolicy.parse(policy).adjustmentReview, undefined);
+});

@@ -165,6 +165,7 @@ export function scheduleWorkspace(
  'deadline',to_char(d.deadline,'YYYY-MM-DD'),'reference',d.reference,
  'contract',old.evidence->>'schedule','owner',old.evidence->>'owner',
  'events',(SELECT jsonb_agg(jsonb_build_object('decision',e.decision,'reference',e.reference,
+ 'adjustment',e.adjustment,'current',e.task_id=t.id,
  'mine',a.employee_id=${employee.employeeId}::uuid,
  'recordedAt',to_char(a.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY e.sequence)
  FROM local_dispute_events e JOIN audit_events a ON a.id=e.event_id WHERE e.request_id=old.id))

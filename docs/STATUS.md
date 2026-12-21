@@ -8,7 +8,7 @@
 
 **Lane 2 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1802 · 2.7 Underpayment and overpayment · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1746 · 2.8 Corrected remittance · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.6 Dispute case · local, pending acceptance |
-| Current item | 2.7 Underpayment and overpayment · RP-1802 |
+| Previous item | 2.7 Underpayment and overpayment · local, pending acceptance |
+| Current item | 2.8 Corrected remittance · RP-1746 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/claims-disputes / d1b9dbf |
+| Branch / base | work/rp-1802-adjustments / 9038867 |
 | Scope / paths | Correction evidence, schedule review and financial exposure |
-| Next concrete step | Compare expected, paid, remitted and posted amounts before independent authorization |
-| Next item in phase | 2.8 Corrected remittance |
-| Next queued package | 2.8 Corrected remittance |
+| Next concrete step | Link corrected remittance evidence and test concurrent staging |
+| Next item in phase | 2.9 Authority |
+| Next queued package | 2.9 Authority |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 386 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 387 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · RP-1802 · Financial adjustments
+
+Signed replacement lines, the original settlement, 835 and verified posting drive a default-off comparison. A two-line drill verified recovery decline and supplemental authorization by separate employees. Missing posting, stale evidence, self-approval and repeated authorization were blocked. No financial posting occurred. Inspected desktop and phone layouts. All 387 checks passed. Revision 663b39d6 awaits approval. R09 remains open.
 
 ## December 21 · RP-1802 · Disputed findings
 

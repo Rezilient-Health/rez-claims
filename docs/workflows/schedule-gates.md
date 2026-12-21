@@ -12,6 +12,18 @@ VIEW -->|Assigned team| QUEUE{Current task state}
 QUEUE -->|Review| NA
 NA -->|Dispute| CASE[Record reason, amount, deadline, evidence and original contract]
 CASE --> OWNER[Responsible internal team verifies new response evidence]
+OWNER -->|Paid replacement| AMTS{Signed lines and verified trace, 835 and posting?}
+AMTS -->|No| FH
+AMTS -->|Yes| GAP{Which amounts differ?}
+GAP -->|Bank versus 835| FIX[Propose 835 correction]
+GAP -->|Posting versus 835| FIXP[Propose posting correction]
+GAP -->|Rate versus confirmed payment| MONEY[Propose supplement or recovery]
+GAP -->|Balanced| CLOSE
+FIX --> APPROVE{Different Finance employee confirms unchanged evidence?}
+FIXP --> APPROVE
+MONEY --> APPROVE
+APPROVE -->|Decline or stale| FH
+APPROVE -->|Approve once| QUAR[Record authorization only and retain payment hold]
 OWNER -->|Escalate once| ESC[Request independent review and retain hold]
 ESC --> SECOND[Different employee on the owning team reviews response]
 SECOND -->|Confirm no change| CLOSE

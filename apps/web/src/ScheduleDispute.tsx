@@ -8,7 +8,46 @@ const reasons = {
   PAYMENT: 'Payment amount',
   REMITTANCE: '835 discrepancy',
 };
+const kinds = {
+  SUPPLEMENT: 'Supplemental payment',
+  RECOVERY: 'Recovery',
+  CORRECT_835: '835 correction',
+  CORRECT_POSTING: 'Posting correction',
+  BALANCED: 'No difference',
+};
+const usd = (n: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n / 100);
+export function FinancialComparison({
+  data,
+}: {
+  data: import('@rez-claims/contracts').Adjustment;
+}) {
+  return (
+    <div className="finance-comparison">
+      <b>
+        {kinds[data.kind]} · {usd(data.amount)}
+      </b>
+      <span>
+        Signed schedule {data.contract} · {usd(data.expected)} expected
+      </span>
+      {data.entries.map((entry) => (
+        <small key={entry.line}>
+          Line {entry.line} · Entry {entry.entry} · {usd(entry.allowedCents)}
+        </small>
+      ))}
+      <span>Bank · {usd(data.paid)} paid</span>
+      <span>835 · {usd(data.remitted)} remitted</span>
+      <span>Posting · {usd(data.posted)} applied</span>
+      <small>
+        Original {data.original} · Trace {data.trace} · Posting {data.posting}
+      </small>
+    </div>
+  );
+}
 const decisions = {
+  PROPOSE: 'Proposed for Finance review',
+  AUTHORIZE: 'Authorized for internal staging',
+  DECLINE: 'Adjustment declined',
   OPEN: 'Opened',
   ESCALATE: 'Escalated for independent review',
   NO_CHANGE: 'Closed without adjustment',
@@ -77,6 +116,14 @@ export function ScheduleDispute({
   const [checked, set] = useState(false);
   const last = record.events.at(-1)!;
   const closed = last.decision === 'NO_CHANGE';
+  const pending = last.decision === 'PROPOSE';
+  const comparison = row.exposure?.adjustment;
+  const canPropose =
+    comparison &&
+    comparison.amount > 0 &&
+    comparison.amount === record.amount &&
+    record.reason !== 'CODING' &&
+    !record.events.some((e) => e.decision === 'PROPOSE');
   return (
     <div className="coding-request">
       <b>
@@ -91,9 +138,17 @@ export function ScheduleDispute({
           {decisions[e.decision]} · {e.reference} · {new Date(e.recordedAt).toLocaleString()}
         </small>
       ))}
-      {closed ? (
+      {(pending || last.decision === 'AUTHORIZE') && !last.current && last.adjustment && (
+        <>
+          <b>Earlier proposal</b>
+          <FinancialComparison data={last.adjustment} />
+        </>
+      )}
+      {last.decision === 'AUTHORIZE' ? (
+        <b>Authorized for internal staging only. Payment remains blocked.</b>
+      ) : closed ? (
         <b>Dispute closed · Payment held</b>
-      ) : last.decision === 'ESCALATE' && last.mine ? (
+      ) : (pending || last.decision === 'ESCALATE') && last.mine ? (
         <b>Another member of your team must review the response. Payment stays on hold.</b>
       ) : (
         <form
@@ -104,6 +159,19 @@ export function ScheduleDispute({
             e.preventDefault();
             if (!checked) return;
             const data = new FormData(e.currentTarget);
+            const decision = String(data.get('decision'));
+            const fields = {
+              taskId: row.taskId,
+              requestId: record.requestId,
+              fingerprint: row.fingerprint,
+              sequence: record.events.length,
+              reference: String(data.get('reference')),
+              confirmed: true as const,
+            };
+            if (decision === 'PROPOSE' || decision === 'AUTHORIZE' || decision === 'DECLINE') {
+              save({ ...fields, action: 'ADJUSTMENT', decision });
+              return;
+            }
             save({
               action: 'DISPUTE_DECISION',
               taskId: row.taskId,
@@ -116,14 +184,33 @@ export function ScheduleDispute({
             });
           }}
         >
+          {pending && !last.current && (
+            <b>Evidence changed. Decline this proposal before reviewing the new amounts.</b>
+          )}
           <label>
             Dispute decision
             <select name="decision" required defaultValue="">
               <option value="">Choose a decision</option>
-              {last.decision === 'OPEN' && (
-                <option value="ESCALATE">Escalate for independent review</option>
+              {pending ? (
+                <>
+                  {last.current && (
+                    <option value="AUTHORIZE">Authorize for internal staging</option>
+                  )}
+                  <option value="DECLINE">Decline adjustment</option>
+                </>
+              ) : (
+                <>
+                  {canPropose && (
+                    <option value="PROPOSE">
+                      Propose {kinds[comparison.kind].toLowerCase()} · {usd(comparison.amount)}
+                    </option>
+                  )}
+                  {last.decision === 'OPEN' && (
+                    <option value="ESCALATE">Escalate for independent review</option>
+                  )}
+                  <option value="NO_CHANGE">Close without adjustment</option>
+                </>
               )}
-              <option value="NO_CHANGE">Close without adjustment</option>
             </select>
           </label>
           <Reference />
