@@ -89,17 +89,26 @@ const prior = {
     document,
   },
 };
+const voidItem = inspectTestSubmissions(file('P-void'))[0];
+for (const change of [
+  { form: '837I' },
+  { issues: ['CLAIM_HEADER'] },
+  { prior: [] },
+  { prior: ['SYN-ORIGINAL', 'OTHER'] },
+  { frequency: '7' },
+]) {
+  assert.equal(
+    verifiedSettlement({ ...voidItem, ...change }, prior, 'REVIEW_REVERSAL_AND_835'),
+    null,
+  );
+}
 for (const change of [
   { provider: 'OTHER' },
   { billed: 1 },
   { submittedReference: 'OTHER' },
   { correction: { ...prior.correction, approvedDigest: '0'.repeat(64) } },
 ]) {
-  const result = verifiedSettlement(
-    { frequency: '8', prior: ['SYN-ORIGINAL'] },
-    { ...prior, ...change },
-    'REVIEW_REVERSAL_AND_835',
-  );
+  const result = verifiedSettlement(voidItem, { ...prior, ...change }, 'REVIEW_REVERSAL_AND_835');
   assert.equal(result.authorized, false);
 }
 await browserSandbox(async ({ url, db, root }) => {
@@ -247,6 +256,11 @@ await browserSandbox(async ({ url, db, root }) => {
     );
     assert.deepEqual(check.differences, ['location', 'modifiers', 'effective dates']);
     assert.equal(check.matches, false);
+    for (const change of [{}, { original: 'OTHER' }, { payerControl: 'OTHER' }]) {
+      const reused = structuredClone(settings);
+      reused.receipts[3].prior = { ...prior, ...change };
+      assert.throws(() => managedRuntime(url, reused, readVerifiedArchive), /Ambiguous original/);
+    }
     const conflict = structuredClone(settings);
     conflict.receipts[2].unpaidOriginal.payerControl = prior.payerControl;
     assert.throws(() => managedRuntime(url, conflict, readVerifiedArchive));

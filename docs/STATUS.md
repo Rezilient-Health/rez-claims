@@ -8,7 +8,7 @@
 
 **Lane 2 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1724 · 2.1 Original claim linkage · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1736 · 2.2 Unpaid replacement comparison · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.8 Role-specific schedule review · local, pending acceptance |
-| Current item | 2.1 Original claim linkage · RP-1724 |
+| Previous item | 2.1 Original claim linkage · local, pending acceptance |
+| Current item | 2.2 Unpaid replacement comparison · RP-1736 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-role-review / d0f645b |
+| Branch / base | work/rp-1724-original-linkage / 5ebd2d6 |
 | Scope / paths | Guided decisions, 837 and 835 fixtures, hold reasons and workflow coverage |
-| Next concrete step | Check missing, conflicting and reused F8 references against scoped claim history |
-| Next item in phase | 2.2 Unpaid replacement comparison |
-| Next queued package | 2.2 Unpaid replacement comparison |
+| Next concrete step | Verify unpaid comparison and signed-rate controls for both forms |
+| Next item in phase | 2.3 Corrected line disposition |
+| Next queued package | 2.3 Corrected line disposition |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 383 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 384 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · RP-1724 · Original claim linkage
+
+Both claim forms require one claim-level F8 and one verified original in the same employer, group and form. A conflicting or reused assignment fails configuration validation before processing. A misplaced line reference requires source review. Settlement checks independently reject a different form, extra controls or source issues. The managed drill and all 384 checks passed. All diagrams rendered at three widths. Revision f79627fc awaits approval. Partner reference conventions remain open.
 
 ## December 21 · RP-1743 and RP-1790 · Role review and Lane 1 verification
 

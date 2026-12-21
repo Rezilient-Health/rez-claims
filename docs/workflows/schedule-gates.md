@@ -20,8 +20,8 @@ AB -->|Yes| AD[Worker verifies assigned archives on activation]
 AD --> A[Verified archive and registered control] --> B{Group and setting enabled?}
 B -->|No| C[Hold for scope review]
 B -->|Yes| D{Original bill?}
-D -->|Replacement or void| E[Require a unique scoped original]
-E -->|Missing or ambiguous| ER[Hold for original claim evidence]
+D -->|Replacement or void| E[Match one claim F8 by employer, group and form]
+E -->|Missing, conflicting or reused| ER[Hold for original claim evidence]
 E -->|Verified| F{Prior payment or 835?}
 F -->|Yes| G[Finance reviews reversal and return exposure]
 F -->|No| H{Replacement with verified unpaid original?}

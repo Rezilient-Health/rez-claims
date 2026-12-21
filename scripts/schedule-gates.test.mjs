@@ -201,3 +201,60 @@ test('competing terms stay scoped to the effective signed schedule and authorize
     );
   }
 });
+test('professional and institutional corrections require a one-to-one scoped F8 link', () => {
+  for (const prefix of ['P', 'I']) {
+    for (const kind of ['replace', 'void']) {
+      const item = claim(prefix + '-' + kind);
+      const h = {
+        organization: policy.organization,
+        group: policy.group,
+        form: item.form,
+        payerControl: item.prior[0],
+        claimId: 'original',
+        verified: true,
+        payment: 'NONE',
+        remit: 'NONE',
+      };
+      const review = (...history) => correctionReview(item, policy, history);
+      for (const history of [
+        [h, { ...h, payerControl: 'OTHER' }],
+        [h, { ...h, claimId: 'second' }],
+        [{ ...h, verified: 'false' }],
+        [{ ...h, claimId: ' ' }],
+      ]) {
+        assert.deepEqual(review(...history), {
+          step: 'VERIFY_ORIGINAL',
+          role: 'reviewer',
+          paymentAllowed: false,
+        });
+      }
+      for (const foreign of [
+        { organization: 'OTHER' },
+        { group: 'OTHER' },
+        { form: prefix === 'P' ? '837I' : '837P' },
+      ]) {
+        assert.equal(review({ ...h, ...foreign }).step, 'VERIFY_ORIGINAL');
+        assert.equal(review(h, { ...h, ...foreign }).original, h.claimId);
+      }
+      for (const prior of [
+        [],
+        [' '],
+        [h.payerControl, h.payerControl],
+        [h.payerControl, 'OTHER'],
+      ]) {
+        assert.equal(
+          correctionReview({ ...item, prior }, policy, [h]).step,
+          'REQUEST_ORIGINAL_CONTROL',
+        );
+      }
+      const misplaced = file(prefix + '-' + kind)
+        .toString()
+        .replace('REF*F8*SYN-ORIGINAL~', '')
+        .replace('LX*1~', 'LX*1~REF*F8*SYN-ORIGINAL~');
+      const [parsed] = inspectTestSubmissions(Buffer.from(misplaced));
+      assert.deepEqual(parsed.prior, []);
+      assert.ok(parsed.issues.includes('MISPLACED_ORIGINAL_CONTROL'));
+      assert.equal(correctionReview(parsed, policy, [h]).step, 'VERIFY_SOURCE');
+    }
+  }
+});

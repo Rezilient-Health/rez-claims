@@ -170,7 +170,10 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
     if (tag === 'LIN' || tag === 'CTP' || (tag === 'SV2' && /^(025[0-9]|0636)$/.test(a)))
       claim.drugDetail = true;
     if (tag === 'SBR') claim.otherCoverage = true;
-    if (tag === 'REF' && a === 'F8' && !line) claim.prior.push(b.trim());
+    if (tag === 'REF' && a === 'F8') {
+      if (line) claim.issues.push('MISPLACED_ORIGINAL_CONTROL');
+      else claim.prior.push(b.trim());
+    }
     if (tag === 'DTP' && a === '434' && !line) {
       if (claim.statement.length) claim.issues.push('MULTIPLE_STATEMENTS');
       claim.statement = interval(b, c);
