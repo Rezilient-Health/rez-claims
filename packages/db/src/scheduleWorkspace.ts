@@ -1,3 +1,4 @@
+import {correctionAudit} from './correctionAudit.js';
 import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -86,6 +87,13 @@ export function scheduleWorkspace(
  ORDER BY t.receipt_id,t.ordinal`;
   }
   return {
+    async correctionExport(employee:EmployeeAudit,requestId:string){
+      return db.$transaction(async tx=>{
+        const p=await active(tx);
+        if(!p)throw Error('NO_POLICY');
+        return correctionAudit(tx,employee,p,requestId);
+      },{isolationLevel:'RepeatableRead'});
+    },
     async activeRevision() {
       return (await db.$transaction(active))?.revision ?? null;
     },

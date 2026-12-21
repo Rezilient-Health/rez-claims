@@ -1,0 +1,190 @@
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  Adjustment,
+  CorrectionChain,
+  type EmployeeAudit,
+  type ProcessingPolicy,
+} from '@rez-claims/contracts';
+import type { Prisma } from './generated/prisma/client.js';
+
+const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+function cell(x: string | number) {
+  if (typeof x === 'number' && Number.isSafeInteger(x)) return String(x);
+  if (typeof x !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(x))
+    throw Error('INVALID_AUDIT_FIELD');
+  return x;
+}
+
+// Open disputes can span contract revisions. Restrict every event to the
+// original receipt, ordinal and employer and verify the independent approval.
+export async function correctionAudit(
+  tx: Prisma.TransactionClient,
+  actor: EmployeeAudit,
+  policy: ProcessingPolicy,
+  requestId: string,
+) {
+  if (actor.role !== 'finance' || !actor.employeeId || !policy.correctionStaging)
+    throw Error('FORBIDDEN');
+  const review = await tx.local_schedule_reviews.findFirst({
+    where: {
+      task_id: requestId,
+      task: {
+        AND: [
+          { evidence: { path: ['organization'], equals: policy.organization } },
+          { evidence: { path: ['group'], equals: policy.group } },
+          { evidence: { path: ['owner'], equals: 'finance' } },
+        ],
+      },
+    },
+    include: {
+      task: { include: { receipt: true } },
+      dispute_events: {
+        orderBy: { sequence: 'asc' },
+        include: {
+          task: true,
+          event: true,
+          correction_chain: { include: { event: true, controls: true } },
+        },
+      },
+    },
+  });
+  if (!review) throw Error('INVALID_SCOPE');
+  const events = review.dispute_events;
+  const first = events[0],
+    auth = events.at(-1),
+    proposed = events.at(-2);
+  const staged = auth?.correction_chain;
+  if (
+    !review.confirmed ||
+    review.outcome !== 'DISPUTE' ||
+    !first?.reason ||
+    first.event_id !== review.event_id ||
+    first.decision !== 'OPEN' ||
+    first.task_id !== requestId ||
+    !staged ||
+    !auth.authorization_key ||
+    auth.decision !== 'AUTHORIZE' ||
+    proposed?.decision !== 'PROPOSE' ||
+    proposed.task_id !== auth.task_id ||
+    proposed.event.employee_id === auth.event.employee_id ||
+    !isDeepStrictEqual(proposed.adjustment, auth.adjustment)
+  )
+    throw Error('INVALID_HISTORY');
+  const { receipt_id, ordinal, receipt } = review.task;
+  const adjustment = Adjustment.parse(auth.adjustment);
+  const chain = CorrectionChain.parse(staged.chain);
+  const saved = auth.task.evidence as { exposure?: { chain?: unknown; adjustment?: unknown } };
+  if (
+    !isDeepStrictEqual(chain, saved.exposure?.chain) ||
+    !isDeepStrictEqual(adjustment, saved.exposure?.adjustment) ||
+    first.amount !== BigInt(adjustment.amount) ||
+    chain.original.amount !== adjustment.remitted ||
+    chain.reversal.amount !== -chain.original.amount ||
+    chain.subsequent.amount !== adjustment.expected
+  )
+    throw Error('INVALID_HISTORY');
+  const keys = Object.values(chain).flatMap((link) =>
+    (['trace', 'control'] as const).map((k) =>
+      hash(JSON.stringify([policy.organization, policy.group, k, link[k]])),
+    ),
+  );
+  if (
+    keys.length !== new Set(keys).size ||
+    !isDeepStrictEqual(keys.sort(), staged.controls.map((c) => c.scope_key).sort())
+  )
+    throw Error('INVALID_CONTROLS');
+  const rows = [
+    'request,receipt,ordinal,archive_sha256,task,revision,policy_revision,policy_sha256,schedule,sequence,event,recorded_utc,role,employee,action,reason,evidence,result,amount_cents',
+  ];
+  let seq = 0;
+  function append(
+    task: (typeof events)[number]['task'],
+    event: (typeof events)[number]['event'],
+    action: string,
+    reference: string,
+    result: string,
+    amount: number,
+  ) {
+    const data = task.evidence as {
+      group: string;
+      organization: string;
+      owner: string;
+      archive: string;
+      schedule: string;
+    };
+    if (
+      task.receipt_id !== receipt_id ||
+      task.ordinal !== ordinal ||
+      data.archive !== receipt.sha256 ||
+      data.group !== policy.group ||
+      data.organization !== policy.organization ||
+      data.owner !== 'finance' ||
+      event.entity !== 'schedule_task' ||
+      event.entity_id !== task.id ||
+      event.actor !== 'finance' ||
+      event.employee_role !== 'finance' ||
+      !event.employee_id ||
+      event.action !== action
+    )
+      throw Error('INVALID_SCOPE');
+    rows.push(
+      [
+        requestId,
+        receipt_id,
+        ordinal,
+        receipt.sha256,
+        task.id,
+        task.revision,
+        task.policy_revision,
+        task.policy_hash,
+        data.schedule,
+        ++seq,
+        event.id,
+        event.at.toISOString(),
+        event.employee_role,
+        event.employee_id,
+        action,
+        first!.reason!,
+        reference,
+        result,
+        amount,
+      ]
+        .map(cell)
+        .join(','),
+    );
+  }
+  for (const [i, e] of events.entries()) {
+    if (e.sequence !== i + 1) throw Error('INVALID_SEQUENCE');
+    append(
+      e.task,
+      e.event,
+      i ? 'DISPUTE_' + e.decision : 'DISPUTE',
+      e.reference,
+      e.decision,
+      Number(first.amount),
+    );
+  }
+  for (const key of ['original', 'reversal', 'subsequent'] as const) {
+    const link = chain[key];
+    append(
+      auth.task,
+      staged.event,
+      'STAGE_CORRECTION',
+      hash(link.document),
+      key.toUpperCase(),
+      link.amount,
+    );
+  }
+  await tx.audit_events.create({
+    data: {
+      actor: 'finance',
+      employee_id: actor.employeeId,
+      employee_role: 'finance',
+      entity: 'correction_export',
+      entity_id: requestId,
+      action: 'PREPARE_CORRECTION_AUDIT',
+    },
+  });
+  return rows.join('\r\n') + '\r\n';
+}

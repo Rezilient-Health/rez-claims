@@ -33,6 +33,9 @@ QUAR --> LINK{Current authorization and verified test documents?}
 LINK -->|Missing or inconsistent| FH
 LINK -->|Complete| STAGE[Finance confirms original, reversal and replacement 835]
 STAGE --> ONCE[Store one linked chain with no delivery or ledger movement]
+ONCE --> EXPORT{Finance scope and complete history verified?}
+EXPORT -->|No| BLOCKCSV[Withhold export and check original records]
+EXPORT -->|Yes| CSV[Record export preparation and recheck the employee before download]
 OWNER -->|Escalate once| ESC[Request independent review and retain hold]
 ESC --> SECOND[Different employee on the owning team reviews response]
 SECOND -->|Confirm no change| CLOSE

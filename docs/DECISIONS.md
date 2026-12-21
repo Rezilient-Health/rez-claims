@@ -193,3 +193,17 @@ Open for policy approval before implementing final disposition
 ### E2.58 · Plan evidence ownership
 
 Richard confirmed that Claims Review or Benefits contacts the external plan authority and records the outcome internally. No external interactive role is needed. [Plan-rule workflow and gaps](PLAN_RULES.md) documents the sample reference, source checks and exclusions. Authority to publish a shared rule, final zero-payment disposition and corresponding 835 treatment remain open.
+
+## Reporting agreement · Lane 7.7 · R14 and R15
+
+Open. Reporting, Finance and Privacy need to approve each recipient, employer scope, purpose, measures, delivery schedule, channel, retention, access audit and worked example. Keep external distribution off until those decisions are recorded for the applicable revision.
+
+| Audience | Proposed evidence for review | Unresolved approval |
+| --- | --- | --- |
+| Employer | Aggregate utilization, plan liability, actual net paid, returns and savings against the same dated population | Attribution, suppression thresholds, exclusions and benchmark source |
+| Carrier | Only the agreed claim fields for the approved group and reporting period | Minimum necessary detail, file specification and return treatment |
+| Stop-loss | Per-person liability and net paid, excluding member share | Covered services, attachment points, aggregation and recovery policy |
+| Yuzu | No claims report access or export | Purpose, identity mapping and field-level visibility |
+| Finance audit | Employee, role, event time, source version, decision, correction and recovery references | Retention, authorized reviewers, secure storage and reconciliation sign-off |
+
+Keep receipt date, service date and original payment date distinct. Reconcile ledger totals and reversals independently from 835 acknowledgment and Epic posting. A missing benchmark or posting record must remain unknown. Restricted synthetic test grants provide no evidence of business approval.

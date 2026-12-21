@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 
 export async function verifyAdjustment({
   history,
+  alternate,
   workspace,
   id,
   finance,
@@ -193,6 +194,26 @@ export async function verifyAdjustment({
   await stageButton.click();
   await panel.getByText('Linked 835s staged', { exact: true }).waitFor();
   assert.equal(successes, 1);
+  await assert.rejects(workspace.correctionExport(pricing,task.taskId));
+  await assert.rejects(alternate.correctionExport(finance,task.taskId),/INVALID_SCOPE/);
+  await assert.rejects(workspace.correctionExport(finance,id));
+  const audit=await workspace.correctionExport(other,task.taskId);
+  const [header,...entries]=audit.trim().split('\r\n').map(line=>line.split(','));
+  assert.ok(entries.every(e=>e.length===header.length&&e[0]===task.taskId&&e[1]===id));
+  assert.deepEqual(entries.map(e=>e[17]),['OPEN','PROPOSE','AUTHORIZE','ORIGINAL','REVERSAL','SUBSEQUENT']);
+  assert.deepEqual(entries.slice(-3).map(e=>Number(e[18])),[100,-100,3000]);
+  assert.notEqual(entries[1][13],entries[2][13]);
+  assert.doesNotMatch(audit,/SYN-PROVIDER|CLP\*|SYN-P,|SYN-ORIGINAL/);
+  const download=panel.getByRole('button',{name:'Download correction audit'});
+  for(const width of [320,1440]){
+    await page.setViewportSize({width,height:900});
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(process.env.SCOPE_SHOTS)await panel.screenshot({path:process.env.SCOPE_SHOTS+'corrected-'+width+'.png'});
+  }
+  const [saved]=await Promise.all([page.waitForEvent('download'),download.click()]);
+  assert.equal(await (await import('node:fs/promises')).readFile(await saved.path(),'utf8'),audit);
+  await saved.delete();
+  assert.equal((await db.query("SELECT 1 FROM audit_events WHERE entity='correction_export' AND entity_id=$1",[task.taskId])).rowCount,2);
   await page.unroute('**/api/schedule-inbox');
   await open(other);
   assert.equal(await stageButton.count(), 0);

@@ -258,7 +258,14 @@ await browserSandbox(async ({ url, root, db }) => {
           }),
         );
         await assert.rejects(db.query('DELETE FROM local_dispute_events'), /immutable/);
+        const alternate = tasks.workspace({
+          ...host, profiles: [{...host.profiles[0],group:'SYN-OTHER'}],
+        });
+        await alternate.command(admin, {
+          ...activate, fingerprint:(await alternate.inbox(admin)).choices[0].fingerprint,
+        });
         await verifyAdjustment({
+          alternate,
           history,
           workspace,
           id: ids[1],
