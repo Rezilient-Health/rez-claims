@@ -279,3 +279,19 @@ test('percentage preview rejects partial totals, unsafe charges and malformed ra
     undefined,
   );
 });
+
+test('fictional copay follows deductible, caps at allowance and never credits the deductible', () => {
+  const example = { ...plan, copay: 2500 };
+  for (const [allowed, copay, coinsurance, planShare] of [
+    [3000, 0, 0, 0], [4500, 500, 0, 0], [10000, 2500, 700, 2800],
+  ] as const) {
+    const row = simulateBenefits(example,opening,[{...first,allowed}]).rows![0]!;
+    assert.deepEqual([row.copay,row.coinsurance,row.planShare],[copay,coinsurance,planShare]);
+    assert.equal(row.responsibility + row.planShare,allowed);
+    assert.equal(row.individualRemaining,Math.max(0,4000-allowed));
+  }
+  const later = {...second,date:'2027-01-01'};
+  const rebuilt = simulateBenefits(example,opening,[later,second,first,reverse]);
+  assert.deepEqual(rebuilt.rows,simulateBenefits(example,opening,[second,later]).rows);
+  assert.ok(simulateBenefits({...plan,copay:-1},opening,[first]).hold);
+});

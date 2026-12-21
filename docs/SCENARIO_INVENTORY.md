@@ -77,6 +77,13 @@ See [gate tests](../scripts/schedule-gates.test.mjs) and the [schedule workflow]
 
 Each row identifies the review owner and suggested check. The service validates any action. The regression column links to the applicable drill or instruction test. A decision-only test does not prove an end-to-end workflow. Use the [scope map](SCOPE_LANES.md) for remaining approvals and external dependencies.
 
+### benefits · RP-1737
+
+| Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
+| --- | --- | --- | --- | --- | --- | --- |
+| [benefits/service](../docs/workflows/benefit-comparison.md) | Benefits | fictional allowance, opening credits, sample copay | Compare calculated shares without posting | Recover the missing opening balance | Check | [benefits/service](../scripts/copay-browser.mjs) |
+| [benefits/reverse](../docs/workflows/benefit-comparison.md) | Benefits | original service, reversal history, opening credits | Rebuild the fictional allocation in service order | Obtain the original service and prior events | Check | [benefits/reverse](../scripts/copay-browser.mjs) |
+
 ### workspace · RP-1790, RP-1801
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |

@@ -122,6 +122,7 @@ function PlanCard({
                       </span>
                       <small>
                         Deductible {money(from?.deductible ?? 0)} → {money(to?.deductible ?? 0)} ·
+                        {plan.copay ? 'Copay ' + money(from?.copay ?? 0) + ' → ' + money(to?.copay ?? 0) + ' · ' : ''}
                         Coinsurance {money(from?.coinsurance ?? 0)} → {money(to?.coinsurance ?? 0)}
                       </small>
                     </div>
@@ -160,7 +161,7 @@ function PlanCard({
                 {r.id} · {r.member} · {r.date}
               </strong>
               <span>
-                Deductible {money(r.deductible)} + coinsurance {money(r.coinsurance)}
+                Deductible {money(r.deductible)}{plan.copay ? ' + copay ' + money(r.copay) : ''} + coinsurance {money(r.coinsurance)}
               </span>
               <span>
                 Member {money(r.responsibility)} · Plan {money(r.planShare)}
@@ -198,6 +199,7 @@ export function BenefitLab() {
   const [date, changeDate] = useState('2026-02-01');
   const [amount, charge] = useState('500.00');
   const [availability, setAvailability] = useState('Available');
+  const [copay, setCopay] = useState(0);
   const [hsa, setHsa] = useState(true);
   const [credits, edit] = useState<Record<string, string>>({});
   const credit = (year: LabOpening, member: 'Subscriber' | 'Dependent') =>
@@ -271,6 +273,7 @@ export function BenefitLab() {
               charge('500.00');
               setAvailability('Available');
               setHsa(true);
+              setCopay(0);
             }}
           >
             Reset examples
@@ -278,7 +281,7 @@ export function BenefitLab() {
         </div>
         <p>
           Fictional plans · Two people share a family limit. Each service uses the smaller remaining
-          deductible, then member coinsurance on the rest. Examples stay in this tab and never bill
+          deductible, then the selected copay up to the remaining allowance, then coinsurance. Examples stay in this tab and never bill
           a member.
         </p>
         <p>
@@ -329,6 +332,14 @@ export function BenefitLab() {
               <option>Missing 2026</option>
               <option>Missing 2027</option>
               <option value="Missing">Missing both years</option>
+            </select>
+          </label>
+          <label>
+            Sample copay per service
+            <select value={copay} onChange={(e) => setCopay(Number(e.target.value))}>
+              <option value={0}>No copay</option>
+              <option value={2500}>$25</option>
+              <option value={5000}>$50</option>
             </select>
           </label>
           <label>
@@ -392,10 +403,10 @@ export function BenefitLab() {
         </p>
       </section>
       <div className="op-grid">
-        <PlanCard title="Standard example" plan={standard} opening={opening} events={events} />
+        <PlanCard title="Standard example" plan={{ ...standard, copay }} opening={opening} events={events} />
         <PlanCard
           title="High deductible example"
-          plan={{ ...high, hsa }}
+          plan={{ ...high, hsa, copay }}
           opening={opening}
           events={events}
         />

@@ -77,8 +77,10 @@ export function simulateBenefits(
       individual - b[member],
       family - b.Subscriber - b.Dependent,
     );
-    const coinsurance = Number((BigInt(allowed - deductible) * BigInt(memberBps) + 5000n) / 10000n);
-    const responsibility = deductible + coinsurance;
+    // Fictional service-level example only. Copays never increase deductible credits.
+    const copay = Math.min(policy.data.copay ?? 0, allowed - deductible);
+    const coinsurance = Number((BigInt(allowed - deductible - copay) * BigInt(memberBps) + 5000n) / 10000n);
+    const responsibility = deductible + copay + coinsurance;
     b[member] += deductible;
     rows.push({
       id,
@@ -86,6 +88,7 @@ export function simulateBenefits(
       member,
       allowed,
       deductible,
+      copay,
       coinsurance,
       responsibility,
       planShare: allowed - responsibility,
@@ -115,7 +118,7 @@ export function benefitImpact(plan: LabPlan | null, opening: LabOpening[], event
   for (const id of new Set([affected, ...prior.keys(), ...current.keys()])) {
     const from = prior.get(id);
     const to = current.get(id);
-    if (from && to && from.deductible === to.deductible && from.coinsurance === to.coinsurance)
+    if (from && to && from.deductible === to.deductible && from.copay === to.copay && from.coinsurance === to.coinsurance)
       continue;
     memberDelta += (to?.responsibility ?? 0) - (from?.responsibility ?? 0);
     planDelta += (to?.planShare ?? 0) - (from?.planShare ?? 0);
@@ -139,7 +142,7 @@ export function openingImpact(
   let memberDelta = 0;
   for (const to of after.rows) {
     const from = prior.get(to.id)!;
-    if (from.deductible === to.deductible && from.coinsurance === to.coinsurance) continue;
+    if (from.deductible === to.deductible && from.copay === to.copay && from.coinsurance === to.coinsurance) continue;
     memberDelta += to.responsibility - from.responsibility;
     changes.push({ from, to });
   }

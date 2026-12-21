@@ -61,11 +61,13 @@ const workflows = JSON.parse(
   readFileSync(new URL('../docs/workflows/catalog.json', import.meta.url)),
 );
 const sources = {
+  benefits: 'copay-browser.mjs',
   submission: 'submission.test.mjs',
   schedule: 'schedule-gates.test.mjs',
   managed: 'managed-processing.mjs',
 };
 const families = {
+  benefits: 1737,
   workspace: 1790,
   managed: 1790,
   schedule: 1736,

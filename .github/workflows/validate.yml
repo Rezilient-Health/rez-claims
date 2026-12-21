@@ -108,7 +108,7 @@ jobs:
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/workflows-browser.mjs && node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs && node scripts/managed-processing.mjs
       - if: env.FULL == 'true'
-        run: node scripts/plan-manager-browser.mjs && node scripts/plan-approval-drill.mjs && node scripts/roster-freshness-browser.mjs
+        run: node scripts/plan-manager-browser.mjs && node scripts/plan-approval-drill.mjs && node scripts/roster-freshness-browser.mjs && node scripts/copay-browser.mjs
       - if: env.FULL == 'true'
         run: node scripts/supporting-evidence.mjs
       - if: env.FULL == 'true'
