@@ -164,7 +164,12 @@ function compareRates(
       !/^\d{8}$/.test(l.dates[0]!) ||
       l.unitBasis !== 'UN' ||
       !/^[1-9]\d{0,8}$/.test(l.units) ||
-      !l.code
+      !/^[A-Z0-9]{5}$/.test(l.code) ||
+      l.modifiers.length > 4 ||
+      l.modifiers.some(m => !/^[A-Z0-9]{2}$/.test(m)) ||
+      new Set(l.modifiers).size !== l.modifiers.length ||
+      !Number.isSafeInteger(l.cents) || l.cents < 0 ||
+      (setting === 'PROFESSIONAL' ? !/^\d{2}$/.test(l.pos) || !!l.revenue : !/^\d{4}$/.test(l.revenue))
     )
       return stop('LINE_REVIEW', l.number);
     const date = l.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3');

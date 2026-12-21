@@ -8,7 +8,7 @@
 
 **Lane 4 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1736 · 4.6 Professional and facility pricing · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1727 · 4.7 Duplicate prevention · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.5 Payee matching · local, pending acceptance |
-| Current item | 4.6 Professional and facility pricing · RP-1736 |
+| Previous item | 4.6 Professional and facility pricing · local, pending acceptance |
+| Current item | 4.7 Duplicate prevention · RP-1727 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1735-payee-matching / e215a70 |
-| Scope / paths | Professional and outpatient comparison gates |
-| Next concrete step | Check service codes, location, revenue, modifiers and units against signed entries |
-| Next item in phase | 4.7 Duplicate prevention |
-| Next queued package | 4.7 Duplicate prevention |
+| Branch / base | work/rp-1736-pricing-guards / ad202ec |
+| Scope / paths | Intake duplicate identity and corrected submissions |
+| Next concrete step | Verify conflicting resubmissions and retained pair evidence |
+| Next item in phase | 4.8 Zero-pay resolution |
+| Next queued package | 4.8 Zero-pay resolution |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 395 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 396 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.6 Professional and facility pricing
+
+RP-1736 · The restricted comparison profile holds malformed service codes, modifier positions, repeated service segments, invalid professional locations, missing facility revenue and invalid cents or units. Matching still requires exact signed terms. All 396 checks and responsive rendering passed. R06–R07 and diagram approval remain open.
 
 ## December 21 · 4.5 Payee matching
 

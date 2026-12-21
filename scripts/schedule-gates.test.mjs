@@ -423,3 +423,25 @@ test('signed replacement amounts separate true differences from posting and 835 
     assert.equal(run(500, 500, 500, patch), undefined);
   assert.equal(ProcessingPolicy.parse(policy).adjustmentReview, undefined);
 });
+
+test('malformed service composites and repeated charges cannot produce a comparison', () => {
+  const original = file('office').toString();
+  for (const service of ['99213::25','99213:25:25','99213:2','99213:25:26:27:28:29','99213:::::25']) {
+    const [item] = inspectTestSubmissions(Buffer.from(original.replace('HC:99213','HC:'+service)));
+    assert.ok(item.issues.includes('MODIFIER_SHAPE'));
+    assert.deepEqual(submissionGate(item,submissionTasks(item,library),policy,schedule).matches,[]);
+  }
+  const repeated = original.replace('LX*1~','LX*1~SV1*HC:99213*BAD*UN*1~')
+    .replace(/SE\*(\d+)\*/,(_,n)=>'SE*'+(+n+1)+'*');
+  assert.ok(inspectTestSubmissions(Buffer.from(repeated))[0].issues.includes('SERVICE_SHAPE'));
+  for (const [scenario,patch] of [
+    ['office',{pos:'1'}], ['office',{revenue:'0450'}], ['outpatient',{revenue:''}],
+    ['office',{code:'9921'}], ['office',{units:'1.5'}], ['office',{cents:NaN}],
+  ]) {
+    const item = claim(scenario);
+    Object.assign(item.lines[0],patch);
+    const result = submissionGate(item,submissionTasks(item,library),policy,schedule);
+    assert.equal(result.status,'HELD');
+    assert.deepEqual(result.matches,[]);
+  }
+});
