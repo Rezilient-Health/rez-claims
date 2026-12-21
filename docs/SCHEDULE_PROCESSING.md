@@ -99,3 +99,12 @@ Pricing sees the affected archived service line, dated schedule and entries mapp
 The assigned Pricing employee confirms inspection before recording a request or dispute. Obtain written precedence from the schedule owner outside Claims. No second investigation is offered without a source that can establish precedence. Recheck the archive after a corrected signed revision is activated. An inspection from an earlier revision or another employee cannot authorize this finding.
 
 Run `node scripts/managed-processing.mjs` against the disposable test database to verify the two visible rates, excluded site, manual confirmation and held request. The [workflow](workflows/schedule-gates.md) awaits revision approval.
+
+## Coding and mapping follow-up · RP-1801
+
+In the managed Pricing inbox, inspect the affected service and signed terms. A missing or competing rate alone cannot establish a coding error. Request signed terms if the cause is uncertain. The two additional findings require an assigned original claim, a current evidence inspection by the signing Pricing employee and a separate confirmation. A changed selection clears confirmation.
+
+- **Question the submitted code or modifier** records an internal follow-up for Pricing to obtain Revenue Integrity confirmation through the agreed channel. The application sends nothing. A schedule revision cannot correct the original submission.
+- **Request a mapping correction from Pricing** records the internal discrepancy. After an authorized revision the worker rechecks the archived line. Pricing sees the prior request, its time and the matching entry or remaining gap. A new comparison requires a separate review.
+
+Neither route edits the 837, approves payment or issues a denial. History follows the same organization, group, assignment, archive and claim ordinal within Pricing. External response validation, corrected claim linkage and explicit closure remain open. R06–R08 and R13 govern channel, responsibilities and timing.

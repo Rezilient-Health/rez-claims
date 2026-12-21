@@ -22,7 +22,7 @@ RP-1790, RP-1789, RP-1738–1739, RP-1742–1744, RP-1801 · Risks R06–R08, R1
 | 1.4 AI instructions and adapters | RP-1790 · D4 | Extend | Use one decision contract across providers. Validate citations, uncertainty, missing inputs and allowed next steps with fictional examples. Suppress repeat investigation without new evidence. |
 | 1.5 Manual parity | RP-1739 · D4 | Extend | With assistance off, unavailable, interrupted or declined, retain evidence and reach the same authorized outcome. Accepting guidance prepares a draft. A distinct confirmation saves it once. |
 | 1.6 Specialist handoff | RP-1742 · E1 | Extend | Claims, Benefits and Pricing can refer, transfer, request information, record findings and resume the failed check without restarting intake. |
-| 1.7 Revenue Integrity | RP-1801 · D3 | Planned | Distinguish source coding errors from internal pricing errors. Route source corrections externally and internal corrections to Pricing. Track response, aging and revalidation. |
+| 1.7 Revenue Integrity | RP-1801 · D3 | Extend | Distinguish source coding errors from internal pricing errors. Route source corrections externally and internal corrections to Pricing. Track response, aging and revalidation. |
 | 1.8 Role-specific review | RP-1743 · E2 | Extend | Show team queue, reason, evidence, previous decisions, next owner and one primary action. Preserve audit history through reopening and reassignment. |
 | 1.9 Coding ownership | RP-1801 · B5 | Decision | Agree which edits Epic, FinThrive and Rezilient perform and when to reject, hold or refer. Keep automatic denials disabled. |
 

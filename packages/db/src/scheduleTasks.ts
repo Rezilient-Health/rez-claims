@@ -9,6 +9,7 @@ import {
 import {
   ProcessingPolicy,
   scheduleOutcomes,
+  codingRoutes,
   submissionTasks,
   type decisionLibrary,
   type EmployeeAudit,
@@ -376,6 +377,8 @@ export function createScheduleTasks(
               review.confirmed !== true ||
               ('outcome' in review &&
                 (!scheduleOutcomes.includes(review.outcome) ||
+                  (codingRoutes.some((route) => route === review.outcome) &&
+                    (!rateEvidence || owner !== 'pricing' || !assignment || replacement)) ||
                   (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')))
             )
               throw Error('REVIEW_NOT_ALLOWED');

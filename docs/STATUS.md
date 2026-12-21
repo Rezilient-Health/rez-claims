@@ -20,14 +20,20 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 | Current item | 1.7 Revenue Integrity · RP-1801 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1742-returned-findings / 2c48e9d |
+| Branch / base | work/claims-coding / 1d5adea |
 | Scope / paths | Guided decisions, 837 and 835 fixtures, hold reasons and workflow coverage |
-| Next concrete step | Separate submitted coding concerns from internal mapping errors and test unresolved responses |
+| Next concrete step | Bind dated replies to open requests and test independent revalidation without releasing holds |
 | Next item in phase | 1.8 Role-specific review |
 | Next queued package | 1.8 Role-specific review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 379 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 16 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · RP-1801 · Coding and mapping follow-up
+
+Pricing can record a source coding question or request internal mapping review on a missing or competing rate. Rechecks show the prior line, revision, request time and current match. Original submissions remain intact. External delivery, reply linkage and closure are pending. No fee schedule or coding policy approval is implied.
+
+All 383 local tests passed after adding the two decisions to the instruction table and generated inventory. The managed PostgreSQL and browser drill verified both routes, missing responses, denial before inspection, role checks, confirmation reset, audit identity, replay and a fifth policy revision. Inspected 320 and 1440 pixel layouts before and after recheck. All diagrams rendered. Schedule controls revision a6702b9e awaits approval. PRs #52–55 passed head checks. PR #56 is pending.
 
 ## December 21 · RP-1742 · Returned findings
 
