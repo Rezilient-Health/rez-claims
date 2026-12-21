@@ -127,6 +127,32 @@ test('RP-02 rejects partial savings, inaccurate differences and overflowing benc
     benchmark: Number.MAX_SAFE_INTEGER,
   };
   assert.throws(() =>
-    projectReport(q, [{ ...source, claim: 'SYN-C1' }, { ...source, claim: 'SYN-C2' }], []),
+    projectReport(
+      q,
+      [
+        { ...source, claim: 'SYN-C1' },
+        { ...source, claim: 'SYN-C2' },
+      ],
+      [],
+    ),
   );
+});
+
+test('stop-loss matches member totals without exposing claim detail or a second employer', () => {
+  const report = sampleReport({ ...q, audience: 'stop-loss' });
+  assert.equal(report.audience, 'stop-loss');
+  assert.equal(report.participants.length, 2);
+  assert.equal(
+    report.participants.reduce((n, p) => n + p.net, 0),
+    3000,
+  );
+  assert.equal(report.totals.liability - report.ledgerNet, 20000);
+  assert.throws(() => sampleReport({ ...q, audience: 'stop-loss', group: 'SYN-B' }));
+  assert.throws(() =>
+    ReportResult.parse({
+      ...report,
+      participants: [report.participants[0], report.participants[0]],
+    }),
+  );
+  assert.throws(() => ReportResult.parse({ ...report, detail: [] }));
 });

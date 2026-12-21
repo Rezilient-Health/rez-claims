@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Operator } from './operations.js';
 const group = z.enum(['SYN-A', 'SYN-B']);
-const audience = z.enum(['employer', 'carrier']);
+const audience = z.enum(['employer', 'carrier', 'stop-loss']);
 export const ReportRequest = z
   .strictObject({
     group,
@@ -16,6 +16,9 @@ export type ReportRequest = z.infer<typeof ReportRequest>;
 
 // Test grants only. No organization accounts or partner authentication.
 export function mayPreviewReport(role: Operator, q: Pick<ReportRequest, 'audience' | 'group'>) {
+  // Separate recipient-purpose grant. Only the fictional A plan has a stop-loss review.
+  if (q.audience === 'stop-loss')
+    return q.group === 'SYN-A' && ['sandbox', 'admin', 'finance'].includes(role);
   return (
     role === 'sandbox' ||
     role === 'admin' ||
@@ -78,6 +81,25 @@ const summary = {
 };
 export const ReportResult = z.discriminatedUnion('audience', [
   z.strictObject({ ...summary, audience: z.literal('employer') }),
+  z
+    .strictObject({
+      ...summary,
+      group: z.literal('SYN-A'),
+      audience: z.literal('stop-loss'),
+      participants: z.array(
+        z.strictObject({ person: key, claims: value.positive(), liability: value, net: value }),
+      ),
+    })
+    .refine(
+      (r) =>
+        new Set(r.participants.map((p) => p.person)).size === r.participants.length &&
+        r.participants.length === r.totals.people &&
+        r.participants.every((p) => p.net <= p.liability) &&
+        (['claims', 'liability', 'net'] as const).every(
+          (k) => r.participants.reduce((sum, p) => sum + p[k], 0) === r.totals[k],
+        ) &&
+        r.ledgerNet === r.totals.net,
+    ),
   z.strictObject({ ...summary, audience: z.literal('carrier'), detail: z.array(ReportLine) }),
 ]);
 export type ReportResult = z.infer<typeof ReportResult>;

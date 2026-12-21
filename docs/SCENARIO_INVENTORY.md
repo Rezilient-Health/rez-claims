@@ -77,6 +77,14 @@ See [gate tests](../scripts/schedule-gates.test.mjs) and the [schedule workflow]
 
 Each row identifies the review owner and suggested check. The service validates any action. The regression column links to the applicable drill or instruction test. A decision-only test does not prove an end-to-end workflow. Use the [scope map](SCOPE_LANES.md) for remaining approvals and external dependencies.
 
+### audience · RP-1756
+
+| Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
+| --- | --- | --- | --- | --- | --- | --- |
+| [audience/employer](../docs/workflows/reporting.md) | Admin | permitted group, period, baseline coverage and aggregate ledger | Inspect aggregate utilization and suppress incomplete savings | Withhold disputed results | Human | [audience/employer](../scripts/report-browser.mjs) |
+| [audience/carrier](../docs/workflows/reporting.md) | Finance | employee grant, group, purpose and period | Review the authorized fictional claim rows | Deny unapproved detail | Human | [audience/carrier](../scripts/report-browser.mjs) |
+| [audience/stop-loss](../docs/workflows/reporting.md) | Finance | person totals, group, period and ledger | Compare permitted person totals only | Withhold unauthorized details and obtain written scope | Human | [audience/stop-loss](../scripts/report-browser.mjs) |
+
 ### certification · RP-1805
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |

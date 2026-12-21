@@ -14,6 +14,16 @@ export function reportCsv(report: ReportResult) {
   ] as const;
   const counts = ['people', 'encounters', 'claims', 'discount', 'savings'] as const;
   const prefix = [report.group, report.basis, report.from, report.through, report.site];
+  if (report.audience === 'stop-loss') {
+    return (
+      [
+        [...header.slice(0, 5), 'person', 'claims', 'liability', 'net'],
+        ...report.participants.map((p) => [...prefix, p.person, p.claims, p.liability, p.net]),
+      ]
+        .map((row) => row.join(','))
+        .join('\r\n') + '\r\n'
+    );
+  }
   const rows =
     report.audience === 'carrier'
       ? [

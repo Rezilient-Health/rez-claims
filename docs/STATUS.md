@@ -8,7 +8,7 @@
 
 **Lane 7 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1756 · 7.3 Employer reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 7.5 Claim audit · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.2 Financial reporting · local, pending acceptance |
-| Current item | 7.3 Employer reporting · RP-1756 |
+| Previous item | 7.3–7.4 Employer and recipient reporting · local, pending acceptance |
+| Current item | 7.5 Claim audit · RP-1721 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1752-posting-report / 15a495f |
-| Scope / paths | Employer and recipient reporting |
-| Next concrete step | Verify group and period scope, funding and savings exclusions |
-| Next item in phase | 7.4 Carrier and stop-loss reporting |
-| Next queued package | 7.4 Carrier and stop-loss reporting |
+| Branch / base | work/rp-1756-recipient-boundaries / 7877e36 |
+| Scope / paths | Claim history and restricted export |
+| Next concrete step | Trace a corrected claim through evidence, decisions and recovery |
+| Next item in phase | 7.6 Audit export |
+| Next queued package | 7.6 Audit export |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 413 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 19 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 414 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 20 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 7.3–7.4 Employer and recipient reporting
+
+RP-1756 · Verified aggregate utilization, group and date scope, benchmark exclusions, ledger net and plan liability less net paid. Added a separate synthetic stop-loss purpose limited to SYN-A with person totals only. Employer CSV excludes claim identifiers. Role changes and logout block unauthorized preview and export. Yuzu access and external delivery remain disabled. The reporting workflow awaits approval.
 
 ## December 21 · 7.2 Financial reporting
 

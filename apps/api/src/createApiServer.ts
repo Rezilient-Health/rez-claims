@@ -575,6 +575,7 @@ export function createApiServer(
         if (!mayPreviewReport(role, parsed.data)) return send(403, { error: 'permission_denied' });
         const q = parsed.data;
         const report = sampleReport(q);
+        if (!(await currentAccess())) return send(401, { error: 'unauthorized' });
         if (path === '/api/sample-report.csv') {
           if (!report.totals.claims) return send(404, { error: 'empty_report' });
           const name = ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join(

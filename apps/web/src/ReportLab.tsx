@@ -11,11 +11,12 @@ import {
 import { money } from './demoModel.js';
 
 const signed = (n: number) => (n < 0 ? '−' : '') + money(Math.abs(n));
+const count = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 function Benchmark({ totals }: { totals: ReportResult['totals'] }) {
   return (
     <div>
       <span>
-        Benchmark coverage · {totals.benchmarkClaims} of {totals.claims} claims
+        Benchmark coverage · {totals.benchmarkClaims} of {count(totals.claims, 'claim')}
       </span>
       {totals.benchmarkCents === null || totals.savings === null ? (
         <div>Savings unavailable · missing benchmark</div>
@@ -47,7 +48,7 @@ export function ReportLab({ role }: { role: Operator }) {
   });
   const permitted = mayPreviewReport(role, q);
   const valid = ReportRequest.safeParse(q).success;
-  const { read: readEvidence } = useWorkspaceEvidence();
+  const { read: readEvidence, confirm } = useWorkspaceEvidence();
   const result = useQuery({
     queryKey: ['sample-report', role, q],
     enabled: permitted && valid,
@@ -58,6 +59,7 @@ export function ReportLab({ role }: { role: Operator }) {
       const parsed = ReportResult.parse(await r.json());
       if ((Object.keys(q) as (keyof ReportRequest)[]).some((key) => parsed[key] !== q[key]))
         throw Error();
+      await confirm(signal);
       return parsed;
     },
   });
@@ -98,7 +100,10 @@ export function ReportLab({ role }: { role: Operator }) {
               <option value="employer">Employer summary</option>
             )}
             {mayPreviewReport(role, { ...q, audience: 'carrier' }) && (
-              <option value="carrier">Carrier / stop-loss detail</option>
+              <option value="carrier">Carrier claim detail</option>
+            )}
+            {mayPreviewReport(role, { ...q, audience: 'stop-loss' }) && (
+              <option value="stop-loss">Stop-loss by person</option>
             )}
           </select>
         </label>
@@ -158,7 +163,8 @@ export function ReportLab({ role }: { role: Operator }) {
         <>
           <div className="op-line">
             <strong>
-              {t.people} people · {t.encounters} encounters · {t.claims} claims · {t.lines} lines
+              {count(t.people, 'person', 'people')} · {count(t.encounters, 'encounter')} ·{' '}
+              {count(t.claims, 'claim')} · {count(t.lines, 'line')}
             </strong>
             <strong>Net paid {signed(t.net)}</strong>
           </div>
@@ -184,7 +190,9 @@ export function ReportLab({ role }: { role: Operator }) {
             Savings compare the fictional reference amount with allowed charges for the same claims.
             Each total requires a benchmark for every claim. Returns affect net paid only.
           </p>
-          <Benchmark totals={t} />
+          <div className="op-line">
+            <Benchmark totals={t} />
+          </div>
           {data.bySite.map((s) => (
             <div className="op-line" key={s.site + s.system}>
               <strong>
@@ -196,6 +204,28 @@ export function ReportLab({ role }: { role: Operator }) {
               {data.bySite.length > 1 && <Benchmark totals={s.totals} />}
             </div>
           ))}
+          <div className="op-line">
+            <span>Plan liability less net paid</span>
+            <strong>{signed(t.liability - t.net)}</strong>
+          </div>
+          {data.audience === 'stop-loss' && (
+            <>
+              <p>
+                Internal stop-loss review · SYN-A only. Amounts exclude member cost share.
+                Attachment points and recoveries require confirmed policy terms.
+              </p>
+              {data.participants.map((person) => (
+                <div key={person.person} className="op-line">
+                  <strong>
+                    {person.person} · {count(person.claims, 'claim')}
+                  </strong>
+                  <span>
+                    Plan liability {money(person.liability)} · Net paid {money(person.net)}
+                  </span>
+                </div>
+              ))}
+            </>
+          )}
           {data.audience === 'carrier' &&
             data.detail.map((r) => (
               <div className="op-line" key={r.claim}>
