@@ -8,6 +8,7 @@ import {
   WrittenReply,
   writtenSummary,
   PlanLibrary,
+  PlanReassessments,
   PlanEvent,
   PlanFinding,
   PlanImpact,
@@ -191,6 +192,7 @@ export function PlanManager({ role }: { role: Operator }) {
         {Object.entries({
           plans: 'Plans',
           requests: 'Change requests',
+          rechecks: 'Held claims',
           history: 'Version history',
           comparison: 'Benefit comparison',
         }).map(([id, name]) => (
@@ -204,7 +206,9 @@ export function PlanManager({ role }: { role: Operator }) {
           </button>
         ))}
       </nav>
-      {section === 'comparison' ? (
+      {section === 'rechecks' ? (
+        <Reassessments />
+      ) : section === 'comparison' ? (
         <BenefitLab />
       ) : (
         <Library key={section} role={role} section={section} target={params.get('request')} />
@@ -887,6 +891,52 @@ function DecisionHistory({ event, close }: { event: PlanEvent; close: () => void
           Close history
         </button>
       </div>
+    </section>
+  );
+}
+
+function Reassessments() {
+  const q = usePlanData('?rechecks=held', PlanReassessments);
+  return (
+    <section className="panel plan-library" aria-label="Held claim comparisons">
+      <div className="tools">
+        <h2>Held claims</h2>
+        <button className="claim-button" disabled={q.isFetching} onClick={() => void q.refetch()}>
+          Refresh comparisons
+        </button>
+      </div>
+      {q.isError ? (
+        <p role="alert">Unable to verify current comparisons. Refresh to try again.</p>
+      ) : !q.data ? (
+        <p role="status">Checking current holds…</p>
+      ) : !q.data.length ? (
+        <p>No current plan rechecks for this role.</p>
+      ) : (
+        q.data.map((row) => (
+          <article className="plan-impact" key={row.claim + '-' + row.lineNo}>
+            <strong>
+              {row.team} · Claim {row.claim.slice(0, 8)} · Line {row.lineNo}
+            </strong>
+            <small>
+              {row.service} · {row.date} · Claim revision {row.revision}
+            </small>
+            <span>
+              Before · {row.previous ? planSummary(row.previous) : 'No matching provision'}
+            </span>
+            <span>
+              Current v{row.version} · {planSummary(row.current)}
+            </span>
+            <strong>{ruleTypes[row.current.kind][1]}</strong>
+            <small>
+              {row.otherHolds ? 'Other holds remain. Review them separately. ' : ''}Payment stays on
+              hold.
+            </small>
+            <Link className="claim-button" to={'/runs?batch=' + row.batch + '&claim=' + row.claim}>
+              Review held claim
+            </Link>
+          </article>
+        ))
+      )}
     </section>
   );
 }

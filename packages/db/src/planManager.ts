@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  PlanEvent,
+  PlanEvent, PlanReassessments, PlanImpact,
   PlanDecisionEvidence,
   PlanLibrary,
   PlanRecord,
@@ -310,13 +310,16 @@ export function planManager(db: PrismaClient) {
         where: { decision: id },
         orderBy: [{ claim: 'asc' }, { line_no: 'asc' }],
       });
-      const audit = await db.audit_events.findMany({ where: { entity: 'plan_change', entity_id: id } });
+      const audit = await db.audit_events.findMany({
+        where: { entity: 'plan_change', entity_id: id },
+      });
       const entry = audit[0];
       if (
         audit.length !== 1 ||
         !entry ||
         entry.actor !== decision.actor ||
-        entry.action !== (decision.correction ? 'PLAN_REQUEST_CHANGES' : 'PLAN_' + decision.action.toUpperCase())
+        entry.action !==
+          (decision.correction ? 'PLAN_REQUEST_CHANGES' : 'PLAN_' + decision.action.toUpperCase())
       )
         throw Error('UNAVAILABLE');
       return PlanDecisionEvidence.parse({
@@ -333,21 +336,125 @@ export function planManager(db: PrismaClient) {
         isolationLevel: 'RepeatableRead',
       });
     },
+    async planReassessments(role: Operator) {
+      if (!['admin', 'sandbox', 'reviewer', 'benefits'].includes(role)) throw Error('FORBIDDEN');
+      return db.$transaction(
+        async (tx) => {
+          const lib = await library(tx);
+          const now = new Date().toISOString();
+          const checks = await tx.$queryRaw<
+            {
+              claim: string;
+              decision: string;
+              revision: number;
+              line_no: number;
+              finding: string;
+              person_id: string | null;
+              batch_id: string;
+              owner: string | null;
+              escalated: boolean;
+              reasons: string[];
+            }[]
+          >`
+          SELECT r.claim,r.decision,r.revision,r.line_no,r.finding,
+            c.person_id,c.batch_id,c.owner,c.escalated,c.reasons
+          FROM local_plan_rechecks r JOIN local_claims c ON c.id=r.claim
+          WHERE c.claim_state='HELD' AND c.version=r.revision
+            AND c.payment_state='NONE' AND c.remit_state='NONE'
+          ORDER BY r.at DESC,r.claim,r.line_no`;
+          const decisions = await tx.local_plan_events.findMany({
+            where: { id: { in: [...new Set(checks.map((c) => c.decision))] }, action: 'publish' },
+            select: { id: true, impact_snapshot: true, request: true, version: true },
+          });
+          const snapshots = new Map(
+            decisions.map((d) => {
+              const impact = PlanImpact.parse(d.impact_snapshot);
+              if (impact.target !== d.request || impact.version !== d.version) throw Error('STALE');
+              return [d.id, impact] as const;
+            }),
+          );
+          const rowsByDecision = new Map(
+            [...snapshots].map(
+              ([id, snapshot]) =>
+                [
+                  id,
+                  new Map(snapshot.rows.map((row) => [row.claim + '/' + row.lineNo, row])),
+                ] as const,
+            ),
+          );
+          const result: PlanReassessments = [];
+          for (const check of checks) {
+            const team =
+              check.escalated && check.owner === 'BENEFITS'
+                ? 'Benefits'
+                : check.escalated && check.owner === 'PRICING'
+                  ? 'Pricing'
+                  : 'Claims Review';
+            if (
+              (role === 'reviewer' && team !== 'Claims Review') ||
+              (role === 'benefits' && team !== 'Benefits')
+            )
+              continue;
+            const snapshot = snapshots.get(check.decision);
+            const row = rowsByDecision.get(check.decision)?.get(check.claim + '/' + check.line_no);
+            if (
+              !snapshot ||
+              !row?.date ||
+              row.revision !== check.revision ||
+              !row.service ||
+              row.status !== 'held' ||
+              row.batch !== check.batch_id
+            )
+              throw Error('STALE');
+            const match = resolvePlan(lib.events, lib.coverage, {
+              personId: check.person_id,
+              service: row.service,
+              date: row.date,
+              asOf: now,
+            });
+            if (
+              match.status !== 'Matched' ||
+              match.request !== snapshot.target ||
+              match.version !== snapshot.version ||
+              match.reference.kind !== check.finding
+            )
+              continue;
+            result.push({
+              claim: row.claim,
+              batch: row.batch,
+              revision: row.revision,
+              lineNo: check.line_no,
+              version: match.version,
+              date: row.date,
+              service: row.service,
+              current: match.reference,
+              previous: row.current,
+              team,
+              otherHolds: check.reasons.some((r) => r !== 'ZERO_PAY_REVIEW'),
+            });
+          }
+          return PlanReassessments.parse(result);
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
+    },
     async planLibrary() {
       return db.$transaction(async (tx) => PlanLibrary.parse(await library(tx)), {
         isolationLevel: 'RepeatableRead',
       });
     },
     async planFinding(id: string, role: Operator) {
-      return db.$transaction(async (tx) => (await inspect(tx, await library(tx), id, role)).finding, {
-        isolationLevel: 'RepeatableRead',
-      });
+      return db.$transaction(
+        async (tx) => (await inspect(tx, await library(tx), id, role)).finding,
+        {
+          isolationLevel: 'RepeatableRead',
+        },
+      );
     },
     async planChange(input: PlanChange, role: Operator, employee?: EmployeeAudit) {
-      return db.$transaction(
-        (tx) => savePlanChange(tx, input, role, employee),
-        { isolationLevel: 'Serializable' },
-      );
+      return db.$transaction((tx) => savePlanChange(tx, input, role, employee), {
+        isolationLevel: 'Serializable',
+      });
     },
   };
 }

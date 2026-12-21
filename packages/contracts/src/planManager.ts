@@ -280,3 +280,21 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
       .join('\r\n') + '\r\n'
   );
 }
+
+// Read-only routing of reviewed comparisons. Decisions still use the claim workflow.
+export const PlanReassessments = z.array(
+  z.object({
+    claim: id,
+    batch: id,
+    revision: z.int(),
+    lineNo: z.int(),
+    version: z.int().positive(),
+    date: z.iso.date(),
+    service: z.string(),
+    current: PlanReference,
+    previous: PlanReference.optional(),
+    team: z.enum(['Claims Review', 'Benefits', 'Pricing']),
+    otherHolds: z.boolean(),
+  }),
+);
+export type PlanReassessments = z.infer<typeof PlanReassessments>;

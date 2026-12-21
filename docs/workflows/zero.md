@@ -41,7 +41,11 @@ SOURCE -->|Present| GD[Independent Admin reviews sources and impact and approves
 GD -->|Request changes| RETURN[Save reason and close this version without activation]
 RETURN --> NEW[Benefits submits corrected evidence as a new revision]
 NEW --> SOURCE
-GD --> GE[Keep payment held and preserve decision history]
+GD -->|Rejected| GE[Keep payment held and preserve decision history]
+GD -->|Published for comparison| RC{Current unpaid held line and matching revision?}
+RC -->|Yes| RQ[Show the current comparison to the review team and preserve all holds]
+RQ --> H
+RC -->|No| HIST[Preserve history and require separate correction review for paid claims]
 H --> I[Bundled service — verify related visit]
 H --> J[Exclusion — verify applicability]
 H --> K[Cost share — verify accumulator evidence]
