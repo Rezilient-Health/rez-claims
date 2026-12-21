@@ -29,17 +29,19 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
     configured: ServicePolicy,
     decision?: Decision,
     expected?: Access,
+    recheck?: () => Promise<boolean>,
   ) {
+    const pinned = structuredClone(expected);
     const item = structuredClone(record);
     const policy = ServicePolicy.parse(configured);
     const command = decision && { ...decision };
     serviceClock(policy, item, [], new Date().toISOString());
     return db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${item.employer}),hashtext(${item.key}))`;
-      const access = await authorize();
+      const access = structuredClone(await authorize());
       if (
         !access ||
-        (expected && !isDeepStrictEqual(expected, access)) ||
+        (pinned && !isDeepStrictEqual(pinned, access)) ||
         access.employer !== item.employer ||
         !permitted(access)
       )
@@ -89,11 +91,16 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
         throw Error('SERVICE_DENIED');
       if (!command) return { clock: before, history };
       if (command.base !== history.length) throw Error('SERVICE_CHANGED');
+      // A read may have waited behind another employee or a delayed source response.
+      if (recheck && !(await recheck())) throw Error('SERVICE_CHANGED');
+      if (!isDeepStrictEqual(access, await authorize()) || employee.expiresAt <= Date.now())
+        throw Error('SERVICE_DENIED');
+      const signedAt = new Date();
       const event: ServiceEvent = {
         employer: item.employer,
         key: item.key,
         revision: item.revision,
-        at: now,
+        at: signedAt.toISOString(),
         actor: employee.employeeId,
         role: access.team,
         sequence: history.length + 1,
@@ -102,12 +109,12 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
         step: command.step,
       };
       history.push(event);
-      const clock = serviceClock(policy, item, history, now);
+      const clock = serviceClock(policy, item, history, event.at);
       const id = randomUUID();
       await tx.audit_events.create({
         data: {
           id,
-          at,
+          at: signedAt,
           actor: access.team,
           employee_id: employee.employeeId,
           employee_role: employee.role,

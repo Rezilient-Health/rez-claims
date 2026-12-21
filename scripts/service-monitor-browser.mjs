@@ -117,7 +117,18 @@ await browserSandbox(async ({ url, root }) => {
           assert.ok(!(await box.isChecked()));
           await box.focus();
           await page.keyboard.press('Space');
-          await button.tap();
+          if (count === 1) {
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Enter');
+          } else await button.tap();
+          if (count === 2) {
+            const retry = panel.getByRole('button', { name: 'Refresh history' });
+            await retry.waitFor();
+            if (process.env.MONITOR_SHOTS)
+              await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'interrupted.png' });
+            assert.ok(await retry.evaluate((el) => document.activeElement === el));
+            await page.keyboard.press('Enter');
+          }
           await panel.getByText('Activity · ' + count, { exact: true }).waitFor();
         };
         await checkPhonePanel(page, panel);
@@ -127,13 +138,33 @@ await browserSandbox(async ({ url, root }) => {
             await panel.screenshot({ path: process.env.MONITOR_SHOTS + width + '.png' });
         }
         await act('Acknowledge', 1);
+        await panel.locator('form select:focus').waitFor();
         assert.equal(await post(decision), 409);
+        let posts = 0;
+        await page.route('**/api/service-monitor', async (route) => {
+          if (route.request().method() !== 'POST') return route.continue();
+          posts++;
+          const res = await route.fetch();
+          assert.equal(res.status(), 200);
+          await route.abort('failed');
+        });
         await act('Wait for reply', 2);
+        await page.unroute('**/api/service-monitor');
+        assert.equal(posts, 1);
         received.push(receipt);
         await page.reload();
         await act('Resume work', 3);
         await act('Close alert', 4);
+        await panel.locator('h3:focus').waitFor();
+        await panel.getByText('Closed by Operations').waitFor();
         assert.equal((await monitor()).find((r) => r.key === key).clock.status, 'Closed');
+        if (process.env.MONITOR_SHOTS)
+          for (const width of [1440, 768, 320]) {
+            await page.setViewportSize({ width, height: 850 });
+            await panel.screenshot({
+              path: process.env.MONITOR_SHOTS + 'closed-' + width + '.png',
+            });
+          }
         active = null;
         assert.equal(await post(decision), 403);
         const requests = [];

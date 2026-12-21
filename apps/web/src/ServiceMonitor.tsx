@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ServiceBoard, ServiceCommand, serviceChoices } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, useWorkspaceSubmit, immediateCommand } from './commandAccess.js';
@@ -54,19 +54,18 @@ function Decision({
       await refresh();
     },
   });
+  const retry = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (save.isError || save.isSuccess) retry.current?.focus();
+  }, [save.isError, save.isSuccess]);
   if (!step)
-    return (
-      <p>
-        {row.clock.status === 'Closed'
-          ? 'Service review complete.'
-          : row.clock.primary + ' owns the next action.'}
-      </p>
-    );
+    return row.clock.status === 'Closed' ? null : <p>{row.clock.primary} owns the next action.</p>;
   if (save.isError || save.isSuccess)
     return (
       <p role="alert">
-        Check the latest history before continuing.{' '}
+        Save status unknown. Refresh history before trying again.{' '}
         <button
+          ref={retry}
           className="claim-button"
           onClick={async () => {
             confirm(false);
@@ -136,6 +135,7 @@ function Decision({
 }
 export function ServiceMonitor() {
   const { read, confirm } = useWorkspaceEvidence();
+  const panel = useRef<HTMLElement>(null);
   const [selected, pick] = useState('');
   const query = useQuery({
     queryKey: ['service-monitor'],
@@ -156,8 +156,12 @@ export function ServiceMonitor() {
     if (row && selected !== row.key) pick(row.key);
   }, [selected, row?.key]);
   return (
-    <section className="panel service-monitor" aria-label="Service follow-up">
-      <h2>Service follow-up · {rows.filter((x) => x.clock.status !== 'Closed').length} open</h2>
+    <section ref={panel} className="panel service-monitor" aria-label="Service follow-up">
+      <h2>
+        Service follow-up
+        {query.isSuccess &&
+          ' · ' + rows.filter((x) => x.clock.status !== 'Closed').length + ' open'}
+      </h2>
       {query.isError ? (
         <p role="alert">
           Service history unavailable.{' '}
@@ -181,14 +185,21 @@ export function ServiceMonitor() {
           </label>
           <div className="service-body">
             <div>
-              <h3>{row.reason}</h3>
+              <h3 tabIndex={-1}>{row.reason}</h3>
               <p>
                 {row.employer} · {row.queue} · {row.reference}
               </p>
-              <p>
-                <b>{row.clock.status}</b> · {row.clock.primary} owns this alert. Backup ·{' '}
-                {row.clock.backup}
-              </p>
+              {row.clock.status === 'Closed' ? (
+                <p role="status">
+                  <b>Closed by {row.clock.primary}</b> ·{' '}
+                  {new Date(row.history.at(-1)!.at).toLocaleString()}
+                </p>
+              ) : (
+                <p>
+                  <b>{row.clock.status}</b> · {row.clock.primary} owns this alert. Backup ·{' '}
+                  {row.clock.backup}
+                </p>
+              )}
               <p>Detected {new Date(row.opened).toLocaleString()}</p>
               {row.clock.status !== 'Closed' && (
                 <>
@@ -201,7 +212,12 @@ export function ServiceMonitor() {
                   {row.clock.notify && <strong>Follow-up due · {row.clock.notify}</strong>}
                 </>
               )}
-              <details>
+              {row.clock.status !== 'Closed' && row.history.length > 0 && (
+                <div role="status">
+                  {'Latest action · ' + labels[row.history[row.history.length - 1]!.step]}
+                </div>
+              )}
+              <details key={row.key}>
                 <summary>Activity · {row.history.length}</summary>
                 {row.history.map((x) => (
                   <p key={x.sequence}>
@@ -213,7 +229,18 @@ export function ServiceMonitor() {
             <Decision
               key={[row.key, row.revision, row.history.length, row.resolved, row.team].join('/')}
               row={row}
-              refresh={query.refetch}
+              refresh={async () => {
+                const result = await query.refetch();
+                if (!result.isSuccess) return;
+                requestAnimationFrame(() => {
+                  const view = panel.current;
+                  if (!view || view.querySelector('select')?.value !== row.key) return;
+                  const next =
+                    view.querySelector<HTMLElement>('form select') ??
+                    view.querySelector<HTMLElement>('h3');
+                  next?.focus();
+                });
+              }}
             />
           </div>
         </>
