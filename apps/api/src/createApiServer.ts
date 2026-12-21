@@ -169,6 +169,7 @@ export function createApiServer(
   recoveryFolder?: string,
   comparisonReviewers: ReadonlySet<string> = new Set(),
   scheduleAccess?:(employee:VerifiedEmployee)=>{
+    correctionExport?(actor:EmployeeAudit,requestId:string):Promise<string>;
     inbox(actor:EmployeeAudit):Promise<ScheduleInbox>;
     command(actor:EmployeeAudit,command:ScheduleCommand):Promise<void>;
   }|undefined,
@@ -413,6 +414,20 @@ export function createApiServer(
         response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
         response.end(contents);
       };
+      if(path==='/api/correction-audit.csv'){
+        const workspace=employee && scheduleAccess?.(employee);
+        if(!workspace?.correctionExport||!attribution||role!=='finance')return send(403,{error:'permission_denied'});
+        if(request.method!=='GET')return send(405,{error:'read_only'});
+        const params=new URLSearchParams(request.url?.slice(path.length));
+        const requestId=params.get('request');
+        if(params.size!==1||!requestId||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId))return send(400,{error:'invalid_scope'});
+        if(!(await currentAccess()))return send(401,{error:'unauthorized'});
+        try{
+          const result=await readForSession(workspace.correctionExport(attribution,requestId));
+          if(result)return csv('correction-audit-'+requestId,result.data);
+          return;
+        }catch{return send(409,{error:'unverified_history'});}
+      }
       if (local && request.method === 'GET' && path === '/api/review-audit.csv') {
         if (!['admin', 'observer', 'sandbox'].includes(role))
           return send(403, { error: 'permission_denied' });

@@ -311,3 +311,12 @@ In Operations → Reports, use the receipt dates and exchange source to select t
 The local daily feed lacks independent Epic evidence. Finance sees **Evidence required** even after 835 acknowledgment. The separate internal `postingPosition` comparison requires a current, authorized Finance selection from one employee and one local run. It uses the local fixture assumption of no member liability, so its allowance equals the approved amount. It derives the adjustment from billed less allowed and compares independent posting at the service level.
 
 A missing or unmatched line suppresses the aggregate posted balance. An explicit zero remains measurable. Compare the bank outstanding amount with allowed less posted separately. A one-cent posting difference or an adjustment mismatch requires investigation even when the payment has settled. See the [posting workflow](workflows/posting.md). R09 and R11 remain open for actual posting sources, adjustment authority, mappings and sign-off. No live posting feed or new export is enabled.
+
+## Reconstruct a staged correction
+
+A Finance employee in the authorized schedule workspace opens the staged dispute under Reference data → Schedule review and selects **Download correction audit**. This requires a test policy permitting correction staging. Preserve a separate review export for independent specialist activity and the payment audit for settlement and recovery. The correction CSV covers one dispute and its linked remittances only.
+
+1. Check receipt, ordinal and archive digest against the retained 837. Match the task revision, policy digest and schedule for each event.
+2. Follow sequence order through dispute opening, proposal and independent authorization. Match the proposal and authorization to different employee IDs. Amounts are cents. Repeated decision amounts describe one dispute and must never be summed.
+3. The three final rows describe one staging event. Compare the original, reversal and replacement document digests with the retained documents. Original plus reversal must equal zero. Compare the replacement against the independently authorized allowance.
+4. Export preparation is audited separately from successful delivery to the browser. Recheck access after interruptions. Staging does not release funds or deliver the correction. Confirm bank settlement, delivery and posting independently.

@@ -1,3 +1,4 @@
+import { CsvDownload } from './CsvDownload.js';
 import { useRef, useState } from 'react';
 import type { ScheduleInbox, ScheduleCommand, CorrectionChain } from '@rez-claims/contracts';
 import { EdiInspector, readTest } from './EdiInspector.js';
@@ -14,6 +15,7 @@ export function CorrectionReview({
   disabled: boolean;
   save: (cmd: ScheduleCommand) => void;
 }) {
+  const [notice, notify] = useState('');
   const [checked, set] = useState(false);
   const [selected, select] = useState<keyof CorrectionChain>();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -105,6 +107,17 @@ export function CorrectionReview({
           </button>
         </>
       )}
+      {record.staged && (
+        <CsvDownload
+          className="claim-button"
+          path={'/api/correction-audit.csv?request=' + record.requestId}
+          filename={'correction-audit-' + record.requestId + '.csv'}
+          label="Download correction audit"
+          notify={notify}
+          refresh={() => notify('Refresh the Finance queue before retrying.')}
+        />
+      )}
+      {notice && <p role="alert">{notice}</p>}
       <small>Internal records only. No files are sent or funds moved.</small>
     </>
   );

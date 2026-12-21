@@ -6,9 +6,9 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**Lane 7 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
+**Lane 8 active · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.5 Claim audit · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1804 · 8.1 Queue ownership · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.3–7.4 Employer and recipient reporting · local, pending acceptance |
-| Current item | 7.5 Claim audit · RP-1721 |
+| Previous item | 7.5–7.7 Correction audit and reporting decisions · local, pending acceptance |
+| Current item | 8.1 Queue ownership · RP-1804 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1756-recipient-boundaries / 7877e36 |
-| Scope / paths | Claim history and restricted export |
-| Next concrete step | Trace a corrected claim through evidence, decisions and recovery |
-| Next item in phase | 7.6 Audit export |
-| Next queued package | 7.6 Audit export |
+| Branch / base | work/rp-1721-correction-audit / 54c7d82 |
+| Scope / paths | Operational readiness |
+| Next concrete step | Map queue, failed file, payment and external follow-up owners and backups |
+| Next item in phase | 8.2 Service clocks |
+| Next queued package | 8.2 Service clocks |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 414 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 20 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 7.5–7.7 Correction audit and reporting decisions
+
+RP-1721 and RP-1756 · Finance reconstructed the staged correction and three remittances from a scoped CSV. Recipient permissions and reporting agreements remain open.
 
 ## December 21 · 7.3–7.4 Employer and recipient reporting
 
