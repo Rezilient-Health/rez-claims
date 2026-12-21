@@ -84,6 +84,26 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
       <small>
         {row.group ? row.group + ' · ' + row.plan : 'Confirm dated enrollment before linking a plan.'}
       </small>
+      {row.routing && (
+        <div className="plan-route">
+          <strong>{row.routing.status}</strong>
+          <small>Service date · {row.date}</small>
+          {'schedule' in row.routing && <>
+            <small>Site · {row.routing.system} / {row.routing.location}</small>
+            <small>Contract · {row.routing.contract}</small>
+            <small>Schedule · {row.routing.schedule}</small>
+          </>}
+          <small>{{
+            'Group conflict': 'Benefits must reconcile the submitted group with enrollment.',
+            'Missing route': 'Ask Admin to verify the dated employer route.',
+            'Competing routes': 'Confirm the health system and service location with Benefits.',
+            'Missing schedule': 'Ask Pricing for the referenced schedule.',
+            'Unsigned schedule': 'Pricing must obtain a signed version.',
+            'Outside effective dates': 'Ask Pricing for a version covering the service date.',
+            'Signed schedule': 'Verify service codes and rates separately.',
+          }[row.routing.status]}</small>
+        </div>
+      )}
       {plan && row.plan && row.plan !== plan && (
         <small role="alert">
           The written plan ID differs from enrollment. Verify both sources before linking.

@@ -13,7 +13,7 @@ import {
   type EmployeeAudit,
   type Operator,
 } from '@rez-claims/contracts';
-import { resolvePlan } from '@rez-claims/domain';
+import { planRoute, resolvePlan, scheduleHold } from '@rez-claims/domain';
 import type { PrismaClient, Prisma } from './generated/prisma/client.js';
 import { impact } from './planImpact.js';
 import { recheckHeldLines } from './planRecheck.js';
@@ -34,14 +34,14 @@ async function library(tx: Tx) {
       orderBy: [{ at: 'desc' }, { id: 'asc' }],
     })
   ).map((row) => PlanEvent.parse({ ...row, hasImpact: reviewed.has(row.id), at: row.at.toISOString() }));
-  const routes = history.flatMap(({ change }) => (change.action === 'add_route' ? [change] : []));
+  const routes = history.flatMap(({ change, at }) => (change.action === 'add_route' ? [{ ...change, recordedAt: at }] : []));
   const scopes = [
     ...new Map(routes.map(({ group, plan }) => [group + '/' + plan, { group, plan }])).values(),
   ];
   const coverage = history.flatMap(({ change, at }) =>
     change.action === 'add_coverage' ? [{ ...change, recordedAt: at }] : [],
   );
-  return { events, scopes, coverage };
+  return { events, scopes, coverage, routes };
 }
 
 async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: string, role: Operator) {
@@ -49,7 +49,8 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
     where: { id },
     include: { updates: { orderBy: { revision: 'desc' } } },
   });
-  const lines = parseCanonicalClaim(c.canonical).lines;
+  const claim = parseCanonicalClaim(c.canonical);
+  const lines = claim.lines;
   const line = lines[0];
   if (lines.length !== 1 || !line?.code) throw Error('SINGLE_LINE_REQUIRED');
   const asOf = new Date().toISOString();
@@ -59,6 +60,24 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
     service: line.code,
     asOf,
   });
+  const route = result.group && result.plan ? planRoute(lib.routes, {
+    group: result.group, plan: result.plan, date: line.serviceDate, asOf,
+    ...(claim.syntheticParties && { submittedGroup: claim.syntheticParties.groupNumber }),
+  }) : undefined;
+  let routing: PlanFinding['routing'];
+  if (route?.status === 'Routed') {
+    const schedule = await tx.fee_schedules.findUnique({
+      where: { version: route.schedule },
+      select: { status: true, signed_by: true, effective_from: true, effective_through: true },
+    });
+    const status = !schedule ? 'Missing schedule'
+      : schedule.status !== 'SIGNED' || !schedule.signed_by?.trim() ? 'Unsigned schedule'
+      : scheduleHold({status: 'SIGNED', signedBy: schedule.signed_by,
+          effectiveFrom: schedule.effective_from.toISOString().slice(0,10),
+          effectiveThrough: schedule.effective_through.toISOString().slice(0,10)}, [line.serviceDate])
+        ? 'Outside effective dates' : 'Signed schedule';
+    routing = { ...route, status };
+  } else routing = route;
   const evidence = PlanRecord.safeParse(c.updates.find((u) => u.plan_record)?.plan_record).data;
   const proposal =
     (evidence?.step === 'VERIFY' || evidence?.step === 'DRAFT' || evidence?.step === 'CORRECT') &&
@@ -100,6 +119,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
     batch: c.batch_id,
     finding: PlanFinding.parse({
       ...result,
+      routing,
       claim: id,
       revision: c.version,
       service: line.code,

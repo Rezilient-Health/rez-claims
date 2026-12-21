@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { createReceiptStore } from '@rez-claims/db';
+import {schedule} from './schedule-task-fixtures.mjs';
+import { createScheduleStore, createReceiptStore } from '@rez-claims/db';
 import { planNote } from '@rez-claims/contracts';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
@@ -211,6 +212,19 @@ await browserSandbox((lab) =>
           await page.setViewportSize({ width: 1440, height: 900 });
           await open(0);
           await page.getByText(/Plan lookup · Matched/).waitFor();
+          const routeCard = page.locator('.plan-route:visible').first();
+          await routeCard.getByText(/Missing schedule/).waitFor();
+          for(const width of [1440,320]){
+            await page.setViewportSize({width,height:900});
+            if(width===320){
+              const launch=button('Claim actions');
+              await launch.click();
+              await routeCard.waitFor();
+            }
+            assert.ok(await routeCard.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(process.env.PLAN_SHOTS)await routeCard.locator('..').screenshot({path:process.env.PLAN_SHOTS+'routing-'+width+'.png'});
+          }
+          await page.setViewportSize({width:1440,height:900});
           const next = {
             action: 'propose',
             base: 1,
@@ -267,6 +281,19 @@ await browserSandbox((lab) =>
           );
           const restored = await store.planFinding(claim.id, 'reviewer');
           assert.equal(restored.version, 4);
+          const checkRoute=async()=> (await store.planFinding(claim.id,'reviewer')).routing;
+          assert.equal((await checkRoute()).schedule,'SYN-V1');
+          const schedules=createScheduleStore(lab.url,'synthetic-fixtures');
+          try{
+            const sid=await schedules.importProposal({...schedule,version:'SYN-V1',status:'PROPOSED',signedBy:null});
+            assert.equal((await checkRoute()).status,'Unsigned schedule');
+            await lab.db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-TEST' WHERE id=$1",[sid]);
+            assert.equal((await checkRoute()).status,'Signed schedule');
+            await lab.db.query("UPDATE fee_schedules SET effective_through='2026-01-02' WHERE id=$1",[sid]);
+            assert.equal((await checkRoute()).status,'Outside effective dates');
+            await store.operate({action:'add_route',revision:3,group,plan,start,end,system:'SYN-Y',location:'SYN-N',schedule:'SYN-V2',contract:'SYN-C',funding:'SYN-F'});
+            assert.deepEqual(await checkRoute(),{status:'Competing routes'});
+          }finally{await schedules.close();}
           assert.deepEqual(restored.reference, reference);
           assert.deepEqual(await store.planDecision(decision.id, 'sandbox'), recorded);
           assert.deepEqual(await fingerprint(financial), baseline.slice(0, financial.length));

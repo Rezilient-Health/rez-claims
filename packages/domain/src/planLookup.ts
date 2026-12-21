@@ -51,3 +51,39 @@ export function resolvePlan(
     reference: match.line.reference,
   } as const;
 }
+
+type DatedRoute = Extract<
+  import('@rez-claims/contracts').EmployerChange,
+  { action: 'add_route' }
+> & { recordedAt: string };
+
+// Enrollment determines the group. Never pick a facility by array order or
+// assume that a published benefit also makes the dated fee schedule usable.
+export function planRoute(
+  routes: DatedRoute[],
+  input: {
+    group: string;
+    plan: string;
+    date: string;
+    asOf: string;
+    submittedGroup?: string;
+    site?: { system: string; location: string };
+  },
+) {
+  const { group, plan, date, asOf, site } = input;
+  if (input.submittedGroup && input.submittedGroup !== group)
+    return { status: 'Group conflict' } as const;
+  const active = routes.filter(
+    (r) =>
+      r.group === group &&
+      r.plan === plan &&
+      r.start <= date &&
+      date <= r.end &&
+      Date.parse(r.recordedAt) <= Date.parse(asOf) &&
+      (!site || (site.system === r.system && site.location === r.location)),
+  );
+  if (!active.length) return { status: 'Missing route' } as const;
+  if (active.length !== 1) return { status: 'Competing routes' } as const;
+  const { system, location, contract, schedule } = active[0]!;
+  return { status: 'Routed', system, location, contract, schedule } as const;
+}

@@ -58,6 +58,13 @@ export function planRequests(events: PlanEvent[]) {
     });
 }
 export const PlanFinding = z.object({
+  routing: z.union([
+    z.object({ status: z.enum(['Group conflict', 'Missing route', 'Competing routes']) }),
+    z.object({
+      status: z.enum(['Missing schedule', 'Unsigned schedule', 'Outside effective dates', 'Signed schedule']),
+      system: scope, location: scope, contract: scope, schedule: scope,
+    }),
+  ]).optional(),
   status: z.string(),
   group: scope.optional(),
   plan: scope.optional(),

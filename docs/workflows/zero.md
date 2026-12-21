@@ -3,6 +3,11 @@
 ```mermaid
 flowchart TD
 A[Calculated payment is zero] --> B{Is the rate correct?}
+B --> ROUTE{Unique dated employer, plan and site route?}
+ROUTE -->|Missing or competing| CLARIFY[Benefits verifies enrollment and site with Admin]
+ROUTE -->|Yes| TERMS{Referenced schedule signed and effective?}
+TERMS -->|No| PRICING[Pricing obtains the applicable signed version]
+TERMS -->|Yes| COMPARE[Compare rates separately and retain hold]
 B -->|Disputed| C[Pricing checks the schedule]
 B -->|Confirmed| D[Obtain governing provision]
 D -->|Written confirmation of no rule| NR[Owner records dated source and signs finding]

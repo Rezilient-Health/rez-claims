@@ -98,3 +98,9 @@ Use a synthetic single-line claim with a verified service date and zero schedule
 Resume the broader goal after PM1 and PM2 establish the shared lookup and handoff. Carry PM3 into that goal. Continue independent connector and intake work without waiting for production policy. Defer active adjudication, accumulator writes and financial changes to explicit scope approval.
 
 Open decisions are the authoritative plan and enrollment sources, who may publish and whether independent approval is mandatory, who owns accumulator balances, and the disposition and 835 treatment for a supported zero. See [open decisions](DECISIONS.md#e258--plan-evidence-ownership).
+
+## Service-date routing · RP-1787
+
+For a single-line plan lookup, Claims Review and Benefits see the enrolled group, plan and provision separately from the dated schedule evidence. A matched provision can coexist with an unavailable rate. The application uses the exact routed version and checks its current signature status and inclusive dates. A signed schedule still requires individual service and rate checks.
+
+When the submitted group conflicts with enrollment, Benefits reconciles those records. Admin checks a missing employer route. Multiple applicable routes require site evidence. Never infer a health system from the first route. Pricing obtains a missing, unsigned or out-of-period schedule. These checks do not publish plan changes or change payments. Historical signature state requires separate history.
