@@ -44,3 +44,4 @@ export { submissionGate, replacementGate, competingTerms, submissionHoldReasons 
 export {rateReviewTask} from './submissionGate.js';
 export {compareAdjustment} from './adjustment.js';
 export {correctionReview,financeReview,followupRoute,type FollowupEvidence} from './submissionFollowup.js';
+export * from './identityReview.js';

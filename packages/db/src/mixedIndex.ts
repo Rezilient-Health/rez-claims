@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { familyExample } from './mixedFixture.js';
 import { isDeepStrictEqual } from 'node:util';
 import { parseCanonicalClaim, type CanonicalClaim } from '@rez-claims/contracts';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
@@ -12,10 +14,19 @@ export function mixedIndex(db: PrismaClient, mode: 'index' | 'verify') {
     transaction?: Prisma.TransactionClient,
   ) => {
     if (claims.length < 2) throw Error('MIXED_BATCH_REQUIRED');
+    // Only the approved local family example supplies relationship evidence.
+    // A shared subscriber number never authorizes an individual link.
+    const family = familyExample();
+    const knownFamily = createHash('sha256').update(family.bytes).digest('hex') === sha256;
+    if(knownFamily && claims.length !== family.companions.length) throw Error('INVALID_FAMILY_EVIDENCE');
     const rows = claims
       .map((input) => {
         const canonical = parseCanonicalClaim(input);
         const { source } = canonical;
+        const expected = knownFamily ? family.companions.find(c=>c.claimSegment===source.claimSegment) : undefined;
+        if (knownFamily && (!expected || expected.companion.memberId!==canonical.memberId) ||
+            !isDeepStrictEqual(canonical.syntheticParties, expected?.companion.syntheticParties))
+          throw Error('INVALID_FAMILY_EVIDENCE');
         if (
           source.receiptId !== receiptId ||
           source.sha256 !== sha256 ||

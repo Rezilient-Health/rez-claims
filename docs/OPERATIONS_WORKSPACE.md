@@ -123,6 +123,10 @@ Open a submission in Operations → Claims, then expand **Claim evidence → Pat
 
 The UUID identifies a provisional claims record only. Do not reuse the synthetic rule for family or subscriber IDs. Organization ownership, membership history and MPI crosswalks remain open in C2.5. There are no external lookups, organization defaults, identity editing permissions or changes to eligibility and payments.
 
+Operations → Patients displays the submitted relationship on each verified family encounter. Check Riley Example and Avery Example. Their coverage identifier is shared, their claims patient IDs differ, and the registry omits the subscriber number. Never infer relationships on other encounters from the shared patient profile. Conflicting family evidence stops indexing before any patient link is created.
+
+The [identity review interface](../packages/domain/src/identityReview.ts) has no deployed reader. A future internal adapter needs an authorized authority, claims patient UUID, registry revision and service date. Synthetic tests reject unexpected fields and conflicting or stale responses. A single dated candidate still requires manual review. No merge, payer assignment, external transmission or MPI write is implemented. Resolve R15 and identity ownership before adding an adapter.
+
 ### Compare routing without changing the run
 
 Open [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests), run the 14 baseline cases and scroll to **Routing comparison**. Expand a submission to compare its recorded schedule with the proposed contract, funding and per-line evidence. Change the scenario to **Missing individual ID** and select **Benefits holds**. Professional should show two family roster candidates and no verified individual. With **Overlapping contracts**, select **Pricing holds** to see a contract conflict. Switch back to **Mixed employers** to restore the comparison. No changes are submitted.

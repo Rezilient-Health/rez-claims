@@ -229,6 +229,9 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
                 {c.batch ? human(c.state) : 'Indexed for review'} · Received{' '}
                 {new Date(c.receivedAt).toLocaleDateString()}
               </p>
+              {!c.sourceUnverified && c.relationship && (
+                <p>Relationship on 837 · {c.relationship === 'Self' ? 'Subscriber' : 'Dependent child'}</p>
+              )}
               {c.sourceUnverified ? (
                 <p>Check the receipt and replay history before using the service date or payer.</p>
               ) : (

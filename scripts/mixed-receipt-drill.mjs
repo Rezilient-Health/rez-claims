@@ -2,7 +2,7 @@ import { referenceTemplate } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createLocalClaims, createReceiptStore, mixedFixture } from '@rez-claims/db';
+import { createLocalClaims, createReceiptStore, familyExample, mixedFixture } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { fork } from 'node:child_process';
@@ -183,6 +183,10 @@ await browserSandbox(async ({ url, root: base, db }) => {
       1,
     );
     const meta = await receipts.archiveMetadata(original.id);
+    const ambiguous = structuredClone(stored.map(r=>r.canonical));
+    ambiguous[0].syntheticParties=familyExample().companions[0].companion.syntheticParties;
+    await assert.rejects(receipts.indexMixed(original.id,meta.sha256,bytes.length,ambiguous),/INVALID_FAMILY_EVIDENCE/);
+    assert.equal(await people(),3);
     const changed = structuredClone(stored.map((r) => r.canonical));
     changed[1].lines[0].units = '9';
     await assert.rejects(
@@ -641,6 +645,14 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.equal(patient.coverage.length, 0);
       const subscriber = registry.find((p) => p.id === detail.claims[5].claimsPatientId);
       assert.equal(subscriber.name, 'Avery Example');
+      assert.ok(patient.claims.every(c=>c.relationship==='Child'));
+      assert.equal(subscriber.claims[0].relationship,'Self');
+      for(const profile of [patient,subscriber]){
+        const scoped=await local.registryPage({mode:'claim',claim:profile.claims[0].id,historyPage:0});
+        assert.equal(scoped.profile.id,profile.id);
+        assert.ok(scoped.profile.claims.every(c=>c.relationship===profile.claims[0].relationship));
+        assert.ok(!JSON.stringify(scoped).includes('SYN-SUB-'));
+      }
       assert.deepEqual(await local.patients(patient.claims[3].id), [patient]);
       assert.deepEqual(await local.patients(subscriber.claims[0].id), [subscriber]);
       assert.deepEqual(await local.patients(patient.id), []);
