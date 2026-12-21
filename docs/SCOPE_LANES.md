@@ -2,7 +2,7 @@
 
 [Scenario inventory](SCENARIO_INVENTORY.md) · 1.2 local coverage includes synthetic comparisons and manual alternatives. Approval remains open.
 
-December 21, 2026 · Lane 2 active · [Current progress](STATUS.md)
+December 21, 2026 · Lane 4 active · [Current progress](STATUS.md)
 
 [Scope boundaries](SCOPE_REVIEW.md) · [Risk register](RISK_REGISTER.md) · [Build order](BUILD_GOAL.md) · [Original acceptance criteria](PHASES.md)
 
@@ -59,7 +59,7 @@ RP-1730, RP-1736–1738, RP-1787–1788 · Risks R06–R07, R09
 | 3.5 Impact preview | RP-1788 · D2 | Extend | Check linked and unlinked claims. Show before and after amounts, missing inputs, exclusions and previously paid cases without writes. |
 | 3.6 Independent approval | RP-1788 · E1 | Extend | Bind a second authorized employee's decision to the exact revision and impact preview. Test rejection, change requests, self-approval, stale evidence and concurrent edits. |
 | 3.7 Activation and reassessment | RP-1788 · D5 | Extend | Recheck affected holds once per authorized revision. Preserve unrelated holds and route changed results for review. Do not silently reopen paid claims. |
-| 3.8 Historical correction | RP-1788 · D3 | Planned | Reconstruct the rule used on a claim. Apply retroactive amendments and rollback through new versions with traceable decisions. |
+| 3.8 Historical correction | RP-1788 · D3 | Extend | Reconstruct the rule used on a claim. Apply retroactive amendments and rollback through new versions with traceable decisions. |
 | 3.9 Contract decisions | RP-1730 · C1 | Decision | Confirm approved schedules, publication authority, effective-date precedence, inpatient method, rounding, bundling, lesser-of and override rules. |
 
 **Exit test** — Follow one missing-rule case from written response through preview, independent approval and scoped recheck. Prove excluded claims and balances remain unchanged.
