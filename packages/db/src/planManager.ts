@@ -82,7 +82,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   const evidence = PlanRecord.safeParse(c.updates.find((u) => u.plan_record)?.plan_record).data;
   const proposal =
     (evidence?.step === 'VERIFY' || evidence?.step === 'DRAFT' || evidence?.step === 'CORRECT') &&
-    evidence.reference &&
+    !evidence.ruleId && evidence.reference &&
     result.group &&
     result.plan === evidence.reference.plan
       ? PlanLine.parse({
