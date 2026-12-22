@@ -369,6 +369,12 @@ export const ClaimPlanHistory = z.object({
   verified: z.array(
     z.object({
       event: id,
+      publication: z.object({
+        request: id,
+        decision: id,
+        version: z.int().positive(),
+        at: z.iso.datetime(),
+      }).optional(),
       revision: z.int(),
       at: z.iso.datetime(),
       reference: PlanReference,

@@ -1,4 +1,4 @@
-import { ClaimPlanHistory, PlanImpact, PlanRecord, type Operator } from '@rez-claims/contracts';
+import { PlanLine, ClaimPlanHistory, PlanImpact, PlanRecord, type Operator } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
 // Read only evidence captured on the claim or its immutable decision snapshots.
@@ -17,17 +17,33 @@ export async function planHistory(tx: Prisma.TransactionClient, claim: string, r
   });
   const correspondence = record.updates.flatMap((u) => {
     if (!u.plan_record) return [];
-    const { event, step, reason, reference, written, absence } = PlanRecord.parse(u.plan_record);
+    const { event, step, reason, reference, written, absence, ruleId } = PlanRecord.parse(u.plan_record);
     return [{
-      event, step, reason, reference, written, absence,
+      event, step, reason, reference, written, absence, ruleId,
       team: u.owner, revision: u.revision, at: u.at.toISOString(),
     }];
   });
+  // A later amendment may be in effect now. Follow only the verified request ID.
+  const requests = correspondence.flatMap(r => r.step === 'VERIFY' && r.ruleId ? [r.ruleId] : []);
+  const publications = requests.length ? await tx.local_plan_events.findMany({
+    where: { request: { in: requests }, action: 'publish' },
+    select: { id: true, request: true, version: true, line: true, at: true },
+  }) : [];
   const verified = correspondence.flatMap((evidence) => {
     if (evidence.step !== 'VERIFY' || !evidence.reference) return [];
+    const matches = publications.filter(p => p.request === evidence.ruleId);
+    const publication = matches[0];
+    if (evidence.ruleId && (matches.length !== 1 || !publication ||
+        publication.at.toISOString() > evidence.at ||
+        JSON.stringify(PlanLine.parse(publication.line).reference) !== JSON.stringify(evidence.reference)))
+      throw Error('STALE');
     return [
       {
         event: evidence.event,
+        ...(publication && { publication: {
+          request: publication.request, decision: publication.id,
+          version: publication.version, at: publication.at.toISOString(),
+        } }),
         at: evidence.at,
         revision: evidence.revision,
         reference: evidence.reference,
