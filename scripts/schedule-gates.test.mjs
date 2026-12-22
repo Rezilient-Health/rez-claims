@@ -360,6 +360,16 @@ test('unpaid corrections compare only signed rates with stable line evidence and
     const original = snapshot([before]);
     const compare = (p, i = item) => compareReplacementLines(i, p, gate.matches);
     assert.equal(compare(original)[0].kind, 'Unchanged');
+    // The prior snapshot is independently supplied. A clean replacement
+    // cannot make an invalid retained or removed line comparable.
+    for (const defect of [
+      { service: 'BAD' }, { modifiers: ['XX', 'XX'] }, { modifiers: ['BAD'] },
+      { modifiers: ['25', '26', '59', '76', '77'] },
+    ]) {
+      assert.equal(compare(snapshot([{ ...before, ...defect }])), null);
+      assert.equal(compare(snapshot([before, { ...before, control: 'REMOVED', ...defect }])), null);
+    }
+    assert.equal(compare(snapshot([{ ...before, modifiers: ['25', '59'] }]))[0].kind, 'Changed');
     assert.equal(compare({ ...original, payment: 'PENDING' }), null);
     assert.equal(compare({ ...original, remit: 'SENT' }), null);
     assert.equal(compare(snapshot([])), null);

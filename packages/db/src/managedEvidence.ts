@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { ManagedSettings, ProcessingPolicy } from '@rez-claims/contracts';
 import type { Submission } from '@rez-claims/x12';
 import { testCorrectionEnvelope } from './testCorrectionEnvelope.js';
-import { financeReview } from '@rez-claims/domain';
+import { financeReview, serviceCodingIssue } from '@rez-claims/domain';
 type Assignment = ManagedSettings['receipts'][number];
 type Prior = NonNullable<Assignment['prior']>;
 
@@ -126,7 +126,8 @@ export function compareReplacementLines(
     item.prior[0] !== prior.payerControl ||
     matches.length !== item.lines.length ||
     source.lines.reduce((sum, l) => sum + l.billed, 0) !== prior.billed ||
-    source.lines.some((l) => (l.revenue !== null) !== (item.form === '837I'))
+    source.lines.some((l) => (l.revenue !== null) !== (item.form === '837I') ||
+      serviceCodingIssue(l.service, l.modifiers))
   )
     return null;
   type Service = (typeof source.lines)[number];
@@ -153,8 +154,7 @@ export function compareReplacementLines(
       !Number.isSafeInteger(match.allowedCents) ||
       match.allowedCents <= 0 ||
       match.allowedCents > l.cents ||
-      !/^[A-Za-z0-9_.:-]{1,80}$/.test(l.code) ||
-      l.modifiers.some((m) => !/^[A-Za-z0-9_.:-]{1,80}$/.test(m))
+      serviceCodingIssue(l.code, l.modifiers)
     )
       return null;
     seen.add(control);

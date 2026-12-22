@@ -299,6 +299,10 @@ export const ScheduleInbox = z.strictObject({
           original: key,
           payerControl: key,
           changes: z.array(correctionDiff).optional(),
+          originalIssues: z.array(z.strictObject({
+            control: key,
+            issue: z.enum(['PROCEDURE', 'MODIFIER', 'REPEATED_MODIFIER']),
+          })).optional(),
           billed: z.int().nonnegative(),
           reason: key,
         })

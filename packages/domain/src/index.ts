@@ -42,7 +42,7 @@ export * from './scheduleReadiness.js';
 export { recordedPricing } from './draftPricing.js';
 export { fixtureSite } from './routingPreview.js';
 export * from './planLookup.js';
-export { submissionGate, replacementGate, competingTerms, submissionHoldReasons } from './submissionGate.js';
+export { submissionGate, replacementGate, serviceCodingIssue, competingTerms, submissionHoldReasons } from './submissionGate.js';
 export {rateReviewTask} from './submissionGate.js';
 export {compareAdjustment} from './adjustment.js';
 export {correctionReview,financeReview,followupRoute,type FollowupEvidence} from './submissionFollowup.js';

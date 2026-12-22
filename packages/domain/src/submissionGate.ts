@@ -111,6 +111,15 @@ export function replacementGate(
   return compareRates(item, plan, configuration, schedule, true);
 }
 
+// The supported fee schedule subset applies to both versions of a correction.
+// Unsupported syntax needs source review, even for a removed service.
+export function serviceCodingIssue(code: string, modifiers: readonly string[]) {
+  if (!/^[A-Z0-9]{5}$/.test(code)) return 'PROCEDURE';
+  if (modifiers.length > 4 || modifiers.some(m => !/^[A-Z0-9]{2}$/.test(m))) return 'MODIFIER';
+  if (new Set(modifiers).size !== modifiers.length) return 'REPEATED_MODIFIER';
+  return null;
+}
+
 function compareRates(
   item: Input & { dependent?: boolean },
   plan: Plan,
@@ -166,10 +175,7 @@ function compareRates(
       !/^\d{8}$/.test(l.dates[0]!) ||
       l.unitBasis !== 'UN' ||
       !/^[1-9]\d{0,8}$/.test(l.units) ||
-      !/^[A-Z0-9]{5}$/.test(l.code) ||
-      l.modifiers.length > 4 ||
-      l.modifiers.some(m => !/^[A-Z0-9]{2}$/.test(m)) ||
-      new Set(l.modifiers).size !== l.modifiers.length ||
+      serviceCodingIssue(l.code, l.modifiers) ||
       !Number.isSafeInteger(l.cents) || l.cents < 0 ||
       (setting === 'PROFESSIONAL' ? !/^\d{2}$/.test(l.pos) || !!l.revenue : !/^\d{4}$/.test(l.revenue))
     )

@@ -445,24 +445,46 @@ await browserSandbox(async ({ url, db, root }) => {
     await activate(0);
     const incomplete = structuredClone(settings);
     delete incomplete.receipts[2].unpaidOriginal.comparison;
-    const held = managedRuntime(url, incomplete, readVerifiedArchive);
-    try {
-      await managedTick(held, receipts, { readVerifiedArchive })();
-      const row = (await held.workspace.inbox(pricing)).rows.find((r) => r.replacement);
-      assert.equal(row.comparable, false);
-      assert.deepEqual(row.matches, []);
-      await assert.rejects(
-        held.workspace.command(pricing, {
-          action: 'RECORD',
-          taskId: row.taskId,
-          fingerprint: row.fingerprint,
-          confirmed: true,
-          outcome: 'CONFIRM_COMPARISON',
-        }),
-        /REVIEW_NOT_ALLOWED/,
-      );
-    } finally {
-      await held.close();
+    const repeatedModifier = structuredClone(settings);
+    repeatedModifier.receipts[2].unpaidOriginal.comparison.lines[1].modifiers = ['25', '25'];
+    for (const source of [incomplete, repeatedModifier]) {
+      const held = managedRuntime(url, source, readVerifiedArchive);
+      try {
+        await managedTick(held, receipts, { readVerifiedArchive })();
+        const row = (await held.workspace.inbox(pricing)).rows.find((r) => r.replacement);
+        assert.equal(row.replacement.reason, 'LINE_REVIEW');
+        if (source === repeatedModifier) {
+          assert.deepEqual(row.replacement.originalIssues, [{ control: 'OLD-C', issue: 'REPEATED_MODIFIER' }]);
+          await withControlBrowser(root, receipts, async (page, origin) => {
+            await page.goto(origin + '/');
+            const panel = page.getByRole('region', { name: 'Schedule review' });
+            await panel.locator('.schedule-row').filter({ hasText: row.taskId.slice(0, 8) }).click();
+            const detail = panel.locator('article').filter({ hasText: 'Original line OLD-C' });
+            await detail.getByText('Repeated modifier', { exact: true }).waitFor();
+            assert.equal(await detail.locator('option[value="CONFIRM_COMPARISON"]').count(), 0);
+            for (const width of [1440, 768, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              assert.ok(await detail.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+              if (process.env.SCOPE_SHOTS)
+                await detail.screenshot({path:process.env.SCOPE_SHOTS+'prior-'+width+'.png'});
+            }
+          }, local, 'dist', { access: () => verify(pricingToken), schedule: () => held.workspace });
+        } else assert.equal(row.replacement.originalIssues, undefined);
+        assert.equal(row.comparable, false);
+        assert.deepEqual(row.matches, []);
+        await assert.rejects(
+          held.workspace.command(pricing, {
+            action: 'RECORD',
+            taskId: row.taskId,
+            fingerprint: row.fingerprint,
+            confirmed: true,
+            outcome: 'CONFIRM_COMPARISON',
+          }),
+          /REVIEW_NOT_ALLOWED/,
+        );
+      } finally {
+        await held.close();
+      }
     }
     await tick();
     await tick();

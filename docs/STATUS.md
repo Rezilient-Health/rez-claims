@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1736 · 2.2 Unpaid replacement comparison · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 2.4 Prior financial exposure · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 2.2 and 2.3 Unpaid replacements
+
+RP-1736 · Verified the disabled and enabled frequency 7 comparison, stable line references, signed pricing, line additions and removals and separate confirmation. A malformed original code or modifier previously allowed a comparison on the strength of the replacement alone. Pricing now sees affected original controls and the check that failed, including removed lines. Both manual and assisted paths retain the hold and block comparison sign-off.
+
+Local verification covered 480 tests, professional and institutional corrections, managed browser review and the revised schedule diagram. Verified phone, tablet and desktop layouts. Workflow approval remains open.
 
 ## December 22 · 2.1 Payer control conflicts across files
 
@@ -308,15 +314,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.1 Original claim linkage · local, pending acceptance |
-| Current item | 2.2 Unpaid replacement comparison · RP-1736 |
+| Previous item | 2.3 Corrected line disposition · local, pending acceptance |
+| Current item | 2.4 Prior financial exposure · RP-1752 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1724-archive-link / 95aaedb |
-| Scope / paths | Cross-file original claim identity in managed corrections |
-| Next concrete step | Verify frequency 7 comparison against signed terms and stable line controls with comparison disabled and enabled. |
-| Next item in phase | 2.3 Corrected line disposition |
-| Next queued package | 2.3 Corrected line disposition |
+| Branch / base | work/rp-1736-prior-line-checks / 709e28c |
+| Scope / paths | Unpaid replacement comparison and prior line disposition |
+| Next concrete step | Verify Finance routing and hold behavior with pending, returned, settled and remittance-only originals. |
+| Next item in phase | 2.5 Voids and reversals |
+| Next queued package | 2.5 Voids and reversals |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
