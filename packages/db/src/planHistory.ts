@@ -10,20 +10,26 @@ export async function planHistory(tx: Prisma.TransactionClient, claim: string, r
     select: {
       batch_id: true,
       updates: {
-        select: { at: true, plan_record: true, revision: true },
+        select: { at: true, owner: true, plan_record: true, revision: true },
         orderBy: { revision: 'desc' },
       },
     },
   });
-  const verified = record.updates.flatMap((u) => {
+  const correspondence = record.updates.flatMap((u) => {
     if (!u.plan_record) return [];
-    const evidence = PlanRecord.parse(u.plan_record);
+    const { event, step, reason, reference, written, absence } = PlanRecord.parse(u.plan_record);
+    return [{
+      event, step, reason, reference, written, absence,
+      team: u.owner, revision: u.revision, at: u.at.toISOString(),
+    }];
+  });
+  const verified = correspondence.flatMap((evidence) => {
     if (evidence.step !== 'VERIFY' || !evidence.reference) return [];
     return [
       {
         event: evidence.event,
-        at: u.at.toISOString(),
-        revision: u.revision,
+        at: evidence.at,
+        revision: evidence.revision,
         reference: evidence.reference,
         written: evidence.written,
       },
@@ -76,5 +82,5 @@ export async function planHistory(tx: Prisma.TransactionClient, claim: string, r
       digest: impact.digest,
     };
   });
-  return ClaimPlanHistory.parse({ claim, verified, comparisons });
+  return ClaimPlanHistory.parse({ claim, correspondence, verified, comparisons });
 }

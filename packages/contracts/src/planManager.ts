@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PlanReference, WrittenReply, writtenSummary } from './planRule.js';
+import { PlanReason, PlanReference, PlanStep, PolicyAbsence, WrittenReply, writtenSummary } from './planRule.js';
 
 const scope = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
 const id = z.uuid();
@@ -301,6 +301,19 @@ export type PlanReassessments = z.infer<typeof PlanReassessments>;
 
 export const ClaimPlanHistory = z.object({
   claim: id,
+  correspondence: z.array(
+    z.object({
+      event: id,
+      revision: z.int().positive(),
+      at: z.iso.datetime(),
+      team: z.enum(['BENEFITS', 'REVIEWER']),
+      step: PlanStep,
+      reason: PlanReason.optional(),
+      reference: PlanReference.optional(),
+      written: WrittenReply.optional(),
+      absence: PolicyAbsence.optional(),
+    }),
+  ),
   verified: z.array(
     z.object({
       event: id,
