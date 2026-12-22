@@ -26,8 +26,14 @@ function submittedTerms(c: CanonicalClaim) {
   const lines = c.lines.map(l => JSON.stringify([
     l.serviceDate, l.codeSystem, l.code, l.modifiers, l.revenueCode, l.units, l.billedCents,
   ])).sort();
+  // Compare party evidence in memory only. A family coverage ID cannot establish
+  // that the submitted patient and relationship were unchanged.
+  const parties = c.syntheticParties;
+  const person = (p: NonNullable<CanonicalClaim['syntheticParties']>['patient']) =>
+    [p.name, p.birthDate, p.sex, p.address];
   return JSON.stringify([c.type, c.billType, c.payerId, c.filingIndicator, c.billedCents,
-    c.syntheticParties?.groupNumber, c.syntheticParties?.subscriberId, lines]);
+    parties && [parties.groupNumber, parties.subscriberId, parties.relationship,
+      person(parties.patient), person(parties.subscriber)], lines]);
 }
 
 // Only compare with distinct, previously accepted submissions. Transport replay is handled upstream.
