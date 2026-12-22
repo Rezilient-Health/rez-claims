@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1802 · 2.7 Underpayment and overpayment · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1746 · 2.8 Corrected remittance · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 2.7 Underpayment and overpayment
+
+A later submission referencing an original with an independent adjustment authorization goes to Finance verification. The new task offers no second settlement, offset or staged 835. Replayed the void and verified the original authorized replacement and its single decision. Database build, 457 tests, managed processing, schedule inbox and workflow rendering passed. Actual authority remains open under R09.
+
+[PR #214](https://github.com/Rezilient-Health/rez-claims/pull/214) at 52a0ef6 records dispute routing. PRs #209, #210, #211 and #213 passed hosted verification. Integration log v293 covers these changes. Daily Jira review pending.
 
 ## December 22 · 2.6 Dispute case
 
@@ -52,15 +58,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.6 Dispute case · local, pending acceptance |
-| Current item | 2.7 Underpayment and overpayment · RP-1802 |
+| Previous item | 2.7 Underpayment and overpayment · local, pending acceptance |
+| Current item | 2.8 Corrected remittance · RP-1746 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1802-dispute-review / c8b2fc1 |
-| Scope / paths | Dispute escalation after a declined adjustment |
-| Next concrete step | Verify proposed recoveries and supplemental amounts against original payment, remittance and posting. |
-| Next item in phase | 2.8 Corrected remittance |
-| Next queued package | 2.8 Corrected remittance |
+| Branch / base | work/rp-1802-authorization-scope / 52a0ef6 |
+| Scope / paths | Protect independent adjustment authorization across submissions |
+| Next concrete step | Verify corrected remittance links and concurrent staging against the same original. |
+| Next item in phase | 2.9 Authority |
+| Next queued package | 2.9 Authority |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

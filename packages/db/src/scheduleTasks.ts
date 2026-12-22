@@ -28,6 +28,7 @@ import {
 } from '@rez-claims/contracts';
 import {
   compareAdjustment,
+  correctionReview,
   submissionGate,
   replacementGate,
   competingTerms,
@@ -216,6 +217,20 @@ export function createScheduleTasks(
                 prior.ordinal !== ordinal ||
                 (prior.evidence as { assignmentHash?: string }).assignmentHash !== digest(assignment)
               )
+                followup = { step: 'VERIFY_PRIOR_FINANCES', role: 'finance', paymentAllowed: false };
+            }
+          }
+          // The policy transaction holds the employer/group lock. A later
+          // correction for a different submission cannot reuse an authorization.
+          if (history && followup && followup.step !== 'VERIFY_ORIGINAL') {
+            const link = correctionReview(item, policy, history.history);
+            if (link && 'original' in link) {
+              const priorApproval = await tx.local_dispute_events.findUnique({
+                where: { authorization_key: digest([policy.organization, policy.group, link.original]) },
+                select: { task: { select: { receipt_id: true, ordinal: true } } },
+              });
+              if (priorApproval && (priorApproval.task.receipt_id !== receiptId ||
+                  priorApproval.task.ordinal !== ordinal))
                 followup = { step: 'VERIFY_PRIOR_FINANCES', role: 'finance', paymentAllowed: false };
             }
           }
