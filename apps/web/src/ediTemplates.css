@@ -130,3 +130,8 @@
 .x12-context {display:flex;flex-wrap:wrap;gap:6px}
 .x12-context button {flex:1 1 118px;padding:8px;min-height:44px;border-radius:8px;border:1px solid #cdddf3;background:#f2f7fe;color:var(--rez-action-blue);font:inherit;font-weight:600;cursor:pointer}
 .x12-context button:disabled {color:var(--rez-primary);cursor:default;opacity:1}
+
+.edi-library .cert-directions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));align-items:stretch}
+.edi-library .cert-directions button {display:grid;justify-items:center;gap:4px;height:auto;min-height:44px;padding:10px 6px}
+.cert-directions small {font-size:13px;font-weight:400}
+.edi-library .cert-directions button small {color:inherit}

@@ -81,9 +81,14 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await click('Certification');
   await region.getByText(/Written test response · Accepted/).waitFor();
   assert.equal(await region.locator('form').count(), 0);
+  assert.ok(await region.locator('.cert-directions [aria-pressed=true] small').evaluate(el =>
+    getComputedStyle(el).color === getComputedStyle(el.parentElement).color));
   await region.getByText('Test owner · SYN-OWNER · Agreed date · 2026-01-02', {exact:true}).waitFor();
   await click('Start a retest');
   await region.getByText(/moves the accepted response to history/).waitFor();
+  const scenario = region.locator('[name=scenario]');
+  assert.equal(await scenario.inputValue(), '');
+  assert.equal(await scenario.evaluate(el => el.validity.valueMissing), true);
   await click('Cancel retest');
   assert.equal((await local.certificationLog()).length, 10);
   await review.locator('summary').click();
@@ -121,6 +126,13 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await click('835 · Outbound');
   await region.getByText(/Declined. Review the reply/).waitFor();
   await region.getByText(/1 of 7 passed/).waitFor();
+  const labels = region.locator('.cert-directions small');
+  assert.deepEqual(await labels.allTextContents(), ['Reply accepted', '0 / 7 passed', 'Reply declined']);
+  assert.equal(await scenario.inputValue(), '');
+  await scenario.selectOption('Replay');
+  await region.getByRole('checkbox').check();
+  await scenario.selectOption('Correction');
+  assert.equal(await region.getByRole('checkbox').isChecked(), false);
   assert.equal(await post({...outbound, base:3, reference:'SYN-OUT-RETEST'}),200);
   assert.equal(await post({...response, format:'835', base:4, reference:'SYN-OUT-REPLY'}),400);
   await assert.rejects(db.query('DELETE FROM edi_certification'), /append only/);
@@ -132,6 +144,7 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await click('Review template');
   await click('Certification');
   await region.getByText(/Settings changed/).waitFor();
+  assert.deepEqual(await labels.allTextContents(), Array(3).fill('New plan needed'));
   await region.getByText(/0 of 7 passed/).waitFor();
   await region.getByText(/Results and history/).click();
   await region.getByText('SYN-WRITTEN', { exact: true }).waitFor();
