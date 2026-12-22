@@ -133,6 +133,7 @@ Q -->|Internal mapping questioned| MAP[Pricing awaits verified mapping revision]
 MAP -->|No revision| MAP
 MAP -->|Verified revision activated| AD
 G --> R[Compare 835 and bank evidence separately]
+F -->|Earlier void or reversal under different evidence| FH
 F -->|Conflicting history| FH[Finance requests consistent original evidence]
 R -->|Pending or returned| TRACE{Verified 835, positive amount and matching bank trace?}
 TRACE -->|No| FH

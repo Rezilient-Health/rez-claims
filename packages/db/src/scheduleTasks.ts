@@ -200,6 +200,25 @@ export function createScheduleTasks(
             if (conflict.length)
               followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
           }
+          // Different receipts can refer to the same original. Serialize the
+          // original as well as the receipt before checking for a prior offset.
+          if (linkedOriginal && assignment && followup?.step !== 'VERIFY_ORIGINAL') {
+            const originalKey = digest([policy.organization, policy.group, linkedOriginal]);
+            await tx.$executeRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${originalKey}, 4))`;
+            const priorAction = await tx.local_schedule_steps.findFirst({
+              where: { original_key: originalKey, step: { in: ['VOID_UNPAID', 'REVERSE'] } },
+              select: { task: { select: { receipt_id: true, ordinal: true, evidence: true } } },
+            });
+            if (priorAction) {
+              const prior = priorAction.task;
+              if (
+                prior.receipt_id !== receiptId ||
+                prior.ordinal !== ordinal ||
+                (prior.evidence as { assignmentHash?: string }).assignmentHash !== digest(assignment)
+              )
+                followup = { step: 'VERIFY_PRIOR_FINANCES', role: 'finance', paymentAllowed: false };
+            }
+          }
           // A provider finding belongs to this archived ordinal and this provisioned
           // policy only. Never carry a confirmation to a different roster revision.
           const roster = policy.providerRoster;
