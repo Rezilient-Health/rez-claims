@@ -58,6 +58,8 @@ export async function checkEnrollment({ url, db }) {
   };
   const run = {
     ...claim,
+    scope,
+    asOf: '2026-06-02',
     preparedBy: first.employeeId,
     totalCents: 1100,
     claims: [claim],
@@ -91,6 +93,7 @@ export async function checkEnrollment({ url, db }) {
         claim.id,
         {
           ...claim,
+          scope,
           claimId: claim.id,
           approvedCents: 1100,
           preparedBy: first.employeeId,

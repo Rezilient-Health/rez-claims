@@ -23,6 +23,16 @@ const run = {
   claims: [claim, { ...claim, id: randomUUID() }],
 };
 const account = { employerId, id: accountId, availableCents: 2200 };
+const scope: Parameters<typeof checkEnrolledFunding>[2]['scope'] = {
+  organization: 'SYN-ORG',
+  group: 'SYN-G',
+  plan: 'SYN-P',
+  contract: 'SYN-C',
+  location: 'SYN-SITE',
+  revision: 'SYN-V1',
+  enabled: true,
+} as const;
+const asOf: string = '2026-06-02';
 const auth = 'Bearer fixture';
 test('exact funding or full wait, without partial payment', async () => {
   assert.deepEqual(await checkFunding(port, auth, run, account), {
@@ -72,6 +82,8 @@ test('prohibit self-approval, mixed runs, held claims, repeated claims and tampe
 test('each run member needs its own current enrollment and approved amount even at shortfall', async () => {
   const proposal = {
     ...run,
+    scope,
+    asOf,
     enrollmentRevision: 'SYN-E2',
     mapping: 'SYN-M1',
     directoryRevision: 'SYN-V1',
@@ -80,6 +92,8 @@ test('each run member needs its own current enrollment and approved amount even 
     owner: 'Finance',
     reason: 'Review funding group',
     paymentAllowed: false,
+    scope,
+    asOf,
     enrollmentRevision: 'SYN-E2',
     mapping: 'SYN-M1',
     revision: 'SYN-V1',
@@ -87,6 +101,7 @@ test('each run member needs its own current enrollment and approved amount even 
   } as const;
   const snapshot = {
     ...group,
+    scope,
     claimId: run.claims[1]!.id,
     held: false,
     consumed: false,
@@ -109,6 +124,7 @@ test('each run member needs its own current enrollment and approved amount even 
   });
   const id = run.claims[1]!.id;
   for (const patch of [
+    { scope: { ...scope, location: 'SYN-OTHER' } },
     { approvedCents: 1099 },
     { claimId: run.claims[0]!.id },
     { held: true },
@@ -124,6 +140,13 @@ test('each run member needs its own current enrollment and approved amount even 
     rows.set(id, { ...snapshot, enrollment: { ...enrollment, [field]: 'SYN-STALE' } });
     await assert.rejects(check(0), /ENROLLMENT_RECHECK_REQUIRED/);
   }
+  for (const field of ['organization', 'group', 'plan', 'contract', 'location', 'revision']) {
+    const foreign = { ...scope, [field]: 'SYN-OTHER' };
+    rows.set(id, { ...snapshot, enrollment: { ...enrollment, scope: foreign } });
+    await assert.rejects(check(), /ENROLLMENT_RECHECK_REQUIRED/);
+  }
+  rows.set(id, { ...snapshot, enrollment: { ...enrollment, asOf: '2026-06-01' } });
+  await assert.rejects(check(0), /ENROLLMENT_RECHECK_REQUIRED/);
   rows.delete(id);
   await assert.rejects(check(), /FUNDING_EVIDENCE_MISMATCH/);
 });
@@ -133,15 +156,21 @@ test('compare an entire batch without reusing a balance, claim or approval', asy
     string,
     Parameters<typeof checkEnrolledFunding>[4] extends ReadonlyMap<string, infer T> ? T : never
   >();
-  function proposal(payeeId: string, accountId: string, totalCents: number) {
+  function proposal(
+    payeeId: string,
+    accountId: string,
+    totalCents: number,
+  ): Parameters<typeof checkEnrolledFunding>[2] {
     const id = randomUUID();
-    const common = { ...group, payeeId, accountId };
+    const common = { ...group, payeeId, accountId, scope, asOf };
     const mapping = 'SYN-M-' + payeeId;
     const enrollment = {
       owner: 'Finance',
       reason: 'Review funding group',
       paymentAllowed: false,
-      revision: 'SYN-R1',
+      scope,
+      asOf,
+      revision: scope.revision,
       mapping,
       payee: payeeId,
       enrollmentRevision: 'SYN-E1',
@@ -191,6 +220,26 @@ test('compare an entire batch without reusing a balance, claim or approval', asy
       .result,
     'FUNDS_AVAILABLE',
   );
+  for (const field of ['organization', 'group'] as const) {
+    const foreign = structuredClone(batch);
+    const member = foreign.groups[1]!;
+    member.scope = { ...member.scope, [field]: 'SYN-OTHER' };
+    const approval = foreign.approvals.get(member.claims[0]!.id)!;
+    approval.scope = member.scope;
+    Object.assign(approval.enrollment, { scope: member.scope });
+    await assert.rejects(compare(foreign), /MIXED_PAYMENT_GROUP/);
+  }
+  const mixed = structuredClone(batch);
+  const otherRun = mixed.groups[2]!;
+  const otherApproval = mixed.approvals.get(otherRun.claims[0]!.id)!;
+  otherRun.enrollmentRevision = 'SYN-E2';
+  Object.assign(otherApproval.enrollment, { enrollmentRevision: 'SYN-E2' });
+  await assert.rejects(compare(mixed), /ENROLLMENT_RECHECK_REQUIRED/);
+  const stale = structuredClone(batch);
+  const yesterday = stale.groups[1]!;
+  yesterday.asOf = '2026-06-01';
+  Object.assign(stale.approvals.get(yesterday.claims[0]!.id)!.enrollment, { asOf: yesterday.asOf });
+  await assert.rejects(compare(stale), /MIXED_PAYMENT_GROUP/);
   await assert.rejects(compare({ groups: [b, c] }), /INCOMPLETE_BATCH/);
   await assert.rejects(compare({ groups: [a, a, c] }), /SPLIT_PAYMENT_GROUP/);
   await assert.rejects(
