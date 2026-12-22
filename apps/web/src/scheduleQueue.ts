@@ -14,6 +14,12 @@ export function responseReady(row: Row, request: Request) {
         row.matches.filter((m) => m.line === request.line).length === 1;
 }
 
+export function needsIndependentReviewer(dispute: NonNullable<Row['disputes']>[number]) {
+  const latest = dispute.events.at(-1);
+  return dispute.events.some((event) => event.decision === 'ESCALATE' && event.mine) ||
+    (latest?.decision === 'PROPOSE' && latest.mine);
+}
+
 export const reviewStates = ['Review', 'Waiting', 'Recorded'] as const;
 export function scheduleQueueItem(row: Row): {
   state: (typeof reviewStates)[number];
@@ -36,20 +42,22 @@ export function scheduleQueueItem(row: Row): {
       : latest.current && row.exposure?.chain
         ? { state: 'Review', next: 'Verify linked 835s' }
         : { state: 'Waiting', next: 'Adjustment authorized · Payment held' };
-  if (latest?.decision === 'PROPOSE')
+  if (dispute && latest?.decision !== 'NO_CHANGE' && needsIndependentReviewer(dispute))
     return {
-      state: latest.mine ? 'Waiting' : 'Review',
-      next: latest.mine ? 'Await independent Finance review' : 'Review the proposed adjustment',
+      state: 'Waiting',
+      next: latest?.decision === 'PROPOSE'
+        ? 'Await independent Finance review'
+        : 'Independent review due ' + dispute.deadline,
     };
+  if (latest?.decision === 'PROPOSE')
+    return { state: 'Review', next: 'Review the proposed adjustment' };
   if (latest?.decision === 'DECLINE')
     return { state: 'Review', next: 'Adjustment declined · Review the dispute' };
   if (dispute && dispute.events.at(-1)?.decision !== 'NO_CHANGE')
     return {
       state:
-        dispute.events.at(-1)?.decision === 'ESCALATE'
-          ? dispute.events.at(-1)?.mine
-            ? 'Waiting'
-            : 'Review'
+        latest?.decision === 'ESCALATE'
+          ? 'Review'
           : dispute.deadline < new Date().toISOString().slice(0, 10)
             ? 'Review'
             : 'Waiting',

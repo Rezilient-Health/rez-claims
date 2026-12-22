@@ -1,3 +1,4 @@
+import { needsIndependentReviewer } from './scheduleQueue.js';
 import { CorrectionReview } from './CorrectionReview.js';
 import { useState } from 'react';
 import type { ScheduleInbox, ScheduleCommand } from '@rez-claims/contracts';
@@ -9,7 +10,7 @@ const reasons = {
   PAYMENT: 'Payment amount',
   REMITTANCE: '835 discrepancy',
 };
-const kinds = {
+export const adjustmentLabels = {
   SUPPLEMENT: 'Supplemental payment',
   RECOVERY: 'Recovery',
   CORRECT_835: '835 correction',
@@ -26,7 +27,7 @@ export function FinancialComparison({
   return (
     <div className="finance-comparison">
       <b>
-        {kinds[data.kind]} · {usd(data.amount)}
+        {adjustmentLabels[data.kind]} · {usd(data.amount)}
       </b>
       <span>
         Signed schedule {data.contract} · {usd(data.expected)} expected
@@ -158,7 +159,7 @@ export function ScheduleDispute({
         </>
       ) : closed ? (
         <b>Dispute closed · Payment held</b>
-      ) : (pending || last.decision === 'ESCALATE') && last.mine ? (
+      ) : needsIndependentReviewer(record) ? (
         <b>Another member of your team must review the response. Payment stays on hold.</b>
       ) : (
         <form
@@ -212,7 +213,7 @@ export function ScheduleDispute({
                 <>
                   {canPropose && (
                     <option value="PROPOSE">
-                      Propose {kinds[comparison.kind].toLowerCase()} · {usd(comparison.amount)}
+                      Propose {adjustmentLabels[comparison.kind].toLowerCase()} · {usd(comparison.amount)}
                     </option>
                   )}
                   {last.decision === 'OPEN' && (

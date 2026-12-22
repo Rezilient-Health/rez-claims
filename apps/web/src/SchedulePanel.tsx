@@ -1,4 +1,4 @@
-import { FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
+import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp } from './CodingFollowUp.js';
 import { createContext, useContext, useEffect, useState } from 'react';
@@ -315,7 +315,11 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                 }}
               >
                 <span>
-                  <b>{title(row.reason)}</b>
+                  <b>
+                    {row.exposure?.adjustment
+                      ? 'Replacement · ' + adjustmentLabels[row.exposure.adjustment.kind]
+                      : title(row.reason)}
+                  </b>
                   <small>
                     {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
                   </small>
