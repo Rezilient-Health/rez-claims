@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
 import { TestPostingScope, TestPostingReport, type postingOutcomes } from '@rez-claims/contracts';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
@@ -97,7 +98,15 @@ export async function inspectTestPosting(
     const uniqueLines = new Set(prior.rows.map((p) => key(p.claim, p.control, p.line)));
     if (originals.size !== prior.rows.length || uniqueLines.size !== prior.rows.length)
       throw Error('INVALID_REVERSAL_SOURCE');
+    const reversedEvents = new Set(
+      prior.rows.flatMap((p) => (p.reversedEvent ? [p.reversedEvent] : [])),
+    );
     for (const row of data.rows) {
+      // Linked reports may repeat unchanged service observations. Corrections
+      // must use fresh events, including on lines outside the reversal.
+      const existing = originals.get(row.event);
+      if (reversedEvents.has(row.event) || (existing && !isDeepStrictEqual(existing, row)))
+        throw Error('INVALID_REVERSAL_SOURCE');
       if (!row.reversedEvent) continue;
       const previous = originals.get(row.reversedEvent);
       const service = key(row.claim, row.control, row.line);

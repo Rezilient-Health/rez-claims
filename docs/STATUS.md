@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1803 · 5.7 Epic crosswalk · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 · 6.1 Employer setup · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,26 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.5–5.6 Approved service allocations and delivery timing · local, pending acceptance |
-| Current item | 5.7 Epic crosswalk · RP-1803 |
+| Previous item | 5.9 Independent posting references · local, pending acceptance |
+| Current item | 6.1 Employer setup · RP-1733 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1746-remittance-allocations / 52f56f6 |
-| Scope / paths | Epic posting evidence and exceptions |
-| Next concrete step | Compare independent HB and PB posting evidence with service and adjustment references |
-| Next item in phase | 5.8 Posting exceptions |
-| Next queued package | 5.8 Posting exceptions |
+| Branch / base | work/rp-1803-posting-event-integrity / b6e20aa |
+| Scope / paths | Employer configuration and processing flags |
+| Next concrete step | Verify dated employer routing, provider network and funding assignments. |
+| Next item in phase | 6.2 Partner profiles |
+| Next queued package | 6.2 Partner profiles |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 433 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 438 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 5.9 Independent posting references
+
+The PostgreSQL rehearsal reproduced a matching payment accepted with the batch ID as its posting source. Finance now rejects self-referential reports, service events and reversal targets. Item 5.10 remains open for Finance and partner sign-off. No live posting, payment or release authority is enabled.
+
+## December 21 · 5.7–5.8 Linked HB and PB posting events
+
+Both forms previously accepted changed amounts under an existing posting event during a linked reversal. The comparison now requires an unchanged observation or a fresh event. Tests cover moved references, workqueue changes and adjustments. Independent Epic samples remain pending.
 
 ## December 21 · 5.5–5.6 Approved service allocations and delivery timing
 

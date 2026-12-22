@@ -197,6 +197,12 @@ await sandbox(async (lab) => {
     assert.equal(all.totals.paid,(await databaseBalances(db,batch))[4]);
     assert.equal(all.totals.posted,null);
     assert.equal(all.totals.unknown,1);
+    // Matching amounts cannot turn a bank or remittance identifier into posting evidence.
+    for (const id of [batch, settle.id, settle.bankReference, remit.id]) {
+      assert.throws(() => compare({ source: id.toUpperCase() }), /POSTING_MISMATCH/);
+      assert.throws(() => compare({ lines: [{ ...posting.lines[0], event: id.toUpperCase() }] }), /INVALID_POSTING/);
+      assert.throws(() => compare({ lines: [{ ...posting.lines[0], posted: 0, reversalOf: id, workqueue: randomUUID() }] }), /INVALID_POSTING/);
+    }
     assert.equal(compare({}).route, 'FINANCE_SIGN_OFF');
     assert.equal(compare({}).lines[0].outstanding, 0);
     for (const patch of [{ billing: 'HB' }, { bankReference: randomUUID() },
