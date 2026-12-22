@@ -35,11 +35,14 @@ export function localProposal(input: Reference | null) {
 }
 type Stored = Prisma.fee_schedulesGetPayload<{ include: { entries: true } }>;
 export function matchesProposal(row: Stored | null, expected: Schedule) {
+  return !!row && row.status === 'PROPOSED' && row.signed_by === null && matchesImportedTerms(row, expected);
+}
+
+// Import replay compares the attested terms independently of a later approval.
+// Local fixture processing still requires the original unsigned proposal.
+export function matchesImportedTerms(row: Stored, expected: Schedule) {
   if (
-    !row ||
     row.version !== expected.version ||
-    row.status !== 'PROPOSED' ||
-    row.signed_by !== null ||
     row.source_doc_ref !== expected.sourceDocRef ||
     row.source_sha256 !== expected.sourceSha256 ||
     row.import_hash !== digest(expected) ||

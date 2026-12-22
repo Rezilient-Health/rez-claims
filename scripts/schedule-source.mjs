@@ -90,12 +90,25 @@ export async function checkScheduleSource() {
       await assert.rejects(load({ ...proposal, sourceDocRef: 'OTHER' }), /VERSION_CONFLICT/);
       await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-OWNER'");
       assert.equal((await store.effectiveSigned(proposal.effectiveFrom)).id, id);
+      assert.deepEqual(await Promise.all([load(proposal), load(proposal)]), [id, id]);
+      assert.equal((await store.effectiveSigned(proposal.effectiveThrough)).signed_by, 'SYN-OWNER');
+      await assert.rejects(load({ ...proposal, sourceDocRef: 'REVISED' }), /VERSION_CONFLICT/);
       const other = { ...pair({}, { modifiers: ['25'] }), version: 'OTHER' };
       await load(other);
       await db.query(
         "UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-OWNER' WHERE version='OTHER'",
       );
       await assert.rejects(store.effectiveSigned(proposal.effectiveThrough), /AMBIGUOUS_SCHEDULE/);
+      await db.query("UPDATE fee_schedules SET status='SUPERSEDED' WHERE id=$1", [id]);
+      assert.equal(await load(proposal), id);
+      assert.equal((await store.effectiveSigned(proposal.effectiveThrough)).version, 'OTHER');
+      const retained = await db.query(
+        `SELECT f.status, f.signed_by, a.action FROM fee_schedules f
+          JOIN audit_events a ON a.entity_id=f.id WHERE f.id=$1`, [id],
+      );
+      assert.deepEqual(retained.rows, [
+        { status: 'SUPERSEDED', signed_by: 'SYN-OWNER', action: 'PROPOSAL_IMPORTED' },
+      ]);
     } finally {
       await Promise.all([store.close(), fixture.close()]);
     }

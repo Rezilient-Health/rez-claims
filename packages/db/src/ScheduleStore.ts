@@ -1,5 +1,5 @@
 import { verifySource, type SourceProof } from './scheduleSource.js';
-import { matchesProposal } from './localReference.js';
+import { matchesImportedTerms } from './localReference.js';
 import { createHash, type KeyObject } from 'node:crypto';
 import { claimsAdapter } from './claimsAdapter.js';
 import { Schedule } from '@rez-claims/contracts';
@@ -57,7 +57,9 @@ export function createScheduleStore(url: string, trust: KeyObject | 'synthetic-f
               where: { id: existing.id },
               include: { entries: true },
             });
-            if (!matchesProposal(proposal, s)) throw Error('PROPOSAL_CHANGED');
+            if (proposal.status !== 'PROPOSED' && !proposal.signed_by?.trim())
+              throw Error('INVALID_SIGNER');
+            if (!matchesImportedTerms(proposal, s)) throw Error('PROPOSAL_CHANGED');
           }
           return existing.id;
         }
