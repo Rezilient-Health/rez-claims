@@ -88,6 +88,25 @@ class ValidationScope(unittest.TestCase):
             self.assertTrue(plan["posting"] and plan["runtime"])
         self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["posting"])
 
+    def test_browser_drills_have_executable_steps(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/validate.yml").read_text()
+        for path, key in DRILLS.items():
+            if key == "exchange":
+                self.assertIn("npm run test:exchange", workflow)
+                continue
+            if path == "scripts/posting-followup.mjs":
+                self.assertIn("./posting-followup.mjs", Path(__file__).with_name("ledger-drill.mjs").read_text())
+                path = "scripts/ledger-drill.mjs"
+            for event in ("push", "pull_request"):
+                checks = select(event, {path, "docs/STATUS.md"})
+                self.assertFalse(checks["runtime"] or checks["full"])
+                self.assertTrue(checks[key])
+            block = "steps.scope.outputs." + key + " == 'true'\n        run: "
+            self.assertTrue(any(path in line.splitlines()[0] for line in workflow.split(block)[1:]), path)
+        mixed = select("pull_request", {"scripts/plan-approval-drill.mjs", "apps/api/src/server.ts"})
+        self.assertTrue(mixed["runtime"] and mixed["plans"])
+        self.assertTrue(select("pull_request", {"scripts/control-browser.mjs"})["runtime"])
+
     def test_reports(self):
         for path in ("apps/api/src/employeeAccess.ts", "apps/web/src/SomeReport.tsx",
                      "apps/web/src/QueueAging.tsx", "scripts/registered-report-browser.mjs"):

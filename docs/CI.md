@@ -38,3 +38,11 @@ On the local PostgreSQL browser drill the two orders ran in 107.23 seconds seque
 Run `python3 -B scripts/ci_scope_test.py` after editing the selector. The posting drill runs once on relevant Finance changes, including the shared CSV control, and on full validation. Standalone edits to its scripts exercise the ledger, browser and restore without starting the application stack. Keep new inputs on broad validation until their consumers are known. Never put commands from a diff directly into a shell. Use `npm run check` before `node scripts/local-smoke.mjs` so workspace output is current. The standalone `npm run local:smoke` still builds its own prerequisites.
 
 For failures, inspect the first failing command on the exact head. Fix it locally, retain the regression assertion and verify the replacement run. Check the resulting merge SHA separately. Record pending and superseded runs separately from failures on current code.
+
+### Browser installation and isolated test changes
+
+The Playwright scripts launch headless Chromium. Install the headless shell and OS dependencies once per browser job. If a test needs a headed session, a Chrome channel or another browser engine, update installation before introducing that test.
+
+Edits limited to the route, schedule, plan and benefits, EDI template or bank review drills select their own group plus the core checks and disposable PostgreSQL. Each group serves its own web app. The selector tests verify that each group has a matching workflow step. Editing a shared harness still triggers broad coverage. A PR changing both a drill and application code runs both the selected group and the regular runtime checks.
+
+[PR #122](https://github.com/Rezilient-Health/rez-claims/actions/runs/50933089952) spent 114 seconds building and starting the application stack and 30 seconds installing browser dependencies. Only isolated changes can skip the stack. Keep runtime image builds, container health and permission checks for application changes. Hosted time saved varies with the change mix.

@@ -93,18 +93,18 @@ jobs:
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/schedule-drill.mjs
       - if: steps.scope.outputs.browser == 'true'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
       - if: steps.scope.outputs.posting == 'true'
         run: node scripts/ledger-drill.mjs --posting-browser
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.routes == 'true'
         run: node scripts/route-scope-browser.mjs
       - if: steps.scope.outputs.diagrams == 'true'
         run: node scripts/workflows-browser.mjs
-      - if: steps.scope.outputs.runtime == 'true'
+      - if: steps.scope.outputs.schedule == 'true'
         run: node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs
       - if: steps.scope.outputs.managed == 'true'
         run: node scripts/managed-processing.mjs && node scripts/provider-review-browser.mjs
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.plans == 'true'
         run: node scripts/plan-manager-browser.mjs && node scripts/plan-approval-drill.mjs && node scripts/roster-freshness-browser.mjs && node scripts/copay-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/supporting-evidence.mjs
@@ -152,7 +152,7 @@ jobs:
         run: node scripts/claim-archive-drill.mjs --browser --restore
       - if: steps.scope.outputs.runtime == 'true'
         run: npm run test:control-pickup
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.templates == 'true'
         run: node scripts/edi-template-drill.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/mixed-dependent-proof.mjs
@@ -198,7 +198,7 @@ jobs:
         run: node scripts/workspace-evidence-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/investigation-drill.mjs
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.bank == 'true'
         run: node scripts/bank-review-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/patient-link-browser.mjs
