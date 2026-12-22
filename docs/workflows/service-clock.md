@@ -61,7 +61,9 @@ AC -->|Other case| R
 AD --> R
 AE --> R
 R -->|No| C
-R -->|Yes| Q[Record employee, source digest and evidence]
+R -->|Yes| QA{Same employee and workspace at commit?}
+QA -->|No| QB[Roll back action and audit together]
+QA -->|Yes| Q[Record employee, source digest and evidence]
 Q -->|Save response received| D
 Q -->|Response lost| S[Refresh history before another decision]
 S --> D

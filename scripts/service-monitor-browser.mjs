@@ -191,6 +191,18 @@ await browserSandbox(async ({ url, root }) => {
         assert.equal(await post(decision), 403);
         assert.equal((await (await page.request.get(origin + '/api/session')).json()).serviceMonitor, undefined);
         otherViewer = undefined;
+        // The trusted desk grant remains valid while the browser switches employees.
+        // Change it during the second source read, after the POST has entered the transaction.
+        let sources = 0;
+        currentMonitor = serviceMonitor(desk, grant, policy, async () => {
+          if (++sources === 2) otherViewer = { ...employee, employeeId: randomUUID() };
+          return [monitorAlert(employer, stalled)];
+        });
+        assert.equal(await post({ ...command, key: latest.key, alertDigest: latest.alert.digest }), 401);
+        otherViewer = undefined;
+        assert.equal(sources, 2);
+        assert.equal((await jobSource())[0].history.length, 0);
+        currentMonitor = monitor;
         assert.equal(await post({ ...decision, confirmed: false }), 400);
         await page.goto(origin + '/operations');
         const panel = page.getByRole('region', { name: 'Service follow-up' });

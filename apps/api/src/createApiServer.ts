@@ -183,9 +183,9 @@ export function createApiServer(
     command(actor:EmployeeAudit,command:ScheduleCommand,authorized:()=>Promise<boolean>):Promise<void>;
   }|undefined,
   serviceAccess?: (employee: VerifiedEmployee) => (
-    ((command?: ServiceCommand) => Promise<ServiceBoard>) & {
+    ((command?: ServiceCommand, sessionActive?: () => Promise<boolean>) => Promise<ServiceBoard>) & {
       acceptsViewer: (viewer: VerifiedEmployee) => boolean;
-      prepareAudit?: (input: PostingAuditRequest, viewer: VerifiedEmployee) =>
+      prepareAudit?: (input: PostingAuditRequest, viewer: VerifiedEmployee, sessionActive?: () => Promise<boolean>) =>
         Promise<{ request: string; csv: string }>;
     }
   ) | undefined,
@@ -977,7 +977,7 @@ export function createApiServer(
         catch { return send(400,{error:'invalid_scope'}); }
         if (!(await maySubmit())) return;
         try {
-          const result = await readForSession(monitor.prepareAudit(scope,employee));
+          const result = await readForSession(monitor.prepareAudit(scope,employee,currentAccess));
           if (result) return csv('posting-audit-'+scope.key,result.data.csv);
         } catch (error) {
           if (error instanceof Error && error.message === 'SERVICE_DENIED')
@@ -1004,7 +1004,7 @@ export function createApiServer(
           if (!(await maySubmit())) return;
         } else if (request.method !== 'GET') return send(405,{error:'invalid_method'});
         try {
-          const result=await readForSession(monitor(command));
+          const result=await readForSession(monitor(command,currentAccess));
           if (result) return send(200, ServiceBoard.parse(result.data));
         } catch (error) {
           if(error instanceof Error && error.message==='SERVICE_CHANGED')return send(409,{error:'stale'});

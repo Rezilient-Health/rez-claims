@@ -92,7 +92,7 @@ export function serviceMonitor(
   read: () => Promise<Observation[]>,
 ) {
   const grant = structuredClone(assignment);
-  const monitor = async (input?: ServiceCommand) => {
+  const monitor = async (input?: ServiceCommand, sessionActive?: () => Promise<boolean>) => {
     const change = input && ServiceCommand.parse(input);
     const rules = ServicePolicy.parse(policy);
     if (grant.employer !== rules.employer) throw Error('SERVICE_DENIED');
@@ -212,7 +212,7 @@ export function serviceMonitor(
             current[0]!.resolved === signal.resolved &&
             current[0]!.posting?.digest === signal.posting?.digest
           );
-        });
+        }, undefined, sessionActive);
         return [];
       }
       board.push(row);

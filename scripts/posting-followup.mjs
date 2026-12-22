@@ -256,6 +256,13 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
       changedSource.prepareAudit({ ...request, source837: 'e'.repeat(64) }, employee),
       /SERVICE_CHANGED/,
     );
+    const exports = async () => (await db.query(
+      "SELECT id FROM audit_events WHERE entity='posting_export' AND employee_id=$1 ORDER BY id",
+      [employee.employeeId],
+    )).rows;
+    const before = await exports();
+    await assert.rejects(monitor.prepareAudit(request, employee, async () => false), /SERVICE_DENIED/);
+    assert.deepEqual(await exports(), before);
     const audit = await monitor.prepareAudit(request, employee);
     assert.ok(audit.csv.includes(scope.source837 + ',' + posting.digest + ',1'));
     if (process.argv.includes('--posting-browser')) {
