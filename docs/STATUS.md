@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1751 · 5.4 Ledger and settlement · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1746 · 5.5 Remittance generation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 5.4 Ledger and settlement
+
+RP-1751 · G2. A disputed replenishment audit still exposed the full balance. The funding view now checks the source, batch flag, prior shortfall and Finance audit before displaying or using any balances. A disagreement holds the account, including sibling claims. Existing journal rows remain unchanged. Apply migration 20261222000100_funding_evidence with the tested branch before exercising local balances.
+
+470 local tests, 15 CI selection tests, 11 database tests and three local PostgreSQL tests passed. Verified initial and replenished runs, disputed source rollback, restored payment and return history, legacy reconstruction, posting exceptions and workflow diagrams. Tested on isolated databases. Persistent sandbox has earlier pending migrations. PR #237 passed. Revision approval pending.
 
 ## December 22 · 5.3 Bank connector
 
@@ -162,15 +168,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.3 Bank connector · local, pending acceptance |
-| Current item | 5.4 Ledger and settlement · RP-1751 |
+| Previous item | 5.4 Ledger and settlement · local, pending acceptance |
+| Current item | 5.5 Remittance generation · RP-1746 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-bank-evidence / ecf209b |
-| Scope / paths | Ledger reconciliation and settlement references |
-| Next concrete step | Compare posted entries with settlement, return and reversal evidence and verify replay protection. |
-| Next item in phase | 5.5 Remittance generation |
-| Next queued package | 5.5 Remittance generation |
+| Branch / base | work/rp-1751-funding-history / 4077e51 |
+| Scope / paths | Test remittance service identity and liability |
+| Next concrete step | Verify that the 835 matches original service modifiers and the authorized payment allocation. |
+| Next item in phase | 5.6 Release and delivery |
+| Next queued package | 5.6 Release and delivery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
