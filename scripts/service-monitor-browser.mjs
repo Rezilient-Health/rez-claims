@@ -164,6 +164,7 @@ await browserSandbox(async ({ url, root }) => {
     const [latest] = await jobSource();
     assert.equal(latest.history.length, 0);
     assert.equal(latest.alert.job.attempts, 2);
+    let currentMonitor = monitor;
     await withControlBrowser(
       root,
       receipts,
@@ -263,10 +264,13 @@ await browserSandbox(async ({ url, root }) => {
           await route.abort('failed');
         });
         await act('Wait for reply', 2);
+        await panel.getByText(/Waiting for a reply. Service time is paused/).waitFor();
+        await panel.getByText(/Was due/).waitFor();
         await page.unroute('**/api/service-monitor');
         assert.equal(posts, 1);
         received.push(receipt);
         await page.reload();
+        await panel.getByText(/Recovery verified. Resume work before closing/).waitFor();
         await act('Resume work', 3);
         await act('Close alert', 4);
         await panel.locator('h3:focus').waitFor();
@@ -318,7 +322,26 @@ await browserSandbox(async ({ url, root }) => {
         };
         const backup = serviceMonitor(desk, active, policy, async () => alerts);
         await assert.rejects(backup({ ...handoff, step: 'wait' }), /SERVICE_CHANGED/);
-        await backup(handoff);
+        await assert.rejects(backup({ ...handoff, step: 'transfer' }), /SERVICE_CHANGED/);
+        const incoming = (await backup()).find(row => row.key === delivery.key);
+        assert.equal(incoming.history.length, 1);
+        assert.equal(incoming.clock.acknowledged, false);
+        currentMonitor = backup;
+        await page.reload();
+        await panel.getByText(/Acknowledge the handoff from Operations to continue/).waitFor();
+        assert.equal(await panel.getByLabel('Next action').count(), 0);
+        assert.equal(await post({ ...handoff, step: 'transfer' }), 409);
+        for (const width of [1440, 768, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.MONITOR_SHOTS)
+            await panel.screenshot({path: process.env.MONITOR_SHOTS + 'incoming-' + width + '.png'});
+        }
+        await panel.getByLabel('Evidence reference').fill('SYN-RECEIVED');
+        await panel.getByRole('checkbox').check();
+        await panel.getByRole('button', { name: 'Acknowledge', exact: true }).click();
+        await panel.getByLabel('Next action').waitFor();
+        assert.equal(await panel.getByLabel('Next action').locator('option[value="transfer"]').count(), 1);
         const assigned = (await backup()).find((row) => row.key === delivery.key);
         assert.equal(assigned.clock.dueAt, delivery.clock.dueAt);
         assert.equal(assigned.clock.acknowledged, true);
@@ -339,7 +362,7 @@ await browserSandbox(async ({ url, root }) => {
       },
       local,
       'dist',
-      { access: async () => employee, monitor: () => monitor },
+      { access: async () => active?.employee ?? employee, monitor: () => currentMonitor },
     );
     console.log(
       'Service alerts, recovery proof, signed closure, revocation and Demo isolation passed.',

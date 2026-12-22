@@ -66,6 +66,11 @@ export async function checkServiceDesk({ db, url }) {
     ])
       await assert.rejects(apply('acknowledge', 3), /SERVICE_DENIED/);
     access = backup;
+    await assert.rejects(apply('transfer', 3), /HANDOFF_PENDING/);
+    const pending = await desk.apply(item, policy);
+    assert.equal(pending.history.length, 3);
+    assert.equal(pending.clock.waiting, true);
+    assert.equal(pending.clock.notify, 'Operations');
     await apply('acknowledge', 3);
     await assert.rejects(apply('close', 4), /INVALID_CLOSURE/);
     await apply('resume', 4);

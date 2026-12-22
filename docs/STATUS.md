@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1804 · 8.1 Ownership · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 8.3 Worker reliability · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 8.1–8.2 Queue ownership and deadlines
+
+RP-1804 · E2. Reproduced an immediate transfer back before acknowledgment. New handoffs require the receiving team to sign before transferring again. Earlier transfers remain replayable. Waiting, deadlines and overdue escalation survive reassignment. Posting review remains restricted to Finance. The Operations service panel identifies the incoming handoff and whether waiting pauses the clock.
+
+Verified 477 tests, 22 diagrams, concurrent acknowledgment, role revocation, lost response, signed transfer, closure and Demo isolation. Reviewed 320, 768 and 1440 px layouts. Service clock diagram 25c079a2 pending approval. Role assignments, targets and calendars remain pilot inputs under R13. Worker baseline verified concurrent intake and 835 rollback, 52 deliveries once and recovery of 104 existing files without replacement.
+
+PR #250 passed. Main 4f6538a failed run 51175066145 waiting for the old funding label. PR #246 contains the corrected assertion and is retrying after a package lock. PRs #251 and #252 are pending.
 
 ## December 22 · 7.5–7.7 Audit and reporting agreement
 
@@ -232,15 +240,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.5 Claim audit and 7.6 Audit export · local, pending acceptance |
-| Current item | 8.1 Ownership · RP-1804 |
+| Previous item | 8.1 Ownership and 8.2 Service clocks · local, pending acceptance |
+| Current item | 8.3 Worker reliability · RP-1721 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-audit-reconstruction / 30b3c2e |
-| Scope / paths | Correction audit and reporting controls |
-| Next concrete step | Check queue and exception ownership, primary and backup roles and transfer rules. |
-| Next item in phase | 8.2 Service clocks |
-| Next queued package | 8.2 Service clocks |
+| Branch / base | work/rp-1804-service-handoffs / e4cef76 |
+| Scope / paths | Service assignments and clocks |
+| Next concrete step | Verify stuck jobs, duplicate retries and dead letters across a deployment restart. |
+| Next item in phase | 8.4 Monitoring |
+| Next queued package | 8.4 Monitoring |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

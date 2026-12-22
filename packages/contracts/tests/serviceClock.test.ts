@@ -131,3 +131,19 @@ test('queue calendar overrides the employer clock as a unit and follows the case
     assert.throws(() => ServicePolicy.parse({ ...policy, queueClocks: { Finance: invalid } }));
   }
 });
+
+test('a pending transfer routes reminders to the recipient without extending the deadline', () => {
+  const pending = [entry('transfer', 1, 82)];
+  const reminder = serviceClock(policy, item, pending, at(82));
+  assert.equal(reminder.acknowledged, false);
+  assert.equal(reminder.notify, 'Reviewer');
+  assert.equal(reminder.dueAt, at(83));
+  const late = serviceClock(policy, item, pending, at(83));
+  assert.equal(late.notify, 'Benefits');
+  assert.equal(late.status, 'Overdue');
+  assert.equal(late.dueAt, reminder.dueAt);
+  // Older consecutive transfers remain visible in historical replay.
+  const prior = serviceClock(policy, item, [...pending, entry('transfer', 2, 83, 'Reviewer')], at(84));
+  assert.equal(prior.primary, 'Benefits');
+  assert.equal(prior.dueAt, reminder.dueAt);
+});

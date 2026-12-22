@@ -36,7 +36,9 @@ F --> J[Primary reviews evidence]
 G --> GA[Backup follows up with primary. No automatic reassignment]
 GA --> J
 E -->|Open or suspended| J
-J --> K{Confirmed action}
+J --> MH{Handoff awaiting acknowledgment?}
+MH -->|Yes| L
+MH -->|No| K{Confirmed action}
 K -->|Acknowledge| L[Accept assignment]
 K -->|Transfer| M[Confirm named backup. Keep elapsed time and wait. Require new acknowledgment]
 K -->|Wait| N[Show and apply queue wait policy]
