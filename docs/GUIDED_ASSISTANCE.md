@@ -18,6 +18,8 @@ For a comparison, classify the supplied evidence as SUPPORTS, CONFLICT or INSUFF
 4. Show one next action with evidence, or the missing item and who can supply it. If waiting, show the outstanding request. Resume on a new response or corrected revision. If the authority confirms there is no answer, retain the hold for manual policy review. Repeated requests, guessed defaults and automatic overrides are prohibited.
 5. With AI off, preserve the same manual comparison, decision and evidence requirements. If a proposed comparison fails validation, recover to manual review. Signatures, acceptances, edits, declines and executed actions must be linked in the application audit before integration. Revalidate scope at confirmation.
 
+For mixed files, verify the site and specialist request and reply history before suggesting a rate or site action. If the audit and records disagree, withhold comparisons for that claim. Admin must reconcile the records manually. Never invent a response or authorize a correction from an incomplete history. Continue independent claims.
+
 ## Decision table
 
 The first field contains exact catalog keys or additional hold and plan outcomes. Keys grouped together share a question. The last field is the evidence or decision required to resume. A Demo action describes a fictional step only. The platform overview has no executable routes.

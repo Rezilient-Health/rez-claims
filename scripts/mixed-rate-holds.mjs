@@ -148,5 +148,33 @@ export async function checkMixedRates(root, url, db, receipts, first) {
   console.log('Specialist queue ownership, confirmation, concurrent handoff, stale evidence and audit retention passed.');
   for (const table of ['claim_jobs','local_claims','local_documents','local_bank_dispatch'])
     assert.equal((await db.query('SELECT count(*)::int n FROM '+table)).rows[0].n,0);
+  // A partial restore can leave a request or response audit without its record.
+  const snapshot = async () => (await receipts.detail(original, true, 'reviewer')).claims;
+  const before = await snapshot();
+  const site = result.lines[1].site;
+  const correction = { action:'correct_site', receipt:original, claim:claim.claimId,
+    lineNo:2, date:result.lines[1].date, system:'SYN-X', location:'SYN-SOUTH',
+    source:'SYN-DOC-8', context:site.context, revision:site.history.length, confirmed:true };
+  await db.query("INSERT INTO audit_events(entity,entity_id,actor,action) VALUES ('mixed_reply',$1,'admin','RECORD_REPLY')",[claim.claimId]);
+  const after = await snapshot();
+  assert.equal(after[1].eligibility.outcome,'Follow-up history unavailable');
+  assert.deepEqual([after[0],after[2]], [before[0],before[2]]);
+  assert.deepEqual(after[1].eligibility.lines,result.lines.map(({lineNo,date})=>({lineNo,date})));
+  await assert.rejects(receipts.confirmSite(correction,'benefits'), /REPLY_HISTORY/);
+  assert.equal((await db.query('SELECT count(*)::int n FROM local_service_sites WHERE claim_id=$1 AND line_no=2',[claim.claimId])).rows[0].n,site.history.length);
+  assert.equal((await read('admin', first.duplicate)).work,undefined);
+  assert.equal((await read('admin')).priorRequests,undefined);
+  for (const role of ['pricing','finance','benefits']) assert.equal((await receipts.mixedQueue(role)).rows.length,0);
+  assert.deepEqual((await receipts.mixedQueue('admin')).rows.map(r=>r.claim),[claim.claimId]);
+  if (process.argv.includes('--browser')) {
+    const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
+    const local = createLocalClaims(url);
+    try {
+      await reviewMixedFiles(root,receipts,{id:original},null,null,local,{specialist:'admin',isolated:'followup'});
+    } finally { await local.close(); }
+  }
+  await db.query("INSERT INTO audit_events(entity,entity_id,actor,action) VALUES ('mixed_request',$1,'pricing','VERIFY_RATE')",[before[0].claimId]);
+  assert.deepEqual((await receipts.mixedQueue('admin')).rows.map(r=>r.claim),[before[0].claimId,claim.claimId]);
+  assert.deepEqual((await snapshot())[2],before[2]);
   console.log('Mixed funding, missing and expired rates, specialist isolation and full correction history passed.');
 }

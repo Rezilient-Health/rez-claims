@@ -39,7 +39,9 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.doesNotMatch(JSON.stringify(snapshot),/fingerprint|source|location|system|claimsPatientId/);
       const detail = await (await page.request.get(origin+'/api/intake/'+original.id)).json();
       if (paging.isolated) {
-        assert.equal(detail.claims[0].eligibility.outcome,'Site history unavailable');
+        const follow = paging.isolated === 'followup';
+        assert.equal(detail.claims[follow ? 1 : 0].eligibility.outcome,
+          follow ? 'Follow-up history unavailable' : 'Site history unavailable');
         await page.goto(origin+'/');
         await page.getByRole('region',{name:'Mixed-file holds'}).getByRole('button',{name:'Review hold'}).click();
         const held = page.locator('details[data-focused][open]').getByRole('region',{name:'Dated eligibility'});
@@ -48,7 +50,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         for (const width of [1280,320]) {
           await page.setViewportSize({width,height:840});
           assert.ok(await held.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-          if (process.env.PLAN_SHOTS) await held.screenshot({path:process.env.PLAN_SHOTS+'isolated-'+width+'.png'});
+          if (process.env.PLAN_SHOTS) await held.screenshot({path:process.env.PLAN_SHOTS+(follow?'followup-':'isolated-')+width+'.png'});
         }
         return;
       }

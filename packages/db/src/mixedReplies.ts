@@ -75,7 +75,9 @@ export async function replyHistory(tx: Prisma.TransactionClient, claim: string, 
     dates: string[],
   ) => {
     for (const row of rows.filter((r) => r.request_id === request.id)) {
-      const decision = MixedReply.parse(row.evidence);
+      const parsed = MixedReply.safeParse(row.evidence);
+      if (!parsed.success) throw Error('REPLY_HISTORY');
+      const decision = parsed.data;
       const event = audit.find((e) => e.id === row.id);
       if (
         !event ||
@@ -85,7 +87,12 @@ export async function replyHistory(tx: Prisma.TransactionClient, claim: string, 
       )
         throw Error('REPLY_HISTORY');
       const at = event.at.toISOString();
-      check(request, original, event.actor, decision, dates, at.slice(0, 10));
+      try {
+        check(request, original, event.actor, decision, dates, at.slice(0, 10));
+      } catch (error) {
+        if (error instanceof Error && error.message === 'STALE') throw Error('REPLY_HISTORY');
+        throw error;
+      }
       request.replies.push({ id: event.id, by: replyState(request).team, at, decision });
     }
   };
