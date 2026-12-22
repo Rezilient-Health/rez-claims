@@ -266,6 +266,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  // The drawer traps focus. Mount the command alert in one place, including during its exit.
+  const alertInDrawer = !!batch?.ready && !!c && drawerClaim === c.id;
   const assistance = useAssistance(false, c && [c.id, c.version, role].join('/'));
   const linesMatch = c && remittanceLinesAgree(c);
   const unmatchedBank = c?.events.find((e) => e.action === 'BANK_AUTHORIZATION_MISSING');
@@ -682,7 +684,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
           </button>
         </p>
       )}
-      {mutation.isError && <CommandAlert error={mutation.error} grouped={false} />}
+      {mutation.isError && !alertInDrawer && <CommandAlert error={mutation.error} grouped={false} />}
       {batch?.replayIssue && <ReplayWarning issue={batch.replayIssue} />}
       {tools && batch?.referenceVersion && !batch.replayIssue && (
         <p>
@@ -936,7 +938,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                   role={readable(role)}
                   revision={c.version}
                   notice={
-                    mutation.isError ? (
+                    mutation.isError && alertInDrawer ? (
                       <CommandAlert error={mutation.error} grouped={false} />
                     ) : query.isError || session.isError ? (
                       <p role="alert">Refresh the claim and role before continuing.</p>

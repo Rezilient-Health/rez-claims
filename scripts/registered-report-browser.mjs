@@ -321,12 +321,17 @@ await browserSandbox((lab) =>
           await page.unroute(url, intercept);
         }
       };
+      const verifyGuidance = async (message) => {
+        const alert = drawer.locator('.command-alert');
+        await alert.getByText(message).waitFor();
+        assert.equal(await page.locator('.command-alert').count(), 1,
+          'Only the active panel should announce the rejection');
+        await drawer.locator('.command-alert:focus').waitFor({ timeout: 3000 });
+      };
       await verifyConflict(approve, () => setHash('2'.repeat(64)), 'roster');
-      await drawer.getByText(/Ask Benefits to verify coverage/).waitFor();
-      assert.ok(
-        await drawer.locator('.command-alert').evaluate((e) => e === document.activeElement),
-      );
+      await verifyGuidance(/Ask Benefits to verify coverage/);
       await closeActions();
+      await page.locator('.command-alert').getByText(/Ask Benefits to verify coverage/).waitFor();
       await page.getByRole('button', { name: 'Run tools', exact: true }).click();
       await page.getByRole('button', { name: /Open worklist/ }).click();
       await page.getByLabel('Needs attention').selectOption('ROSTER_MISMATCH');
@@ -372,10 +377,7 @@ await browserSandbox((lab) =>
       const changeAck = (hash) =>
         lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [hash, originalAck.id]);
       await verifyConflict(approve, () => changeAck('0'.repeat(64)), 'acknowledgment');
-      await drawer.getByText(/Ask Operations to compare the 999 and 277CA/).waitFor();
-      assert.ok(
-        await drawer.locator('.command-alert').evaluate((e) => e === document.activeElement),
-      );
+      await verifyGuidance(/Ask Operations to compare the 999 and 277CA/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await closeActions();
       const ackWarning = page.getByRole('heading', {
@@ -423,8 +425,19 @@ await browserSandbox((lab) =>
         );
       await openActions();
       await verifyConflict(approve, () => setRate(2501), 'schedule');
-      await drawer.getByText(/Ask Pricing to verify the schedule/).waitFor();
+      await verifyGuidance(/Ask Pricing to verify the schedule/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const phone = page.viewportSize();
+      const guidance = page.locator('.command-alert');
+      for (const width of [320, 390, 430, 1440]) {
+        await page.setViewportSize({ width, height: phone.height });
+        if (width === 1440) await drawer.waitFor({ state: 'detached' });
+        await guidance.getByText(/Ask Pricing to verify the schedule/).waitFor();
+        assert.ok(await guidance.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.CLAIMS_ROLE_SHOTS)
+          await guidance.screenshot({ path: process.env.CLAIMS_ROLE_SHOTS + 'conflict-' + width + '.png' });
+      }
+      await page.setViewportSize(phone);
       await page.goto(root + '/operations?tab=Payments&run=' + batch);
       await page.getByText(/Reservation paused/).waitFor();
       const reserve = page.getByRole('button', { name: 'Approve and reserve batch' });
