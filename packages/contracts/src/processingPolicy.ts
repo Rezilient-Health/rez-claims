@@ -1,3 +1,4 @@
+import { FinanceHost } from './payee.js';
 import { Participation } from './participation.js';
 import { z } from 'zod';
 
@@ -451,6 +452,7 @@ const snapshot = z.strictObject({
 });
 export const ManagedSettings = z
   .strictObject({
+    finance: FinanceHost.optional(),
     profiles: z.array(ProcessingPolicy).min(1),
     guidance: PricingGuide.optional().catch(undefined),
     receipts: z.array(

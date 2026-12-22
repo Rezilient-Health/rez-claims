@@ -37,6 +37,7 @@ await browserSandbox(async ({ url, root, db }) => {
       const bytes = Buffer.from(
         file(name)
           .toString()
+          .replace('EI*000000000', 'EI*000000001')
           .replace('XX*SYN-PROVIDER', 'XX*0000000006')
           .replace('LX*1~', 'NM1*' + clinician + '~LX*1~')
           .replace(/SE\*(\d+)\*/, (_, n) => 'SE*' + (+n + 1) + '*'),
@@ -75,7 +76,34 @@ await browserSandbox(async ({ url, root, db }) => {
       },
     }));
     profiles.push({ ...policy, revision: 3 });
-    const settings = { profiles, receipts: assignments };
+    const scope = {
+      group: policy.group,
+      organization: policy.organization,
+      location: 'SYN-SITE',
+      contract: 'SYN-C',
+      plan: 'SYN-PLAN',
+      revision: 'SYN-D1',
+      enabled: true,
+    };
+    const row = {
+      form: '837P',
+      billingNpi: '0000000006',
+      tin: '000000001',
+      status: 'approved',
+      approvalRevision: scope.revision,
+      mapping: 'SYN-MAP',
+      payee: 'SYN-PAYEE',
+      start: '2026-01-01',
+      end: '2026-12-31',
+    };
+    const settings = {
+      profiles,
+      receipts: assignments,
+      finance: {
+        directory: { scope, rows: [row] },
+        assignments: assignments.map(({ id, ordinal }) => ({ receipt: id, ordinal, scope })),
+      },
+    };
     const mixed = structuredClone(settings);
     mixed.profiles[0].providerRoster.group = 'SYN-OTHER';
     assert.throws(() => managedRuntime(url, mixed, readVerifiedArchive), /INVALID_ROSTER_SCOPE/);
@@ -134,7 +162,7 @@ await browserSandbox(async ({ url, root, db }) => {
         await visit();
         await proof.getByText('Request dated participation').waitFor();
         await proof.getByText('NPI ending in 0014').waitFor();
-        await proof.getByText('2026-12-01',{exact:true}).waitFor();
+        await proof.getByText('2026-12-01', { exact: true }).waitFor();
         await inspect('missing');
         const request = proof.getByRole('button', { name: 'Record evidence request' });
         assert.ok(await request.isDisabled());
@@ -179,6 +207,103 @@ await browserSandbox(async ({ url, root, db }) => {
     assert.equal((await rows(benefits)).length, 0);
     await assert.rejects(w.command(pricing, confirm(priced[0])), /REVIEW_NOT_ALLOWED/);
     await assert.rejects(activate(2), /ROSTER_REQUIRED/);
+    const first = person('finance'),
+      second = person('finance'),
+      authorized = async () => true;
+    await assert.rejects(w.payees(pricing, authorized), /FINANCE_REQUIRED/);
+    assert.deepEqual(await w.payees(first, authorized), []);
+    for (const r of priced)
+      await w.command(pricing, { ...confirm(r), outcome: 'CONFIRM_COMPARISON' });
+    const reviews = await w.payees(first, authorized);
+    assert.equal(reviews.length, 2);
+    assert.doesNotMatch(JSON.stringify(reviews), /0000000006|000000001|EXAMPLE/);
+    assert.equal(reviews.find((r) => r.form === '837I').reason, 'Missing payee mapping');
+    const { task, fingerprint, mapping } = reviews.find((r) => r.form === '837P');
+    assert.equal(mapping, 'SYN-MAP');
+    const command = {
+      base: 1,
+      step: 'approve',
+      evidence: 'SYN-OK',
+      revision: 'SYN-R2',
+      confirmed: true,
+    };
+    const submit = (user, patch = {}, auth = authorized) =>
+      w.payees(user, auth, { task, fingerprint, command: { ...command, ...patch } });
+    async function financeVisit(user, step) {
+      await withControlBrowser(
+        root,
+        receipts,
+        async (page, origin) => {
+          await page.goto(origin + '/operations?tab=Payments');
+          const panel = page.getByRole('region', { name: 'Payee verification' });
+          const button = (name) => panel.getByRole('button', { name });
+          await button(/837P/).click();
+          await button(step === 'prepare' ? 'Prepare enrollment' : 'Approve enrollment').click();
+          if (step === 'prepare') {
+            await panel.getByLabel('New revision').fill('SYN-R2');
+            await panel.getByLabel('Effective from').fill('2025-01-01');
+            await panel.getByLabel('Through').fill('2099-01-01');
+          }
+          const save = button('Confirm and ' + step);
+          assert.ok(await save.isDisabled());
+          await panel.getByRole('checkbox').check();
+          await panel.getByLabel('Evidence reference').fill('SYN-DOC');
+          assert.ok(await save.isDisabled());
+          await panel.getByRole('checkbox').check();
+          await checkPhonePanel(page, panel);
+          for (const width of [1440, 768, 320]) {
+            await page.setViewportSize({ width, height: 900 });
+            if (process.env.PROVIDER_SHOTS)
+              await panel.screenshot({
+                path: process.env.PROVIDER_SHOTS + step + '-' + width + '.png',
+              });
+          }
+          await save.click();
+          await panel
+            .getByText(
+              step === 'prepare' ? /Another Finance employee/ : /Compare the funding group/,
+            )
+            .waitFor();
+        },
+        local,
+        'dist',
+        {
+          access: async () => user,
+          schedule: (e) => (e.workspaceKey === user.workspaceKey ? w : undefined),
+        },
+      );
+    }
+    await financeVisit(first, 'prepare');
+    await assert.rejects(submit(first), /INDEPENDENT/);
+    await assert.rejects(submit(second, { base: 0 }), /STALE/);
+    let checks = 0;
+    await assert.rejects(
+      submit(second, {}, async () => ++checks === 1),
+      /ACCESS_CHANGED/,
+    );
+    await financeVisit(second, 'approve');
+    const current = (await w.payees(first, authorized)).find((r) => r.task === task);
+    assert.equal(current.reason, 'Review funding group');
+    assert.equal(current.paymentAllowed, false);
+    const revoke = () => submit(second, { base: 2, step: 'revoke' });
+    assert.equal(
+      (await Promise.allSettled([revoke(), revoke()])).filter((r) => r.status === 'fulfilled')
+        .length,
+      1,
+    );
+    assert.equal(
+      (await w.payees(first, authorized)).find((r) => r.task === task).enrollment.status,
+      'revoked',
+    );
+    assert.equal(
+      (
+        await db.query(
+          "select count(*)::int as n from local_payee_history where entry->'context'->>'task'=$1",
+          [task],
+        )
+      ).rows[0].n,
+      3,
+    );
     const actions = await db.query(
       'SELECT action FROM audit_events WHERE employee_id=$1 ORDER BY at',
       [benefits.employeeId],

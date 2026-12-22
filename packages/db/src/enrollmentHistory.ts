@@ -7,7 +7,7 @@ import {
   VerifiedEmployee,
 } from '@rez-claims/contracts';
 import { claimsAdapter } from './claimsAdapter.js';
-import { PrismaClient } from './generated/prisma/client.js';
+import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 
 type Access = { employee: VerifiedEmployee; directory: unknown };
 type Target = Pick<PayeeEnrollment, 'scope' | 'mapping' | 'payee'>;
@@ -61,117 +61,144 @@ function transition(
 // No bank credentials, routing instructions or disbursement commands.
 export function createEnrollmentHistory(url: string, authorize: () => Promise<Access | null>) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
-  async function access(mapping: string) {
-    const value = await authorize();
-    const employee = VerifiedEmployee.parse(value?.employee);
-    if (employee.role !== 'finance' || employee.expiresAt <= Date.now())
-      throw Error('FINANCE_REQUIRED');
-    const { scope, rows } = PayeeDirectory.parse(value?.directory);
-    const row = rows.find((r) => r.mapping === mapping);
-    if (!row) throw Error('UNKNOWN_MAPPING');
-    return { employee, scope, row };
-  }
   async function review(mapping: string, input?: unknown) {
-    const command = input === undefined ? undefined : EnrollmentCommand.parse(input);
-    const pinned = await access(mapping);
-    const { scope, row, employee } = pinned;
-    const { organization, group, contract, plan, location } = scope;
-    const stream = [organization, group, contract, plan, location, mapping].join('/');
-    return db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('payee_history'),hashtext(${stream}))`;
-      const events = await tx.local_payee_history.findMany({
-        where: { stream },
-        orderBy: { sequence: 'asc' },
-        include: { audit: true },
-      });
-      const history: PayeeEnrollment[] = [];
-      const fingerprint = createHash('sha256').update(JSON.stringify({ scope, row })).digest('hex');
-      let currentDigest = '';
-      for (const { sequence, id, entry, audit } of events) {
-        const stored = entry as { command: unknown; record: unknown; fingerprint: string };
-        const previous = EnrollmentCommand.parse(stored.command);
-        const record = PayeeEnrollment.parse(stored.record);
-        const { revision, ...oldScope } = record.scope;
-        if (
-          sequence !== history.length + 1 ||
-          audit.entity !== 'payee_history' ||
-          audit.entity_id !== id ||
-          audit.employee_role !== 'finance' ||
-          !audit.employee_id ||
-          audit.action !== 'ENROLLMENT_' + previous.step ||
-          record.mapping !== mapping ||
-          !isDeepStrictEqual(oldScope, {
-            organization,
-            group,
-            contract,
-            plan,
-            location,
-            enabled: true,
-          }) ||
-          !isDeepStrictEqual(
-            record,
-            transition(
-              history,
-              { scope: record.scope, mapping, payee: record.payee },
-              previous,
-              audit.employee_id,
-            ),
-          )
-        )
-          throw Error('INVALID_ENROLLMENT_HISTORY');
-        if (previous.step === 'prepare') currentDigest = stored.fingerprint;
-        if (currentDigest !== stored.fingerprint || !currentDigest)
-          throw Error('INVALID_DIRECTORY_HISTORY');
-        history.push(record);
-      }
-      if (!isDeepStrictEqual(pinned, await access(mapping))) throw Error('ACCESS_CHANGED');
-      const approved = row.status === 'approved' && row.approvalRevision === scope.revision;
-      if (command) {
-        if (command.step !== 'revoke' && !approved) throw Error('DIRECTORY_APPROVAL_REQUIRED');
-        if (command.step === 'prepare') currentDigest = fingerprint;
-        if (command.step === 'approve' && currentDigest !== fingerprint)
-          throw Error('DIRECTORY_CHANGED');
-        const record = transition(
-          history,
-          { scope, mapping, payee: row.payee },
-          command,
-          employee.employeeId,
-        );
-        const id = randomUUID();
-        await tx.audit_events.create({
-          data: {
-            id,
-            actor: 'Finance',
-            entity: 'payee_history',
-            entity_id: id,
-            employee_id: employee.employeeId,
-            employee_role: employee.role,
-            action: 'ENROLLMENT_' + command.step,
-          },
-        });
-        await tx.local_payee_history.create({
-          data: {
-            id,
-            stream,
-            sequence: history.length + 1,
-            entry: { record, command, fingerprint: currentDigest },
-          },
-        });
-        history.push(record);
-      }
-      const latest = history.at(-1);
-      return {
-        history,
-        current:
-          approved &&
-          currentDigest === fingerprint &&
-          latest?.scope.revision === scope.revision &&
-          latest.payee === row.payee
-            ? latest
-            : null,
-        paymentAllowed: false as const,
-      };
-    });
+    const pinned = await enrollmentAccess(mapping, authorize);
+    return db.$transaction((tx) =>
+      reviewEnrollment(
+        tx,
+        pinned,
+        async () => isDeepStrictEqual(pinned, await enrollmentAccess(mapping, authorize)),
+        input,
+      ),
+    );
   }
   return { review, close: () => db.$disconnect() };
+}
+
+async function enrollmentAccess(mapping: string, authorize: () => Promise<Access | null>) {
+  const value = await authorize();
+  const employee = VerifiedEmployee.parse(value?.employee);
+  if (employee.role !== 'finance' || employee.expiresAt <= Date.now())
+    throw Error('FINANCE_REQUIRED');
+  const { scope, rows } = PayeeDirectory.parse(value?.directory);
+  const row = rows.find((r) => r.mapping === mapping);
+  if (!row) throw Error('UNKNOWN_MAPPING');
+  return { employee, scope, row };
+}
+
+export async function reviewEnrollment(
+  tx: Prisma.TransactionClient,
+  pinned: Awaited<ReturnType<typeof enrollmentAccess>>,
+  authorized: () => Promise<boolean>,
+  input?: unknown,
+  context?: { task: string; fingerprint: string },
+) {
+  const command = input === undefined ? undefined : EnrollmentCommand.parse(input);
+  const { scope, row, employee } = pinned;
+  const mapping = row.mapping;
+  if (employee.role !== 'finance' || employee.expiresAt <= Date.now())
+    throw Error('FINANCE_REQUIRED');
+  const { organization, group, contract, plan, location } = scope;
+  const stream = [organization, group, contract, plan, location, mapping].join('/');
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('payee_history'),hashtext(${stream}))`;
+  const events = await tx.local_payee_history.findMany({
+    where: { stream },
+    orderBy: { sequence: 'asc' },
+    include: { audit: true },
+  });
+  const history: PayeeEnrollment[] = [];
+  const fingerprint = createHash('sha256').update(JSON.stringify({ scope, row })).digest('hex');
+  let currentDigest = '';
+  for (const { sequence, id, entry, audit } of events) {
+    const stored = entry as { command: unknown; record: unknown; fingerprint: string };
+    const previous = EnrollmentCommand.parse(stored.command);
+    const record = PayeeEnrollment.parse(stored.record);
+    const { revision, ...oldScope } = record.scope;
+    if (
+      sequence !== history.length + 1 ||
+      audit.entity !== 'payee_history' ||
+      audit.entity_id !== id ||
+      audit.employee_role !== 'finance' ||
+      !audit.employee_id ||
+      audit.action !== 'ENROLLMENT_' + previous.step ||
+      record.mapping !== mapping ||
+      !isDeepStrictEqual(oldScope, {
+        organization,
+        group,
+        contract,
+        plan,
+        location,
+        enabled: true,
+      }) ||
+      !isDeepStrictEqual(
+        record,
+        transition(
+          history,
+          { scope: record.scope, mapping, payee: record.payee },
+          previous,
+          audit.employee_id,
+        ),
+      )
+    )
+      throw Error('INVALID_ENROLLMENT_HISTORY');
+    if (previous.step === 'prepare') currentDigest = stored.fingerprint;
+    if (currentDigest !== stored.fingerprint || !currentDigest)
+      throw Error('INVALID_DIRECTORY_HISTORY');
+    history.push(record);
+  }
+  if (!(await authorized()) || employee.expiresAt <= Date.now()) throw Error('ACCESS_CHANGED');
+  const approved = row.status === 'approved' && row.approvalRevision === scope.revision;
+  if (command) {
+    if (command.step !== 'revoke' && !approved) throw Error('DIRECTORY_APPROVAL_REQUIRED');
+    if (context && command.step !== 'prepare' && currentDigest !== fingerprint)
+      throw Error('DIRECTORY_CHANGED');
+    if (command.step === 'prepare') currentDigest = fingerprint;
+    if (command.step === 'approve' && currentDigest !== fingerprint)
+      throw Error('DIRECTORY_CHANGED');
+    const record = transition(
+      history,
+      { scope, mapping, payee: row.payee },
+      command,
+      employee.employeeId,
+    );
+    const id = randomUUID();
+    await tx.audit_events.create({
+      data: {
+        id,
+        actor: 'Finance',
+        entity: 'payee_history',
+        entity_id: id,
+        employee_id: employee.employeeId,
+        employee_role: employee.role,
+        action: 'ENROLLMENT_' + command.step,
+      },
+    });
+    await tx.local_payee_history.create({
+      data: {
+        id,
+        stream,
+        sequence: history.length + 1,
+        entry: { record, command, fingerprint: currentDigest, ...(context && { context }) },
+      },
+    });
+    if (!(await authorized()) || employee.expiresAt <= Date.now()) throw Error('ACCESS_CHANGED');
+    history.push(record);
+  }
+  const latest = history.at(-1);
+  return {
+    history,
+    reference:
+      command?.evidence ??
+      (events.length
+        ? EnrollmentCommand.parse((events.at(-1)!.entry as { command: unknown }).command).evidence
+        : undefined),
+    current:
+      approved &&
+      currentDigest === fingerprint &&
+      latest?.scope.revision === scope.revision &&
+      latest.payee === row.payee
+        ? latest
+        : null,
+    paymentAllowed: false as const,
+  };
 }

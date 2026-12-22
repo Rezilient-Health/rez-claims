@@ -1,0 +1,239 @@
+import { useContext, useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { PayeeReviews, PayeeReviewCommand, type EnrollmentCommand } from '@rez-claims/contracts';
+import { useWorkspaceEvidence, useWorkspaceSubmit, immediateCommand } from './commandAccess.js';
+import { ScheduleEnabled } from './SchedulePanel.js';
+
+const path = '/api/schedule-payees';
+const labels = {
+  prepare: 'Prepare enrollment',
+  approve: 'Approve enrollment',
+  revoke: 'Revoke enrollment',
+};
+type Step = EnrollmentCommand['step'];
+type Row = PayeeReviews[number];
+
+export function PayeePanel() {
+  const enabled = useContext(ScheduleEnabled);
+  const { read, confirm } = useWorkspaceEvidence();
+  const submit = useWorkspaceSubmit();
+  const [selected, pick] = useState('');
+  const query = useQuery({
+    queryKey: ['schedule-payees'],
+    enabled,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 60000,
+    queryFn: async ({ signal }) => {
+      const res = await read(path, { signal });
+      if (!res.ok) throw Error();
+      const rows = PayeeReviews.parse(await res.json());
+      await confirm(signal);
+      return rows;
+    },
+  });
+  const save = useMutation({
+    ...immediateCommand,
+    mutationFn: async (command: PayeeReviewCommand) => {
+      if (!navigator.onLine) throw Error();
+      const res = await submit(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        body: JSON.stringify(command),
+      });
+      if (!res.ok) throw Error();
+      PayeeReviews.parse(await res.json());
+    },
+    onSettled: async () => {
+      await query.refetch();
+    },
+  });
+  if (!enabled || (!query.isError && !query.data?.length)) return null;
+  return (
+    <section className="panel schedule-inbox" aria-label="Payee verification">
+      <h2>Payee verification</h2>
+      <p>Finance · Pricing confirmed the service rates. Payments remain on hold.</p>
+      {save.isError && (
+        <p role="alert">Check the latest directory, revision and evidence before trying again.</p>
+      )}
+      {query.isError ? (
+        <button className="claim-button" onClick={() => void query.refetch()}>
+          Retry payee verification
+        </button>
+      ) : (
+        query.data?.map((row) => (
+          <article key={row.task}>
+            <button
+              className="schedule-row"
+              disabled={save.isPending}
+              aria-expanded={selected === row.task}
+              onClick={() => {
+                save.reset();
+                pick(selected === row.task ? '' : row.task);
+              }}
+            >
+              <span>
+                <strong>
+                  {row.form} · {row.task.slice(0, 8)}
+                </strong>
+                <small>
+                  {row.scope.group} · {row.scope.location} · {row.from}
+                  {row.through !== row.from && ' – ' + row.through}
+                </small>
+              </span>
+              <b>
+                {row.enrollment?.status === 'pending' ? 'Pending independent review' : row.reason}
+              </b>
+            </button>
+            {selected === row.task && (
+              <Enrollment
+                key={row.fingerprint + ':' + row.base + ':' + save.failureCount}
+                row={row}
+                busy={save.isPending || query.isFetching}
+                save={save.mutate}
+              />
+            )}
+          </article>
+        ))
+      )}
+    </section>
+  );
+}
+function Enrollment({
+  row,
+  busy,
+  save,
+}: {
+  row: Row;
+  busy: boolean;
+  save: (input: PayeeReviewCommand) => void;
+}) {
+  const { scope, enrollment: e } = row;
+  const [step, choose] = useState<Step>();
+  const [confirmed, check] = useState(false);
+  const [error, setError] = useState(false);
+  if (!row.mapping)
+    return (
+      <div className="schedule-proof">
+        Obtain a corrected directory or billing record from the authorized source. Recheck the
+        matching service dates before enrollment.
+      </div>
+    );
+  const steps: Step[] =
+    !e || e.status === 'revoked'
+      ? ['prepare']
+      : e.status === 'pending'
+        ? e.mine
+          ? ['revoke']
+          : ['approve', 'revoke']
+        : ['prepare', 'revoke'];
+  return (
+    <div className="schedule-proof">
+      <strong>
+        {row.payee} · {row.mapping}
+      </strong>
+      <p>
+        Billing NPI and tax ID matched · {scope.plan} · {scope.contract} · Directory{' '}
+        {scope.revision}
+      </p>
+      {e && (
+        <p>
+          Enrollment {e.revision} · {e.status}
+          <span>
+            {e.start} to {e.end} · Evidence {e.reference}
+          </span>
+        </p>
+      )}
+      {e?.status === 'pending' && e.mine && (
+        <p>Another Finance employee must approve this revision.</p>
+      )}
+      {row.reason === 'Review funding group' && (
+        <p>Compare the funding group and balance separately before requesting authorization.</p>
+      )}
+      <p>
+        Changes apply to all claims using this mapping. A new revision replaces the current
+        enrollment immediately. No funds move.
+      </p>
+      {!step ? (
+        steps.map((s) => (
+          <button key={s} className="claim-button" disabled={busy} onClick={() => choose(s)}>
+            {labels[s]}
+          </button>
+        ))
+      ) : (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const fields = Object.fromEntries(new FormData(event.currentTarget));
+            const parsed = PayeeReviewCommand.safeParse({
+              task: row.task,
+              fingerprint: row.fingerprint,
+              command: { base: row.base, step, revision: e?.revision, ...fields, confirmed },
+            });
+            if (
+              !parsed.success ||
+              (step === 'prepare' && String(fields.start) > String(fields.end))
+            )
+              return setError(true);
+            if (!busy) save(parsed.data);
+          }}
+          onChange={(event) => {
+            if ((event.target as HTMLInputElement).type !== 'checkbox') check(false);
+            setError(false);
+          }}
+        >
+          <strong>{labels[step]}</strong>
+          {step === 'prepare' && (
+            <>
+              <label>
+                New revision
+                <input name="revision" placeholder="SYN-R2" required />
+              </label>
+              <label>
+                Effective from
+                <input name="start" type="date" required />
+              </label>
+              <label>
+                Through
+                <input name="end" type="date" required />
+              </label>
+            </>
+          )}
+          <label>
+            Evidence reference
+            <input name="evidence" placeholder="SYN-DOC" required />
+          </label>
+          {error && (
+            <p role="alert">
+              Use SYN- followed by uppercase letters, digits or hyphens and check the effective
+              dates.
+            </p>
+          )}
+          <label className="schedule-check">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(ev) => check(ev.target.checked)}
+            />
+            I verified the mapping and evidence for this enrollment decision.
+          </label>
+          <button className="claim-button primary" disabled={busy || !confirmed}>
+            Confirm and {step}
+          </button>
+          <button
+            type="button"
+            className="claim-button"
+            disabled={busy}
+            onClick={() => {
+              choose(undefined);
+              check(false);
+              setError(false);
+            }}
+          >
+            Cancel
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}

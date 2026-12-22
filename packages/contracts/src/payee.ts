@@ -77,3 +77,66 @@ export const EnrollmentCommand = z.discriminatedUnion('step', [
 ]);
 export type EnrollmentCommand = z.infer<typeof EnrollmentCommand>;
 export type PayeeEnrollment = z.infer<typeof PayeeEnrollment>;
+
+// Managed test host pins eligible receipt ordinals independently of the directory.
+// The browser can select only the exact reviewed task and displayed evidence.
+export const FinanceHost = z
+  .strictObject({
+    directory: PayeeDirectory,
+    assignments: z
+      .array(z.strictObject({ receipt: z.uuid(), ordinal: z.int().positive(), scope: PayeeScope }))
+      .min(1)
+      .max(50),
+  })
+  .refine(
+    (v) =>
+      new Set(v.assignments.map((a) => a.receipt + '/' + a.ordinal)).size === v.assignments.length,
+  );
+export type FinanceHost = z.infer<typeof FinanceHost>;
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+export const PayeeReviewCommand = z.strictObject({
+  task: z.uuid(),
+  fingerprint: digest,
+  command: EnrollmentCommand,
+});
+export type PayeeReviewCommand = z.infer<typeof PayeeReviewCommand>;
+export const PayeeReviews = z.array(
+  z.strictObject({
+    task: z.uuid(),
+    fingerprint: digest,
+    ordinal: z.int().positive(),
+    form: z.enum(['837P', '837I']),
+    scope: PayeeScope,
+    from: z.iso.date().nullable(),
+    through: z.iso.date().nullable(),
+    reason: z.enum([
+      'Payee lookup disabled',
+      'Verify directory scope',
+      'Verify submission',
+      'Verify billing identifiers',
+      'Missing payee mapping',
+      'Verify service dates',
+      'No effective payee mapping',
+      'Conflicting payee mappings',
+      'Current mapping approval required',
+      'Verify current payee enrollment',
+      'Independent enrollment confirmation required',
+      'Review funding group',
+    ]),
+    mapping: id.optional(),
+    payee: id.optional(),
+    base: z.int().nonnegative(),
+    enrollment: z
+      .strictObject({
+        revision: id,
+        status: PayeeEnrollment.shape.status,
+        start: z.iso.date(),
+        end: z.iso.date(),
+        mine: z.boolean(),
+        reference: id,
+      })
+      .optional(),
+    paymentAllowed: z.literal(false),
+  }),
+);
+export type PayeeReviews = z.infer<typeof PayeeReviews>;

@@ -171,3 +171,14 @@ From Review queue → Mixed-file holds, Pricing or Finance opens the original re
 The requesting specialist checks all affected service dates. Clarification sends the reason back to the internal owner. An inconclusive reply or partial interval cannot be accepted. A confirmed correction goes to the owner for a source change and recheck. A matching response or withdrawal remains on manual hold for specialist review. The reply cannot set rates or release funds. View dated decisions under Follow-up history. Earlier evidence and duplicate receipts are read-only.
 
 Run node scripts/mixed-receipt-drill.mjs --browser against the built workspace for the role handoff and correction drill.
+
+## Finance payee verification · RP-1735 and RP-1750
+
+A managed test host may supply `finance.directory` and up to 50 `finance.assignments`. Each assignment independently binds a receipt and ordinal to organization, employer group, contract, plan, location and directory revision. Leave this setting absent until test evidence is available. The trusted host supplies scope and test mappings. The browser cannot register identities, submit a destination or choose an alternate directory.
+
+1. Benefits confirms participation when the active profile requires it. Pricing separately confirms the original service comparison. Replacements, voids, unresolved rates and unconfirmed reviews stay outside this list.
+2. In Operations → Payments, Finance expands **Payee verification**. The server rechecks the archived test 837, assignment, active policy, review events and one approved billing NPI and TIN mapping across every service date. Missing or conflicting records require corrected evidence from the authorized source. Full billing identifiers stay on the server.
+3. Prepare a new revision with dated authority and a synthetic evidence reference. A pending revision immediately blocks the previous enrollment for that mapping. A different Finance employee confirms the same pending version. Revocation also requires evidence and confirmation. The immutable history includes the task and evidence fingerprint. Editing a field clears confirmation.
+4. A current independent match leads to funding group review only. A positive claim decision, employer funding authority and payment authorization remain separate requirements. No payment, bank submission, 835 or external request results from this panel.
+
+Run `node scripts/provider-review-browser.mjs` after the build with disposable PostgreSQL available. Check both employees, a missing hospital mapping, a stale revision, session loss during approval, competing revocations and the three linked history entries. The funding diagram awaits review. Test evidence does not establish contracted payee rules.
