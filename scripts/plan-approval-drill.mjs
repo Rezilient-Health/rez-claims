@@ -9,8 +9,10 @@ await browserSandbox((lab) =>
   stage(lab, 2, async ({ store, ids }) => {
     const author = { role: 'reviewer', employeeId: randomUUID() };
     const admin = { role: 'admin', employeeId: randomUUID() };
-    const [batch] = await store.list(undefined, ids[0]);
-    const claim = batch.claims.find((c) => c.scenario === 'zero-pay');
+    const linker = { role: 'reviewer', employeeId: randomUUID() };
+    const zero = async (id) =>
+      (await store.list(undefined, id))[0].claims.find((c) => c.scenario === 'zero-pay');
+    const claim = await zero(ids[0]);
     const group = 'SYN-A',
       plan = 'SYN-P',
       start = '2026-01-01',
@@ -49,26 +51,29 @@ await browserSandbox((lab) =>
     assert.equal((await store.planFinding(claim.id, 'reviewer')).status, 'Missing version');
     const reference = { plan, start, end, kind: 'BUNDLE', section: 'B5', version: 'A' };
     const written = { authority: 'SYN-PLAN', source: 'SYN-TERM', received: '2026-04-11' };
-    for (const step of ['REQUEST', 'DRAFT', 'VERIFY']) {
-      await store.command(
-        {
-          action: 'review_update',
-          operation: step === 'REQUEST' ? 'ASSIGN' : 'NOTE',
-          id: claim.id,
-          version: claim.version++,
-          owner: 'REVIEWER',
-          note: planNote(step),
-          planCheck: {
-            step,
-            confirmed: true,
-            ...(step === 'DRAFT' && { reference, written }),
-            ...(step === 'VERIFY' && { submitRule: { group, base: 0 } }),
+    const submit = async (claim, author, submitRule) => {
+      for (const step of ['REQUEST', 'DRAFT', 'VERIFY']) {
+        await store.command(
+          {
+            action: 'review_update',
+            operation: step === 'REQUEST' ? 'ASSIGN' : 'NOTE',
+            id: claim.id,
+            version: claim.version++,
+            owner: 'REVIEWER',
+            note: planNote(step),
+            planCheck: {
+              step,
+              confirmed: true,
+              ...(step === 'DRAFT' && { reference, written }),
+              ...(step === 'VERIFY' && { submitRule }),
+            },
           },
-        },
-        author.role,
-        author,
-      );
-    }
+          author.role,
+          author,
+        );
+      }
+    };
+    await submit(claim, author, { group, base: 0 });
     const fingerprint = async () => {
       const results = [];
       for (const table of [
@@ -87,29 +92,91 @@ await browserSandbox((lab) =>
       }
       return results;
     };
-    const baseline = await fingerprint();
+
     const [draft] = (await store.planLibrary()).events;
     const preview = await store.planImpact(draft.id, 'admin', admin);
     assert.deepEqual(preview.sources[0].written, written);
     assert.equal(preview.rows.filter((r) => r.linked).length, 1);
     assert.equal(preview.rows.filter((r) => !r.linked && r.status === 'held').length, 1);
+    await submit(await zero(ids[1]), linker, { group, base: 1, target: draft.id });
+    const baseline = await fingerprint();
+    const linked = await store.planImpact(draft.id, 'admin', admin);
+    assert.equal(linked.rows.filter((r) => r.linked).length, 2);
+    assert.notEqual(linked.digest, preview.digest);
     const approve = {
       action: 'publish',
       confirmed: true,
       target: draft.id,
-      digest: preview.digest,
+      digest: linked.digest,
     };
     await assert.rejects(
       store.planChange(approve, 'admin', { ...admin, employeeId: author.employeeId }),
       /FORBIDDEN/,
     );
+    await assert.rejects(
+      store.planChange(approve, 'admin', { ...admin, employeeId: author.employeeId.toUpperCase() }),
+      /FORBIDDEN/,
+    );
+    await assert.rejects(
+      store.planChange({ ...approve, digest: preview.digest }, 'admin', admin),
+      /STALE/,
+    );
+    for (const action of ['publish', 'reject']) {
+      await assert.rejects(
+        store.planChange({ ...approve, action }, 'admin', {
+          ...admin,
+          employeeId: linker.employeeId.toUpperCase(),
+        }),
+        /FORBIDDEN/,
+      );
+    }
     await assert.rejects(store.planChange(approve, 'sandbox'), /FORBIDDEN/);
     await assert.rejects(store.planChange({ ...approve, confirmed: false }, 'admin', admin));
     assert.deepEqual(await fingerprint(), baseline);
     const decision = await store.planChange(approve, 'admin', admin);
     const saved = await store.planDecision(decision.id, 'admin', admin);
     assert.equal(saved.employeeId, admin.employeeId);
-    assert.equal(saved.impact.digest, preview.digest);
+    const evidence = await lab.db.query(
+      "SELECT a.id FROM audit_events a JOIN local_plan_events p ON p.id=a.entity_id WHERE a.entity='plan_change' AND p.request=$1 AND a.at=p.at AND a.employee_role=p.actor",
+      [draft.id],
+    );
+    assert.equal(evidence.rowCount, 3);
+    for (const row of evidence.rows) {
+      await assert.rejects(
+        lab.db.query('UPDATE audit_events SET employee_id=$1 WHERE id=$2', [randomUUID(), row.id]),
+        /immutable/,
+      );
+      await assert.rejects(
+        lab.db.query('DELETE FROM audit_events WHERE id=$1', [row.id]),
+        /immutable/,
+      );
+    }
+    for (const [actor, action, role, offset] of [
+      ['benefits', 'PLAN_PUBLISH', 'admin', 0],
+      ['admin', 'PLAN_REJECT', 'admin', 0],
+      ['admin', 'PLAN_PUBLISH', 'reviewer', 0],
+      ['admin', 'PLAN_PUBLISH', 'admin', 1],
+    ]) {
+      await assert.rejects(
+        lab.db.query(
+          `INSERT INTO audit_events(actor,action,entity,entity_id,at,employee_id,employee_role)
+           SELECT $2,$3,entity,entity_id,at + $5::int * interval '1 millisecond',employee_id,$4
+           FROM audit_events WHERE id=$1`,
+          [saved.auditId, actor, action, role, offset],
+        ),
+        /Mismatched plan attribution/,
+      );
+    }
+    await assert.rejects(
+      lab.db.query(
+        `INSERT INTO audit_events(actor,action,entity,entity_id,at,employee_id,employee_role)
+      SELECT actor,action,entity,entity_id,at,employee_id,employee_role FROM audit_events WHERE id=$1`,
+        [saved.auditId],
+      ),
+      /plan_change_audit_once/,
+    );
+    assert.deepEqual(await store.planDecision(decision.id, 'admin', admin), saved);
+    assert.equal(saved.impact.digest, linked.digest);
     assert.equal(saved.rechecks.length, 2);
     assert.ok(saved.rechecks.every((r) => r.finding === 'BUNDLE'));
     await assert.rejects(store.planChange(approve, 'admin', admin), /STALE/);

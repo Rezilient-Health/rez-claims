@@ -148,21 +148,31 @@ function comparisonAccess(role: Operator, employee?: EmployeeAudit) {
     : role === 'admin' && employee?.role === 'admin' && !!employee.employeeId;
 }
 
-// A role change cannot turn the author or a claim linker into an independent reviewer.
-// Anonymous sandbox decisions are limited to entirely synthetic, unsigned requests.
-async function independentDecision(tx: Tx, contributors: string[], employee?: EmployeeAudit) {
+// Compare the immutable plan events and audit records before relying on an identity.
+async function planAttribution(tx: Tx, events: PlanEvent[]) {
   const records = await tx.audit_events.findMany({
-    where: { entity: 'plan_change', entity_id: { in: contributors } },
-    select: { entity_id: true, employee_id: true },
+    where: { entity: 'plan_change', entity_id: { in: events.map((e) => e.id) } },
+    select: { id: true, entity_id: true, employee_id: true, employee_role: true,
+      actor: true, action: true },
   });
-  if (
-    records.length !== contributors.length ||
-    new Set(records.map((r) => r.entity_id)).size !== contributors.length ||
-    records.some((r) =>
-      employee ? !r.employee_id || employee.employeeId === r.employee_id : !!r.employee_id,
-    )
-  )
+  const index = new Map(records.map((r) => [r.entity_id, r]));
+  if (!events.length || records.length !== events.length || index.size !== events.length)
     throw Error('FORBIDDEN');
+  for (const event of events) {
+    const audit = index.get(event.id);
+    const action = event.correction ? 'PLAN_REQUEST_CHANGES' : 'PLAN_' + event.action.toUpperCase();
+    if (!audit || audit.action !== action || audit.actor !== event.actor ||
+        audit.employee_role !== (audit.employee_id ? event.actor : null))
+      throw Error('FORBIDDEN');
+  }
+  return index;
+}
+
+// PostgreSQL returns UUIDs in lowercase, regardless of how the session supplied them.
+function requireIndependent(contributors: (string | null)[], reviewer: string | null) {
+  if (!contributors.length || contributors.some((author) =>
+    reviewer ? !author || author.toLowerCase() === reviewer.toLowerCase() : !!author,
+  )) throw Error('FORBIDDEN');
 }
 
 export async function savePlanChange(
@@ -196,11 +206,8 @@ export async function savePlanChange(
   if (change.action === 'publish' || change.action === 'reject') {
     const row = requests.find((e) => e.id === change.target);
     if (!row || row.decision) throw Error('STALE');
-    await independentDecision(
-      tx,
-      lib.events.filter((e) => e.request === row.id).map((e) => e.id),
-      employee,
-    );
+    const contributors = await planAttribution(tx, lib.events.filter((e) => e.request === row.id));
+    requireIndependent([...contributors.values()].map((a) => a.employee_id), employee?.employeeId ?? null);
     snapshot = await impact(tx, lib, change.target);
     if (change.digest !== snapshot.digest) throw Error('STALE');
     if (change.action === 'publish' && snapshot.conflicts.length) throw Error('STALE');
@@ -231,10 +238,9 @@ export async function savePlanChange(
       batch = run;
       revision = change.revision;
       if (change.target) {
-        const source = await tx.audit_events.findFirst({
-          where: { entity: 'plan_change', entity_id: change.target },
-        });
-        if (!source || Boolean(source.employee_id) !== Boolean(employee)) throw Error('FORBIDDEN');
+        const sources = await planAttribution(tx, lib.events.filter((e) => e.request === change.target));
+        if ([...sources.values()].some((a) => Boolean(a.employee_id) !== Boolean(employee)))
+          throw Error('FORBIDDEN');
         request = change.target;
       } else action = 'propose';
     } else if (change.action === 'propose') {
@@ -289,6 +295,7 @@ export async function savePlanChange(
   await tx.audit_events.create({
     data: {
       entity: 'plan_change',
+      at: row.at,
       entity_id: id,
       actor: role,
       action: row.correction ? 'PLAN_REQUEST_CHANGES' : 'PLAN_' + action.toUpperCase(),
@@ -311,18 +318,18 @@ export function planManager(db: PrismaClient) {
         where: { decision: id },
         orderBy: [{ claim: 'asc' }, { line_no: 'asc' }],
       });
-      const audit = await db.audit_events.findMany({
-        where: { entity: 'plan_change', entity_id: id },
+      const events = await db.local_plan_events.findMany({
+        where: { request: decision.request },
+        omit: { impact_snapshot: true },
       });
-      const entry = audit[0];
-      if (
-        audit.length !== 1 ||
-        !entry ||
-        entry.actor !== decision.actor ||
-        entry.action !==
-          (decision.correction ? 'PLAN_REQUEST_CHANGES' : 'PLAN_' + decision.action.toUpperCase())
-      )
+      const audit = await planAttribution(db, events.map((e) => PlanEvent.parse({ ...e, at: e.at.toISOString() })));
+      const entry = audit.get(decision.id);
+      if (!entry || (decision.actor === 'admin' ? !entry.employee_id : decision.actor !== 'sandbox' || !!entry.employee_id))
         throw Error('UNAVAILABLE');
+      requireIndependent(
+        [...audit.values()].filter((a) => a.entity_id !== decision.id).map((a) => a.employee_id),
+        entry.employee_id,
+      );
       return PlanDecisionEvidence.parse({
         decision: { ...decision, at: decision.at.toISOString(), hasImpact: true },
         auditId: entry.id,

@@ -16,6 +16,8 @@ Financial counts use distinct claims and omit excluded lines. Bank returns are c
 
 Sandbox decisions cover unsigned synthetic examples only. For attributed requests the server must explicitly allow a verified internal administrator for comparison review. The allowlist defaults to empty. The reviewer must be independent of the author and all contributors, even after a role change. Production publication authority remains undecided. External contacts never sign in.
 
+Each proposal, link and decision has one immutable audit record. Attribution checks compare the action, acting role and employee role. Employee ID capitalization does not change identity. The saved decision and CSV require the same independent review evidence. Missing or conflicting attribution blocks the action or export. New audit records share the event timestamp. Earlier timestamps remain as recorded. If duplicate audit records prevent migration, retain the originals and refer the discrepancy for review.
+
 **Request changes** closes the reviewed version and saves the correction reason, reviewer and exact preview. Select a source, date or provision issue and confirm again. Benefits can open **Prepare corrected version** in Change requests. The form keeps the service and plan fixed and requires fresh evidence entry. The same provision with the same evidence cannot be resubmitted unchanged. A new version requires independent review. Ordinary rejection closes the request without assigning a correction.
 
 Publication stores the reviewed snapshot and new findings in one transaction. Each matching held line is rechecked once per decision and revision. Conflicting evidence aborts the transaction. Use **View reviewed impact** in version history to inspect the original comparison and follow-up evidence. No payment, enrollment, claim state or 835 changes. To reverse an amendment, submit the prior provision as a fresh version with its original dates and repeat the review. Earlier decisions remain readable. Historical claims require separate authorized correction review.
@@ -68,7 +70,9 @@ flowchart TD
     W -->|Yes| X[Benefits verifies related visit, exceptions or accumulators]
     W -->|No| O
     U -->|No| J
-    U -->|Yes| K{Authorized human decision}
+    U -->|Yes| AD{Independent reviewer and complete attribution?}
+    AD -->|No| AE[Stop and verify audit evidence or assign another reviewer]
+    AD -->|Yes| K{Authorized human decision}
     K -->|Needs edits| I
     K -->|Rejected| L[Keep hold and show reason to owner]
     K -->|Approved| M[Publish comparison and save snapshot]
