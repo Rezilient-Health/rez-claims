@@ -70,6 +70,7 @@ const totals = z
   });
 export const ReportLine = z.strictObject({
   ...amounts,
+  lines: value.positive(),
   person: key,
   claim: key,
   encounter: key,
@@ -232,6 +233,9 @@ export function reportCsv(report: ReportResult) {
             ...header,
             ...counts,
             ...financial,
+            'withoutPaymentCents',
+            'liabilityLessNetCents',
+            'missingBenchmarkClaims',
             'benchmarkSource',
             'benchmarkClaims',
             'benchmarkCents',
@@ -242,6 +246,9 @@ export function reportCsv(report: ReportResult) {
             r.system,
             ...counts.map((k) => r.totals[k]),
             ...financial.map((k) => r.totals[k]),
+            r.totals.liability - r.totals.gross,
+            r.totals.liability - r.totals.net,
+            r.totals.claims - r.totals.benchmarkClaims,
             report.benchmarkSource,
             r.totals.benchmarkClaims,
             r.totals.benchmarkCents,

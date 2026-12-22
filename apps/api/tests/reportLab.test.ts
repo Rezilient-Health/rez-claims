@@ -81,6 +81,14 @@ test('CSV repeats role and group checks at download time even after role change 
       'logout',
     ]) {
       await switchRole(role);
+      if (role === 'admin' || role === 'finance') {
+        for (const extra of ['recipient=Yuzu', 'purpose=marketing', 'person=SYN-P1', 'group=SYN-B']) {
+          const denied = await get('carrier', 'SYN-A', '&' + extra);
+          assert.equal(denied.status, 400);
+          assert.equal(denied.headers.get('content-disposition'), null);
+          assert.doesNotMatch(await denied.text(), /SYN-|person,|encounter,/);
+        }
+      }
       for (const audience of ['carrier', 'employer', 'stop-loss']) {
         for (const group of ['SYN-A', 'SYN-B']) {
           const response = await get(audience, group);

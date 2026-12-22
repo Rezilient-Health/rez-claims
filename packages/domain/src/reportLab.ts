@@ -24,7 +24,12 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
   const q = ReportRequest.parse(request);
   const within = (date: string) => date >= q.from && date <= q.through;
   const scoped = unique(
-    claims.filter((c) => c.group === q.group),
+    claims.filter((c) => c.group === q.group).map((c) => {
+      // Validate before duplicate comparison, which serializes NaN as null.
+      if (c.benchmark !== null && (!Number.isSafeInteger(c.benchmark) || c.benchmark < 0))
+        throw Error('INVALID_BENCHMARK');
+      return c;
+    }),
     (c) => c.claim,
   );
   const postings = unique(
@@ -55,8 +60,6 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
     const included = q.basis === 'service' ? within(c.service) : !!pay[0] && within(pay[0].date);
     if (!included) continue;
     const { group, benchmark, ...fields } = c;
-    if (benchmark !== null && (!Number.isSafeInteger(benchmark) || benchmark < 0))
-      throw Error('INVALID_BENCHMARK');
     benchmarks.set(c.claim, benchmark);
     selected.add(c.claim);
     const gross = pay[0]?.cents ?? 0,

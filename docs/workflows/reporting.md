@@ -19,11 +19,14 @@ G1 -->|Yes| G3[Show shortfalls and excesses separately for payments and adjustme
 D -->|Registered payments| U[Verify run, group, plan, site and service period]
 U --> M
 D -->|Audience preview| H[Hide prior detail while verifying recipient, group, period and site]
-H --> I{Recipient purpose}
+H --> H1{Every claim has service lines and valid source values?}
+H1 -->|No| C
+H1 -->|Yes| I{Recipient purpose}
 I -->|Employer| J[Aggregate utilization and plan funding. Withhold incomplete savings]
 I -->|Carrier| K[Authorized claim detail only]
 I -->|Stop loss| L[Authorized person totals only]
-J --> P{Unique dated reference for every assigned service?}
+J --> J1[Separate unpaid plan liability from returned payments. Exclude member cost share]
+J1 --> P{Unique dated reference for every assigned service?}
 P -->|Yes| Q[Compare synthetic benchmark with approved amount by plan]
 P -->|No| R[Withhold savings. Show missing or conflicting references and site gaps]
 R --> M
