@@ -81,7 +81,10 @@ await browserSandbox((lab) =>
     let web;
     try {
       web = await vitePreview({
-        configFile: false, root: 'apps/web', preview: { host: '127.0.0.1', port: 0 },
+        configFile: false, root: 'apps/web',
+        // Let the browser cancel obsolete reads during navigation. The proxy
+        // keeps traffic on this drill's API without detached route.fetch calls.
+        preview: { host: '127.0.0.1', port: 0, proxy: { '/api': api } },
       });
       const root = 'http://127.0.0.1:' + web.httpServer.address().port;
       const beforeDates = (await store.list(undefined, batch))[0].claims;
@@ -171,13 +174,6 @@ await browserSandbox((lab) =>
         viewport: { width: 390, height: 845 },
       });
       const page = await context.newPage();
-      // Keep the web bundle and route data requests to this drill's disposable API.
-      const localApi = async (route) => {
-        const original = new URL(route.request().url());
-        const response = await route.fetch({ url: api + original.pathname + original.search });
-        await route.fulfill({ response });
-      };
-      await page.route('**/api/**', localApi);
       await page.goto(root + '/operations?tab=Reference%20data&run=' + batch);
       const dates = page.getByRole('region', { name: 'Schedule dates' });
       await dates.getByText(/11 of 11 accepted claims need date review/).waitFor();
@@ -499,7 +495,7 @@ await browserSandbox((lab) =>
         request.url().endsWith('/api/local-runs') && request.method() === 'POST');
       const delayEscalation = async (route) => {
         if (route.request().method() === 'POST') await escalationGate.promise;
-        await localApi(route);
+        await route.fallback();
       };
       await page.route('**/api/local-runs', delayEscalation);
       try {
@@ -912,7 +908,6 @@ await browserSandbox((lab) =>
         }
         const registerPage = await context.newPage();
         try {
-          await registerPage.route('**/api/**', localApi);
           await registerPage.goto(root + '/runs?batch=' + batch + '&claim=' + id);
           await registerPage.getByRole('button', { name: 'Run tools', exact: true }).click();
           const blocked = registerPage.locator('.payment-register');
@@ -1232,7 +1227,6 @@ await browserSandbox((lab) =>
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       // Simulate an authorized file still in transit when a different tab changes role.
       const second = await page.context().newPage();
-      await second.route('**/api/**', localApi);
       await second.goto(root + '/operations');
       const employee = second.getByRole('button', { name: 'Employee session' });
       await employee.click();

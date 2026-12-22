@@ -42,6 +42,13 @@ DRILLS = {
     "scripts/posting-followup.mjs": "posting",
     "scripts/ledger-drill.mjs": "posting",
 }
+PROVIDER_AUDIT = {
+    "apps/web/src/ClaimAudit.tsx", "apps/web/src/ReviewChecks.tsx",
+    "apps/web/src/DemoResolution.tsx", "apps/web/src/ClaimFlow.tsx",
+    "apps/web/src/main.tsx", "apps/web/src/demoResolution.css",
+    "scripts/operations-browser.mjs", "packages/contracts/src/preview.ts",
+    "apps/api/src/preview.ts",
+}
 POSTING = {
     "apps/web/src/CsvDownload.tsx", "apps/web/src/ServiceMonitor.tsx",
     "apps/web/src/serviceMonitor.css", "packages/db/src/postingFollowup.ts",
@@ -118,10 +125,15 @@ def select(event, paths):
         postgres=runtime or bool(flags - {"core", "demo"}),
         browser=runtime or bool(flags - {"core"}),
         posting=(runtime and (full or not paths or bool(paths & POSTING))) or "posting" in flags,
+        provider_audit=runtime and (full or not paths or bool(paths & PROVIDER_AUDIT)),
         routes=(runtime and full) or "routes" in flags,
         schedule=runtime or "schedule" in flags,
         plans=(runtime and full) or "plans" in flags,
-        templates=(runtime and full) or "templates" in flags,
+        templates=(runtime and (full or bool(paths & {
+            "scripts/certification-drill.mjs", "apps/web/src/CertificationPanel.tsx",
+            "packages/db/src/ediDrafts.ts", "packages/contracts/src/certification.ts",
+            "apps/web/src/EdiTemplates.tsx",
+        }))) or "templates" in flags,
         bank=(runtime and full) or "bank" in flags,
         diagrams=runtime or "diagrams" in flags,
         alerts=runtime or "alerts" in flags,

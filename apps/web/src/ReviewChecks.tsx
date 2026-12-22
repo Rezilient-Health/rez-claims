@@ -5,6 +5,7 @@ import { ReferenceComparison } from './DemoResolution.js';
 import { AcknowledgmentWarnings } from './IntakeResponses.js';
 import { label as reasonLabel, notes, human } from './ReviewReason.js';
 import {
+  demoClinician,
   demoReferenceInput,
   demoResolution,
   type Claim,
@@ -372,6 +373,8 @@ export function demoChecks(claim: Claim): Group {
               <ReferenceComparison
                 input={snapshot ?? demoReferenceInput(claim)}
                 response={snapshot?.response}
+                clinician={claim.reason === 'Provider unmatched' && snapshot?.version !== 1
+                  ? demoClinician(claim) : undefined}
               />
             )}
             {finding && !claim.flowActions.includes('Restore earlier 837') && (

@@ -51,6 +51,7 @@ await browserSandbox(async ({ url, root, db }) => {
         return;
       }
       await import('./operations-browser.mjs');
+      if (process.argv.includes('--provider-audit')) return;
       await import('./report-browser.mjs');
       await verifyPriorClaims(store, db);
     }

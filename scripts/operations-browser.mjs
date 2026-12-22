@@ -18,7 +18,7 @@ const browser = await chromium.launch();
 const api = root;
 const newPage = (options) => browser.newPage(options);
 const folder = await mkdtemp(join(tmpdir(), 'claims-presentation-'));
-try {
+operations: try {
   const demo = createPreview(folder);
   const p = await newPage();
   const errors = [];
@@ -143,6 +143,7 @@ try {
   await requestRoster.click();
   await button('Confirm provider match').waitFor();
   const liveResponse = await intakeCard.locator('.resolution-records').innerText();
+  assert.equal(liveResponse.split('Rendering · DEMO-CLINICIAN-P').length, 3);
   await button('Confirm provider match').click();
   await button('Price claim').waitFor();
   assert.equal(await button('Approve claim').count(), 0);
@@ -160,6 +161,14 @@ try {
     await details.click();
     await item.getByText('Demo · Request revision ' + revision + ' · Run 1').waitFor();
     assert.equal(await item.locator('.resolution-records').innerText(), liveResponse);
+    if (process.env.AUDIT_SHOTS && revision === 6) {
+      const size = p.viewportSize();
+      for (const width of [1440, 320]) {
+        await p.setViewportSize({ width, height: 860 });
+        await item.locator('.resolution-records').screenshot({ path: process.env.AUDIT_SHOTS + width + '.png' });
+      }
+      await p.setViewportSize(size);
+    }
     await trail.evaluate(
       async (node) =>
         await Promise.all(node.getAnimations().map((animation) => animation.finished)),
@@ -179,6 +188,13 @@ try {
   await checkPhonePanel(p, trail);
   await button('Close audit trail').click();
   assert.equal(intercepted, 0);
+  if (process.argv.includes('--provider-audit')) {
+    await p.goto('about:blank');
+    assert.deepEqual(errors, []);
+    if (before) assert.deepEqual(await snapshot(), before);
+    console.log('Submitted and updated clinician evidence matched both provider decisions.');
+    break operations;
+  }
   await p.goto(root + '/demo');
   await p.getByRole('link', { name: 'WM-10481', exact: true }).click();
   await checkEvidenceLayout(p);
