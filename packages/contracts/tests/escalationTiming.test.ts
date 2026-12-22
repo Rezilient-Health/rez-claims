@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { escalationTiming } from '@rez-claims/contracts';
+import { escalationTiming, reviewerReturn } from '@rez-claims/contracts';
 
 const action = (revision: number, action: string, owner: string) => ({
   revision,
@@ -52,4 +52,16 @@ test('missing or conflicting evidence cannot create a team wait', () => {
     escalationTiming(true, 'BENEFITS', [request, { ...transfer, at: action(0, '', '').at }]),
     { escalatedAt: request.at, teamSince: null },
   );
+});
+
+test('reviewer wait follows the latest verified return and ignores notes', () => {
+  const start = new Date(action(0, '', '').at);
+  const wait = (...events: typeof request[]) => reviewerReturn('REVIEWER', events, start);
+  assert.equal(wait(), undefined);
+  assert.equal(wait(returned, transfer, request, action(5, 'NOTE', 'REVIEWER')), returned.at);
+  assert.equal(wait(request, returned, reopened), undefined);
+  assert.equal(wait(request, returned, reopened, action(6, 'RETURN', 'REVIEWER')), action(6, '', '').at);
+  assert.equal(wait(returned), null);
+  assert.equal(wait(transfer, { ...returned, at: request.at }), null);
+  assert.equal(reviewerReturn('REVIEWER', [request, returned]), null);
 });

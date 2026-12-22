@@ -90,9 +90,26 @@ await browserSandbox((lab) =>
           await update('benefits', 'RETURN', 'REVIEWER');
           assert.deepEqual(await overdueFor('Benefits'), []);
           assert.deepEqual(await overdueFor('Reviewer'), [hold.id]);
+          const returnedAt = async () =>
+            (await store.overview()).rows.find(r => r.id === hold.id).reviewerReturnedAt;
+          const since = await returnedAt();
+          assert.ok(since);
+          await page.clock.setFixedTime(Date.parse(since) + 90 * 60000);
           await page.reload();
           await panel.getByText('Review overdue · 2d 1h').waitFor();
           assert.equal(await panel.getByText(/Benefits wait/).count(), 0);
+          const handoff = panel.getByText('Reviewer wait since return · 1h 30m');
+          await handoff.waitFor();
+          await update('reviewer', 'NOTE', 'REVIEWER');
+          assert.equal(await returnedAt(), since);
+          await page.reload();
+          await handoff.waitFor();
+          for (const width of [1440, 320]) {
+            await page.setViewportSize({width, height:800});
+            await checkPhonePanel(page, panel);
+            if (process.env.QUEUE_SHOTS)
+              await panel.screenshot({path:process.env.QUEUE_SHOTS+'return-'+width+'.png'});
+          }
         },
         store,
       );

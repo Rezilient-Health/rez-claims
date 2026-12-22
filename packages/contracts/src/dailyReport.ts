@@ -124,7 +124,8 @@ export function queueTiming(row: CaseRow, now: number, reviewMinutes: number) {
   return {
     age: elapsed(row.at),
     review,
-    team: row.escalated ? elapsed(row.teamSince) : null,
+    team: row.escalated ? elapsed(row.teamSince)
+      : review !== null && row.owner === 'REVIEWER' ? elapsed(row.reviewerReturnedAt) : null,
     overdue: review === null ? null : review > reviewMinutes * 60000,
   };
 }

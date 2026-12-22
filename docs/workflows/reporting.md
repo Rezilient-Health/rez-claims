@@ -6,7 +6,7 @@ A[Internal employee selects a report and period] --> B{Role group and purpose pe
 B -->|No| C[Deny view and export]
 B -->|Yes| D{Which evidence set?}
 D -->|Queue| E[Count claims by team and stage]
-E --> O[Keep overall review age across transfers. Reset only the new team wait]
+E --> O[Preserve overall review age. Show team wait from assignment or return to reviewer]
 D -->|Finance| F[Separate settlement returns and pending responses]
 F --> G[Require independent posting evidence]
 D -->|Audience preview| H[Check group period site and sample ledger]

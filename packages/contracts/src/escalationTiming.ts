@@ -40,3 +40,24 @@ export function escalationTiming(
         : null,
   };
 }
+
+// Only a documented handoff creates a separate reviewer wait. The initial
+// review clock already describes claims that have never changed hands.
+export function reviewerReturn(
+  owner: string | null,
+  updates: readonly Update[],
+  reviewStart?: Date,
+) {
+  if (owner !== 'REVIEWER') return undefined;
+  const routing = updates
+    .filter(u => ['ESCALATE', 'ASSIGN', 'RETURN'].includes(u.action))
+    .sort((a, b) => b.revision - a.revision);
+  const [last, prior] = routing;
+  if (last?.action !== 'RETURN') return undefined;
+  const at = timestamp(last.at);
+  const from = prior && timestamp(prior.at);
+  const start = reviewStart && timestamp(reviewStart);
+  return last.owner === owner && prior && prior.action !== 'RETURN' &&
+    prior.revision < last.revision && start && from && at && start <= from && from <= at
+    ? at : null;
+}
