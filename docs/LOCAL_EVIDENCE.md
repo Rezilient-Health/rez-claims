@@ -26,6 +26,7 @@ The test guard restricts migration to the isolated local database. The database 
 
 - [Receipts](../packages/db/tests/receipt.postgres.test.ts) record each distinct delivery exactly once under contention.
 - [Jobs](../packages/db/tests/jobs.postgres.test.ts) skip locked rows. A child exits during completion. A rolled-back increment, stale worker rejection, retry delays, dead letter and audit rows are checked.
+- [Pricing restart drill](../scripts/pricing-job-browser.mjs) runs with `node scripts/pricing-job-browser.mjs` in a disposable database. A callback must carry the current job ID and lease. A mismatched receipt, transaction or claim key cannot post a pricing decision. Concurrent notification confirmations write one event. The notification leaves the original technical hold in place. Operations can compare an isolated replay and the original audit history.
 - [Rates](../packages/db/tests/schedules.postgres.test.ts) retain source references, reject version collisions and exclude proposals. Only a disposable fixture simulates a signed row.
 - [Rosters](../packages/db/tests/roster.postgres.test.ts) validate and replay a dated three-file bundle as one snapshot. No names or birth dates are needed in this test profile.
 - [Delivery](../packages/db/tests/delivery.postgres.test.ts) interrupts publication before confirmation, retries from a fresh database connection and checks one local file, matching controls, missing responses and conflicting replies. The payload is plain synthetic text.

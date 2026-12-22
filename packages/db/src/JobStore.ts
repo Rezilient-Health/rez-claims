@@ -7,6 +7,19 @@ type Lease = { id: string; lease: string };
 type Job = Lease & { idempotency_key: string; attempts: number; max_attempts: number };
 type Policy = { maxAttempts: number; backoffMs: number; maxDelayMs: number; staleMs: number };
 
+function requireId(value: unknown, reason = 'INVALID_JOB_ID'): asserts value is string {
+  if (typeof value !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value))
+    throw Error(reason);
+}
+
+// Capture both fields before any await. Undefined Prisma filters would widen a write.
+function captureLease(job: Lease): Lease {
+  const id = job?.id, lease = job?.lease;
+  requireId(id, 'STALE_LEASE');
+  requireId(lease, 'STALE_LEASE');
+  return { id, lease };
+}
+
 export function jobKey(receiptId: string, transactionControl: string, claimReference: string) {
   const parts = [receiptId, transactionControl, claimReference];
   if (parts.some((v) => !v.trim())) throw new Error('INVALID_JOB_KEY');
@@ -66,6 +79,8 @@ export function createJobStore(url: string, policy: Policy) {
       });
     },
     async take(worker: string, onlyId?: string) {
+      requireId(worker, 'INVALID_WORKER');
+      if (arguments.length > 1) requireId(onlyId);
       return db.$transaction(async (tx) => {
         const [job] = await tx.$queryRaw<Job[]>`
           UPDATE claim_jobs SET status='RUNNING', attempts=attempts+1,locked_by=${worker}::uuid,
@@ -78,7 +93,8 @@ export function createJobStore(url: string, policy: Policy) {
       });
     },
     // Database effects only. The lease check and completion share a transaction with the effects.
-    async complete<T>(job: Lease, persist: (tx: Tx) => Promise<T>) {
+    async complete<T>(input: Lease, persist: (tx: Tx) => Promise<T>) {
+      const job = captureLease(input);
       return db.$transaction(async (tx) => {
         const result = await tx.claim_jobs.updateMany({
           where: { id: job.id, lease: job.lease, status: 'RUNNING' },
@@ -90,7 +106,8 @@ export function createJobStore(url: string, policy: Policy) {
         return output;
       });
     },
-    async fail(job: Lease) {
+    async fail(input: Lease) {
+      const job = captureLease(input);
       return db.$transaction(async (tx) => {
         const [locked] = await tx.$queryRaw<Job[]>`SELECT * FROM claim_jobs WHERE id=${job.id}::uuid
           AND lease=${job.lease}::uuid AND status='RUNNING' FOR UPDATE`;
@@ -99,6 +116,7 @@ export function createJobStore(url: string, policy: Policy) {
       });
     },
     async recoverOne(onlyId?: string) {
+      if (arguments.length) requireId(onlyId);
       return db.$transaction(async (tx) => {
         const [job] = await tx.$queryRaw<Job[]>`SELECT * FROM claim_jobs WHERE status='RUNNING'
           AND (${onlyId ?? null}::uuid IS NULL OR id=${onlyId ?? null}::uuid) AND locked_at<=now()-${staleMs} * interval '1 millisecond'
@@ -109,14 +127,18 @@ export function createJobStore(url: string, policy: Policy) {
     pendingAlerts: () =>
       db.dead_letters.findMany({
         where: { alerted_at: null },
-        orderBy: { created_at: 'asc' },
+        orderBy: [{ created_at: 'asc' }, { job_id: 'asc' }],
         take: 100,
       }),
-    markAlerted: (id: string) =>
-      db.dead_letters.updateMany({
-        where: { job_id: id, alerted_at: null },
-        data: { alerted_at: new Date() },
-      }),
+    async markAlerted(id: string) {
+      requireId(id);
+      return db.$transaction(async (tx) => {
+        const count = await tx.$executeRaw`UPDATE dead_letters SET alerted_at=clock_timestamp()
+          WHERE job_id=${id}::uuid AND alerted_at IS NULL`;
+        if (count) await audit(tx, id, 'JOB_ALERTED');
+        return { count };
+      });
+    },
     close: () => db.$disconnect(),
   };
 }

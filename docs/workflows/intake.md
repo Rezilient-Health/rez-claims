@@ -69,6 +69,13 @@ AR --> AX
 AS --> AX
 AX -->|No| AY[Roll back the change and its audit entry. Sign in and reload]
 AX -->|Yes| AZ[Save evidence and audit together]
-H -->|Processing error| I[Retry with the same receipt]
+H --> LEASE{Job and lease both present and current?}
+LEASE -->|No| STALE[Discard stale callback without changing the job]
+LEASE -->|Yes| MATCH{Receipt, transaction, claim and queued revision match?}
+MATCH -->|Yes| PRICED[Commit pricing with the job completion audit]
+MATCH -->|Mismatch or processing error| RETRY{Attempts left?}
+RETRY -->|Yes| I[Retry with the same receipt after backoff]
 I --> H
+RETRY -->|No| DEAD[Retain holds and record dead letter]
+DEAD --> ALERT[Record notification once. Keep the technical hold until Operations reviews a separate replay]
 ```

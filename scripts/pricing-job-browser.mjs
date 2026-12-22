@@ -59,7 +59,20 @@ await browserSandbox(async ({ db, url, root }) => {
       lastFailure: null,
       deadLetterRecorded: false,
     });
+    for (const missing of [null, undefined]) {
+      await assert.rejects(jobs.take(randomUUID(), missing), /INVALID_JOB_ID/);
+      await assert.rejects(jobs.recoverOne(missing), /INVALID_JOB_ID/);
+    }
     const abandoned = await jobs.take(randomUUID(), recovered.job_id);
+    // A restart may have a job ID without its lease. Never let an omitted
+    // Prisma filter settle the current worker's job or run its side effects.
+    let effects = 0;
+    const persist = async () => { effects++; };
+    for (const partial of [{ id: abandoned.id }, { lease: abandoned.lease }, {}]) {
+      await assert.rejects(jobs.complete(partial, persist), /STALE_LEASE/);
+      await assert.rejects(jobs.fail(partial), /STALE_LEASE/);
+    }
+    assert.equal(effects, 0);
     await expire(recovered.job_id);
     const [stalled] = await engineering();
     assert.equal(stalled.kind, "Job stalled");
@@ -67,6 +80,8 @@ await browserSandbox(async ({ db, url, root }) => {
     assert.equal(stalled.job.attempts, 1);
     await worker.tick();
     await assert.rejects(jobs.fail(abandoned), /STALE_LEASE/);
+    await assert.rejects(jobs.complete(abandoned, persist), /STALE_LEASE/);
+    assert.equal(effects, 0);
     for (let i = 0; i < 2; i++) {
       await due(exhausted.job_id);
       assert.equal(
@@ -176,6 +191,7 @@ await browserSandbox(async ({ db, url, root }) => {
       await page.getByText("Pricing attempt started", { exact: true }).count(),
       3,
     );
+    const auditUrl = page.url();
     await page.goto(origin + "/");
     await page.getByLabel("Filter by Team").selectOption("admin");
     const row = page
@@ -259,6 +275,13 @@ await browserSandbox(async ({ db, url, root }) => {
       if (i < 2) assert.equal(await jobs.fail(attempt), "READY");
       else await expire(candidate.job_id);
     }
+    // Simulate a mislinked job in the disposable snapshot and repair it only
+    // after proving no pricing decision persisted for the unrelated key.
+    const { rows: [wrong] } = await db.query(
+      "SELECT j.id,j.idempotency_key FROM claim_jobs j JOIN local_claims c ON c.job_id=j.id WHERE c.batch_id=$1 AND c.scenario='professional'",
+      [mixed],
+    );
+    await db.query("UPDATE claim_jobs SET idempotency_key=repeat('b',64) WHERE id=$1",[wrong.id]);
     // Model a replacement lease between taking and completing one other job.
     // The previous worker cannot fail that lease or stop unrelated claims.
     await db.query(`CREATE FUNCTION replace_lease() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -285,6 +308,13 @@ await browserSandbox(async ({ db, url, root }) => {
     );
     assert.equal(running.status, "RUNNING");
     assert.equal(running.attempts, 1);
+    const {rows: [blocked]} = await db.query(
+      "SELECT j.status,c.claim_state,c.review FROM claim_jobs j JOIN local_claims c ON c.job_id=j.id WHERE j.id=$1",
+      [wrong.id],
+    );
+    assert.deepEqual(blocked, { status: 'READY', claim_state: 'QUEUED', review: null });
+    await db.query("UPDATE claim_jobs SET idempotency_key=$2 WHERE id=$1",[wrong.id,wrong.idempotency_key]);
+    await due(wrong.id);
     await expire(running.id);
     await worker.tick();
     await due(running.id);
@@ -312,6 +342,26 @@ await browserSandbox(async ({ db, url, root }) => {
       lifecycle: { events: combined.events.length, serviceReviews: 0 },
     }, "sandbox");
     assert.ok(audit.includes("JOB_EXHAUSTED|POTENTIAL_DUPLICATE"));
+    const backlog = await jobs.pendingAlerts();
+    assert.equal(backlog.length, 2);
+    await assert.rejects(jobs.markAlerted(undefined), /INVALID_JOB_ID/);
+    assert.deepEqual(await jobs.pendingAlerts(), backlog);
+    const sent = await Promise.all([jobs.markAlerted(last.id), jobs.markAlerted(last.id)]);
+    assert.equal(sent.reduce((n, result) => n + result.count, 0), 1);
+    assert.deepEqual(await jobs.pendingAlerts(), backlog.filter(r => r.job_id !== last.id));
+    assert.equal((await history(exhausted)).filter(e => e.action === 'JOB_ALERTED').length, 1);
+    assert.equal((await engineering()).find(a => a.claim === exhausted.id).kind, 'Dead letter');
+    await page.goto(auditUrl);
+    const notice = page.getByText('Pricing failure notification recorded', {exact:true});
+    await notice.waitFor();
+    assert.equal(await notice.count(), 1);
+    if (process.env.PRICING_SHOTS) {
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({width,height:850});
+        await notice.scrollIntoViewIfNeeded();
+        await page.screenshot({path:process.env.PRICING_SHOTS + width + '.png'});
+      }
+    }
     console.log("Exhausted pricing retained the duplicate hold and audit after restart.");
     console.log(
       "Operations routing, manual and assisted hold, audit and isolated replay to review passed.",

@@ -3218,11 +3218,13 @@ export function createLocalClaims(
         try {
           await jobs.complete(lease, async (tx) => {
             const claim = parseCanonicalClaim(row.canonical);
+            if (jobKey(row.receipt_id, claim.source.transaction, claim.claimReference) !== lease.idempotency_key)
+              throw Error('PRICING_JOB_MISMATCH');
             // The intake decision precedes later submissions. Never re-flag the original.
             const result = priceLocal(claim, [], snapshot, schedule);
             const reasons = [...new Set([...row.reasons, ...result.holds])];
             await tx.local_claims.update({
-              where: { id: row.id },
+              where: { id: row.id, job_id: lease.id, claim_state: 'QUEUED', version: 0 },
               data: {
                 version: 1,
                 review: result.review,
