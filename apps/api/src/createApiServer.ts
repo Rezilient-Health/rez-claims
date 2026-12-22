@@ -40,6 +40,7 @@ import {
   AuditPage,
   RouteCheck,
   RouteCheckResult,
+  routeDraftDigest,
   OpsCommand,
   EmployerDirectory,
   ClaimsPatients,
@@ -694,12 +695,13 @@ export function createApiServer(
         try {
           if ((await local.settingsRevision()) !== revision)
             return send(409, { error: 'settings_changed' });
+          const draftDigest = await routeDraftDigest(profiles);
           const steps = await routeProbe(flow, profiles[flow]);
           const current = await local.settingsRevision();
           if (!(await currentAccess())) return send(401, { error: 'unauthorized' });
           if (current !== revision) return send(409, { error: 'settings_changed' });
           return send(200, RouteCheckResult.parse({
-            requestId, revision, flow, offline: true, steps, at: new Date().toISOString(),
+            requestId, revision, flow, draftDigest, offline: true, steps, at: new Date().toISOString(),
           }));
         } catch {
           return send(503, { error: 'probe_failed' });

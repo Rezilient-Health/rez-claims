@@ -46,7 +46,8 @@ export async function inspectProfileArchive(
     )
       throw Error('PROFILE_CHANGED');
     const profile = EdiVersion.parse(current).profile;
-    const route = Connections.parse(settings.connections)[outbound ? 'remit' : 'inbound'];
+    const connections = Connections.parse(settings.connections);
+    const route = connections[outbound ? 'remit' : 'inbound'];
     if (
       !alias ||
       profile.routeAlias !== alias ||
@@ -62,7 +63,17 @@ export async function inspectProfileArchive(
           : profile.professional)
     )
       throw Error('ROUTE_UNVERIFIED');
-    return { profile, route };
+    // Include both sides of this exchange and its archive. Neither profile values
+    // nor unchanged paths identify a particular approved test revision.
+    return {
+      profile, revision, settingsRevision, format,
+      direction: outbound ? 'outbound' : 'inbound',
+      environment: settings.environment,
+      route,
+      response: connections[outbound ? 'response' : 'outbound'],
+      archive: connections.archive,
+      ...(outbound && { trigger: settings.trigger }),
+    };
   };
   const before = await load();
   const bytes = await files.readVerifiedArchive(digest);
@@ -117,6 +128,8 @@ export async function inspectProfileArchive(
     format,
     transactions: index.entries.length,
     fingerprint: createHash('sha256').update(snapshot).digest('hex'),
+    direction: before.direction,
+    guide: p.guides[format],
     deliveryAllowed: false as const,
   };
 }

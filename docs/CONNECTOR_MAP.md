@@ -7,7 +7,7 @@ flowchart TD
   A[Admin verifies test profile and route revisions] --> B{History and environment match?}
   B -->|No| C[Hold and review settings with Admin]
   B -->|Yes| R[Run isolated test for the chosen direction]
-  R --> S{Same revision, route, request and readback?}
+  R --> S{Same profile and settings revisions, format, primary route, reply and archive?}
   S -->|No or edited| C
   S -->|Yes| D[Verify addresses, guide and each subscriber or 835 payer]
   D --> E{Both directions certified and release authorized?}
@@ -22,9 +22,9 @@ flowchart TD
   M --> N[Verify acknowledgment and Epic posting separately]
 ```
 
-Offline route checks compare the saved settings revision before and after the probe. Admin must refresh after a conflicting save. Results apply only to the selected route and request. They do not certify a partner or establish live credential access.
+Offline route checks compare the saved settings revision before and after the probe. Admin must refresh after a conflicting save. Results apply only to the selected route, request and exact draft. The browser verifies the checksum of all ten routes because changing a sibling path can invalidate directory separation. They do not certify a partner or establish live credential access.
 
-The isolated worker compares archived test bytes only. It rereads the saved test profile and connection revision before returning a finding. An invalid audit chain, disabled form, conflicting partner alias, wrong direction or changed payer blocks a match. For generated 837P and 837I files, verify each subscriber’s NM1 PR with qualifier PI before the claims and dependent loops. A dependent inherits only that subscriber’s payer. For each generated 835, compare REF 2U within the N1 PR header. A matching value under the payee or a service cannot substitute. Hold ambiguous payer layouts for Admin review against the partner guide. The result grants no release rights. Use `node scripts/edi-template-drill.mjs` for the disposable PostgreSQL rehearsal.
+The isolated worker compares archived test bytes only. Each inspection keeps the original file digest separate from the configuration fingerprint. The fingerprint binds the format, guide, direction, test environment, partner profile, both revisions, request, reply and archive routes, and outbound release timing for an 835. Recheck the file after a settings save even if the values appear unchanged. A changed reply or archive path during inspection invalidates the result. It rereads the saved test profile and connection revision before returning a finding. An invalid audit chain, disabled form, conflicting partner alias, wrong direction or changed payer blocks a match. For generated 837P and 837I files, verify each subscriber’s NM1 PR with qualifier PI before the claims and dependent loops. A dependent inherits only that subscriber’s payer. For each generated 835, compare REF 2U within the N1 PR header. A matching value under the payee or a service cannot substitute. Hold ambiguous payer layouts for Admin review against the partner guide. The result grants no release rights. Use `node scripts/edi-template-drill.mjs` for the disposable PostgreSQL rehearsal.
 
 ## Employee permissions
 

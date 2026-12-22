@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { available, defaults, routes, template } from '@rez-claims/contracts';
+import { available, defaults, routeDraftDigest, routes, template } from '@rez-claims/contracts';
 import { createApiServer } from '@rez-claims/api';
 test('only admins can exercise isolated adapters and all test routes verify their results', async (t) => {
   for (const role of ['reviewer', 'admin'] as const) {
@@ -41,12 +41,17 @@ test('only admins can exercise isolated adapters and all test routes verify thei
     revision = 1;
     for (const flow of routes)
       for (const transport of available(flow)) {
-        const res = await check(flow, {
+        const profiles = {
           ...defaults.connections,
           [flow]: template(flow, transport),
-        });
+        };
+        const res = await check(flow, profiles);
         assert.equal(res.status, 200, flow + ' ' + transport);
-        const { steps, at, ...binding } = await res.json();
+        const { steps, at, draftDigest, ...binding } = await res.json();
+        assert.equal(draftDigest, await routeDraftDigest(profiles));
+        assert.notEqual(draftDigest, await routeDraftDigest({
+          ...profiles, archive: { ...profiles.archive, credential: 'SYN-OTHER' },
+        }));
         assert.ok(Number.isFinite(Date.parse(at)));
         assert.deepEqual(binding, { flow, revision: 1, requestId, offline: true });
         assert.ok(steps.length >= 2);

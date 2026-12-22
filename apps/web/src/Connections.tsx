@@ -4,6 +4,7 @@ import {
   available,
   Connections,
   RouteCheckResult,
+  routeDraftDigest,
   flows,
   methods,
   routes,
@@ -76,7 +77,10 @@ export function ConnectionsEditor({
       }
       if (!response.ok) throw Error('Test failed. Verify the profile and your admin role.');
       const result = RouteCheckResult.safeParse(await response.json()).data;
-      if (!result || result.requestId !== requestId || result.revision !== revision || result.flow !== flow)
+      if (
+        !result || result.requestId !== requestId || result.revision !== revision ||
+        result.flow !== flow || result.draftDigest !== await routeDraftDigest(profiles)
+      )
         throw Error('Unable to verify the test result.');
       if (started === generation.current) report({ key, steps: result.steps, at: result.at });
     } catch (error) {
