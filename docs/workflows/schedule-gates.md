@@ -89,10 +89,10 @@ DIFF --> N
 L --> LA{Guided review enabled?}
 LA -->|No| N
 LA -->|Yes| CIT{Current context and verified citations?}
-CIT -->|Yes| LB[Show prepared guidance to inspecting employee]
+CIT -->|Yes| LB[Show cited line, dated terms and evidence gaps to inspecting employee]
 CIT -->|Invalid or unavailable guide| N
 CIT -->|Changed claim or permissions| P
-LB -->|Interrupted| N
+LB -->|Interrupted or withdrawn| N
 LB --> LC{Accept guidance?}
 LC -->|No| N
 LC -->|Yes| LD[Prepare request for separate confirmation]

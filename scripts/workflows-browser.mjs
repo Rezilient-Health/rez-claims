@@ -74,7 +74,10 @@ await browserSandbox(async ({ root, url }) => {
             await steps.getByRole('button', { name: /No.*Deny access/ }).press('Enter');
             await steps.getByText('End of this path').waitFor();
             assert.equal(await title.innerText(), 'Deny access');
+            await page.waitForFunction(() => document.activeElement?.matches('.workflow-reader h4'));
             await steps.getByRole('button', { name: 'Back' }).press('Enter');
+            await steps.getByRole('heading', { name: first }).waitFor();
+            await page.waitForFunction(() => document.activeElement?.matches('.workflow-reader h4'));
             await page.setViewportSize({ width: 320, height: 800 });
             await steps.getByRole('button', { name: /Yes.*Check expected feed/ }).tap();
             await steps.getByText('Check expected feed or operational alert', { exact: true }).and(title).waitFor();

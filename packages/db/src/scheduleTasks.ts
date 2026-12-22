@@ -69,7 +69,7 @@ export function createScheduleTasks(
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   const store = {
     workspace(host: ScheduleHost) {
-      return scheduleWorkspace(db, store.evaluate, host, guide);
+      return scheduleWorkspace(db, store.evaluate, host, library, guide);
     },
     sessions: {
       async revoked(digest: string) {

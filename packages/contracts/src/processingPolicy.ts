@@ -304,7 +304,12 @@ export const ScheduleInbox = z.strictObject({
             .optional(),
         })
         .optional(),
-      guidance: z.strictObject({ provider: z.string(), action: z.string().nullable() }).nullable(),
+      guidance: z.union([
+        z.strictObject({ provider: PricingGuide.shape.provider, action: z.null() }),
+        ...[PricingGuide.shape.signed, PricingGuide.shape.missing].map((result) =>
+          result.extend({ provider: PricingGuide.shape.provider, question: z.string().endsWith('?') }),
+        ),
+      ]).nullable(),
       amendment: z
         .strictObject({
           document: key,
