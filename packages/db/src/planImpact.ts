@@ -156,6 +156,8 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           priced.serviceDate === date &&
           priced.billed === service.billedCents &&
           priced.units === service.units &&
+          priced.paid !== null &&
+          priced.adjustment === priced.billed - priced.paid &&
           JSON.stringify(priced.modifiers ?? []) === JSON.stringify(service.modifiers)
             ? priced.paid
             : null,
@@ -180,6 +182,9 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           row.reason = bankReturn
             ? 'Bank return recorded after settlement.'
             : 'Approved, payment started or remitted. Review separately.';
+        } else if (row.payableCents === null) {
+          row.status = 'unresolved';
+          row.reason = 'Missing or inconsistent service pricing';
         } else if (c.claim_state === 'HELD') {
           row.status = 'held';
           row.reason = linked
@@ -204,7 +209,9 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
             : row.status === 'excluded'
               ? 'No change applies to this line.'
               : row.status === 'unresolved'
-                ? 'Resolve enrollment before applying the provision.'
+                ? !active || current.status === 'Group conflict'
+                  ? 'Resolve enrollment before applying the provision.'
+                  : 'Verify the dated service, billed amount, adjustment and payable before rechecking.'
                 : (row.payableCents === null ? 'Verify the dated line and rate first. ' : '') +
                   ruleTypes[rule.kind][1],
       };

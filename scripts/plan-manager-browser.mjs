@@ -120,6 +120,26 @@ await browserSandbox((lab) =>
           const firstPreview = await store.planImpact(proposal.id, 'sandbox');
           assert.equal(firstPreview.rows.filter((r) => !r.linked && r.status === 'held').length, 2);
           await assert.rejects(store.planImpact(proposal.id, 'finance'), /FORBIDDEN/);
+          // An inconsistent adjustment cannot be treated as a verified zero or enter a recheck.
+          for(const id of [claim.id,second.id]){
+            const {review}=(await lab.db.query('SELECT review FROM local_claims WHERE id=$1',[id])).rows[0];
+            assert.equal(firstPreview.rows.find(r=>r.claim===id).payableCents,0);
+            try{
+              await lab.db.query("UPDATE local_claims SET review=jsonb_set(review,'{lines,0,adjustment}','1') WHERE id=$1",[id]);
+              const blocked=await store.planImpact(proposal.id,'sandbox');
+              const affected=blocked.rows.find(r=>r.claim===id);
+              assert.equal(affected.status,'unresolved');
+              assert.equal(affected.payableCents,null);
+              assert.equal(affected.comparison.afterCents,null);
+              assert.match(affected.comparison.nextCheck,/adjustment/);
+              assert.equal(blocked.conflicts.length>0,id===claim.id);
+              await assert.rejects(store.planChange({action:'publish',confirmed:true,target:proposal.id,
+                digest:firstPreview.digest},'sandbox'),/STALE/);
+            }finally{
+              await lab.db.query('UPDATE local_claims SET review=$1 WHERE id=$2',[review,id]);
+            }
+          }
+          assert.equal((await store.planImpact(proposal.id,'sandbox')).digest,firstPreview.digest);
           await open(1);
           await button('Link existing change request').click();
           await page.getByText('View linked request').click();

@@ -61,7 +61,7 @@ flowchart TD
     J --> P{Impact group}
     P -->|Approved or paid| Q[Separate correction review]
     P -->|Bank return| QR[Finance compares original settlement and 835 without reissuing funds]
-    P -->|Missing evidence| R[Identify missing input]
+    P -->|Missing evidence or unbalanced pricing| R[Withhold unknown payable and resolve missing input before recheck]
     P -->|Excluded| S[Show reason and retain original]
     P -->|Linked and additional holds| T[Review proposed and current provision]
     T --> U{Confirmed snapshot still current?}
