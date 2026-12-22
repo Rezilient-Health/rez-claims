@@ -329,8 +329,42 @@ await browserSandbox((lab) =>
           'Only the active panel should announce the rejection');
         await drawer.locator('.command-alert:focus').waitFor({ timeout: 3000 });
       };
-      await verifyConflict(approve, () => setHash('2'.repeat(64)), 'roster');
-      await verifyGuidance(/Ask Benefits to verify coverage/);
+      // Hold the post-conflict refresh until the reviewer can see the rejection.
+      const refreshUrl = root + '/api/local-runs?batch=' + batch;
+      const heldRefresh = Promise.withResolvers();
+      const started = Promise.withResolvers();
+      let hold = false;
+      const refreshing = [];
+      const pauseRefresh = route => {
+        const done = proceed(route);
+        refreshing.push(done);
+        return done;
+      };
+      const proceed = async route => {
+        if (hold) {
+          started.resolve();
+          await heldRefresh.promise;
+        }
+        await route.continue();
+      };
+      await page.route(refreshUrl, pauseRefresh);
+      try {
+        await verifyConflict(approve, () => {
+          hold = true;
+          return setHash('2'.repeat(64));
+        }, 'roster');
+        await Promise.race([
+          started.promise,
+          new Promise((_, reject) => setTimeout(() => reject(Error('Missing conflict refresh')), 8000)),
+        ]);
+        await verifyGuidance(/Ask Benefits to verify coverage/);
+        assert.ok(await approve.isDisabled(), 'No second approval during refresh');
+      } finally {
+        hold = false;
+        heldRefresh.resolve();
+        await Promise.all(refreshing);
+        await page.unroute(refreshUrl, pauseRefresh);
+      }
       await closeActions();
       await page.locator('.command-alert').getByText(/Ask Benefits to verify coverage/).waitFor();
       await page.getByRole('button', { name: 'Run tools', exact: true }).click();
