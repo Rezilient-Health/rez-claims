@@ -216,10 +216,10 @@ export function ScheduleDispute({
                       Propose {adjustmentLabels[comparison.kind].toLowerCase()} · {usd(comparison.amount)}
                     </option>
                   )}
-                  {last.decision === 'OPEN' && (
-                    <option value="ESCALATE">Escalate for independent review</option>
+                  {!record.events.some((event) => event.decision === 'ESCALATE') && (
+                    <option value="ESCALATE">Escalate for review</option>
                   )}
-                  <option value="NO_CHANGE">Close without adjustment</option>
+                  <option value="NO_CHANGE">Close with no change</option>
                 </>
               )}
             </select>

@@ -134,6 +134,52 @@ export async function verifyAdjustment({
   const closed = (await workspace.inbox(finance)).rows.find(r => r.taskId === recovery.taskId);
   assert.deepEqual(closed.disputes.at(-1).events.map(e => e.decision),
     ['OPEN', 'ESCALATE', 'PROPOSE', 'DECLINE', 'NO_CHANGE']);
+  // A direct proposal can be declined before the dispute has been escalated.
+  // The reviewer must still be able to request an independent review once.
+  history.settlement.bank.amount = 4200;
+  history.settlement.posting.amount = 4200;
+  history.settlement.report.evidence.payment = 4200;
+  history.settlement.report.evidence.paid = 4200;
+  const direct = await review();
+  const directKey = { taskId: direct.taskId, fingerprint: direct.fingerprint, confirmed: true };
+  await workspace.command(finance, {
+    ...directKey, action: 'RECORD', outcome: 'DISPUTE',
+    dispute: { reason: 'PAYMENT', amount: 1200, reference: 'SYN-DIRECT', deadline: '2099-01-01' },
+  });
+  const directDecision = { ...directKey, action: 'ADJUSTMENT', requestId: direct.taskId };
+  await workspace.command(finance, {
+    ...directDecision, sequence: 1, decision: 'PROPOSE', reference: 'SYN-DIRECTP',
+  });
+  await workspace.command(other, {
+    ...directDecision, sequence: 2, decision: 'DECLINE', reference: 'SYN-DIRECTD',
+  });
+  selectActor(other);
+  await page.reload();
+  await panel.locator('.schedule-row').filter({ hasText: direct.taskId.slice(0, 8) }).click();
+  const menu = panel.getByLabel('Dispute decision');
+  await menu.selectOption('ESCALATE');
+  assert.equal(await menu.locator('option[value=PROPOSE],option[value=AUTHORIZE]').count(), 0);
+  await panel.getByLabel(/Evidence reference/).fill('SYN-DIRECTE');
+  const submitDecision = panel.getByRole('button', { name: 'Save dispute decision' });
+  assert.ok(await submitDecision.isDisabled());
+  for (const width of [320, 390, 430, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    if (process.env.SCOPE_SHOTS) await menu.locator('xpath=ancestor::form').screenshot({
+      path: process.env.SCOPE_SHOTS + 'declined-' + width + '.png',
+    });
+  }
+  await panel.getByRole('checkbox').check();
+  await submitDecision.click();
+  await panel.getByText(/Another member of your team/).waitFor();
+  const resolve = { ...directDecision, action: 'DISPUTE_DECISION', sequence: 4,
+    decision: 'NO_CHANGE', reference: 'SYN-DIRECTC' };
+  await assert.rejects(workspace.command(other, resolve), /INDEPENDENT_REVIEW_REQUIRED/);
+  await assert.rejects(workspace.command(independent, { ...resolve, decision: 'ESCALATE' }), /STALE_REVIEW/);
+  await workspace.command(independent, resolve);
+  const record = (await workspace.inbox(finance)).rows.find(r => r.taskId === direct.taskId);
+  assert.deepEqual(record.disputes.at(-1).events.map(e => e.decision),
+    ['OPEN', 'PROPOSE', 'DECLINE', 'ESCALATE', 'NO_CHANGE']);
   history.settlement = snapshot;
   const docs = {
     submittedReference: 'SYN-P',
