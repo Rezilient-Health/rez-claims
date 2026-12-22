@@ -480,6 +480,10 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
     (x) => !reservationEvidence(x.payment, x.review?.total ?? null, x.events).valid,
   );
   const total = group.reduce((n, x) => n + (x.review?.total ?? 0), 0);
+  const waiting = group.find((claim) => claim.payment === 'AWAITING_FUNDS');
+  const batchBlocked = !can('group') || ledgerBlocked || !group.length || incompleteGroup ||
+    invalidAcknowledgment || sourceHolds.length > 0 || invalidReference || invalidResult ||
+    !batch || batch.s3Demo || !!info?.revoked.includes('payment_approver');
   const replayLinks = focus ? runs.filter((r) => r.replay === focus.id) : [];
   const isReplayTarget = info?.replay && focus &&
     rows.some((row) => row.id === info.replay && row.scenario === focus.scenario);
@@ -1329,55 +1333,42 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
             {batch && (
               <>
                 <LedgerSummary batch={batch} stale={stale || ledgerStale || !info || batch.id !== run} />
-                <div className="op-line">
-                  SYN-E · Employer-funded claims · {group.length} awaiting reservation{' '}
-                  <b>{money(total)}</b>
-                </div>
-                <div className="tools">
-                  <button
-                    className="run-button"
-                    disabled={
-                      !can('group') ||
-                      ledgerBlocked ||
-                      !group.length ||
-                      incompleteGroup ||
-                      invalidAcknowledgment ||
-                      sourceHolds.length > 0 ||
-                      invalidReference ||
-                      invalidResult ||
-                      batch.s3Demo ||
-                      !batch.funded ||
-                      !!info?.revoked.includes('payment_approver')
-                    }
-                    onClick={() => {
-                      if (
-                        confirm(
-                          'Reserve ' +
-                            money(total) +
-                            ' for all ' +
-                            group.length +
-                            ' approved claims in this local run?',
-                        )
-                      )
-                        send({
-                          action: 'group',
-                          batch: batch.id,
-                          total,
-                          items: group.map(({ id, version }) => ({ id, version })),
-                        });
-                    }}
-                  >
-                    Approve and reserve batch
-                  </button>
-                  <Link to={'/runs?batch=' + batch.id}>Open funding and bank controls</Link>
-                </div>
-                <p>
-                  {batch.s3Demo
-                    ? 'Group reservations and returns are local only.'
-                    : !batch.funded
-                      ? 'Funding needed. Request funds through the bank controls.'
-                      : 'Only approved unpaid claims qualify. Insufficient funds block the entire batch.'}
-                </p>
+                <section aria-label="Batch funding" className="ledger-summary">
+                  <div className="ledger-heading">
+                    <h3>Batch funding</h3>
+                    <strong>{group.length} awaiting reservation · {money(total)}</strong>
+                  </div>
+                  {batch.s3Demo ? <p>Group reservations and returns are local only.</p>
+                    : !group.length ? <p>No approved claims are waiting for funds.</p>
+                    : batchBlocked ? <p>Finance can review the batch once all checks pass.</p>
+                    : batch.funded ? <p>Only approved unpaid claims qualify. Insufficient funds block the entire batch.</p>
+                    : waiting ? <p>Shortfall · {money(total)}. Replenish the test account, then confirm the reservation.</p>
+                    : <p>Shortfall · {money(total)}. No funds will be reserved.</p>}
+                  <div className="batch-funding-actions">
+                    {!batchBlocked && !batch.funded && (waiting ? (
+                      <button className="run-button" disabled={!can('replenish')} onClick={() => {
+                        if (confirm('Add $5,000 to this empty test account? No claims will be paid.'))
+                          send({ action: 'replenish', id: waiting.id, version: waiting.version });
+                      }}>Add $5,000 in simulated funds</button>
+                    ) : (
+                      <button className="run-button" onClick={() => {
+                        if (confirm('Record the funding shortfall for all ' + group.length + ' approved claims?'))
+                          send({ action: 'group', reportShortfall: true, batch: batch.id, total,
+                            items: group.map(({ id, version }) => ({ id, version })) });
+                      }}>Record funding shortfall</button>
+                    ))}
+                    {batch.funded && <button className="run-button" disabled={batchBlocked}
+                      onClick={() => {
+                        if (confirm('Reserve ' + money(total) + ' for all ' + group.length +
+                            ' approved claims in this local run?'))
+                          send({ action: 'group', batch: batch.id, total,
+                            items: group.map(({ id, version }) => ({ id, version })) });
+                      }}>Approve and reserve batch</button>}
+                    <Link className="claim-button" to={'/runs?batch=' + batch.id + (waiting ? '&claim=' + waiting.id : '')}>
+                      Open funding and bank controls
+                    </Link>
+                  </div>
+                </section>
                 {incompleteGroup && (
                   <p role="alert">
                     Reservation paused. Refresh Operations and verify the approved claims against

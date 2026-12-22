@@ -36,8 +36,15 @@ T1 -->|No| K
 T1 -->|Yes| B[Group eligible payments]
 B --> C{Each account covers all its groups in the batch?}
 C -->|No| D[Hold batch and confirm replenishment per account]
-D --> C
-C -->|Yes| E[Reserve employer funds]
+D --> Empty{Empty local test account?}
+Empty -->|No| C
+Empty -->|Yes| Record[Finance confirms the shortfall for the current approved group]
+Record --> Lock{Same versions, approvals and empty balance under lock?}
+Lock -->|No| K
+Lock -->|Yes| Wait[Record each hold together without consuming approvals]
+Wait --> Add[Finance confirms test replenishment separately]
+Add --> C
+C -->|Yes| E[Finance confirms the full batch before reserving employer funds]
 E --> F[Independent payment authorization]
 F -->|Approved| R{Original client reference lookup}
 R -->|New instruction and explicit matching absence| G[Initiate payment to verified provider]

@@ -394,3 +394,9 @@ Local evidence on December 21 used prior worker 495a300 and candidate 8c00cee wi
 Use **Registered group payments** for the approved claims in a local run. Select the first service date range, employer and optional comparison run. Group and site downloads contain only matched plans for the current run. The comparison run is a reference. Unassigned claims, savings and individual identifiers stay out of both downloads. A changed file or report requires a fresh review of the selection before retrying.
 
 **Audience preview** uses separate fictional data. Switching recipients clears earlier detail while the browser verifies the selection and session. Employer exports show site aggregates, carrier exports show scoped claims, and stop-loss exports show person totals for SYN-A only. One person may appear at multiple sites. Overall people and encounter counts must each fall between the largest site count and the sum across sites. No preview grants access to an external recipient or sends a report to Yuzu.
+
+## Empty test account
+
+In Operations → Payments, select a local batch with approved unpaid claims. Finance confirms **Record funding shortfall**. One disputed claim cancels the entire request. Each hold retains the shared audit reference. No approvals are consumed.
+
+Finance can then add the simulated $5,000 once. Check the balance and approved amount before choosing **Approve and reserve batch**. A stale shortfall request cannot reserve funds after replenishment. This exercise uses the isolated local account and has no bank or production authority. Assistance cannot perform either confirmation.
