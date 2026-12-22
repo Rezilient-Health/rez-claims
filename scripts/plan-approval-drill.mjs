@@ -1,3 +1,6 @@
+import { createApiServer } from '@rez-claims/api';
+import { once } from 'node:events';
+import { interruptInsert } from './interrupt-insert.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { planNote } from '@rez-claims/contracts';
@@ -152,7 +155,52 @@ await browserSandbox((lab) =>
     } finally {
       await lab.db.query('DROP TRIGGER skip_test_recheck ON local_plan_rechecks; DROP FUNCTION skip_test_recheck()');
     }
-    const decision = await store.planChange(approve, 'admin', admin);
+    // The reviewer can lose the session or independent decision grant
+    // after checking the preview but before all linked findings have saved.
+    const reviewers = new Set([admin.employeeId]);
+    const employee = { ...admin, workspaceKey: randomUUID(), expiresAt: Date.now() + 60000 };
+    let active = employee;
+    const server = createApiServer(undefined, undefined, store, async () => active,
+      undefined, undefined, reviewers);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const post = action => fetch('http://127.0.0.1:' + server.address().port + '/api/plan-manager', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+      body: JSON.stringify({ ...approve, action }),
+    });
+    let decision;
+    try {
+      const snapshot = async () => ({
+        events: (await store.planLibrary()).events,
+        audit: (await lab.db.query("SELECT count(*) FROM audit_events WHERE entity='plan_change'")).rows[0].count,
+        findings: (await lab.db.query('SELECT count(*) FROM local_plan_rechecks')).rows[0].count,
+        claims: await fingerprint(),
+      });
+      const original = await snapshot();
+      for (const action of ['publish','reject']) {
+        const publishing = action === 'publish';
+        const response = await interruptInsert(lab.db,
+          publishing ? 'local_plan_rechecks' : 'local_plan_events',
+          () => post(action),
+          () => {
+            if (publishing) active = null;
+            else reviewers.delete(admin.employeeId);
+          });
+        assert.equal(response.status, 401);
+        assert.deepEqual(await response.json(), { error: 'unauthorized' });
+        assert.deepEqual(await snapshot(), original);
+        active = employee;
+        reviewers.add(admin.employeeId);
+      }
+      const response = await post('publish');
+      assert.equal(response.status, 200);
+      decision = await response.json();
+    } finally {
+      server.close();
+      server.closeAllConnections();
+      await once(server, 'close');
+    }
     const saved = await store.planDecision(decision.id, 'admin', admin);
     assert.equal(saved.employeeId, admin.employeeId);
     const evidence = await lab.db.query(

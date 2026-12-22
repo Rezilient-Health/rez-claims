@@ -24,7 +24,13 @@ async function fixture(t: TestContext, access: Parameters<typeof createApiServer
       overview: async () => assert.fail('unexpected read'),
       list: async () => [],
       references: async () => [],
-      command: record,
+      command: async (command, role, employee, authorized) => {
+        if (command.action === 'approve') {
+          assert.ok(authorized);
+          assert.equal(await authorized(), true);
+        }
+        await record(command, role, employee);
+      },
       operate: record,
       importReference: record,
     },

@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.3 Evidence retrieval · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.4 AI instructions and adapters · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 9.1 Internal access foundation · local, pending acceptance |
-| Current item | 1.3 Evidence retrieval · RP-1790 |
+| Previous item | 1.3 Evidence retrieval · local, pending acceptance |
+| Current item | 1.4 AI instructions and adapters · RP-1790 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1744-reference-revocation / 3d90be8 |
-| Scope / paths | Reference draft transaction and employee grant revocation |
-| Next concrete step | Check whether in-flight claim investigations retain authorization and exact evidence scope through decision recording. |
-| Next item in phase | 1.4 AI instructions and adapters |
-| Next queued package | 1.4 AI instructions and adapters |
+| Branch / base | work/rp-1790-investigation-revocation / e9c82ec |
+| Scope / paths | Investigation decisions and linked plan findings under interrupted access |
+| Next concrete step | Compare evidence actually sent to the provider with the authorized claim question and verify that expired or changed sources invalidate suggestions. |
+| Next item in phase | 1.5 Manual parity |
+| Next queued package | 1.5 Manual parity |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 450 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 1.3 Evidence retrieval
+
+RP-1790 · Reproduced a signed review committing after revocation and two plan findings persisting after an unauthorized response. Local claim decisions now revalidate the employee session before commit. Plan Manager rechecks both the session and independent decision grant. Verified interrupted approvals, review sign-off, declines, referrals, specialist notes, manual returns, plan publication and rejection. All 452 checks, signed employee sessions, plan review and investigation drills passed. Reviewed both workflow diagrams at mobile and desktop widths. Revisions await approval. Hosted checks through #196 passed.
 
 ## December 22 · 9.1 Internal access foundation
 

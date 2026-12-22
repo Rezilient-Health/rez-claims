@@ -467,10 +467,13 @@ export function planManager(db: PrismaClient) {
         },
       );
     },
-    async planChange(input: PlanChange, role: Operator, employee?: EmployeeAudit) {
-      return db.$transaction((tx) => savePlanChange(tx, input, role, employee), {
-        isolationLevel: 'Serializable',
-      });
+    async planChange(input: PlanChange, role: Operator, employee?: EmployeeAudit,
+      authorized?: () => Promise<boolean>) {
+      return db.$transaction(async (tx) => {
+        const result = await savePlanChange(tx, input, role, employee);
+        if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
+        return result;
+      }, { isolationLevel: 'Serializable' });
     },
   };
 }

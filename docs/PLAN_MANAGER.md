@@ -73,11 +73,13 @@ flowchart TD
     U -->|Yes| AD{Independent reviewer and complete attribution?}
     AD -->|No| AE[Stop and verify audit evidence or assign another reviewer]
     AD -->|Yes| K{Authorized human decision}
-    K -->|Needs edits| I
-    K -->|Rejected| L[Keep hold and show reason to owner]
+    K -->|Needs edits or rejection| CheckAccess{Session and decision grant still current?}
+    CheckAccess -->|No| AF
+    CheckAccess -->|Needs edits| I
+    CheckAccess -->|Rejected| L[Keep hold and show reason to owner]
     K -->|Approved| M[Stage comparison and recheck each held line once]
-    M --> N{All eligible findings saved together?}
-    N -->|No| AF[Roll back publication and retain holds]
+    M --> N{All findings saved together with current session and decision grant?}
+    N -->|No| AF[Roll back decision and linked findings. Retain holds]
     E --> O[Claims Review records the next disposition]
 ```
 

@@ -135,7 +135,8 @@ export function createApiServer(
     planReassessments?(role:Operator):Promise<PlanReassessments>;
     planLibrary?():Promise<PlanLibrary>;
     planFinding?(id:string,role:Operator):Promise<PlanFinding>;
-    planChange?(change:PlanChange,role:Operator,employee?:EmployeeAudit):Promise<PlanEvent>;
+    planChange?(change: PlanChange, role: Operator, employee?: EmployeeAudit,
+      authorized?: () => Promise<boolean>): Promise<PlanEvent>;
     certificationLog?(): Promise<CertificationLog>;
     saveCertification?(input: Certification, role: 'admin' | 'sandbox', employee?: EmployeeAudit): Promise<CertificationLog>;
     ediVersions?(): Promise<EdiVersion[]>;
@@ -163,7 +164,8 @@ export function createApiServer(
     importReference?(input: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
     list(before?: string, batchId?: string, withCoverage?: boolean): Promise<LocalRuns>;
-    command(command: LocalCommand, role: Operator, employee?: EmployeeAudit): Promise<void>;
+    command(command: LocalCommand, role: Operator, employee?: EmployeeAudit,
+      authorized?: () => Promise<boolean>): Promise<void>;
   },
   access:
     | Operator
@@ -892,12 +894,19 @@ export function createApiServer(
         try{change=PlanChange.parse(JSON.parse(body));}catch{return send(400,{error:'invalid_plan'});}
         if(role!=='sandbox' && !(comparisonReviewer && (change.action==='publish'||change.action==='reject')) && !(role==='benefits' && change.action==='propose') &&
           !(change.action==='link' && (role==='benefits'||role==='reviewer'))) return send(403,{error:'permission_denied'});
-        if(!(await maySubmit())) return;
-        try{
-          const saved=await local.planChange(change,role,attribution);
-          if(!(await currentAccess())) return send(401,{error:'unauthorized'});
-          return send(200,PlanEvent.parse(saved));
-        }catch(error){return send(409,{error:error instanceof Error && error.message==='OVERLAP'?'overlap':'conflict'});}
+        const stillAuthorized = async () => (await currentAccess()) &&
+          (!comparisonReviewer || comparisonReviewers.has(employee!.employeeId));
+        if (!(await stillAuthorized())) return send(401, { error: 'unauthorized' });
+        try {
+          const saved = await local.planChange(change, role, attribution, stillAuthorized);
+          if (!(await stillAuthorized())) return send(401, { error: 'unauthorized' });
+          return send(200, PlanEvent.parse(saved));
+        } catch (error) {
+          if (response.destroyed) return;
+          if ((error instanceof Error && error.message === 'SERVICE_DENIED') || !(await stillAuthorized()))
+            return send(401, { error: 'unauthorized' });
+          return send(409, { error: error instanceof Error && error.message === 'OVERLAP' ? 'overlap' : 'conflict' });
+        }
       }
       if (request.url === '/api/workflows') {
         response.setHeader('Cache-Control','no-store');
@@ -1262,13 +1271,24 @@ export function createApiServer(
           if (!input.success) return send(400, { error: 'invalid_request' });
           if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
           if (!(await maySubmit())) return;
+          // Review decisions are entirely transactional. Keep bank dispatch
+          // and other external effects on their own recovery paths.
+          const review = allowed('reviewer', input.data.action);
           try {
-            await local.command(input.data, role, attribution);
+            if (review) await local.command(input.data, role, attribution, currentAccess);
+            else await local.command(input.data, role, attribution);
           } catch (error) {
+            if (review) {
+              if (response.destroyed) return;
+              if (error instanceof Error && error.message === 'SERVICE_DENIED')
+                return send(401, { error: 'unauthorized' });
+              if (!(await maySubmit())) return;
+            }
             if (error instanceof Error && ['ROLE_DENIED', 'FORBIDDEN'].includes(error.message))
               return send(403, { error: 'permission_denied' });
             return send(409, conflict(error, 'command_conflict'));
           }
+          if (review && !(await maySubmit())) return;
           return send(200, { ok: true });
         }
       }
