@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.9 Launch evidence · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1744 · 9.1 Internal access foundation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.8 Interrupted phone return · local, pending acceptance |
-| Current item | 8.9 Launch evidence · RP-1755 |
+| Previous item | 8.9 Pilot record reconciliation · local, pending acceptance |
+| Current item | 9.1 Internal access foundation · RP-1744 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1757-phone-interrupt / d2f324f |
-| Scope / paths | Release evidence, partner dependencies and recovery |
-| Next concrete step | Reconcile the pilot restore against all original receipts, claim states and payment records and update remaining gates. |
-| Next item in phase | 9.1 Internal access foundation · RP-1744 |
-| Next queued package | 9.1 Internal access foundation · RP-1744 |
+| Branch / base | work/rp-1755-pilot-reconciliation / bc52b1f |
+| Scope / paths | Internal directory and signed employee access |
+| Next concrete step | Verify employee session lookup during reassignment, expiry and delayed sign-out checks without a live issuer. |
+| Next item in phase | Acceptance review · RP-1718 · Live Okta last |
+| Next queued package | Acceptance review · RP-1718 · Live Okta last |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 8.9 Pilot record reconciliation
+
+Manifest 13 separately fingerprints 14 submissions, 12 mixed-file claims and the supporting receipt, workflow, payment and audit rows. The isolated handoff verified twice with no drift after one resumed 835. It rejected a reassigned unpaid hold even with a matching dump checksum. Earlier manifests retained their own evidence limits. Both release modes passed 14 baselines and 11 challenges each. All 425 checks passed and Operations recovery results were reviewed at three widths. All eight launch gates remain open.
 
 ## December 21 · 8.8 Interrupted phone return
 
