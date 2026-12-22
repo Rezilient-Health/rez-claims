@@ -72,3 +72,11 @@ When the schedule and transcript arrive, map each scenario to source rows, dates
 Open Operations → Access → Preview employee access. Each example uses a fictional claims group. A partner example carries an administrator group to show that a group alone cannot grant employee access. The preview leaves the active session unchanged.
 
 The disposable API drill signs employee type and group membership with an ephemeral key. It checks the mapped role against the session record after validating the token. Unknown groups, missing membership, conflicting roles, revoked sessions and mismatched subjects are denied. This strict single-role example applies only to simulated claims groups. The live directory contract and its handling of unrelated groups remain open.
+
+### Funding batch and bank lookup · RP-1750
+
+The trusted host supplies a complete employer batch, one current available balance per account and independent claim approval snapshots. `compareFundingBatch` verifies the payment approver, separate preparers, claim uniqueness, membership, amounts and current payee enrollment. It sums the groups drawing on each account. If two providers require $12.50 and $11.00 from an account with $22.00, Finance sees a $1.50 shortfall even when another account has excess funds. No payee order or cross-account funding is inferred. The comparison cannot reserve funds. Production requires a current, locked ledger recheck and approved authority.
+
+For the loopback bank, only a status lookup returning HTTP 404 with exactly `state=NOT_FOUND` and the requested client reference establishes absence. A generic error, wrong reference or contradictory record leaves the outcome unknown. Pending authorizations can only look up the original reference. Never submit again on an uncertain result. Confirm actual bank semantics separately.
+
+Use `node scripts/bank-dispatch-drill.mjs` to verify lost replies, restart and concurrency. Run the enrollment exercise in `scripts/operations-drill.mjs` for the funded case, stale revisions and revocation. Keep the test bank on loopback.

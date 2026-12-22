@@ -21,6 +21,7 @@ export class SyntheticBank implements BankPort {
     }
     return this.send('http://127.0.0.1:' + this.port + '/rez-claims-demo/bank/' + path, {
       redirect: 'error',
+      cache: 'no-store',
       signal: AbortSignal.timeout(5000),
       headers,
       ...(payment
@@ -49,7 +50,17 @@ export class SyntheticBank implements BankPort {
     const response = create
       ? await this.request('payout/', p)
       : await this.request('status/' + clientReference);
-    if (!create && response.status === 404) return null;
+    if (!create && response.status === 404) {
+      // A missing route, generic error or stale response cannot prove absence.
+      const missing = await response.json().catch(() => null);
+      if (
+        missing?.state !== 'NOT_FOUND' ||
+        missing.clientReference !== clientReference ||
+        Object.keys(missing).length !== 2
+      )
+        throw Error('BANK_OUTCOME_UNKNOWN');
+      return null;
+    }
     if (response.status !== 200) throw Error('BANK_UNAVAILABLE');
     const row = await response.json();
     if (

@@ -11,15 +11,16 @@ export async function mockBank() {
     submissions = 0;
   const server = createServer(async (req, res) => {
     const end = (code, data) => {
-      res.writeHead(code, { 'Content-Type': 'application/json' });
+      res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(data));
     };
     if (req.headers.authorization !== 'Bearer ' + token) return end(401);
     if (req.method === 'GET' && req.url === prefix + 'funding/')
       return end(200, { currency: 'USD', availableCents });
     if (req.method === 'GET' && req.url.startsWith(prefix + 'status/')) {
-      const record = records.get(req.url.slice((prefix + 'status/').length));
-      return end(record ? 200 : 404, record);
+      const clientReference = req.url.slice((prefix + 'status/').length);
+      const record = records.get(clientReference);
+      return record ? end(200, record) : end(404, { state: 'NOT_FOUND', clientReference });
     }
     if (req.method !== 'POST' || req.url !== prefix + 'payout/') return end(404);
     try {

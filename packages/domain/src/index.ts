@@ -13,7 +13,7 @@ export { mixedIntake, intakeChecks, validNpiChecksum } from './intake.js';
 export { syntheticAdvisor, samplePilot, type Audit } from './advice.js';
 export { reviewGate } from './reviewGate.js';
 export { requireGrant, reviewPreflight } from './reviewPolicy.js';
-export { checkFunding, checkEnrolledFunding } from './funding.js';
+export { checkFunding, checkEnrolledFunding, compareFundingBatch } from './funding.js';
 export { priceLocal, localLine } from './localPricing.js';
 export {
   dispatchReserved,

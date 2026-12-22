@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { checkFunding, checkEnrolledFunding } from '@rez-claims/domain';
+import { checkFunding, checkEnrolledFunding, compareFundingBatch } from '@rez-claims/domain';
 
 const actorId = randomUUID(),
   employerId = randomUUID(),
@@ -126,4 +126,103 @@ test('each run member needs its own current enrollment and approved amount even 
   }
   rows.delete(id);
   await assert.rejects(check(), /FUNDING_EVIDENCE_MISMATCH/);
+});
+
+test('compare an entire batch without reusing a balance, claim or approval', async () => {
+  const approvals = new Map<
+    string,
+    Parameters<typeof checkEnrolledFunding>[4] extends ReadonlyMap<string, infer T> ? T : never
+  >();
+  function proposal(payeeId: string, accountId: string, totalCents: number) {
+    const id = randomUUID();
+    const common = { ...group, payeeId, accountId };
+    const mapping = 'SYN-M-' + payeeId;
+    const enrollment = {
+      owner: 'Finance',
+      reason: 'Review funding group',
+      paymentAllowed: false,
+      revision: 'SYN-R1',
+      mapping,
+      payee: payeeId,
+      enrollmentRevision: 'SYN-E1',
+    } as const;
+    approvals.set(id, {
+      ...common,
+      claimId: id,
+      held: false,
+      consumed: false,
+      approvedCents: totalCents,
+      preparedBy: run.preparedBy,
+      enrollment,
+    });
+    return {
+      ...common,
+      totalCents,
+      claims: [{ ...common, id, held: false, dueCents: totalCents }],
+      preparedBy: run.preparedBy,
+      mapping,
+      directoryRevision: enrollment.revision,
+      enrollmentRevision: enrollment.enrollmentRevision,
+    };
+  }
+  const other = randomUUID();
+  const a = proposal('A', accountId, 1250),
+    b = proposal('B', accountId, 1100),
+    c = proposal('A', other, 300);
+  const batch = {
+    employerId,
+    batchId: group.batchId,
+    groups: [a, b, c],
+    balances: [account, { ...account, id: other, availableCents: 900 }],
+    approvals,
+  };
+  const compare = (patch: Partial<typeof batch> = {}) =>
+    compareFundingBatch(port, auth, { ...batch, ...patch });
+  assert.deepEqual(await compare(), {
+    result: 'AWAITING_FUNDS',
+    paymentAllowed: false,
+    positions: [
+      { accountId, availableCents: 2200, requiredCents: 2350, shortfallCents: 150 },
+      { accountId: other, availableCents: 900, requiredCents: 300, shortfallCents: 0 },
+    ],
+  });
+  assert.equal(
+    (await compare({ balances: [{ ...account, availableCents: 2350 }, batch.balances[1]!] }))
+      .result,
+    'FUNDS_AVAILABLE',
+  );
+  await assert.rejects(compare({ groups: [b, c] }), /INCOMPLETE_BATCH/);
+  await assert.rejects(compare({ groups: [a, a, c] }), /SPLIT_PAYMENT_GROUP/);
+  await assert.rejects(
+    compare({ balances: [...batch.balances, account] }),
+    /INVALID_BATCH_ACCOUNT/,
+  );
+  await assert.rejects(
+    compare({ groups: [a, { ...b, batchId: randomUUID() }, c] }),
+    /MIXED_PAYMENT_GROUP/,
+  );
+  await assert.rejects(
+    compare({ groups: [a, { ...b, preparedBy: actorId }, c] }),
+    /SEPARATE_APPROVER/,
+  );
+  await assert.rejects(
+    compare({ groups: [a, { ...b, claims: [{ ...b.claims[0]!, id: a.claims[0]!.id }] }, c] }),
+    /FUNDING_EVIDENCE_MISMATCH/,
+  );
+  const caller = structuredClone(batch);
+  const pending = compareFundingBatch(port, auth, caller);
+  caller.balances[0]!.availableCents = 5000;
+  assert.equal((await pending).result, 'AWAITING_FUNDS');
+  let count = 0;
+  await assert.rejects(
+    compareFundingBatch(
+      {
+        verifyBearer: async () => (count++ ? randomUUID() : actorId),
+        grant: async (id) => ({ actorId: id, employerId, role: 'payment_approver' }),
+      },
+      auth,
+      batch,
+    ),
+    /APPROVER_CHANGED/,
+  );
 });
