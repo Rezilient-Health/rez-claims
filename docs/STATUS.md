@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1736 · 4.6 Professional and facility pricing · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1727 · 4.7 Duplicate prevention · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.5 Payee verification against dated Benefits evidence · local, pending acceptance |
-| Current item | 4.6 Professional and facility pricing · RP-1736 |
+| Previous item | 4.6 Signed PB and HB pricing recheck · local, pending acceptance |
+| Current item | 4.7 Duplicate prevention · RP-1727 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1735-payee-evidence / 4f8a254 |
-| Scope / paths | Dated fee schedule evidence |
-| Next concrete step | Verify signed schedule and line comparisons across professional and outpatient claims |
-| Next item in phase | 4.7 Duplicate prevention |
-| Next queued package | 4.7 Duplicate prevention |
+| Branch / base | work/rp-1736-signed-comparison / cc2265d |
+| Scope / paths | Duplicate evidence and disposition history |
+| Next concrete step | Verify retained claim pairs, replay controls and dispositions against archived evidence |
+| Next item in phase | 4.8 Zero-pay resolution |
+| Next queued package | 4.8 Zero-pay resolution |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 433 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.6 Signed PB and HB pricing recheck
+
+Reproduced a one-cent schedule change after Pricing confirmation that still allowed Finance to proceed. Managed Finance now locks and rechecks the signed version and every service comparison. Changed terms block new enrollment, approval and funding review. Existing verified enrollment remains revocable. The 433 tests, provider browser, schedule task, integrity and funding workflow checks passed. Reviewed desktop and mobile layouts. Signed partner terms and workflow approval remain open.
 
 ## December 21 · 4.5 Payee verification against dated Benefits evidence
 

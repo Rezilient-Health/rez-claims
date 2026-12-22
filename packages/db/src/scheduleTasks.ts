@@ -1,3 +1,4 @@
+import { lockedSchedule } from './lockedSchedule.js';
 import { providerEvidence } from './providerEvidence.js';
 import { verifyCorrectionChain, stageCorrection, type StageCorrection } from './correctionChain.js';
 import { activeDispute, decideDispute, type DisputeDecision } from './dispute.js';
@@ -143,33 +144,7 @@ export function createScheduleTasks(
             throw Error('UNKNOWN_CLAIM');
           if (assignments && item.group !== policy.group) throw Error('GROUP_MISMATCH');
           const plan = submissionTasks(item, library);
-          // A comparison cannot be confirmed concurrently with a change to its rates.
-          await tx.$queryRaw`SELECT id FROM fee_schedules WHERE version=${policy.scheduleVersion} FOR UPDATE`;
-          await tx.$queryRaw`SELECT entry_id FROM fee_schedule_entries WHERE schedule_id IN (SELECT id FROM fee_schedules WHERE version=${policy.scheduleVersion}) ORDER BY entry_id FOR SHARE`;
-          const row = await tx.fee_schedules.findUnique({
-            where: { version: policy.scheduleVersion },
-            include: { entries: { orderBy: { entry_id: 'asc' } } },
-          });
-          const schedule = row && {
-            version: row.version,
-            status: row.status,
-            signedBy: row.signed_by,
-            sourceDocRef: row.source_doc_ref,
-            sourceSha256: row.source_sha256,
-            effectiveFrom: row.effective_from.toISOString().slice(0, 10),
-            effectiveThrough: row.effective_through.toISOString().slice(0, 10),
-            entries: row.entries.map((e) => ({
-              id: e.entry_id,
-              setting: e.setting,
-              codeSystem: e.code_system,
-              codeStart: e.code_start,
-              codeEnd: e.code_end,
-              modifiers: e.modifiers,
-              basis: e.basis,
-              rateCents: e.rate_cents,
-              percentBps: e.percent_bps,
-            })),
-          };
+          const schedule = await lockedSchedule(tx, policy.scheduleVersion);
           let gate = submissionGate(item, plan, policy, schedule);
           const primary =
             gate.reason === 'GROUP_MISMATCH'

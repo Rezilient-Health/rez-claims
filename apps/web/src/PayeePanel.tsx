@@ -52,7 +52,7 @@ export function PayeePanel() {
   return (
     <section className="panel schedule-inbox" aria-label="Payee verification">
       <h2>Payee verification</h2>
-      <p>Finance · Pricing confirmed the service rates. Payments remain on hold.</p>
+      <p>Finance · Payments remain on hold.</p>
       {save.isError && (
         <p role="alert">Check the latest directory, revision and evidence before trying again.</p>
       )}
@@ -82,7 +82,7 @@ export function PayeePanel() {
                 </small>
               </span>
               <b>
-                {row.enrollment?.status === 'pending'
+                {row.reason !== 'Recheck signed schedule' && row.enrollment?.status === 'pending'
                   ? 'Pending independent review'
                   : row.reason === 'Review funding group' && !row.fundingRoute
                     ? 'Verify employer route'
@@ -91,7 +91,7 @@ export function PayeePanel() {
             </button>
             {selected === row.task && (
               <Enrollment
-                key={row.fingerprint + ':' + row.base + ':' + save.failureCount}
+                key={row.fingerprint + ':' + row.base + ':' + row.reason + ':' + save.failureCount}
                 row={row}
                 busy={save.isPending || query.isFetching}
                 save={save.mutate}
@@ -119,10 +119,19 @@ function Enrollment({
   if (row.reason === 'Verify Benefits review')
     return (
       <div className="schedule-proof">
-        Ask Benefits to recheck the signed provider findings against the original service lines
-        and dated roster. Payee verification stays on hold until the evidence matches.
+        Ask Benefits to recheck the signed provider findings against the original service lines and
+        dated roster. Payee verification stays on hold until the evidence matches.
       </div>
     );
+  const stale = row.reason === 'Recheck signed schedule';
+  const warning = stale && (
+    <p>
+      Ask Pricing to recheck the signed fee schedule against the original service lines. Enrollment
+      approval and funding review are on hold.
+    </p>
+  );
+  if (stale && (!e || e.status === 'revoked'))
+    return <div className="schedule-proof">{warning}</div>;
   if (!row.mapping)
     return (
       <div className="schedule-proof">
@@ -130,8 +139,9 @@ function Enrollment({
         matching service dates before enrollment.
       </div>
     );
-  const steps: Step[] =
-    !e || e.status === 'revoked'
+  const steps: Step[] = stale
+    ? ['revoke']
+    : !e || e.status === 'revoked'
       ? ['prepare']
       : e.status === 'pending'
         ? e.mine
@@ -140,6 +150,7 @@ function Enrollment({
         : ['prepare', 'revoke'];
   return (
     <div className="schedule-proof">
+      {warning}
       <strong>
         {row.payee} · {row.mapping}
       </strong>
@@ -155,7 +166,7 @@ function Enrollment({
           </span>
         </p>
       )}
-      {e?.status === 'pending' && e.mine && (
+      {!stale && e?.status === 'pending' && e.mine && (
         <p>Another Finance employee must approve this revision.</p>
       )}
       {row.reason === 'Review funding group' &&
@@ -177,8 +188,11 @@ function Enrollment({
           </p>
         ))}
       <p>
-        Changes apply to all claims using this mapping. A new revision replaces the current
-        enrollment immediately. No funds move.
+        Changes apply to all claims using this mapping.{' '}
+        {stale
+          ? 'Only revocation is available.'
+          : 'A new revision replaces the current enrollment immediately.'}{' '}
+        No funds move.
       </p>
       {!step ? (
         steps.map((s) => (

@@ -122,7 +122,7 @@ export function scheduleWorkspace(
  ORDER BY t.receipt_id,t.ordinal`;
   }
   return {
-    ...(host.finance && {payees:payeeWorkspace(db,host,profiles,host.finance)}),
+    ...(host.finance && {payees:payeeWorkspace(db, host, profiles, host.finance, library)}),
     async correctionExport(employee: EmployeeAudit, requestId: string) {
       return db.$transaction(
         async (tx) => {

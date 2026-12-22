@@ -283,6 +283,25 @@ await browserSandbox(async ({ url, root, db }) => {
     };
     const submit = (user, patch = {}, auth = authorized) =>
       w.payees(user, auth, { task, fingerprint, command: { ...command, ...patch } });
+    const changeRate = (entry, cents) => db.query(
+      'UPDATE fee_schedule_entries SET rate_cents=$3 WHERE schedule_id=$1 AND entry_id=$2',
+      [sid, entry, cents],
+    );
+    const stalePricing = async () => {
+      const list = await w.payees(first, authorized);
+      assert.equal(list.length, 2);
+      for (const item of list) {
+        assert.equal(item.reason, 'Recheck signed schedule');
+        assert.equal(item.paymentAllowed, false);
+        assert.ok(!item.fundingRoute);
+      }
+    };
+    await changeRate('P1', 1001);
+    await stalePricing();
+    await assert.rejects(submit(first, {
+      step: 'prepare', base: 0, start: '2025-01-01', end: '2099-01-01',
+    }), /STALE_PRICING/);
+    await changeRate('P1', 1000);
     async function financeVisit(user, step) {
       await withControlBrowser(
         root,
@@ -292,6 +311,19 @@ await browserSandbox(async ({ url, root, db }) => {
           const panel = page.getByRole('region', { name: 'Payee verification' });
           const button = (name) => panel.getByRole('button', { name });
           await button(/837P/).click();
+          if (step === 'schedule') {
+            await panel.getByText(/Ask Pricing to recheck/).waitFor();
+            assert.equal(await button('Approve enrollment').count(), 0);
+            assert.equal(await button('Prepare enrollment').count(), 0);
+            await button('Revoke enrollment').waitFor();
+            await checkPhonePanel(page, panel);
+            for (const width of [1440, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              if (process.env.PROVIDER_SHOTS)
+                await panel.screenshot({ path: process.env.PROVIDER_SHOTS + 'schedule-' + width + '.png' });
+            }
+            return;
+          }
           if (step === 'held') {
             await panel.getByText(/Ask Benefits to recheck/).waitFor();
             assert.equal(await panel.locator('form').count(), 0);
@@ -343,6 +375,10 @@ await browserSandbox(async ({ url, root, db }) => {
             assert.equal(current.reason, 'Review funding group');
             assert.equal(current.paymentAllowed, false);
             assert.equal(current.fundingRoute.funding, site.funding);
+            await changeRate('P1', 1001);
+            await stalePricing();
+            await changeRate('P1', 1000);
+            assert.deepEqual((await w.payees(first, authorized)).find(r => r.task === task), current);
             await addRoute(2, 'SYN-NEW');
 
             await page.reload();
@@ -363,6 +399,11 @@ await browserSandbox(async ({ url, root, db }) => {
       );
     }
     await financeVisit(first, 'prepare');
+    await changeRate('O1', 999);
+    await stalePricing();
+    await assert.rejects(submit(second), /STALE_PRICING/);
+    await financeVisit(second, 'schedule');
+    await changeRate('O1', 1000);
     await assert.rejects(submit(first), /INDEPENDENT/);
     await assert.rejects(submit(second, { base: 0 }), /STALE/);
     let checks = 0;
@@ -375,6 +416,8 @@ await browserSandbox(async ({ url, root, db }) => {
     assert.equal(stale.fundingRoute, undefined);
     assert.equal(stale.paymentAllowed, false);
     assert.equal(stale.enrollment.status, 'approved');
+    await changeRate('P2', 1100);
+    await stalePricing();
     const revoke = () => submit(second, { base: 2, step: 'revoke' });
     assert.equal(
       (await Promise.allSettled([revoke(), revoke()])).filter((r) => r.status === 'fulfilled')
@@ -402,6 +445,7 @@ await browserSandbox(async ({ url, root, db }) => {
       actions.rows.map((r) => r.action),
       ['REQUEST_EVIDENCE', 'CONFIRM_PROVIDER', 'CONFIRM_PROVIDER'],
     );
+    await changeRate('P2', 1000);
     // A restored record can retain a valid employee event and the original
     // fingerprint while the dated finding itself belongs to a different line.
     // Append a disposable pair without changing the original audit history.

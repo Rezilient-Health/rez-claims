@@ -1,15 +1,23 @@
+import { lockedSchedule } from './lockedSchedule.js';
 import { isDeepStrictEqual } from 'node:util';
 import { providerEvidence } from './providerEvidence.js';
 import { enrollmentEvidence } from './employerEvidence.js';
 import { createHash } from 'node:crypto';
 import {
+  submissionTasks,
+  type decisionLibrary,
   PayeeReviews,
   PayeeReviewCommand,
   VerifiedEmployee,
   type FinanceHost,
   type ProcessingPolicy,
 } from '@rez-claims/contracts';
-import { compareEnrollment, reviewPayee, verifyEmployerRoute } from '@rez-claims/domain';
+import {
+  submissionGate,
+  compareEnrollment,
+  reviewPayee,
+  verifyEmployerRoute,
+} from '@rez-claims/domain';
 import { indexClaimArchive, inspectTestSubmissions } from '@rez-claims/x12';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { controlScope } from './controlExamples.js';
@@ -23,6 +31,7 @@ export function payeeWorkspace(
   host: ScheduleHost,
   profiles: ProcessingPolicy[],
   config: FinanceHost,
+  library: ReturnType<typeof decisionLibrary>,
 ) {
   const scope = profiles[0]!;
   const keys = config.assignments
@@ -73,6 +82,11 @@ export function payeeWorkspace(
         const review = task.review;
         if (!review?.confirmed || review.outcome !== 'CONFIRM_COMPARISON') return;
         const data = task.evidence as {
+          schedule: string;
+          scheduleHash: string;
+          group: string;
+          organization: string;
+          lines: unknown;
           owner: string;
           assignmentHash: string;
           archive: string;
@@ -138,17 +152,24 @@ export function payeeWorkspace(
         };
         if (policy.providerRoster) {
           const evidence = providerEvidence(item, policy, receipt.sha256, digest(assigned));
-          const approval = data.providerEvent && await tx.local_schedule_reviews.findUnique({
-            where: { event_id: data.providerEvent! },
-            include: { task: true, event: true },
-          });
+          const approval =
+            data.providerEvent &&
+            (await tx.local_schedule_reviews.findUnique({
+              where: { event_id: data.providerEvent! },
+              include: { task: true, event: true },
+            }));
           if (
-            !approval || !approval.confirmed ||
+            !approval ||
+            !approval.confirmed ||
             !evidence.participation.matched ||
             !isDeepStrictEqual(approval.task.evidence, evidence) ||
-            approval.task.fingerprint !== digest({
-              receiptId: receipt_id, ordinal, policyHash: task.policy_hash, evidence,
-            }) ||
+            approval.task.fingerprint !==
+              digest({
+                receiptId: receipt_id,
+                ordinal,
+                policyHash: task.policy_hash,
+                evidence,
+              }) ||
             approval.event.actor !== 'benefits' ||
             approval.outcome !== 'CONFIRM_PROVIDER' ||
             approval.task.receipt_id !== receipt_id ||
@@ -166,10 +187,33 @@ export function payeeWorkspace(
             return { ...base, reason: 'Verify Benefits review', base: 0 };
           }
         }
+        const schedule = await lockedSchedule(tx, policy.scheduleVersion);
+        const gate = submissionGate(item, submissionTasks(item, library), policy, schedule);
+        const lines = item.lines.map((l) => ({
+          line: l.number,
+          billedCents: l.cents,
+          units: l.units,
+          dates: l.dates,
+        }));
+        const stalePricing =
+          gate.status !== 'REVIEW_REQUIRED' ||
+          data.schedule !== policy.scheduleVersion ||
+          data.scheduleHash !== digest(schedule) ||
+          data.organization !== policy.organization ||
+          data.group !== policy.group ||
+          !isDeepStrictEqual(data.lines, lines) ||
+          !isDeepStrictEqual(data.gate, gate);
+        // Finance may still withdraw an independently verified enrollment.
+        if (stalePricing && request && request.command.step !== 'revoke')
+          throw Error('STALE_PRICING');
         const result = reviewPayee(item, binding.scope, directory);
         if (!('mapping' in result)) {
           if (request) throw Error('MAPPING_REQUIRED');
-          return { ...base, reason: result.reason, base: 0 };
+          return {
+            ...base,
+            reason: stalePricing ? 'Recheck signed schedule' : result.reason,
+            base: 0,
+          };
         }
         if (request && request.fingerprint !== fingerprint) throw Error('STALE_DIRECTORY');
         const row = directory.rows.find((r) => r.mapping === result.mapping)!;
@@ -192,6 +236,7 @@ export function payeeWorkspace(
         const route = binding.route;
         let fundingRoute;
         if (
+          !stalePricing &&
           comparison.reason === 'Review funding group' &&
           route &&
           route.receipt === receipt_id &&
@@ -222,7 +267,7 @@ export function payeeWorkspace(
           ...(fundingRoute && { fundingRoute }),
           mapping: row.mapping,
           payee: row.payee,
-          reason: comparison.reason,
+          reason: stalePricing ? 'Recheck signed schedule' : comparison.reason,
           base: state.history.length,
           ...(record && {
             enrollment: {
