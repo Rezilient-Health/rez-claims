@@ -566,3 +566,29 @@ test('conflicting bill frequencies cannot reach pricing or identify a prior clai
     }
   }
 });
+
+test('a code range cannot be silently outranked by one exact price on an original or replacement', async () => {
+  const { replacementGate } = await import('@rez-claims/domain');
+  for (const [name, correction, index] of [['office', 'P-replace', 0], ['outpatient', 'I-replace', 2]]) {
+    const exact = schedule.entries[index];
+    const item = claim(correction);
+    const plan = submissionTasks(item, library);
+    const enabled = { ...policy, replacementComparison: true };
+    for (const [codeStart, codeEnd] of [['99200', exact.codeEnd], [exact.codeStart, '99299'], ['99200','99299']]) {
+      const range = { ...exact, id: 'RANGE', codeStart, codeEnd };
+      for (const entries of [[range, exact], [exact, range], [range]]) {
+        const terms = { ...schedule, entries };
+        for (const result of [gate(name, enabled, terms), replacementGate(item, plan, enabled, terms)]) {
+          assert.equal(result.reason, 'METHOD_UNCONFIRMED');
+          assert.deepEqual(result.matches, []);
+          assert.equal(result.paymentAllowed, false);
+        }
+        assert.throws(() => competingTerms(claim(name), '1', enabled, terms), /STALE_SCHEDULE/);
+      }
+      for (const change of [{ modifiers: ['25'] }, { codeSystem: 'OTHER' }, {codeStart:'10000',codeEnd:'10010'}]) {
+        const terms = { ...schedule, entries: [exact, { ...range, ...change }] };
+        assert.equal(gate(name, enabled, terms).reason, 'VERIFY_SCHEDULE');
+      }
+    }
+  }
+});

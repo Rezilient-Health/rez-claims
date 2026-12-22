@@ -94,7 +94,9 @@ EDIT{Service shape, code, modifiers, site, units and revenue valid?}
 EDIT -->|No| BAD[Hold for coding review and verify source or mapping]
 BAD --> NA
 EDIT -->|Yes| I{Signed schedule covers every line?}
-I -->|Competing rates| CR[Show only mapped entries for this line]
+I -->|Range covers service| RANGE[Hold all lines. Pricing requests signed terms and precedence]
+RANGE --> NA
+I -->|Competing exact rates| CR[Show only mapped entries for this line]
 CR --> CP[Pricing confirms conflict and requests written precedence or disputes]
 CP --> NA
 I -->|Missing rate| IR[Pricing reviews line and active schedule]

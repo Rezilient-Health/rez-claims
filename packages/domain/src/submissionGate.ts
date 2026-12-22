@@ -46,8 +46,9 @@ function serviceEntries(signed: Schedule, setting: string, l: Input['lines'][num
     (e) =>
       e.setting === setting &&
       e.codeSystem === 'HC' &&
-      e.codeStart === l.code &&
-      e.codeEnd === l.code &&
+      e.codeStart.length === l.code.length &&
+      e.codeStart <= l.code &&
+      l.code <= e.codeEnd &&
       JSON.stringify(e.modifiers) === JSON.stringify(l.modifiers),
   );
 }
@@ -78,7 +79,8 @@ export function competingTerms(
   const setting = item.form === '837P' ? 'PROFESSIONAL' : 'OUTPATIENT';
   const location = setting === 'PROFESSIONAL' ? target.pos : item.facility;
   const entries = serviceEntries(signed, setting, target);
-  if (entries.length < 2) throw Error('STALE_SCHEDULE');
+  if (entries.length < 2 || entries.some(e => e.codeStart !== e.codeEnd))
+    throw Error('STALE_SCHEDULE');
   return entries
     .filter(
       (e) =>
@@ -177,6 +179,9 @@ function compareRates(
     if (hold) return stop(hold, l.number);
     const location = setting === 'PROFESSIONAL' ? l.pos : item.facility;
     const entries = serviceEntries(signed, setting, l);
+    // Range precedence is unapproved. Even an exact match cannot override a range.
+    if (entries.some(e => e.codeStart !== e.codeEnd))
+      return stop('METHOD_UNCONFIRMED', l.number);
     if (entries.length !== 1)
       return stop(entries.length ? 'AMBIGUOUS_RATE' : 'RATE_MISSING', l.number);
     const entry = entries[0]!;
