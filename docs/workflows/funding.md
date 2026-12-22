@@ -29,7 +29,9 @@ Y -->|Yes| P{Separate positive claim approval and funding authority?}
 P -->|No| Q[Hold for claims review and Finance authority]
 P -->|Yes| S{Claim approval and payee evidence match the same organization, group, contract, plan and site?}
 S -->|No| K
-S -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
+S -->|Yes| Scope{One directory revision across all payees in each scope?}
+Scope -->|No| K
+Scope -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
 T1 -->|No| K
 T1 -->|Yes| B[Group eligible payments]
 B --> C{Each account covers all its groups in the batch?}
