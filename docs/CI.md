@@ -39,6 +39,14 @@ Run `python3 -B scripts/ci_scope_test.py` after editing the selector. The postin
 
 For failures, inspect the first failing command on the exact head. Fix it locally, retain the regression assertion and verify the replacement run. Check the resulting merge SHA separately. Record pending and superseded runs separately from failures on current code.
 
+### Browser installation and isolated test changes
+
+The Playwright scripts launch headless Chromium. Install the headless shell and OS dependencies once per browser job. If a test needs a headed session, a Chrome channel or another browser engine, update installation before introducing that test.
+
+Edits limited to the route, schedule, plan and benefits, EDI template or bank review drills select their own group plus the core checks and disposable PostgreSQL. Each group serves its own web app. The selector tests verify that each group has a matching workflow step. Editing a shared harness still triggers broad coverage. A PR changing both a drill and application code runs both the selected group and the regular runtime checks.
+
+[PR #122](https://github.com/Rezilient-Health/rez-claims/actions/runs/50933089952) spent 114 seconds building and starting the application stack and 30 seconds installing browser dependencies. Only isolated changes can skip the stack. Keep runtime image builds, container health and permission checks for application changes. Hosted time saved varies with the change mix.
+
 ## Database setup and remaining cost
 
 The [#118 hosted job](https://github.com/Rezilient-Health/rez-claims/actions/runs/50928323768) passed both exchange orders in 123 seconds together, compared with 164 seconds across the two earlier steps. The [main job after #115](https://github.com/Rezilient-Health/rez-claims/actions/runs/50926339925) still spent 132 seconds on Operations, 109 on image build and startup, and 105 on recovery handoff. These cover different risks. The Operations test also changes shared application state across steps. Keep its ordering and the independent container build and restore checks.
