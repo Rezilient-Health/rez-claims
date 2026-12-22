@@ -241,3 +241,63 @@ test('GR-02 late claims retain the prior employer and cross-transfer lines stay 
   assert.equal(report.unresolved[0]!.reason, 'Group or plan changed');
   assert.equal(report.unresolved[0]!.totals.net, 6000);
 });
+
+test('benchmark evidence is scoped to one dated service and incomplete plans withhold savings', () => {
+  const id = crypto.randomUUID();
+  const source = { digest: 'a'.repeat(64), lines: [1, 2] };
+  const site = { system: 'SYN-SYSTEM', location: 'SYN-NORTH' };
+  const route = EmployerChange.parse({
+    action: 'add_route',
+    revision: 1,
+    group: term.group,
+    plan: term.plan,
+    ...site,
+    contract: 'SYN-C',
+    funding: 'SYN-F',
+    schedule: 'SYN-S',
+    start: term.start,
+    end: term.end,
+  });
+  const first = {
+    batch,
+    claim: id,
+    digest: source.digest,
+    group: term.group,
+    plan: term.plan,
+    ...site,
+    line: 1,
+    date: claim.dates[0]!,
+    amount: 1000,
+  };
+  const second = { ...first, line: 2, date: claim.dates[1]!, amount: 3000 };
+  const run = (entries: (typeof first)[], history = [term, route]) =>
+    registeredReport(batch, [{ ...claim, id, source, site }], history, ledger, {
+      mode: 'synthetic-reference',
+      source: 'SYN-BASE',
+      revision: 1,
+      confirmed: true,
+      entries,
+    });
+  const plan = run([second, first]).groups[0]!;
+  assert.equal(plan.benchmark!.amount! - plan.totals.approved, -2000);
+  assert.equal(run([first]).groups[0]!.benchmark!.amount, null);
+  assert.equal(run([first, second], [term]).groups[0]!.benchmark!.unverifiedSite, 2);
+  assert.equal(run([first, second, first]).groups[0]!.benchmark!.conflicting, 1);
+  for (const patch of [
+    { digest: 'b'.repeat(64) },
+    { group: 'SYN-B' },
+    { plan: 'SYN-Y' },
+    { location: 'SYN-SOUTH' },
+    { date: '2026-02-01' },
+    { batch: crypto.randomUUID() },
+    { claim: crypto.randomUUID() },
+  ]) {
+    const b = run([first, { ...second, ...patch }]).groups[0]!.benchmark!;
+    assert.equal(b.amount, null);
+    assert.equal(b.matched, 1);
+  }
+  const r = run([first]);
+  r.groups[0]!.benchmark!.amount = 1000;
+  assert.equal(RegisteredReport.safeParse(r).success, false);
+  assert.ok(!JSON.stringify(r).includes(source.digest));
+});

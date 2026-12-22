@@ -26,6 +26,31 @@ const totals = z
   );
 const key = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
 
+// Isolated internal comparisons only. Never accept benchmark values in a report request.
+export const TestBenchmark = z.strictObject({
+  mode: z.literal('synthetic-reference'),
+  source: key,
+  revision: z.int().positive(),
+  confirmed: z.literal(true),
+  entries: z
+    .array(
+      z.strictObject({
+        group: key,
+        plan: key,
+        system: key,
+        location: key,
+        batch: z.uuid(),
+        claim: z.uuid(),
+        digest: z.string().regex(/^[a-f0-9]{64}$/),
+        line: z.int().positive(),
+        date: z.iso.date(),
+        amount: cents,
+      }),
+    )
+    .min(1),
+});
+export type TestBenchmark = z.infer<typeof TestBenchmark>;
+
 export const ServicePeriod = z
   .strictObject({ from: z.iso.date(), through: z.iso.date() })
   .refine((p) => p.from <= p.through);
@@ -53,7 +78,32 @@ const siteRow = z.strictObject({
   site: z.strictObject({ system: key, location: key }).nullable(),
   totals,
 });
-const planRow = z.strictObject({ group: key, plan: key, totals, sites: z.array(siteRow).min(1) });
+const planRow = z
+  .strictObject({
+    group: key,
+    plan: key,
+    totals,
+    sites: z.array(siteRow).min(1),
+    benchmark: z
+      .strictObject({
+        source: key,
+        revision: z.int().positive(),
+        matched: cents,
+        missing: cents,
+        conflicting: cents,
+        unverifiedSite: cents,
+        amount: cents.nullable(),
+      })
+      .optional(),
+  })
+  .refine(
+    ({ benchmark: b, totals: t, sites }) =>
+      !b ||
+      (b.matched + b.missing + b.conflicting + b.unverifiedSite === t.lines &&
+        b.unverifiedSite === (sites.find((x) => !x.site)?.totals.lines ?? 0) &&
+        (b.matched === t.lines) === (b.amount !== null)),
+    'Incomplete benchmark coverage',
+  );
 export const RegisteredReport = z
   .strictObject({
     batch: z.uuid(),

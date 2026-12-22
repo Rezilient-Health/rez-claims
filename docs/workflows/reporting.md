@@ -14,7 +14,11 @@ H --> I{Recipient purpose}
 I -->|Employer| J[Aggregate utilization and plan funding. Withhold incomplete savings]
 I -->|Carrier| K[Authorized claim detail only]
 I -->|Stop loss| L[Authorized person totals only]
-J --> M{Session and scope still valid?}
+J --> P{Unique dated reference for every assigned service?}
+P -->|Yes| Q[Compare synthetic benchmark with approved amount by plan]
+P -->|No| R[Withhold savings. Show missing or conflicting references and site gaps]
+R --> M
+Q --> M{Session and scope still valid?}
 K --> M
 L --> M
 M -->|No| C

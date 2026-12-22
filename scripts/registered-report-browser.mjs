@@ -1,7 +1,7 @@
 import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { checkPhonePanel } from './phone-layout.mjs';
 import { rateCsv, referenceTemplate, Reference } from '@rez-claims/contracts';
-import { createReceiptStore } from '@rez-claims/db';
+import { createLocalClaims, createReceiptStore } from '@rez-claims/db';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -72,7 +72,16 @@ await browserSandbox((lab) =>
       );
     }
     const receipts = createReceiptStore(lab.url);
-    const server = createApiServer(undefined, receipts, store);
+    const submission = sample('professional').submission;
+    const benchmarkStore = createLocalClaims(lab.url, undefined, false, undefined, {
+      mode: 'synthetic-reference', source: 'SYN-COMPARISON', revision: 2, confirmed: true,
+      entries: [{
+        batch, claim: id, line: 1, digest: submission.source.sha256,
+        group: 'SYN-A', plan: 'SYN-A-PLAN', system: 'SYN-X', location: 'SYN-NORTH',
+        date: submission.lines[0].serviceDate, amount: 15000,
+      }],
+    });
+    const server = createApiServer(undefined, receipts, benchmarkStore);
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const api = 'http://127.0.0.1:' + server.address().port;
@@ -117,6 +126,8 @@ await browserSandbox((lab) =>
           ]);
       }
       const report = await store.registeredReport(batch);
+      assert.ok(report.groups.every(g => !g.benchmark));
+      assert.equal((await fetch(base + '&benchmark=SYN-COMPARISON')).status, 400);
       assert.equal(report.totals.approved, 67500);
       assert.equal(report.ledgerNet, 12500);
       assert.equal(report.excluded, 1);
@@ -154,6 +165,11 @@ await browserSandbox((lab) =>
       const datedReport = await dated.json();
       assert.deepEqual(datedReport.current.period, { from: firstDay, through: firstDay });
       assert.deepEqual(datedReport.baseline.period, datedReport.current.period);
+      const benchmarkForA = r => r.groups.find(g => g.group === 'SYN-A').benchmark;
+      assert.equal(benchmarkForA(datedReport.current).amount, 15000);
+      assert.equal(benchmarkForA(datedReport.baseline).amount, null);
+      assert.equal(benchmarkForA(datedReport.baseline).missing, 1);
+      assert.ok(!JSON.stringify(datedReport).includes(submission.source.sha256));
       assert.equal(datedReport.current.ledgerNet, 12500);
       assert.equal(datedReport.baseline.ledgerNet, 0);
       assert.equal((await fetch(paired + range)).status, 412);
@@ -763,6 +779,17 @@ await browserSandbox((lab) =>
         .waitFor();
       assert.equal(await panel.getByText(/Unresolved claims|All approved claims/).count(), 0);
       assert.equal(await panel.getByText('SYN-B · SYN-B-PLAN').count(), 0);
+      const references = panel.getByRole('region', { name: 'Plan benchmarks' });
+      await references.getByText('Sample savings $25.00').waitFor();
+      await checkPhonePanel(page, references);
+      if (process.env.BENCHMARK_SHOTS) {
+        const previous = page.viewportSize();
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          await references.screenshot({ path: process.env.BENCHMARK_SHOTS + width + '.png' });
+        }
+        await page.setViewportSize(previous);
+      }
       const [file] = await Promise.all([
         page.waitForEvent('download'),
         panel.getByRole('button', { name: 'Download selected group CSV' }).tap(),
@@ -1480,6 +1507,7 @@ await browserSandbox((lab) =>
       await web?.close();
       server.close();
       server.closeAllConnections();
+      await benchmarkStore.close();
       await receipts.close();
     }
   }),
