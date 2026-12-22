@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 type Step = {
   id: string;
@@ -37,9 +37,14 @@ export function WorkflowReader({ steps }: { steps: Step[] }) {
   const selected = path.at(-1)!;
   const current = steps.find((step) => step.id === selected)!;
   const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  useLayoutEffect(() => {
+    if (moved.current) heading.current?.focus();
+    moved.current = false;
+  }, [path]);
   function visit(next: string[]) {
+    moved.current = true;
     setPath(next);
-    requestAnimationFrame(() => heading.current?.focus());
   }
   return (
     <section className="workflow-reader" aria-label="Workflow steps">

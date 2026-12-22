@@ -221,3 +221,16 @@
   }
   .provider-proof > small, .provider-proof > div:first-of-type { grid-column: 1 / -1; }
 }
+.schedule-inbox .rate-citations {
+  display: grid;
+  gap: 7px;
+  margin-block: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #fff;
+  color: #082543;
+  overflow-wrap: anywhere;
+}
+.rate-citations strong {
+  color: #88420a;
+}

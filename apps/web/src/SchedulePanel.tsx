@@ -1,7 +1,7 @@
 import { FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp } from './CodingFollowUp.js';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   codingRoutes,
@@ -109,8 +109,15 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
       }
     },
   });
-  if (!enabled) return null;
   const data = query.data;
+  useEffect(() => {
+    // A returning adapter must not replace an in-progress manual finding.
+    if (guidedTask && (!data?.active?.assistance ||
+        !data.rows.some((row) => row.taskId === guidedTask && row.guidance))) {
+      setGuidedTask('');
+    }
+  }, [data, guidedTask]);
+  if (!enabled) return null;
   if (query.isError || save.isError)
     return (
       <div className="panel tools" role="alert">
@@ -488,7 +495,9 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                     row.steps.includes('REVERSE') ||
                     (row.rateEvidence &&
                       (!row.inspected ||
-                        (guidedTask === row.taskId &&
+                        (active?.assistance &&
+                          row.guidance?.action &&
+                          guidedTask === row.taskId &&
                           !row.steps.includes('ACCEPT_GUIDANCE') &&
                           !row.steps.includes('DECLINE_GUIDANCE')))) ? null : (
                     <OtherFinding
@@ -863,11 +872,27 @@ function ManagedSteps({
               : 'I checked the service and schedule and found no supporting amendment.',
         )}
       {row.inspected && <small>Evidence review confirmed for this revision.</small>}
-      {row.inspected && guide && assisted && row.guidance && !decided && (
+      {row.inspected && guide && assisted && row.guidance?.action && amendment && !decided && (
         <div>
           <b>Suggested next step</b>
           <span>{row.guidance.action}</span>
           <small>{row.guidance.provider} · Prepared guidance applied locally</small>
+          <section className="rate-citations" aria-label="Evidence for this suggestion">
+            <b>{row.guidance.question}</b>
+            <span>
+              837 line {row.rateEvidence.line} · {row.rateEvidence.service} ·{' '}
+              {row.rateEvidence.modifiers.join(', ') || 'No modifier'} · {row.rateEvidence.date}
+            </span>
+            <span>
+              {amendment.document} · {row.guidance.kind === 'HUMAN_REVIEW'
+                ? 'Matches this line. A signed schedule revision is still required.'
+                : 'Does not cover this line. Check ' + amendment.differences?.join(', ') + '.'}
+            </span>
+            <small>Checked against {row.rateEvidence.schedule} · {row.guidance.citations.join(', ')}</small>
+            {row.guidance.gaps.length > 0 && (
+              <strong>Missing evidence · dated schedule entry covering this line</strong>
+            )}
+          </section>
 
           <button
             type="button"

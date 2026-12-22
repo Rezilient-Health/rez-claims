@@ -92,7 +92,7 @@ The assigned original needs a verified `comparison` snapshot with `stableControl
 
 Pricing checks the original billed total against the replacement and compares each corrected line with a dated signed fee entry. Frequency 7 and the original payer control are preserved. Missing controls, conflicts, unsupported cases and unresolved rates prevent comparison confirmation. The reviewer can request evidence or dispute the finding. A prior settlement or 835 requires separate Finance review. Findings leave both the original record and payment hold in place.
 
-A dated amendment comparison identifies differences in service, setting, location, modifiers and effective dates. The same evidence is available manually. Optional prepared guidance is displayed after inspection by the assigned employee. No claim content is sent to a model.
+A dated amendment comparison identifies differences in service, setting, location, modifiers and effective dates. The same evidence is available manually. After the employee confirms inspection, **Guided review** shows the question, the submitted line and date, cited fields, the dated amendment and any missing authority. A conflicting amendment leaves the applicable signed entry unresolved. If the guide disappears on refresh, the manual finding stays available without repeating inspection. Restoring guidance cannot replace a manual selection. No claim content is sent to a model.
 
 ## Missing-rate investigation · RP-1790
 

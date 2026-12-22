@@ -7,6 +7,7 @@ import {
   ScheduleCommand,
   ScheduleInbox,
   type EmployeeAudit,
+  type decisionLibrary,
   type ManagedSettings,
 } from '@rez-claims/contracts';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
@@ -45,18 +46,24 @@ export function scheduleWorkspace(
   db: PrismaClient,
   evaluate: ReturnType<typeof createScheduleTasks>['evaluate'],
   host: ScheduleHost,
+  library: ReturnType<typeof decisionLibrary>,
   guide?: ManagedSettings['guidance'],
 ) {
-  function currentGuide(value: unknown) {
-    if (!guide || !value || typeof value !== 'object') return false;
-    const { provider, version, kind, action, citations, gaps } = value as Record<string, unknown>;
-    return (
-      provider === guide.provider &&
-      version === guide.version &&
-      [guide.signed, guide.missing].some((result) =>
-        isDeepStrictEqual(result, { kind, action, citations, gaps }),
-      )
-    );
+  function currentGuide(
+    value: unknown,
+    basis: string | undefined,
+    matches: boolean | undefined,
+    inspected: boolean,
+  ) {
+    if (!guide || !value || matches === undefined || basis !== (matches ? 'APPLICABLE' : 'CONFLICT'))
+      return null;
+    const instruction = 'hold/CODE_NOT_ON_SCHEDULE';
+    const { question, evidence: sources } = library.instruction(instruction);
+    const { version, provider } = guide;
+    const result = matches ? guide.signed : guide.missing;
+    if (!isDeepStrictEqual(value, { version, provider, instruction, question, sources, ...result }))
+      return null;
+    return inspected ? { provider, question, ...result } : { provider, action: null };
   }
   const profiles = host.profiles.map((p) => ProcessingPolicy.parse(p));
   const first = profiles[0];
@@ -161,7 +168,7 @@ export function scheduleWorkspace(
                   guidance?: { provider: string; action: string };
                   participation?: unknown;
                   confirmedRoster?: string;
-                  rateEvidence?: unknown;
+                  rateEvidence?: { basis: string };
                   assignmentHash?: string;
                   replacement?: unknown;
                   settlement?: unknown;
@@ -272,11 +279,8 @@ export function scheduleWorkspace(
               ...(data.confirmedRoster ? { confirmedRoster: data.confirmedRoster } : {}),
               ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),
               guidance:
-                data.guidance && currentGuide(data.guidance)
-                  ? {
-                      provider: data.guidance.provider,
-                      action: row.inspected ? data.guidance.action : null,
-                    }
+                p?.assistance && employee.role === 'pricing'
+                  ? currentGuide(data.guidance, data.rateEvidence?.basis, data.amendment?.matches, row.inspected)
                   : null,
               ...(data.replacement ? { replacement: data.replacement } : {}),
               ...(data.exposure && employee.role === 'finance' ? { exposure: data.exposure } : {}),

@@ -448,7 +448,7 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.equal(replacement.replacement.changes[0].allowed, 1000);
     assert.deepEqual(pr.amendment.differences, []);
     assert.equal(pr.amendment.matches, true);
-    assert.equal(pr.guidance.action, null);
+    assert.deepEqual(pr.guidance, { provider: 'Test adapter', action: null });
     await assert.rejects(w.command(pricing, { ...step(pr, 'INSPECT'), confirmed: false }));
     const fin = (await w.inbox(finance)).rows[0];
     assert.equal(fin.settlement.authorized, true);
@@ -504,6 +504,29 @@ await browserSandbox(async ({ url, db, root }) => {
         await panel.getByLabel('Guided review').check();
         await confirm('Confirm evidence review');
         await panel.getByText('Suggested next step').waitFor();
+        const comparison = panel.getByRole('region', { name: 'Evidence for this suggestion' });
+        const checkComparison = async (row, match) => {
+          await comparison.getByText(/Does an authorized amendment/).waitFor();
+          const text = await comparison.innerText();
+          for (const fact of [row.rateEvidence.service, row.rateEvidence.date, row.rateEvidence.schedule,
+            row.amendment.document, 'service code, modifiers']) assert.ok(text.includes(fact), fact);
+          if (match) assert.match(text, /Matches this line/);
+          else {
+            assert.match(text, /Check location/);
+            assert.match(text, /Missing evidence · dated schedule/);
+          }
+          for (const width of [320, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.SCOPE_SHOTS) await comparison.screenshot({
+              path: process.env.SCOPE_SHOTS + 'citation-' + row.rateEvidence.basis + width + '.png',
+            });
+          }
+        };
+        await checkComparison(pr, true);
+        const second = (await w.inbox({ ...pricing, employeeId: randomUUID() })).rows.find(
+          (r) => r.taskId === pr.taskId);
+        assert.deepEqual(second.guidance, { provider: 'Test adapter', action: null });
         await assert.rejects(
           w.command({ ...pricing, employeeId: randomUUID() }, step(pr, 'ACCEPT_GUIDANCE')),
         );
@@ -521,6 +544,27 @@ await browserSandbox(async ({ url, db, root }) => {
           );
           assert.equal(manual.guidance, null);
           assert.equal(manual.inspected, true);
+          // A background refresh must reveal the manual finding without a reload.
+          const refresh = async (host) => {
+            workspace = host;
+            const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/schedule-inbox') &&
+              r.request().method() === 'GET');
+            await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+            await refreshed;
+          };
+          await refresh(offline.workspace);
+          const finding = panel.getByLabel('Finding', { exact: true });
+          await finding.waitFor();
+          assert.equal(await finding.inputValue(), '');
+          assert.equal(await comparison.count(), 0);
+          assert.equal(await panel.getByLabel('Guided review').count(), 0);
+          await finding.selectOption('REQUEST_EVIDENCE');
+          await refresh(w);
+          await panel.getByLabel('Guided review').waitFor();
+          assert.equal(await panel.getByLabel('Guided review').isChecked(), false);
+          assert.equal(await finding.inputValue(), 'REQUEST_EVIDENCE');
+          await panel.getByLabel('Guided review').check();
+          await checkComparison(pr, true);
           await assert.rejects(
             offline.workspace.command(pricing, step(pr, 'ACCEPT_GUIDANCE')),
             /STALE_REVIEW/,
@@ -564,6 +608,7 @@ await browserSandbox(async ({ url, db, root }) => {
           await panel.getByText(/Evidence review confirmed/).waitFor();
           if (!missing) {
             await panel.getByText('Obtain a signed entry from the schedule owner').waitFor();
+            await checkComparison(row, false);
             await panel.getByRole('button', { name: 'Continue manually' }).click();
             await panel.getByText(/Suggestion declined/).waitFor();
           }
