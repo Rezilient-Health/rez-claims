@@ -2,6 +2,16 @@
 
 RP-1724 and RP-1790 · Test worker only · [Routing diagram](workflows/schedule-gates.md)
 
+## Dated provider participation · RP-1731
+
+[Benefits workflow](workflows/provider.md) · Test hosts can provision a scoped `providerRoster` with the policy. Existing profiles have no roster gate by default. A roster version binds the organization, employer group, verified-through date and dated records. A version cannot name two different rosters in the same configuration. Once provisioned, retain the roster when revising that policy. Never infer authority from an 837 or the Demo.
+
+For an original professional or outpatient claim eligible for Pricing, Benefits opens **Operations → Claims → Verify provider participation**. Compare the billing provider and each required clinician on the service date. The comparison uses the full identifiers on the server. The employee sees the role, masked suffix, matched periods and any line override. Professional billing requires rendering evidence. The facility path checks attending and any submitted rendering provider. Production role requirements remain open.
+
+- For missing, expired, overlapping or nonparticipating evidence, confirm **Record evidence request**. Benefits contacts the external source separately. Admin activates the corrected, provisioned policy under Reference data. Recheck the archived submission. The original request and dated evidence remain in history.
+- If every required role matches, confirm the review and choose **Confirm and send to Pricing**. The employee event and separate Pricing task are saved together. **Request clarification** remains available if evidence needs further review. No payment, enrollment, claim approval or external transmission follows from this decision.
+- Run `node scripts/provider-review-browser.mjs` with the built workspace and disposable local PostgreSQL. For a separate Demo check, use WM-10479. New sample replies retain clinician role and reference. Earlier history retains only the evidence originally captured.
+
 ## Default behavior
 
 All comparison and assistance flags default to off. The worker host supplies a versioned [ProcessingPolicy](../packages/contracts/src/processingPolicy.ts) for the authenticated organization and employer group. Never accept these settings from a claim, browser, model or file drop. The supplied subscriber group is checked against the host configuration. It cannot establish eligibility or organization ownership.

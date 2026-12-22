@@ -134,6 +134,7 @@
     "file": "docs/workflows/provider.md",
     "coverage": [
       "scenario/unknown-provider",
+      "schedule/CONFIRM_PROVIDER",
       "roster/RECEIVED",
       "roster/CHECKED",
       "demo/Request updated provider roster",

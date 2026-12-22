@@ -189,10 +189,11 @@ Each row identifies the review owner and suggested check. The service validates 
 | [managed/REVERSE](../docs/workflows/schedule-gates.md) | Finance | matched settlement, approved void | Post one local offset | Keep the original payment intact | Human | [managed/REVERSE](../scripts/managed-processing.mjs) |
 | [managed/STAGE_835](../docs/workflows/schedule-gates.md) | Finance | reversal, authorized remittance | Quarantine the correction | Ask Finance for corrected evidence | Human | [managed/STAGE_835](../scripts/managed-processing.mjs) |
 
-### schedule · RP-1736, RP-1801
+### schedule · RP-1731, RP-1736, RP-1801
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
 | --- | --- | --- | --- | --- | --- | --- |
+| [schedule/CONFIRM_PROVIDER](../docs/workflows/provider.md) | Benefits | archived provider roles by service line, roster revision, verification date | Confirm the roster and route to Pricing with payment held | Request dated participation evidence and await a new provisioned revision | Human | [schedule/CONFIRM_PROVIDER](../scripts/provider-review-browser.mjs) |
 | [schedule/CONFIRM_COMPARISON](../docs/workflows/schedule-gates.md) | Pricing | signed version, service date, matched entries | Record the checked comparison and retain all other holds | Obtain current signed terms | Human | [schedule/CONFIRM_COMPARISON](../scripts/schedule-gates.test.mjs) |
 | [schedule/REQUEST_EVIDENCE](../docs/workflows/schedule-gates.md) | Specialist | assigned finding, missing source | Record the request and await new evidence | Retain the hold with the assigned team | Human | [schedule/REQUEST_EVIDENCE](../scripts/schedule-gates.test.mjs) |
 | [schedule/SOURCE_CODING](../docs/workflows/schedule-gates.md) | Pricing | submitted service, modifiers, service date | Record a Revenue Integrity question and retain the original | Await written confirmation or a linked corrected submission | Human | [schedule/SOURCE_CODING](../scripts/managed-processing.mjs) |

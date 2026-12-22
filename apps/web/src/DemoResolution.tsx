@@ -1,5 +1,6 @@
 import {
   demoReferenceInput,
+  demoClinician,
   matchesDemoReference,
   type DemoReferenceSnapshot,
   demoResolution,
@@ -12,9 +13,11 @@ import './demoResolution.css';
 export function ReferenceComparison({
   input,
   response,
+  clinician,
 }: {
   input: ReturnType<typeof demoReferenceInput>;
   response?: DemoReferenceSnapshot['response'];
+  clinician?: ReturnType<typeof demoClinician>;
 }) {
   return (
     <div className="resolution-records">
@@ -22,6 +25,7 @@ export function ReferenceComparison({
         <b>Submitted 837</b>
         <span>{input.submitted.subject}</span>
         <span>{input.submitted.context}</span>
+        {clinician && <span>{clinician.role} · {clinician.reference}</span>}
         <span>Service date · {input.serviceDate}</span>
       </div>
       <div>
@@ -33,6 +37,7 @@ export function ReferenceComparison({
           <b>Updated {input.record}</b>
           <span>{response.subject}</span>
           <span>{response.context}</span>
+          {response.clinician && <span>{response.clinician.role} · {response.clinician.reference}</span>}
           <span>
             Effective {response.from} through {response.through}
           </span>
@@ -75,7 +80,7 @@ export function DemoResolution({
   const input = snapshot ?? demoReferenceInput(c);
   const correction =
     input.record === 'provider roster'
-      ? 'The billing provider and facility match.'
+      ? snapshot?.version === 2 ? 'The billing provider, clinician and facility match.' : 'The billing provider and facility match.'
       : input.record === 'coverage history'
         ? 'The member and employer match an active enrollment.'
         : 'The service, claim type and sample rate match.';
@@ -100,7 +105,8 @@ export function DemoResolution({
             input.record +
             ' information for the service date. Pricing and payment remain on hold.'}
       </p>
-      <ReferenceComparison input={input} response={snapshot?.response} />
+      <ReferenceComparison input={input} response={snapshot?.response}
+        clinician={input.record === 'provider roster' && snapshot?.version !== 1 ? demoClinician(c) : undefined} />
       <small>
         Demo · {issue.team} ·{' '}
         {issue.received ? 'Simulated response' : 'Requests use sample records only'}

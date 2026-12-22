@@ -62,7 +62,12 @@ UV --> DONE[Preserve original and block duplicate voids]
 H -->|Yes| HR{Replacement comparison enabled?}
 HR -->|No| C
 HR -->|Yes| EDIT
-D -->|Original| EDIT{Service shape, code, modifiers, site, units and revenue valid?}
+D -->|Original| PROV{Eligible for Pricing with a provisioned roster?}
+PROV -->|No| EDIT
+PROV -->|Yes| ROLE[Benefits completes provider roster correction]
+ROLE -->|Confirmed for this revision| EDIT
+ROLE -->|Evidence needed| FOLLOW
+EDIT{Service shape, code, modifiers, site, units and revenue valid?}
 EDIT -->|No| BAD[Hold for coding review and verify source or mapping]
 BAD --> NA
 EDIT -->|Yes| I{Signed schedule covers every line?}

@@ -24,6 +24,7 @@ const labels = {
   INTERNAL_MAPPING: 'Request a mapping correction from Pricing',
 };
 const guidance: Record<string, string> = {
+  PROVIDER_REVIEW: 'Verify provider participation',
   VERIFY_SCHEDULE: 'Compare each service with its signed rate',
   RATE_MISSING: 'Obtain a dated rate for the missing service',
   AMBIGUOUS_RATE: 'Resolve competing rates with Pricing',
@@ -48,6 +49,7 @@ function title(reason: string) {
 function describe(p: ScheduleInbox['choices'][number]) {
   return [
     p.scheduleVersion,
+    p.rosterVersion && 'Roster ' + p.rosterVersion,
     'Revision ' + p.revision,
     p.professional ? 'Professional' : '',
     p.outpatient ? 'Outpatient' : '',
@@ -125,7 +127,16 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
         </button>
       </div>
     );
-  if (!data || (!controls && !data.rows.length)) return null;
+  const sentToPricing =
+    save.isSuccess &&
+    save.variables.action === 'RECORD' &&
+    save.variables.outcome === 'CONFIRM_PROVIDER';
+  if (!data || (!controls && !data.rows.length))
+    return sentToPricing ? (
+      <p className="panel" role="status">
+        Benefits confirmed the roster. Sent to Pricing with payment on hold.
+      </p>
+    ) : null;
   const active = data.active;
   const openRequest = (r: ScheduleInbox['rows'][number]) =>
     r.disputes?.some(
@@ -189,15 +200,17 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
       )}
       {save.isSuccess && (
         <p role="status">
-          {save.variables.action === 'ACTIVATE'
-            ? 'Revision activated. Rechecks are queued.'
-            : save.variables.action === 'CODING_REPLY'
-              ? 'Response recorded. Payment stays on hold.'
-              : save.variables.action === 'CLOSE_REQUEST'
-                ? 'Request closed. Payment stays on hold.'
-                : save.variables.action === 'STEP'
-                  ? 'Review step saved. No payment or file was sent.'
-                  : 'Finding recorded. Payment stays on hold.'}
+          {sentToPricing
+            ? 'Benefits confirmed the roster. Sent to Pricing with payment on hold.'
+            : save.variables.action === 'ACTIVATE'
+              ? 'Revision activated. Rechecks are queued.'
+              : save.variables.action === 'CODING_REPLY'
+                ? 'Response recorded. Payment stays on hold.'
+                : save.variables.action === 'CLOSE_REQUEST'
+                  ? 'Request closed. Payment stays on hold.'
+                  : save.variables.action === 'STEP'
+                    ? 'Review step saved. No payment or file was sent.'
+                    : 'Finding recorded. Payment stays on hold.'}
         </p>
       )}
       {controls ? (
@@ -281,10 +294,18 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                 </strong>
               </button>
               {selected === row.fingerprint && (
-                <div className="schedule-proof">
+                <div className={row.participation ? 'schedule-proof provider-proof' : 'schedule-proof'}>
                   <small>
                     Claim {row.ordinal} in this submission · Task {row.taskId.slice(0, 8)}
                   </small>
+                  {row.confirmedRoster && <b>Benefits verified roster {row.confirmedRoster}</b>}
+                  {row.participation && (
+                    <ProviderFinding
+                      row={row}
+                      disabled={disabled}
+                      submit={(cmd) => save.mutate(cmd)}
+                    />
+                  )}
                   {row.exposure?.adjustment ? (
                     <FinancialComparison data={row.exposure.adjustment} />
                   ) : (
@@ -412,7 +433,8 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   ))}
                   {row.rateEvidence && <RateEvidence row={row} />}
                   {!row.rateEvidence && row.line && <b>Check service line {row.line}</b>}
-                  {!row.rateEvidence &&
+                  {!row.participation &&
+                    !row.rateEvidence &&
                     !row.replacement?.changes &&
                     row.lines.map((line, i) => {
                       const match = row.matches.find((m) => m.line === line.line);
@@ -437,7 +459,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                         </div>
                       );
                     })}
-                  {!row.outcome && !openRequest(row) && (
+                  {!row.participation && !row.outcome && !openRequest(row) && (
                     <ManagedSteps
                       key={row.taskId + row.steps.join()}
                       guide={guidedTask === row.taskId}
@@ -451,7 +473,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       submit={(cmd) => save.mutate(cmd)}
                     />
                   )}
-                  {openRequest(row) ? null : row.outcome ? (
+                  {row.participation || openRequest(row) ? null : row.outcome ? (
                     <b>
                       {row.outcome === 'CONFIRM_COMPARISON'
                         ? 'Comparison confirmed'
@@ -873,5 +895,99 @@ function ManagedSteps({
         </small>
       )}
     </div>
+  );
+}
+
+function ProviderFinding({
+  row,
+  disabled,
+  submit,
+}: {
+  row: ScheduleInbox['rows'][number];
+  disabled: boolean;
+  submit: (command: ScheduleCommand) => void;
+}) {
+  const proof = row.participation!;
+  const [request, setRequest] = useState(false);
+  const confirm = proof.matched && !request;
+  return (
+    <>
+      <div>
+        <b>Roster {proof.version}</b>
+        <span>Verified through {proof.through}</span>
+      </div>
+      {row.lines.map((line, i) => (
+        <div className="provider-checks" key={i}>
+          <b>
+            Line {line.line} ·{' '}
+            {line.dates.map((d) => d.replace(/^(....)(..)(..)$/, '$1-$2-$3')).join(' – ')}
+          </b>
+          {proof.findings
+            .filter((f) => f.line === line.line)
+            .map((f) => (
+              <div key={f.role}>
+                <div>
+                  <span>
+                    {{ billing: 'Billing', rendering: 'Rendering', attending: 'Attending' }[f.role]}
+                    {f.override && ' · Line override'}
+                  </span>
+                  <small>{f.suffix ? 'NPI ending in ' + f.suffix : 'No valid NPI'}</small>
+                  {f.periods.map((period, index) => (
+                    <small key={index}>
+                      {period.participating ? 'Participating' : 'Nonparticipating'} · <time>{period.start}</time> to <time>{period.end}</time>
+                    </small>
+                  ))}
+                </div>
+                <strong data-match={f.result === 'Matched'}>{f.result}</strong>
+              </div>
+            ))}
+        </div>
+      ))}
+      {row.outcome ? (
+        <p>
+          Request recorded. Benefits must obtain dated evidence from the roster owner. An
+          administrator can activate the corrected revision for recheck. Payment remains on hold.
+        </p>
+      ) : (
+        <form
+          key={String(confirm)}
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit({
+              action: 'RECORD',
+              taskId: row.taskId,
+              fingerprint: row.fingerprint,
+              confirmed: true,
+              outcome: confirm ? 'CONFIRM_PROVIDER' : 'REQUEST_EVIDENCE',
+            });
+          }}
+        >
+          <p>
+            {confirm
+              ? 'Pricing will review the signed fee schedule. Payment stays on hold.'
+              : 'Contact the roster owner for dated evidence. This records the request internally and keeps the claim on hold.'}
+          </p>
+          <Confirm
+            disabled={disabled}
+            label={confirm ? 'Confirm and send to Pricing' : 'Record evidence request'}
+            text={
+              confirm
+                ? 'I verified each provider role for the service dates.'
+                : 'I reviewed the roster and need further evidence.'
+            }
+          />
+          {proof.matched && (
+            <button
+              className="claim-button"
+              type="button"
+              disabled={disabled}
+              onClick={() => setRequest(!request)}
+            >
+              {confirm ? 'Request clarification' : 'Back to confirmation'}
+            </button>
+          )}
+        </form>
+      )}
+    </>
   );
 }

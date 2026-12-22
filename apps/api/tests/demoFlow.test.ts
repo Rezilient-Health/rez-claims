@@ -464,6 +464,14 @@ test('an expired saved response is viewable and rejectable, never confirmable', 
   const path = join(dir, 'review-history.json');
   const original = JSON.parse(readFileSync(path, 'utf8'));
   const event = original.at(-1);
+  assert.equal(event.snapshot.version, 2);
+  const clinician = event.snapshot.response.clinician;
+  event.snapshot.response.clinician = { ...clinician, role: clinician.role === 'Rendering' ? 'Attending' : 'Rendering' };
+  writeFileSync(path, JSON.stringify(original));
+  const wrongRole = createPreview(dir);
+  assert.deepEqual(wrongRole.list().find(c => c.id === id)!.flowActions, ['Reject provider match']);
+  assert.equal(wrongRole.update({ id, revision: 5, action: 'Confirm provider match' }), false);
+  event.snapshot.response.clinician = clinician;
   event.snapshot.response.through = '2026-12-07';
   writeFileSync(path, JSON.stringify(original));
   const restored = createPreview(dir);

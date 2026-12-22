@@ -18,6 +18,15 @@ export function scheduleQueueItem(row: Row): {
   state: (typeof reviewStates)[number];
   next: string;
 } {
+  if (row.participation) {
+    if (row.outcome) return { state: 'Waiting', next: 'Await a revised roster from the source' };
+    return {
+      state: 'Review',
+      next: row.participation.matched
+        ? 'Confirm the dated matches before Pricing'
+        : 'Check the flagged provider roles with the roster owner',
+    };
+  }
   const dispute = row.disputes?.at(-1);
   const latest = dispute?.events.at(-1);
   if (latest?.decision === 'AUTHORIZE')

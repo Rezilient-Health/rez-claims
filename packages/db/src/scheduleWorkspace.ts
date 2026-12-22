@@ -1,4 +1,4 @@
-import {correctionAudit} from './correctionAudit.js';
+import { correctionAudit } from './correctionAudit.js';
 import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -30,8 +30,12 @@ export type ScheduleHost = {
   readVerifiedArchive: (hash: string) => Promise<Uint8Array | null | undefined>;
 };
 function summary(p: ProcessingPolicy) {
-  const { mappings, sourceSha256, ...profile } = p;
-  return { ...profile, fingerprint: digest(p) };
+  const { mappings, sourceSha256, providerRoster, ...profile } = p;
+  return {
+    ...profile,
+    ...(providerRoster && { rosterVersion: providerRoster.version }),
+    fingerprint: digest(p),
+  };
 }
 
 // One trusted host per employer scope. Only preconfigured profiles can be selected.
@@ -60,6 +64,18 @@ export function scheduleWorkspace(
     new Set(profiles.map((p) => p.revision)).size !== profiles.length
   )
     throw Error('INVALID_SCOPE');
+  const rosterVersions = new Map<string, string>();
+  for (const p of profiles) {
+    const r = p.providerRoster;
+    if (!r) continue;
+    if (
+      r.organization !== p.organization ||
+      r.group !== p.group ||
+      (rosterVersions.has(r.version) && rosterVersions.get(r.version) !== digest(r))
+    )
+      throw Error('INVALID_ROSTER_SCOPE');
+    rosterVersions.set(r.version, digest(r));
+  }
   const scope = first;
   const route = structuredClone(host.route);
   async function active(tx: Tx) {
@@ -87,12 +103,15 @@ export function scheduleWorkspace(
  ORDER BY t.receipt_id,t.ordinal`;
   }
   return {
-    async correctionExport(employee:EmployeeAudit,requestId:string){
-      return db.$transaction(async tx=>{
-        const p=await active(tx);
-        if(!p)throw Error('NO_POLICY');
-        return correctionAudit(tx,employee,p,requestId);
-      },{isolationLevel:'RepeatableRead'});
+    async correctionExport(employee: EmployeeAudit, requestId: string) {
+      return db.$transaction(
+        async (tx) => {
+          const p = await active(tx);
+          if (!p) throw Error('NO_POLICY');
+          return correctionAudit(tx, employee, p, requestId);
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
     },
     async activeRevision() {
       return (await db.$transaction(active))?.revision ?? null;
@@ -137,6 +156,8 @@ export function scheduleWorkspace(
                 revision: number;
                 data: {
                   guidance?: { provider: string; action: string };
+                  participation?: unknown;
+                  confirmedRoster?: string;
                   rateEvidence?: unknown;
                   assignmentHash?: string;
                   replacement?: unknown;
@@ -242,6 +263,10 @@ export function scheduleWorkspace(
                 ? { requestedAt: requested.toISOString() }
                 : {}),
               ...row,
+              ...(data.participation && employee.role === 'benefits'
+                ? { participation: data.participation }
+                : {}),
+              ...(data.confirmedRoster ? { confirmedRoster: data.confirmedRoster } : {}),
               ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),
               guidance:
                 data.guidance && currentGuide(data.guidance)
@@ -288,6 +313,7 @@ export function scheduleWorkspace(
         return db.$transaction(async (tx) => {
           const prev = await active(tx);
           if ((prev?.revision ?? 0) !== cmd.previous) throw Error('STALE_POLICY');
+          if (prev?.providerRoster && !profile.providerRoster) throw Error('ROSTER_REQUIRED');
           if (profile.professional || profile.outpatient) {
             await tx.$queryRaw`SELECT id FROM fee_schedules WHERE version=${profile.scheduleVersion} FOR UPDATE`;
             await tx.$queryRaw`SELECT entry_id FROM fee_schedule_entries WHERE schedule_id IN (SELECT id FROM fee_schedules WHERE version=${profile.scheduleVersion}) ORDER BY entry_id FOR SHARE`;

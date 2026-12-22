@@ -24,6 +24,7 @@ import {
   type ManagedSettings,
 } from '@rez-claims/contracts';
 import {
+  providerParticipation,
   compareAdjustment,
   submissionGate,
   replacementGate,
@@ -102,7 +103,7 @@ export function createScheduleTasks(
       const policy = ProcessingPolicy.parse(configuration);
       const bytes = Buffer.from(source);
       const profile = structuredClone(route);
-      const submission = sign && structuredClone(sign);
+      let submission = sign && structuredClone(sign);
       if (profile.direction !== 'inbound' || profile.usage !== 'T')
         throw Error('TEST_INBOUND_ONLY');
       return db.$transaction(
@@ -186,6 +187,154 @@ export function createScheduleTasks(
             gate.reason === 'NON_ORIGINAL'
               ? followupRoute(item, policy, history ?? { history: [] })
               : undefined;
+          const policyHash = digest(policy);
+          const latest = await tx.local_schedule_tasks.findFirst({
+            where: { receipt_id: receiptId, ordinal },
+            orderBy: { revision: 'desc' },
+            include: { review: true },
+          });
+          if (latest && assignments) {
+            const saved = latest.evidence as { group?: string };
+            if (saved.group && saved.group !== policy.group) throw Error('STALE_POLICY');
+          }
+          if (
+            latest &&
+            (latest.policy_revision > policy.revision ||
+              (latest.policy_revision === policy.revision && latest.policy_hash !== policyHash) ||
+              (latest.evidence as { organization: string }).organization !== policy.organization)
+          )
+            throw Error('STALE_POLICY');
+          // A provider finding belongs to this archived ordinal and this provisioned
+          // policy only. Never carry a confirmation to a different roster revision.
+          const roster = policy.providerRoster;
+          let providerEvent: string | undefined;
+          if (roster && primary === 'Pricing' && item.frequency === '1') {
+            const comparison = providerParticipation(item, policy.organization, roster);
+            if (!('findings' in comparison) || !comparison.findings.length)
+              throw Error('UNVERIFIED_PROVIDER_SOURCE');
+            const matched = comparison.findings.every((f) => f.result === 'Matched');
+            const evidence = {
+              owner: 'benefits',
+              organization: policy.organization,
+              group: policy.group,
+              archive: receipt.sha256,
+              form: item.form,
+              ...(assignment && { assignmentHash: digest(assignment) }),
+              participation: {
+                version: roster.version,
+                through: roster.verifiedThrough,
+                matched,
+                findings: comparison.findings,
+              },
+              lines: item.lines.map((l) => ({
+                line: l.number,
+                billedCents: l.cents,
+                units: l.units,
+                dates: l.dates,
+              })),
+              gate: {
+                reason: 'PROVIDER_REVIEW',
+                status: 'HELD',
+                paymentAllowed: false,
+                line: null,
+                matches: [],
+              },
+            };
+            const fingerprint = digest({ receiptId, ordinal, policyHash, evidence });
+            const previous = await tx.local_schedule_tasks.findFirst({
+              where: { receipt_id: receiptId, ordinal, policy_hash: policyHash, fingerprint },
+              orderBy: { revision: 'desc' },
+              include: { review: { include: { event: true } } },
+            });
+            const decision = previous?.review;
+            if (decision?.outcome === 'CONFIRM_PROVIDER') {
+              const event = decision.event;
+              if (
+                !matched ||
+                !decision.confirmed ||
+                event.entity !== 'schedule_task' ||
+                event.entity_id !== previous?.id ||
+                event.action !== decision.outcome ||
+                event.employee_role !== 'benefits' ||
+                !event.employee_id
+              )
+                throw Error('UNVERIFIED_PROVIDER_REVIEW');
+              providerEvent = decision.event_id;
+            } else if (!submission) {
+              const task =
+                latest?.fingerprint === fingerprint
+                  ? latest
+                  : await tx.local_schedule_tasks.create({
+                      data: {
+                        receipt_id: receiptId,
+                        ordinal,
+                        revision: (latest?.revision ?? 0) + 1,
+                        policy_revision: policy.revision,
+                        policy_hash: policyHash,
+                        fingerprint,
+                        evidence,
+                      },
+                    });
+              return {
+                taskId: task.id,
+                revision: task.revision,
+                fingerprint,
+                evidence,
+                outcome: task.id === previous?.id ? (decision?.outcome ?? null) : null,
+              };
+            } else {
+              const { employee, review } = submission;
+              if (
+                !previous ||
+                previous.id !== latest?.id ||
+                decision ||
+                review.taskId !== previous.id ||
+                review.fingerprint !== fingerprint
+              )
+                throw Error('STALE_REVIEW');
+              if (
+                employee.role !== 'benefits' ||
+                !employee.employeeId ||
+                !review.confirmed ||
+                !('outcome' in review) ||
+                review.dispute ||
+                !(
+                  review.outcome === 'REQUEST_EVIDENCE' ||
+                  (matched && review.outcome === 'CONFIRM_PROVIDER')
+                )
+              )
+                throw Error('REVIEW_NOT_ALLOWED');
+              const event = await tx.audit_events.create({
+                data: {
+                  actor: 'benefits',
+                  employee_id: employee.employeeId,
+                  employee_role: 'benefits',
+                  entity: 'schedule_task',
+                  entity_id: previous.id,
+                  action: review.outcome,
+                },
+              });
+              await tx.local_schedule_reviews.create({
+                data: {
+                  event_id: event.id,
+                  task_id: previous.id,
+                  outcome: review.outcome,
+                  confirmed: true,
+                },
+              });
+              if (review.outcome === 'REQUEST_EVIDENCE')
+                return {
+                  taskId: previous.id,
+                  revision: previous.revision,
+                  fingerprint,
+                  evidence,
+                  outcome: review.outcome,
+                };
+              // Queue Pricing atomically. The Benefits signature cannot sign its finding.
+              providerEvent = event.id;
+              submission = undefined;
+            }
+          }
           const owner = followup?.role ?? roles[primary];
           if (!owner) throw Error('UNKNOWN_OWNER');
           const unpaid = assignment?.unpaidOriginal;
@@ -296,6 +445,7 @@ export function createScheduleTasks(
               ? verifyCorrectionChain(item, adjustment, financial.correctionFiles)
               : undefined;
           const evidence = {
+            ...(providerEvent && roster ? { providerEvent, confirmedRoster: roster.version } : {}),
             ...(financial && followup?.step !== 'VERIFY_PRIOR_FINANCES' && !settlement
               ? {
                   exposure: {
@@ -348,24 +498,7 @@ export function createScheduleTasks(
             gate,
             plan,
           };
-          const policyHash = digest(policy);
           let fingerprint = digest({ receiptId, policyHash, evidence });
-          const latest = await tx.local_schedule_tasks.findFirst({
-            where: { receipt_id: receiptId, ordinal },
-            orderBy: { revision: 'desc' },
-            include: { review: true },
-          });
-          if (latest && assignments) {
-            const saved = latest.evidence as { group?: string };
-            if (saved.group && saved.group !== policy.group) throw Error('STALE_POLICY');
-          }
-          if (
-            latest &&
-            (latest.policy_revision > policy.revision ||
-              (latest.policy_revision === policy.revision && latest.policy_hash !== policyHash) ||
-              (latest.evidence as { organization: string }).organization !== policy.organization)
-          )
-            throw Error('STALE_POLICY');
           // JSONB reorders object keys. Rebuild the prior advisory fields in their
           // original order and use the freshly verified claim facts for every other field.
           if (latest && rateEvidence && latest.fingerprint !== fingerprint) {
@@ -443,6 +576,7 @@ export function createScheduleTasks(
               review.confirmed !== true ||
               ('outcome' in review &&
                 (!scheduleOutcomes.includes(review.outcome) ||
+                  review.outcome === 'CONFIRM_PROVIDER' ||
                   (codingRoutes.some((route) => route === review.outcome) &&
                     (!rateEvidence || owner !== 'pricing' || !assignment || replacement)) ||
                   (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')))

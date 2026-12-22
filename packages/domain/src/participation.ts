@@ -36,6 +36,7 @@ export function providerParticipation(claim: Claim, organization: string, source
       ...(claim.form === '837I' ? [['attending', claim.attending] as const] : []),
     ] as const;
     return roles.map(([role, npi]) => {
+      let periods: { start: string; end: string; participating: boolean }[] = [];
       const check = () => {
         if (
           !date ||
@@ -48,11 +49,20 @@ export function providerParticipation(claim: Claim, organization: string, source
         const matches = records.filter(
           (r) => r.role === role && r.npi === npi && r.start <= date && date <= r.end,
         );
+        periods = matches.map(({ start, end, participating }) => ({ start, end, participating }));
         if (matches.length > 1) return 'Clarify overlapping entries';
         if (!matches.length) return 'Request dated participation';
         return matches[0]!.participating ? 'Matched' : 'Review nonparticipation';
       };
-      return { role, line: line.number, result: check() };
+      const result = check();
+      return {
+        role,
+        line: line.number,
+        result,
+        periods,
+        suffix: npi && validNpiChecksum(npi) ? npi.slice(-4) : null,
+        override: role === 'rendering' && line.rendering !== undefined,
+      };
     });
   });
   const passed = findings.every((f) => f.result === 'Matched');

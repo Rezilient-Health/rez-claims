@@ -64,6 +64,14 @@ try {
   await second.goto(url);
   await button(second, 'Claim actions').click();
   await button(second, accept).waitFor();
+  for(const page of [first,second]){
+    const panel=page.getByRole('region',{name:'Exception resolution'});
+    assert.equal(await panel.getByText(/DEMO-CLINICIAN-/).count(),2);
+    if (process.env.PROVIDER_SHOTS) {
+      const side = page.locator('.workflow-panel:visible').filter({has:panel}).last();
+      await side.screenshot({path:process.env.PROVIDER_SHOTS+'sidebar-'+page.viewportSize().width+'.png'});
+    }
+  }
   await button(first, reject).click();
   await button(first, request).waitFor();
   const rejected = read();
