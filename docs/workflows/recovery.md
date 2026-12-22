@@ -1,0 +1,30 @@
+# Synthetic backup and restore
+
+Operations runs this drill on disposable data. Admins can inspect the diagram. A successful rehearsal confers no deployment or financial authority.
+
+```mermaid
+flowchart TD
+A[Prepare a paused synthetic source] --> B[Record manifest and retain fingerprint separately]
+B --> C{Fingerprint, dump and archive match?}
+C -->|No| H[Keep stopped. Preserve originals and record failed verification]
+C -->|Yes| D[Restore to a new isolated database and directory]
+D --> E{All evidence required by this version present?}
+E -->|No| H
+E -->|Yes| F[Apply migrations only to the disposable copy]
+F --> G{Version fourteen or later?}
+G -->|Yes| J{Failed jobs linked and control allocation rolls back?}
+J -->|No| H
+J -->|Yes| K
+G -->|Earlier drill| K[Verify only the declared claim and settlement evidence]
+K --> L{Evidence matches?}
+L -->|No| H
+L -->|Yes| M{Pending synthetic remittance in scope?}
+M -->|No| P[Record verified drill version and time]
+M -->|Yes| N[Resume one local 835 and restart worker]
+N --> O{Exactly one publication and all protected evidence unchanged?}
+O -->|No| H
+O -->|Yes| P
+H --> Q[Investigate discrepancies before starting a fresh restore]
+```
+
+If a release fails, stop writers and retain the prior release, database and files together. Verify schema compatibility and reconcile any outbound side effects before requesting a rollback decision. Never rerun a payment from a backup.

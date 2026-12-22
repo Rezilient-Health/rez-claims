@@ -75,6 +75,13 @@ export function RecoveryStatusPanel() {
                   <span>Referral, specialist note, evidence and audit history matched</span>
                 </div>
               )}
+              {data.version >= 14 && (
+                <div className="op-line">
+                  <strong>Worker recovery verified</strong>
+                  <span>Failed jobs stayed in the follow-up queue.</span>
+                  <span>The test allocation rolled back without using a control number.</span>
+                </div>
+              )}
               {data.version >= 13 && (
                 <div className="op-line">
                   <strong>Pilot records matched</strong>

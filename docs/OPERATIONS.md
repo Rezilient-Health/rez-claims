@@ -12,6 +12,8 @@ Choose **Review only** for the specialist record or **Claim history** for a sing
 
 Run `npm run test:handoff` against the disposable database. Manifest 12 adds an independent digest of all review links in the fresh exercise. Operations → Tests shows “Review history verified” after a matching restore and restart. Manifest 13 adds **Pilot records matched**. Keep the original fingerprint separate from the dump. The recovery drill compares receipts, jobs, batches, claims, mixed-file identities, claim events, documents, ledger entries, bank dispatches, reservation groups, review actions and audit events in a consistent UTC snapshot. It checks the restored rows before replay and allows only the pending 835 publication and its exact related changes. The second restart must match the first, including generated IDs and timestamps. Earlier manifests report only the evidence they contain.
 
+[Manifest 14](workflows/recovery.md) adds a dedicated exhausted job and an outbound control sequence. Compare every dead letter and control counter before migration, after migration, after local publication and after restart. The probe allocates the next number inside a transaction and rolls it back. A missing failure, an unexpected acknowledgment or an added or changed counter blocks verification. Prior drill versions retain their original coverage. The recorded result is a local rehearsal only.
+
 If comparison fails, keep processing stopped. Retain the original backup, fingerprint and archive. Compare the restored claim owner, status and evidence with the source and reconcile all financial effects before another attempt. Never edit a retained manifest to make the drill pass. The result covers the isolated synthetic rehearsal only.
 
 ## Read a workflow revision
@@ -380,8 +382,10 @@ Run `node scripts/service-monitor-browser.mjs` against disposable PostgreSQL aft
 node --input-type=module -e "import {localRuns} from './.local/prior/apps/worker/dist/localRuns.js'; import {rehearseRollback} from './scripts/worker-rollback.mjs'; await rehearseRollback(localRuns)"
 ```
 
-4. Confirm one original settlement, one published 835 and unchanged service history after two polls on each build. Stop on mismatched amounts, duplicate actions, missing evidence or incompatible migrations. Keep the source stopped and recover forward if an older binary cannot safely use the current schema. Do not downgrade the database to make a rehearsal pass.
+4. Confirm one original settlement, one published 835, unchanged service history, retained failed jobs and unchanged control counters after two polls on each build. Stop on mismatched amounts, duplicate actions, missing evidence or incompatible migrations. Keep the source stopped and recover forward if an older binary cannot safely use the current schema. Do not downgrade the database to make a rehearsal pass.
 5. Record elapsed recovery time, observed data loss, incident owner, evidence and unresolved effects. Operations and Finance must reconcile the actual partner and bank records separately before considering any live restart. Recovery objectives, escalation contacts and release authority remain unconfirmed.
+
+On December 22 the synthetic rollback used worker 685b483 against the candidate schema based on 5e0e126. The schema retained the newer plan attribution checks. The worker pair preserved the service records, pending failure, controls and one simulated $125 settlement with one 835. This exercise does not establish production rollback compatibility.
 
 Local evidence on December 21 used prior worker 495a300 and candidate 8c00cee with an additive service log. The result covers this worker pair and the disposable database only.
 
