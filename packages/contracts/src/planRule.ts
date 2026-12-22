@@ -199,3 +199,27 @@ export function supportSummary(item:SupportRecord) {
     {SUPPORTS:'Supports the provision',CONFLICTS:'Conflicting evidence',INCOMPLETE:'Incomplete evidence'}[r.outcome],
     ...(r.balances ? [balanceSummary(r.balances,r.serviceDate)] : []), 'Response '+item.response] : [])].join(' · ');
 }
+
+// Review notes and prior-claim comparisons preserve the current evidence task.
+// Never infer continuity across a revision gap or a change of owner.
+export function activeEvidenceUpdate<T extends {
+  revision: number;
+  action: string;
+  owner: string;
+  acting_role?: string | null;
+  support_record?: unknown;
+  plan_record?: unknown;
+  investigation?: unknown;
+  roster_record?: unknown;
+  proposal?: unknown;
+}>(updates: readonly T[], revision: number): T | undefined {
+  const byRevision = new Map(updates.map(u => [u.revision, u]));
+  if (byRevision.size !== updates.length) return;
+  for (let n = revision; n > 0; n--) {
+    const row = byRevision.get(n);
+    if (!row) return;
+    if (row.support_record || row.plan_record) return row;
+    if (row.action !== 'NOTE' || row.owner !== 'REVIEWER' || row.acting_role !== 'REVIEWER' ||
+        row.investigation || row.roster_record || row.proposal) return;
+  }
+}

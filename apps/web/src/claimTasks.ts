@@ -1,4 +1,4 @@
-import { claimLedgerIssue, ledgerMatches, payoutReview, remittanceTeam } from '@rez-claims/contracts';
+import { activeEvidenceUpdate, claimLedgerIssue, ledgerMatches, payoutReview, remittanceTeam } from '@rez-claims/contracts';
 import { rejectionReview, serviceWork, type ServiceWork } from '@rez-claims/contracts';
 import type { CaseRow, LocalRuns, Operator } from '@rez-claims/contracts';
 
@@ -124,7 +124,8 @@ function workflowTasks(
   if (docs.some((d) => d.kind !== '835' && d.state === 'Queued'))
     return [task('Intake', 'automation', 'Publish acknowledgments')];
   const last = local ? c.updates.at(-1) : undefined;
-  const current = local && last?.revision === c.version ? last : undefined;
+  const current = local ? activeEvidenceUpdate(c.updates, c.version) ??
+    (last?.revision === c.version ? last : undefined) : undefined;
   const plan = local ? current?.plan_record?.step ??
     (current?.action==='RETURN' && c.updates.at(-2)?.plan_record?.step==='NO_RULE' ? 'NO_RULE' : undefined) : c.planStep;
   const planTask = plan && {

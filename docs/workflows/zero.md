@@ -55,7 +55,8 @@ K --> M
 M -->|Missing| N[Draft an internal evidence request for Claims Review]
 N --> O[Review the draft and explicitly confirm]
 O --> P[Record the reason and keep payment held]
-P --> R[Record dated response and source]
+P --> KEEP[Keep the same open request across reviewer notes and prior claim comparisons]
+KEEP --> R[Record dated response and source]
 R --> S{Matches request, revision and provision?}
 S -->|No| T[Correct the response or reload the claim]
 T --> R
@@ -69,7 +70,9 @@ BC -->|Missing or conflict| W
 V -->|No or disputed| W[Record dispute and request new source]
 W --> Y[Claims Review queue shows awaiting corrected evidence]
 Y --> R
-V -->|Yes| X[Claims reviewer explicitly confirms evidence]
+V -->|Yes| CHECK{Original zero price, roster and schedule still verified?}
+CHECK -->|No| PRICING
+CHECK -->|Yes| X[Claims reviewer explicitly confirms evidence]
 X --> BD{Written allowance differs from price?}
 BD -->|Yes| BE[Reviewer confirms discrepancy and sends to Pricing]
 BE --> BF[Compare written allowance and dated schedule with optional guidance]

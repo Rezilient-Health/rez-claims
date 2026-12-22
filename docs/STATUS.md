@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1738 · 4.8 Zero-pay resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1737 · 4.9 Benefit design · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.7 Duplicate resolution audit verification · local, pending acceptance |
-| Current item | 4.8 Zero-pay resolution · RP-1738 |
+| Previous item | 4.8 Zero-payment evidence continuity · local, pending acceptance |
+| Current item | 4.9 Benefit design · RP-1737 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1727-duplicate-audit / 58112fc |
-| Scope / paths | Zero-pay evidence and adjudication |
-| Next concrete step | Trace zero-dollar findings through evidence, policy decision and recheck without repeat referral |
-| Next item in phase | 4.9 Benefit design |
-| Next queued package | 4.9 Benefit design |
+| Branch / base | work/rp-1738-active-support / b89075c |
+| Scope / paths | Benefit comparisons and balance history |
+| Next concrete step | Verify benefit periods, opening credits, late service lines, reversals and rollover in isolation |
+| Next item in phase | 4.10 Finalization |
+| Next queued package | 4.10 Finalization |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 433 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.8 Zero-payment evidence continuity
+
+Reproduced an open request disappearing after a reviewer note. The queue, assisted and manual review now retain the same request and response through consecutive notes and prior comparisons. Confirmation rechecks the original zero amount and pinned references. Verified two held claims, stale schedule rejection, duplicate request rejection, corrected response and Pricing referral. All 434 tests passed. Inspected the desktop and phone flow and diagram. Policy disposition and workflow approval remain open.
 
 ## December 21 · 4.7 Duplicate resolution audit verification
 

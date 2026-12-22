@@ -114,7 +114,7 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
       </div>
       {step === 'REQUEST' && (
         <p>
-          {claim.updates.at(-1)?.note.replace('Manual review pending. I reviewed the findings. ', '')}
+          {claim.updates.find(u => u.revision === record.requestRevision)?.note.replace('Manual review pending. I reviewed the findings. ', '')}
         </p>
       )}
       {step === 'SOURCE_DISPUTE' && <p>{supportNotes.SOURCE_DISPUTE}</p>}

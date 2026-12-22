@@ -1,7 +1,7 @@
 import { PlanRuleReview, VerifiedPlan, verifiedRule } from './PlanRuleReview.js';
 import { SupportReview } from './SupportReview.js';
 import { decisions } from './decisionLibrary.js';
-import { absenceSummary, latestPlan, planProgress, planPending, nextPlanEvidence } from '@rez-claims/contracts';
+import { activeEvidenceUpdate, absenceSummary, latestPlan, planProgress, planPending, nextPlanEvidence } from '@rez-claims/contracts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { allowed, type LocalCommand, type LocalRuns, type Operator } from '@rez-claims/contracts';
@@ -35,7 +35,7 @@ const routes = [
 
 export function awaitingEvidence(claim: Claim) {
   const last = claim.updates.at(-1);
-  return !!last?.support_record || !!last && ['NOTE','ASSIGN'].includes(last.action) && last.note.startsWith(routes[2].note);
+  return !!activeEvidenceUpdate(claim.updates, claim.version)?.support_record || !!last && ['NOTE','ASSIGN'].includes(last.action) && last.note.startsWith(routes[2].note);
 }
 
 // The full submitted statement remains available in the claim audit trail.
@@ -71,7 +71,7 @@ function ZeroDecision({ claim, batch, role, disabled, submit }: ZeroProps) {
   const verified = latestPlan(claim.updates)?.plan_record;
   const planEvent = verified?.step === 'VERIFY' && verified.reference ? verified.event : undefined;
   const reference = planEvent && plan === 'VERIFY' ? verifiedRule(claim) : undefined;
-  const support = last?.support_record;
+  const support = activeEvidenceUpdate(claim.updates, claim.version)?.support_record;
   const canReview = (role === 'reviewer' || role === 'sandbox') && claim.owner === 'REVIEWER' && !claim.escalated;
   const evidence = reference && nextPlanEvidence(reference);
   const pending = last && awaitingEvidence(claim);
@@ -79,7 +79,7 @@ function ZeroDecision({ claim, batch, role, disabled, submit }: ZeroProps) {
   const valid = /^[a-zA-Z .,!?'-]{3,85}$/.test(reason.trim()) && /[a-zA-Z]{2}/.test(reason);
   const [changing, change] = useState(false);
   if (support) {
-    if (last.revision !== claim.version || !reference || support.planEvent !== planEvent)
+    if (!reference || support.planEvent !== planEvent)
       return <p role="alert">The claim or plan changed. Refresh and verify the latest evidence before continuing.</p>;
     return <SupportReview record={support} claim={claim}
       disabled={disabled} canReview={canReview} submit={submit}/>;

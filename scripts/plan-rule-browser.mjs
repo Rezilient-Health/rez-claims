@@ -203,7 +203,19 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
       await page.setViewportSize({width:1440,height:900});
       await support.waitFor();
     };
+    const followUp = async () => {
+      const claim = await current(ids[0]);
+      await store.command({
+        action:'review_update', id:claim.id, version:claim.version, operation:'NOTE',
+        owner:'REVIEWER', note:'Checked correspondence with the plan.',
+      }, 'reviewer');
+    };
+    await followUp();
     await verifyQueue('Awaiting written evidence',1440);
+    await support.getByText(/deductible balances/).waitFor();
+    assert.equal(await button('Request accumulator evidence').count(), 0);
+    assert.equal(await page.getByText(/Source · Member cost share/).count(), 0);
+    if(process.env.PLAN_SHOTS) await support.screenshot({path:process.env.PLAN_SHOTS+'after-note.png'});
     const attest = support.getByRole('checkbox');
     const enterReply = async (source,outcome) => {
       await button('Record response').click();
@@ -274,6 +286,7 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await attest.check();
     await button('Confirm evidence').click();
     await support.getByText('Pricing review needed').waitFor();
+    await followUp();
     await verifyQueue('Pricing review needed',320);
     const resolved=await current(ids[0]);
     assert.deepEqual([resolved.claim,resolved.payment,resolved.remit],['HELD','NONE','NONE']);
