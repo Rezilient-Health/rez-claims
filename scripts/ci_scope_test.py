@@ -139,6 +139,19 @@ class ValidationScope(unittest.TestCase):
         self.assertTrue(select("pull_request", {"scripts/certification-drill.mjs"})["templates"])
         self.assertTrue(select("pull_request", {"scripts/registered-report-browser.mjs"})["reports"])
 
+    def test_ledger_evidence(self):
+        for path in ("packages/db/src/localLedger.ts",
+                     "packages/db/prisma/migrations/20261222000100_funding_evidence/migration.sql"):
+            plan = select("pull_request", {path})
+            self.assertTrue(plan["batch_funding"] and plan["posting"])
+
+    def test_batch_funding(self):
+        for path in ("scripts/batch-shortfall.mjs", "apps/web/src/Operations.tsx",
+                     "packages/db/src/LocalClaims.ts", "packages/domain/src/funding.ts"):
+            plan = select("pull_request", {path})
+            self.assertTrue(plan["batch_funding"] and plan["browser"] and plan["postgres"])
+        self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["batch_funding"])
+
     def test_reports(self):
         for path in ("apps/api/src/employeeAccess.ts", "apps/web/src/SomeReport.tsx",
                      "apps/web/src/QueueAging.tsx", "scripts/registered-report-browser.mjs"):

@@ -145,3 +145,37 @@ test('contradictory funding and payout replies stay unconfirmed until a clean lo
   );
   await assert.rejects(blocked.availableCents(), /INVALID_BALANCE/);
 });
+
+test('ambiguous absence cannot trigger authorization or submission', async () => {
+  const steps: string[] = [];
+  const client = bank(async (url, init) => {
+    if (init?.method === 'POST') throw Error('unexpected payout');
+    if (String(url).endsWith('funding/'))
+      return Response.json({ currency: 'USD', availableCents: 50000 });
+    const body = '{"state":"ACCEPTED","st\\u0061te":"NOT_FOUND","clientReference":"' +
+      payment.clientReference + '"}';
+    return new Response(body, { status: 404 });
+  });
+  await assert.rejects(dispatchReserved(client, async step => {
+    steps.push(String(step));
+    return step === 'inspect' ? { payment, pending: false } : undefined;
+  }), /BANK_OUTCOME_UNKNOWN/);
+  assert.deepEqual(steps, ['inspect']);
+});
+
+test('reject duplicate decisions and cent tokens rounded by JSON decoding', async () => {
+  const row = { ...payment, bankReference: randomUUID(), currency: 'USD', state: 'SETTLED' };
+  const wire = JSON.stringify(row);
+  for (const body of [
+    wire.replace('{', '{"state":"REJECTED",'),
+    wire.replace('"amountCents":12500', '"amountCents":12500.00000000000001'),
+  ]) {
+    const client = bank(async () => new Response(body));
+    await assert.rejects(client.lookup(payment), /BANK_MISMATCH/);
+    await assert.rejects(client.submit(payment), /BANK_MISMATCH/);
+  }
+  for (const token of ['12500.00000000000001', '1.25e4', '0,"availableCents":12500']) {
+    const client = bank(async () => new Response('{"currency":"USD","availableCents":' + token + '}'));
+    await assert.rejects(client.availableCents(), /INVALID_BALANCE/);
+  }
+});

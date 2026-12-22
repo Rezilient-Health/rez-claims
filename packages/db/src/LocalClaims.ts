@@ -2591,12 +2591,23 @@ export function createLocalClaims(
             throw Error('STALE');
           const total = items.reduce((n, c) => n + (LocalReview.parse(c.review).total ?? 0), 0);
           if (input.total !== total) throw Error('AMOUNT_CHANGED');
+          // A shortfall confirmation must never turn into a reservation after a concurrent deposit.
+          if (input.reportShortfall) {
+            if (batch.opening_cents || batch.replenished_at ||
+                items.some((c) => c.payment_state !== 'NONE')) throw Error('STALE');
+            const ledger = await requireRunLedger(tx, batch.id);
+            if (ledger.available !== 0 || ledger.funded !== 0) throw Error('LEDGER_CONFLICT');
+          }
           const trace = randomUUID();
           for (const item of input.items) {
             await applyClaim(tx, { action: 'reserve', ...item }, trace, employee?.role, employee);
             await tx.local_claims.findFirstOrThrow({
-              where: { id: item.id, payment_state: 'RESERVED' },
+              where: { id: item.id, payment_state: input.reportShortfall ? 'AWAITING_FUNDS' : 'RESERVED' },
             });
+          }
+          if (input.reportShortfall) {
+            await audit(trace, 'GROUP_SHORTFALL', 'simulated approver');
+            return;
           }
           await recordGroup(
             tx,

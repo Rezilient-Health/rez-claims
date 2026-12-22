@@ -475,7 +475,8 @@ await browserSandbox((lab) =>
       await page.setViewportSize(phone);
       await page.goto(root + '/operations?tab=Payments&run=' + batch);
       await page.getByText(/Reservation paused/).waitFor();
-      const reserve = page.getByRole('button', { name: 'Approve and reserve batch' });
+      const batchFunding = page.getByRole('region', { name: 'Batch funding', exact: true });
+      const reserve = batchFunding.getByRole('button', { name: 'Approve and reserve batch' });
       assert.ok(await reserve.isDisabled());
       assert.equal((await store.alerts({ batch })).rows[0].kind, 'Schedule mismatch');
       await setRate(2500);
@@ -503,7 +504,7 @@ await browserSandbox((lab) =>
         assert.deepEqual(pending.map(c => c.id).sort(), [sample('facility').id, sample('multi-line').id].sort());
         assert.deepEqual(pending.filter(c => c.acknowledgmentIssue).map(c => c.id),
           blocked ? [sample('facility').id] : []);
-        await page.getByText(/Employer-funded claims · 2 awaiting reservation/).waitFor();
+        await batchFunding.getByText('2 awaiting reservation · $550.00', { exact: true }).waitFor();
       };
       await groupHash('1'.repeat(64));
       await refreshReservation(true);
@@ -513,7 +514,7 @@ await browserSandbox((lab) =>
       assert.equal((await store.alerts({ batch })).total, 0);
       await refreshReservation(false);
       // Activate by keyboard so layout changes cannot redirect the confirmation.
-      await page.getByRole('button', { name: 'Approve and reserve batch', disabled: false }).waitFor();
+      await batchFunding.getByRole('button', { name: 'Approve and reserve batch', disabled: false }).waitFor();
       await reserve.focus();
       assert.ok(await reserve.evaluate(el => el === document.activeElement));
       const request = await verifyConflict(reserve, () => setRate(2501), 'schedule', '/api/operations', async () => {
@@ -529,6 +530,7 @@ await browserSandbox((lab) =>
       const reservationBody = request.postDataJSON();
       assert.equal(reservationBody.action, 'group');
       assert.equal(reservationBody.batch, batch);
+      assert.equal(reservationBody.total, 55000);
       assert.deepEqual(reservationBody.items.map(item => item.id).sort(),
         [sample('facility').id, sample('multi-line').id].sort());
       await page.getByText(/Batch stopped · No funds reserved/).waitFor();

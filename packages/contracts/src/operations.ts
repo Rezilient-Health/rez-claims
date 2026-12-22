@@ -118,6 +118,7 @@ export const OpsCommand = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('group'),
+    reportShortfall: z.literal(true).optional(),
     batch: z.uuid(),
     total: z.int().positive(),
     items: z

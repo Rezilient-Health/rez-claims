@@ -29,21 +29,33 @@ Y -->|Yes| P{Separate positive claim approval and funding authority?}
 P -->|No| Q[Hold for claims review and Finance authority]
 P -->|Yes| S{Claim approval and payee evidence match the same organization, group, contract, plan and site?}
 S -->|No| K
-S -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
+S -->|Yes| Scope{One directory revision across all payees in each scope?}
+Scope -->|No| K
+Scope -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
 T1 -->|No| K
 T1 -->|Yes| B[Group eligible payments]
 B --> C{Each account covers all its groups in the batch?}
 C -->|No| D[Hold batch and confirm replenishment per account]
-D --> C
-C -->|Yes| E[Reserve employer funds]
+D --> Empty{Empty local test account?}
+Empty -->|No| C
+Empty -->|Yes| Record[Finance confirms the shortfall for the current approved group]
+Record --> Lock{Same versions, approvals and empty balance under lock?}
+Lock -->|No| K
+Lock -->|Yes| Wait[Record each hold together without consuming approvals]
+Wait --> Add[Finance confirms test replenishment separately]
+Add --> C
+C -->|Yes| E[Finance confirms the full batch before reserving employer funds]
 E --> F[Independent payment authorization]
 F -->|Approved| R{Original client reference lookup}
-R -->|New instruction and explicit matching absence| G[Initiate payment to verified provider]
+R -->|New instruction and explicit matching absence| Check{Unique reply fields and sufficient confirmed integer cents?}
+Check -->|Yes| G[Initiate payment to verified provider]
+Check -->|Insufficient funds| D
+Check -->|Ambiguous balance| U
 R -->|Uncertain or missing authorization| U
 R -->|Pending instruction with bank record| T
 F -->|Rejected| H[Review payout exception]
 G --> T{Confirmed amount, reference and status?}
-T -->|Missing or contradictory| U[Finance holds funds and checks status by original reference only]
+T -->|Missing, repeated fields or conflicting amount| U[Finance holds funds and checks status by original reference only]
 U --> T
 T -->|Rejected| H
 T -->|Accepted or settled| I[Track bank trace and remittance]

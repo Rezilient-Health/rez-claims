@@ -1,3 +1,4 @@
+import { parseSyntheticObject } from '@rez-claims/domain';
 import type { BankPort, BankRecord, Payout } from '@rez-claims/domain';
 const uuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
@@ -12,6 +13,16 @@ function exactFields(row: unknown, fields: string[]): row is Record<string, unkn
     Object.keys(row).length === fields.length &&
     fields.every((k) => Object.hasOwn(row, k))
   );
+}
+
+// Validate original tokens before acting on a status or a balance. JSON decoding
+// alone can discard duplicate decisions and round a fractional cent to an integer.
+async function bankReply(response: Response, error: string) {
+  try {
+    return parseSyntheticObject(new Uint8Array(await response.arrayBuffer()));
+  } catch {
+    throw Error(error);
+  }
 }
 
 // Single fictional USD account and fixed payee. No account or routing data accepted.
@@ -50,7 +61,7 @@ export class SyntheticBank implements BankPort {
   async availableCents(): Promise<number> {
     const response = await this.request('funding/');
     if (response.status !== 200) throw Error('BANK_UNAVAILABLE');
-    const row = await response.json();
+    const row = await bankReply(response, 'INVALID_BALANCE');
     if (!exactFields(row, ['currency', 'availableCents'])) throw Error('INVALID_BALANCE');
     const { availableCents, currency } = row;
     if (
@@ -71,7 +82,7 @@ export class SyntheticBank implements BankPort {
       : await this.request('status/' + clientReference);
     if (!create && response.status === 404) {
       // A missing route, generic error or stale response cannot prove absence.
-      const missing = await response.json().catch(() => null);
+      const missing = await bankReply(response, 'BANK_OUTCOME_UNKNOWN');
       if (
         missing?.state !== 'NOT_FOUND' ||
         missing.clientReference !== clientReference ||
@@ -81,7 +92,7 @@ export class SyntheticBank implements BankPort {
       return null;
     }
     if (response.status !== 200) throw Error('BANK_UNAVAILABLE');
-    const row = await response.json();
+    const row = await bankReply(response, 'BANK_MISMATCH');
     const fields = ['clientReference', 'amountCents', 'bankReference', 'currency', 'state'];
     if (row?.state === 'RETURNED') fields.push('returnReference');
     if (

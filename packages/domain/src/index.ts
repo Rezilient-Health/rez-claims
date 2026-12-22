@@ -1,3 +1,4 @@
+export { parseSyntheticObject } from './syntheticObject.js';
 export { mixedEligibility } from './mixedEligibility.js';
 export type {
   ClaimFileExchangePort,

@@ -15,6 +15,8 @@ The required `check` job runs on every PR and every push to main. The job summar
 | API exchange drill, reply audit browser or reply restore only | Core plus both 835 event orders on disposable PostgreSQL and Chromium. |
 | Application, shared logic, migration, model instructions, CI, unrecognized paths or unavailable comparison | Broad PR regression. Main runs the full suite. Employee session and report changes also run report drills on PRs. |
 
+The batch funding drill runs on changes to Operations, funding and reservation controls, its test fixture or CI selection, and in full validation. It checks an empty test account, rollback, stale confirmations, replenishment and separate reservation. Run it locally after building with `node scripts/batch-shortfall.mjs`.
+
 Changes combine. A runtime change takes precedence over a smaller category. Use the base SHA of the proposed merge and the previous tip of the full push. Compare both names of a rename. If a multi-commit push is deeper than the shallow checkout, keep broad checks. Do not skip a whole workflow using path exclusions because that would omit the required result.
 
 ## Cost review · December 21, 2026

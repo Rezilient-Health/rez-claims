@@ -1,36 +1,13 @@
+import { parseSyntheticObject } from '@rez-claims/domain';
 import { createHash } from 'node:crypto';
 import { fixture } from '@rez-claims/db';
 import { parseCanonicalClaim, scenarios, type Scenario } from '@rez-claims/contracts';
 import { inspectFixture837, inspectFixtureBatch } from '@rez-claims/x12';
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
-// JSON.parse validates syntax but discards earlier occurrences of the same key.
-// Scan only validated JSON. Consume whole strings so punctuation inside a value
-// never changes scope, and compare decoded keys (including Unicode escapes).
-// Generated numeric fields are integer cents and positions. Inspect the
-// original token because JSON.parse can round a fraction to an integer.
-// Service units and identifiers remain strings, including decimal units.
-function checkFixtureTokens(text: string) {
-  const objects: Set<string>[] = [];
-  for (const match of text.matchAll(/[{}]|"(?:[^"\\]|\\.)*"\s*(:)?|-?\d[\d.eE+-]*/g)) {
-    if (match[0] === '{') objects.push(new Set());
-    else if (match[0] === '}') objects.pop();
-    else if (match[1]) {
-      const keys = objects.at(-1)!;
-      const key = JSON.parse(match[0].slice(0, -1));
-      if (keys.has(key)) throw Error('INVALID_FIXTURE_PAYLOAD');
-      keys.add(key);
-    } else if (!match[0].startsWith('"') && !/^\d+$/.test(match[0])) {
-      throw Error('INVALID_FIXTURE_PAYLOAD');
-    }
-  }
-}
-
 function readFixture(bytes: Buffer) {
   let payload;
   try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    payload = JSON.parse(text);
-    checkFixtureTokens(text);
+    payload = parseSyntheticObject(bytes);
   } catch {
     throw Error('INVALID_FIXTURE_PAYLOAD');
   }
@@ -40,7 +17,7 @@ function readFixture(bytes: Buffer) {
     !(Object.hasOwn(payload, 'companion') || Object.hasOwn(payload, 'companions'))
   )
     throw Error('INVALID_FIXTURE_PAYLOAD');
-  return payload;
+  return { envelope: payload.envelope, companion: payload.companion, companions: payload.companions };
 }
 export function decode(
   bytes: Buffer,

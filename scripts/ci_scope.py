@@ -18,6 +18,7 @@ CORE = {"docs/SCENARIO_INVENTORY.md", "scripts/scenario-inventory.mjs",
         "scripts/remittance-inventory.mjs", "scripts/write-inventory.mjs"}
 # These entry points provide their own server. Never execute a path from the diff.
 DRILLS = {
+    "scripts/batch-shortfall.mjs": "batch_funding",
     "scripts/route-scope-browser.mjs": "routes",
     "scripts/schedule-scope-browser.mjs": "schedule",
     "scripts/schedule-inbox-browser.mjs": "schedule",
@@ -119,14 +120,23 @@ def select(event, paths):
                 runtime = True
     # Exercise both isolated groups when changing their launch conditions.
     launch = bool(paths & {".github/workflows/validate.yml", "scripts/ci_scope.py"})
+    ledger = "packages/db/src/localLedger.ts" in paths or any(
+        re.search(r"^packages/db/prisma/migrations/[^/]*(ledger|funding)[^/]*/migration.sql$", p)
+        for p in paths)
     reports = runtime and (full or not paths or any(REPORT.search(p) for p in paths))
     return dict(
         workbook=launch or not paths or event not in ("push", "pull_request") or bool(paths & WORKBOOK),
         runtime=runtime, full=runtime and full, reports=reports,
+        batch_funding=(runtime and (full or launch or ledger or not paths or bool(paths & {
+            "apps/web/src/Operations.tsx", "apps/web/src/operations.css",
+            "packages/contracts/src/operations.ts", "packages/db/src/LocalClaims.ts",
+            "packages/db/src/reservationGroups.ts", "packages/domain/src/funding.ts",
+            "scripts/contention.mjs",
+        }))) or "batch_funding" in flags,
         build=runtime or bool(flags),
         postgres=runtime or bool(flags - {"core", "demo"}),
         browser=runtime or bool(flags - {"core"}),
-        posting=(runtime and (full or not paths or bool(paths & POSTING))) or "posting" in flags,
+        posting=(runtime and (full or ledger or not paths or bool(paths & POSTING))) or "posting" in flags,
         provider_audit=runtime and (full or not paths or bool(paths & PROVIDER_AUDIT)),
         routes=(runtime and full) or "routes" in flags,
         schedule=runtime or "schedule" in flags,
