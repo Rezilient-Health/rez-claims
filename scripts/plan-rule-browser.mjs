@@ -438,6 +438,19 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await button('Request exception evidence').waitFor();
     const returned = await current(ids[1]);
     assert.deepEqual([returned.owner,returned.escalated,returned.claim,returned.payment],['REVIEWER',false,'HELD','NONE']);
+    // Publishing a newer section must never turn the old claim link into a rollback proposal.
+    const amendment=await store.planChange({action:'propose',confirmed:true,
+      written:{...written,source:'SYN-AMEND'},base:1,
+      line:{group,service:'ZERO',reference:{...reference,section:'B-6',version:'V3'}}},'benefits');
+    const preview=await store.planImpact(amendment.id,'sandbox');
+    await store.planChange({action:'publish',confirmed:true,target:amendment.id,digest:preview.digest},'sandbox');
+    const amendedFinding=await store.planFinding(second.id,'reviewer');
+    assert.equal(amendedFinding.request,amendment.id);
+    assert.equal(amendedFinding.canLink,false);
+    await assert.rejects(store.planChange({action:'link',claim:second.id,revision:amendedFinding.revision},'reviewer'),/STALE/);
+    const preserved=await current(ids[1]);
+    assert.equal(preserved.updates.find(u=>u.plan_record?.step==='VERIFY').plan_record.ruleId,proposal.id);
+    assert.deepEqual([preserved.claim,preserved.payment,preserved.remit],['HELD','NONE','NONE']);
     console.log('Two internal paths, audit, source correction, role checks and held return verified.');
   },store).finally(()=>receipts.close());
 }));
