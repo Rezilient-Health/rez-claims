@@ -60,6 +60,7 @@ export function monitorAlert(employer: string, input: Alerts['rows'][number]): O
       missingAcceptance,
       missingApproval,
       sourceHold,
+      ...(row.job && { job: row.job }),
       ...(row.missingActors && { missingActors: true as const }),
       digest: createHash('sha256').update(JSON.stringify(row)).digest('hex'),
     },

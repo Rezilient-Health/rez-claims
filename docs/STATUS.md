@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 8.3 Worker reliability · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.5 Disaster recovery · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.1–8.2 Queue ownership and service clocks · local, pending acceptance |
-| Current item | 8.3 Worker reliability · RP-1721 |
+| Previous item | 8.3–8.4 Worker recovery and monitoring · local, pending acceptance |
+| Current item | 8.5 Disaster recovery · RP-1755 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1804-service-handoff / 47b6be8 |
-| Scope / paths | Worker, retry and restart evidence |
-| Next concrete step | Check interrupted job recovery, exhausted retries and duplicate publication on restart. |
-| Next item in phase | 8.4 Monitoring |
-| Next queued package | 8.4 Monitoring |
+| Branch / base | work/rp-1721-worker-recovery / 4302283 |
+| Scope / paths | Restore manifest and recovery runbook |
+| Next concrete step | Check restore evidence against held claims, worker history and rollout rollback procedures. |
+| Next item in phase | 8.6 Performance and isolation |
+| Next queued package | 8.6 Performance and isolation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 450 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 8.3–8.4 Worker recovery and monitoring
+
+Reproduced a lost duplicate hold after pricing exhaustion and a stopped batch after a lease replacement. Earlier holds survive retries and stale workers leave replacement leases intact. Service follow-up shows job status, attempts and failure evidence. Local verification passed for 450 tests, lease replacement, technical and duplicate hold audit, stale commands, concurrent 835 recovery, queue precision and mobile and desktop diagrams. Hosted checks passed through #190. Revised diagrams await approval.
 
 ## December 22 · 8.1–8.2 Queue ownership and service clocks
 

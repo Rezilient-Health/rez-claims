@@ -1,4 +1,4 @@
-import { nextStep } from './alertGuidance.js';
+import { jobEvidence, nextStep } from './alertGuidance.js';
 import { CsvDownload } from './CsvDownload.js';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -445,7 +445,13 @@ export function ServiceMonitor() {
                   {!!row.posting.unlinked && <p>Unmatched entries · {row.posting.unlinked}</p>}
                 </div>
               )}
-              <p>Detected {new Date(row.opened).toLocaleString()}</p>
+              {row.alert?.job && <p>{jobEvidence(row.alert.job)}</p>}
+              <p>
+                {row.reason === 'Dead letter' && !row.alert?.job?.deadLetterRecorded
+                  ? 'Failure time unavailable · Claim received '
+                  : 'Detected '}
+                {new Date(row.opened).toLocaleString()}
+              </p>
               {row.clock.status !== 'Closed' && (
                 <>
                   {row.clock.status === 'Calendar needed' && (

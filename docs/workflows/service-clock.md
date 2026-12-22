@@ -10,6 +10,8 @@ XB -->|Yes| T{Validate source and route}
 T -->|Missing feed or failed delivery| F1[Failed file queue]
 T -->|Late partner response| F2[External follow-up]
 T -->|Finance issue| F3[Payment discrepancy queue]
+T -->|Stalled or exhausted job| Job[Check attempts, last failure and availability of failure time]
+Job --> F4
 T -->|Other alert| F4[Use validated alert team]
 T -->|Invalid or unauthorized| C
 F1 --> AA{Publication failure?}

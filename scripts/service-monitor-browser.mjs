@@ -75,7 +75,7 @@ await browserSandbox(async ({ url, root }) => {
       job: {
         status: kind === 'Dead letter' ? 'DEAD' : 'READY',
         attempts: 1,
-        limit: 1,
+        limit: kind === 'Dead letter' ? 1 : 3,
         lastFailure: 'TRANSIENT',
         deadLetterRecorded: kind === 'Dead letter',
       },
@@ -156,6 +156,14 @@ await browserSandbox(async ({ url, root }) => {
     for (const step of ['acknowledge', 'transfer'])
       await assert.rejects(recovered({ ...command, key: missing.key, step }), /SERVICE_CHANGED/);
     assert.equal((await monitor()).find((row) => row.key === missing.key).history.length, 0);
+    const stalled = source('Job stalled');
+    const jobSource = serviceMonitor(desk, grant, policy, async () => [monitorAlert(employer, stalled)]);
+    const [earlier] = await jobSource();
+    stalled.job.attempts++;
+    await assert.rejects(jobSource({ ...command, key: earlier.key, alertDigest: earlier.alert.digest }), /SERVICE_CHANGED/);
+    const [latest] = await jobSource();
+    assert.equal(latest.history.length, 0);
+    assert.equal(latest.alert.job.attempts, 2);
     await withControlBrowser(
       root,
       receipts,
@@ -209,6 +217,17 @@ await browserSandbox(async ({ url, root }) => {
             await panel.screenshot({ path: process.env.MONITOR_SHOTS + width + '.png' });
         }
         const picker = panel.getByLabel('Assigned alerts');
+        for (const reason of ['Dead letter', 'Job stalled']) {
+          const failure = list.find((r) => r.reason === reason);
+          await picker.selectOption(failure.key);
+          await panel.getByText(/Attempts used 1 of [13].*Temporary processing failure/).waitFor();
+          await panel.getByText(reason === 'Dead letter' ? /Pricing stopped/ : /Waiting for a worker/).waitFor();
+          if (process.env.MONITOR_SHOTS && reason === 'Dead letter')
+            for (const width of [1440, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'dead-' + width + '.png' });
+            }
+        }
         await picker.selectOption(target.key);
         await panel.getByText(/clock keeps running/).waitFor();
         await panel.getByText(/Review the escalation and latest specialist note/).waitFor();
