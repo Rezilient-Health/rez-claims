@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { planNote, SupportRecord, supportNotes } from '@rez-claims/contracts';
+import { priorNotes, planNote, SupportRecord, supportNotes } from '@rez-claims/contracts';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
@@ -108,6 +108,28 @@ await browserSandbox((lab) =>
     assert.notEqual(first.request, second.request);
     await reject(request);
 
+    async function addNote(expected) {
+      await store.command({
+        id: a.id, version: a.version, action: 'review_update', operation: 'NOTE',
+        owner: 'REVIEWER', note: 'Checked earlier correspondence.',
+      }, 'reviewer');
+      a.version++;
+      const row = (await store.overview()).rows.find(r => r.id === a.id);
+      assert.equal(row.supportStep, expected);
+      assert.equal(!!row.allowanceMismatch, expected === 'CONFIRM');
+      await reject(request);
+    }
+    await addNote('REQUEST');
+    const earlier = await store.priorClaims({ id: b.id, search: a.id });
+    assert.equal(earlier.candidates[0]?.id, a.id);
+    await store.command({
+      id: b.id, version: b.version, action: 'review_update', operation: 'NOTE',
+      owner: 'REVIEWER', note: priorNotes.UNCERTAIN,
+      prior: { id: a.id, version: a.version, finding: 'UNCERTAIN' },
+    }, 'reviewer');
+    b.version++;
+    await reject(request, b);
+    assert.equal((await store.overview()).rows.find(r => r.id === b.id).supportStep, 'REQUEST');
     const reply = {
       plan: reference.plan,
       section: reference.section,
@@ -134,6 +156,7 @@ await browserSandbox((lab) =>
       await reject({ ...receive, reply: { ...reply, ...change } });
 
     const conflict = await save(a, receive);
+    await addNote('RECEIVE');
     const confirm = { step: 'CONFIRM', request: first.request, response: conflict.event };
     await reject(receive);
     await reject(confirm);
@@ -149,8 +172,16 @@ await browserSandbox((lab) =>
     const supported = await save(a, corrected);
     await reject(confirm);
     await reject({ ...confirm, response: supported.event }, b);
+    const rate = cents => query(
+      "UPDATE fee_schedule_entries SET rate_cents=$1 WHERE schedule_id=$2 AND entry_id='SYN-1' RETURNING entry_id",
+      [cents, a.review.schedule],
+    );
+    assert.equal((await rate(2501)).length, 1);
+    await assert.rejects(store.command(command(a, { ...confirm, response: supported.event }), 'reviewer'), /SCHEDULE_CHANGED/);
+    await rate(2500);
     await save(a, { ...confirm, response: supported.event });
     await reject({ ...confirm, response: supported.event });
+    await addNote('CONFIRM');
     const events = await history(a.id);
     assert.deepEqual(
       events.map((e) => e.record.step),

@@ -38,6 +38,10 @@ AI can suggest the missing comparison and next check. A reviewer makes every sel
 
 ## Supporting evidence after verification
 
+Reviewer notes and earlier claim comparisons retain the current request, response or confirmed finding. Open the claim from the review queue and continue with the existing request. Manual and assisted review share the same evidence. A missing revision or changed owner cannot silently carry the previous decision forward. Confirmation rechecks the original 837, intake responses, fee schedule, roster and zero amount. A changed price requires revalidation before a disposition.
+
+Run `node scripts/supporting-evidence.mjs` and `node scripts/plan-rule-browser.mjs` against disposable local data to exercise notes, prior comparisons, confirmation, correction and Pricing referral.
+
 Claims Review records a request for the evidence required by the provision. When a written reply arrives, enter its synthetic source reference, receipt date, service date and matching provision details. Confirm receipt, then compare the reply in a separate step. The application checks metadata. The reviewer must read the underlying source and confirm the finding.
 
 Dispute incomplete or conflicting replies. Keep the same request and use a new source reference for each correction. The receipt date must be on or after the preceding receipt and no later than today. The audit trail preserves each response and decision. Confirming support moves the case to **Policy disposition pending**. Payment remains held and no 835 is created.

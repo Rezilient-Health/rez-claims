@@ -717,12 +717,13 @@ export function createLocalClaims(
         throw Error('INVALID_REVIEW_UPDATE');
       let planRecord: PlanRecord | undefined;
       let supportRecord: SupportRecord | undefined;
-      if (!command.supportCheck && c.escalated && c.owner === 'PRICING' && c.reasons.includes('ZERO_PAY_REVIEW')) {
-        const current = await tx.local_review_actions.findUnique({
-          where: { claim_id_revision: { claim_id:id, revision:c.version } },
-          select: { support_record:true },
+      if (!command.supportCheck && c.reasons.includes('ZERO_PAY_REVIEW') &&
+          (c.escalated || operation !== 'NOTE' || command.planCheck || command.investigation || command.rosterStep)) {
+        const active = await tx.local_review_actions.findFirst({
+          where: { claim_id: id, support_record: { not: Prisma.DbNull } },
+          select: { revision: true },
         });
-        if (current?.support_record) throw Error('INVALID_REVIEW_UPDATE');
+        if (active) throw Error('INVALID_REVIEW_UPDATE');
       }
       if (command.supportCheck) {
         const stage = command.supportCheck.step;
@@ -744,7 +745,7 @@ export function createLocalClaims(
         if (review.total!==0 || !review.eligible) throw Error('REPRICE_REQUIRED');
         const canonical = parseCanonicalClaim(c.canonical);
         let pricing: SupportRecord['pricing'];
-        if (pricingCase) {
+        if (pricingCase || stage === 'CONFIRM') {
           const { schedule, reference } = await verifiedSchedule(tx,batch_id,review.schedule);
           const roster = await verifiedRoster(tx,reference,review.roster);
           const fresh = priceLocal(canonical, [], roster, schedule);
@@ -753,7 +754,7 @@ export function createLocalClaims(
               fresh.holds.length !== 1 || fresh.holds[0] !== 'ZERO_PAY_REVIEW' ||
               review.lines.length !== 1 || !line?.entryId || line.paid !== 0)
             throw Error('REPRICE_REQUIRED');
-          pricing = {schedule:review.schedule, entry:line.entryId, code:line.code, priced:line.paid};
+          if (pricingCase) pricing = {schedule:review.schedule, entry:line.entryId, code:line.code, priced:line.paid};
         }
         supportRecord=await recordPlanSupport(tx,id,c.version,canonical.lines,
           command.supportCheck,note,employee?.employeeId ?? null,pricing);
@@ -1855,8 +1856,20 @@ export function createLocalClaims(
               SELECT c.id, a.support_record->>'step' AS step, COALESCE(a.plan_record->>'step', prior.plan_record->>'step') AS plan,
                 COALESCE(a.support_record->>'step' = 'CONFIRM' AND
                   a.support_record#>>'{reply,balances,allowed}' <> c.review->>'total',false) AS pricing
-              FROM local_review_actions a
-              JOIN local_claims c ON c.id = a.claim_id AND c.version = a.revision
+              FROM local_claims c
+              JOIN LATERAL (
+                SELECT r.* FROM local_review_actions r
+                WHERE r.claim_id=c.id AND r.revision<=c.version
+                  AND (r.support_record IS NOT NULL OR r.plan_record IS NOT NULL OR r.action='RETURN')
+                ORDER BY r.revision DESC LIMIT 1
+              ) a ON a.revision=c.version OR (
+                c.owner='REVIEWER' AND NOT c.escalated AND
+                (SELECT count(*) FROM local_review_actions n WHERE n.claim_id=c.id
+                 AND n.revision>a.revision AND n.revision<=c.version
+                 AND n.action='NOTE' AND n.owner='REVIEWER' AND n.acting_role='REVIEWER'
+                 AND n.investigation IS NULL AND n.roster_record IS NULL AND n.proposal IS NULL
+                )=c.version-a.revision
+              )
               LEFT JOIN local_review_actions prior ON a.action = 'RETURN' AND prior.claim_id = c.id
                 AND prior.revision = a.revision - 1 AND prior.plan_record->>'step' = 'NO_RULE'
               WHERE (a.support_record IS NOT NULL OR a.plan_record IS NOT NULL OR prior.plan_record IS NOT NULL) AND c.claim_state = 'HELD'

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  activeEvidenceUpdate,
   accumulatorIssue,
   compareAccumulator,
   latestPlan,
@@ -47,17 +48,16 @@ export async function recordPlanSupport(
     serviceDate,
     planEvent: verified.event,
   };
-  const last = history[0];
+  const last = activeEvidenceUpdate(history, revision);
   const prior = last?.support_record ? SupportRecord.parse(last.support_record) : undefined;
   if (check.step === 'REQUEST') {
     if (!/^Manual review pending\. I reviewed the findings\. (?=.{3,85}$).*?[A-Za-z]{2}/.test(note))
       throw Error('INVALID_REVIEW_UPDATE');
-    if (prior && last?.revision === revision) throw Error('STALE');
+    if (history.some(h => SupportRecord.safeParse(h.support_record).data?.planEvent === verified.event)) throw Error('STALE');
     return { ...base, step: 'REQUEST', request: event, requestRevision: revision + 1 };
   }
   if (
     !prior ||
-    last?.revision !== revision ||
     check.request !== prior.request ||
     prior.planEvent !== verified.event ||
     prior.serviceDate !== serviceDate

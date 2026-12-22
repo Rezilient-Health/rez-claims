@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LocalCommand, planChoices, planNote, planProgress, PlanStep, sampleRuleApplies } from '@rez-claims/contracts';
+import { activeEvidenceUpdate, LocalCommand, planChoices, planNote, planProgress, PlanStep, sampleRuleApplies } from '@rez-claims/contracts';
 
 test('plan reference steps use bounded synthetic statements and require confirmation', () => {
   for (const step of PlanStep.options) {
@@ -51,4 +51,19 @@ test('rule evidence requires bounded IDs, a supported provision and one dated se
   assert.ok(planReferenceApplies(reference,[line]));
   assert.ok(!planReferenceApplies(reference,[line,line]));
   assert.ok(!planReferenceApplies(reference,[{...line,serviceDate:'2027-01-01'}]));
+});
+
+test('support survives only consecutive reviewer notes and comparisons', () => {
+  const request = { revision: 3, action: 'NOTE', owner: 'REVIEWER', support_record: {step:'REQUEST'} };
+  const note = { revision: 4, action: 'NOTE', owner: 'REVIEWER', acting_role: 'REVIEWER' };
+  const comparison = { ...note, revision: 5, comparison: { finding: 'DISTINCT' } };
+  assert.equal(activeEvidenceUpdate([comparison, request, note], 5), request);
+  assert.equal(activeEvidenceUpdate([request, comparison], 5), undefined);
+  assert.equal(activeEvidenceUpdate([request, note, note], 4), undefined);
+  for (const change of [
+    { action: 'ASSIGN' }, { acting_role: 'PRICING' }, { owner: 'BENEFITS' },
+    { investigation: {} }, { roster_record: {} }, { proposal: {} },
+  ]) assert.equal(activeEvidenceUpdate([request, { ...note, ...change }], 4), undefined);
+  const newPlan = { ...note, plan_record: { step: 'VERIFY' } };
+  assert.equal(activeEvidenceUpdate([request, newPlan], 4), newPlan);
 });
