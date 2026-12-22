@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1736 · 2.2 Unpaid replacement comparison · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 2.4 Prior financial exposure · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 2.2–2.3 Unpaid replacements
+
+Verified CI for open PRs [205](https://github.com/Rezilient-Health/rez-claims/actions/runs/51132137694), [206](https://github.com/Rezilient-Health/rez-claims/actions/runs/51132945914), [207](https://github.com/Rezilient-Health/rez-claims/actions/runs/51134041401) and [208](https://github.com/Rezilient-Health/rez-claims/actions/runs/51135155250). Main f11cd1a passed separately.
+
+Pricing can see changed fields and check unit rates against corrected quantities. Removed lines carry no new allowance. Confirming a comparison requires an explicit finding on this revision and leaves payment held. Changing the finding clears confirmation. Managed PostgreSQL and browser checks passed, including five widths from 320 to 1440 pixels. All 22 diagrams rendered. Revision approval remains open. An intermittent payment export test failed during the first run. The build, coverage and 457 tests passed on rerun. [PR #209](https://github.com/Rezilient-Health/rez-claims/pull/209) isolates the test timing fix at b410819. Daily Jira review pending.
 
 ## December 22 · 2.1 Original linkage across revisions
 
@@ -28,15 +34,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.1 Original claim linkage · local, pending acceptance |
-| Current item | 2.2 Unpaid replacement comparison · RP-1736 |
+| Previous item | 2.3 Corrected line disposition · local, pending acceptance |
+| Current item | 2.4 Prior financial exposure · RP-1752 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1724-preserve-original / 201ba5e |
-| Scope / paths | Preserve original links for replacement and void review across worker revisions |
-| Next concrete step | Check changed, added and removed lines against signed rates and stable line controls. |
-| Next item in phase | 2.3 Corrected line disposition |
-| Next queued package | 2.3 Corrected line disposition |
+| Branch / base | work/rp-1736-replacement-evidence / 2e5672f |
+| Scope / paths | Verify replacement pricing before Finance review |
+| Next concrete step | Verify pending and returned bank evidence against the original and remittance. |
+| Next item in phase | 2.5 Voids and reversals |
+| Next queued package | 2.5 Voids and reversals |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
