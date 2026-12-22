@@ -756,6 +756,21 @@
   background: #eff5fc;
   color: #052144;
 }
+.batch-funding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.batch-funding-actions > :is(button, a) {
+  min-height: 44px;
+  margin: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+@media (max-width: 640px) {
+  .batch-funding-actions > :is(button, a) { width: 100%; justify-content: center; }
+}
 .ledger-heading, .ledger-issue {
   display: flex;
   flex-wrap: wrap;

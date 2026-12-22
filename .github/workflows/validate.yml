@@ -180,6 +180,8 @@ jobs:
         run: node scripts/pilot-evidence.mjs
       - if: steps.scope.outputs.reports == 'true'
         run: node scripts/registered-report-browser.mjs
+      - if: steps.scope.outputs.batch_funding == 'true'
+        run: node scripts/batch-shortfall.mjs
       - if: steps.scope.outputs.alerts == 'true'
         run: node scripts/alert-browser.mjs && node scripts/service-monitor-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
