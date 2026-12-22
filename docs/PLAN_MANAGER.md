@@ -20,7 +20,7 @@ Each proposal, link and decision has one immutable audit record. Attribution che
 
 **Request changes** closes the reviewed version and saves the correction reason, reviewer and exact preview. Select a source, date or provision issue and confirm again. Benefits can open **Prepare corrected version** in Change requests. The form keeps the service and plan fixed and requires fresh evidence entry. The same provision with the same evidence cannot be resubmitted unchanged. A new version requires independent review. Ordinary rejection closes the request without assigning a correction.
 
-Publication stores the reviewed snapshot and new findings in one transaction. Each matching held line is rechecked once per decision and revision. Conflicting evidence aborts the transaction. Use **View reviewed impact** in version history to inspect the original comparison and follow-up evidence. No payment, enrollment, claim state or 835 changes. To reverse an amendment, submit the prior provision as a fresh version with its original dates and repeat the review. Earlier decisions remain readable. Historical claims require separate authorized correction review.
+Publication stores the reviewed snapshot and new findings in one transaction. A duplicate or incomplete write rolls back the entire decision. Before displaying or exporting a decision, match the original provision and every eligible claim, revision, line and finding against its snapshot. Rejections and requests for changes must have no rechecks. Each matching held line is rechecked once per decision and revision. Conflicting evidence aborts the transaction. Use **View reviewed impact** in version history to inspect the original comparison and follow-up evidence. No payment, enrollment, claim state or 835 changes. To reverse an amendment, submit the prior provision as a fresh version with its original dates and repeat the review. Earlier decisions remain readable. Historical claims require separate authorized correction review.
 
 Operations → Benefits → Held claims lists current comparison findings for Claims Review and Benefits by assignment. Admin and sandbox views show all teams, including active Pricing escalations. Existing claim permissions govern the linked review. A new revision, changed enrollment, superseded rule, payment or remittance removes the stale comparison from this view. Publication never removes other holds. The decision and original findings remain in version history.
 
@@ -65,8 +65,8 @@ flowchart TD
     P -->|Excluded| S[Show reason and retain original]
     P -->|Linked and additional holds| T[Review proposed and current provision]
     T --> U{Confirmed snapshot still current?}
-    M --> V[Inspect or export saved decision and findings]
-    N --> W{Additional evidence needed?}
+    N -->|Complete| V[Inspect or export saved decision and findings]
+    V --> W{Additional evidence needed?}
     W -->|Yes| X[Benefits verifies related visit, exceptions or accumulators]
     W -->|No| O
     U -->|No| J
@@ -75,8 +75,9 @@ flowchart TD
     AD -->|Yes| K{Authorized human decision}
     K -->|Needs edits| I
     K -->|Rejected| L[Keep hold and show reason to owner]
-    K -->|Approved| M[Publish comparison and save snapshot]
-    M --> N[Recheck each held line once and preserve payment hold]
+    K -->|Approved| M[Stage comparison and recheck each held line once]
+    M --> N{All eligible findings saved together?}
+    N -->|No| AF[Roll back publication and retain holds]
     E --> O[Claims Review records the next disposition]
 ```
 

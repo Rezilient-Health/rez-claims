@@ -133,6 +133,25 @@ await browserSandbox((lab) =>
     await assert.rejects(store.planChange(approve, 'sandbox'), /FORBIDDEN/);
     await assert.rejects(store.planChange({ ...approve, confirmed: false }, 'admin', admin));
     assert.deepEqual(await fingerprint(), baseline);
+    // Simulate a partial database write on this disposable database only.
+    await lab.db.query(`
+      CREATE FUNCTION skip_test_recheck() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.claim = '${claim.id}'::uuid THEN RETURN NULL; END IF;
+        RETURN NEW;
+      END;
+      $$;
+      CREATE TRIGGER skip_test_recheck BEFORE INSERT ON local_plan_rechecks
+        FOR EACH ROW EXECUTE FUNCTION skip_test_recheck();
+    `);
+    try {
+      await assert.rejects(store.planChange(approve, 'admin', admin), /STALE/);
+      assert.equal((await lab.db.query('SELECT count(*)::int AS n FROM local_plan_rechecks')).rows[0].n, 0);
+      assert.ok(!(await store.planLibrary()).events.some((e) => e.action === 'publish'));
+      assert.deepEqual(await fingerprint(), baseline);
+    } finally {
+      await lab.db.query('DROP TRIGGER skip_test_recheck ON local_plan_rechecks; DROP FUNCTION skip_test_recheck()');
+    }
     const decision = await store.planChange(approve, 'admin', admin);
     const saved = await store.planDecision(decision.id, 'admin', admin);
     assert.equal(saved.employeeId, admin.employeeId);

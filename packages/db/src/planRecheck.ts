@@ -81,5 +81,7 @@ export async function recheckHeldLines(
       finding: result.reference.kind,
     };
   });
-  await tx.local_plan_rechecks.createMany({ data, skipDuplicates: true });
+  // This decision is new. A duplicate or short write must roll back the decision too.
+  const saved = await tx.local_plan_rechecks.createMany({ data });
+  if (saved.count !== data.length) throw Error('STALE');
 }

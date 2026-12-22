@@ -170,31 +170,69 @@ export const PlanImpact = z.object({
   conflicts: z.array(z.string()),
 });
 export type PlanImpact = z.infer<typeof PlanImpact>;
-export const PlanDecisionEvidence = z.object({
-  decision: PlanEvent,
-  auditId: id,
-  employeeId: id.nullable(),
-  impact: PlanImpact,
-  rechecks: z.array(
-    z.object({
-      claim: id,
-      revision: z.int(),
-      lineNo: z.int(),
-      finding: z.enum(['BUNDLE', 'EXCLUSION', 'COST_SHARE']),
-    }),
-  ),
-});
+function recheckKey(row: { claim: string; revision: number; lineNo: number }) {
+  return [row.claim, row.revision, row.lineNo].join('/');
+}
+
+export const PlanDecisionEvidence = z
+  .object({
+    decision: PlanEvent,
+    auditId: id,
+    employeeId: id.nullable(),
+    impact: PlanImpact,
+    rechecks: z.array(
+      z.object({
+        claim: id,
+        revision: z.int(),
+        lineNo: z.int(),
+        finding: z.enum(['BUNDLE', 'EXCLUSION', 'COST_SHARE']),
+      }),
+    ),
+  })
+  .refine(({ decision, impact, rechecks }) => {
+    if (
+      decision.request !== impact.target ||
+      decision.version !== impact.version ||
+      JSON.stringify(decision.line) !== JSON.stringify(impact.line)
+    )
+      return false;
+    if (decision.action === 'reject') return rechecks.length === 0;
+    if (decision.action !== 'publish' || impact.conflicts.length) return false;
+    const expected = new Set<string>();
+    for (const row of impact.rows) {
+      if (row.status !== 'held') continue;
+      if (
+        !row.lineNo ||
+        row.lineNo < 1 ||
+        row.service !== impact.line.service ||
+        row.group !== impact.line.group ||
+        row.plan !== impact.line.reference.plan ||
+        !row.date ||
+        row.date < impact.line.reference.start ||
+        row.date > impact.line.reference.end ||
+        (row.comparison && row.comparison.payment !== 'NONE') ||
+        (row.comparison?.financial &&
+          (row.comparison.financial.returned ||
+            row.comparison.financial.claim !== 'HELD' ||
+            row.comparison.financial.remit !== 'NONE'))
+      )
+        return false;
+      const key = recheckKey({ ...row, lineNo: row.lineNo });
+      if (expected.has(key)) return false;
+      expected.add(key);
+    }
+    return (
+      rechecks.every(
+        (r) => r.finding === impact.line.reference.kind && expected.delete(recheckKey(r)),
+      ) && expected.size === 0
+    );
+  }, 'Decision and held service findings do not match the reviewed impact.');
 export type PlanDecisionEvidence = z.infer<typeof PlanDecisionEvidence>;
 
 // Export the recorded comparison, never a reconstruction using today's enrollment.
 export function planDecisionCsv(evidence: PlanDecisionEvidence) {
   const { decision, impact, rechecks, auditId, employeeId } = PlanDecisionEvidence.parse(evidence);
-  if (
-    decision.request !== impact.target ||
-    decision.version !== impact.version ||
-    !['publish', 'reject'].includes(decision.action)
-  )
-    throw Error('DECISION_MISMATCH');
+  const findings = new Map(rechecks.map((r) => [recheckKey(r), r.finding]));
   const quote = (value: unknown) => {
     const raw = String(value ?? '');
     return '"' + (/^\s*[+=@-]/.test(raw) ? "'" : '') + raw.replaceAll('"', '""') + '"';
@@ -280,9 +318,9 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
         row?.comparison?.afterCents,
         row?.comparison?.payment,
         row?.comparison?.nextCheck,
-        rechecks.find(
-          (r) => r.claim === row?.claim && r.revision === row.revision && r.lineNo === row.lineNo,
-        )?.finding,
+        row?.status === 'held' && row.lineNo
+          ? findings.get(recheckKey({ ...row, lineNo: row.lineNo }))
+          : undefined,
         row?.comparison?.financial?.claim,
         row?.comparison?.financial?.remit,
         row?.comparison?.financial?.returned,
