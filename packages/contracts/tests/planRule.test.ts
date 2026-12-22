@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeEvidenceUpdate, LocalCommand, planChoices, planNote, planProgress, PlanStep, sampleRuleApplies } from '@rez-claims/contracts';
+import { absenceSummary, PolicyAbsence, activeEvidenceUpdate, LocalCommand, planChoices, planNote, planProgress, PlanStep, sampleRuleApplies } from '@rez-claims/contracts';
 
 test('plan reference steps use bounded synthetic statements and require confirmation', () => {
   for (const step of PlanStep.options) {
     const payload = { action:'review_update', id:crypto.randomUUID(), version:1, operation:'NOTE',
       owner:'BENEFITS', note:planNote(step), planCheck:{step,confirmed:true,...(step==='NO_RULE' && {
-        absence:{service:'ZERO',serviceDate:'2026-04-10',received:'2026-04-11',source:'SYN-P'}
+        absence:{authority:'SYN-ADMIN',service:'ZERO',serviceDate:'2026-04-10',received:'2026-04-11',source:'SYN-P'}
       })} };
     assert.ok(LocalCommand.safeParse(payload).success);
     if (step==='NO_RULE') {
@@ -66,4 +66,14 @@ test('support survives only consecutive reviewer notes and comparisons', () => {
   ]) assert.equal(activeEvidenceUpdate([request, { ...note, ...change }], 4), undefined);
   const newPlan = { ...note, plan_record: { step: 'VERIFY' } };
   assert.equal(activeEvidenceUpdate([request, newPlan], 4), newPlan);
+});
+
+test('legacy findings remain readable but cannot authorize a new no-rule finding', () => {
+  const absence = PolicyAbsence.parse({
+    service:'ZERO', serviceDate:'2026-04-10', received:'2026-04-11', source:'SYN-P',
+  });
+  assert.match(absenceSummary(absence), /Authority not recorded/);
+  const payload = {action:'review_update', id:crypto.randomUUID(), version:1, operation:'NOTE',
+    owner:'BENEFITS', note:planNote('NO_RULE'), planCheck:{step:'NO_RULE',confirmed:true,absence}};
+  assert.equal(LocalCommand.safeParse(payload).success, false);
 });

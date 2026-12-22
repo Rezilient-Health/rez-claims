@@ -9,7 +9,7 @@ import { recordPlanSupport } from './planSupport.js';
 import { currentPlanFinding, planManager, savePlanChange } from './planManager.js';
 import { rosterNotes, type RosterRecord } from '@rez-claims/contracts';
 import { checkRosterReply } from './rosterReply.js';
-import { canRecordPolicyAbsence, planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
+import { PolicyAbsence, canRecordPolicyAbsence, planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
 import { ediDrafts } from './ediDrafts.js';
 import { priorClaims, eligibleForComparison, comparisonQueue, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
@@ -792,7 +792,7 @@ export function createLocalClaims(
         if ((planStep === 'NO_RULE') !== !!absence) throw Error('INVALID_REVIEW_UPDATE');
         if (absence) {
           const current = await currentPlanFinding(tx,id,role);
-          if (absence.service !== current.service || absence.serviceDate !== current.date ||
+          if (!PolicyAbsence.required().safeParse(absence).success || absence.service !== current.service || absence.serviceDate !== current.date ||
               absence.received > current.asOf.slice(0,10) || current.revision !== c.version ||
               !canRecordPolicyAbsence(current.status) ||
               history.some(u=>PlanRecord.safeParse(u.plan_record).data?.absence?.source === absence.source))
