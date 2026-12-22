@@ -1,3 +1,4 @@
+import { WorkflowReader, workflowSteps } from './WorkflowReader.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { useSearchParams } from 'react-router-dom';
@@ -89,6 +90,10 @@ export function WorkflowLibrary() {
 
 function Chart({ item }: { item: Diagram }) {
   const id = 'chart' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  // Only use the initial viewport to choose a default. The native disclosure
+  // keeps the reader's choice through zoom, rotation and window resizing.
+  const [initiallyOpen] = useState(() => window.matchMedia('(max-width: 640px)').matches);
+  const [steps, setSteps] = useState<ReturnType<typeof workflowSteps>>();
   const [svg, setSvg] = useState('');
   const [width, size] = useState(0);
   const [zoom, scale] = useState(1);
@@ -129,6 +134,14 @@ function Chart({ item }: { item: Diagram }) {
           fontFamily: 'Arial',
         },
       });
+      try {
+        const diagram = await mermaid.mermaidAPI.getDiagramFromText(item.source);
+        if (!active) return;
+        setSteps(workflowSteps(diagram.db));
+      } catch {
+        if (active) setSteps([]);
+      }
+      if (!active) return;
       const { svg } = await mermaid.render(id, item.source);
       if (!active) return;
       // Serialize Mermaid's HTML entities as standalone XML for display and download.
@@ -200,6 +213,12 @@ function Chart({ item }: { item: Diagram }) {
           </div>
         )}
       </div>
+      {steps && (steps.length ? (
+        <details className="workflow-reading" open={initiallyOpen}>
+          <summary>Read workflow steps</summary>
+          <WorkflowReader steps={steps} />
+        </details>
+      ) : <p role="status">Step view unavailable. Use the diagram or source.</p>)}
       {failed ? (
         <p role="alert">Unable to render diagram. View the source below.</p>
       ) : svg ? (

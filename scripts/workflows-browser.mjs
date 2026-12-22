@@ -61,10 +61,38 @@ await browserSandbox(async ({ root, url }) => {
               );
               throw e;
             });
+          const steps = panel.getByRole('region', { name: 'Workflow steps' });
+          const reading = panel.locator('.workflow-reading');
+          assert.equal(await reading.count(), 1, id + ' requires a readable graph');
+          if (!(await reading.evaluate((el) => el.open))) await reading.locator('summary').click();
+          const jump = steps.getByLabel('Jump to a step');
+          assert.ok((await jump.locator('option').count()) > 1, id);
+          const title = steps.getByRole('heading');
+          if (id === 'service-clock') {
+            const first = 'Current employee and employer grant?';
+            assert.equal(await title.innerText(), first);
+            await steps.getByRole('button', { name: /No.*Deny access/ }).press('Enter');
+            await steps.getByText('End of this path').waitFor();
+            assert.equal(await title.innerText(), 'Deny access');
+            await steps.getByRole('button', { name: 'Back' }).press('Enter');
+            await page.setViewportSize({ width: 320, height: 800 });
+            await steps.getByRole('button', { name: /Yes.*Check expected feed/ }).tap();
+            await steps.getByText('Check expected feed or operational alert', { exact: true }).and(title).waitFor();
+            await page.waitForFunction(() => document.activeElement?.matches('.workflow-reader h4'));
+            await page.setViewportSize({ width: 1440, height: 860 });
+            await panel.getByText('100%').click();
+            assert.ok(await steps.isVisible());
+            assert.equal(await title.innerText(), 'Check expected feed or operational alert');
+            await page.setViewportSize({ width: 320, height: 800 });
+            await steps.getByRole('button', { name: 'Back' }).tap();
+            assert.equal(await title.innerText(), first);
+          }
           for (const width of [1440, 768, 320]) {
             await page.setViewportSize({ width, height: 860 });
             if (width === 320) await panel.getByRole("heading", {name: library.find(d => d.id === id).title, exact:true}).waitFor({timeout:3000});
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+            assert.ok(await steps.isVisible(), id);
+            assert.ok(await steps.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), id);
             if (process.env.FLOW_SHOTS && id === (process.env.FLOW_ID ?? 'plans'))
               await panel.screenshot({ path: process.env.FLOW_SHOTS + width + '.png' });
             await panel.getByText('Fit width').click();
