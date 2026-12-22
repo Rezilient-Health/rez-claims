@@ -234,3 +234,22 @@
 .rate-citations strong {
   color: #88420a;
 }
+
+.schedule-proof .pricing-history {
+  background: white;
+  border: 1px solid #d5e3f3;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+.pricing-history > div {
+  border-top: 1px solid #d5e3f3;
+  padding: 12px 0;
+}
+.pricing-history strong {
+  display: block;
+  margin-top: 6px;
+  color: #1547bc;
+}
+.pricing-history > small {
+  margin-bottom: 12px;
+}
