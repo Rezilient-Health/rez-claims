@@ -364,6 +364,21 @@ await browserSandbox(async ({ url, root, db }) => {
     await local.operate({action:'configure',version:2,settings:{...before,environment:'test-preview'}});
     for(const form of ['837P','837I']){
       const {claim,remit}=generatedPair(form);
+      // Repeat the subscriber and its claims in one transaction, with new hierarchy IDs.
+      const loop = claim.slice(claim.indexOf('HL*2*'), claim.indexOf('SE*'))
+        .replace('HL*2*1', 'HL*4*1').replace('HL*3*2', 'HL*5*4')
+        .replaceAll('SYN-SUB', 'SYN-SECOND').replace('CLM*SYN-', 'CLM*SYN-NEXT-');
+      const append = (body) => claim.replace(/SE\*(\d+)\*/, (_, count) =>
+        body + 'SE*' + (Number(count) + body.split('~').length - 1) + '*');
+      const payer = 'NM1*PR*2*SAMPLE PLAN*****PI*SYN-PLAN~';
+      await assert.rejects(inspect(append(loop.replace(payer, '')), form), /PAYER_UNVERIFIED/);
+      await assert.rejects(inspect(append(loop.replace('SYN-PLAN', 'SYN-OTHER')), form), /PAYER_UNVERIFIED/);
+      await assert.rejects(inspect(claim.replace('PI*SYN-PLAN', 'XX*SYN-PLAN'), form), /PAYER_UNVERIFIED/);
+      await assert.rejects(inspect(claim.replace(payer, '').replace('LX*1', payer + 'LX*1'), form), /PAYER_UNVERIFIED/);
+      assert.equal((await inspect(append(loop), form)).deliveryAllowed, false);
+      const ref = 'REF*2U*SYN-PLAN~';
+      await assert.rejects(inspect(remit.replace(ref, '').replace('CLP*', ref + 'CLP*'), '835'), /PAYER_UNVERIFIED/);
+      await assert.rejects(inspect(remit.replace('N1*PR', 'N1*PE'), '835'), /PAYER_UNVERIFIED/);
       for(const [text,format] of [[claim,form],[remit,'835']]){
         const result=await inspect(text,format);
         assert.equal(result.transactions,1);

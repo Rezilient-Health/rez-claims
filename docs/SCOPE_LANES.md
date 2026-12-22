@@ -109,7 +109,7 @@ RP-1723–1728, RP-1733, RP-1747–1748, RP-1754, RP-1805 · Risks R03, R10–R1
 
 | Item | Related ticket · package | Baseline | Reviewable outcome | Review links |
 | --- | --- | --- | --- | --- |
-| 6.1 Employer setup | RP-1733 · C2 | Extend | Configure groups, plans, sites, provider networks, effective dates, roster sources, fee assignments, funding and processing flags. | [#96](https://github.com/Rezilient-Health/rez-claims/pull/96) |
+| 6.1 Employer setup | RP-1733 · C2 | Extend | Configure groups, plans, sites, provider networks, effective dates, roster sources, fee assignments, funding and processing flags. | [#96](https://github.com/Rezilient-Health/rez-claims/pull/96), [PR 181](https://github.com/Rezilient-Health/rez-claims/pull/181) |
 | 6.2 Partner profiles | RP-1723 · B1 | Extend | Version trading partner identifiers, companion guide settings, 837P/I and 835 templates and environment-specific routing. | [#97](https://github.com/Rezilient-Health/rez-claims/pull/97), [#128](https://github.com/Rezilient-Health/rez-claims/pull/128) |
 | 6.3 Connector administration | RP-1728 · B3 | Extend | Configure S3, SFTP and API adapters, secret references, permissions, test connections, health, retries and environment separation. | [#97](https://github.com/Rezilient-Health/rez-claims/pull/97), [#130](https://github.com/Rezilient-Health/rez-claims/pull/130) |
 | 6.4 File lifecycle | RP-1725 · B3 | Extend | Separate inbound, work, immutable archive, quarantine, error and outbound locations. Validate stable files, receipt history, integrity, recovery and safe replay. | [#98](https://github.com/Rezilient-Health/rez-claims/pull/98), [#131](https://github.com/Rezilient-Health/rez-claims/pull/131) |

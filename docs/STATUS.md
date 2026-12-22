@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1723 · 6.2 Partner profiles · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1728 · 6.3 Connector administration · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.1 Employer route confirmation · local, pending acceptance |
-| Current item | 6.2 Partner profiles · RP-1723 |
+| Previous item | 6.2 Subscriber and remittance payer evidence · local, pending acceptance |
+| Current item | 6.3 Connector administration · RP-1728 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-dated-route-evidence / 524b39e |
-| Scope / paths | Trading partner profiles and file routing |
-| Next concrete step | Check version and direction isolation across partner file templates. |
-| Next item in phase | 6.3 Connector administration |
-| Next queued package | 6.3 Connector administration |
+| Branch / base | work/rp-1723-profile-payer-context / 9f2e99c |
+| Scope / paths | Test route permissions and revision safety |
+| Next concrete step | Verify isolated route probes, revision binding and recovery evidence. |
+| Next item in phase | 6.4 File lifecycle |
+| Next queued package | 6.4 File lifecycle |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 438 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 440 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 6.2 Subscriber and remittance payer evidence
+
+The isolated profile drill reproduced a second subscriber borrowing the first payer ID. Both 837 formats now require payer evidence per subscriber. An 835 payee reference cannot replace the payer header. The tests use generated files only and grant no delivery rights.
 
 ## December 22 · 6.1 Employer route confirmation
 

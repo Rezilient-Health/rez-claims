@@ -1,3 +1,4 @@
+import { inspectTestSubmissions } from '@rez-claims/x12';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compareExamples, exampleIds } from '@rez-claims/x12/examples';
@@ -230,3 +231,22 @@ test('invalid party roles, missing IDs and ambiguous dependent context cannot pr
   assert.throws(() => compareGeneratedPair({ ...input, remit: input.remit.replace('N1*PE','N1*PR') }));
   assert.throws(() => compareGeneratedPair({ ...input, remit: input.remit.replace('NM1*QC','NM1*IL') }));
 });
+
+for (const form of ['837P', '837I'] as const) {
+  test(form + ' profile inspection checks each transaction and isolates subscriber payer evidence', () => {
+    const { claim } = generatedPair(form);
+    const body = claim.slice(claim.indexOf('ST*'), claim.indexOf('GE*'));
+    const second = body.replaceAll('*0001', '*0002').replace('CLM*SYN-', 'CLM*SYN-NEXT-');
+    const read = (next: string) => inspectTestSubmissions(
+      Buffer.from(claim.replace('GE*1*1', next + 'GE*2*1')), exampleIds.payerId,
+    );
+    assert.deepEqual(read(second).map(c => c.transaction), [1, 2]);
+    for (const invalid of [
+      second.replace('PI*SYN-PLAN', 'PI*SYN-OTHER'),
+      second.replace('NM1*PR', 'NM1*IL'),
+      second.replace('NM1*PR', 'NM1*ZZ'),
+      second.replace('PI*SYN-PLAN', 'XX*SYN-PLAN'),
+    ]) assert.throws(() => read(invalid), /PAYER_UNVERIFIED/);
+    assert.equal(inspectTestSubmissions(Buffer.from(claim.replace('PI*SYN-PLAN','PI*SYN-OTHER'))).length, 1);
+  });
+}
