@@ -25,6 +25,60 @@ const guidance = {
   'Bank mismatch': 'Match the settlement amount and bank trace.',
   'Reconciliation overdue': 'Compare payment, remittance and acceptance records.',
 };
+function PostingBalances({ posting }: { posting: NonNullable<ServiceBoard[number]['posting']> }) {
+  const { billed, allowed, adjusted, paid, returned, outstanding } = posting.balances;
+  return (
+    <details className="posting-balances">
+      <summary>Compare payment and service lines</summary>
+      <h4>Claim and bank</h4>
+      <dl>
+        <dt>Billed</dt>
+        <dd>{money(billed)}</dd>
+        <dt>Allowed</dt>
+        <dd>{money(allowed)}</dd>
+        <dt>Adjusted</dt>
+        <dd>{money(adjusted)}</dd>
+        <dt>Net paid</dt>
+        <dd>{money(paid)}</dd>
+        <dt>Returned</dt>
+        <dd>{money(returned)}</dd>
+        <dt>Bank outstanding</dt>
+        <dd>{money(outstanding)}</dd>
+      </dl>
+      <p>A posting difference alone does not change the bank balance.</p>
+      {posting.services.map((s) => (
+        <div key={s.line}>
+          <h4>
+            Line {s.line} · {money(s.billed)} billed
+          </h4>
+          <dl>
+            <dt>835 payment</dt>
+            <dd>{money(s.allowed)}</dd>
+            <dt>Posted payment</dt>
+            <dd>{s.posted === null ? 'Missing' : money(s.posted)}</dd>
+            <dt>835 adjustment</dt>
+            <dd>{money(s.adjusted)}</dd>
+            <dt>Posted adjustment</dt>
+            <dd>{s.postedAdjustment === null ? 'Missing' : money(s.postedAdjustment)}</dd>
+          </dl>
+          {s.posted === null ? (
+            <strong>Request the missing service record.</strong>
+          ) : (
+            <>
+              {s.reversed && <p>Posting reversed.</p>}
+              {s.posted !== s.allowed && (
+                <p>Payment differs by {money(Math.abs(s.allowed - s.posted))}.</p>
+              )}
+              {s.postedAdjustment !== s.adjusted && <p>Adjustment differs from the 835.</p>}
+              {s.workqueue && <p>Review the Epic workqueue entry.</p>}
+              {!posting.lines.includes(s.line) && <p>Payment and adjustment match.</p>}
+            </>
+          )}
+        </div>
+      ))}
+    </details>
+  );
+}
 function ClosedPosting({
   row,
   refresh,
@@ -318,6 +372,7 @@ export function ServiceMonitor() {
                   {!!row.posting.lines.length && (
                     <p>Check service lines · {row.posting.lines.join(', ')}</p>
                   )}
+                  <PostingBalances key={row.posting.digest} posting={row.posting} />
                   {!!row.posting.unlinked && <p>Unmatched entries · {row.posting.unlinked}</p>}
                 </div>
               )}

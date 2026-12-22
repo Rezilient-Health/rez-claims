@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   PostingAuditRequest,
   compareLocalClose,
+  postingPosition,
   type LocalRuns,
   type ServicePolicy,
 } from '@rez-claims/contracts';
@@ -140,6 +141,22 @@ export function postingFollowup(
       if (earlier) fingerprints.push(hash([prefix, earlier]));
     }
     const digest = fingerprints.at(-1)!;
+    const { totals } = postingPosition(run, [{ grant, posting: current.evidence }]);
+    const { billed, allowed, adjusted, paid, returned, outstanding } = totals;
+    const entries = new Map(current.evidence.lines.map((item) => [item.line, item]));
+    const services = current.lines.map(({ line, billed, allowed, adjustment, posted }) => {
+      const entry = entries.get(line);
+      return {
+        line,
+        billed,
+        allowed,
+        adjusted: adjustment!,
+        posted,
+        postedAdjustment: entry?.adjustment ?? null,
+        workqueue: !!entry?.workqueue,
+        reversed: !!entry?.reversalOf,
+      };
+    });
     return {
       claim: first.auth.claim,
       version: first.auth.version,
@@ -161,10 +178,9 @@ export function postingFollowup(
           lines: current.lines.filter((line) => !line.matched).map((line) => line.line),
           unlinked: current.unlinked.length,
           remitted: current.remitted,
-          posted:
-            current.unlinked.length || current.lines.some((l) => l.posted === null)
-              ? null
-              : current.lines.reduce((sum, l) => sum + l.posted!, 0),
+          balances: { billed, allowed, adjusted, paid, returned, outstanding },
+          services,
+          posted: totals.posted,
         },
       },
     };

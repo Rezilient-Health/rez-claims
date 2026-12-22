@@ -67,3 +67,33 @@
   margin: 0;
   font-weight: 600;
 }
+
+.service-monitor .posting-balances {
+  margin-top: 10px;
+  border-radius: 10px;
+  padding: 0 12px;
+  background: white;
+}
+.service-monitor .posting-balances[open] {
+  padding-bottom: 12px;
+}
+.service-monitor .posting-balances :is(summary, h4) {
+  font-weight: 600;
+  margin: 0;
+}
+.service-monitor .posting-balances > div {
+  border-top: 1px solid #dbe4f1;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.service-monitor .posting-balances dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 6px;
+  margin: 10px 0;
+}
+.service-monitor .posting-balances dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

@@ -51,9 +51,26 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     prior = posting;
     assert.equal((await monitor())[0].posting.reversals[0].originalCents, 12500);
     prior = undefined;
+    firstReport = { ...posting, lines: [{ ...posting.lines[0], line: 2 }] };
+    const [missing] = await monitor();
+    assert.equal(missing.posting.posted, null);
+    assert.equal(missing.posting.services[0].posted, null);
+    assert.equal(missing.posting.services[0].postedAdjustment, null);
+    assert.equal(missing.posting.unlinked, 1);
+    const adjustmentOnly = { ...posting, lines: [{ ...posting.lines[0], adjustment: 17501 }] };
+    firstReport = adjustmentOnly;
+    const [variance] = await monitor();
+    assert.equal(variance.posting.posted, variance.posting.remitted);
+    assert.equal(variance.posting.services[0].postedAdjustment, 17501);
+    assert.equal(variance.resolved, false);
     firstReport = original;
     const [row] = await monitor();
     assert.equal(row.posting.posted, 12499);
+    assert.deepEqual(row.posting.balances, {
+      billed: 30000, allowed: 12500, adjusted: 17500, paid: 12500, returned: 0, outstanding: 0,
+    });
+    assert.ok(!JSON.stringify(row).includes(posting.bankReference));
+    assert.ok(!JSON.stringify(row).includes(posting.lines[0].event));
     assert.deepEqual(row.posting.lines, [1]);
     assert.deepEqual(serviceChoices(row), ['acknowledge']);
     assert.ok(!JSON.stringify(row).includes(posting.claimReference));
@@ -83,12 +100,21 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
             await panel.getByText('$0.01 below remittance').waitFor();
             assert.equal(await panel.getByRole('combobox').count(), 0);
             await panel.getByText('835 amount · $125.00').waitFor();
+            const expand = panel.getByText('Compare payment and service lines');
+            await expand.click();
+            await panel.getByText('Payment differs by $0.01.').waitFor();
+            await panel.getByText('Bank outstanding').waitFor();
             await checkPhonePanel(page, panel);
             for (const width of [1440, 768, 320]) {
               await page.setViewportSize({ width, height: 900 });
               if (process.env.POSTING_SHOTS)
                 await panel.screenshot({ path: process.env.POSTING_SHOTS + width + '.png' });
             }
+            firstReport = adjustmentOnly;
+            await page.reload();
+            await expand.click();
+            await panel.getByText('Adjustment differs from the 835.').waitFor();
+            assert.equal(await panel.getByText(/Payment differs by/).count(), 0);
             firstReport = reversal;
             for (const present of [false, true]) {
               prior = present ? posting : undefined;

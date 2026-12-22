@@ -217,6 +217,28 @@ export const ServiceBoard = z.array(
           )
           .optional(),
         unlinked: z.int().nonnegative(),
+        balances: z.strictObject({
+          billed: z.int().nonnegative(),
+          allowed: z.int().nonnegative(),
+          adjusted: z.int().nonnegative(),
+          paid: z.int().nonnegative(),
+          returned: z.int().nonnegative(),
+          outstanding: z.int().nonnegative(),
+        }),
+        services: z
+          .array(
+            z.strictObject({
+              line: z.int().positive(),
+              billed: z.int().nonnegative(),
+              allowed: z.int().nonnegative(),
+              adjusted: z.int().nonnegative(),
+              posted: z.int().nonnegative().nullable(),
+              postedAdjustment: z.int().nonnegative().nullable(),
+              workqueue: z.boolean(),
+              reversed: z.boolean(),
+            }),
+          )
+          .min(1),
         remitted: z.int().nonnegative(),
         posted: z.int().nonnegative().nullable(),
       })
