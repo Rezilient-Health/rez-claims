@@ -916,7 +916,7 @@ export function createApiServer(
         if (!(await maySubmit())) return;
         try {
           const result = await readForSession(local.reviewTimeline(target,role,attribution));
-          if (result) return csv('review-history-'+target.claim,result.data);
+          if (result) return csv((target.lifecycle?'claim-history-':'review-history-')+target.claim,result.data);
         } catch { return send(412,{error:'unverified_history'}); }
         return;
       }

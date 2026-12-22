@@ -4,9 +4,11 @@ This runbook covers synthetic local development. Pilot operators, retention, thr
 
 ## Review history and recovery
 
-On a local claim with review activity, open Audit trail → Review history as Admin, Observer or the local sandbox operator. Confirm the selected claim and download the CSV. Compare revisions, transfers, decisions and the signed return against the timeline. A note records follow-up. Only a confirmed return closes the escalation. The original hold can remain open.
+On a local claim, open Audit trail → Export claim history as Admin, Observer or the local sandbox operator. Confirm the selected claim and download the CSV. Compare revisions, transfers, decisions and the signed return against the timeline. A note records follow-up. Only a confirmed return closes the escalation. The original hold can remain open.
 
-The export excludes free text and raw transactions. Treat employee IDs as internal. Unverified rows lack a direct event link. Keep those gaps visible during audit. Refresh before retrying a stale selection. Stop and investigate a mismatched link. Each preparation records PREPARE_REVIEW_HISTORY.
+The export excludes free text and raw transactions. Treat employee IDs as internal. Unverified rows lack a direct event link. Keep those gaps visible during audit. Refresh before retrying a stale selection. Stop and investigate a mismatched link. The audit log records PREPARE_REVIEW_HISTORY or PREPARE_CLAIM_HISTORY for the selected scope.
+
+Choose **Review only** for the specialist record or **Claim history** for a single claim from receipt through recorded payment events. Claims without review activity open directly to claim history. Changing scope requires fresh confirmation. The full CSV records the action time and audit write time separately. Link each action by claim and unique action or by its explicit review event. The amount is the event amount in cents. Only rows with a ledger entry represent financial postings. A gateway acknowledgment does not prove Epic posting. Missing or conflicting audit, ledger and remittance evidence blocks this download. Investigate the discrepancy in Operations before retrying.
 
 Run `npm run test:handoff` against the disposable database. Manifest 12 adds an independent digest of all review links in the fresh exercise. Operations → Tests shows “Review history verified” after a matching restore and restart. Earlier manifests report only the evidence they contain.
 

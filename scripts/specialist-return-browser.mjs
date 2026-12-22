@@ -168,6 +168,19 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       for(const value of ['REVIEW_ESCALATE','REVIEW_NOTE','REVIEW_RETURN','INVESTIGATION_DECLINED','Simulation']) assert.ok(log.includes(value));
       assert.ok(!log.includes(note));
       await timeline.getByText('Review history download started.').waitFor();
+      const scope=timeline.getByLabel('History to export');
+      await timeline.getByRole('checkbox').check();
+      await scope.selectOption('claim');
+      const download=timeline.getByRole('button',{name:'Download claim history'});
+      assert.ok(await download.isDisabled());
+      await timeline.getByRole('checkbox').check();
+      if(process.env.TIMELINE_SHOTS) await timeline.screenshot({path:process.env.TIMELINE_SHOTS+'claim-'+width+'.png'});
+      const [all]=await Promise.all([page.waitForEvent('download'),download.click()]);
+      const csvText=await readFile(await all.path(),'utf8');
+      for(const label of ['FILE_ARCHIVED','ACCEPTED_AND_QUEUED','ZERO_PAY_REVIEW','REVIEW_HELD','INVESTIGATION_DECLINED','REVIEW_RETURN'])assert.ok(csvText.includes(label));
+      assert.ok(!csvText.includes(note));
+      await timeline.getByText('Claim history download started.').waitFor();
+      await scope.selectOption('review');
     }
     await page.setViewportSize({width:1440,height:950});
     await timeline.locator('summary').click();

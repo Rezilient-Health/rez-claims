@@ -243,6 +243,16 @@ await browserSandbox((lab) =>
       assert.equal((await history(reopened, { confirmed: false })).status, 400);
       assert.equal((await history(reopened, { batch: randomUUID() })).status, 412);
       assert.equal((await history(returned)).status, 412);
+      const lifecycle = c => ({ events:c.events.length, serviceReviews:c.serviceReviews?.length??0 });
+      assert.equal((await history(reopened, { lifecycle:lifecycle(reopened) }, pricing)).status,403);
+      for(const item of (await store.list(undefined,batch))[0].claims) {
+        const report = await history(item,{lifecycle:lifecycle(item)});
+        assert.equal(report.status,200,item.scenario);
+        assert.match(report.headers.get('content-disposition'),new RegExp('claim-history-'+item.id));
+        const record = await report.text();
+        assert.ok(record.includes(item.receipt) && record.includes(item.events[0].action));
+        if(item.id===reopened.id)assert.ok(record.includes(pricing.employeeId)&&!record.includes(returning.note));
+      }
       const timeline = await history(reopened);
       assert.equal(timeline.status, 200);
       const text = await timeline.text();
@@ -273,10 +283,11 @@ await browserSandbox((lab) =>
       revoked.revoke();
       assert.equal((await history(reopened,{},revoked)).status,401);
       await assert.rejects(lab.db.query("UPDATE local_review_actions SET audit_expected=false WHERE claim_id=$1 AND action='NOTE'",[reopened.id]),/immutable/);
-      const exported = await lab.db.query("SELECT employee_id FROM audit_events WHERE entity='review_export' AND entity_id=$1",[reopened.id]);
-      assert.deepEqual(exported.rows,[{employee_id:observer.employeeId}]);
+      const exported = await lab.db.query("SELECT employee_id,action FROM audit_events WHERE entity='review_export' AND entity_id=$1 ORDER BY action",[reopened.id]);
+      assert.deepEqual(exported.rows,['PREPARE_CLAIM_HISTORY','PREPARE_REVIEW_HISTORY'].map(action=>({employee_id:observer.employeeId,action})));
       await lab.db.query("UPDATE local_review_actions SET note='Changed.' WHERE claim_id=$1 AND action='NOTE' AND investigation IS NULL",[reopened.id]);
       assert.equal((await history(reopened)).status, 412);
+      assert.equal((await history(reopened,{lifecycle:lifecycle(reopened)})).status,412);
       console.log(
         'Assisted review gates passed for Pricing and Benefits, changed evidence, permissions and competing confirmations.',
       );

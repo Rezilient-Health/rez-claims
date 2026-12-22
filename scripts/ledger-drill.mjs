@@ -141,6 +141,28 @@ await sandbox(async (lab) => {
     await check(7, 447500, 0, 0, 52500, 0);
     const reconciled = await snapshot();
     const paidClaim = reconciled.claims.find(c => c.id === settle.id);
+    const exportRequest = c => ({
+      action:'EXPORT_REVIEW_HISTORY',confirmed:true,batch,claim:c.id,version:c.version,
+      updates:c.updates.length, investigations:c.investigationSteps?.length??0,
+      lifecycle:{events:c.events.length,serviceReviews:c.serviceReviews?.length??0},
+    });
+    const request = exportRequest(paidClaim);
+    const history = () => store.reviewTimeline(request,'sandbox');
+    await assert.rejects(store.reviewTimeline(request,'finance'),/SERVICE_DENIED/);
+    await assert.rejects(store.reviewTimeline({...request,lifecycle:{...request.lifecycle,events:1}},'sandbox'),/REFRESH_CLAIM/);
+    await disputed(history);
+    const collision = randomUUID();
+    await db.query("INSERT INTO audit_events(id,actor,action,entity,entity_id) VALUES($1,'worker','REVIEW_REQUIRED','local_claim',$2)",[collision,paidClaim.id]);
+    try {
+      await assert.rejects(history(),/INVALID_HISTORY/);
+    } finally {
+      await db.query('DELETE FROM audit_events WHERE id=$1',[collision]);
+    }
+    const paidHistory = await history();
+    for(const term of ['FILE_ARCHIVED','APPROVE','RESERVE','INITIATE','SETTLE','REMITTANCE_SENT',
+      '999_ACCEPTED','RECONCILE',remit.sha256,'"12500"']) assert.ok(paidHistory.includes(term),term);
+    for(const value of [settle.bankReference,(await claim(b)).id,'"40000"']) assert.ok(!paidHistory.includes(value));
+    assert.equal(paidHistory.trim().split('\n').length,paidClaim.events.length+2);
     const grant = {
       enabled: true, role: 'finance', employee: randomUUID(),
       batch, claim: settle.id, version: paidClaim.version, reviewedAt: new Date().toISOString(),
@@ -195,6 +217,9 @@ await sandbox(async (lab) => {
     await Promise.all([store.operate(ret), store.operate(ret)]);
     await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));
     await check(8, 447500, 0, 0, 40000, 12500);
+    await assert.rejects(history(),/REFRESH_CLAIM/);
+    const returnedHistory = await store.reviewTimeline(exportRequest(await claim(a)),'sandbox');
+    assert.ok(returnedHistory.indexOf('PAYMENT_RETURNED')>returnedHistory.indexOf('RECONCILE'));
     const afterReturn = await snapshot();
     assert.throws(() => compareLocalClose(afterReturn, grant, posting), /REFRESH_CLAIM/);
     const current = { ...grant, version: (await claim(a)).version };

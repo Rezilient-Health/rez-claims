@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.6 Audit export · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1756 · 7.7 Reporting agreement · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.5 Signed assisted action history · local, pending acceptance |
-| Current item | 7.6 Audit export · RP-1721 |
+| Previous item | 7.6 Claim history export · local, pending acceptance |
+| Current item | 7.7 Reporting agreement · RP-1756 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-assisted-signoff / b9c94c0 |
-| Scope / paths | Review sign-off, action fingerprint, timeline and recovery |
-| Next concrete step | Reconstruct a claim across receipt, review and payment records. Check missing evidence and restricted roles. |
-| Next item in phase | 7.7 Reporting agreement · RP-1756 |
-| Next queued package | 7.7 Reporting agreement · RP-1756 |
+| Branch / base | work/rp-1721-claim-reconstruction / fc1a15d |
+| Scope / paths | Reporting agreement and scope evidence |
+| Next concrete step | Map internal report previews to recipient, purpose, frequency, delivery and retention decisions. Keep external release disabled. |
+| Next item in phase | 8.1 Ownership · RP-1804 |
+| Next queued package | 8.1 Ownership · RP-1804 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 7.6 Claim history export
+
+Admin and Observer can confirm one claim history from the original receipt through review, payment, 835 and return. Review-only output remains available. Verified all 14 local scenarios, conflicting action and ledger evidence, restricted access, restored postings and desktop, tablet and phone downloads. All 424 checks passed. The review diagram awaits approval. No partner posting or external release is implied.
 
 ## December 21 · 7.5 Signed assisted action history
 

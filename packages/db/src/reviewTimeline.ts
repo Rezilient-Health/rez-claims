@@ -1,7 +1,26 @@
-import { TimelineRequest, type EmployeeAudit, type Operator } from '@rez-claims/contracts';
+import { createHash } from 'node:crypto';
+import { fixture } from './fixture.js';
+import {
+  scenarios,
+  TimelineRequest,
+  type EmployeeAudit,
+  type Operator,
+} from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
+import { requireRunLedger } from './localLedger.js';
+import { changedSources, replayChecks } from './originalSubmission.js';
+import { bankFindings } from './bankEvidence.js';
+import { responseIssues, validServiceAudit } from './responseEvidence.js';
+import { identityEvidence, verifyRemittance } from './remittanceEvidence.js';
+
 type Item = {
+  amount?: number | null;
+  posting?: string | null;
+  document?: string | null;
+  origin?: string;
+  reason?: string | null;
+  recorded?: Date;
   revision: number;
   at: Date;
   action: string;
@@ -18,6 +37,159 @@ type Item = {
   fingerprint: string | null;
   valid: boolean;
 };
+async function lifecycleRows(
+  tx: Prisma.TransactionClient,
+  q: TimelineRequest,
+  actions: Item[],
+): Promise<Item[]> {
+  const claim = await tx.local_claims.findUniqueOrThrow({
+    where: { id: q.claim },
+    include: {
+      ...identityEvidence,
+      batch: { select: { trigger_at: true } },
+      events: true,
+      documents: { where: { kind: '835' } },
+      service_reviews: { include: { event: true } },
+    },
+  });
+  if (
+    claim.events.length !== q.lifecycle?.events ||
+    claim.service_reviews.length !== q.lifecycle.serviceReviews
+  )
+    throw Error('REFRESH_CLAIM');
+  const revisions = [...actions, ...claim.events].map((r) => r.revision).sort((a, b) => a - b);
+  if (revisions.length !== q.version + 1 || revisions.some((r, i) => i !== r))
+    throw Error('INVALID_HISTORY');
+  const scenario = scenarios.find((s) => s === claim.scenario);
+  const replay = (await replayChecks(tx, [q.batch])).get(q.batch);
+  if (
+    !scenario ||
+    (replay && replay.state !== 'VERIFIED') ||
+    claim.receipt.sha256 !==
+      createHash('sha256')
+        .update(fixture(q.batch, scenario, replay?.scenario ?? undefined))
+        .digest('hex') ||
+    claim.receipt.archive_ref !== claim.receipt.sha256 + '.bin'
+  )
+    throw Error('INVALID_HISTORY');
+  if (claim.reasons.some((code) => !/^[A-Z0-9_]{1,80}$/.test(code))) throw Error('INVALID_HISTORY');
+  await requireRunLedger(tx, q.batch);
+  const bank = await bankFindings(tx, { claim: q.claim });
+  if (
+    bank.approvalAudit.has(q.claim) ||
+    bank.issues.has(q.claim) ||
+    (await changedSources(tx, q.batch, [q.claim])).has(q.claim) ||
+    (await responseIssues(tx, { claim: q.claim })).has(q.claim)
+  )
+    throw Error('INVALID_HISTORY');
+  const doc = claim.documents[0];
+  if (
+    !!doc?.sent_at !== claim.events.some((e) => e.action === 'REMITTANCE_SENT') ||
+    !!doc !== (claim.remit_state !== 'NONE')
+  )
+    throw Error('INVALID_HISTORY');
+  if (doc) verifyRemittance(doc, claim, !!doc.sent_at);
+  const entries = await tx.local_ledger_entries.findMany({
+    where: { claim_id: q.claim, batch_id: q.batch },
+  });
+  const archive = await tx.audit_events.findMany({
+    where: {
+      entity: 'inbound_file',
+      entity_id: claim.receipt_id,
+      action: claim.receipt.duplicate_of ? 'DUPLICATE_RECEIVED' : 'FILE_ARCHIVED',
+      actor: 'system',
+    },
+  });
+  const receipt = archive[0];
+  if (!receipt || archive.length !== 1) throw Error('INVALID_HISTORY');
+  const shared = {
+    owner: '',
+    review: null,
+    source: claim.receipt.sha256,
+    roster: null,
+    schedule: null,
+    fingerprint: null,
+  };
+  const rows: Item[] = [
+    {
+      ...shared,
+      revision: 0,
+      at: receipt.at,
+      action: receipt.action,
+      role: receipt.actor,
+      event: receipt.id,
+      employee: null,
+      employee_role: null,
+      result: 'Receipt recorded',
+      valid: true,
+      origin: 'Receipt',
+    },
+  ];
+  // local_events is unique per claim and action. Never resolve conflicting audit records by time.
+  const audits = await tx.audit_events.findMany({
+    where: {
+      entity: 'local_claim',
+      entity_id: q.claim,
+      action: { in: claim.events.map((e) => e.action) },
+    },
+  });
+  for (const e of claim.events) {
+    const matches = audits.filter((a) => a.action === e.action);
+    const a = matches[0];
+    if (!a || matches.length !== 1 || a.actor !== e.actor) throw Error('INVALID_HISTORY');
+    const posting = entries.find((l) => l.source_event === e.id);
+    rows.push({
+      ...shared,
+      revision: e.revision,
+      at: e.at,
+      recorded: a.at,
+      action: e.action,
+      role: e.actor,
+      event: a.id,
+      employee: a.employee_id,
+      employee_role: a.employee_role,
+      valid: true,
+      result:
+        e.action === '999_ACCEPTED' ? 'Acknowledged by gateway' : e.action.replaceAll('_', ' '),
+      reason:
+        e.action === 'INTAKE_REJECTED' ||
+        e.action === 'PRICING_EXHAUSTED' ||
+        e.action === 'REVIEW_HELD'
+          ? claim.reasons.join('|') ||
+            (claim.events.some((v) => v.resolution === 'DISTINCT_SYNTHETIC_ENCOUNTER')
+              ? 'POTENTIAL_DUPLICATE'
+              : null)
+          : e.resolution === 'DISTINCT_SYNTHETIC_ENCOUNTER'
+            ? e.resolution
+            : null,
+      amount: e.amount,
+      posting: posting?.kind ?? null,
+      origin: 'Claim',
+      document: ['REMITTANCE_SENT', '999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'].includes(
+        e.action,
+      )
+        ? (doc?.sha256 ?? null)
+        : null,
+    });
+  }
+  for (const r of claim.service_reviews) {
+    const a = r.event;
+    rows.push({
+      ...shared,
+      revision: r.revision,
+      at: a.at,
+      action: a.action,
+      role: a.actor,
+      event: a.id,
+      employee: a.employee_id,
+      employee_role: a.employee_role,
+      valid: validServiceAudit(q.claim, a) && r.document_id === doc?.id,
+      result: 'Service correction requested',
+      origin: 'Service review',
+    });
+  }
+  return rows;
+}
 function cell(value: unknown) {
   const text = String(value ?? '');
   if (/^\s*[=+@-]|[\r\n]/.test(text)) throw Error('INVALID_REVIEW_FIELD');
@@ -54,8 +226,8 @@ export async function reviewTimeline(
       CASE WHEN f.event_id IS NOT NULL THEN 'Return confirmed'
         WHEN r.action='RETURN' THEN 'Confirmation unavailable'
         WHEN r.action='NOTE' THEN 'Note recorded'
-        WHEN r.action='ESCALATE' THEN 'Escalated'
         WHEN e.action='ESCALATION_TRANSFERRED' THEN 'Transferred'
+        WHEN r.action='ESCALATE' THEN 'Escalated'
         ELSE 'Assigned' END AS result,
       r.review_id AS review,r.investigation->>'source' AS source,
       r.investigation->>'roster' AS roster,r.investigation->>'schedule' AS schedule,
@@ -84,14 +256,18 @@ export async function reviewTimeline(
     actions.length !== q.updates ||
     steps.length !== q.investigations ||
     linked !== actions.filter((r) => r.fingerprint).length ||
-    (!actions.length && !steps.length)
+    (!q.lifecycle && !actions.length && !steps.length)
   )
     throw Error('REFRESH_CLAIM');
-  const rows = [...actions, ...steps].sort(
+  const events = q.lifecycle ? await lifecycleRows(tx, q, actions) : [];
+  const rows = [...events, ...actions, ...steps].sort(
     (a, b) => a.revision - b.revision || a.at.getTime() - b.at.getTime(),
   );
   const csv = [
-    'claim,receipt,source_837_sha256,revision,at_utc,action,role,assigned_to,result,identity,employee,employee_role,event,review,evidence_source,roster,schedule,review_digest',
+    'claim,receipt,source_837_sha256,revision,at_utc,action,role,assigned_to,result,identity,employee,employee_role,event,review,evidence_source,roster,schedule,review_digest' +
+      (q.lifecycle
+        ? ',record_type,reason_code,amount_cents,ledger_entry,source_835_sha256,audit_at_utc'
+        : ''),
   ];
   for (const r of rows) {
     if (
@@ -122,6 +298,16 @@ export async function reviewTimeline(
         r.roster,
         r.schedule,
         r.fingerprint,
+        ...(q.lifecycle
+          ? [
+              r.origin ?? 'Review',
+              r.reason,
+              r.amount,
+              r.posting,
+              r.document,
+              (r.recorded ?? r.at).toISOString(),
+            ]
+          : []),
       ]
         .map(cell)
         .join(','),
@@ -134,7 +320,7 @@ export async function reviewTimeline(
       employee_role: employee?.role ?? null,
       entity: 'review_export',
       entity_id: q.claim,
-      action: 'PREPARE_REVIEW_HISTORY',
+      action: q.lifecycle ? 'PREPARE_CLAIM_HISTORY' : 'PREPARE_REVIEW_HISTORY',
     },
   });
   return csv.join('\r\n') + '\r\n';
