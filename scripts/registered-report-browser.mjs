@@ -296,18 +296,32 @@ await browserSandbox((lab) =>
           hash,
           candidate.review.roster,
         ]);
-      const changeOnPost = async (path, change) => {
+      // Keep interception active until the browser receives the rejection. Removing
+      // the last route while its POST is paused can let the write race the fault.
+      const verifyConflict = async (button, change, reason, path = '/api/local-runs') => {
+        const url = root + path;
+        let writes = 0;
         const intercept = async (route) => {
-          if (route.request().method() === 'POST') {
-            await page.unroute(path, intercept);
-            await change();
-          }
-          await route.fallback();
+          if (route.request().method() !== 'POST') return route.fallback();
+          writes++;
+          const result = await change();
+          assert.equal(result.rowCount, 1, 'Expected one evidence record to change');
+          await route.continue();
         };
-        await page.route(path, intercept);
+        await page.route(url, intercept);
+        try {
+          const [response] = await Promise.all([
+            page.waitForResponse((res) => res.url() === url && res.request().method() === 'POST'),
+            button.click(),
+          ]);
+          assert.equal(writes, 1);
+          assert.equal(response.status(), 409);
+          assert.equal((await response.json()).reason, reason);
+        } finally {
+          await page.unroute(url, intercept);
+        }
       };
-      await changeOnPost('**/api/local-runs', () => setHash('2'.repeat(64)));
-      await approve.click();
+      await verifyConflict(approve, () => setHash('2'.repeat(64)), 'roster');
       await drawer.getByText(/Ask Benefits to verify coverage/).waitFor();
       assert.ok(
         await drawer.locator('.command-alert').evaluate((e) => e === document.activeElement),
@@ -357,8 +371,7 @@ await browserSandbox((lab) =>
       ).rows[0];
       const changeAck = (hash) =>
         lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [hash, originalAck.id]);
-      await changeOnPost('**/api/local-runs', () => changeAck('0'.repeat(64)));
-      await approve.click();
+      await verifyConflict(approve, () => changeAck('0'.repeat(64)), 'acknowledgment');
       await drawer.getByText(/Ask Operations to compare the 999 and 277CA/).waitFor();
       assert.ok(
         await drawer.locator('.command-alert').evaluate((e) => e === document.activeElement),
@@ -408,9 +421,8 @@ await browserSandbox((lab) =>
           "UPDATE fee_schedule_entries SET rate_cents=$1 WHERE schedule_id=$2 AND entry_id='SYN-1'",
           [amount, candidate.review.schedule],
         );
-      await changeOnPost('**/api/local-runs', () => setRate(2501));
       await openActions();
-      await approve.click();
+      await verifyConflict(approve, () => setRate(2501), 'schedule');
       await drawer.getByText(/Ask Pricing to verify the schedule/).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.goto(root + '/operations?tab=Payments&run=' + batch);
@@ -435,9 +447,8 @@ await browserSandbox((lab) =>
       assert.equal((await store.alerts({ batch })).total, 0);
       await page.reload();
       await reserve.waitFor();
-      await changeOnPost('**/api/operations', () => setRate(2501));
       page.once('dialog', (dialog) => dialog.accept());
-      await reserve.click();
+      await verifyConflict(reserve, () => setRate(2501), 'schedule', '/api/operations');
       await page.getByText(/Batch stopped · No funds reserved/).waitFor();
       await page.getByText(/Ask Pricing to verify the schedule/).waitFor();
       await setRate(2500);
