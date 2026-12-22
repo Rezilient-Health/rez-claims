@@ -392,6 +392,12 @@ node --input-type=module -e "import {localRuns} from './.local/prior/apps/worker
 4. Confirm one original settlement, one published 835, unchanged service history, retained failed jobs and unchanged control counters after two polls on each build. Stop on mismatched amounts, duplicate actions, missing evidence or incompatible migrations. Keep the source stopped and recover forward if an older binary cannot safely use the current schema. Do not downgrade the database to make a rehearsal pass.
 5. Record elapsed recovery time, observed data loss, incident owner, evidence and unresolved effects. Operations and Finance must reconcile the actual partner and bank records separately before considering any live restart. Recovery objectives, escalation contacts and release authority remain unconfirmed.
 
+For funding and pricing alerts, retain the signed service log fingerprint separately from the database dump. Restore the original scope and policy on an isolated target. Finance checks the reservation audit against the original approval. Engineering checks the linked replay against its roster, schedule and recalculated service lines. If a reference or total differs, stop recovery and retain the original hold. Restore the matching evidence before retrying. Do not sign a second closure.
+
+Run `node scripts/batch-shortfall.mjs --restore` and `node scripts/pricing-job-browser.mjs --restore` in the disposable Compose lab. The drills challenge only a restored copy. Both reject a one-cent change and a duplicate closure. The Finance drill removes the reservation audit and the Engineering drill substitutes a schedule ID. Both must block even when the service history matches.
+
+The follow-up rollback exercise with worker 4bc391b and the candidate based on fea97c5 preserved one 835, the settlement, failed jobs, controls and deadlines. Production rollback approval remains open.
+
 On December 22 the synthetic rollback used worker 685b483 against the candidate schema based on 5e0e126. The schema retained the newer plan attribution checks. The worker pair preserved the service records, pending failure, controls and one simulated $125 settlement with one 835. This exercise does not establish production rollback compatibility.
 
 Local evidence on December 21 used prior worker 495a300 and candidate 8c00cee with an additive service log. The result covers this worker pair and the disposable database only.

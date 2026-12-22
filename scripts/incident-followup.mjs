@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
-import { createReceiptStore, createServiceDesk, serviceMonitor } from '@rez-claims/db';
+import { serviceDigest } from './service-clock-backup.mjs';
+import { archiveDatabase, sandbox } from './recovery-lab.mjs';
+import {
+  createLocalClaims,
+  createReceiptStore,
+  createServiceDesk,
+  serviceMonitor,
+} from '@rez-claims/db';
 import { serviceFixture } from './service-clock-drill.mjs';
 import { withControlBrowser } from './control-browser.mjs';
 import { checkPhonePanel } from './phone-layout.mjs';
 
 // The test host, never the browser, supplies one authorized incident.
-export function followup({ url, root }, store, incident) {
+export function followup({ url, root, db, name }, store, incident) {
   const funding = incident.reason === 'Funding wait';
   const { primary, backup, policy } = serviceFixture();
   const grant = funding
@@ -103,6 +110,84 @@ export function followup({ url, root }, store, incident) {
         ['acknowledge', 'close'],
       );
       assert.equal(closed.history[1].alertDigest, ready.alert.digest);
+      if (process.argv.includes('--restore')) {
+        const fingerprint = await serviceDigest(db);
+        const dump = archiveDatabase('pg_dump', name, ['-Fc', '--no-owner', '--no-acl']);
+        await sandbox(
+          async (target) => {
+            archiveDatabase(
+              'pg_restore',
+              target.name,
+              ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
+              dump,
+            );
+            const copy = createLocalClaims(target.url);
+            const restored = createServiceDesk(target.url, async () => grant);
+            try {
+              const inspect = serviceMonitor(restored, grant, policy, async () => [
+                await copy.incidentRecovery(scope),
+              ]);
+              assert.equal(await serviceDigest(target.db), fingerprint);
+              const [row] = await inspect();
+              assert.deepEqual(row, closed);
+              await assert.rejects(
+                inspect({
+                  key: row.key,
+                  employer: grant.employer,
+                  revision: row.revision,
+                  base: 1,
+                  step: 'close',
+                  confirmed: true,
+                  evidence: 'SYN-CHECKED',
+                  alertDigest: ready.alert.digest,
+                }),
+                /SERVICE_CHANGED/,
+              );
+              // Corrupt only the disposable restored copy. The service signature alone is insufficient.
+              const claim = funding
+                ? scope.claim
+                : (
+                    await target.db.query(
+                      'SELECT id FROM local_claims WHERE batch_id=$1 AND scenario=(SELECT scenario FROM local_claims WHERE id=$2)',
+                      [scope.replay, scope.claim],
+                    )
+                  ).rows[0].id;
+              const {
+                rows: [{ review }],
+              } = await target.db.query('SELECT review FROM local_claims WHERE id=$1', [claim]);
+              const replace = (value) =>
+                target.db.query('UPDATE local_claims SET review=$2 WHERE id=$1', [claim, value]);
+              await replace({ ...review, total: review.total + 1 });
+              await assert.rejects(inspect(), /INCIDENT_PRICING_CHANGED/);
+              await replace(review);
+              assert.deepEqual((await inspect())[0], closed);
+              const changed = funding
+                ? await target.db.query(
+                    "DELETE FROM audit_events WHERE entity='local_claim' AND entity_id=$1 AND action='RESERVE'",
+                    [scope.claim],
+                  )
+                : await target.db.query(
+                    "UPDATE local_claims SET review=jsonb_set(review,'{schedule}',to_jsonb(gen_random_uuid())) WHERE batch_id=$1 AND scenario=(SELECT scenario FROM local_claims WHERE id=$2)",
+                    [scope.replay, scope.claim],
+                  );
+              assert.equal(changed.rowCount, 1);
+              assert.equal(await serviceDigest(target.db), fingerprint);
+              await assert.rejects(
+                inspect(),
+                funding ? /INCIDENT_HISTORY_CHANGED|LEDGER_CONFLICT/ : /SCHEDULE_CHANGED/,
+              );
+            } finally {
+              await restored.close();
+              await copy.close();
+            }
+          },
+          { migrate: false },
+        );
+        assert.deepEqual(await current(), closed);
+        console.log(
+          team + ' closure restored. Duplicate closure and altered recovery evidence rejected.',
+        );
+      }
       await assert.rejects(decide(ready, 'close'), /SERVICE_CHANGED/);
     },
   };

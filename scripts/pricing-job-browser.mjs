@@ -10,7 +10,7 @@ import { localRuns } from "../apps/worker/dist/localRuns.js";
 import { browserSandbox } from "./lab-db.mjs";
 import { checkPhonePanel } from "./phone-layout.mjs";
 
-await browserSandbox(async ({ db, url, root }) => {
+await browserSandbox(async ({ db, url, root, name }) => {
   const batch = randomUUID();
   const store = createLocalClaims(url);
   const jobs = createJobStore(url, {
@@ -114,7 +114,7 @@ await browserSandbox(async ({ db, url, root }) => {
       lastFailure: "LEASE_EXPIRED",
       deadLetterRecorded: true,
     });
-    incident = followup({url,root}, store, {batch,claim:exhausted.id,failure:last.id,reason:'Dead letter'});
+    incident = followup({url,root,db,name}, store, {batch,claim:exhausted.id,failure:last.id,reason:'Dead letter'});
     const signed = await incident.start();
     await assert.rejects(store.incidentRecovery({...incident.scope,replay:batch}));
     await assert.rejects(store.incidentRecovery({...incident.scope,claim:recovered.id}));

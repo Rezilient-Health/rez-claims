@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { LocalReview, parseCanonicalClaim, RecoveryCase } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
+import { priceLocal } from '@rez-claims/domain';
+import { verifiedRoster, verifiedSchedule } from './localReference.js';
 import { bankFindings } from './bankEvidence.js';
 import { jobKey } from './JobStore.js';
 import { requireRunLedger } from './localLedger.js';
@@ -33,6 +35,17 @@ async function verifiedClaim(tx: Tx, batch: string, claim: string) {
   return { ...row, job: row.job };
 }
 
+// A restored job can still say DONE when its stored pricing evidence has changed.
+async function verifyPricing(tx: Tx, row: Awaited<ReturnType<typeof verifiedClaim>>) {
+  const review = LocalReview.parse(row.review);
+  const { schedule, reference } = await verifiedSchedule(tx, row.batch_id, review.schedule);
+  const roster = await verifiedRoster(tx, reference, review.roster);
+  const fresh = priceLocal(parseCanonicalClaim(row.canonical), [], roster, schedule);
+  if (JSON.stringify(LocalReview.parse(fresh.review)) !== JSON.stringify(review))
+    throw Error('INCIDENT_PRICING_CHANGED');
+  return review;
+}
+
 async function verifyEvent(tx: Tx, row: Awaited<ReturnType<typeof verifiedClaim>>, action: string) {
   const event = row.events.find((e) => e.action === action);
   const audit = await tx.audit_events.findMany({
@@ -60,6 +73,8 @@ export async function incidentRecovery(tx: Tx, input: RecoveryCase) {
       row.job.status !== 'DONE'
     )
       throw Error('INVALID_SHORTFALL');
+    const pricing = await verifyPricing(tx, row);
+    if (pricing.total !== approved.amount) throw Error('INVALID_SHORTFALL');
     await requireRunLedger(tx, batch);
     const signal = monitorAlert(employer, {
       batch,
@@ -160,7 +175,7 @@ export async function incidentRecovery(tx: Tx, input: RecoveryCase) {
       replay.reasons.includes('JOB_EXHAUSTED')
     )
       throw Error('UNVERIFIED_REPLAY');
-    LocalReview.parse(replay.review);
+    await verifyPricing(tx, replay);
     const result = await verifyEvent(
       tx,
       replay,
