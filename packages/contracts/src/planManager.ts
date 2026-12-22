@@ -385,6 +385,8 @@ export const ClaimPlanHistory = z.object({
       service: z.string(),
       reference: PlanReference,
       prior: PlanReference.optional(),
+      priorVersion: z.int().positive().optional(),
+      proposalSource: WrittenReply.optional(),
       recordedCents: z.int().nullable(),
       linked: z.boolean(),
       digest: z.string(),
