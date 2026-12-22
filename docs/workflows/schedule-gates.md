@@ -118,9 +118,11 @@ BASIS --> N
 L --> XA{Selected Pricing task still matches assignment and archived 837?}
 XA -->|No| XB[Keep on hold. Operations verifies the original receipt]
 XB -->|Recheck selected task| XA
-XA -->|Yes| LA{Guided review enabled?}
+XA -->|Yes| GD{Decision on this revision?}
+GD -->|Prepared by current employee| LD
+GD -->|Declined or decided by another employee| N
+GD -->|None| LA{Guided review enabled?}
 LA -->|No| N
-LA -->|Another employee already decided| N
 LA -->|Yes| CIT{Current context and verified citations?}
 CIT -->|Yes| LB[Show cited line, dated terms and evidence gaps to inspecting employee]
 CIT -->|Invalid or unavailable guide| N

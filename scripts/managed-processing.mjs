@@ -754,6 +754,11 @@ await browserSandbox(async ({ url, db, root }) => {
         } finally {
           await offline.close();
         }
+        const expand = (row) =>
+          panel
+            .locator('.schedule-row')
+            .filter({ hasText: row.taskId.slice(0, 8) })
+            .click();
         await panel.getByRole('button', { name: 'Prepare evidence request' }).click();
         await panel.getByText(/Evidence request prepared/).waitFor();
         assert.equal(
@@ -761,13 +766,49 @@ await browserSandbox(async ({ url, db, root }) => {
           'REQUEST_EVIDENCE',
         );
         assert.equal((await w.inbox(pricing)).rows.find((r) => r.amendment?.matches).outcome, null);
-        await confirm('Record finding');
-        await panel.getByText(/Finding recorded/).waitFor();
-        const expand = (row) =>
-          panel
-            .locator('.schedule-row')
-            .filter({ hasText: row.taskId.slice(0, 8) })
-            .click();
+        const decided = async (row) => {
+          const current = (await w.inbox(pricing, row.fingerprint)).rows.find(r => r.taskId === row.taskId);
+          assert.equal(current.archiveCheck, 'VERIFIED');
+          assert.equal(current.guidance, null, 'A recorded decision must suppress another suggestion');
+          assert.equal(current.outcome, null);
+          for (const choice of ['ACCEPT_GUIDANCE', 'DECLINE_GUIDANCE'])
+            await assert.rejects(w.command(pricing, step(row, choice)), /REVIEW_NOT_ALLOWED/);
+        };
+        await decided(pr);
+        const another = (await w.inbox(alternate, pr.fingerprint)).rows.find(r => r.taskId === pr.taskId);
+        assert.equal(another.guidance, null);
+        assert.equal(another.steps.includes('ACCEPT_GUIDANCE'), false);
+        await panel.getByLabel('I reviewed the evidence and confirm this finding.').check();
+        // The signed choice belongs to the reviewer and revision, independently of the adapter.
+        const interrupted = managedRuntime(url, { ...settings, guidance: undefined }, readVerifiedArchive);
+        workspace = interrupted.workspace;
+        try {
+          await page.reload();
+          await expand(pr);
+          await panel.getByText(/Evidence request prepared/).waitFor();
+          assert.equal(await panel.getByLabel('Finding', { exact: true }).inputValue(), 'REQUEST_EVIDENCE');
+          assert.equal(await panel.getByLabel('Guided review').count(), 0);
+          assert.equal(await panel.getByLabel('I reviewed the evidence and confirm this finding.').isChecked(), false);
+          assert.equal(await panel.getByRole('button', { name: 'Record finding' }).isDisabled(), true);
+          if (process.env.SCOPE_SHOTS) {
+            const form = panel.locator('form').filter({ has: page.getByLabel('Finding', { exact: true }) });
+            for (const width of [1440, 768, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              await form.screenshot({ path: process.env.SCOPE_SHOTS + 'draft-' + width + '.png' });
+              assert.ok(await form.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            }
+          }
+          const restored = panel.getByLabel('Finding', { exact: true });
+          await panel.getByLabel('I reviewed the evidence and confirm this finding.').check();
+          await restored.selectOption('DISPUTE');
+          assert.equal(await panel.getByLabel('I reviewed the evidence and confirm this finding.').isChecked(), false);
+          await restored.selectOption('REQUEST_EVIDENCE');
+          await confirm('Record finding');
+          await panel.getByText(/Finding recorded/).waitFor();
+        } finally {
+          workspace = w;
+          await interrupted.close();
+        }
         await assert.rejects(w.command(pricing, request(pr)));
         for (const row of [mismatch, absent]) {
           await expand(row);
@@ -791,6 +832,7 @@ await browserSandbox(async ({ url, db, root }) => {
             await checkComparison(row, false);
             await panel.getByRole('button', { name: 'Continue manually' }).click();
             await panel.getByText(/Suggestion declined/).waitFor();
+            await decided(row);
             const otherView = async () => (await w.inbox(alternate, row.fingerprint)).rows.find(
               (item) => item.taskId === row.taskId);
             const pending = await otherView();
