@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1735 · 4.3 Eligibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1731 · 4.4 Provider participation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.3 Eligibility
+
+RP-1735 · D1. Reproduced an unrelated stale roster check redirecting a referral. Require one check per submitted service line before either a reviewer proposal or specialist finding. Inconsistent evidence stays manual. Verified coverage gaps, overlap and cutoff boundaries in the local suite. All 461 tests, investigation drill and responsive diagrams passed. PR #226 passed hosted validation. PR #228 at f3b6708 awaits CI.
 
 ## December 22 · 4.2 Mixed batches
 
@@ -108,15 +112,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.2 Mixed batches · local, pending acceptance |
-| Current item | 4.3 Eligibility · RP-1735 |
+| Previous item | 4.3 Eligibility · local, pending acceptance |
+| Current item | 4.4 Provider participation · RP-1731 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-isolate-routing / 7925008 |
-| Scope / paths | Per-claim routing validation and sibling isolation |
-| Next concrete step | Check service dates, roster freshness and conflicting enrollment across eligibility paths. |
-| Next item in phase | 4.4 Provider participation |
-| Next queued package | 4.4 Provider participation |
+| Branch / base | work/rp-1735-eligibility-line-scope / f3b6708 |
+| Scope / paths | Service-date checks and eligibility referrals |
+| Next concrete step | Verify billing, rendering and attending role evidence and dated correction review. |
+| Next item in phase | 4.5 Payee matching |
+| Next queued package | 4.5 Payee matching |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

@@ -205,3 +205,16 @@ test('provider sees controlled instructions and cannot reuse a result after acce
   })).kind, 'STALE');
   assert.equal(reads, 2);
 });
+
+
+test('an unrelated stale roster row cannot redirect an enrollment review', () => {
+  const gap = { ...input.review.evidence[0]!, providerListed: true, covered: false };
+  const unrelated = { ...gap, date: '2026-07-01', verifiedThrough: date };
+  const claim = { ...input, reasons: ['NOT_ELIGIBLE_ON_DOS'],
+    review: { ...input.review, evidence: [gap, unrelated] } };
+  for (const escalated of [false, true]) {
+    const decision = reviewDecision({ ...claim, escalated, owner: escalated ? 'BENEFITS' : null });
+    assert.deepEqual(decision, { kind: 'MANUAL' });
+    assert.equal(nextComparison(decision, [{ read: 'DATED_ENROLLMENT', version: 'new' }], []), undefined);
+  }
+});
