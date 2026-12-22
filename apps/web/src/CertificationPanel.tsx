@@ -6,7 +6,7 @@ import {
   certificationCases,
   certificationPreparation,
   type Overview,
-  progressFor,
+  certificationStream,
   ediKey,
   formats,
   type EdiVersion,
@@ -49,30 +49,36 @@ export function CertificationPanel({
       return data;
     },
   });
-  const log = query.data?.filter(
-    ({ entry: e }) =>
-      e.key === ediKey(draft.profile) && e.version === draft.version && e.format === format,
-  );
+  const directions = enabled.map(f => ({
+    format: f,
+    stream: query.data && !query.isError
+      ? certificationStream(query.data, draft, f, settingsRevision)
+      : undefined,
+  }));
+  const stream = directions.find(d => d.format === format)?.stream;
   return (
     <section className="edi-examples" aria-label="Partner certification">
-      <div className="edi-tabs">
-        {enabled.map((f) => (
+      <div className="edi-tabs cert-directions">
+        {directions.map(({ format: f, stream: progress }) => (
           <button
             key={f}
             className="claim-button"
+            aria-label={f + (f === '835' ? ' · Outbound' : ' · Inbound')}
+            aria-describedby={progress && !older ? 'cert-' + f : undefined}
             aria-pressed={format === f}
             onClick={() => select(f)}
           >
-            {f} · {f === '835' ? 'Outbound' : 'Inbound'}
+            <span>{f} · {f === '835' ? 'Outbound' : 'Inbound'}</span>
+            {progress && !older && <small id={'cert-' + f}>{progress.summary}</small>}
           </button>
         ))}
       </div>
       {query.isError ? (
         <p role="alert">History could not be verified. Reload before recording evidence.</p>
-      ) : log ? (
+      ) : stream ? (
         <RecordPanel
-          key={[format, log.length, settingsRevision].join('-')}
-          {...{ draft, format, log, older, settingsRevision, settings }}
+          key={[format, stream.log.length, settingsRevision].join('-')}
+          {...{ draft, format, stream, older, settingsRevision, settings }}
         />
       ) : (
         <p>Checking history…</p>
@@ -84,7 +90,7 @@ export function CertificationPanel({
 function RecordPanel({
   draft,
   format,
-  log,
+  stream,
   older,
   settingsRevision,
   settings,
@@ -93,15 +99,12 @@ function RecordPanel({
   settingsRevision: number;
   draft: EdiVersion;
   format: Format;
-  log: CertificationLog;
+  stream: ReturnType<typeof certificationStream>;
   older: boolean;
 }) {
   const submit = useWorkspaceSubmit(),
     client = useQueryClient();
-  const previous = log.at(-1)?.entry;
-  const stale = !!previous && previous.settingsRevision !== settingsRevision;
-  const last = stale ? undefined : previous;
-  const state = progressFor(stale ? [] : log.map((x) => x.entry));
+  const { log, previous, stale, last, state, nextCase } = stream;
   const preparation = certificationPreparation(draft.profile, format, settings);
   const plan = stale ? undefined : log.slice().reverse().find(x => x.entry.action === 'prepare')?.entry;
   const [retesting, retest] = useState(false);
@@ -292,10 +295,10 @@ function RecordPanel({
                       Scenario
                       <select
                         name="scenario"
-                        defaultValue={certificationCases.find(
-                          (c) => state.results.get(c) !== 'Pass',
-                        )}
+                        required
+                        defaultValue={state.response ? '' : nextCase ?? ''}
                       >
+                        <option value="">Choose a scenario</option>
                         {certificationCases.map((c) => (
                           <option key={c}>{c}</option>
                         ))}

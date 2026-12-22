@@ -76,6 +76,32 @@ export function progressFor(entries: Certification[]) {
   return { results, passed, response, complete: passed === certificationCases.length };
 }
 
+// One stream per saved template version and direction. Old plans stay visible
+// in history but cannot supply results after a configuration change.
+export function certificationStream(
+  history: CertificationLog,
+  draft: EdiVersion,
+  format: Certification['format'],
+  settingsRevision: number,
+) {
+  const key = ediKey(draft.profile);
+  const log = history.filter(({ entry: e }) =>
+    e.key === key && e.version === draft.version && e.format === format);
+  const previous = log.at(-1)?.entry;
+  const stale = !!previous && previous.settingsRevision !== settingsRevision;
+  const last = stale ? undefined : previous;
+  const state = progressFor(stale ? [] : log.map(({ entry }) => entry));
+  const failed = certificationCases.filter(c => state.results.get(c) === 'Fail');
+  const nextCase = failed[0] ?? certificationCases.find(c => !state.results.has(c));
+  const summary = stale ? 'New plan needed'
+    : !last ? 'Plan needed'
+    : state.response ? 'Reply ' + state.response.toLowerCase()
+    : state.complete ? 'Awaiting reply'
+    : failed.length ? failed.length + ' to retest'
+    : state.passed + ' / ' + certificationCases.length + ' passed';
+  return { log, previous, stale, last, state, nextCase, summary };
+}
+
 export function verifyEntry(
   draft: EdiVersion,
   entries: Certification[],

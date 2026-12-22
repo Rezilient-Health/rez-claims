@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
+import { certificationStream, type CertificationLog, ediKey, certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
 
 const settings = { ...defaults, environment: 'test-preview' as const };
 const profile = EdiProfile.parse({
@@ -61,4 +61,33 @@ test('inbound response responsibilities stay open on old drafts and isolate part
   }
   for (const change of [{ ta1Minutes: '0' }, { claimMinutes: '99999' }, { syntaxIssuer: 'Unknown' }])
     assert.equal(EdiProfile.safeParse({ ...profile, ...change }).success, false);
+});
+
+test('certification summaries isolate revisions and prioritize failed cases over missing results', () => {
+  const at = '2026-01-02T00:00:00Z';
+  const draft = { profile, version: 1, at, author: 'admin' as const };
+  const scope = {
+    key: ediKey(profile), version: 1, confirmed: true, format: '837I',
+    settingsRevision: 2, date: '2026-01-02',
+  } as const;
+  const plan = {
+    ...scope, action: 'prepare', base: 0, enrollment: 'SYN-E', contact: 'SYN-C',
+    owner: 'SYN-O', guide: 'SYN-G', pair: 'SYN-P', criteria: 'SYN-T',
+  } as const;
+  const history: CertificationLog = [{ actor: 'admin', at, entry: plan }];
+  const stream = () => certificationStream(history, draft, '837I', 2);
+  const failure = { ...scope, action: 'test', scenario: 'Replay', result: 'Fail',
+    base: 1, reference: 'SYN-F' } as const;
+  history.push({ actor: 'admin', at, entry: failure });
+  assert.equal(stream().nextCase, 'Replay');
+  assert.equal(stream().summary, '1 to retest');
+  assert.equal(certificationStream(history, draft, '837P', 2).summary, 'Plan needed');
+  assert.equal(certificationStream(history, { ...draft, version: 2 }, '837I', 2).log.length, 0);
+  assert.equal(certificationStream(history, draft, '837I', 3).summary, 'New plan needed');
+  history.push({ actor: 'admin', at, entry: { ...failure, base: 2, reference: 'SYN-R', result: 'Pass' } });
+  assert.equal(stream().nextCase, 'Acceptance');
+  assert.equal(stream().state.passed, 1);
+  history.push({ actor: 'admin', at, entry: { ...plan, base: 3 } });
+  assert.equal(stream().state.passed, 0);
+  assert.equal(stream().log.length, 4);
 });
