@@ -99,6 +99,18 @@ export function simulateBenefits(
   return { rows, replays, reversed: [...reversed], balances: [...balances.values()] };
 }
 
+// Family totals can stay fixed while a reversal moves credit between people.
+// Compare only years with verified balances on both sides.
+function creditChanges(before: LabOpening[], after: LabOpening[]) {
+  const changes = [];
+  for (const to of after) {
+    const from = before.find(b => b.year === to.year);
+    if (from && (from.Subscriber !== to.Subscriber || from.Dependent !== to.Dependent))
+      changes.push({ from, to });
+  }
+  return changes;
+}
+
 // Recompute both sides with identical plan inputs. Compare by service ID because
 // late events can change the ordering and reversals remove a service entirely.
 export function benefitImpact(plan: LabPlan | null, opening: LabOpening[], events: LabEvent[]) {
@@ -114,7 +126,7 @@ export function benefitImpact(plan: LabPlan | null, opening: LabOpening[], event
     planDelta = 0;
   const affected = event.kind === 'reverse' ? event.target : event.id;
   if (after.replays > before.replays)
-    return { event, changes: [], memberDelta, planDelta, replay: true };
+    return { event, changes: [], credits: [], memberDelta, planDelta, replay: true };
   for (const id of new Set([affected, ...prior.keys(), ...current.keys()])) {
     const from = prior.get(id);
     const to = current.get(id);
@@ -124,7 +136,7 @@ export function benefitImpact(plan: LabPlan | null, opening: LabOpening[], event
     planDelta += (to?.planShare ?? 0) - (from?.planShare ?? 0);
     changes.push({ id, from, to });
   }
-  return { event, changes, memberDelta, planDelta, replay: false };
+  return { event, changes, credits: creditChanges(before.balances, after.balances), memberDelta, planDelta, replay: false };
 }
 
 // Keep the event history fixed when isolating a correction to the opening credit.
@@ -146,7 +158,7 @@ export function openingImpact(
     memberDelta += to.responsibility - from.responsibility;
     changes.push({ from, to });
   }
-  return { changes, memberDelta, planDelta: memberDelta === 0 ? 0 : -memberDelta };
+  return { changes, credits: creditChanges(before.balances, after.balances), memberDelta, planDelta: memberDelta === 0 ? 0 : -memberDelta };
 }
 
 // Single-claim scenario. No registry, pricing or payment writes. Same-day

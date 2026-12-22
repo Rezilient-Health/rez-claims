@@ -14,6 +14,20 @@ const samples: LabEvent[] = [
   { kind: 'service', id: 'SYN-2', member: 'Dependent', date: '2026-04-10', allowed: 100000 },
 ];
 const signed = (cents: number) => (cents < 0 ? '−' : cents > 0 ? '+' : '') + money(Math.abs(cents));
+function CreditChanges({ credits }: { credits: { from: LabOpening; to: LabOpening }[] }) {
+  return credits.map(({ from, to }) => (
+    <div className="op-line" key={to.year}>
+      <strong>{to.year} closing deductible credits</strong>
+      {(['Subscriber', 'Dependent'] as const).map(member =>
+        from[member] !== to[member] && (
+          <span key={member}>{member} {money(from[member])} → {money(to[member])}</span>
+        )
+      )}
+      <small>Family {money(from.Subscriber + from.Dependent)} → {money(to.Subscriber + to.Dependent)}</small>
+    </div>
+  ));
+}
+
 function PlanCard({
   title,
   plan,
@@ -43,7 +57,7 @@ function PlanCard({
   const total = result.rows?.reduce((sum, row) => sum + row.responsibility, 0) ?? 0;
   const amount = result.rows?.reduce((sum, row) => sum + row.allowed, 0) ?? 0;
   return (
-    <section className="panel" aria-label={title}>
+    <section className="panel benefit-results" aria-label={title}>
       <div className="tools">
         <h2>{title}</h2>
       </div>
@@ -78,6 +92,7 @@ function PlanCard({
                 Member {signed(correction.memberDelta)} · Plan {signed(correction.planDelta)}
               </p>
               {!correction.changes.length && <p>Service amounts are unchanged.</p>}
+              <CreditChanges credits={correction.credits} />
               {correction.changes.map(({ from, to }) => (
                 <div key={to.id} className="op-line">
                   <strong>
@@ -106,6 +121,7 @@ function PlanCard({
                   <p>
                     Member {signed(impact.memberDelta)} · Plan {signed(impact.planDelta)}
                   </p>
+                  <CreditChanges credits={impact.credits} />
                   {impact.changes.map(({ id, from, to }) => (
                     <div className="op-line" key={id}>
                       <strong>

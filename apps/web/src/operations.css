@@ -845,3 +845,11 @@
 }
 
 .ops .benefit-lab .claim-button { min-height: 44px; }
+
+.ops .benefit-results section .op-line {
+  gap: 6px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ops .benefit-results section .op-line > :is(strong, small) {
+  flex-basis: 100%;
+}
