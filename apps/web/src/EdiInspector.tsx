@@ -51,6 +51,28 @@ export function EdiInspector({ profile, identify, evidence }: {
     if (rect.top < bounds.top || rect.bottom > bounds.bottom)
       panel.scrollTop += rect.top - bounds.top - (bounds.height - rect.height) / 2;
   }, [index, query]);
+  const slots = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef(false);
+  function focusField() {
+    const target = slots.current?.querySelector<HTMLButtonElement>('button[aria-pressed=true]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+  useLayoutEffect(() => {
+    if (!pendingFocus.current) return;
+    pendingFocus.current = false;
+    focusField();
+  }, [index, field, query]);
+  function navigate(segment: number, element: number, clear = true) {
+    if (segment === index && element === field && !(clear && query)) {
+      focusField();
+      return;
+    }
+    pendingFocus.current = true;
+    jump(segment);
+    inspect(element);
+    if (clear) search('');
+  }
   const id = useRef(0);
   const picker = useRef<HTMLInputElement>(null);
   const { segments, element, component, repetition, terminator } = evidence?.source ?? file ?? example(format);
@@ -69,6 +91,8 @@ export function EdiInspector({ profile, identify, evidence }: {
       v.toLowerCase().includes(needle) || (n && (position(r[0],n) + ' ' + explain(r,n,outbound,profile).title).toLowerCase().includes(needle)));
     return at < 0 ? [] : [{ i, at: Math.max(1,at) }];
   });
+  const [cursor, setCursor] = useState<number>();
+  const tabStop = matches.find(match => match.i === (cursor ?? index))?.i ?? matches[0]?.i;
   function reset() { jump(0); inspect(6); search(''); warn(''); setFile(undefined); }
   async function open(input: HTMLInputElement) {
     const f = input.files?.[0];
@@ -100,13 +124,13 @@ export function EdiInspector({ profile, identify, evidence }: {
     {evidence ? <div className="x12-shortcuts">
       {evidence.control !== undefined && <button type="button" className="claim-button"
         disabled={!query && index === evidence.control && field === 2}
-        onClick={() => { jump(evidence.control!); inspect(2); search(''); }}>
+        onClick={() => { navigate(evidence.control!, 2); }}>
         Transaction {segments[evidence.control]?.[2]} · ST02
       </button>}
       <button type="button" className="claim-button"
       disabled={!query && index === evidence.point.segment - 1 && field === evidence.point.element}
       onClick={() => {
-      jump(evidence.point.segment - 1); inspect(evidence.point.element); search('');
+      navigate(evidence.point.segment - 1, evidence.point.element);
     }}>Return to {position(evidence.point.tag,evidence.point.element)}</button></div> : <p>Synthetic data only. Files stay in this browser view. Select a segment, then a field to translate it. Empty positions are shown as ∅.</p>}
     {error && <p role="alert">{error}</p>}
     <div className="x12-layout">
@@ -114,11 +138,31 @@ export function EdiInspector({ profile, identify, evidence }: {
         <label>Find a segment or field
           <input type="search" placeholder="ISA06, payer, CLM…" autoComplete="off" value={query} onChange={e => search(e.target.value)} />
         </label>
-        <div ref={list} className="x12-list" aria-label="Segments" role="group">
+        <div ref={list} className="x12-list" aria-label="Segments" role="toolbar" aria-orientation="vertical"
+          onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setCursor(undefined);
+          }}>
           {!matches.length && <p>No matching segments</p>}
-          {matches.map(({i,at}) => {
+          {matches.map(({i,at}, offset) => {
             const r = segments[i]!;
-            return <button key={i} aria-pressed={index === i} onClick={() => { jump(i); inspect(at); }}>
+            return <button type="button" key={i} aria-pressed={index === i}
+              tabIndex={i === tabStop ? 0 : -1}
+              onFocus={() => setCursor(i)}
+              onKeyDown={event => {
+                if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                const last = matches.length - 1;
+                const next = event.key === 'Home' ? 0 : event.key === 'End' ? last :
+                  event.key === 'ArrowDown' ? Math.min(last, offset + 1) :
+                  event.key === 'ArrowUp' ? Math.max(0, offset - 1) : undefined;
+                if (next === undefined) return;
+                event.preventDefault();
+                const target = list.current?.children[next] as HTMLButtonElement | undefined;
+                target?.focus();
+              }}
+              onClick={event => {
+                if (event.detail === 0) navigate(i, at, false);
+                else { jump(i); inspect(at); }
+              }}>
               <span>{i+1}</span><strong>{r[0]}</strong><span>{label(r)}</span>
               <code>{r.join(element).slice(0,65)}</code>
             </button>;
@@ -130,11 +174,11 @@ export function EdiInspector({ profile, identify, evidence }: {
         {context.transaction !== undefined && <div role="group" className="x12-context" aria-label="Selected segment context">
           {([['Transaction', context.transaction], ['Claim', context.claim], ['Service', context.service]] as const)
             .map(([name, at]) => at === undefined ? null : <button type="button" key={name}
-              disabled={at === index && !query} onClick={() => { jump(at); inspect(at === context.transaction ? 2 : 1); search(''); }}>
+              disabled={at === index && !query} onClick={() => { navigate(at, at === context.transaction ? 2 : 1); }}>
               {name} · {segments[at]![0]} {at + 1}
             </button>)}
         </div>}
-        <div className="x12-slots">
+        <div className="x12-slots" ref={slots}>
           <b>{row[0]}</b>
           {row.slice(1).map((v,k) => <span key={k}>{element}<button
             aria-label={position(row[0],k+1) + ' ' + (v.trim() || 'Empty')} aria-pressed={field === k+1}

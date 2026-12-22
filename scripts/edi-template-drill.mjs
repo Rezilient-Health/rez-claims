@@ -280,6 +280,7 @@ await browserSandbox(async ({ url, root, db }) => {
       }));
       await evidence.getByRole('button', { name: /^CLP04 / }).first().click();
       await evidence.getByRole('button', { name: 'Return to CLP01' }).click();
+      assert.equal(await evidence.locator('.x12-slots button[aria-label^="CLP01 "]:focus').count(), 1);
       const firstPosition = await evidence.locator('.x12-inspect > strong').innerText();
       await sourceField.selectOption('2');
       assert.notEqual(await evidence.locator('.x12-inspect > strong').innerText(), firstPosition);
