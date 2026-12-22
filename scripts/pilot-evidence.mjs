@@ -88,6 +88,33 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
           change(professional(changed));
           assert.equal(reviewReadiness(changed).candidates, 4);
         }
+        for (const flag of ['submissionIssue', 'comparisonIssue', 'reassessmentPending']) {
+          const changed = structuredClone(initial);
+          professional(changed)[flag] = true;
+          assert.equal(readinessSummary(changed).candidates, 4);
+          assert.equal(readinessSummary(changed).evidenceConflicts, 1);
+        }
+        const pendingReview = structuredClone(initial);
+        const held = pendingReview.claims.find((c) => c.scenario === 'zero-pay');
+        held.reassessmentPending = true;
+        assert.equal(pilotEvidence(pendingReview).find((r) => r.c === held).status, 'Passed');
+        assert.equal(readinessSummary(pendingReview).evidenceConflicts, 0);
+        const patientConflict = structuredClone(initial);
+        professional(patientConflict).patientLinkProblems = ['MEMBER'];
+        assert.equal(readinessSummary(patientConflict).candidates, 4);
+        assert.equal(check(patientConflict).status, 'Failed');
+        const dated = structuredClone(initial);
+        const service = dated.claims.find((c) => c.scenario === 'multi-line');
+        const secondCheck = service.review.evidence[1];
+        secondCheck.verifiedThrough = secondCheck.date;
+        assert.equal(readinessSummary(dated).candidates, 5);
+        secondCheck.verifiedThrough = '2025-12-31';
+        assert.equal(readinessSummary(dated).candidates, 4);
+        assert.equal(readinessSummary(dated).evidenceConflicts, 1);
+        assert.equal(pilotEvidence(dated).find((r) => r.c === service).status, 'Failed');
+        secondCheck.verifiedThrough = secondCheck.date;
+        service.submission.lines[1].lineNo = service.submission.lines[0].lineNo;
+        assert.equal(readinessSummary(dated).candidates, 4);
         const conflict = structuredClone(initial);
         conflict.claims.find((c) => c.scenario === 'multi-line').review.evidence[1].covered = false;
         assert.equal(reviewReadiness(conflict).candidates, 4);
@@ -115,6 +142,14 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         assert.equal(await act('approve'), 'Reserve funds');
         const approved = await snapshot();
         assert.equal(readinessSummary(approved).matched, 1);
+        const invalidAudit = structuredClone(approved);
+        professional(invalidAudit).approvalAuditIssue = true;
+        const audit = readinessSummary(invalidAudit);
+        assert.equal(audit.candidates, 5);
+        assert.equal(audit.decisionMismatches, 1);
+        assert.equal(audit.matched, 0);
+        assert.equal(check(invalidAudit).status, 'Failed');
+        assert.equal(manual(invalidAudit).status, 'Check evidence');
         for (const alter of [
           (events, a) => events.push(a),
           (events, a) => (a.actor_id = randomUUID()),

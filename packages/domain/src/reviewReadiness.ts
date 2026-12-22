@@ -1,4 +1,5 @@
-import { paymentRegister, pendingRemittanceReply } from '@rez-claims/contracts';
+import { percentageCents } from './percentage.js';
+import { reviewEvidenceIssues, paymentRegister, pendingRemittanceReply } from '@rez-claims/contracts';
 import { pilotEvidence } from './pilotEvidence.js';
 import { syntheticPreparer } from './reservationEvidence.js';
 import {
@@ -20,7 +21,7 @@ const evidenceLabels: Record<ReferenceIssue, string> = {
 };
 
 function check(c: Claim) {
-  const gaps = new Set<string>();
+  const gaps = new Set(reviewEvidenceIssues(c));
   const has = (action: string) => c.events.some((e) => e.action === action);
   const approvals = c.events.filter((e) => e.action === 'APPROVE');
   const [approval] = approvals;
@@ -109,7 +110,7 @@ function check(c: Claim) {
             line.basis === 'PER_UNIT'
               ? BigInt(line.rate) * BigInt(line.units)
               : line.basis === 'PERCENT_OF_CHARGES'
-                ? (BigInt(line.rate) * BigInt(line.billed) + 5000n) / 10000n
+                ? percentageCents(line.billed, line.rate)
                 : null;
           return value !== null && line.paid !== null && BigInt(line.paid) === value;
         })
@@ -140,8 +141,9 @@ function check(c: Claim) {
     (e) => e.action === 'REVIEW_REQUIRED' || e.action === 'RESOLVE',
   );
   const observed =
-    c.claim === 'APPROVED' || approval
-      ? accepted &&
+    c.claim === 'APPROVED' || approval || c.approvalAuditIssue
+      ? !c.approvalAuditIssue &&
+        accepted &&
         c.claim === 'APPROVED' &&
         approvals.length === 1 &&
         approval?.actor_id === syntheticPreparer &&

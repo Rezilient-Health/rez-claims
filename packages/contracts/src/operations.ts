@@ -1,3 +1,4 @@
+import { beyondRoster } from './investigation.js';
 import { PlanStep, SupportStep } from './planRule.js';
 import { employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
@@ -314,6 +315,22 @@ const expected: Record<(typeof scenarios)[number], number | string> = {
   'reused-control': 'REUSED_CONTROL',
   'exact-duplicate': 'EXACT_DUPLICATE',
 };
+// Compare evidence independently from the employee's approval and the bank outcome.
+export function reviewEvidenceIssues(c: LocalRuns[number]['claims'][number]) {
+  const issues: string[] = [];
+  if (c.submissionIssue) issues.push('Check original 837');
+  if (c.patientLinkProblems?.length) issues.push('Check patient link');
+  if (c.comparisonIssue) issues.push('Verify prior comparison');
+  if (c.reassessmentPending && c.claim !== 'HELD') issues.push('Complete reassessment');
+  const lines = c.submission?.lines;
+  if (lines && (lines.some(l => l.lineNo < 1) ||
+      new Set(lines.map(l => l.lineNo)).size !== lines.length))
+    issues.push('Check service line numbers');
+  if (c.review?.eligible && c.review.evidence?.some(beyondRoster))
+    issues.push('Verify roster through service date');
+  return issues;
+}
+
 export function assess(run: LocalRuns[number]) {
   return scenarios.map((scenario) => {
     const c = run.claims.find((c) => c.scenario === scenario);
@@ -367,6 +384,8 @@ export function assess(run: LocalRuns[number]) {
             !valid ||
             run.claims.filter((row) => row.scenario === scenario).length !== 1 ||
             !recorded(rejected ? 'INTAKE_REJECTED' : 'ACCEPTED_AND_QUEUED') ||
+            c.approvalAuditIssue ||
+            reviewEvidenceIssues(c).length ||
             c.acknowledgmentIssue ||
             c.referenceIssues?.length ||
             badResponse ||
