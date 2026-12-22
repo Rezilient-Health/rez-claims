@@ -16,6 +16,10 @@ R --> S[Benefits obtains an updated eligibility roster]
 S -->|Dated evidence available| G
 S -->|Still missing| I
 J -->|Yes| E[Resolve plan and provider route]
+E --> T{Unique route for this system and location?}
+T -->|No| U[Pricing verifies the site and contract for this claim]
+T -->|Yes| V[Compare the dated schedule for this claim]
+U -->|Corrected assignment| E
 D -->|Missing or conflicting| F[Hold and request coverage history]
 F --> G[Benefits compares dated response with patient record]
 G -->|Verified| H[Return for eligibility recheck]
