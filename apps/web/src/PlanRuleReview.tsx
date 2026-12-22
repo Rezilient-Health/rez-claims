@@ -93,7 +93,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const noRule=choice==='NO_RULE';
   const canRecordAbsence=canRecordPolicyAbsence(status);
   const absence=noRule && canRecordAbsence && row && !lookup.isFetching && received<=row.asOf.slice(0,10)
-    ? PolicyAbsence.safeParse({source,received,service:line?.code,serviceDate:line?.serviceDate}).data : undefined;
+    ? PolicyAbsence.required().safeParse({authority,source,received,service:line?.code,serviceDate:line?.serviceDate}).data : undefined;
   const comparing = options.includes('VERIFY');
   const requesting = choice === 'REQUEST';
   const entering = ['DRAFT','CORRECT','MATCH'].includes(choice);
@@ -185,8 +185,9 @@ export function PlanRuleReview({claim,disabled,submit}: {
           <button type="button" className="claim-button" disabled={disabled} onClick={()=>choose('CLARIFY')}>Prepare clarification</button>
         </>}
     </div>}
-    {(entering && (!picking || match)) && <div className="zero-finding">
-      <strong>Written response</strong>
+    {(noRule || (entering && (!picking || match))) && <div className="zero-finding">
+      <strong>{noRule ? 'Written confirmation required' : 'Written response'}</strong>
+      {noRule && <p>The administrator must confirm that no rule applies to this service and date. A missing reply is insufficient.</p>}
       <small>Use synthetic IDs beginning with SYN- for the authority and reference.</small>
       <label>Responding authority
         <input disabled={disabled} maxLength={20} placeholder="SYN-PLAN" value={authority}
@@ -197,26 +198,15 @@ export function PlanRuleReview({claim,disabled,submit}: {
           onChange={e=>{setSource(e.target.value.toUpperCase());confirm(false);}}/>
       </label>
       <label>Received on
-        <input disabled={disabled} type="date" value={received} max={new Date().toISOString().slice(0,10)}
+        <input disabled={disabled} type="date" value={received} max={noRule ? row?.asOf.slice(0,10) : new Date().toISOString().slice(0,10)}
           onChange={e=>{setReceived(e.target.value);confirm(false);}}/>
       </label>
-      {authority && source && received && !written && <small role="alert">Check both IDs and the received date.</small>}
+      {authority && source && received && !written && !absence && <small role="alert">Check both IDs and the received date.</small>}
     </div>}
-    {noRule && <div className="zero-finding">
-      <strong>Written confirmation required</strong>
-      <p>The administrator must explicitly confirm that no rule applies to this service and date. A missing document or unanswered request is insufficient.</p>
-      <label>Response reference
-        <input value={source} disabled={disabled} placeholder="SYN-REPLY" maxLength={20}
-          onChange={e=>{setSource(e.target.value.toUpperCase());confirm(false);}}/>
-      </label>
-      <small>Use a synthetic reference beginning with SYN-.</small>
-      <label>Received on
-        <input type="date" max={row?.asOf.slice(0,10)} disabled={disabled} value={received}
-          onChange={e=>{setReceived(e.target.value);confirm(false);}}/>
-      </label>
+    {noRule && <>
       {!canRecordAbsence && <p role="alert">Review the current plan evidence before recording this finding.</p>}
       <small>Payment stays held for manual policy review. No rule will be created.</small>
-    </div>}
+    </>}
     {reasons && <div className="zero-finding">
       <strong>{clarifying ? 'Prepare clarification request' : 'Withdraw this plan request'}</strong>
       <label>{clarifying ? 'What needs clarification?' : 'Reason for withdrawal'}

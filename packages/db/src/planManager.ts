@@ -82,7 +82,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   const evidence = PlanRecord.safeParse(c.updates.find((u) => u.plan_record)?.plan_record).data;
   const proposal =
     (evidence?.step === 'VERIFY' || evidence?.step === 'DRAFT' || evidence?.step === 'CORRECT') &&
-    evidence.reference &&
+    !evidence.ruleId && evidence.reference &&
     result.group &&
     result.plan === evidence.reference.plan
       ? PlanLine.parse({
@@ -168,6 +168,48 @@ async function planAttribution(tx: Tx, events: PlanEvent[]) {
   return index;
 }
 
+// Recording and verifying a claim response may precede the link and involve
+// different employees. Only consider evidence up to the linked revision.
+async function evidenceContributors(tx: Tx, events: PlanEvent[]) {
+  const links = events.filter(e => e.claim !== null);
+  if (links.some(e => !e.revision)) throw Error('FORBIDDEN');
+  if (!links.length) return [];
+  const rows = await tx.local_review_actions.findMany({
+    where: { claim_id: { in: links.map(e => e.claim!) } },
+    select: { claim_id: true, revision: true, plan_record: true },
+    orderBy: { revision: 'desc' },
+  });
+  const byClaim = new Map<string, typeof rows>();
+  for (const row of rows) {
+    if (!row.plan_record) continue;
+    const group = byClaim.get(row.claim_id) ?? [];
+    group.push(row);
+    byClaim.set(row.claim_id, group);
+  }
+  const signed = links.flatMap(link => {
+    const evidence = (byClaim.get(link.claim!) ?? []).filter(r => r.revision <= link.revision!)
+      .slice(0, 2).map(r => ({ ...r, record: PlanRecord.parse(r.plan_record) }));
+    if (evidence[0]?.record.step !== 'VERIFY' || !['DRAFT','CORRECT'].includes(evidence[1]?.record.step ?? '') ||
+        evidence.some(({ record }) => record.ruleId || !record.written ||
+          JSON.stringify(record.written) !== JSON.stringify(link.written) ||
+          JSON.stringify(record.reference) !== JSON.stringify(link.line.reference)))
+      throw Error('FORBIDDEN');
+    return evidence;
+  });
+  const audit = await tx.audit_events.findMany({
+    where: { entity: 'local_claim', id: { in: signed.map(r => r.record.event) } },
+    select: { id: true, entity_id: true, review_revision: true, action: true, employee_id: true },
+  });
+  const byId = new Map(audit.map(a => [a.id,a]));
+  return signed.map(({record, claim_id, revision}) => {
+    const entry = byId.get(record.event);
+    if (!entry || entry.entity_id !== claim_id || entry.review_revision !== revision ||
+        entry.action !== 'PLAN_EVIDENCE_' + record.step ||
+        entry.employee_id !== (record.employee?.toLowerCase() ?? null)) throw Error('FORBIDDEN');
+    return entry.employee_id;
+  });
+}
+
 // PostgreSQL returns UUIDs in lowercase, regardless of how the session supplied them.
 function requireIndependent(contributors: (string | null)[], reviewer: string | null) {
   if (!contributors.length || contributors.some((author) =>
@@ -207,7 +249,10 @@ export async function savePlanChange(
     const row = requests.find((e) => e.id === change.target);
     if (!row || row.decision) throw Error('STALE');
     const contributors = await planAttribution(tx, lib.events.filter((e) => e.request === row.id));
-    requireIndependent([...contributors.values()].map((a) => a.employee_id), employee?.employeeId ?? null);
+    requireIndependent([
+      ...[...contributors.values()].map((a) => a.employee_id),
+      ...await evidenceContributors(tx, row.links),
+    ], employee?.employeeId ?? null);
     snapshot = await impact(tx, lib, change.target);
     if (change.digest !== snapshot.digest) throw Error('STALE');
     if (change.action === 'publish' && snapshot.conflicts.length) throw Error('STALE');
@@ -322,12 +367,16 @@ export function planManager(db: PrismaClient) {
         where: { request: decision.request },
         omit: { impact_snapshot: true },
       });
-      const audit = await planAttribution(db, events.map((e) => PlanEvent.parse({ ...e, at: e.at.toISOString() })));
+      const history = events.map((e) => PlanEvent.parse({ ...e, at: e.at.toISOString() }));
+      const audit = await planAttribution(db, history);
       const entry = audit.get(decision.id);
       if (!entry || (decision.actor === 'admin' ? !entry.employee_id : decision.actor !== 'sandbox' || !!entry.employee_id))
         throw Error('UNAVAILABLE');
       requireIndependent(
-        [...audit.values()].filter((a) => a.entity_id !== decision.id).map((a) => a.employee_id),
+        [
+          ...[...audit.values()].filter((a) => a.entity_id !== decision.id).map((a) => a.employee_id),
+          ...await evidenceContributors(db, history),
+        ],
         entry.employee_id,
       );
       return PlanDecisionEvidence.parse({

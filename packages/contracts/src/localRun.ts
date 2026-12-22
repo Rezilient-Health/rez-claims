@@ -172,7 +172,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
     confirmedReview: ReviewConfirmation.optional(),
     rosterStep: RosterStep.optional(),
     supportCheck: SupportCheck.optional(),
-    planCheck: z.strictObject({step:PlanStep,written:WrittenReply.optional(),absence:PolicyAbsence.optional(),
+    planCheck: z.strictObject({step:PlanStep,written:WrittenReply.optional(),absence:PolicyAbsence.required().optional(),
       submitRule: z.strictObject({group:z.string().min(1).max(34), base:z.int().nonnegative(), target:z.uuid().optional()}).optional(),
        reason:PlanReason.optional(), ruleId:z.uuid().optional(), reference:PlanReference.optional(), confirmed:z.literal(true)}).refine(validPolicyAbsence).optional(),
     prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),

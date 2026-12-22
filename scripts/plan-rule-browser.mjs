@@ -72,16 +72,24 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
       await box.getByLabel('External response').selectOption('NO_RULE');
       await box.getByLabel('Response reference').fill('SYN-REPLY');
       await box.getByLabel('Received on').fill('2026-04-11');
+      await box.getByLabel('Responding authority').fill('SYN-ADMIN');
       await toggle.click();
+      assert.equal(await box.getByLabel('Responding authority').inputValue(),'SYN-ADMIN');
       assert.equal(await box.getByLabel('Response reference').inputValue(),'SYN-REPLY');
       const pending=await current(batch);
-      const absence={source:'SYN-REPLY',received:'2026-04-11',service:'ZERO',serviceDate:'2026-04-10'};
+      const absence={authority:'SYN-ADMIN',source:'SYN-REPLY',received:'2026-04-11',service:'ZERO',serviceDate:'2026-04-10'};
       const cmd={...request,id:pending.id,version:pending.version,owner:role.toUpperCase(),operation:'NOTE',
         note:planNote('NO_RULE'),planCheck:{step:'NO_RULE',confirmed:true,absence}};
       await assert.rejects(store.command(cmd,role==='reviewer'?'benefits':'reviewer'));
-      for (const invalid of [undefined,{...absence,service:'OTHER'},{...absence,received:'2099-01-01'}])
+      for (const invalid of [undefined,{...absence,authority:undefined},{...absence,service:'OTHER'},{...absence,received:'2099-01-01'}])
         await assert.rejects(store.command({...cmd,planCheck:{...cmd.planCheck,absence:invalid}},role));
-      if(process.env.PLAN_SHOTS)await box.screenshot({path:process.env.PLAN_SHOTS+role+'.png'});
+      for(const width of [390,1440]){
+        await page.setViewportSize({width,height:900});
+        if(width===390) await button('Claim actions').click();
+        await box.waitFor();
+        assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+role+width+'.png'});
+      }
       await click(batch,'Record no governing rule','NO_RULE');
       await assert.rejects(store.command(cmd,role));
       if(role==='benefits'){
@@ -91,7 +99,7 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
       await button('Review new written evidence').waitFor({timeout:5000});
       const held=await current(batch);
       assert.deepEqual([held.owner,held.escalated,held.claim,held.payment,held.remit],['REVIEWER',false,'HELD','NONE','NONE']);
-      assert.match(reviewAuditCsv((await store.list(undefined,batch))[0],held.id),/SYN-REPLY.*2026-04-11/);
+      assert.match(reviewAuditCsv((await store.list(undefined,batch))[0],held.id),/SYN-ADMIN.*SYN-REPLY.*2026-04-11/);
       await page.goto(origin+'/?team=reviewer&search=Manual%20policy%20review');
       await page.getByRole('link',{name:held.id.slice(0,8).toUpperCase(),exact:true}).waitFor({timeout:5000});
     }
@@ -430,6 +438,19 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await button('Request exception evidence').waitFor();
     const returned = await current(ids[1]);
     assert.deepEqual([returned.owner,returned.escalated,returned.claim,returned.payment],['REVIEWER',false,'HELD','NONE']);
+    // Publishing a newer section must never turn the old claim link into a rollback proposal.
+    const amendment=await store.planChange({action:'propose',confirmed:true,
+      written:{...written,source:'SYN-AMEND'},base:1,
+      line:{group,service:'ZERO',reference:{...reference,section:'B-6',version:'V3'}}},'benefits');
+    const preview=await store.planImpact(amendment.id,'sandbox');
+    await store.planChange({action:'publish',confirmed:true,target:amendment.id,digest:preview.digest},'sandbox');
+    const amendedFinding=await store.planFinding(second.id,'reviewer');
+    assert.equal(amendedFinding.request,amendment.id);
+    assert.equal(amendedFinding.canLink,false);
+    await assert.rejects(store.planChange({action:'link',claim:second.id,revision:amendedFinding.revision},'reviewer'),/STALE/);
+    const preserved=await current(ids[1]);
+    assert.equal(preserved.updates.find(u=>u.plan_record?.step==='VERIFY').plan_record.ruleId,proposal.id);
+    assert.deepEqual([preserved.claim,preserved.payment,preserved.remit],['HELD','NONE','NONE']);
     console.log('Two internal paths, audit, source correction, role checks and held return verified.');
   },store).finally(()=>receipts.close());
 }));

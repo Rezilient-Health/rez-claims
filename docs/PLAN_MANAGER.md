@@ -14,7 +14,7 @@ In Change requests, open **Preview impact**. Compare each service line with the 
 
 Financial counts use distinct claims and omit excluded lines. Bank returns are counted separately from settled or reconciled payments. An acknowledged 835 can coexist with a bank return. Neither is proof of Epic posting. Finance reviews the original payment and 835 before any separately authorized correction. A return invalidates a pending preview. Historical decisions retain the financial evidence available when reviewed.
 
-Sandbox decisions cover unsigned synthetic examples only. For attributed requests the server must explicitly allow a verified internal administrator for comparison review. The allowlist defaults to empty. The reviewer must be independent of the author and all contributors, even after a role change. Production publication authority remains undecided. External contacts never sign in.
+Sandbox decisions cover unsigned synthetic examples only. For attributed requests the server must explicitly allow a verified internal administrator for comparison review. The allowlist defaults to empty. The reviewer must be independent of the author and every contributor, even after a role change. For each linked claim, publication, rejection, change requests and decision export check who recorded the written draft or correction, verified it and linked it. Each check uses the evidence available at the linked claim revision. Production publication authority remains undecided. External contacts never sign in.
 
 Each proposal, link and decision has one immutable audit record. Attribution checks compare the action, acting role and employee role. Employee ID capitalization does not change identity. The saved decision and CSV require the same independent review evidence. Missing or conflicting attribution blocks the action or export. New audit records share the event timestamp. Earlier timestamps remain as recorded. If duplicate audit records prevent migration, retain the originals and refer the discrepancy for review.
 
@@ -50,7 +50,7 @@ flowchart TD
     B -->|Yes| Y{Unique dated route compatible with claim type?}
     Y -->|Conflict| Z[Benefits and Admin verify route before schedule lookup]
     Y -->|Compatible| AA[Check schedule signature and service dates]
-    B -->|Yes| D{One applicable published provision?}
+    B -->|Yes| D{Unique latest published revision known at lookup time?}
     D -->|Yes| E[Show dated provision and remaining evidence check]
     D -->|Missing or conflicting| F[Find or create a linked change request]
     F --> G{Written authority on file?}
@@ -61,7 +61,7 @@ flowchart TD
     J --> P{Impact group}
     P -->|Approved or paid| Q[Separate correction review]
     P -->|Bank return| QR[Finance compares original settlement and 835 without reissuing funds]
-    P -->|Missing evidence| R[Identify missing input]
+    P -->|Missing evidence or unbalanced pricing| R[Withhold unknown payable and resolve missing input before recheck]
     P -->|Excluded| S[Show reason and retain original]
     P -->|Linked and additional holds| T[Review proposed and current provision]
     T --> U{Confirmed snapshot still current?}
@@ -70,7 +70,7 @@ flowchart TD
     W -->|Yes| X[Benefits verifies related visit, exceptions or accumulators]
     W -->|No| O
     U -->|No| J
-    U -->|Yes| AD{Independent reviewer and complete attribution?}
+    U -->|Yes| AD{Reviewer independent of authors, evidence recorders, verifiers and linkers?}
     AD -->|No| AE[Stop and verify audit evidence or assign another reviewer]
     AD -->|Yes| K{Authorized human decision}
     K -->|Needs edits or rejection| CheckAccess{Session and decision grant still current?}
@@ -101,6 +101,8 @@ flowchart TD
 | Provision | Stable rule ID, version, service scope, type, evidence requirements, section and any explicitly authorized location or network restrictions |
 | Change request | Owner, origin, linked claims, evidence, draft, impact preview, decision history, due date and reason |
 | Claim finding | Claim and line revision, enrollment, service date, lookup time, result, matched version and rule IDs, citations, remaining checks and prior finding |
+
+For a given employer, plan, service and effective period, both the proposal and publication must be known at the lookup cutoff. If two publications share the highest revision, Benefits must clarify the conflict. Neither manual nor assisted review may select a winner by record order. A later unique correction for the same interval can resolve the conflict.
 
 One read-only resolver serves the claim UI, manual review, automation, reporting and AI. Return a unique match, unresolved enrollment, missing version, missing provision, conflicting matches or insufficient evidence. Include the reason, eligible next actions and responsible role. Use inclusive service dates and a separate as-of timestamp for publication history. Never default to the newest version. Keep the contract version and funding route separate from the plan version.
 

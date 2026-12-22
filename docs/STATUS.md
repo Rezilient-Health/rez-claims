@@ -8,11 +8,31 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1787 · 3.2 Plan resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1788 · 3.7 Activation and reassessment · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.6 Independent approval
+
+RP-1788 · E1. A separate employee who recorded evidence could previously decide the shared proposal. The same independence check now covers recording, verification, linking and proposal authorship for publishing, rejection, requests for edits and audit retrieval. The regression reproduced before the fix. All 460 tests, 11 database checks, independent approval and plan manager drills and 22 responsive diagrams passed. Approval authority remains open. PR #221 at 9057392 restored dated line guidance after an integration failure. Main e87a0c8 passed. PR #222 carries six earlier branch merges toward main.
+
+## December 22 · 3.5 Impact preview
+
+RP-1788 · D2. Preview withholds unbalanced service amounts and identifies missing pricing before a recheck. The linked and unlinked drills verified unknown before and after amounts, stale decisions and unchanged financial history. Plan manager, independent approval and 22 responsive diagrams passed. Sign-off remains open. Previous PR #220 at c4f180e awaits CI. The full #207 merge retry passed on attempt two, completing merge validation for #205–208. The preventive fix in #213 passed and awaits merge.
+
+## December 22 · 3.4 Rule authoring
+
+RP-1787 · C1. PR #220 at 032ba23. Reproduced an old claim link becoming eligible to propose a shared rule after an amendment. Existing links now remain claim evidence. Confirmed the newer lookup, original audit reference, rejected direct submission and unchanged hold. All 460 tests and 22 responsive diagrams passed. One local navigation timeout during a concurrent asset build. The sequential rule, manager and independent approval drills passed without changing timeouts. Sign-off remains open. Previous PR #219 at 7e80131 awaits CI. PRs through #217 passed.
+
+## December 22 · 3.3 Written clarification
+
+RP-1738 · D3. Claims Review and Benefits must record the responding authority for a written finding of no governing rule. Existing history remains readable. A direct store test exposed missing validation and passed after the fix. The plan drill covered both owners, confirmation, audit CSV, withdrawal, clarification and continued hold. Reviewed phone and desktop captures. The contract suite passed with 69 tests including legacy records. All 22 diagrams rendered. Sign-off remains open. Previous PR #218 at eb81e52 awaits CI. Merge runs for #205, #206 and #208 passed.
+
+## December 22 · 3.2 Plan resolution
+
+RP-1787 · C2. The shared resolver withholds competing top revisions in either order and excludes proposals after the cutoff. A later unique correction can be selected for the same interval. All 459 tests, plan manager browser checks, independent approval and scoped recheck drills passed. All 22 diagrams rendered on phone, tablet and desktop. Revision approval remains open. Previous PR #217 at 21d75bb awaits CI. The #208 merge passed and the #207 retry passed the provider step.
 
 ## December 22 · 3.1 Schedule intake
 
@@ -70,15 +90,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.1 Schedule intake · local, pending acceptance |
-| Current item | 3.2 Plan resolution · RP-1787 |
+| Previous item | 3.6 Independent approval · local, pending acceptance |
+| Current item | 3.7 Activation and reassessment · RP-1788 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1730-schedule-intake / c1d1e7a |
-| Scope / paths | Protect private workbook identifiers and isolate workbook CI |
-| Next concrete step | Check employer, enrollment and effective plan selection for missing or competing versions. |
-| Next item in phase | 3.3 Written clarification |
-| Next queued package | 3.3 Written clarification |
+| Branch / base | work/rp-1788-plan-contributors / 9057392 |
+| Scope / paths | Plan evidence contributors and independent approval |
+| Next concrete step | Verify the reassessment queue against current service evidence, supersession and unrelated holds. |
+| Next item in phase | 3.8 Historical correction |
+| Next queued package | 3.8 Historical correction |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

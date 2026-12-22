@@ -10,7 +10,7 @@ TERMS -->|No| PRICING[Pricing obtains the applicable signed version]
 TERMS -->|Yes| COMPARE[Compare rates separately and retain hold]
 B -->|Disputed| C[Pricing checks the schedule]
 B -->|Confirmed| D[Obtain governing provision]
-D -->|Written confirmation of no rule| NR[Owner records dated source and signs finding]
+D -->|Written confirmation of no rule| NR[Owner records authority, response reference and date and signs finding]
 NR --> NX{With Benefits?}
 NX -->|Yes| NY[Confirm return to Claims Review]
 NY --> NZ[Manual policy review with payment held]
@@ -28,7 +28,9 @@ EC -->|Written source available| F
 D -->|Written response| F[Record written authority, reference and receipt date with draft or correction]
 F --> G{Verified by internal owner?}
 G -->|Rejected or missing written source| D
-G -->|Existing or claim only| H{Provision type}
+G -->|Existing rule| PIN[Keep the original claim reference after amendments]
+PIN --> H{Provision type}
+G -->|Claim only| H
 G -->|Submit shared rule| GA{One dated plan and eligible service?}
 GA -->|Missing or ambiguous| GB[Confirm enrollment in Employers or verify for this claim only]
 GB --> G
