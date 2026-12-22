@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 850 } });
-  const root = 'http://127.0.0.1:4311';
+  const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311);
   const button = (name) => page.getByRole('button', { name, exact: true });
   await page.goto(root);
   await button('Employee session').click();
