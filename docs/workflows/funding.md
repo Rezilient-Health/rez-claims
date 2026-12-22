@@ -47,12 +47,15 @@ Add --> C
 C -->|Yes| E[Finance confirms the full batch before reserving employer funds]
 E --> F[Independent payment authorization]
 F -->|Approved| R{Original client reference lookup}
-R -->|New instruction and explicit matching absence| G[Initiate payment to verified provider]
+R -->|New instruction and explicit matching absence| Check{Unique reply fields and sufficient confirmed integer cents?}
+Check -->|Yes| G[Initiate payment to verified provider]
+Check -->|Insufficient funds| D
+Check -->|Ambiguous balance| U
 R -->|Uncertain or missing authorization| U
 R -->|Pending instruction with bank record| T
 F -->|Rejected| H[Review payout exception]
 G --> T{Confirmed amount, reference and status?}
-T -->|Missing or contradictory| U[Finance holds funds and checks status by original reference only]
+T -->|Missing, repeated fields or conflicting amount| U[Finance holds funds and checks status by original reference only]
 U --> T
 T -->|Rejected| H
 T -->|Accepted or settled| I[Track bank trace and remittance]
