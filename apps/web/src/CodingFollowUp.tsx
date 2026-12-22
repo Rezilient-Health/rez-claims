@@ -1,4 +1,4 @@
-import { responseReady } from './scheduleQueue.js';
+import { codingAge, pendingSourceCorrection, responseReady } from './scheduleQueue.js';
 import { useState } from 'react';
 import type { ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 type Row = ScheduleInbox['rows'][number];
@@ -36,7 +36,7 @@ export function CodingFollowUp({
     row.revision > request.revision &&
     row.matches.find((m) => m.line === request.line);
   const closed = last?.result === 'CLOSED';
-  const days = Math.max(0, Math.floor((Date.now() - Date.parse(request.requestedAt)) / 86400000));
+  const awaitingCorrection = pendingSourceCorrection(request);
   const ready = responseReady(row, request);
   const base = {
     taskId: row.taskId,
@@ -66,13 +66,7 @@ export function CodingFollowUp({
       </span>
       <small>
         Requested {new Date(request.requestedAt).toLocaleString()} ·{' '}
-        {closed
-          ? 'Closed'
-          : days === 0
-            ? 'Under one day open'
-            : days === 1
-              ? 'One day open'
-              : days + ' days open'}
+        {closed ? 'Closed' : codingAge(request)}
       </small>
       {last && (
         <strong>
@@ -102,7 +96,7 @@ export function CodingFollowUp({
             {ready
               ? 'Verify the response against the service line before closing this request. Payment stays on hold.'
               : source
-                ? last?.result === 'CORRECTION_REQUIRED'
+                ? awaitingCorrection
                   ? 'Await a separate corrected 837 through the approved channel. Keep the original intact.'
                   : 'Coding confirmation still needed. A schedule change cannot correct the submitted 837.'
                 : request.mappingBlocked
@@ -179,7 +173,9 @@ export function CodingFollowUp({
                   checked={confirmed}
                   onChange={(e) => confirm(e.target.checked)}
                 />
-                I verified the dated response for this request and service line.
+                {awaitingCorrection && result === 'CODE_CONFIRMED'
+                  ? 'I verified the new dated response confirms the original code and modifiers despite the earlier correction request.'
+                  : 'I verified the dated response for this request and service line.'}
               </label>
               <button className="run-button" disabled={disabled || !confirmed || !valid}>
                 Save response

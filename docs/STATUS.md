@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1801 · 1.7 Revenue Integrity · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 1.8 Role-specific review · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 1.7 Revenue Integrity
+
+RP-1801 · Pricing queue labels distinguish source correction from mapping follow-up and show elapsed time by line. A partial reply preserves the outstanding corrected 837 request. A later confirmation of original coding requires explicit review. Even after an updated schedule matches, opening a task rechecks the original archive. Verified changed and missing files, ordered reply history, separate closure, audited decisions and preserved holds. All 479 tests passed. Rebuilt the final label change and repeated managed and inbox browser tests. Reviewed three widths. Revised diagram awaits approval. R08 and R13 remain open for partner responsibilities, correction channel and deadlines.
 
 ## December 22 · 1.6 Specialist handoff
 
@@ -290,14 +294,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.6 Specialist handoff · local, pending acceptance |
-| Current item | 1.7 Revenue Integrity · RP-1801 |
+| Previous item | 1.7 Revenue Integrity · local, pending acceptance |
+| Current item | 1.8 Role-specific review · RP-1743 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1742-specialist-resume / f6275a7 |
-| Scope / paths | Specialist transfer and zero-payment return attestation |
-| Next concrete step | Check correction ownership, response age and revalidation for external source errors and internal mappings. |
-| Next item in phase | 1.8 Role-specific review |
+| Branch / base | work/rp-1801-correction-followup / 01a5083 |
+| Scope / paths | Revenue Integrity and mapping follow-up in managed Pricing |
+| Next concrete step | Check the active team, prior decision and primary next action after reassignment or reopening. |
+| Next item in phase | 1.9 Coding ownership |
 | Next queued package | 1.8 Role-specific review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 479 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |

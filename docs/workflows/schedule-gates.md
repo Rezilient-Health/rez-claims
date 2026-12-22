@@ -144,7 +144,11 @@ WAIT -->|Verified revision activated| AD
 Q -->|Submitted code or modifier questioned| SRC[Pricing records request for Revenue Integrity]
 SRC -->|Dated response| RESP[Pricing verifies source and records response]
 MAP -->|Dated response| RESP
-RESP -->|Partial or correction required| HOLD[Await clarification or corrected evidence]
+RESP -->|Source correction required| CORRECT[Pricing awaits separate corrected 837]
+CORRECT -->|Incomplete response| CORRECT
+CORRECT -->|New dated original code confirmation| RESP
+CORRECT -->|Separate corrected submission| E
+RESP -->|Partial or mapping correction required| HOLD[Await clarification or corrected evidence]
 HOLD -->|New reply| RESP
 RESP -->|Original coding confirmed| FINAL[Pricing separately confirms request closure]
 RESP -->|Internal mapping rechecked| MREV{One match and no prior correction against this signed schedule entry?}

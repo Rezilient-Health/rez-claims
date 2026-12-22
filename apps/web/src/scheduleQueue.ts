@@ -2,6 +2,21 @@ import type { ScheduleInbox } from '@rez-claims/contracts';
 type Row = ScheduleInbox['rows'][number];
 type Request = NonNullable<Row['codingHistory']>[number];
 
+export function openCodingRequest(row: Row) {
+  return row.codingHistory?.find(request => request.events.at(-1)?.result !== 'CLOSED');
+}
+
+export function pendingSourceCorrection(request: Request) {
+  if (request.route !== 'SOURCE_CODING') return false;
+  // Partial replies add context without reversing the last substantive finding.
+  return [...request.events].reverse().find(event => event.result !== 'INCOMPLETE')?.result === 'CORRECTION_REQUIRED';
+}
+
+export function codingAge(request: Request) {
+  const days = Math.max(0, Math.floor((Date.now() - Date.parse(request.requestedAt)) / 86400000));
+  return days === 0 ? 'Under one day open' : days === 1 ? 'One day open' : days + ' days open';
+}
+
 export function responseReady(row: Row, request: Request) {
   const last = request.events.at(-1);
   return request.route === 'SOURCE_CODING'
@@ -68,16 +83,15 @@ export function scheduleQueueItem(row: Row): {
     };
   if (dispute?.requestId === row.taskId)
     return { state: 'Recorded', next: 'Dispute closed · Payment held' };
-  const request = row.codingHistory?.find((r) => r.events.at(-1)?.result !== 'CLOSED');
+  const request = openCodingRequest(row);
   if (request) {
-    const last = request.events.at(-1);
     if (responseReady(row, request))
       return { state: 'Review', next: 'Verify the response before closing the request' };
     if (request.route === 'SOURCE_CODING')
       return {
         state: 'Waiting',
         next:
-          last?.result === 'CORRECTION_REQUIRED'
+          pendingSourceCorrection(request)
             ? 'Await a corrected 837'
             : 'Await Revenue Integrity confirmation',
       };
