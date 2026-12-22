@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1746 · 2.8 Corrected remittance · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1730 · 3.1 Schedule intake · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 2.8 Corrected remittance and 2.9 authority
+
+Reproduced an audit rejection when a remittance-only correction reported the settled bank amount and the replacement schedule priced a different amount. The verifier and exporter now share the same rule. Tested incorrect and correct subsequent amounts, actual reversal linkage, concurrent staging and the exported three amounts in disposable PostgreSQL. Passed 457 tests, schedule inbox, all 22 diagrams and restricted-role checks.
+
+[Financial authority and deadlines](DECISIONS.md#financial-authority-and-deadlines--rp-1802--r09) remain open. Require written decisions and reconciled posting before any release. The test correction does not resolve any separate pricing difference. Continue independent schedule work. [PR #215](https://github.com/Rezilient-Health/rez-claims/pull/215) at 38b5189 is logged in Confluence v294. Daily Jira review pending.
 
 ## December 22 · 2.7 Underpayment and overpayment
 
@@ -58,15 +64,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.7 Underpayment and overpayment · local, pending acceptance |
-| Current item | 2.8 Corrected remittance · RP-1746 |
+| Previous item | 2.8 Corrected remittance · local, pending acceptance |
+| Current item | 3.1 Schedule intake · RP-1730 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1802-authorization-scope / 52a0ef6 |
-| Scope / paths | Protect independent adjustment authorization across submissions |
-| Next concrete step | Verify corrected remittance links and concurrent staging against the same original. |
-| Next item in phase | 2.9 Authority |
-| Next queued package | 2.9 Authority |
+| Branch / base | work/rp-1746-correction-audit / 38b5189 |
+| Scope / paths | Corrected 835 evidence and audit amounts |
+| Next concrete step | Check schedule import precision and validation before proposal storage. |
+| Next item in phase | 3.2 Plan resolution |
+| Next queued package | 3.2 Plan resolution |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

@@ -1,4 +1,4 @@
-import { verifyAdjustment } from './finance-adjustment.mjs';
+import { verifyAdjustment, verifyRemittanceOnly } from './finance-adjustment.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { browserSandbox } from './lab-db.mjs';
@@ -36,7 +36,8 @@ await browserSandbox(async ({ url, root, db }) => {
       expected: 100,
     },
   };
-  const tasks = createScheduleTasks(url, library, async () => history);
+  const correction = structuredClone(history);
+  const tasks = createScheduleTasks(url, library, async (id) => id === ids[3] ? correction : history);
   const files = new Map(),
     ids = [];
   const host = {
@@ -325,14 +326,28 @@ await browserSandbox(async ({ url, root, db }) => {
         await assert.rejects(workspace.command(pricing, cmd), /STALE_REVIEW/);
         await page.goto(origin + '/operations?tab=Claims');
         await panel.locator('.schedule-row').filter({ hasText: 'Recorded' }).waitFor();
+        // Separate archive and payer control for a remittance-only correction.
+        const bytes = Buffer.from(file('multiple').toString()
+          .replaceAll('000000913', '000009744')
+          .replace('11:B:1', '11:B:7')
+          .replace('~HI*', '~REF*F8*SYN-REMIT~HI*')
+          .replace('SE*28*', 'SE*29*'));
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        files.set(sha256, bytes);
+        await receipts.record({ sourceHash: sha256, sha256, size: bytes.length, archiveRef: sha256 + '.bin' });
+        const remitId = (await receipts.list())[0].id;
+        ids.push(remitId);
+        await register837(receipts, host, remitId, route);
+        await verifyTestControls(receipts, host);
+        await verifyRemittanceOnly(workspace, remitId, correction, finance, person('finance'));
         await workspace.command(admin, {
           ...activate,
           previous: 1,
           fingerprint: options[1].fingerprint,
         });
         assert.equal((await workspace.inbox(pricing)).rows.length, 0);
-        assert.equal((await workspace.inbox(admin)).outstanding, 3);
-        assert.deepEqual(await workspace.recheck(), { checked: 3, failed: 0 });
+        assert.equal((await workspace.inbox(admin)).outstanding, 4);
+        assert.deepEqual(await workspace.recheck(), { checked: 4, failed: 0 });
         assert.equal((await workspace.inbox(admin)).outstanding, 0);
         assert.deepEqual(await workspace.recheck(), { checked: 0, failed: 0 });
         assert.equal(

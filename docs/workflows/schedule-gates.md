@@ -42,7 +42,11 @@ DECLINED -->|Confirmed no change| CLOSE
 APPROVE -->|Approve once| QUAR[Record authorization only and retain payment hold]
 QUAR --> LINK{Current authorization and verified test documents?}
 LINK -->|Missing or inconsistent| FH
-LINK -->|Complete| STAGE[Finance confirms original, reversal and replacement 835]
+LINK -->|Complete| BASIS835{Authorized adjustment}
+BASIS835 -->|Remittance only| PAID835[Report verified bank amount and retain separate pricing discrepancy]
+BASIS835 -->|Supplement or recovery| PRICE835[Use corrected schedule total]
+PRICE835 --> STAGE
+PAID835 --> STAGE[Finance confirms original, reversal and replacement 835]
 STAGE --> ONCE[Store one linked chain with no delivery or ledger movement]
 ONCE --> EXPORT{Finance scope and complete history verified?}
 EXPORT -->|No| BLOCKCSV[Withhold export and check original records]

@@ -21,16 +21,25 @@ const decimal = (n: number) =>
   '.' +
   String(Math.abs(n) % 100).padStart(2, '0');
 
+// Correcting only the remittance reports the verified settlement. A pricing
+// difference needs a separate decision before it can affect the reported total.
+export function subsequentAmount(a: Adjustment) {
+  if (a.kind === 'CORRECT_835') return a.paid;
+  if (a.kind === 'SUPPLEMENT' || a.kind === 'RECOVERY') return a.expected;
+  return undefined;
+}
+
 // Fixed, non-payment test profile only. No inference about partner conventions.
 export function verifyCorrectionChain(item: Submission, a: Adjustment, input: unknown) {
   const files = CorrectionFiles.safeParse(input).data;
+  const amount = subsequentAmount(a);
   if (
     !files ||
     item.frequency !== '7' ||
     item.issues.length ||
     item.prior.length !== 1 ||
     !item.prior[0] ||
-    !['SUPPLEMENT', 'RECOVERY', 'CORRECT_835'].includes(a.kind) ||
+    amount === undefined ||
     a.remitted > files.billed ||
     item.reference === files.submittedReference
   )
@@ -86,7 +95,7 @@ export function verifyCorrectionChain(item: Submission, a: Adjustment, input: un
       files.subsequent,
       item.reference,
       item.cents,
-      a.kind === 'CORRECT_835' ? a.paid : a.expected,
+      amount,
     );
     if (subsequent.amount > item.cents) return;
     return CorrectionChain.parse({ original, reversal, subsequent });
