@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1730 · 3.1 Schedule intake · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1787 · 3.2 Plan resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.1 Schedule intake
+
+Reproduced an invalid numeric procedure code being truncated into a valid-looking identifier. Rejected fractional, negative and oversized numeric identifiers. Verified leading zeros, both sides of duplicate keys, negative rates and invalid modifiers on generated workbooks. Staging stays private and inactive. The separate signed proposal and PostgreSQL replay drill passed. All 13 CI selection tests and 22 workflow diagrams passed locally. The workbook check runs separately for workbook-only changes. A workflow change still runs broad checks.
+
+[PR #216](https://github.com/Rezilient-Health/rez-claims/pull/216) at c1d1e7a is recorded in integration log v295. [Main be6b33d](https://github.com/Rezilient-Health/rez-claims/actions/runs/51138810844) passed. PRs #209 through #213 passed. Daily Jira review and external sign-off remain open.
 
 ## December 22 · 2.8 Corrected remittance and 2.9 authority
 
@@ -64,15 +70,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.8 Corrected remittance · local, pending acceptance |
-| Current item | 3.1 Schedule intake · RP-1730 |
+| Previous item | 3.1 Schedule intake · local, pending acceptance |
+| Current item | 3.2 Plan resolution · RP-1787 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1746-correction-audit / 38b5189 |
-| Scope / paths | Corrected 835 evidence and audit amounts |
-| Next concrete step | Check schedule import precision and validation before proposal storage. |
-| Next item in phase | 3.2 Plan resolution |
-| Next queued package | 3.2 Plan resolution |
+| Branch / base | work/rp-1730-schedule-intake / c1d1e7a |
+| Scope / paths | Protect private workbook identifiers and isolate workbook CI |
+| Next concrete step | Check employer, enrollment and effective plan selection for missing or competing versions. |
+| Next item in phase | 3.3 Written clarification |
+| Next queued package | 3.3 Written clarification |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

@@ -31,6 +31,18 @@ class ValidationScope(unittest.TestCase):
             self.assertTrue(plan[key])
         self.assertFalse(plan["runtime"])
 
+    def test_workbook(self):
+        for event in ("push", "pull_request"):
+            for script in ("scripts/stage-schedules.py", "scripts/test-stage-schedules.py"):
+                plan = select(event, {script, "docs/STATUS.md"})
+                self.assertEqual([k for k, v in plan.items() if v], ["workbook"])
+                mixed = select(event, {script, "packages/db/src/ScheduleStore.ts"})
+                self.assertTrue(mixed["workbook"] and mixed["runtime"])
+            for path in (".github/workflows/validate.yml", "scripts/ci_scope.py"):
+                self.assertTrue(select(event, {path})["workbook"])
+            self.assertTrue(select(event, set())["workbook"])
+            self.assertFalse(select(event, {"apps/web/src/main.tsx"})["workbook"])
+
     def test_core(self):
         plan = select("push", {"docs/SCENARIO_INVENTORY.md", "packages/domain/tests/a.test.ts"})
         self.assertEqual([k for k, v in plan.items() if v], ["build"])
@@ -42,7 +54,7 @@ class ValidationScope(unittest.TestCase):
             self.assertTrue(plan[key] and plan["browser"] and plan["build"])
             self.assertEqual(plan["postgres"], key != "demo")
             self.assertFalse(plan["runtime"])
-        plan = select("pull_request", set(DRILLS) | {"apps/web/src/main.tsx"})
+        plan = select("pull_request", set(DRILLS) | {"apps/web/src/main.tsx", "scripts/stage-schedules.py"})
         self.assertTrue(all(enabled for key, enabled in plan.items() if key != "full"))
 
     def test_selector_outputs_match_workflow(self):
@@ -67,12 +79,16 @@ class ValidationScope(unittest.TestCase):
         regular = select("pull_request", {"packages/db/src/LocalClaims.ts"})
         self.assertTrue(regular["exchange"])
         self.assertFalse(regular["return_first"] or regular["workspace"])
-        self.assertTrue(all(select("push", {"packages/db/src/LocalClaims.ts"}).values()))
+        plan = select("push", {"packages/db/src/LocalClaims.ts"})
+        self.assertFalse(plan.pop("workbook"))
+        self.assertTrue(all(plan.values()))
 
     def test_fallback(self):
         for paths in (set(), {"docs/GUIDED_ASSISTANCE.md"}, {"scripts/analysis/instructions.md"},
                       {".github/workflows/validate.yml"}, {"unknown", "docs/STATUS.md"}):
-            self.assertTrue(all(select("push", paths).values()))
+            plan = select("push", paths)
+            self.assertEqual(plan.pop("workbook"), not paths or ".github/workflows/validate.yml" in paths)
+            self.assertTrue(all(plan.values()))
             self.assertTrue(select("pull_request", paths)["runtime"])
         self.assertTrue(all(select("workflow_dispatch", {"docs/STATUS.md"}).values()))
         self.assertTrue(select("pull_request", set())["reports"])

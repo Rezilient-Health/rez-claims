@@ -12,6 +12,10 @@ CHECK -->|Yes| SAVE[Commit only the confirmed change and its audit]
 VIEW -->|Sign out| END[Record revocation and clear workspace]
 END --> DENY
 VIEW -->|Admin| AA
+WORKBOOK[Private workbook review] --> IDS{Exact procedure codes and numeric modifiers?}
+IDS -->|No| REJECTROW[Stop staging and identify source row]
+IDS -->|Yes| SCREEN[Flag repeated keys, unsupported modifiers and negative rates]
+SCREEN --> PRIVATE[Local review only. No activation or pricing]
 IMPORT[Provisioned source intake] --> VERIFY{File digest, pinned source signature and terms valid?}
 VERIFY -->|No| STOPIMPORT[Reject import and report reason to Pricing]
 VERIFY -->|Yes| DRAFT[Store inactive proposal and immutable source evidence]
