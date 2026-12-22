@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.3 Bank connector · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1746 · 5.5 Remittance generation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.1–5.2 Payee scope and batch consistency · local, pending acceptance |
-| Current item | 5.3 Bank connector · RP-1750 |
+| Previous item | 5.3–5.4 Bank response and settlement recovery · local, pending acceptance |
+| Current item | 5.5 Remittance generation · RP-1746 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-funding-scope / 3555196 |
-| Scope / paths | Test bank status and authorization |
-| Next concrete step | Verify duplicate protection and recovery after an uncertain bank submission |
-| Next item in phase | 5.4 Ledger and settlement |
-| Next queued package | 5.4 Ledger and settlement |
+| Branch / base | work/rp-1750-bank-response / 6a5a732 |
+| Scope / paths | 835 grouping and financial validation |
+| Next concrete step | Verify per-service adjustments, remittance totals and trace consistency across HB and PB groups |
+| Next item in phase | 5.6 Release and delivery |
+| Next queued package | 5.6 Release and delivery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 433 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 5.3–5.4 Bank response and settlement recovery
+
+RP-1750 and RP-1751 · Reproduced contradictory test bank evidence accepted as settled. Enforced exact sandbox responses and checked immutable lookup results through settlement and return. 436 tests passed. Interrupted dispatch, ambiguous status, reference conflicts, both 835 timings and ledger restore passed with one submission, one remittance and one reconciliation per recovery case. The ledger drill also verified two payouts and one return, posting review and migration. No live bank enabled.
 
 ## December 21 · 5.1–5.2 Payee scope and batch consistency
 

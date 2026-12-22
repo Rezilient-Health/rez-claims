@@ -10,9 +10,12 @@ export interface BankPort {
 
 // Only an explicit absence permits a new instruction. A malformed reply is
 // never evidence that the provider has no record of the payment.
-function verifiedRecord(request: Payout, record: BankRecord) {
+export function verifiedBankRecord(request: Payout, reply: BankRecord) {
+  // Validate the same immutable values that will enter the transaction.
+  const record = Object.freeze({ ...reply });
   if (
-    !record ||
+    Object.keys(record).length !== (record.state === 'RETURNED' ? 5 : 4) ||
+    'unmatched' in record ||
     record.clientReference !== request.clientReference ||
     record.amountCents !== request.amountCents ||
     typeof record.bankReference !== 'string' ||
@@ -34,7 +37,7 @@ export async function submitReserved(bank: BankPort, payment: Payout) {
   if (!Number.isSafeInteger(request.amountCents) || request.amountCents <= 0)
     throw Error('INVALID_AMOUNT');
   const existing = await bank.lookup(request);
-  if (existing !== null) return verifiedRecord(request, existing);
+  if (existing !== null) return verifiedBankRecord(request, existing);
   const available = await bank.availableCents();
   if (!Number.isSafeInteger(available) || available < 0) throw Error('INVALID_BALANCE');
   if (available < request.amountCents) throw Error('AWAITING_FUNDS');
@@ -45,7 +48,7 @@ export async function submitReserved(bank: BankPort, payment: Payout) {
     result = await bank.lookup(request).catch(() => null);
     if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
   }
-  return verifiedRecord(request, result);
+  return verifiedBankRecord(request, result);
 }
 
 export type SyntheticClaimBank = BankPort & { readonly kind: 'loopback-claims-bank' };
@@ -74,7 +77,7 @@ export async function dispatchReserved(
     if (result !== null) {
       // A restored snapshot may predate a real authorization in the test bank.
       // Persist the hold under the claim lock before reporting a conflict.
-      await run({ unmatched: verifiedRecord(payment, result) });
+      await run({ unmatched: verifiedBankRecord(payment, result) });
       throw Error('BANK_AUTHORIZATION_MISSING');
     }
     const funds = await bank.availableCents();
@@ -88,6 +91,6 @@ export async function dispatchReserved(
     }
   }
   if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
-  await run(verifiedRecord(payment, result));
+  await run(verifiedBankRecord(payment, result));
   if (result.state === 'REJECTED') throw Error('BANK_REJECTED');
 }

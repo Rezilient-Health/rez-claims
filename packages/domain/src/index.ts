@@ -17,6 +17,7 @@ export { checkFunding, checkEnrolledFunding, compareFundingBatch } from './fundi
 export { priceLocal, localLine, claimForm } from './localPricing.js';
 export {
   dispatchReserved,
+  verifiedBankRecord,
   type BankStep,
   type PreparedPayout,
   type SyntheticClaimBank,

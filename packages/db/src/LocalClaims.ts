@@ -22,6 +22,7 @@ import { claimsPatients, registryPage } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
 import {
   dispatchReserved,
+  verifiedBankRecord,
   type BankRecord,
   type BankStep,
   type SyntheticClaimBank,
@@ -583,11 +584,10 @@ export function createLocalClaims(
     );
     // An exact repeat is resolved against the recorded posting inside the lock.
     if (reference && (await postedEvent(db, reference))) return;
-    const result = await bank
-      .lookup({ clientReference: id, amountCents: saved.amount })
-      .catch(() => null);
+    const request = Object.freeze({ clientReference: id, amountCents: saved.amount });
+    const result = await bank.lookup(request).catch(() => null);
     if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
-    return result;
+    return verifiedBankRecord(request, result);
   }
   async function checkOutbound(
     tx: Tx,

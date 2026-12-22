@@ -45,7 +45,7 @@ test('reject malformed, mismatched or unrecognized bank status and preserve reje
   assert.equal((await submitReserved(from({}), payment)).state, 'REJECTED');
 });
 
-import { dispatchReserved, type BankRecord } from '@rez-claims/domain';
+import { dispatchReserved, type BankRecord, type BankStep } from '@rez-claims/domain';
 test('a malformed bank reply never authorizes a retry or records another payout', async () => {
   const wrong = {
     ...payment,
@@ -108,4 +108,40 @@ test('generic or contradictory missing responses cannot authorize submission', a
     await assert.rejects(submitReserved(client, payment), /BANK_OUTCOME_UNKNOWN/);
     assert.equal(requests, 1);
   }
+});
+
+test('contradictory funding and payout replies stay unconfirmed until a clean lookup', async () => {
+  const settled = { ...payment, state: 'SETTLED', bankReference: randomUUID(), currency: 'USD' };
+  let posts = 0;
+  const client = bank(async (url, init) => {
+    if (init?.method === 'POST') {
+      posts++;
+      return Response.json({ ...settled, error: 'DECLINED' });
+    }
+    if (String(url).endsWith('funding/'))
+      return Response.json({ currency: 'USD', availableCents: 12500 });
+    if (!posts)
+      return Response.json(
+        { state: 'NOT_FOUND', clientReference: payment.clientReference },
+        { status: 404 },
+      );
+    return Response.json({ ...settled, outcome: 'REJECTED' });
+  });
+  const history: string[] = [];
+  const inspect = async (step: BankStep) => {
+    if (typeof step === 'string') history.push(step);
+    else history.push('recorded');
+    return step === 'inspect' ? { payment, pending: posts > 0 } : undefined;
+  };
+  await assert.rejects(dispatchReserved(client, inspect), /BANK_OUTCOME_UNKNOWN/);
+  await assert.rejects(dispatchReserved(client, inspect), /BANK_MISMATCH/);
+  assert.deepEqual(history, ['inspect', 'authorize', 'inspect']);
+  const clean = bank(async () => Response.json(settled));
+  await dispatchReserved(clean, inspect);
+  assert.deepEqual(history.slice(3), ['inspect', 'recorded']);
+  assert.equal(posts, 1);
+  const blocked = bank(async () =>
+    Response.json({ currency: 'USD', availableCents: 12500, frozen: true }),
+  );
+  await assert.rejects(blocked.availableCents(), /INVALID_BALANCE/);
 });
