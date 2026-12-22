@@ -108,7 +108,7 @@ export function verifyRemittance(
     const source = input.lines[i]!;
     if (
       line.hold ||
-      line.paid === null ||
+      line.paid === null || line.paid === 0 ||
       line.adjustment === null ||
       line.billed !== source.billedCents ||
       line.units !== source.units ||

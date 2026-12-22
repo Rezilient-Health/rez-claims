@@ -19,7 +19,7 @@ export function remittanceLinesAgree(c: Claim) {
   for (const [i,line] of summary.lines.entries()) {
     const original = input.lines[i]!;
     const approved = review.lines[i]!;
-    if (original.lineNo !== i + 1 || line.hold || approved.hold || line.paid === null || line.adjustment === null ||
+    if (original.lineNo !== i + 1 || line.hold || approved.hold || line.paid === null || line.paid === 0 || line.adjustment === null ||
         line.billed !== line.paid + line.adjustment ||
         line.billed !== original.billedCents || line.billed !== approved.billed ||
         line.paid !== approved.paid || line.adjustment !== approved.adjustment ||

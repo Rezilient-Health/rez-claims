@@ -112,7 +112,7 @@ export function priceLines(
   const total = lines.some((l) => l.paid === null)
     ? null
     : lines.reduce((sum, l) => sum + l.paid!, 0);
-  if (total === 0) holds.add('ZERO_PAY_REVIEW');
+  if (lines.some((line) => line.paid === 0)) holds.add('ZERO_PAY_REVIEW');
   if (total !== null && !Number.isSafeInteger(total)) throw Error('UNSAFE_TOTAL');
   return { lines, total, holds };
 }

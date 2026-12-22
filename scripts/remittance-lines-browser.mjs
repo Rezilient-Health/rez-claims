@@ -34,6 +34,16 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, worker, ids: [batch] }
     };
     for (const change of [
       c => alter(file(c).summary),
+      c => {
+        // Even identical approval and 835 amounts cannot authorize a zero service.
+        const summary = file(c).summary;
+        for (const lines of [c.review.lines, summary.lines]) {
+          lines[0].paid = 0;
+          lines[0].adjustment = lines[0].billed;
+        }
+        summary.amount = c.review.total = summary.lines[1].paid;
+        assert.ok(summary.amount > 0);
+      },
       c => file(c).summary.lines.reverse(),
       c => c.submission.lines[1].lineNo = 1,
       c => c.review.lines[1].hold = 'HOLD',

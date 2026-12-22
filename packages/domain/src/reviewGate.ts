@@ -36,6 +36,7 @@ export function reviewGate(input: ReviewInput) {
       claim.lines.some((line, i) => line.billedCents !== amounts.lines[i]?.billed)
     )
       holds.add('BALANCE_ERROR');
+    if (amounts.lines.some((line) => line.paid === 0)) holds.add('ZERO_PAY_REVIEW');
     try {
       assertBalanced({ amount: amounts.paid, claims: [amounts] });
     } catch {

@@ -11,8 +11,10 @@ S -->|Yes| U[Retain draft and audit together. No live publication]
 U --> D[Compare corrected reference in a linked run]
 B -->|Yes| E[Calculate each service line]
 D --> E
-E --> F{Balanced and supported?}
+E --> J{Any zero payment line?}
+J -->|No| F{Balanced and supported?}
 F -->|No| G[Hold and document discrepancy]
 F -->|Yes| H[Reviewer confirms findings]
-E -->|Zero| I[Check plan evidence]
+J -->|Yes, even with positive siblings| I[Hold claim for plan evidence and retain all other holds]
+I --> C
 ```
