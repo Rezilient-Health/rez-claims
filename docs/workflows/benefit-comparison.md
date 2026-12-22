@@ -7,7 +7,10 @@ B --> C{Unique active events and verified year openings?}
 C -->|No| D[Request corrected balances or history]
 D --> B
 C -->|Yes| E[Rebuild services by date without reversed events]
-E --> F[Apply smaller remaining individual or family deductible]
+E --> J{Family deductible design?}
+J -->|Embedded| F[Apply smaller remaining individual or family deductible]
+J -->|Aggregate| K[Apply remaining shared family deductible]
+K --> G
 F --> G[Cap optional service copay at remaining allowance]
 G --> H[Apply coinsurance to remainder and balance cents]
 H --> I[Compare member and plan shares without posting]

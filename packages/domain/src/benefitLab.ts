@@ -12,6 +12,7 @@ export function simulateBenefits(
   const policy = LabPlan.safeParse(plan);
   if (!policy.success) return { hold: 'Plan unavailable or invalid' } as const;
   const { individual, family, memberBps } = policy.data;
+  const aggregate = policy.data.design === 'AGGREGATE';
   const balances = new Map<number, LabOpening>();
   for (const input of opening) {
     const parsed = LabOpening.safeParse(input);
@@ -19,8 +20,7 @@ export function simulateBenefits(
     const b = parsed.data;
     if (
       balances.has(b.year) ||
-      b.Subscriber > individual ||
-      b.Dependent > individual ||
+      (!aggregate && (b.Subscriber > individual || b.Dependent > individual)) ||
       b.Subscriber + b.Dependent > family
     )
       return { hold: 'Conflicting opening balances' } as const;
@@ -74,7 +74,7 @@ export function simulateBenefits(
     const b = balances.get(Number(date.slice(0, 4)))!;
     const deductible = Math.min(
       allowed,
-      individual - b[member],
+      aggregate ? allowed : individual - b[member],
       family - b.Subscriber - b.Dependent,
     );
     // Fictional service-level example only. Copays never increase deductible credits.
@@ -92,7 +92,7 @@ export function simulateBenefits(
       coinsurance,
       responsibility,
       planShare: allowed - responsibility,
-      individualRemaining: individual - b[member],
+      individualRemaining: aggregate ? null : individual - b[member],
       familyRemaining: family - b.Subscriber - b.Dependent,
     });
   }

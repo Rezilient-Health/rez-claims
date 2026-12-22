@@ -246,6 +246,10 @@ try {
           await tap(summary, 'Compare cost sharing');
           await page.locator('.claim-cost[open]').waitFor();
           await page.getByText('Member $532.00', { exact: true }).waitFor();
+          const design = page.getByRole('combobox', { name: 'Family deductible', exact: true });
+          await design.selectOption('AGGREGATE');
+          await page.getByText('Member $772.00', { exact: true }).waitFor();
+          await design.selectOption('EMBEDDED');
           await page.getByLabel('Preview % of billed').fill('50');
           await page.getByText('Preview member $471.25').waitFor();
           await tap(

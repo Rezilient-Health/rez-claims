@@ -1,3 +1,4 @@
+import { FamilyDeductible, PlanTerms, type FamilyDesign } from './FamilyDeductible.js';
 import { useState } from 'react';
 import {
   claimCostShare,
@@ -15,11 +16,13 @@ export function ClaimCostShare({
   lines: (ExampleLine & { billed: number })[];
   total: number;
 }) {
+  const [design, setDesign] = useState<FamilyDesign>('EMBEDDED');
   const [member, setMember] = useState<'Subscriber' | 'Dependent'>('Subscriber');
   const [balance, setBalance] = useState('sample');
   const [percent, setPercent] = useState('');
   const preview = percentagePreview(lines, percent);
-  const examples = [standard, high].map((plan) => {
+  const examples = [standard, high].map((example) => {
+    const plan = { ...example, design };
     const opening =
       balance === 'missing'
         ? []
@@ -30,7 +33,7 @@ export function ClaimCostShare({
                   year: b.year,
                   Subscriber: 0,
                   Dependent: 0,
-                  [member]: balance === 'met' ? plan.individual : 0,
+                  [member]: balance === 'met' ? (design === 'AGGREGATE' ? plan.family : plan.individual) : 0,
                 },
           );
     return {
@@ -57,12 +60,16 @@ export function ClaimCostShare({
             <option>Dependent</option>
           </select>
         </label>
+        <FamilyDeductible design={design} change={value => {
+          setDesign(value);
+          if (balance === 'met') setBalance('sample');
+        }} />
         <label>
           Deductible progress
           <select value={balance} onChange={(e) => setBalance(e.target.value)}>
             <option value="sample">Sample balances</option>
             <option value="zero">No credit yet</option>
-            <option value="met">Individual met</option>
+            <option value="met">{design === 'AGGREGATE' ? 'Family met' : 'Individual met'}</option>
             <option value="missing">Unknown</option>
           </select>
         </label>
@@ -123,10 +130,7 @@ export function ClaimCostShare({
                   aria-label={plan.hsa ? 'High deductible' : 'Standard'}
                 >
                   <strong>{plan.hsa ? 'High deductible · HSA example' : 'Standard'}</strong>
-                  <p>
-                    {money(plan.individual)} individual · {money(plan.family)} family ·{' '}
-                    {plan.memberBps / 100}% member coinsurance
-                  </p>
+                  <PlanTerms plan={plan} />
                   <div className="cost-totals">
                     <b>Member {money(split.responsibility)}</b>
                     <b>Plan {money(split.planShare)}</b>
@@ -152,7 +156,7 @@ export function ClaimCostShare({
                         Deductible {money(row.deductible)} · Coinsurance {money(row.coinsurance)}
                       </div>
                       <div>
-                        Remaining · Individual {money(row.individualRemaining)} · Family{' '}
+                        Remaining · {row.individualRemaining !== null && <>Individual {money(row.individualRemaining)} · </>}Family{' '}
                         {money(row.familyRemaining)}
                       </div>
                     </div>

@@ -163,6 +163,12 @@ Under **Operations → Payments → Reservation checks**, expand a batch to comp
 
 To find discrepancies across runs, open **Local claims → Run tools → Open worklist** and choose **Reservation mismatch**. Each affected claim appears once, even if the same claim belongs to a saved batch and has a different recorded trace. The worklist suppresses instructions to reserve, initiate, confirm settlement or reconcile until the check passes. Open the claim and choose **Review batch evidence**. Operational alerts also flag each affected claim with its intake date. Resolving the source discrepancy clears the derived alert on refresh. No automated repair or financial action occurs.
 
+### Comparing family deductibles
+
+Reset examples in Benefits and select Aggregate. Either person can meet the shared family deductible. With $800 already credited against $1,500, the first $1,000 service uses $700 of deductible plus $60 of coinsurance. Add the earlier $500 example to see the first service change to $360 in member responsibility. Reverse the added service to restore $760. Embedded applies the smaller remaining individual or family amount. Changing the HSA indicator alone leaves both designs unchanged.
+
+Claim comparisons use separate fictional balances. Changing designs resets deductible progress to the sample. Neither comparison writes to a claim or authorizes a plan.
+
 ### Checking a late service in Operations → Benefits
 
 Reset examples, then add the default $500 subscriber service dated February 1, 2026. In the standard example the added service assigns $420 to the member. The March subscriber service falls from $520 to $200 because the February service used the remaining individual deductible. Across both services the member total increases $100 and the plan total increases $400. The high deductible example assigns all $500 to the member.

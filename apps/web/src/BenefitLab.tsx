@@ -1,3 +1,4 @@
+import { FamilyDeductible, PlanTerms, type FamilyDesign } from './FamilyDeductible.js';
 import { standard, high, initial } from './benefitExamples.js';
 import { useState } from 'react';
 import { LabEvent, type LabOpening, type LabPlan } from '@rez-claims/contracts';
@@ -46,10 +47,7 @@ function PlanCard({
       <div className="tools">
         <h2>{title}</h2>
       </div>
-      <p>
-        {money(plan.individual)} individual · {money(plan.family)} family · {plan.memberBps / 100}%
-        member coinsurance
-      </p>
+      <PlanTerms plan={plan} />
       {result.hold ? (
         <div role="alert">
           {result.missingYears ? (
@@ -167,7 +165,8 @@ function PlanCard({
                 Member {money(r.responsibility)} · Plan {money(r.planShare)}
               </span>
               <small>
-                Individual remaining {money(r.individualRemaining)} · Family remaining{' '}
+                {r.individualRemaining !== null && <>Individual remaining {money(r.individualRemaining)} · </>}
+                Family remaining{' '}
                 {money(r.familyRemaining)}
               </small>
             </div>
@@ -195,6 +194,7 @@ function PlanCard({
 }
 export function BenefitLab() {
   const [events, update] = useState<LabEvent[]>(samples);
+  const [design, setDesign] = useState<FamilyDesign>('EMBEDDED');
   const [member, choose] = useState('Subscriber');
   const [date, changeDate] = useState('2026-02-01');
   const [amount, charge] = useState('500.00');
@@ -223,11 +223,11 @@ export function BenefitLab() {
   const limit = events.length >= 100;
   return (
     <>
-      <section className="panel">
+      <section className="panel benefit-lab">
         <div className="tools">
           <h2>Benefit comparison</h2>
           <button
-            className="link"
+            className="claim-button"
             disabled={events !== samples}
             onClick={() => {
               update([
@@ -245,7 +245,7 @@ export function BenefitLab() {
             Try same-day services
           </button>
           <button
-            className="link"
+            className="claim-button"
             disabled={events !== samples}
             onClick={() => {
               update([
@@ -264,7 +264,7 @@ export function BenefitLab() {
             Try year rollover
           </button>
           <button
-            className="link"
+            className="claim-button"
             onClick={() => {
               update(samples);
               edit({});
@@ -274,14 +274,18 @@ export function BenefitLab() {
               setAvailability('Available');
               setHsa(true);
               setCopay(0);
+              setDesign('EMBEDDED');
             }}
           >
             Reset examples
           </button>
         </div>
         <p>
-          Fictional plans · Two people share a family limit. Each service uses the smaller remaining
-          deductible, then the selected copay up to the remaining allowance, then coinsurance. Examples stay in this tab and never bill
+          Fictional plans · Two people share a family limit.{" "}
+          {design === 'AGGREGATE'
+            ? 'Either person can meet the entire family deductible.'
+            : 'Each person stops paying toward the deductible when their own or the family limit is met.'}
+          {' '}The sample copay and coinsurance apply to the remaining allowance. Examples stay in this tab and never bill
           a member.
         </p>
         <p>
@@ -334,6 +338,7 @@ export function BenefitLab() {
               <option value="Missing">Missing both years</option>
             </select>
           </label>
+          <FamilyDeductible design={design} change={setDesign} />
           <label>
             Sample copay per service
             <select value={copay} onChange={(e) => setCopay(Number(e.target.value))}>
@@ -356,8 +361,7 @@ export function BenefitLab() {
         <details className="benefit-credits">
           <summary>Adjust opening balances</summary>
           <p>
-            Enter the deductible already met before these services. Each plan checks its individual
-            and family limits. Missing years stay unavailable until restored above.
+            Enter the deductible already met before these services. Each plan checks the selected deductible limits. Missing years stay unavailable until restored above.
           </p>
           <div className="op-fields">
             {initial.flatMap((b) =>
@@ -386,7 +390,7 @@ export function BenefitLab() {
               }),
             )}
           </div>
-          <button className="link" onClick={() => edit({})}>
+          <button className="claim-button" onClick={() => edit({})}>
             Restore sample credits
           </button>
         </details>
@@ -403,15 +407,15 @@ export function BenefitLab() {
         </p>
       </section>
       <div className="op-grid">
-        <PlanCard title="Standard example" plan={{ ...standard, copay }} opening={opening} events={events} />
+        <PlanCard title="Standard example" plan={{ ...standard, design, copay }} opening={opening} events={events} />
         <PlanCard
           title="High deductible example"
-          plan={{ ...high, hsa, copay }}
+          plan={{ ...high, hsa, design, copay }}
           opening={opening}
           events={events}
         />
       </div>
-      <section className="panel">
+      <section className="panel benefit-lab">
         <div className="tools">
           <h2>Event history</h2>
         </div>
@@ -436,12 +440,12 @@ export function BenefitLab() {
             )}
             {i === events.findIndex((row) => row.id === e.id) && (
               <>
-                <button className="link" disabled={limit} onClick={() => update([...events, e])}>
+                <button className="claim-button" disabled={limit} onClick={() => update([...events, e])}>
                   Replay {e.id}
                 </button>
                 {e.kind === 'service' && !reversed.has(e.id) && (
                   <button
-                    className="link"
+                    className="claim-button"
                     disabled={limit}
                     onClick={() => update([...events, { id, kind: 'reverse', target: e.id }])}
                   >
