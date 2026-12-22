@@ -566,8 +566,17 @@ await browserSandbox(async ({ url, db, root }) => {
             const totals = panel.getByRole('region', { name: 'Replacement comparison' });
             for (const text of ['$140.00 billed', '$150.25 billed', '$10.25 increase', '$30.00 allowed by schedule'])
               await totals.getByText(text, { exact: true }).waitFor();
-            assert.equal(await panel.locator('.replacement-change').count(), 3);
-            for (const width of [320, 768, 1440]) {
+            const changes = panel.locator('.replacement-change');
+            assert.equal(await changes.count(), 3);
+            const changed = await changes.filter({ hasText: 'Changed · SYN-000000930-A' }).innerText();
+            assert.match(changed, /Changed fields · billed amount/);
+            assert.match(changed, /Entry .+ · \$10.00 × 1 = \$10.00 allowed/);
+            assert.match(await changes.filter({ hasText: 'Added · NEW-B' }).innerText(),
+              /Entry .+ · \$10.00 × 2 = \$20.00 allowed/);
+            const removed = await changes.filter({ hasText: 'Removed · OLD-C' }).innerText();
+            assert.match(removed, /Excluded from the new total/);
+            assert.doesNotMatch(removed, /Entry |allowed/);
+            for (const width of [320, 390, 430, 768, 1440]) {
               await page.setViewportSize({ width, height: 900 });
               assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
               if (process.env.SCOPE_SHOTS)
@@ -578,6 +587,12 @@ await browserSandbox(async ({ url, db, root }) => {
             if (process.env.SCOPE_SHOTS)
               await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'replacement.png' });
             await panel.getByLabel('Finding', { exact: true }).selectOption('CONFIRM_COMPARISON');
+            const attestation = panel.getByLabel(/I compared both versions/);
+            await attestation.check();
+            await panel.getByLabel('Finding', { exact: true }).selectOption('REQUEST_EVIDENCE');
+            assert.ok(await panel.getByRole('button', { name: 'Record finding' }).isDisabled());
+            await panel.getByLabel('Finding', { exact: true }).selectOption('CONFIRM_COMPARISON');
+            assert.equal(await attestation.isChecked(), false);
             await confirm('Record finding');
             await panel.getByText(/Finding recorded/).waitFor();
             assert.equal(

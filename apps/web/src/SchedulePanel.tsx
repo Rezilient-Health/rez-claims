@@ -46,6 +46,24 @@ const guidance: Record<string, string> = {
 function title(reason: string) {
   return guidance[reason] ?? reason.charAt(0) + reason.slice(1).replaceAll('_', ' ').toLowerCase();
 }
+type Replacement = NonNullable<ScheduleInbox['rows'][number]['replacement']>;
+type LineChange = NonNullable<Replacement['changes']>[number];
+
+function lineDifference({ before, after }: LineChange) {
+  if (!before) return 'New service on the replacement';
+  if (!after) return 'Removed from the replacement. Excluded from the new total.';
+  const fields = [
+    before.service !== after.service && 'service code',
+    before.modifiers.join('|') !== after.modifiers.join('|') && 'modifiers',
+    before.date !== after.date && 'service date',
+    before.location !== after.location && 'site',
+    before.revenue !== after.revenue && 'revenue code',
+    before.units !== after.units && 'units',
+    before.billed !== after.billed && 'billed amount',
+  ].filter(Boolean);
+  return fields.length ? 'Changed fields · ' + fields.join(', ') : 'Same service details and charge';
+}
+
 function ReplacementSummary({ row }: { row: ScheduleInbox['rows'][number] }) {
   const prior = row.replacement;
   if (!prior) return null;
@@ -424,40 +442,50 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       references before confirming this comparison.
                     </p>
                   )}
-                  {row.replacement?.changes?.map(({ kind, before, after, allowed }, i) => (
-                    <div className="replacement-change" key={i}>
-                      <b>
-                        {kind} · {after?.control ?? before?.control}
-                      </b>
-                      <div className="replacement-pair">
-                        {[before, after].map((service, index) => (
-                          <div key={index}>
-                            <b>{index ? 'Replacement' : 'Original'}</b>
-                            {service ? (
-                              <>
-                                <span>
-                                  {[service.service, ...service.modifiers].join(' · ')} ×{' '}
-                                  {service.units}
-                                </span>
-                                <span>
-                                  {service.date} · Site {service.location}
-                                  {service.revenue && ' · Revenue ' + service.revenue}
-                                </span>
-                                <span>{currency.format(service.billed / 100)} billed</span>
-                              </>
-                            ) : (
-                              <span>No line</span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                      {allowed !== null && (
+                  {row.replacement?.changes?.map((change, i) => {
+                    const { kind, before, after, allowed } = change;
+                    const match = row.matches.find((m) => m.line === row.lines[i]?.line);
+                    return (
+                      <div className="replacement-change" key={after?.control ?? before?.control}>
                         <b>
-                          Entry {row.matches.find((m) => m.line === row.lines[i]?.line)?.entry} · {currency.format(allowed / 100)} allowed
+                          {kind} · {after?.control ?? before?.control}
                         </b>
-                      )}
-                    </div>
-                  ))}
+                        <span>{lineDifference(change)}</span>
+                        <div className="replacement-pair">
+                          {[before, after].map((service, index) => (
+                            <div key={index}>
+                              <b>{index ? 'Replacement' : 'Original'}</b>
+                              {service ? (
+                                <>
+                                  <span>
+                                    {[service.service, ...service.modifiers].join(' · ')} ×{' '}
+                                    {service.units}
+                                  </span>
+                                  <span>
+                                    {service.date} · Site {service.location}
+                                    {service.revenue && ' · Revenue ' + service.revenue}
+                                  </span>
+                                  <span>{currency.format(service.billed / 100)} billed</span>
+                                </>
+                              ) : (
+                                <span>No line</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        {after && allowed !== null && (
+                          match && match.allowedCents === allowed && allowed % after.units === 0 ? (
+                            <b>
+                              Entry {match.entry} · {currency.format(allowed / after.units / 100)} ×{' '}
+                              {after.units} = {currency.format(allowed / 100)} allowed
+                            </b>
+                          ) : (
+                            <span>Verify the signed rate for this line before confirming.</span>
+                          )
+                        )}
+                      </div>
+                    );
+                  })}
                   {row.rateEvidence && <RateEvidence row={row} />}
                   {!row.rateEvidence && row.line && <b>Check service line {row.line}</b>}
                   {!row.participation &&
@@ -590,7 +618,11 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                           key={finding + edit}
                           disabled={disabled}
                           label="Record finding"
-                          text="I reviewed the evidence and confirm this finding."
+                          text={
+                            row.replacement?.changes && finding === 'CONFIRM_COMPARISON'
+                              ? 'I compared both versions and verified the replacement lines against the signed rates.'
+                              : 'I reviewed the evidence and confirm this finding.'
+                          }
                         />
                       </form>
                     </OtherFinding>

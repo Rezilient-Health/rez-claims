@@ -95,7 +95,8 @@ PAIR -->|No| N[Pricing checks dated entries]
 PAIR -->|Yes| LINES{Verified stable line controls and balanced original?}
 LINES -->|No| ER
 LINES -->|Yes| DIFF[Compare added, removed, changed and unchanged services]
-DIFF --> N
+DIFF --> BASIS[Identify changed fields and verify unit rate times units. Exclude removed lines]
+BASIS --> N
 L --> LA{Guided review enabled?}
 LA -->|No| N
 LA -->|Another employee already decided| N
