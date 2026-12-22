@@ -59,6 +59,30 @@ function duplicateSource(
     return original.id;
 }
 
+// Legacy writes can have distinct millisecond timestamps. The audit follows
+// the resolution and precedes any subsequent lifecycle event.
+// A legacy simulation has no employee fields. Managed decisions require both.
+const resolutionAudit = Prisma.sql`(
+  SELECT CASE WHEN count(*) = 0 THEN NOT EXISTS (
+    SELECT 1 FROM local_events e WHERE e.claim_id=c.id AND e.action='RESOLVE'
+  ) ELSE count(*)=1 AND count(e.id)=1 AND bool_and(
+    a.actor='simulated reviewer' AND e.actor=a.actor AND a.at>=e.at
+    AND NOT EXISTS (SELECT 1 FROM local_events later WHERE later.claim_id=e.claim_id
+      AND later.revision>e.revision AND later.at<a.at)
+    AND e.revision BETWEEN 1 AND c.version
+    AND ((a.employee_id IS NULL AND a.employee_role IS NULL)
+      OR (a.employee_id IS NOT NULL AND a.employee_role IS NOT DISTINCT FROM 'reviewer'))
+  ) END
+  FROM audit_events a LEFT JOIN local_events e ON e.claim_id=a.entity_id AND e.action='RESOLVE'
+  WHERE a.entity='local_claim' AND a.entity_id=c.id AND a.action='RESOLVE'
+)`;
+
+export async function resolutionAuditValid(tx: Prisma.TransactionClient, id: string) {
+  const [row] = await tx.$queryRaw<{ valid: boolean }[]>`
+    SELECT ${resolutionAudit} AS valid FROM local_claims c WHERE c.id=${id}::uuid`;
+  return row?.valid === true;
+}
+
 export function verifiedResolution(row: Submission, preparer: string) {
   const confirmations = row.events.filter((e) => e.action === 'RESOLVE');
   const [proof] = confirmations;
@@ -85,6 +109,7 @@ export async function verifyDuplicate(
     throw Error('DUPLICATE_EVIDENCE_MISMATCH');
   verifyClaimIdentity(original);
   await verifyAcknowledgments(tx, original.id, c.batch.s3_demo ? c.batch_id : undefined);
+  if (!(await resolutionAuditValid(tx, c.id))) throw Error('DUPLICATE_EVIDENCE_MISMATCH');
   if (resolving ? c.events.some((e) => e.action === 'RESOLVE') : !verifiedResolution(c, preparer))
     throw Error('DUPLICATE_EVIDENCE_MISMATCH');
 }
@@ -101,10 +126,11 @@ export async function duplicateChecks(
   const issues = new Set<string>();
   if (batches?.length === 0) return { links, issues };
   type Evidence = Omit<Submission, 'receipt'> & {
-    size: bigint; s3_demo: boolean; replay_of: string | null; published: boolean;
+    auditValid: boolean; size: bigint; s3_demo: boolean; replay_of: string | null; published: boolean;
   };
   const records = await tx.$queryRaw<Evidence[]>`
     SELECT c.id,c.batch_id,c.scenario,c.job_id,c.canonical,c.receipt_id,c.person_id,c.claim_state,
+      CASE WHEN c.scenario='professional' THEN true ELSE ${resolutionAudit} END AS "auditValid",
       f.size, b.s3_demo, b.replay_of, (SELECT count(*)=2 FROM local_documents d WHERE d.claim_id=c.id
         AND d.kind IN ('999','277CA') AND d.sent_at IS NOT NULL) AS published,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('action',e.action,'revision',e.revision,
@@ -129,6 +155,7 @@ export async function duplicateChecks(
       : !row.events.some((e) => e.action === 'RESOLVE');
     const prior = duplicateSource(row, original, row, checks.get(row.batch_id));
     if (
+      !row.auditValid ||
       !valid ||
       !original ||
       !prior ||

@@ -40,10 +40,64 @@ await browserSandbox((lab) =>
       }
       assert.equal((await current()).duplicateOf, original.id);
     }
+    const orphan = randomUUID();
+    await lab.db.query(
+      `INSERT INTO audit_events(id,actor,action,entity,entity_id)
+       VALUES ($1,'simulated reviewer','RESOLVE','local_claim',$2)`, [orphan, id],
+    );
+    await assert.rejects(move('resolve'), /DUPLICATE_EVIDENCE_MISMATCH/);
+    await lab.db.query('DELETE FROM audit_events WHERE id=$1', [orphan]);
     await move('resolve');
     await move('approve');
     const initial = await store.registeredReport(batch);
     const before = await current();
+    const audit = (await lab.db.query(
+      "SELECT * FROM audit_events WHERE entity='local_claim' AND entity_id=$1 AND action='RESOLVE'",
+      [id],
+    )).rows[0];
+    const timeline = () => store.reviewTimeline({
+      action: 'EXPORT_REVIEW_HISTORY', confirmed: true, batch, claim: id, version: before.version,
+      updates: before.updates.length, investigations: before.investigationSteps?.length ?? 0,
+      lifecycle: { events: before.events.length, serviceReviews: before.serviceReviews?.length ?? 0 },
+    }, 'sandbox');
+    await timeline();
+    async function checkAuditHold() {
+      await assert.rejects(timeline(), /INVALID_HISTORY/);
+      assert.ok((await current()).referenceIssues.includes(kind));
+      assert.equal((await current()).duplicateOf, undefined);
+      assert.equal((await work(kind)).total, 1);
+      await assert.rejects(store.registeredReport(batch), /DUPLICATE_EVIDENCE_MISMATCH/);
+      await assert.rejects(move('reserve'), /DUPLICATE_EVIDENCE_MISMATCH/);
+      assert.equal((await current()).version, before.version);
+    }
+    for (const change of [
+      "actor='worker'",
+      "at=at + interval '1 minute'",
+      "action='MISSING_RESOLUTION'",
+      "employee_role='finance', employee_id=gen_random_uuid()",
+    ]) {
+      await lab.db.query('UPDATE audit_events SET ' + change + ' WHERE id=$1', [audit.id]);
+      await checkAuditHold();
+      await lab.db.query(
+        'UPDATE audit_events SET actor=$2,at=$3,action=$4,employee_role=$5,employee_id=$6 WHERE id=$1',
+        [audit.id, audit.actor, audit.at, audit.action, audit.employee_role, audit.employee_id],
+      );
+    }
+    for (const partial of ["employee_role='reviewer'", "employee_id=gen_random_uuid()"]) {
+      await assert.rejects(
+        lab.db.query('UPDATE audit_events SET ' + partial + ' WHERE id=$1', [audit.id]),
+        { code: '23514', constraint: 'audit_employee_pair' },
+      );
+    }
+    const conflict = randomUUID();
+    await lab.db.query(
+      `INSERT INTO audit_events (id,actor,action,entity,entity_id,at)
+       SELECT $1,actor,action,entity,entity_id,at FROM audit_events WHERE id=$2`,
+      [conflict, audit.id],
+    );
+    await checkAuditHold();
+    await lab.db.query('DELETE FROM audit_events WHERE id=$1', [conflict]);
+    assert.deepEqual(await current(), before);
     await change(randomUUID());
     const flagged = await current();
     assert.ok(flagged.referenceIssues.includes(kind));
