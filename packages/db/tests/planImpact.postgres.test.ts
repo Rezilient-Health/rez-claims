@@ -203,7 +203,7 @@ test('publication rechecks each eligible held line once and refuses stale eviden
       assert.deepEqual(ids, [claim, additional.id]);
       return [held, additional];
     },
-    local_plan_rechecks: { createMany: async (args: unknown) => calls.push(args) },
+    local_plan_rechecks: { createMany: async (args: unknown) => { calls.push(args); return {count:3}; } },
   } as unknown as Parameters<typeof recheckHeldLines>[0];
   await assert.rejects(recheckHeldLines(tx, lib, snapshot, decision), /STALE/);
   lib.events.push(publication);
@@ -229,11 +229,12 @@ test('publication rechecks each eligible held line once and refuses stale eviden
   await assert.rejects(recheckHeldLines(tx, lib, snapshot, decision), /STALE/);
   assert.equal(calls.length, 0);
   held.canonical = original;
+  const shortWrite = { ...tx, local_plan_rechecks: { createMany: async () => ({ count: 2 }) } };
+  await assert.rejects(recheckHeldLines(shortWrite as unknown as typeof tx, lib, snapshot, decision), /STALE/);
   await recheckHeldLines(tx, lib, snapshot, decision);
   const finding = { decision, revision: 1, finding: 'BUNDLE' };
   assert.deepEqual(calls, [
     {
-      skipDuplicates: true,
       data: [
         { ...finding, claim, line_no: 1 },
         { ...finding, claim: additional.id, line_no: 1 },
