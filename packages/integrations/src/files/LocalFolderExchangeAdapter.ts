@@ -176,6 +176,29 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     return this.store('inbound', key, input);
   }
 
+  // Rehearsals written before trace indexing only have control receipts.
+  // Inspect just this adapter's private 835 approval records. Never scan inbound files.
+  async assertTraceAvailable(trace: string, control: string) {
+    await this.path('archive', 'directory-check');
+    const keys = await readdir(join(this.root, 'archive'));
+    for (const key of keys) {
+      if (!/^approval-[0-9]{9}\.json$/.test(key)) continue;
+      const prior = JSON.parse((await this.readFile(await this.path('archive', key))).toString());
+      if (typeof prior?.trace !== 'string' || !/^SYN-[A-Z0-9-]{1,32}$/.test(prior.trace) ||
+          prior.key !== 'test-' + key.slice(9, 18) + '.835')
+        throw Error('VERIFY_PUBLICATION');
+      if ((prior.trace === trace) !== (key === 'approval-' + control + '.json'))
+        throw Error('OBJECT_CONTENT_CONFLICT');
+    }
+  }
+
+  async verifyApproval(control: string, proof: Uint8Array) {
+    if (!/^[0-9]{9}$/.test(control)) throw Error('VERIFY_PUBLICATION');
+    const path = await this.path('archive', 'approval-' + control + '.json');
+    const existing = await this.readFile(path).catch(() => null);
+    if (!existing?.equals(proof)) throw Error('VERIFY_PUBLICATION');
+  }
+
   // The exclusive link winner alone can publish. Losing workers must verify
   // the existing outbound bytes, even after a worker restart or file removal.
   async claimPublication(key: string, evidence: Uint8Array): Promise<boolean> {

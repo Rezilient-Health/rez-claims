@@ -53,12 +53,17 @@ export async function publishTest835(
     role: release.role,
     confirmed: release.confirmed,
   };
+  const proof = Buffer.from(JSON.stringify(receipt));
+  await files.assertTraceAvailable(receipt.trace, control);
   await files.archive(digest + '.bin', bytes);
-  const winner = await files.claimPublication(
-    'approval-' + control + '.json',
-    Buffer.from(JSON.stringify(receipt)),
+  // Bind the payment trace across interchanges. Exclusive creation serializes
+  // competing controls even when both preflight reads see an empty archive.
+  const firstTrace = await files.claimPublication(
+    'trace-' + hash(Buffer.from(receipt.trace)) + '.json',
+    proof,
   );
-  if (!winner) {
+  if (!firstTrace || !(await files.claimPublication('approval-' + control + '.json', proof))) {
+    await files.verifyApproval(control, proof);
     if ((await files.outboundDigest(key)) !== digest) throw Error('VERIFY_PUBLICATION');
     return receipt;
   }
