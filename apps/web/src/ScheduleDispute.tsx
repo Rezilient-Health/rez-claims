@@ -203,7 +203,7 @@ export function ScheduleDispute({
               <option value="">Choose a decision</option>
               {pending ? (
                 <>
-                  {last.current && (
+                  {last.current && comparison && (
                     <option value="AUTHORIZE">Authorize for internal staging</option>
                   )}
                   <option value="DECLINE">Decline adjustment</option>

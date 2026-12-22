@@ -15,6 +15,15 @@ import type { Prisma, PrismaClient } from './generated/prisma/client.js';
 import type { ClaimRoute } from '@rez-claims/x12';
 import type { createScheduleTasks } from './scheduleTasks.js';
 
+// Suppress unsupported proposals on older snapshots until the worker rechecks
+// them. Preserve any recorded decision and separately staged audit evidence.
+function visibleExposure(data: NonNullable<ScheduleInbox['rows'][number]['exposure']>) {
+  if (data.adjustment?.kind !== 'CORRECT_835' || data.bankAmount === data.expected)
+    return data;
+  const { adjustment, chain, ...prior } = data;
+  return prior;
+}
+
 export const digest = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 type Tx = Prisma.TransactionClient;
@@ -175,7 +184,7 @@ export function scheduleWorkspace(
                   replacement?: unknown;
                   settlement?: unknown;
                   unpaidVoid?: unknown;
-                  exposure?: unknown;
+                  exposure?: ScheduleInbox['rows'][number]['exposure'];
                   amendment?: {
                     differences?: string[];
                     submitted: string;
@@ -321,7 +330,7 @@ export function scheduleWorkspace(
                   ? currentGuide(data.guidance, data.rateEvidence?.basis, data.amendment?.matches, row.inspected)
                   : null,
               ...(data.replacement ? { replacement: data.replacement } : {}),
-              ...(data.exposure && employee.role === 'finance' ? { exposure: data.exposure } : {}),
+              ...(data.exposure && employee.role === 'finance' ? { exposure: visibleExposure(data.exposure) } : {}),
               ...(data.unpaidVoid ? { unpaidVoid: data.unpaidVoid } : {}),
               settlement: data.settlement ?? null,
               amendment: data.amendment

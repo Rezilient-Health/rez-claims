@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 2.4 Prior financial exposure · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1720 · CI verification of registered reports · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.2–2.3 Unpaid replacement comparison and corrected lines · local, pending acceptance |
-| Current item | 2.4 Prior financial exposure · RP-1752 |
+| Previous item | 2.4 Prior financial exposure · local, pending acceptance |
+| Current item | CI verification of registered reports · RP-1720 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1736-corrected-comparison / 4ac1683 |
-| Scope / paths | Finance review of prior payment and remittance evidence |
-| Next concrete step | Verify payment, bank return and 835 conflicts on corrected claims |
+| Branch / base | work/rp-1752-prior-variance / 380ef56 |
+| Scope / paths | Claim action warning under concurrent refresh |
+| Next concrete step | Reproduce the missing schedule warning from the main run for PR #136 |
 | Next item in phase | 2.5 Voids and reversals · RP-1751 |
 | Next queued package | 2.5 Voids and reversals · RP-1751 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 2.4 Prior financial exposure
+
+Finance verifies bank evidence when the settled amount differs from both the original expectation and 835. A disagreement alone cannot support an 835 correction. Passed 429 checks, managed Finance, audit and concurrent staging drills and diagram rendering across three widths. Desktop and phone views inspected. Updated diagram awaits approval. Main run 50962756464 timed out awaiting the Pricing warning.
 
 ## December 21 · 2.2–2.3 Unpaid replacement comparison and corrected lines
 

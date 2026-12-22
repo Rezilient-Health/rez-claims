@@ -370,7 +370,12 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                             : ' · Acknowledgment pending'}
                         </span>
                         <small>
-                          Payment blocked. Verify the original before requesting an adjustment.
+                          {row.exposure.bank === 'SETTLED' &&
+                          row.exposure.bankAmount !== row.exposure.expected &&
+                          row.exposure.paid !== null &&
+                          row.exposure.paid !== row.exposure.bankAmount
+                            ? 'Payment blocked. Verify the bank trace and original amount before correcting the 835.'
+                            : 'Payment blocked. Verify the original before requesting an adjustment.'}
                         </small>
                       </div>
                     )
