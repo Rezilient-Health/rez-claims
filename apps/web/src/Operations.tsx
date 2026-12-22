@@ -1778,7 +1778,7 @@ function SettingsMenu({ data, save, editable, disabled }: {
           }}>{name}</button>
       ))}
     </nav>
-    {editable && <div hidden={active.id !== 'edi'}><EdiTemplates disabled={disabled} /></div>}
+    {editable && <div hidden={active.id !== 'edi'}><EdiTemplates disabled={disabled} settingsRevision={data.version} /></div>}
     {editable && active.id === 'workflows' && <WorkflowLibrary />}
     <div hidden={active.id === 'edi' || active.id === 'workflows'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />

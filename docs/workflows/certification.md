@@ -10,7 +10,11 @@ E --> C
 D -->|Yes| F[Admin records separate written response for this direction]
 F -->|Declined| E
 F -->|Accepted| G[Preserve test evidence only. Epic posting and live release remain gated]
-G -->|New profile or test plan| B
+G -->|New profile, settings revision or test plan| B
+C -->|Settings changed| H[Keep previous results as history. Start a new plan for the current revision]
+H --> B
 ```
 
 Use separate records for inbound 837P, inbound 837I and outbound 835. Confirm the observed outcome against the criteria for acceptance, rejection, missing file, duplicate, correction, pickup and replay. A passing rejection test means the expected rejection occurred. Record written replies internally. External contacts have no workspace access.
+
+A saved plan pins the current settings revision, including revision zero for the untouched local defaults. Any settings save requires a new plan for each affected test stream, even when the values are identical. The settings record has a single revision across directions. Preserve earlier results and written replies in history. Entries without a settings revision are historical evidence only. No test result authorizes partner traffic.

@@ -22,6 +22,8 @@ const scope = {
   format: z.enum(['837P', '837I', '835']),
   base: z.int().nonnegative(),
   confirmed: z.literal(true),
+  // Only historical evidence may omit the settings revision.
+  settingsRevision: z.int().nonnegative().optional(),
 };
 export const Certification = z.discriminatedUnion('action', [
   z.strictObject({
@@ -91,6 +93,7 @@ export function verifyEntry(
   )
     throw Error('STALE_EDI_DRAFT');
   if (next.action === 'prepare') return;
+  if (entries.length && entries.at(-1)?.settingsRevision !== next.settingsRevision) throw Error('STALE_EDI_DRAFT');
   const last = entries.at(-1);
   if (
     !last ||

@@ -326,12 +326,12 @@ await browserSandbox(async ({ url, root, db }) => {
       const digest=createHash('sha256').update(bytes).digest('hex');
       await files.archive(digest+'.bin',bytes);
       return inspectProfileArchive(local,files,{role:'admin',enabled:true,partner:draft.partner,
-        employer:draft.employer,revision:1,settingsRevision:2,alias,digest,format,...patch});
+        employer:draft.employer,revision:1,settingsRevision:3,alias,digest,format,...patch});
     };
-    await local.operate({action:'configure',version:0,settings:{...before,environment:'local'}});
+    await local.operate({action:'configure',version:1,settings:{...before,environment:'local'}});
     const pair=generatedPair('837P');
     await assert.rejects(inspect(pair.claim,'837P',{settingsRevision:1}),/ROUTE_UNVERIFIED/);
-    await local.operate({action:'configure',version:1,settings:{...before,environment:'test-preview'}});
+    await local.operate({action:'configure',version:2,settings:{...before,environment:'test-preview'}});
     for(const form of ['837P','837I']){
       const {claim,remit}=generatedPair(form);
       for(const [text,format] of [[claim,form],[remit,'835']]){

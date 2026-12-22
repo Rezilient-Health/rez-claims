@@ -12,6 +12,7 @@ export async function checkCertification(page, panel, local, origin, headers, db
   const scope = {
     key: ediKey(draft.profile),
     version: 1,
+    settingsRevision: 0,
     confirmed: true,
     format: '837P',
     date: '2026-01-02',
@@ -81,6 +82,27 @@ export async function checkCertification(page, panel, local, origin, headers, db
   }
   assert.equal((await local.certificationLog()).length, 12);
   await assert.rejects(db.query('DELETE FROM edi_certification'), /append only/);
+  const settings = (await local.overview()).settings;
+  await local.operate({ action: 'configure', version: 0, settings });
+  assert.equal(await post({ ...test, base: 10, reference: 'SYN-STALE' }), 409);
+  assert.equal(await post({ ...test, base: 10, reference: 'SYN-NEW', settingsRevision: 1 }), 409);
+  await page.reload();
+  await click('Review template');
+  await click('Certification');
+  await region.getByText(/Settings changed/).waitFor();
+  await region.getByText(/0 of 7 passed/).waitFor();
+  await region.getByText(/Results and history/).click();
+  await region.getByText('SYN-WRITTEN', { exact: true }).waitFor();
+  await region.getByText(/Results and history/).click();
+  await checkPhonePanel(page, region);
+  if (process.env.CERT_SHOTS)
+    await region.screenshot({ path: process.env.CERT_SHOTS + 'stale.png' });
+  assert.equal(await post({ ...plan, base: 10, settingsRevision: 1 }), 200);
+  assert.equal(await post({ ...test, base: 11, reference: 'SYN-NEW', settingsRevision: 1 }), 200);
+  assert.equal(
+    await post({ ...response, base: 12, reference: 'SYN-NEW-REPLY', settingsRevision: 1 }),
+    400,
+  );
   await click('Responses');
-  return async () => assert.equal(await post({ ...plan, base: 10 }), 409);
+  return async () => assert.equal(await post({ ...plan, base: 12, settingsRevision: 1 }), 409);
 }
