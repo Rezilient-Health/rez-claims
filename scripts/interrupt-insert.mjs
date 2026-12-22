@@ -10,6 +10,12 @@ export async function interruptInsert(db, table, submit, interrupt) {
       'local_mixed_requests',
       'local_mixed_replies',
       'local_references',
+      'local_investigation_steps',
+      'local_review_actions',
+      'local_review_confirmations',
+      'local_events',
+      'local_plan_events',
+      'local_plan_rechecks',
     ].includes(table),
   );
   let pending;

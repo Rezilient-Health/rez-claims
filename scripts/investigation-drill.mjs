@@ -1,3 +1,4 @@
+import { interruptInsert } from './interrupt-insert.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { investigationDraft } from '@rez-claims/contracts';
@@ -10,6 +11,25 @@ await browserSandbox((lab) =>
     const api = await operatorLab(store);
     const find = async (scenario) =>
       (await store.list(undefined, batch))[0].claims.find((c) => c.scenario === scenario);
+    // Suspend a real insert after role and evidence validation, then revoke the
+    // session or replace its workspace without changing the employee or role.
+    async function interrupt(role, command, table, replace = false) {
+      const snapshot = async () => ({
+        run: (await store.list(undefined, batch))[0],
+        audit: (await lab.db.query('SELECT count(*) FROM audit_events')).rows[0].count,
+      });
+      const before = await snapshot();
+      const claim = before.run.claims.find(c => c.id === command.id);
+      const signed = claim.investigationSteps?.find(s => s.review_id === command.reviewId);
+      const actor = await api.issue(role, {}, signed?.employee_id);
+      const response = await interruptInsert(lab.db, table,
+        () => api.request(actor.jwt, command),
+        () => replace ? actor.changeRole(role) : actor.revoke(),
+      );
+      assert.equal(response.status, 401, command.step ?? command.operation ?? command.action);
+      assert.deepEqual(await response.json(), {error:'unauthorized'});
+      assert.deepEqual(await snapshot(), before);
+    }
     function plan(c) {
       const draft = investigationDraft(c.reasons, c.escalated, c.owner);
       assert.ok(draft);
@@ -32,6 +52,8 @@ await browserSandbox((lab) =>
       return cmd;
     };
     try {
+      const clean = await find('professional');
+      await interrupt('reviewer', { action: 'approve', id: clean.id, version: clean.version }, 'local_events');
       const c = await find('unlisted');
       const cmd = plan(c);
       assert.equal(cmd.owner, 'PRICING');
@@ -58,7 +80,12 @@ await browserSandbox((lab) =>
       await assert.rejects(api.run('reviewer', cmd), /command_conflict/);
       const outsider = await api.issue('reviewer');
       assert.equal((await api.request(outsider.jwt, { ...cmd, reviewId: undefined })).status, 400);
+      await interrupt('reviewer', {
+        action:'investigation_step', step:'REVIEWED', id:cmd.id, version:cmd.version,
+        reviewId:cmd.reviewId, evidence:cmd.investigation,
+      }, 'local_investigation_steps');
       await sign('reviewer', cmd);
+      await interrupt('reviewer', cmd, 'local_review_actions', true);
       assert.equal((await api.request(outsider.jwt, cmd)).status, 409);
       const attempts = await Promise.allSettled([
         api.run('reviewer', cmd),
@@ -80,6 +107,7 @@ await browserSandbox((lab) =>
       );
       await assert.rejects(api.run('pricing', { ...note, reviewId: cmd.reviewId }), /command_conflict/);
       await sign('pricing', note);
+      await interrupt('pricing', note, 'local_review_actions');
       await api.run('pricing', note);
       await assert.rejects(api.run('pricing', note), /command_conflict/);
       const after = await find('unlisted');
@@ -161,6 +189,7 @@ await browserSandbox((lab) =>
         await change(c.review);
       }
       assert.deepEqual(await find('unlisted'), awaitingReturn);
+      await interrupt('pricing', confirmed, 'local_review_confirmations', true);
       assert.equal((await api.request(pricing.jwt, confirmed)).status, 200);
       // After return the specialist no longer owns this claim.
       assert.equal((await api.request(pricing.jwt, confirmed)).status, 403);
@@ -252,6 +281,7 @@ await browserSandbox((lab) =>
       assert.equal(await submitStep(step), 200);
       assert.equal(await submitStep(step), 409);
       assert.equal(await submitStep(decline, otherSigner), 409);
+      await interrupt('reviewer', decline, 'local_investigation_steps', true);
       assert.equal(await submitStep(decline), 200);
       assert.equal(await submitStep(decline), 409);
       assert.equal(await submitStep({ ...plan(zero), reviewId: step.reviewId }), 409);

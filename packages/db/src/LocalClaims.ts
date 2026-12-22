@@ -3327,7 +3327,8 @@ export function createLocalClaims(
         }
       });
     },
-    async command(command: LocalCommand, role: Operator = 'sandbox', employee?: EmployeeAudit) {
+    async command(command: LocalCommand, role: Operator = 'sandbox', employee?: EmployeeAudit,
+      authorized?: () => Promise<boolean>) {
       if (employee && employee.role !== role) throw Error('ROLE_DENIED');
       if (!allowed(role, command.action)) throw Error('ROLE_DENIED');
       if (command.action === 'retry') {
@@ -3377,9 +3378,12 @@ export function createLocalClaims(
               command.action === 'settle' ? command.bankReference : undefined,
             )
           : undefined;
-      await db.$transaction((tx) =>
-        applyClaim(tx, command, undefined, role, employee, undefined, proof),
-      );
+      await db.$transaction(async (tx) => {
+        await applyClaim(tx, command, undefined, role, employee, undefined, proof);
+        // Recheck the originating HTTP session after all claim and audit writes.
+        // Offline fixture and recovery callers have no browser session.
+        if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
+      });
     },
     async close() {
       await Promise.all([jobs.close(), db.$disconnect()]);

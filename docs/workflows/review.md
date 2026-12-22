@@ -3,6 +3,10 @@
 ```mermaid
 flowchart TD
 A[Check role and claim revision] --> B[Select question and affected lines]
+A --> Session{Same employee, role and workspace before each review write commits?}
+Session -->|No| Rollback[Roll back decision, claim changes and audit together. Reload current evidence]
+Rollback --> A
+Session -->|Yes| Save[Retain only the confirmed action and its audit history]
 B --> Q{Evidence for the current question}
 Q -->|Missing or disputed| N[Identify owner and missing source]
 N --> W{New evidence available}

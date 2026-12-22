@@ -160,7 +160,7 @@ RP-1744 · Final implementation only · Dependent on authorized tenant setup
 
 | Item | Related ticket · package | Baseline | Reviewable outcome | Review links |
 | --- | --- | --- | --- | --- |
-| 9.1 Internal access foundation | RP-1744 · E1 | Local | Test employee identity, internal role grants, employer scope, revocation and persistent sign-out independently of Okta. | [#110](https://github.com/Rezilient-Health/rez-claims/pull/110), [#147](https://github.com/Rezilient-Health/rez-claims/pull/147) |
+| 9.1 Internal access foundation | RP-1744 · E1 | Local | Test employee identity, internal role grants, employer scope, revocation and persistent sign-out independently of Okta. | [#110](https://github.com/Rezilient-Health/rez-claims/pull/110), [#147](https://github.com/Rezilient-Health/rez-claims/pull/147), [#199](https://github.com/Rezilient-Health/rez-claims/pull/199) |
 | 9.2 Registration | RP-1744 · E1 | Deferred | Obtain approved application registration, issuer, redirect locations, assignment scope and secure credential provisioning from the authorized tenant team. | [#110](https://github.com/Rezilient-Health/rez-claims/pull/110) |
 | 9.3 Employee login | RP-1744 · E1 | Deferred | Connect sign-in, callback, session issuance, expiration and logout. Retain internal application permissions. | [#110](https://github.com/Rezilient-Health/rez-claims/pull/110) |
 | 9.4 Authorization tests | RP-1744 · E1 | Deferred | Deny unassigned employees, conflicting roles, revoked grants, cross-employer access and external partner identities. | [#110](https://github.com/Rezilient-Health/rez-claims/pull/110) |
