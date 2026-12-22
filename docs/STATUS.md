@@ -8,26 +8,30 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 6.1 Employer setup · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1723 · 6.2 Partner profiles · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.9 Independent posting references · local, pending acceptance |
-| Current item | 6.1 Employer setup · RP-1733 |
+| Previous item | 6.1 Employer route confirmation · local, pending acceptance |
+| Current item | 6.2 Partner profiles · RP-1723 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1803-posting-event-integrity / b6e20aa |
-| Scope / paths | Employer configuration and processing flags |
-| Next concrete step | Verify dated employer routing, provider network and funding assignments. |
-| Next item in phase | 6.2 Partner profiles |
-| Next queued package | 6.2 Partner profiles |
+| Branch / base | work/rp-1733-dated-route-evidence / 524b39e |
+| Scope / paths | Trading partner profiles and file routing |
+| Next concrete step | Check version and direction isolation across partner file templates. |
+| Next item in phase | 6.3 Connector administration |
+| Next queued package | 6.3 Connector administration |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 438 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 6.1 Employer route confirmation
+
+The route form preserved a prior confirmation when another administrator changed the group. Refresh now requires fresh confirmation while preserving the proposed network and claim types. Comparison stays off by default.
 
 ## December 21 · 5.9 Independent posting references
 

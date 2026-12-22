@@ -226,7 +226,7 @@ export function Employers({
               {forms && field('network', 'Provider network version', '')}
               {dates()}
               {forms && (
-                <label key={forms} className="route-confirm">
+                <label key={forms + events.length} className="route-confirm">
                   <input type="checkbox" name="confirmed" required />
                   <span>I verified the network and claim types for this route.</span>
                 </label>
