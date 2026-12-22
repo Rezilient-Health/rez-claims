@@ -295,3 +295,25 @@ test('fictional copay follows deductible, caps at allowance and never credits th
   assert.deepEqual(rebuilt.rows,simulateBenefits(example,opening,[second,later]).rows);
   assert.ok(simulateBenefits({...plan,copay:-1},opening,[first]).hold);
 });
+
+test('aggregate family credit can exceed one individual limit and never crosses years', () => {
+  const aggregate = { ...plan, design: 'AGGREGATE' as const };
+  const later = { ...second, date: '2026-04-01' };
+  const next = { ...first, id: 'SYN-NEXT', date: '2027-01-01' };
+  const events = [later, next, first];
+  const result = simulateBenefits(aggregate, opening, events);
+  assert.deepEqual(result.rows?.map(r => [r.id, r.deductible, r.individualRemaining, r.planShare]), [
+    ['SYN-A', 7000, null, 2400], ['SYN-B', 0, null, 8000], ['SYN-NEXT', 10000, null, 0],
+  ]);
+  assert.deepEqual(simulateBenefits({ ...aggregate, hsa: true }, opening, events), result);
+  assert.deepEqual(simulateBenefits(aggregate, opening, [...events, reverse, reverse]).rows,
+    simulateBenefits(aggregate, opening, [later, next]).rows);
+  assert.deepEqual(benefitImpact(aggregate, opening, events)?.changes.map(r => r.id), [first.id, second.id]);
+  const credits = [{ year: 2026 as const, Subscriber: 12000, Dependent: 2000 }];
+  assert.equal(simulateBenefits(plan, credits, [first]).rows, undefined);
+  assert.equal(simulateBenefits(aggregate, credits, [first]).rows?.[0]?.deductible, 1000);
+  assert.ok(simulateBenefits(aggregate, [{...credits[0]!, Subscriber:13001}], [first]).hold);
+  assert.ok(simulateBenefits(aggregate, credits, events).missingYears);
+  const split = claimCostShare(aggregate, credits, 'Subscriber', [{date:first.date,allowed:10000}],10000)!;
+  assert.deepEqual([split.responsibility,split.planShare], [2800,7200]);
+});

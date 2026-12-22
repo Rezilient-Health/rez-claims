@@ -843,3 +843,5 @@
 .ops .op-fields .route-confirm + button {
   grid-column: 1 / -1;
 }
+
+.ops .benefit-lab .claim-button { min-height: 44px; }
