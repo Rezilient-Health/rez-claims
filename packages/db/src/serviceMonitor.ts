@@ -17,6 +17,7 @@ type Observation = {
   reason: ServiceBoard[number]['reason'];
   opened: string;
   resolved: boolean;
+  fingerprints?: string[];
   posting?: ServiceBoard[number]['posting'];
 };
 // A dated manifest from the host must identify exactly which feed was expected.
@@ -150,6 +151,14 @@ export function serviceMonitor(
         (!signal.resolved || history.at(-1)?.postingDigest !== signal.posting?.digest)
       )
         throw Error('RECOVERY_DISPUTED');
+      if (signal.fingerprints) {
+        let index = 0;
+        for (const event of history) {
+          if (!event.postingDigest) throw Error('POSTING_HISTORY_CHANGED');
+          index = signal.fingerprints.indexOf(event.postingDigest, index);
+          if (index < 0) throw Error('POSTING_HISTORY_CHANGED');
+        }
+      }
       if (change) {
         if (
           change.postingDigest !== signal.posting?.digest ||

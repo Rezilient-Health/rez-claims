@@ -14,6 +14,8 @@ type Source = {
   run: LocalRuns[number];
   grant: unknown;
   original: unknown;
+  prior?: unknown;
+  intermediate?: unknown[];
   latest?: unknown;
 };
 
@@ -34,7 +36,15 @@ export function postingFollowup(
   )
     throw Error('SERVICE_DENIED');
   const observe = async () => {
-    const { employer, run, grant, original, latest } = await read();
+    const {
+      employer,
+      run,
+      grant,
+      original,
+      prior,
+      intermediate = [],
+      latest,
+    } = structuredClone(await read());
     if (employer !== access.employer) throw Error('SERVICE_DENIED');
     const first = compareLocalClose(run, grant, original);
     if (
@@ -44,26 +54,92 @@ export function postingFollowup(
       !first.evidence
     )
       throw Error('POSTING_DISPUTE_REQUIRED');
-    const current = latest === undefined ? first : compareLocalClose(run, grant, latest);
+    if (intermediate.length && latest === undefined) throw Error('FRESH_POSTING_REQUIRED');
+    const reports = [first.evidence];
+    function checked(input: unknown) {
+      const result = compareLocalClose(run, grant, input);
+      if (!('evidence' in result) || !result.evidence) throw Error('FRESH_POSTING_REQUIRED');
+      return result;
+    }
+    let current: ReturnType<typeof checked> = first;
+    for (const input of [...intermediate, ...(latest === undefined ? [] : [latest])]) {
+      current = checked(input);
+      if (
+        !current.evidence ||
+        reports.some((r) => r.source.toLowerCase() === current.evidence?.source.toLowerCase()) ||
+        Date.parse(current.evidence.observedAt) <= Date.parse(reports.at(-1)!.observedAt)
+      )
+        throw Error('FRESH_POSTING_REQUIRED');
+      reports.push(current.evidence);
+    }
+    if (!current.evidence || !current.lines) throw Error('FRESH_POSTING_REQUIRED');
+    const earlier = prior === undefined ? undefined : checked(prior).evidence;
     if (
-      !('evidence' in current) ||
-      !current.evidence ||
-      (latest !== undefined &&
-        (current.evidence.source === first.evidence.source ||
-          Date.parse(current.evidence.observedAt) <= Date.parse(first.evidence.observedAt)))
+      prior !== undefined &&
+      (!earlier ||
+        reports.some((r) => r.source.toLowerCase() === earlier.source.toLowerCase()) ||
+        Date.parse(earlier.observedAt) >= Date.parse(first.evidence.observedAt))
     )
-      throw Error('FRESH_POSTING_REQUIRED');
-    // An unchanged service can carry forward. A changed posting needs its own event.
-    const events = new Map(first.evidence.lines.map((line) => [line.event, line]));
-    for (const line of current.evidence.lines) {
-      const prior = events.get(line.event);
-      if (prior && !isDeepStrictEqual(line, prior)) throw Error('REUSED_POSTING_EVENT');
+      throw Error('INVALID_ORIGINAL_POSTING');
+
+    // Carry forward an unchanged event only. Reversal and replacement are
+    // distinct events. Replaying the original posting cannot clear a reversal.
+    type Line = (typeof first.evidence.lines)[number];
+    const events = new Map<string, Line>();
+    const active = new Map<number, string>();
+    const reversed = new Map<string, string>();
+    const reversals: { line: number; originalCents: number | null }[] = [];
+    for (const report of earlier ? [earlier, ...reports] : reports) {
+      const incoming = new Map<string, Line>();
+      for (const line of report.lines) {
+        const id = line.event.toLowerCase();
+        const existing = events.get(id);
+        if (
+          incoming.has(id) ||
+          reversed.has(id) ||
+          (existing && (active.get(line.line) !== id || !isDeepStrictEqual(existing, line)))
+        )
+          throw Error('REUSED_POSTING_EVENT');
+        incoming.set(id, line);
+        if (!line.reversalOf || existing) continue;
+        const target = line.reversalOf.toLowerCase();
+        const original = events.get(target);
+        if (
+          report === earlier ||
+          reversed.has(target) ||
+          (original &&
+            (active.get(line.line) !== target ||
+              original.line !== line.line ||
+              original.posted === 0 ||
+              original.reversalOf))
+        )
+          throw Error('INVALID_ORIGINAL_POSTING');
+        reversed.set(target, id);
+        reversals.push({
+          line: line.line,
+          originalCents: original && line.line <= first.lines.length ? original.posted : null,
+        });
+      }
+      for (const [id, line] of incoming) {
+        if (reversed.has(id)) throw Error('REUSED_POSTING_EVENT');
+        events.set(id, line);
+        active.set(line.line, id);
+      }
     }
     const source837 = run.claims.find((c) => c.id === first.auth.claim)?.submission?.source.sha256;
     if (!source837 || !/^[a-f0-9]{64}$/.test(source837)) throw Error('INVALID_SOURCE');
-    const digest = createHash('sha256')
-      .update(JSON.stringify([first.auth.version, first.evidence, current.evidence]))
-      .digest('hex');
+    // Preserve the original two-report digest format for existing cases.
+    const fingerprints: string[] = [];
+    const hash = (value: unknown) =>
+      createHash('sha256').update(JSON.stringify(value)).digest('hex');
+    let prefix = '';
+    for (const [i, report] of reports.entries()) {
+      const base = i < 2 ? [first.auth.version, first.evidence, report] : [prefix, report];
+      prefix = hash(base);
+      fingerprints.push(prefix);
+      if (earlier) fingerprints.push(hash([prefix, earlier]));
+    }
+    const digest = fingerprints.at(-1)!;
     return {
       claim: first.auth.claim,
       version: first.auth.version,
@@ -73,9 +149,12 @@ export function postingFollowup(
         reason: 'Posting discrepancy' as const,
         source: [run.id, first.auth.claim, first.evidence.source].join('/'),
         opened: new Date(first.evidence.observedAt).toISOString(),
-        resolved: current.route === 'FINANCE_SIGN_OFF',
+        resolved:
+          current.route === 'FINANCE_SIGN_OFF' && reversals.every((r) => r.originalCents !== null),
+        fingerprints,
         posting: {
           digest,
+          ...(reversals.length && { reversals }),
           source837,
           source835: current.evidence.digest,
           billing: current.evidence.billing,
@@ -126,6 +205,7 @@ export function postingFollowup(
       },
       {
         request,
+        reversals: row.posting.reversals?.length ?? 0,
         claim,
         version,
         document,

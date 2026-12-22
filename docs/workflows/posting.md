@@ -20,7 +20,9 @@ G --> L[Finance acknowledges discrepancy and retains original posting]
 L --> M[Request corrected report and record wait]
 M --> N{Newer report matches all lines, trace and adjustments?}
 N -->|No| M
-N -->|Yes| O[Resume and confirm service closure only. No payout or correction]
+N -->|Yes| U{Every reviewed report retained and reversal linked to earlier service posting?}
+U -->|No| C
+U -->|Yes| O[Resume and confirm service closure only. No payout or correction]
 O --> P[Finance reviews closed history and confirms audit export]
 P --> Q{Same employee, case, 837 and 835 sources and posting evidence?}
 Q -->|No| R[Withhold file and refresh access and history]
