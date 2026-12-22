@@ -22,6 +22,8 @@ The synthetic workers admit the professional example before its duplicate scenar
 
 Look for **Check duplicate evidence** on the claim and **Duplicate evidence mismatch** in Operations alerts. A pending first delivery on a newly held claim does not by itself indicate evidence loss. After a separate encounter decision, the original and current intake responses must both be verified.
 
+A distinct encounter resolution requires one matching reviewer audit from the resolution through the next lifecycle event. The local simulation can omit both employee fields. A named employee requires the reviewer role. Missing, duplicate, misordered or conflicting evidence blocks the affected payment and lifecycle export.
+
 The register retains the existing amounts with a verification warning. The worklist withholds the next payment or reconciliation action. An affected approved claim blocks registered employer totals, comparisons and CSV exports for the run until the decision can be verified. A separate run can still be reviewed. No one should edit records manually to clear an alert. The fault injection in `node scripts/duplicate-review-drill.mjs` is limited to a disposable synthetic database.
 
 ## Walkthrough

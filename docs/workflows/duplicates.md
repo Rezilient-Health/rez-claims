@@ -12,7 +12,9 @@ B -->|Yes| C[Reject duplicate and preserve original]
 B -->|No| D{Reference reused or similar encounter?}
 D -->|No| E[Continue review]
 D -->|Yes| F[Compare linked service lines, coding, charges and visit evidence]
-F -->|Distinct visit confirmed| E
+F -->|Distinct visit confirmed| R{One matching reviewer audit in lifecycle order?}
+R -->|Yes| E
+R -->|No| H[Hold payment and report the evidence mismatch to Operations]
 F -->|Same visit| C
 F -->|Unclear| G[Hold for specialist evidence]
 ```

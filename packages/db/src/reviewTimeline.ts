@@ -1,3 +1,4 @@
+import { resolutionAuditValid } from './duplicateEvidence.js';
 import { createHash } from 'node:crypto';
 import { fixture } from './fixture.js';
 import {
@@ -57,6 +58,11 @@ async function lifecycleRows(
     claim.service_reviews.length !== q.lifecycle.serviceReviews
   )
     throw Error('REFRESH_CLAIM');
+  if (
+    ['possible-duplicate', 'exact-duplicate'].includes(claim.scenario) &&
+    !(await resolutionAuditValid(tx, claim.id))
+  )
+    throw Error('INVALID_HISTORY');
   const revisions = [...actions, ...claim.events].map((r) => r.revision).sort((a, b) => a - b);
   if (revisions.length !== q.version + 1 || revisions.some((r, i) => i !== r))
     throw Error('INVALID_HISTORY');
