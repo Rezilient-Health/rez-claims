@@ -5,6 +5,7 @@ type Source = {
   form: string;
   group: string;
   billingNpi?: string;
+  payToAddressPresent?: boolean;
   billingTaxId?: string;
   issues: readonly string[];
   lines: readonly { dates: readonly string[] }[];
@@ -33,6 +34,8 @@ export function reviewPayee(item: Source, configuration: unknown, source: unknow
     /^0+$/.test(item.billingTaxId)
   )
     return hold('Verify billing identifiers');
+  // The test directory does not attest to alternate pay-to instructions.
+  if (item.payToAddressPresent) return hold('Verify pay-to address');
   const rows = directory.data.rows.filter(
     (r) => r.form === item.form && r.billingNpi === item.billingNpi && r.tin === item.billingTaxId,
   );

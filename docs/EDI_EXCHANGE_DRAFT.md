@@ -46,6 +46,8 @@ December 21 · Local inspection of the supplied test files. Identifier values ar
 
 See X12's [institutional](https://x12.org/examples/005010x223/example-1a-institutional-claim) and [professional](https://x12.org/examples/005010x222/example-6-chiropractic) examples for field context. Validate against the agreed partner guide before activation. The professional pair confirms an NPI match only. It does not validate tax ID matching on the 835 or authorize payment routing. Keep [R01–R05](RISK_REGISTER.md#payee-and-routing-decisions) open.
 
+In the test profile a billing-level NM1*87 places the claim on hold with Finance even when the NPI and EIN match. Only the presence of this segment is passed to the comparison. Finance needs confirmation of the intended recipient and an approved handling rule before this case can proceed. The address never supplies bank instructions.
+
 ## Partner review checklist
 
 - [ ] Confirm the production guides and versions for 837P, 837I and 835. Request representative de-identified test pairs, including a multi-claim batch, an institutional payment, a denial, zero payment and a corrected claim.

@@ -18,6 +18,7 @@ type Line = Clinicians & {
 };
 export type Submission = Clinicians & {
   billingNpi?: string;
+  payToAddressPresent?: boolean;
   // Read only inside the verified archive comparison. Excluded from serialization.
   billingTaxId?: string;
   form: Form;
@@ -67,6 +68,7 @@ function interval(format: string | undefined, value = '') {
 
 export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string) {
   // Optional isolated profile check. Never copy the payer identifier to a submission.
+  let payToAddressPresent = false;
   let payerMatched = false;
   const { segments, component } = inspectEnvelope(bytes, {
     usage: 'T',
@@ -103,6 +105,7 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
       ids.clear();
       level = billing = insured = group = order = '';
       taxId = billingNpi = undefined;
+      payToAddressPresent = false;
       billingParty = false;
       provider = subscriber = patient = false;
     }
@@ -121,6 +124,7 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
       if (c === '20' && !b) {
         billing = a;
         taxId = billingNpi = undefined;
+        payToAddressPresent = false;
         billingParty = false;
         insured = '';
         provider = subscriber = patient = false;
@@ -144,6 +148,11 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
     }
     if (!claim && level === '20' && tag === 'REF' && a === 'EI' && billingParty) {
       taxId = taxId === undefined && /^\d{9}$/.test(b) ? b : '';
+    }
+    // Keep only presence within this billing hierarchy. Never capture address text.
+    if (tag === 'NM1' && a === '87') {
+      if (level !== '20') throw Error('INVALID_HIERARCHY');
+      payToAddressPresent = true;
     }
     if (!claim && tag === 'NM1') {
       billingParty = level === '20' && a === '85';
@@ -181,6 +190,7 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
         cents: money(b),
         provider,
         ...(billingNpi && { billingNpi }),
+        ...(payToAddressPresent && { payToAddressPresent }),
         subscriber,
         patient: level === '22' ? subscriber : patient,
         statement: [],

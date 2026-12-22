@@ -28,19 +28,22 @@ await browserSandbox(async ({ url, root, db }) => {
   const files = new Map(),
     readVerifiedArchive = async (hash) => files.get(hash);
   const assignments = [];
+  const alternate = process.argv.includes('--pay-to');
+  const facilityReason = alternate ? 'Verify pay-to address' : 'Missing payee mapping';
   let runtime;
   try {
     for (const [name, clinician] of [
       ['office', '82*1*EXAMPLE*TEST****XX*0000000014'],
       ['outpatient', '71*1*EXAMPLE*TEST****XX*0000000022'],
     ]) {
+      const address = alternate && name === 'outpatient';
       const bytes = Buffer.from(
         file(name)
           .toString()
-          .replace('EI*000000000', 'EI*000000001')
+          .replace('EI*000000000', 'EI*000000001' + (address ? '~NM1*87*2~N3*TEST ADDRESS' : ''))
           .replace('XX*SYN-PROVIDER', 'XX*0000000006')
           .replace('LX*1~', 'NM1*' + clinician + '~LX*1~')
-          .replace(/SE\*(\d+)\*/, (_, n) => 'SE*' + (+n + 1) + '*'),
+          .replace(/SE\*(\d+)\*/, (_, n) => 'SE*' + (+n + (address ? 3 : 1)) + '*'),
       );
       const sha256 = createHash('sha256').update(bytes).digest('hex');
       files.set(sha256, bytes);
@@ -129,7 +132,7 @@ await browserSandbox(async ({ url, root, db }) => {
       profiles,
       receipts: assignments,
       finance: {
-        directory: { scope, rows: [row] },
+        directory: { scope, rows: alternate ? [row, { ...row, form: '837I', mapping: 'SYN-HB' }] : [row] },
         assignments: assignments.map(({ id, ordinal }) => ({
           receipt: id,
           ordinal,
@@ -291,7 +294,7 @@ await browserSandbox(async ({ url, root, db }) => {
     const reviews = await w.payees(first, authorized);
     assert.equal(reviews.length, 2);
     assert.doesNotMatch(JSON.stringify(reviews), /0000000006|000000001|EXAMPLE/);
-    assert.equal(reviews.find((r) => r.form === '837I').reason, 'Missing payee mapping');
+    assert.equal(reviews.find((r) => r.form === '837I').reason, facilityReason);
     const { task, fingerprint, mapping } = reviews.find((r) => r.form === '837P');
     assert.equal(mapping, 'SYN-MAP');
     const command = {
@@ -303,6 +306,13 @@ await browserSandbox(async ({ url, root, db }) => {
     };
     const submit = (user, patch = {}, auth = authorized) =>
       w.payees(user, auth, { task, fingerprint, command: { ...command, ...patch } });
+    const facilityReview = reviews.find(r => r.form === '837I');
+    await assert.rejects(w.payees(first, authorized, {
+      task: facilityReview.task,
+      fingerprint: facilityReview.fingerprint,
+      command: { ...command, step: 'prepare', base: 0, start: '2025-01-01', end: '2099-01-01' },
+    }), /MAPPING_REQUIRED/);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM local_payee_history')).rows[0].n, 0);
     const changeRate = (entry, cents) => db.query(
       'UPDATE fee_schedule_entries SET rate_cents=$3 WHERE schedule_id=$1 AND entry_id=$2',
       [sid, entry, cents],
@@ -330,6 +340,19 @@ await browserSandbox(async ({ url, root, db }) => {
           await page.goto(origin + '/operations?tab=Payments');
           const panel = page.getByRole('region', { name: 'Payee verification' });
           const button = (name) => panel.getByRole('button', { name });
+          if (alternate && step === 'prepare') {
+            await button(/837I/).click();
+            await panel.getByText(/Finance must confirm the intended recipient/).waitFor();
+            assert.equal(await panel.getByRole('button').count(), 2);
+            assert.doesNotMatch(await panel.innerText(), /TEST ADDRESS|SYN-HB|SYN-PAYEE/);
+            await checkPhonePanel(page, panel);
+            if (process.env.PROVIDER_SHOTS) {
+              for (const width of [1440, 390]) {
+                await page.setViewportSize({ width, height: 900 });
+                await panel.screenshot({ path: process.env.PROVIDER_SHOTS + 'hold-' + width + '.png' });
+              }
+            }
+          }
           await button(/837P/).click();
           if (step === 'schedule') {
             await panel.getByText(/Ask Pricing to recheck/).waitFor();
@@ -505,7 +528,7 @@ await browserSandbox(async ({ url, root, db }) => {
       'CONFIRM_COMPARISON', { ...originalTask, providerEvent: changed.event });
     const held = await w.payees(first, authorized);
     assert.equal(held.length, 2);
-    assert.equal(held.find(r => r.form === '837I').reason, 'Missing payee mapping');
+    assert.equal(held.find(r => r.form === '837I').reason, facilityReason);
     const blocked = held.find(r => r.task === downstream.id);
     assert.equal(blocked.reason, 'Verify Benefits review');
     assert.equal(blocked.paymentAllowed, false);

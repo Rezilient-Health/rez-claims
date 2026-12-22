@@ -238,6 +238,16 @@ test('verified billing pair requires one effective approved mapping and cannot s
   const hb = source('outpatient').replace('XX*SYN-PROVIDER','XX*'+billing).replace('EI*000000000','EI*'+row.tin);
   assert.equal((await compare([row],scope,hb)).payee,undefined);
   assert.equal((await compare([{...row,form:'837I'}],scope,hb)).payee,row.payee);
+  for (const [form, original] of [['837I', hb], ['837P', text]]) {
+    const alternate = original.replace('HL*2*', 'NM1*87*2~N3*TEST ADDRESS~HL*2*')
+      .replace(/SE\*(\d+)\*/, (_, n) => 'SE*' + (+n + 2) + '*');
+    const held = await compare([{ ...row, form }], scope, alternate);
+    assert.equal(held.reason, 'Verify pay-to address');
+    assert.equal(held.owner, 'Finance');
+    assert.equal(held.mapping, undefined);
+    assert.equal(held.payee, undefined);
+    assert.doesNotMatch(JSON.stringify(held), /TEST ADDRESS/);
+  }
 });
 
 import { compareEnrollment } from '@rez-claims/domain';
@@ -379,4 +389,16 @@ test('a rendering override before the service cannot establish line participatio
     assert.equal(result.owner, 'Benefits');
     assert.equal(result.findings, undefined);
   }
+});
+
+test('pay-to presence follows the billing hierarchy and excludes address text', () => {
+  const text = source('office');
+  const block = text.slice(text.indexOf('HL*1**20'), text.indexOf('SE*'));
+  const second = block.replace('HL*1**20', 'HL*3**20').replace('HL*2*1*22', 'HL*4*3*22')
+    .replace(/SYN-\d{9}/g, 'SYN-SECOND');
+  const mixed = text.replace('HL*2*', 'NM1*87*2~N3*TEST ADDRESS~HL*2*')
+    .replace(/SE\*(\d+)\*/, (_, n) => second + 'SE*' + (+n + 2 + second.split('~').length - 1) + '*');
+  const claims = parse(mixed);
+  assert.deepEqual(claims.map(c => !!c.payToAddressPresent), [true, false]);
+  assert.doesNotMatch(JSON.stringify(claims), /TEST ADDRESS/);
 });
