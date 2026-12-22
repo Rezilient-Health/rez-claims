@@ -35,6 +35,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
     recheck?: () => Promise<boolean>,
     exportScope?: {
       request: PostingAuditRequest;
+      reversals: number;
       claim: string;
       version: number;
       document: string;
@@ -99,7 +100,8 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
       if (access.team !== before.primary && access.team !== before.backup)
         throw Error('SERVICE_DENIED');
       if (exportScope) {
-        const { claim, version, document } = exportScope;
+        const { claim, version, document, reversals } = exportScope;
+        if (!Number.isSafeInteger(reversals) || reversals < 0) throw Error('SERVICE_CHANGED');
         const audit = PostingAuditRequest.parse(exportScope.request);
         if (
           audit.key !== item.key ||
@@ -160,7 +162,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
         // Every column is constrained by ServicePolicy and replayed ServiceEvent schemas.
         const csv =
           [
-            'request,case,policy,sequence,time,actor,role,reason,action,confirmed,evidence,posting_digest,result,source_837_sha256,remittance_835_sha256',
+            'request,case,policy,sequence,time,actor,role,reason,action,confirmed,evidence,posting_digest,result,source_837_sha256,remittance_835_sha256,case_verified_reversals',
             ...history.map((e) =>
               [
                 request,
@@ -178,6 +180,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
                 e.step === 'close' ? 'Closed' : e.step === 'wait' ? 'Waiting' : 'Active',
                 audit.source837,
                 audit.source835,
+                reversals,
               ].join(','),
             ),
           ].join('\r\n') + '\r\n';

@@ -207,3 +207,7 @@ Open. Reporting, Finance and Privacy need to approve each recipient, employer sc
 | Finance audit | Employee, role, event time, source version, decision, correction and recovery references | Retention, authorized reviewers, secure storage and reconciliation sign-off |
 
 Keep receipt date, service date and original payment date distinct. Reconcile ledger totals and reversals independently from 835 acknowledgment and Epic posting. A missing benchmark or posting record must remain unknown. Restricted synthetic test grants provide no evidence of business approval.
+
+### RP-1752 · Posting history before Finance close
+
+The internal test host must retain the original discrepancy, each subsequent report and any earlier service event needed to substantiate a reversal. A corrected total alone cannot clear missing reversal evidence. Finance can confirm service closure after all lines match and all reviewed reports remain in order. The CSV includes the verified reversal count for the case. Report retrieval remains a host responsibility. An unseen report cannot be detected from two snapshots alone. Epic report completeness, correction authority, recovery terms and independent settlement approval remain open. No external action or money movement follows closure.

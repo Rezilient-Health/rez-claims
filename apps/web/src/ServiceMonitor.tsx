@@ -307,6 +307,14 @@ export function ServiceMonitor() {
                       </strong>
                     </p>
                   )}
+                  {row.posting.reversals?.map(({ line, originalCents }, index) => (
+                    <p key={index}>
+                      <strong>Reversal · Line {line}</strong>
+                      {originalCents === null
+                        ? ' · Request the original posting report before closing.'
+                        : ' · Original posting verified for ' + money(originalCents)}
+                    </p>
+                  ))}
                   {!!row.posting.lines.length && (
                     <p>Check service lines · {row.posting.lines.join(', ')}</p>
                   )}

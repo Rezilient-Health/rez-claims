@@ -208,6 +208,14 @@ export const ServiceBoard = z.array(
         source835: digest,
         billing: z.enum(['HB', 'PB']),
         lines: z.array(z.int().positive()),
+        reversals: z
+          .array(
+            z.strictObject({
+              line: z.int().positive(),
+              originalCents: z.int().positive().nullable(),
+            }),
+          )
+          .optional(),
         unlinked: z.int().nonnegative(),
         remitted: z.int().nonnegative(),
         posted: z.int().nonnegative().nullable(),

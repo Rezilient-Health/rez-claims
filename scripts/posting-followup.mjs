@@ -11,13 +11,32 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
   const access = { employee, employer: policy.employer, team: 'Finance' };
   policy.owners['Payment discrepancy'] = { primary: 'Finance', backup: 'Operations' };
   const original = { ...posting, lines: [{ ...posting.lines[0], posted: 12499 }] };
-  let latest;
+  let latest, prior, intermediate;
+  while (Date.now() <= Date.parse(posting.observedAt))
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  const reversal = {
+    ...posting,
+    source: randomUUID(),
+    observedAt: new Date().toISOString(),
+    lines: [
+      {
+        ...posting.lines[0],
+        event: randomUUID(),
+        posted: 0,
+        workqueue: randomUUID(),
+        reversalOf: posting.lines[0].event,
+      },
+    ],
+  };
+  let firstReport = original;
   let sourceEmployer = access.employer;
   const read = async () => ({
     run: await snapshot(),
     employer: sourceEmployer,
     grant: { ...grant, reviewedAt: new Date().toISOString() },
-    original,
+    original: firstReport,
+    prior,
+    intermediate,
     latest,
   });
   const desk = createServiceDesk(url, async () => access);
@@ -27,6 +46,12 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     sourceEmployer = 'SYN-OTHER';
     await assert.rejects(monitor(), /SERVICE_DENIED/);
     sourceEmployer = access.employer;
+    firstReport = reversal;
+    assert.equal((await monitor())[0].posting.reversals[0].originalCents, null);
+    prior = posting;
+    assert.equal((await monitor())[0].posting.reversals[0].originalCents, 12500);
+    prior = undefined;
+    firstReport = original;
     const [row] = await monitor();
     assert.equal(row.posting.posted, 12499);
     assert.deepEqual(row.posting.lines, [1]);
@@ -64,6 +89,30 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
               if (process.env.POSTING_SHOTS)
                 await panel.screenshot({ path: process.env.POSTING_SHOTS + width + '.png' });
             }
+            firstReport = reversal;
+            for (const present of [false, true]) {
+              prior = present ? posting : undefined;
+              await page.reload();
+              await panel
+                .getByText(
+                  present
+                    ? /Original posting verified for .125.00/
+                    : /Request the original posting report/,
+                )
+                .waitFor();
+              for (const width of [1440, 768, 320]) {
+                await page.setViewportSize({ width, height: 900 });
+                assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
+                if (process.env.POSTING_SHOTS)
+                  await panel.screenshot({
+                    path: process.env.POSTING_SHOTS + String(present) + '-' + width + '.png',
+                  });
+              }
+            }
+            firstReport = original;
+            prior = undefined;
+            await page.reload();
+            await panel.getByText('Posted · $124.99').waitFor();
             await panel.getByLabel('Evidence reference').fill('SYN-POST-0');
             const button = panel.getByRole('button', { name: 'Acknowledge' });
             assert.ok(await button.isDisabled());
@@ -105,11 +154,25 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     latest = { ...correction, lines: posting.lines };
     await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
     latest = correction;
+    firstReport = reversal;
+    assert.equal((await monitor())[0].resolved, false);
+    prior = posting;
+    assert.deepEqual(await monitor(), []); // Already matched before a case was opened.
+    prior = undefined;
+    firstReport = original;
+    intermediate = [reversal];
+    latest = { ...correction, lines: original.lines };
+    await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
+    latest = correction;
     const [updated] = await monitor();
+    assert.deepEqual(updated.posting.reversals, [{ line: 1, originalCents: 12499 }]);
     assert.equal(updated.key, row.key);
     assert.equal(updated.resolved, true);
     await assert.rejects(act('resume', 2), /SERVICE_CHANGED/);
     await act('resume', 2, updated.posting.digest);
+    intermediate = undefined;
+    await assert.rejects(monitor(), /POSTING_HISTORY_CHANGED/);
+    intermediate = [reversal];
     await act('close', 3, updated.posting.digest);
     assert.equal((await monitor())[0].clock.status, 'Closed');
     const request = { ...scope, count: 4, digest: updated.posting.digest };
@@ -141,7 +204,7 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
       /SERVICE_CHANGED/,
     );
     const audit = await monitor.prepareAudit(request, employee);
-    assert.ok(audit.csv.includes(scope.source837 + ',' + posting.digest));
+    assert.ok(audit.csv.includes(scope.source837 + ',' + posting.digest + ',1'));
     if (process.argv.includes('--posting-browser')) {
       const { withControlBrowser } = await import('./control-browser.mjs');
       const receipts = createReceiptStore(url);
@@ -262,6 +325,7 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     );
     latest = { ...correction, source: randomUUID() };
     await assert.rejects(monitor(), /RECOVERY_DISPUTED/);
+    intermediate = undefined;
     latest = undefined;
     await assert.rejects(monitor(), /RECOVERY_DISPUTED/);
     const records = await db.query(

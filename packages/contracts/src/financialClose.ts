@@ -93,13 +93,13 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
     !Number.isFinite(sent) ||
     Date.parse(data.observedAt) < sent ||
     Date.parse(data.observedAt) > Date.parse(auth.reviewedAt) ||
-    [doc.id, claim.id, row.reference].includes(data.source)
+    [doc.id, claim.id, row.reference].some((id) => id.toLowerCase() === data.source.toLowerCase())
   )
     throw Error('POSTING_MISMATCH');
   const observations = new Map(data.lines.map((l) => [l.line, l]));
   const events = data.lines.flatMap((l) => (l.reversalOf ? [l.event, l.reversalOf] : [l.event]));
   if (
-    new Set(events).size !== events.length ||
+    new Set(events.map((id) => id.toLowerCase())).size !== events.length ||
     observations.size !== data.lines.length ||
     data.lines.some((l) => l.reversalOf && (!l.workqueue || l.posted !== 0))
   )
@@ -195,8 +195,8 @@ export function postingPosition(
       };
     for (const line of check.evidence.lines) {
       for (const event of line.reversalOf ? [line.event, line.reversalOf] : [line.event]) {
-        if (events.has(event)) throw Error('DUPLICATE_POSTING_EVENT');
-        events.add(event);
+        if (events.has(event.toLowerCase())) throw Error('DUPLICATE_POSTING_EVENT');
+        events.add(event.toLowerCase());
       }
     }
     const posted =
