@@ -341,3 +341,22 @@ test('duplicate or invalid observations stop the listing before any archive writ
   assert.equal((await poller.poll(now)).recorded, 0);
   assert.equal((await poller.poll(now)).recorded, 1);
 });
+
+test('a verified revision retries a transport error directly but a short read breaks stability', async (t) => {
+  const { files, receipts, put, now } = await fixture(t);
+  const read = files.readInbound.bind(files);
+  for (const short of [false, true]) {
+    await put(short ? 'SECOND' : 'FIRST');
+    const poller = new InboundReceiptPoller(files, receipts);
+    assert.equal((await poller.poll(now)).recorded, 0);
+    files.readInbound = async () => {
+      if (short) return Buffer.from('PART');
+      throw Error('TRANSPORT_UNAVAILABLE');
+    };
+    assert.equal((await poller.poll(now)).firstFailure, 'READ_INPUT');
+    files.readInbound = read;
+    if (short) assert.equal((await poller.poll(now)).recorded, 0);
+    assert.equal((await poller.poll(now)).recorded, 1);
+    assert.equal((await poller.poll(now)).recorded, 0);
+  }
+});

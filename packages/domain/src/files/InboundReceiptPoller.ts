@@ -69,7 +69,12 @@ export class InboundReceiptPoller {
       let stage: IntakeStage = 'READ_INPUT';
       try {
         const bytes = await this.files.readInbound(key, revision);
-        if (bytes.byteLength !== size) throw Error('INPUT_SIZE_CHANGED');
+        // A transport error leaves the listing intact for an identical revision.
+        // A partial read contradicts the listing and needs a new observation.
+        if (bytes.byteLength !== size) {
+          this.previous.delete(sourceHash);
+          throw Error('INPUT_SIZE_CHANGED');
+        }
         const sha256 = digest(bytes);
         // Without a revision, timestamps and sizes cannot identify a replacement.
         // Retain just the digest between polls and never cache bytes or source names.
@@ -96,7 +101,6 @@ export class InboundReceiptPoller {
         current.recorded = true;
         result[outcome]++;
       } catch {
-        if (stage === 'READ_INPUT') this.previous.delete(sourceHash);
         // The next poll retries failed files without blocking unrelated receipts.
         result.firstFailure ??= stage;
         result.failed++;
