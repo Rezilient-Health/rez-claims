@@ -17,6 +17,11 @@ CORE = {"docs/SCENARIO_INVENTORY.md", "scripts/scenario-inventory.mjs",
         "scripts/remittance-inventory.mjs", "scripts/write-inventory.mjs"}
 # These entry points provide their own server. Never execute a path from the diff.
 DRILLS = {
+    "scripts/workspace-action-browser.mjs": "workspace",
+    "scripts/workspace-evidence-browser.mjs": "workspace",
+    "scripts/api-exchange-drill.mjs": "exchange",
+    "scripts/reply-audit-browser.mjs": "exchange",
+    "scripts/reply-restore.mjs": "exchange",
     "scripts/demo-parity.mjs": "demo",
     "scripts/demo-scenarios.mjs": "demo",
     "scripts/demo-handoff.mjs": "demo",
@@ -94,16 +99,21 @@ def select(event, paths):
                 flags.add("diagrams")
             else:
                 runtime = True
+    # Exercise both isolated groups when changing their launch conditions.
+    launch = bool(paths & {".github/workflows/validate.yml", "scripts/ci_scope.py"})
     reports = runtime and (full or not paths or any(REPORT.search(p) for p in paths))
     return dict(
         runtime=runtime, full=runtime and full, reports=reports,
         build=runtime or bool(flags),
-        postgres=runtime or bool(flags & {"alerts", "diagrams", "managed", "posting"}),
+        postgres=runtime or bool(flags & {"alerts", "diagrams", "managed", "posting", "workspace", "exchange"}),
         browser=runtime or bool(flags - {"core"}),
         posting=(runtime and (full or not paths or bool(paths & POSTING))) or "posting" in flags,
         diagrams=runtime or "diagrams" in flags,
         alerts=runtime or "alerts" in flags,
         managed=runtime or "managed" in flags,
+        workspace=(runtime and full) or launch or "workspace" in flags,
+        exchange=runtime or "exchange" in flags,
+        return_first=(runtime and full) or launch or "exchange" in flags,
         demo=(runtime and full) or "demo" in flags,
     )
 

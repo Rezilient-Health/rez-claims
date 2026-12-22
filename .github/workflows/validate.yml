@@ -110,10 +110,20 @@ jobs:
         run: node scripts/supporting-evidence.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/plan-rule-browser.mjs
-      - if: steps.scope.outputs.runtime == 'true'
+      - if: steps.scope.outputs.exchange == 'true' && steps.scope.outputs.return_first != 'true'
         run: npm run test:exchange -- --browser --restore
-      - if: steps.scope.outputs.full == 'true'
-        run: npm run test:exchange -- --browser --return-first --restore
+      - if: steps.scope.outputs.return_first == 'true'
+        name: Verify 835 replies before and after bank returns
+        run: |
+          npm run test:exchange -- --browser --restore &
+          reply=$!
+          npm run test:exchange -- --browser --return-first --restore &
+          returned=$!
+          # Always collect both results before teardown. Either failure fails this job.
+          status=0
+          wait "$reply" || { echo "::error::Reply-first recovery failed"; status=1; }
+          wait "$returned" || { echo "::error::Return-first recovery failed"; status=1; }
+          exit "$status"
       - if: steps.scope.outputs.full == 'true'
         run: npm run test:remittance -- --browser
       - if: steps.scope.outputs.full == 'true'
@@ -182,9 +192,9 @@ jobs:
         run: node scripts/signed-employee-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/employee-audit.mjs
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.workspace == 'true'
         run: node scripts/workspace-action-browser.mjs
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.workspace == 'true'
         run: node scripts/workspace-evidence-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/investigation-drill.mjs

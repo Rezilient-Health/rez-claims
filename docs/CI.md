@@ -10,6 +10,8 @@ The required `check` job runs on every PR and every push to main. The job summar
 | Unit tests for workspaces covered by npm test, generated scenario inventory | Build, workflow coverage, tests, smoke and Compose configuration. |
 | Workflow diagrams, catalog, approvals | Core checks plus local PostgreSQL, Chromium and role-restricted workflow rendering. |
 | Listed standalone Demo, service alert, ledger and posting or managed Finance drills | Core checks plus the relevant browser tests. Only database-backed drills need PostgreSQL. |
+| Workspace action or evidence browser drill only | Core plus both mobile workspace checks on disposable PostgreSQL with their own web servers. The employee session and audit scripts need the app on port 4311 and retain broad validation. |
+| API exchange drill, reply audit browser or reply restore only | Core plus both 835 event orders on disposable PostgreSQL and Chromium. |
 | Application, shared logic, migration, model instructions, CI, unrecognized paths or unavailable comparison | Broad PR regression. Main runs the full suite. Employee session and report changes also run report drills on PRs. |
 
 Changes combine. A runtime change takes precedence over a smaller category. Use the base SHA of the proposed merge and the previous tip of the full push. Compare both names of a rename. If a multi-commit push is deeper than the shallow checkout, keep broad checks. Do not skip a whole workflow using path exclusions because that would omit the required result.
@@ -22,6 +24,14 @@ Changes combine. A runtime change takes precedence over a smaller category. Use 
 - All three phone sizes use independent preview directories, intercepted requests and browser contexts on the same runner. Every width must pass. On the same development machine the isolated browser drill took 111.12s serially and 39.88s concurrently, a 64% reduction for this drill. Wall time varies by runner.
 
 - [PR #114](https://github.com/Rezilient-Health/rez-claims/actions/runs/50921490703) passed in 11m 44s. The phone step took 59s compared with 151s on [PR #113](https://github.com/Rezilient-Health/rez-claims/actions/runs/50920166600). These two runs show a 61% drop for that step. Runner variability and other work can change the overall result.
+
+In a December 21 sample of the latest 25 successful branch runs and 25 successful main runs through 23:18 UTC starts, median elapsed times were 12m 49s and 30m 09s respectively. These start-to-update intervals can include queue time. Use billing records for invoiced minutes. The sample predates most of the selector changes. Keep full results for every runtime merge and combine closely related changes before opening a PR.
+
+## Independent 835 checks
+
+The reply-first and return-first checks each create their own databases, archives, employee sessions, loopback endpoints and browser contexts. Run both on a single runner when the full suite, exchange drills or validation configuration change. Collect both exit codes before teardown. A failure of either blocks the job. Regular application PRs continue to run reply-first checks. Every runtime merge still verifies both orders.
+
+On the local PostgreSQL browser drill the two orders ran in 107.23 seconds sequentially and 77.89 seconds together (27% faster). This is a single local comparison. Verify the grouped step in Actions separately. For a baseline, [main after #107](https://github.com/Rezilient-Health/rez-claims/actions/runs/50925735661) spent 73 and 91 seconds on the two steps.
 
 ## Maintenance
 

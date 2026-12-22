@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1720 · 8.6 Role and employer scope regression · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1731 · 4.4 Provider evidence in Operations · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.5–7.6 Claim review history and 8.5 recovery · local, pending acceptance |
-| Current item | 8.6 Role and employer scope regression · RP-1720 |
+| Previous item | 8.6 Workspace and exchange isolation · local, pending acceptance |
+| Current item | 4.4 Provider evidence in Operations · RP-1731 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-review-history / a12bdc0 |
-| Scope / paths | CI scope and isolation drills |
-| Next concrete step | Check which role and employer boundary tests can run without the full application stack and measure CI cost |
-| Next item in phase | 4.4 Provider evidence in Operations |
-| Next queued package | 4.4 Provider evidence in Operations |
+| Branch / base | work/rp-1720-isolated-checks / d38a171 |
+| Scope / paths | Provider participation and receipt evidence |
+| Next concrete step | Trace the archived service line to the authorized dated roster and show Benefits which provider role needs verification |
+| Next item in phase | 4.5 Independent payee evidence |
+| Next queued package | 4.5 Independent payee evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 417 local checks passed, 21 diagrams cover 212 actions. The review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 8.6 Workspace and exchange isolation
+
+RP-1720 · Nine selector tests and both workspace browser drills passed. Concurrent exchange checks covered both bank return orders and both transports. Each process failure separately and both together blocked the job. Main retains the full suite for runtime changes.
 
 ## December 21 · 7.5–7.6 Claim review history and 8.5 recovery
 
