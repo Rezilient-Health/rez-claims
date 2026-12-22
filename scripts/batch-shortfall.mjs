@@ -1,3 +1,4 @@
+import { followup } from './incident-followup.mjs';
 import assert from 'node:assert/strict';
 import { createReceiptStore } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
@@ -6,6 +7,7 @@ import { checkPhonePanel } from './phone-layout.mjs';
 import { stage } from './contention.mjs';
 
 await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
+  let incident;
   const receipts = createReceiptStore(lab.url);
   const read = async () => (await store.list(undefined, batch))[0];
   const approved = run => run.claims.filter(c => c.claim === 'APPROVED');
@@ -66,9 +68,17 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       });
       assert.equal(events.filter(Boolean).length, 2);
       await assert.rejects(store.operate(pending), /STALE/);
+      const { rows: [failure] } = await lab.db.query("SELECT id FROM local_events WHERE claim_id=$1 AND action='FUNDING_SHORTFALL'", [last]);
+      incident = followup(lab, store, {batch,claim:last,failure:failure.id,reason:'Funding wait'});
+      const signed = await incident.start();
+      await assert.rejects(store.incidentRecovery({...incident.scope,claim:pending.items[0].id}));
       await click(add);
       const reserve = 'Approve and reserve batch';
       await button(reserve).waitFor();
+      const afterDeposit = await incident.current();
+      assert.equal(afterDeposit.alert.recovery,'REPLENISHED');
+      assert.notEqual(afterDeposit.alert.digest,signed.alert.digest);
+      await assert.rejects(incident.decide(afterDeposit,'close'),/SERVICE_CHANGED/);
       const funded = await read();
       assert.equal(funded.ledger.balances.available, 500000);
       await assert.rejects(store.operate(request(funded)), /STALE/);
@@ -78,6 +88,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       assert.equal(audit.rowCount, 1);
       const checkHold = async () => {
         const run = await read();
+        await assert.rejects(incident.current(),/LEDGER_CONFLICT/);
         assert.equal(run.ledger.balances, null);
         assert.deepEqual(run.ledger.issues, [{ kind: 'FUNDING_RECEIVED', claim: null }]);
         const { reportShortfall, ...reserveBatch } = request(run);
@@ -101,12 +112,14 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       await page.reload();
       await click(reserve);
       await panel.getByText(/No approved claims/).waitFor();
+      await incident.finish(afterDeposit);
       const final = await read();
       assert.equal(final.ledger.balances.reserved, 52500);
       assert.equal(final.ledger.balances.available, 447500);
       assert.ok(approved(final).every(c => c.payment === 'RESERVED'));
     }, store);
   } finally {
+    await incident?.close();
     await receipts.close();
   }
 }, 'SETTLEMENT', true));

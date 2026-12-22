@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.4 Monitoring · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.5 Disaster recovery · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 8.4 Monitoring
+
+RP-1755 · H2. Finance verifies the original reservation before closing a shortfall. Engineering checks a linked replay against the held original and its archive. The trusted pilot adapter requires an explicit employee and source binding. A different employee with the same role cannot read or change the incident. Live alerts remain off.
+
+477 checks and 22 workflow diagrams passed locally. Browser drills covered funding, dead letters, monitor access and posting. Desktop and phone layouts inspected. Service clock revision 4dc4d15e awaits approval.
 
 ## December 22 · 8.3 Worker reliability
 
@@ -246,15 +252,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.3 Worker reliability · local, pending acceptance |
-| Current item | 8.4 Monitoring · RP-1755 |
+| Previous item | 8.4 Monitoring · local, pending acceptance |
+| Current item | 8.5 Disaster recovery · RP-1755 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-worker-lease / 326afb3 |
-| Scope / paths | Worker leases and dead-letter notification evidence |
-| Next concrete step | Verify responsible teams, recovery evidence and signed closure for job failures and financial alerts. |
-| Next item in phase | 8.5 Disaster recovery |
-| Next queued package | 8.5 Disaster recovery |
+| Branch / base | work/rp-1755-recovery-proof / c291ddc |
+| Scope / paths | Incident source verification and employee scope |
+| Next concrete step | Verify recovery of signed incidents after restore, controlled replay and rollback. |
+| Next item in phase | 8.6 Performance and isolation |
+| Next queued package | 8.6 Performance and isolation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

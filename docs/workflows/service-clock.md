@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart TD
-XA{Current employee and employer grant?} -->|No| C
+XA{Session employee matches monitor and employer grant?} -->|No| C
 XA -->|Yes| X[Check expected feed or operational alert]
 X --> XB{Grant still current after read or error?}
 XB -->|No| C
@@ -48,9 +48,15 @@ L --> R{Scope, owner and evidence digest still current?}
 M --> R
 N --> R
 O --> R
-P --> AC{Published response set?}
+P --> AC{Which recovery evidence is required?}
 AC -->|Intake| AD[Verify TA1 or both 999 and 277CA]
 AC -->|835| AE[Verify publication, remittance, approval and ledger]
+AC -->|Funding wait| AF{Approval, reservation, actor and ledger agree?}
+AF -->|Deposit only or inconsistent| C
+AF -->|Yes| R
+AC -->|Dead letter| AJ{Original held and linked replay pricing verified?}
+AJ -->|No| C
+AJ -->|Yes| R
 AC -->|Other case| R
 AD --> R
 AE --> R

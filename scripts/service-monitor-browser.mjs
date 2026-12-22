@@ -165,6 +165,7 @@ await browserSandbox(async ({ url, root }) => {
     assert.equal(latest.history.length, 0);
     assert.equal(latest.alert.job.attempts, 2);
     let currentMonitor = monitor;
+    let otherViewer;
     await withControlBrowser(
       root,
       receipts,
@@ -182,6 +183,14 @@ await browserSandbox(async ({ url, root }) => {
             })
             .then((r) => r.status());
         assert.equal((await page.request.get(api)).status(), 403);
+        otherViewer = { ...employee, employeeId: randomUUID() };
+        const wrong = await page.request.get(api, {
+          headers: { 'x-claims-workspace': 'admin:' + employee.workspaceKey },
+        });
+        assert.equal(wrong.status(), 403);
+        assert.equal(await post(decision), 403);
+        assert.equal((await (await page.request.get(origin + '/api/session')).json()).serviceMonitor, undefined);
+        otherViewer = undefined;
         assert.equal(await post({ ...decision, confirmed: false }), 400);
         await page.goto(origin + '/operations');
         const panel = page.getByRole('region', { name: 'Service follow-up' });
@@ -362,7 +371,7 @@ await browserSandbox(async ({ url, root }) => {
       },
       local,
       'dist',
-      { access: async () => active?.employee ?? employee, monitor: () => currentMonitor },
+      { access: async () => otherViewer ?? active?.employee ?? employee, monitor: () => currentMonitor },
     );
     console.log(
       'Service alerts, recovery proof, signed closure, revocation and Demo isolation passed.',

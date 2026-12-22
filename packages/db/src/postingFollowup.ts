@@ -238,6 +238,5 @@ export function postingFollowup(
   }
   return Object.assign(monitor, {
     prepareAudit,
-    acceptsViewer: (viewer: Monitor[1]['employee']) => isDeepStrictEqual(viewer, access.employee),
   });
 }
