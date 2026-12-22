@@ -909,3 +909,23 @@ body[data-check-access]::before {
 .mixed-queue small { color: #465e7c; }
 .mixed-pending { background: #eff5ff; padding: 12px; border-radius: 10px; }
 @media (max-width: 520px) { .mixed-queue button { width: 100%; } }
+
+.mixed-responses {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  font-size: 14px;
+  margin: 8px;
+  background: white;
+  border: 1px solid #d6e3f4;
+  border-radius: 10px;
+  padding: 12px;
+}
+.mixed-responses strong { grid-column: 1 / -1 }
+.mixed-responses strong + span {
+  grid-column: 1 / -1;
+  color: #465e7c;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #dce6ef;
+}
+.mixed-responses b { color: var(--rez-action-blue) }

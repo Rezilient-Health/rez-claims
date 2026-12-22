@@ -101,3 +101,11 @@ Finance may supply a trusted `originalReport` reference containing the earlier s
 - Preserve both records and expose the original event, source and posted cents in the comparison. A reversal still needs Finance investigation. It cannot authorize a recovery or close a discrepancy. To supply missing evidence later, retain the first observation and submit an amended report with a new source reference.
 
 The test adapter assumes one authorized prior report for the reversals in each comparison. Confirm the Epic reference format and multi-report requirements with the posting owner.
+
+### Mixed-file response review · RP-1726 and RP-1724
+
+In Operations → File intake, expand an indexed claim in a generated mixed file. The response preview separates the fixture transaction syntax check (999) from the claim intake decision (277CA). Held claims await human review. A repeated file points back to the original receipt. The preview cannot issue responses or clear a hold.
+
+Use **Analyze 837** and the transaction shortcut to inspect ST02, then return to the selected CLM01 or LX01. Trace repeated claim references by interchange, group, transaction and segment. The worker compares the verified index with the original archive. The UI uses the server's verified fixture reconstruction. No partner implementation guide has been certified.
+
+Before sending anything, confirm who issues TA1 for envelope errors, who sends functional and claim acknowledgments, how held claims are reported, and each deadline and retry policy. The local comparison covers valid mixed test envelopes only. It does not assign external duties or deadlines.

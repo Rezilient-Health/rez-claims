@@ -207,3 +207,12 @@ const MixedFile = z.object({
 });
 export const ReceivedFile = z.union([SingleFile, MixedFile]);
 export type ReceivedFile = z.infer<typeof ReceivedFile>;
+
+// Generated mixed files only. Syntax, intake disposition and delivery are separate.
+export function mixedResponsePreview(status: z.infer<typeof MixedFile>['claims'][number]['intake']['status']) {
+  if (status === 'held') return { response: null, label: 'Awaiting reviewer decision' } as const;
+  return {
+    response: '277CA',
+    label: status === 'passed' ? 'Intake passed' : 'Rejected at intake',
+  } as const;
+}

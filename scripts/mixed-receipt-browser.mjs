@@ -218,10 +218,41 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await dialog.getByRole('button', { name: 'Analyze 837' }).tap();
       const viewer = page.getByRole('dialog', { name: 'Received 837' });
       await viewer.getByText('10 · CLM · Claim').waitFor();
+      const beforeControl = page.viewportSize();
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({width, height:840});
+        const bounds = await viewer.boundingBox();
+        await viewer.getByRole('button', {name:'Transaction 02 · ST02'}).tap();
+        await viewer.getByText('9 · ST · Transaction header').waitFor();
+        await viewer.getByText('ST02 · Transaction control number', {exact:true}).waitFor();
+        assert.deepEqual(await viewer.boundingBox(), bounds);
+        if (process.env.PLAN_SHOTS)
+          await viewer.screenshot({path:process.env.PLAN_SHOTS+'control-'+width+'.png'});
+        await viewer.getByText('Return to CLM01').tap();
+        await viewer.getByText('10 · CLM · Claim').waitFor();
+        assert.deepEqual(await viewer.boundingBox(), bounds);
+      }
+      await page.setViewportSize(beforeControl);
       await viewer.getByText('Close analysis').tap();
       await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+      const response = dialog.locator('details[open] .mixed-responses');
+      await response.getByText('Rejected at intake', {exact:true}).waitFor();
+      await response.getByText('Nothing sent').waitFor();
+      const initial = page.viewportSize();
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({width, height:840});
+        await response.evaluate(el => el.scrollIntoView({block:'center'}));
+        assert.ok(await response.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.PLAN_SHOTS)
+          await dialog.screenshot({path:process.env.PLAN_SHOTS+'responses-'+width+'.png'});
+      }
+      await page.setViewportSize(initial);
       await dialog.locator('summary').nth(2).tap();
+      await dialog.locator('summary').nth(1).tap();
+      await response.getByText('Awaiting reviewer decision').waitFor();
+      await dialog.locator('summary').nth(1).tap();
       await dialog.locator('summary').first().tap();
+      await response.getByText('Intake passed', {exact:true}).waitFor();
       await dialog.locator('details[open]').getByText('Patient · Dependent child').waitFor();
       await dialog
         .locator('details[open]')
@@ -286,7 +317,9 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       for (const claim of ['Claim A · 837P', 'Claim B · 837P', 'Claim C · 837I']) {
         await dialog.locator('summary').filter({ hasText: claim }).tap();
       }
-      assert.equal(await dialog.getByText('Intake passed').count(), 3);
+      assert.equal(await dialog.locator('summary').getByText('Intake passed').count(), 3);
+      assert.equal(await dialog.locator('.mixed-responses').count(), receipt.duplicateOf ? 0 : 3);
+      assert.equal(await dialog.getByText(/Duplicate file · No new response/).count(), receipt.duplicateOf ? 3 : 0);
       const panels = dialog.getByRole('region', { name: 'Dated eligibility' });
       assert.equal(await panels.count(), 3);
       const site = panels.first();

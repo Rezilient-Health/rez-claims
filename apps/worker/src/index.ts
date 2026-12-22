@@ -51,7 +51,7 @@ export async function runIntake(
   }
 }
 export { decode as decodeSynthetic837, decodeSyntheticBatch } from './fixtureDecoder.js';
-export { indexMixedReceipt, previewMixedReceipt } from './mixedReceipt.js';
+export { indexMixedReceipt, inspectMixedResponses, previewMixedReceipt } from './mixedReceipt.js';
 export { verifyLabResponse } from './labResponse.js';
 export { inspectEmployerRoute, inspectEnrollment, inspectPayee, inspectParticipation, preflight837, register837, reviewTest837, planTest837 } from './claimArchive.js';
 export {managedTick} from './managedTick.js';

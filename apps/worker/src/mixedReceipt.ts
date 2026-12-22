@@ -1,3 +1,4 @@
+import { mixedResponsePreview } from '@rez-claims/contracts';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { mixedIntake, syntheticRouter, routingOwner } from '@rez-claims/domain';
@@ -79,15 +80,23 @@ async function readMixed(
   if (
     !receipt ||
     receipt.receipt_id !== receiptId ||
+    !/^[a-f0-9]{64}$/.test(receipt.sha256) ||
     receipt.archive_ref !== receipt.sha256 + '.bin'
   )
     throw Error('INVALID_RECEIPT');
-  if (receipt.duplicate_of)
-    return { status: 'duplicate' as const, original: receipt.duplicate_of, claims: [] };
   const bytes = await archive.readVerifiedArchive(receipt.sha256);
   if (!bytes || BigInt(bytes.length) !== receipt.size) throw Error('ARCHIVE_READ_FAILED');
   const claims = decodeSyntheticBatch(bytes, { receiptId, sha256: receipt.sha256 });
 
+  if (receipt.duplicate_of) {
+    const original = await receipts.archiveMetadata(receipt.duplicate_of);
+    if (
+      !original || original.receipt_id !== receipt.duplicate_of || original.duplicate_of ||
+      original.receipt_id === receiptId || original.sha256 !== receipt.sha256 ||
+      original.size !== receipt.size || original.archive_ref !== receipt.archive_ref
+    ) throw Error('INVALID_DUPLICATE_RECEIPT');
+    return { status: 'duplicate' as const, original: receipt.duplicate_of, claims: [] };
+  }
   return { status: 'verified' as const, claims, sha256: receipt.sha256, size: bytes.length };
 }
 
@@ -117,4 +126,52 @@ export async function verifyMixedArchives(
       throw Error('LOCAL_ARCHIVE_MISMATCH');
     }
   }
+}
+
+// Read-only FIXTURE comparison. These are internal expectations, never X12
+// payloads or delivery evidence. No transaction response can release a claim.
+export async function inspectMixedResponses(
+  receipts: Pick<ReturnType<typeof createReceiptStore>, 'archiveMetadata' | 'verifyMixed'>,
+  archive: Pick<LocalFolderExchangeAdapter, 'readVerifiedArchive'>,
+  receiptId: string,
+) {
+  const source = await readMixed(receipts, archive, receiptId);
+  if (source.status === 'duplicate') return source;
+  const { sha256, size, claims } = source;
+  const verified = await receipts.verifyMixed(receiptId, sha256, size, claims);
+  const decisions = mixedIntake(claims, 'SYN-P');
+  const transactions = new Map<string, {
+    interchange: string;
+    group: string;
+    transaction: string;
+    syntax: '999';
+    claims: {
+      segment: number;
+      id: string;
+      intake: typeof decisions[number];
+      response: '277CA' | null;
+    }[];
+  }>();
+  for (const [i, claim] of claims.entries()) {
+    const { interchange, group, transaction, claimSegment } = claim.source;
+    const key = JSON.stringify([interchange, group, transaction]);
+    const indexed = verified.claims[i];
+    if (!indexed || indexed.segment !== claimSegment) throw Error('MIXED_INDEX_MISMATCH');
+    if (!transactions.has(key))
+      transactions.set(key, { interchange, group, transaction, syntax: '999', claims: [] });
+    const intake = decisions[i]!;
+    transactions.get(key)!.claims.push({
+      segment: claimSegment,
+      id: indexed.id,
+      intake,
+      response: mixedResponsePreview(intake.status).response,
+    });
+  }
+  return {
+    status: 'comparison' as const,
+    receiptId,
+    sha256,
+    transactions: [...transactions.values()],
+    releaseAllowed: false as const,
+  };
 }

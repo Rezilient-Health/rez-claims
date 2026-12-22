@@ -32,6 +32,7 @@ export function EdiInspector({ profile, identify, evidence }: {
     source: ReturnType<typeof tokenize>;
     point: Pick<ExamplePosition, 'segment' | 'element' | 'tag'> & { format?: string };
     sourceLabel?: string;
+    control?: number;
   };
 }) {
   const [format, select] = useState<Format>(profile?.professional ? '837P' : profile?.institutional ? '837I' : '835');
@@ -92,11 +93,17 @@ export function EdiInspector({ profile, identify, evidence }: {
       {file && <button className="claim-button" onClick={reset}>Clear file</button>}
     </div>}
     <p>{evidence?.sourceLabel ?? <>{evidence ? evidence.point.format + ' · Generated evidence' : file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile?.partner || 'partner') : (profile?.partner || 'Partner') + ' → Rezilient'}</>} · {segments.length} segments</p>
-    {evidence ? <button type="button" className="claim-button"
+    {evidence ? <div className="x12-shortcuts">
+      {evidence.control !== undefined && <button type="button" className="claim-button"
+        disabled={!query && index === evidence.control && field === 2}
+        onClick={() => { jump(evidence.control!); inspect(2); search(''); }}>
+        Transaction {segments[evidence.control]?.[2]} · ST02
+      </button>}
+      <button type="button" className="claim-button"
       disabled={!query && index === evidence.point.segment - 1 && field === evidence.point.element}
       onClick={() => {
       jump(evidence.point.segment - 1); inspect(evidence.point.element); search('');
-    }}>Return to {position(evidence.point.tag,evidence.point.element)}</button> : <p>Synthetic data only. Files stay in this browser view. Select a segment, then a field to translate it. Empty positions are shown as ∅.</p>}
+    }}>Return to {position(evidence.point.tag,evidence.point.element)}</button></div> : <p>Synthetic data only. Files stay in this browser view. Select a segment, then a field to translate it. Empty positions are shown as ∅.</p>}
     {error && <p role="alert">{error}</p>}
     <div className="x12-layout">
       <div>
