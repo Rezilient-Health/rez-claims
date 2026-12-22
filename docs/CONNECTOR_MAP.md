@@ -84,7 +84,7 @@ The trusted host supplies a complete employer batch, one current available balan
 
 It sums the groups drawing on each account. If two providers require $12.50 and $11.00 from an account with $22.00, Finance sees a $1.50 shortfall even when another account has excess funds. No payee order or cross-account funding is inferred. The comparison cannot reserve funds. Production requires a current, locked ledger recheck and approved authority.
 
-For the loopback bank, only a status lookup returning HTTP 404 with exactly `state=NOT_FOUND` and the requested client reference establishes absence. A generic error, wrong reference or contradictory record leaves the outcome unknown. Pending authorizations can only look up the original reference. Never submit again on an uncertain result. Confirm actual bank semantics separately.
+For the loopback bank, only a status lookup returning HTTP 404 with exactly `state=NOT_FOUND` and the requested client reference establishes absence. A generic error, wrong reference or contradictory record leaves the outcome unknown. Funding and payout replies must also match the exact sandbox fields. Extra state or error fields can contradict a reported success. Reject the response before recording a payment, settlement or return. Pending authorizations can only look up the original reference. Never submit again on an uncertain result. Confirm actual bank semantics separately.
 
 Use `node scripts/bank-dispatch-drill.mjs` to verify lost replies, restart and concurrency. Run the enrollment exercise in `scripts/operations-drill.mjs` for the funded case, stale revisions and revocation. Keep the test bank on loopback.
 

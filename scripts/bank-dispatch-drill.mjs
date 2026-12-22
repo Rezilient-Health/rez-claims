@@ -46,6 +46,7 @@ if (process.send) {
             if (visibility === 'unavailable') throw Error('OFFLINE');
             if (visibility === 'delayed') return null;
             const record = await bank.client.lookup(payment);
+            if (visibility === 'conflict') return { ...record, outcome: 'REJECTED' };
             if (visibility === 'wrong') return { ...record, amountCents: 1 };
             return record;
           },
@@ -101,7 +102,7 @@ if (process.send) {
           } finally {
             disconnected.close();
           }
-          for (visibility of ['unavailable', 'delayed', 'wrong']) {
+          for (visibility of ['unavailable', 'delayed', 'wrong', 'conflict']) {
             await assert.rejects(api.run('finance', lost), /command_conflict/);
             assert.deepEqual(await current(0), pending);
             assert.equal(bank.submissions(), 1);
@@ -152,6 +153,22 @@ if (process.send) {
             lab.db.query('UPDATE local_bank_dispatch SET amount=1 WHERE claim_id=$1', [lost.id]),
             /immutable/,
           );
+          const initiated = await current(1);
+          const settle = {
+            action: 'settle', id: race.id, version: initiated.version, confirmedCents: 12500,
+            bankReference: initiated.bankDispatch.reference,
+          };
+          bank.settle(race.id);
+          visibility = 'conflict';
+          await assert.rejects(api.run('finance', settle), /command_conflict/);
+          assert.deepEqual(await current(1), initiated);
+          visibility = 'normal';
+          await api.run('finance', settle);
+          await api.run('finance', settle);
+          const settled = await current(1);
+          assert.equal(settled.payment, 'SETTLED');
+          assert.equal(settled.events.filter(e => e.action === 'SETTLE').length, 1);
+          assert.equal(settled.documents.filter(d => d.kind === '835').length, 1);
           // Even a second identical authorization invalidates the bank history.
           await lab.db.query(
             `INSERT INTO audit_events (entity,entity_id,action,actor,employee_id,employee_role)

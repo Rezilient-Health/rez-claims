@@ -2,6 +2,18 @@ import type { BankPort, BankRecord, Payout } from '@rez-claims/domain';
 const uuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
 
+// This sandbox has a closed response format. Unknown fields may contradict
+// the apparent success, so leave the original authorization pending.
+function exactFields(row: unknown, fields: string[]): row is Record<string, unknown> {
+  return (
+    !!row &&
+    typeof row === 'object' &&
+    !Array.isArray(row) &&
+    Object.keys(row).length === fields.length &&
+    fields.every((k) => Object.hasOwn(row, k))
+  );
+}
+
 // Single fictional USD account and fixed payee. No account or routing data accepted.
 export class SyntheticBank implements BankPort {
   readonly kind = 'loopback-claims-bank' as const;
@@ -38,8 +50,15 @@ export class SyntheticBank implements BankPort {
   async availableCents(): Promise<number> {
     const response = await this.request('funding/');
     if (response.status !== 200) throw Error('BANK_UNAVAILABLE');
-    const { availableCents, currency } = await response.json();
-    if (currency !== 'USD' || !Number.isSafeInteger(availableCents) || availableCents < 0)
+    const row = await response.json();
+    if (!exactFields(row, ['currency', 'availableCents'])) throw Error('INVALID_BALANCE');
+    const { availableCents, currency } = row;
+    if (
+      currency !== 'USD' ||
+      typeof availableCents !== 'number' ||
+      !Number.isSafeInteger(availableCents) ||
+      availableCents < 0
+    )
       throw Error('INVALID_BALANCE');
     return availableCents;
   }
@@ -63,7 +82,10 @@ export class SyntheticBank implements BankPort {
     }
     if (response.status !== 200) throw Error('BANK_UNAVAILABLE');
     const row = await response.json();
+    const fields = ['clientReference', 'amountCents', 'bankReference', 'currency', 'state'];
+    if (row?.state === 'RETURNED') fields.push('returnReference');
     if (
+      !exactFields(row, fields) ||
       row.clientReference !== clientReference ||
       row.amountCents !== amountCents ||
       row.currency !== 'USD' ||
@@ -71,14 +93,13 @@ export class SyntheticBank implements BankPort {
     )
       throw Error('BANK_MISMATCH');
     const base = { clientReference, amountCents, bankReference: row.bankReference };
-    if (row.state !== 'RETURNED' && 'returnReference' in row) throw Error('INVALID_BANK_STATE');
     if (
       row.state === 'RETURNED' &&
       uuid(row.returnReference) &&
       row.returnReference !== row.bankReference
     )
       return { ...base, state: 'RETURNED', returnReference: row.returnReference };
-    if (['ACCEPTED', 'SETTLED', 'REJECTED'].includes(row.state))
+    if (row.state === 'ACCEPTED' || row.state === 'SETTLED' || row.state === 'REJECTED')
       return { ...base, state: row.state };
     throw Error('INVALID_BANK_STATE');
   }
