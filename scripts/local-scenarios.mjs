@@ -27,8 +27,27 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
             await assert.rejects(act('approve'));
             await assert.rejects(act('reserve'));
             if (name === 'possible-duplicate') {
-              await act('resolve');
-              assert.equal((await get(name)).claim, 'REVIEW');
+              // A handoff cannot resolve the pair, or undo a separate resolution.
+              for (const state of ['HELD', 'REVIEW']) {
+                if (state === 'REVIEW') await act('resolve');
+                const before = await get(name);
+                assert.equal(before.claim, state);
+                await act('review_update', {
+                  operation: 'ESCALATE', owner: 'BENEFITS', note: 'Check the prior encounter.',
+                });
+                await act('review_update', {
+                  operation: 'RETURN', owner: 'REVIEWER', confirmedReview: 'CLAIM_EVIDENCE',
+                  note: 'Review both submissions.',
+                });
+                const after = await get(name);
+                assert.equal(after.claim, state);
+                assert.equal(after.owner, 'REVIEWER');
+                assert.deepEqual(after.reasons, before.reasons);
+                assert.deepEqual(after.events, before.events);
+                assert.deepEqual(after.documents, before.documents);
+                assert.equal(after.receipt, first.receipt);
+                if (state === 'HELD') await assert.rejects(act('approve'));
+              }
             } else {
               if (team[name]) {
                 await act('review_update', {

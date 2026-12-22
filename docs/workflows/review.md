@@ -25,7 +25,9 @@ C -->|Specialist needed| E
 C -->|Missing source| N
 E --> F[Record finding and evidence]
 F -->|Unresolved| G[Keep escalated with next action]
-F -->|Confirmed| H[Sign return to reviewer]
+F -->|Confirmed| HC{Original 837, acknowledgments, dated pricing and current holds verified?}
+HC -->|Changed or missing| G
+HC -->|Yes, including any duplicate pair and resolution| H[Sign return to reviewer]
 H --> I[Reviewer evaluates remaining holds]
 I -->|Same evidence| J[Keep hold and compare updated references]
 J -->|New question from reviewer| E

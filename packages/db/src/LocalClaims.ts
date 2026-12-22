@@ -839,6 +839,7 @@ export function createLocalClaims(
           throw Error('INVALID_REVIEW_UPDATE');
       }
       let rosterRecord: RosterRecord | undefined;
+      let rosterHistory: unknown[] = [];
       if (command.rosterStep || command.investigation) {
         if (command.rosterStep && (command.investigation || command.planCheck || command.prior ||
             operation !== 'NOTE' || owner !== 'BENEFITS' || !c.escalated || c.owner !== owner ||
@@ -848,6 +849,8 @@ export function createLocalClaims(
         const historyChecks = await checkedUpdates(tx, [id]);
         if (historyChecks.some((u) => u.comparisonStatus === 'UNVERIFIED' || (u.comparisonStatus === 'HISTORICAL' && !u.reassessedBy)))
           throw Error('INVALID_REVIEW_UPDATE');
+        if (command.rosterStep)
+          rosterHistory = historyChecks.flatMap(u => u.roster_record ? [u.roster_record] : []);
         const plan = investigationDraft(c.reasons, c.escalated, c.owner);
         if (!plan || plan.operation !== operation || plan.owner !== owner || (!command.rosterStep && plan.note !== note))
           throw Error('INVALID_REVIEW_UPDATE');
@@ -862,6 +865,11 @@ export function createLocalClaims(
           if (!step && savedSpecialistFinding(history, owner, command.investigation))
             throw Error('INVALID_REVIEW_UPDATE');
         }
+      } else if (Object.values(rosterNotes).includes(note) || note.startsWith(investigationPrefix)) {
+        throw Error('INVALID_REVIEW_UPDATE');
+      }
+      // A signed handoff attests to the current evidence, even on the manual path.
+      if (operation === 'RETURN' || command.rosterStep || command.investigation) {
         await requireOriginalSubmission(tx, c);
         await verifyAcknowledgments(tx, id, c.batch.s3_demo ? batch_id : undefined);
         await verifyBank(tx, id);
@@ -876,25 +884,34 @@ export function createLocalClaims(
           review.schedule !== scheduleId ||
           c.documents.some((d) => !d.sent_at || d.kind === '835') ||
           c.payment_state !== 'NONE' ||
-          c.scenario === 'possible-duplicate'
+          c.remit_state !== 'NONE' ||
+          (c.scenario === 'possible-duplicate' && operation !== 'RETURN')
         )
           throw Error('REPRICE_REQUIRED');
         const { schedule, reference } = await verifiedSchedule(tx, batch_id, scheduleId);
         const roster = await verifiedRoster(tx, reference, rosterId);
         const fresh = priceLocal(canonical, [], roster, schedule);
+        // Pricing does not reproduce intake duplicate holds. Verify the pair
+        // and any separate resolution without resolving it during a handoff.
+        const holds = [...fresh.holds];
+        if (c.scenario === 'possible-duplicate') {
+          const unresolved = !c.events.some((e) => e.action === 'RESOLVE');
+          await verifyDuplicate(tx, c, preparer, unresolved);
+          if (unresolved) holds.push('POTENTIAL_DUPLICATE');
+        }
         if (
           JSON.stringify(LocalReview.parse(fresh.review)) !== JSON.stringify(review) ||
-          JSON.stringify([...fresh.holds].sort()) !== JSON.stringify([...c.reasons].sort()) ||
-          fresh.holds.length > 0 !== (c.claim_state === 'HELD')
+          JSON.stringify(holds.sort()) !== JSON.stringify([...c.reasons].sort()) ||
+          holds.length > 0 !== (c.claim_state === 'HELD')
         )
           throw Error('REPRICE_REQUIRED');
         if (command.rosterStep) {
           rosterRecord = checkRosterReply(command.rosterStep,
-            historyChecks.flatMap(u => u.roster_record ? [u.roster_record] : []),
+            rosterHistory,
             review, canonical, id, c.version, employee?.employeeId ?? actor.actorId, randomUUID(), employee?.employeeId ?? null);
           if (note !== rosterNotes[rosterRecord.result]) throw Error('INVALID_REVIEW_UPDATE');
         }
-      } else if (Object.values(rosterNotes).includes(note) || note.startsWith(investigationPrefix)) throw Error('INVALID_REVIEW_UPDATE');
+      }
       const revision = c.version + 1;
       const actingRole = specialist ? c.owner! : 'REVIEWER';
       const reviewId = step?.reviewId ?? command.reviewId;

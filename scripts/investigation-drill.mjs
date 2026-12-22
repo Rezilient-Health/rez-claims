@@ -153,6 +153,14 @@ await browserSandbox((lab) =>
       assert.deepEqual(await find('unlisted'), awaitingReturn);
       const confirmed = { ...returning, confirmedReview: 'CLAIM_EVIDENCE' };
       assert.equal((await api.request(pricing.jwt, { ...confirmed, version: confirmed.version - 1 })).status, 409);
+      // A valid signature and claim version cannot excuse changed evidence.
+      await change(altered);
+      try {
+        assert.equal((await api.request(pricing.jwt, confirmed)).status, 409);
+      } finally {
+        await change(c.review);
+      }
+      assert.deepEqual(await find('unlisted'), awaitingReturn);
       assert.equal((await api.request(pricing.jwt, confirmed)).status, 200);
       // After return the specialist no longer owns this claim.
       assert.equal((await api.request(pricing.jwt, confirmed)).status, 403);
@@ -197,6 +205,24 @@ await browserSandbox((lab) =>
       assert.equal((await api.request(specialist.jwt, {
         ...benefitReturn, confirmedReview: 'SERVICE_RATE',
       })).status, 409);
+      const { rows: [pinned] } = await lab.db.query(
+        'SELECT canonical,reasons FROM local_claims WHERE id=$1', [active.id],
+      );
+      for (const [source, reasons] of [
+        [{ ...pinned.canonical, claimReference: 'SYN-CHANGED' }, pinned.reasons],
+        [pinned.canonical, ['NOT_ELIGIBLE_ON_DOS']],
+      ]) {
+        const replace = (value, holds) => lab.db.query(
+          'UPDATE local_claims SET canonical=$2,reasons=$3 WHERE id=$1', [active.id, value, holds],
+        );
+        await replace(source, reasons);
+        try {
+          assert.equal((await api.request(specialist.jwt, benefitReturn)).status, 409);
+        } finally {
+          await replace(pinned.canonical, pinned.reasons);
+        }
+        assert.deepEqual(await find('unknown-provider'), active);
+      }
       assert.equal((await api.request(specialist.jwt, benefitReturn)).status, 200);
       const runRoute = 'review-audit.csv?batch=' + batch + '&scope=run';
       const runCsv = await (await api.request(observer.jwt, undefined, runRoute)).text();
