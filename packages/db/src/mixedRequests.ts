@@ -26,10 +26,9 @@ export async function mixedWork(
   write?: Followup,
 ): Promise<{ work?: MixedWork; priorRequests?: MixedWork['requests'] } | undefined> {
   const match = MixedWork.shape.outcome.safeParse(review.outcome);
-  if (!role || !['pricing', 'finance', 'benefits', 'admin'].includes(role)) {
-    if (write) throw Error('STALE');
-    return;
-  }
+  // Verify the trail for every comparison, including read-only reviewers.
+  // Visibility controls which entries can leave the transaction.
+  const visible = role && ['pricing', 'finance', 'benefits', 'admin'].includes(role);
   const outcome = match.data;
   // Exclude UI permissions, include verified route and site revisions, dates and rate findings.
   const lines = review.lines.map(({ site, ...line }) => [line, site?.context, site?.comparison]);
@@ -51,7 +50,9 @@ export async function mixedWork(
   );
   for (const event of events) {
     const row = rows.find((r) => r.id === event.id);
-    const saved = savedRequest.parse(row?.evidence);
+    const result = savedRequest.safeParse(row?.evidence);
+    if (!result.success) throw Error('REQUEST_HISTORY');
+    const saved = result.data;
     const actor = specialist(saved.outcome);
     if (
       !row ||
@@ -74,6 +75,10 @@ export async function mixedWork(
     };
     restore(entry, saved, dates);
     if (role === actor || role === requestOwner(saved.action)) requests.push(entry);
+  }
+  if (!visible || !role) {
+    if (write) throw Error('STALE');
+    return;
   }
   const historic = requests.length ? { priorRequests: requests } : {};
   if (!outcome || (role !== specialist(outcome) && role !== 'admin' && role !== 'benefits')) {

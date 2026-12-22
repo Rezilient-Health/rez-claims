@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 4.2 Mixed batches · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1735 · 4.3 Eligibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.1 Patient history integrity · local, pending acceptance |
-| Current item | 4.2 Mixed batches · RP-1733 |
+| Previous item | 4.2 Mixed follow-up audit isolation · local, pending acceptance |
+| Current item | 4.3 Eligibility · RP-1735 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1732-identity-review / becc10a |
-| Scope / paths | Mixed receipt holds and role queues |
-| Next concrete step | Check whether an inconsistent follow-up audit blocks unrelated sibling claims |
-| Next item in phase | 4.3 Eligibility · RP-1735 |
-| Next queued package | 4.3 Eligibility · RP-1735 |
+| Branch / base | work/rp-1733-mixed-history / fd025f8 |
+| Scope / paths | Dated eligibility and evidence |
+| Next concrete step | Verify coverage and roster freshness across service dates and employer changes |
+| Next item in phase | 4.4 Provider participation · RP-1731 |
+| Next queued package | 4.4 Provider participation · RP-1731 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 432 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.2 Mixed follow-up audit isolation
+
+An unmatched request or reply now holds only its own claim for Admin. Reviewer comparisons hide amounts and targeted corrections roll back. Verified both orphan cases, unaffected sibling results, duplicate receipt, 432 local checks and the mixed-file and diagram drills. Reviewed phone and desktop layouts. Intake diagram approval remains pending.
 
 ## December 21 · 4.1 Patient history integrity
 

@@ -88,7 +88,21 @@ export async function mixedDetail(
       if (pending) recorded = true;
     }
     const request = followup?.request.claim === claimId ? followup : undefined;
-    const follow = eligibility && eligibility.outcome !== 'Site history unavailable' ? await mixedWork(tx, original, claimId, eligibility, siteRole, request) : undefined;
+    let follow;
+    if (eligibility && eligibility.outcome !== 'Site history unavailable') {
+      try {
+        follow = await mixedWork(tx, original, claimId, eligibility, siteRole, request);
+      } catch (error) {
+        // Roll back a targeted site change or reply. Only known historical
+        // discrepancies can be isolated without suppressing database errors.
+        if (request || write?.command.claim === claimId || !(error instanceof Error) ||
+            !['REQUEST_HISTORY', 'REPLY_HISTORY'].includes(error.message)) throw error;
+        eligibility = {
+          outcome: 'Follow-up history unavailable', owner: 'Admin',
+          lines: eligibility.lines.map(({lineNo, date}) => ({lineNo, date})),
+        };
+      }
+    }
     if (request && follow?.work) recorded = true;
     rows.push({intake, ...follow, eligibility: withCoverage ? eligibility : undefined,
       specialistHold: specialistHold(eligibility, siteRole), claimId, claimsPatientId,

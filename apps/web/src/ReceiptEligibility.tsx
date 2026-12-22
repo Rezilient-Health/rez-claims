@@ -6,6 +6,7 @@ import { money } from './demoModel.js';
 import { SiteConfirmation, type SiteReview, type MixedEligibility, type SpecialistHold } from '@rez-claims/contracts';
 
 const next: Record<MixedEligibility['outcome'], string> = {
+  'Follow-up history unavailable': 'Admin must reconcile specialist requests and replies with the audit trail. This claim stays on hold until the records match.',
   'Site history unavailable': 'Admin must reconcile the site records with the audit trail before review can resume. This claim remains on hold.',
   'History unavailable': 'Check the employer history and audit records before using enrollment.',
   'Missing identity': 'Verify the patient link before checking enrollment.',
