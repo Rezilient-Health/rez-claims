@@ -13,6 +13,7 @@ PROSE = {
         "OPERATIONS", "CI",
     )
 }
+WORKBOOK = {"scripts/stage-schedules.py", "scripts/test-stage-schedules.py"}
 CORE = {"docs/SCENARIO_INVENTORY.md", "scripts/scenario-inventory.mjs",
         "scripts/remittance-inventory.mjs", "scripts/write-inventory.mjs"}
 # These entry points provide their own server. Never execute a path from the diff.
@@ -101,7 +102,7 @@ def select(event, paths):
     flags = set()
     if paths and event in ("push", "pull_request"):
         runtime = False
-        for path in paths - PROSE - {"README.md (prose)"}:
+        for path in paths - PROSE - WORKBOOK - {"README.md (prose)"}:
             if path in DRILLS:
                 flags.add(DRILLS[path])
             elif path in CORE or re.fullmatch(
@@ -120,6 +121,7 @@ def select(event, paths):
     launch = bool(paths & {".github/workflows/validate.yml", "scripts/ci_scope.py"})
     reports = runtime and (full or not paths or any(REPORT.search(p) for p in paths))
     return dict(
+        workbook=launch or not paths or event not in ("push", "pull_request") or bool(paths & WORKBOOK),
         runtime=runtime, full=runtime and full, reports=reports,
         build=runtime or bool(flags),
         postgres=runtime or bool(flags - {"core", "demo"}),

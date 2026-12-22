@@ -12,6 +12,10 @@ CHECK -->|Yes| SAVE[Commit only the confirmed change and its audit]
 VIEW -->|Sign out| END[Record revocation and clear workspace]
 END --> DENY
 VIEW -->|Admin| AA
+WORKBOOK[Private workbook review] --> IDS{Exact procedure codes and numeric modifiers?}
+IDS -->|No| REJECTROW[Stop staging and identify source row]
+IDS -->|Yes| SCREEN[Flag repeated keys, unsupported modifiers and negative rates]
+SCREEN --> PRIVATE[Local review only. No activation or pricing]
 IMPORT[Provisioned source intake] --> VERIFY{File digest, pinned source signature and terms valid?}
 VERIFY -->|No| STOPIMPORT[Reject import and report reason to Pricing]
 VERIFY -->|Yes| DRAFT[Store inactive proposal and immutable source evidence]
@@ -33,11 +37,20 @@ GAP -->|Balanced| CLOSE
 FIX --> APPROVE{Finance reviewer independent of proposer and escalator confirms unchanged evidence?}
 FIXP --> APPROVE
 MONEY --> APPROVE
-APPROVE -->|Decline or stale| FH
+APPROVE -->|Stale| FH
+APPROVE -->|Decline| DECLINED{Independent escalation already recorded?}
+DECLINED -->|Yes| SECONDHOLD[Independent reviewer checks evidence before no-change closure]
+SECONDHOLD --> CLOSE
+DECLINED -->|No| ESC
+DECLINED -->|Confirmed no change| CLOSE
 APPROVE -->|Approve once| QUAR[Record authorization only and retain payment hold]
 QUAR --> LINK{Current authorization and verified test documents?}
 LINK -->|Missing or inconsistent| FH
-LINK -->|Complete| STAGE[Finance confirms original, reversal and replacement 835]
+LINK -->|Complete| BASIS835{Authorized adjustment}
+BASIS835 -->|Remittance only| PAID835[Report verified bank amount and retain separate pricing discrepancy]
+BASIS835 -->|Supplement or recovery| PRICE835[Use corrected schedule total]
+PRICE835 --> STAGE
+PAID835 --> STAGE[Finance confirms original, reversal and replacement 835]
 STAGE --> ONCE[Store one linked chain with no delivery or ledger movement]
 ONCE --> EXPORT{Finance scope and complete history verified?}
 EXPORT -->|No| BLOCKCSV[Withhold export and check original records]
@@ -133,8 +146,12 @@ Q -->|Internal mapping questioned| MAP[Pricing awaits verified mapping revision]
 MAP -->|No revision| MAP
 MAP -->|Verified revision activated| AD
 G --> R[Compare 835 and bank evidence separately]
+F -->|Another submission already has adjustment authorization for this original| FH
+F -->|Earlier void or reversal under different evidence| FH
 F -->|Conflicting history| FH[Finance requests consistent original evidence]
-R -->|Pending or returned| FH
+R -->|Pending or returned| TRACE{Verified 835, positive amount and matching bank trace?}
+TRACE -->|No| FH
+TRACE -->|Yes| BANKHOLD[Finance checks pending payment or reconciles return. Keep payout blocked]
 R -->|Paid replacement| HOLDPAY[Keep payment blocked pending independent adjustment review]
 R --> S{Original settlement matched and acknowledged?}
 S -->|No| T[Hold for reconciliation]

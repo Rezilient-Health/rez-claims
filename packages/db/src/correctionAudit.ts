@@ -6,6 +6,7 @@ import {
   type EmployeeAudit,
   type ProcessingPolicy,
 } from '@rez-claims/contracts';
+import { subsequentAmount } from './correctionChain.js';
 import type { Prisma } from './generated/prisma/client.js';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -79,9 +80,12 @@ export async function correctionAudit(
     !isDeepStrictEqual(chain, saved.exposure?.chain) ||
     !isDeepStrictEqual(adjustment, saved.exposure?.adjustment) ||
     first.amount !== BigInt(adjustment.amount) ||
+    auth.authorization_key !== hash(JSON.stringify([policy.organization, policy.group, adjustment.original])) ||
+    chain.original.trace !== adjustment.trace ||
+    chain.original.reference !== chain.reversal.reference ||
     chain.original.amount !== adjustment.remitted ||
     chain.reversal.amount !== -chain.original.amount ||
-    chain.subsequent.amount !== adjustment.expected
+    chain.subsequent.amount !== subsequentAmount(adjustment)
   )
     throw Error('INVALID_HISTORY');
   const keys = Object.values(chain).flatMap((link) =>

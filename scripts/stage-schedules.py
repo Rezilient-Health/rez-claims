@@ -28,10 +28,18 @@ def cells(sheet, raw):
                       for c in row], row
 
 
+def numeric_identifier(value, width, row):
+    number = Decimal(value)
+    if (not number.is_finite() or not 0 <= number < 10 ** width
+            or number != number.to_integral_value()):
+        raise ValueError(f"Invalid numeric identifier at row {row}")
+    return str(int(number)).zfill(width)
+
+
 def stage(paths):
     result = []
     sources = []
-    seen = set()
+    keys = {}
     for index, path in enumerate(paths):
         raw = path.read_bytes()
         sources.append(hashlib.sha256(raw).hexdigest())
@@ -44,6 +52,7 @@ def stage(paths):
                 flags = []
                 kind = section
                 rates = []
+                key = None
                 if section == "Notes" or (section == "ASP" and i < 7):
                     kind = "Notes"
                 elif i == (7 if section == "ASP" else 1):
@@ -67,29 +76,40 @@ def stage(paths):
                         flags.append("Check percentage format")
                     rates = [5]
                 else:
-                    if row[0].data_type == "n":
-                        fields[0] = str(int(Decimal(fields[0]))).zfill(5)
-                    if len(fields[0]) != 5 or not fields[0].isalnum():
+                    if fields[0] and row[0].data_type == "n":
+                        fields[0] = numeric_identifier(fields[0], 5, i)
+                    if not re.fullmatch(r"[A-Za-z0-9]{5}", fields[0]):
                         raise ValueError(f"Unexpected code at row {i}")
-                    if section == "Professional" and fields[1] and row[1].data_type == "n":
-                        fields[1] = str(int(Decimal(fields[1]))).zfill(2)
-                    key = (section, fields[0], fields[1] if section == "Professional" else "")
-                    if key in seen:
-                        flags.append("Repeated key")
-                    seen.add(key)
+                    modifier = ""
+                    if section == "Professional" and fields[1]:
+                        if row[1].data_type == "n":
+                            fields[1] = numeric_identifier(fields[1], 2, i)
+                        if not re.fullmatch(r"[A-Za-z0-9]{2}", fields[1]):
+                            flags.append("Check modifier")
+                        modifier = fields[1].upper()
+                    # Match the case-insensitive preview without rewriting source text.
+                    key = (section, fields[0].upper(), modifier)
                     rates = [3, 4] if section == "Professional" else [2]
                 for j in rates:
                     if row[j].data_type == "e":
                         flags.append("Excel error")
                     elif not fields[j] or row[j].data_type != "n":
                         flags.append("Non-numeric rate")
+                    elif Decimal(fields[j]) < 0:
+                        flags.append("Negative rate")
                     elif "%" in row[j].number_format:
                         fields[j] += " (percentage fraction)"
                     elif Decimal(fields[j]) * 100 % 1:
                         flags.append("Rounding policy needed")
                 result.append(dict(section=kind, sheet=sheet.title, row=i, fields=fields,
                                    flags=sorted(set(flags))))
+                if key is not None:
+                    keys.setdefault(key, []).append(result[-1])
         book.close()
+    for matches in keys.values():
+        if len(matches) > 1:
+            for match in matches:
+                match["flags"] = sorted([*match["flags"], "Repeated key"])
     return dict(format="schedule-review-v1", sources=sources, rows=result)
 
 

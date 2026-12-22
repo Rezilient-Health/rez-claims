@@ -927,6 +927,37 @@ await browserSandbox(async ({ url, db, root }) => {
       ).rows[0].count,
       '1',
     );
+    // A restart cannot reinterpret an offset as an unpaid void (or vice versa).
+    const rewritten = structuredClone(settings);
+    const paidRow = rewritten.receipts.find(r => r.prior);
+    const voidRow = rewritten.receipts.find(r => r.unpaidOriginal?.original === 'SYN-VOID-OLD');
+    const paid = paidRow.prior;
+    const unpaid = voidRow.unpaidOriginal;
+    paidRow.unpaidOriginal = { ...unpaid, original: paid.original, payerControl: paid.payerControl };
+    voidRow.prior = { ...paid, original: unpaid.original, payerControl: unpaid.payerControl };
+    delete paidRow.prior;
+    delete voidRow.unpaidOriginal;
+    const restarted = managedRuntime(url, rewritten, readVerifiedArchive);
+    try {
+      const other = restarted.workspace;
+      for (const { id, ordinal } of [paidRow, voidRow]) {
+        const held = await other.process(id, ordinal);
+        assert.equal(held.evidence.followup, 'VERIFY_PRIOR_FINANCES');
+        assert.equal(held.evidence.owner, 'finance');
+        assert.equal((await other.process(id, ordinal)).taskId, held.taskId);
+        const row = (await other.inbox(finance)).rows.find(r => r.taskId === held.taskId);
+        assert.ok(row && !row.unpaidVoid && !row.settlement && !row.exposure);
+        for (const key of ['MATCH_SETTLEMENT', 'REVERSE', 'STAGE_835', 'VOID_UNPAID'])
+          await assert.rejects(other.command(finance, step(row, key)));
+        await assert.rejects(other.command(reviewer, step(row, 'VOID_UNPAID')));
+        await w.process(id, ordinal);
+      }
+      assert.deepEqual((await w.inbox(reviewer)).rows.find(r => r.unpaidVoid).steps, ['VOID_UNPAID']);
+      assert.deepEqual((await w.inbox(finance)).rows.find(r => r.settlement).steps.sort(),
+        ['REVERSE', 'STAGE_835']);
+    } finally {
+      await restarted.close();
+    }
     await assert.rejects(w.command(pricing, request(pr)), /STALE_REVIEW/);
     const rechecked = (await w.inbox(pricing)).rows.filter((r) => r.reason === 'VERIFY_SCHEDULE');
     assert.equal(rechecked.length, 3);

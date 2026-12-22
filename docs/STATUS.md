@@ -8,11 +8,47 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 2.4 Prior financial exposure · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1787 · 3.2 Plan resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.1 Schedule intake
+
+Reproduced an invalid numeric procedure code being truncated into a valid-looking identifier. Rejected fractional, negative and oversized numeric identifiers. Verified leading zeros, both sides of duplicate keys, negative rates and invalid modifiers on generated workbooks. Staging stays private and inactive. The separate signed proposal and PostgreSQL replay drill passed. All 13 CI selection tests and 22 workflow diagrams passed locally. The workbook check runs separately for workbook-only changes. A workflow change still runs broad checks.
+
+[PR #216](https://github.com/Rezilient-Health/rez-claims/pull/216) at c1d1e7a is recorded in integration log v295. [Main be6b33d](https://github.com/Rezilient-Health/rez-claims/actions/runs/51138810844) passed. PRs #209 through #213 passed. Daily Jira review and external sign-off remain open.
+
+## December 22 · 2.8 Corrected remittance and 2.9 authority
+
+Reproduced an audit rejection when a remittance-only correction reported the settled bank amount and the replacement schedule priced a different amount. The verifier and exporter now share the same rule. Tested incorrect and correct subsequent amounts, actual reversal linkage, concurrent staging and the exported three amounts in disposable PostgreSQL. Passed 457 tests, schedule inbox, all 22 diagrams and restricted-role checks.
+
+[Financial authority and deadlines](DECISIONS.md#financial-authority-and-deadlines--rp-1802--r09) remain open. Require written decisions and reconciled posting before any release. The test correction does not resolve any separate pricing difference. Continue independent schedule work. [PR #215](https://github.com/Rezilient-Health/rez-claims/pull/215) at 38b5189 is logged in Confluence v294. Daily Jira review pending.
+
+## December 22 · 2.7 Underpayment and overpayment
+
+A later submission referencing an original with an independent adjustment authorization goes to Finance verification. The new task offers no second settlement, offset or staged 835. Replayed the void and verified the original authorized replacement and its single decision. Database build, 457 tests, managed processing, schedule inbox and workflow rendering passed. Actual authority remains open under R09.
+
+[PR #214](https://github.com/Rezilient-Health/rez-claims/pull/214) at 52a0ef6 records dispute routing. PRs #209, #210, #211 and #213 passed hosted verification. Integration log v293 covers these changes. Daily Jira review pending.
+
+## December 22 · 2.6 Dispute case
+
+Finance can escalate once after declining an adjustment when there was no previous escalation. Verified closure by another Finance reviewer, blocked repeat escalation and self-closure, recorded all five events and retained the payment hold. Build, 457 tests, schedule inbox, workflow rendering and visual checks from 320 to 1440 pixels passed. Authority remains subject to R09.
+
+[PR #212](https://github.com/Rezilient-Health/rez-claims/pull/212) at c8b2fc1 covers void history. [PR #213](https://github.com/Rezilient-Health/rez-claims/pull/213) at 3530cb4 independently checks layout and evidence confirmation after resizing. Three local provider drills and [hosted CI](https://github.com/Rezilient-Health/rez-claims/actions/runs/51140914988) passed. The #207 main retry is separate. Integration log v292 includes both PRs. Daily Jira review pending.
+
+## December 22 · 2.5 Voids and reversals
+
+The worker locks the scoped original before checking prior voids and offsets. A different receipt or assignment after one of these actions requires Finance verification. Tested reclassifying the same original in both directions, replay after restart and restoring evidence. Original actions remain recorded. No second offset, void or staged response. Database build, 457 tests, managed processing and workflow rendering passed. Revision approval remains pending.
+
+[PR #211](https://github.com/Rezilient-Health/rez-claims/pull/211) at b9dc2f7 recorded on the integration page v290. The [#207 merge check](https://github.com/Rezilient-Health/rez-claims/actions/runs/51138749439) timed out waiting for the provider request button after resize. Verify the current main run and provider interaction separately.
+
+## December 22 · 2.4 Prior financial exposure
+
+Checked pending and returned originals across both forms and both correction frequencies. Missing source evidence, unclear 835s, unexpected payments and conflicting bank details remain on hold with Finance. Matched pending and returned payments keep separate review paths. Build, 457 tests, managed processing and diagram rendering passed. No live action or approval.
+
+PRs #205–208 merged after the preceding checkpoint. Merge checks pending at this checkpoint. PR #209 passed and [#210](https://github.com/Rezilient-Health/rez-claims/pull/210) at c645452 now targets main. Integration log v289 includes both PRs. Daily Jira review pending.
 
 ## December 22 · 2.2–2.3 Unpaid replacements
 
@@ -34,15 +70,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.3 Corrected line disposition · local, pending acceptance |
-| Current item | 2.4 Prior financial exposure · RP-1752 |
+| Previous item | 3.1 Schedule intake · local, pending acceptance |
+| Current item | 3.2 Plan resolution · RP-1787 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1736-replacement-evidence / 2e5672f |
-| Scope / paths | Verify replacement pricing before Finance review |
-| Next concrete step | Verify pending and returned bank evidence against the original and remittance. |
-| Next item in phase | 2.5 Voids and reversals |
-| Next queued package | 2.5 Voids and reversals |
+| Branch / base | work/rp-1730-schedule-intake / c1d1e7a |
+| Scope / paths | Protect private workbook identifiers and isolate workbook CI |
+| Next concrete step | Check employer, enrollment and effective plan selection for missing or competing versions. |
+| Next item in phase | 3.3 Written clarification |
+| Next queued package | 3.3 Written clarification |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

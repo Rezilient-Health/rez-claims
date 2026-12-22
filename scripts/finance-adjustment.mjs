@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { generatedPair } from '@rez-claims/x12/examples';
-function remit(control, trace, clp) {
+function remit(control, trace, clp, payerControl = 'SYN-ORIGINAL') {
   const envelope = generatedPair('837P').remit.replace('000000103', control).split('~').slice(0, 3);
   const document = [
     ...envelope,
     'BPR*I*0*C*NON',
     'TRN*1*' + trace,
     'N1*PE*SAMPLE PROVIDER*XX*SYN-PROVIDER',
-    'CLP*' + clp + '*0**SYN-ORIGINAL',
+    'CLP*' + clp + '*0**' + payerControl,
     'SE*6*0001',
     'GE*1*1',
     'IEA*1*' + control,
@@ -134,6 +134,52 @@ export async function verifyAdjustment({
   const closed = (await workspace.inbox(finance)).rows.find(r => r.taskId === recovery.taskId);
   assert.deepEqual(closed.disputes.at(-1).events.map(e => e.decision),
     ['OPEN', 'ESCALATE', 'PROPOSE', 'DECLINE', 'NO_CHANGE']);
+  // A direct proposal can be declined before the dispute has been escalated.
+  // The reviewer must still be able to request an independent review once.
+  history.settlement.bank.amount = 4200;
+  history.settlement.posting.amount = 4200;
+  history.settlement.report.evidence.payment = 4200;
+  history.settlement.report.evidence.paid = 4200;
+  const direct = await review();
+  const directKey = { taskId: direct.taskId, fingerprint: direct.fingerprint, confirmed: true };
+  await workspace.command(finance, {
+    ...directKey, action: 'RECORD', outcome: 'DISPUTE',
+    dispute: { reason: 'PAYMENT', amount: 1200, reference: 'SYN-DIRECT', deadline: '2099-01-01' },
+  });
+  const directDecision = { ...directKey, action: 'ADJUSTMENT', requestId: direct.taskId };
+  await workspace.command(finance, {
+    ...directDecision, sequence: 1, decision: 'PROPOSE', reference: 'SYN-DIRECTP',
+  });
+  await workspace.command(other, {
+    ...directDecision, sequence: 2, decision: 'DECLINE', reference: 'SYN-DIRECTD',
+  });
+  selectActor(other);
+  await page.reload();
+  await panel.locator('.schedule-row').filter({ hasText: direct.taskId.slice(0, 8) }).click();
+  const menu = panel.getByLabel('Dispute decision');
+  await menu.selectOption('ESCALATE');
+  assert.equal(await menu.locator('option[value=PROPOSE],option[value=AUTHORIZE]').count(), 0);
+  await panel.getByLabel(/Evidence reference/).fill('SYN-DIRECTE');
+  const submitDecision = panel.getByRole('button', { name: 'Save dispute decision' });
+  assert.ok(await submitDecision.isDisabled());
+  for (const width of [320, 390, 430, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    if (process.env.SCOPE_SHOTS) await menu.locator('xpath=ancestor::form').screenshot({
+      path: process.env.SCOPE_SHOTS + 'declined-' + width + '.png',
+    });
+  }
+  await panel.getByRole('checkbox').check();
+  await submitDecision.click();
+  await panel.getByText(/Another member of your team/).waitFor();
+  const resolve = { ...directDecision, action: 'DISPUTE_DECISION', sequence: 4,
+    decision: 'NO_CHANGE', reference: 'SYN-DIRECTC' };
+  await assert.rejects(workspace.command(other, resolve), /INDEPENDENT_REVIEW_REQUIRED/);
+  await assert.rejects(workspace.command(independent, { ...resolve, decision: 'ESCALATE' }), /STALE_REVIEW/);
+  await workspace.command(independent, resolve);
+  const record = (await workspace.inbox(finance)).rows.find(r => r.taskId === direct.taskId);
+  assert.deepEqual(record.disputes.at(-1).events.map(e => e.decision),
+    ['OPEN', 'PROPOSE', 'DECLINE', 'ESCALATE', 'NO_CHANGE']);
   history.settlement = snapshot;
   const docs = {
     submittedReference: 'SYN-P',
@@ -292,4 +338,42 @@ export async function verifyAdjustment({
     (await db.query('SELECT * FROM local_schedule_steps WHERE delta_cents IS NOT NULL')).rowCount,
     0,
   );
+}
+
+// The original 835 reports $1, the bank settled $9 and the replacement prices
+// at $30. Correct only the remittance. The $21 pricing gap is still unresolved.
+export async function verifyRemittanceOnly(workspace, id, history, finance, other) {
+  const original = 'SYN-PRIOR', payerControl = 'SYN-REMIT', trace = 'SYN-BANK';
+  Object.assign(history.history[0], { claimId: original, payerControl, remit: 'ACKNOWLEDGED' });
+  const files = {
+    submittedReference: 'SYN-P', provider: 'SYN-PROVIDER', billed: 10000,
+    original: remit('000000741', trace, 'SYN-P*1*100.00*1.00', payerControl),
+    reversal: remit('000000742', 'SYN-R2', 'SYN-P*22*-100.00*-1.00', payerControl),
+    subsequent: remit('000000743', 'SYN-N2', 'SYN-000009744*1*150.25*30.00', payerControl),
+  };
+  history.settlement = {
+    original, expected: 900, acknowledged: true,
+    bank: { trace, state: 'SETTLED', amount: 900 },
+    report: { issues: [], evidence: { trace, paid: 100, payment: 100 } },
+    posting: { original, trace, amount: 100, reference: 'SYN-POST2', verified: true },
+    correctionFiles: files,
+  };
+  const wrong = await workspace.process(id, 1);
+  assert.equal(wrong.evidence.exposure.adjustment.kind, 'CORRECT_835');
+  assert.equal(wrong.evidence.exposure.chain, undefined);
+  files.subsequent = remit('000000743', 'SYN-N2', 'SYN-000009744*1*150.25*9.00', payerControl);
+  const task = await workspace.process(id, 1);
+  assert.equal(task.evidence.exposure.chain.subsequent.amount, 900);
+  const key = { taskId: task.taskId, fingerprint: task.fingerprint, confirmed: true };
+  await workspace.command(finance, { ...key, action: 'RECORD', outcome: 'DISPUTE',
+    dispute: { reason: 'REMITTANCE', amount: 800, deadline: '2099-01-01', reference: 'SYN-MISMATCH' } });
+  const action = { ...key, requestId: task.taskId, action: 'ADJUSTMENT' };
+  await workspace.command(finance, { ...action, decision: 'PROPOSE', sequence: 1, reference: 'SYN-FIX1' });
+  await workspace.command(other, { ...action, decision: 'AUTHORIZE', sequence: 2, reference: 'SYN-FIX2' });
+  const stage = { ...action, action: 'STAGE_CORRECTION', sequence: 3 };
+  const attempts = await Promise.allSettled([finance, other].map(actor => workspace.command(actor, stage)));
+  assert.equal(attempts.filter(r => r.status === 'fulfilled').length, 1);
+  const audit = await workspace.correctionExport(other, task.taskId);
+  assert.deepEqual(audit.trim().split('\r\n').slice(-3).map(row => row.split(',').slice(-2)),
+    [['ORIGINAL', '100'], ['REVERSAL', '-100'], ['SUBSEQUENT', '900']]);
 }

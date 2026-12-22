@@ -115,6 +115,8 @@ The event shows the reference versions selected for the two runs. **Baseline** m
 
 With Python 3 and openpyxl 3.1.5, run `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx` on the two trusted local exports in that order. The command replaces the private file `.local/proposed.schedule-review.json` (mode 0600). It contains confidential text, source hashes and unrounded values. Keep it outside Git, tickets and logs. Run `python3 scripts/test-stage-schedules.py` for synthetic regression checks.
 
+Staging rejects fractional, negative or oversized numeric identifiers and reports the source row. Valid numeric codes and modifiers retain their five- and two-character widths. Review every occurrence of a repeated code and modifier, including case differences. Negative rates and unsupported text modifiers require source review.
+
 In Operations → Reference data, open **Proposed fee schedules** with reference access. Select the private file locally (Cmd+Shift+G in the macOS picker to enter the path). Filter by section or issue. Clear the schedule when finished. This viewer has no upload, activation or pricing connection. Verify notes and overlaps against the original sheets. Header dates are not coverage dates. See DECISIONS.md.
 
 ### Claims identity

@@ -1,4 +1,4 @@
-import { verifyAdjustment } from './finance-adjustment.mjs';
+import { verifyAdjustment, verifyRemittanceOnly } from './finance-adjustment.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { browserSandbox } from './lab-db.mjs';
@@ -36,7 +36,8 @@ await browserSandbox(async ({ url, root, db }) => {
       expected: 100,
     },
   };
-  const tasks = createScheduleTasks(url, library, async () => history);
+  const correction = structuredClone(history);
+  const tasks = createScheduleTasks(url, library, async (id) => id === ids[3] ? correction : history);
   const files = new Map(),
     ids = [];
   const host = {
@@ -280,6 +281,21 @@ await browserSandbox(async ({ url, root, db }) => {
             current = actor;
           },
         });
+        // The void references the same original as the authorized replacement.
+        // It must not offer a second financial action, even after a replay.
+        const conflict = await workspace.process(ids[2], 1);
+        assert.equal(conflict.evidence.followup, 'VERIFY_PRIOR_FINANCES');
+        assert.equal(conflict.evidence.owner, 'finance');
+        assert.equal((await workspace.process(ids[2], 1)).taskId, conflict.taskId);
+        const held = (await workspace.inbox(finance)).rows.find(r => r.taskId === conflict.taskId);
+        assert.ok(held && !held.settlement && !held.exposure && !held.unpaidVoid);
+        for (const step of ['MATCH_SETTLEMENT', 'REVERSE', 'STAGE_835'])
+          await assert.rejects(workspace.command(finance, {
+            action: 'STEP', taskId: held.taskId, fingerprint: held.fingerprint, step, confirmed: true,
+          }), /REVIEW_NOT_ALLOWED/);
+        const authorized = await workspace.process(ids[1], 1);
+        assert.equal(authorized.evidence.followup, 'REVIEW_PAID_REPLACEMENT');
+        assert.equal((await db.query('SELECT count(*) FROM local_dispute_events WHERE authorization_key IS NOT NULL')).rows[0].count, '1');
         const rows = (await workspace.inbox(pricing)).rows;
         assert.equal(rows.length, 1);
         const cmd = {
@@ -310,14 +326,28 @@ await browserSandbox(async ({ url, root, db }) => {
         await assert.rejects(workspace.command(pricing, cmd), /STALE_REVIEW/);
         await page.goto(origin + '/operations?tab=Claims');
         await panel.locator('.schedule-row').filter({ hasText: 'Recorded' }).waitFor();
+        // Separate archive and payer control for a remittance-only correction.
+        const bytes = Buffer.from(file('multiple').toString()
+          .replaceAll('000000913', '000009744')
+          .replace('11:B:1', '11:B:7')
+          .replace('~HI*', '~REF*F8*SYN-REMIT~HI*')
+          .replace('SE*28*', 'SE*29*'));
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        files.set(sha256, bytes);
+        await receipts.record({ sourceHash: sha256, sha256, size: bytes.length, archiveRef: sha256 + '.bin' });
+        const remitId = (await receipts.list())[0].id;
+        ids.push(remitId);
+        await register837(receipts, host, remitId, route);
+        await verifyTestControls(receipts, host);
+        await verifyRemittanceOnly(workspace, remitId, correction, finance, person('finance'));
         await workspace.command(admin, {
           ...activate,
           previous: 1,
           fingerprint: options[1].fingerprint,
         });
         assert.equal((await workspace.inbox(pricing)).rows.length, 0);
-        assert.equal((await workspace.inbox(admin)).outstanding, 3);
-        assert.deepEqual(await workspace.recheck(), { checked: 3, failed: 0 });
+        assert.equal((await workspace.inbox(admin)).outstanding, 4);
+        assert.deepEqual(await workspace.recheck(), { checked: 4, failed: 0 });
         assert.equal((await workspace.inbox(admin)).outstanding, 0);
         assert.deepEqual(await workspace.recheck(), { checked: 0, failed: 0 });
         assert.equal(

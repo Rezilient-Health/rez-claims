@@ -158,6 +158,8 @@ Finance compares the corrected schedule total with the settled amount, remitted 
 
 The optional correctionStaging control requires replacementComparison and adjustmentReview. Supply the original, reversal and subsequent test files with approved digests in the server-side prior snapshot before proposing the adjustment. A changed file or changed settlement invalidates the old review. Retain the hold and refer stale authorizations to Finance. Posting-only differences do not require an 835.
 
+For a remittance-only correction the subsequent 835 and its audit export report the verified bank payment. For a supplement or recovery they report the corrected schedule total. For example, if the first 835 reports $1, the bank settled $9 and the corrected schedule totals $30, Finance reverses the $1 remittance and reports $9. The remaining $21 pricing difference requires separate review. Staging does not move money.
+
 Finance opens the authorized comparison, inspects each CLP amount and trace, then explicitly confirms the three records. The fixed test profile binds the original to the prior submission and the replacement to its 837 reference. Both carry the original payer control. A status 22 reversal must cancel billed and remitted cents. Distinct controls and traces and a unique authorization prevent duplicate staging. The record and audit event commit together. This abbreviated nonpayment profile has no partner approval, payment release or outbound delivery.
 
 Run node scripts/schedule-inbox-browser.mjs against the built workspace to exercise the before and after settlement replay, mismatched files, independent authorization, concurrent staging, audit retention and blocked retries.
