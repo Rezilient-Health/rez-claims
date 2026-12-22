@@ -81,7 +81,7 @@ test('isolate employer, person and service in mixed batches and withhold ambiguo
   );
 });
 
-import { planRoute } from '@rez-claims/domain';
+import { claimForm, planRoute } from '@rez-claims/domain';
 test('dated plan routing isolates employer, site, contract and recording time', () => {
   const a = {
     action: 'add_route' as const,
@@ -99,6 +99,19 @@ test('dated plan routing isolates employer, site, contract and recording time', 
   };
   const b = { ...a, location: 'SYN-B', schedule: 'SYN-T' };
   const q = { group, plan, date: start, asOf: input.asOf };
+  const pb = claimForm({ type: '837P', billType: null });
+  const hb = claimForm({ type: '837I', billType: '131' });
+  const inpatient = claimForm({ type: '837I', billType: '111' });
+  for (const forms of ['PB', 'HB_OUTPATIENT', 'BOTH'] as const) {
+    const scoped = { ...a, comparison: { network: 'SYN-N', confirmed: true as const, forms } };
+    for (const [form, allowed] of [[pb, forms !== 'HB_OUTPATIENT'], [hb, forms !== 'PB'], [inpatient, false]] as const) {
+      const result = planRoute([scoped], { ...q, form, date: end });
+      if (allowed) assert.equal(result.schedule, a.schedule);
+      else assert.deepEqual(result, { status: 'Claim type conflict' });
+    }
+    assert.deepEqual(planRoute([scoped], q), { status: 'Claim type conflict' });
+    assert.equal(planRoute([scoped, b], { ...q, form: pb }).status, 'Competing routes');
+  }
   assert.equal(planRoute([a, b], q).status, 'Competing routes');
   assert.equal(planRoute([a, b], { ...q, site: b, date: end }).schedule, b.schedule);
   assert.equal(planRoute([a], { ...q, site: b }).status, 'Missing route');

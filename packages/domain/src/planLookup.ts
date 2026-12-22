@@ -66,6 +66,7 @@ export function planRoute(
     plan: string;
     date: string;
     asOf: string;
+    form?: ReturnType<typeof import('./localPricing.js').claimForm>;
     submittedGroup?: string;
     site?: { system: string; location: string };
   },
@@ -84,6 +85,8 @@ export function planRoute(
   );
   if (!active.length) return { status: 'Missing route' } as const;
   if (active.length !== 1) return { status: 'Competing routes' } as const;
-  const { system, location, contract, schedule } = active[0]!;
+  const { system, location, contract, schedule, comparison } = active[0]!;
+  if (comparison && (!input.form || (comparison.forms !== 'BOTH' && comparison.forms !== input.form)))
+    return { status: 'Claim type conflict' } as const;
   return { status: 'Routed', system, location, contract, schedule } as const;
 }
