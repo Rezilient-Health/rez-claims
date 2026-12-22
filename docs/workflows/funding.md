@@ -19,12 +19,15 @@ N -->|Pending changed expired or revoked| K
 N -->|Exact revision verified| P{Separate positive claim approval and funding authority?}
 P -->|No| Q[Hold for claims review and Finance authority]
 P -->|Yes| B[Group eligible payments]
-B --> C{Employer funds available?}
-C -->|No| D[Hold and confirm replenishment]
+B --> C{Each account covers all its groups in the batch?}
+C -->|No| D[Hold batch and confirm replenishment per account]
 D --> C
 C -->|Yes| E[Reserve employer funds]
 E --> F[Independent payment authorization]
-F -->|Approved| G[Initiate payment to verified provider]
+F -->|Approved| R{Original client reference lookup}
+R -->|New instruction and explicit matching absence| G[Initiate payment to verified provider]
+R -->|Uncertain or missing authorization| U
+R -->|Pending instruction with bank record| T
 F -->|Rejected| H[Review payout exception]
 G --> T{Confirmed amount, reference and status?}
 T -->|Missing or contradictory| U[Finance holds funds and checks status by original reference only]

@@ -22,11 +22,17 @@ type Run = {
 export async function checkFunding(
   port: Parameters<typeof requireGrant>[0],
   bearer: string | undefined,
-  run: Run,
-  account: { employerId: string; id: string; availableCents: number },
+  input: Run,
+  balance: { employerId: string; id: string; availableCents: number },
 ) {
+  const run = structuredClone(input);
+  const account = structuredClone(balance);
   const actor = await requireGrant(port, bearer, run.employerId, 'payment_approver');
-  if (!run.preparedBy.trim() || run.preparedBy.trim().toLowerCase() === actor.actorId.toLowerCase())
+  return assess(run, account, actor.actorId);
+}
+
+function assess(run: Run, account: Balance, actorId: string) {
+  if (!run.preparedBy.trim() || run.preparedBy.trim().toLowerCase() === actorId.toLowerCase())
     throw new Error('SEPARATE_APPROVER_REQUIRED');
   if (
     account.employerId !== run.employerId ||
@@ -48,7 +54,8 @@ export async function checkFunding(
   for (const c of run.claims) {
     if (
       !c.id.trim() ||
-      ids.has(c.id) ||
+      c.id.trim() !== c.id ||
+      ids.has(c.id.toLowerCase()) ||
       c.held !== false ||
       !Number.isSafeInteger(c.dueCents) ||
       c.dueCents <= 0
@@ -61,7 +68,7 @@ export async function checkFunding(
       c.batchId !== run.batchId
     )
       throw new Error('MIXED_PAYMENT_GROUP');
-    ids.add(c.id);
+    ids.add(c.id.toLowerCase());
     sum += BigInt(c.dueCents);
   }
   if (sum !== BigInt(run.totalCents)) throw new Error('RUN_BALANCE_ERROR');
@@ -97,7 +104,18 @@ export async function checkEnrolledFunding(
 ) {
   const proposal = structuredClone(run);
   const evidence = structuredClone(snapshots);
-  const result = await checkFunding(port, bearer, proposal, structuredClone(account));
+  const balance = structuredClone(account);
+  const actor = await requireGrant(port, bearer, proposal.employerId, 'payment_approver');
+  return enrolled(proposal, balance, evidence, actor.actorId);
+}
+
+function enrolled(
+  proposal: EnrolledRun,
+  balance: Balance,
+  evidence: ReadonlyMap<string, FundingSnapshot>,
+  actorId: string,
+) {
+  const result = assess(proposal, balance, actorId);
   if (evidence.size !== proposal.claims.length) throw Error('FUNDING_EVIDENCE_MISMATCH');
   for (const claim of proposal.claims) {
     const current = evidence.get(claim.id);
@@ -116,6 +134,7 @@ export async function checkEnrolledFunding(
     const match = current.enrollment;
     if (
       !match ||
+      match.reason !== 'Review funding group' ||
       !('enrollmentRevision' in match) ||
       !match.enrollmentRevision ||
       !match.mapping ||
@@ -129,4 +148,81 @@ export async function checkEnrolledFunding(
       throw Error('ENROLLMENT_RECHECK_REQUIRED');
   }
   return { ...result, paymentAllowed: false as const };
+}
+
+// A single employer batch can draw on more than one account. Only compare
+// authoritative, complete snapshots. No partial reservation or payee priority.
+type EnrolledRun = Parameters<typeof checkEnrolledFunding>[2];
+type Balance = Parameters<typeof checkFunding>[3];
+export async function compareFundingBatch(
+  port: Parameters<typeof requireGrant>[0],
+  bearer: string | undefined,
+  input: {
+    employerId: string;
+    batchId: string;
+    groups: readonly EnrolledRun[];
+    balances: readonly Balance[];
+    approvals: ReadonlyMap<string, FundingSnapshot>;
+  },
+) {
+  const { employerId, batchId, groups, balances, approvals } = structuredClone(input);
+  const actor = await requireGrant(port, bearer, employerId, 'payment_approver');
+  if (!groups.length || !batchId.trim()) throw Error('EMPTY_BATCH');
+  const accounts = new Map<string, Balance>();
+  for (const account of balances) {
+    if (
+      account.employerId !== employerId ||
+      !account.id.trim() ||
+      account.id.trim() !== account.id ||
+      accounts.has(account.id.toLowerCase())
+    )
+      throw Error('INVALID_BATCH_ACCOUNT');
+    accounts.set(account.id.toLowerCase(), account);
+  }
+  const totals = new Map<string, number>();
+  const seen = new Set<string>();
+  const runs = new Set<string>();
+  for (const run of groups) {
+    const balance = accounts.get(run.accountId.toLowerCase());
+    if (
+      !balance ||
+      balance.id !== run.accountId ||
+      run.employerId !== employerId ||
+      run.batchId !== batchId
+    )
+      throw Error('MIXED_PAYMENT_GROUP');
+    const key = JSON.stringify([run.accountId, run.payeeId, run.mapping]);
+    if (runs.has(key)) throw Error('SPLIT_PAYMENT_GROUP');
+    runs.add(key);
+    const rows = new Map<string, FundingSnapshot>();
+    for (const claim of run.claims) {
+      const id = claim.id.toLowerCase();
+      const approved = approvals.get(claim.id);
+      if (seen.has(id) || !approved) throw Error('FUNDING_EVIDENCE_MISMATCH');
+      seen.add(id);
+      rows.set(claim.id, approved);
+    }
+    enrolled(run, balance, rows, actor.actorId);
+    const total = (totals.get(run.accountId) ?? 0) + run.totalCents;
+    if (!Number.isSafeInteger(total)) throw Error('INVALID_FUNDING_AMOUNT');
+    totals.set(run.accountId, total);
+  }
+  if (approvals.size !== seen.size || accounts.size !== totals.size)
+    throw Error('INCOMPLETE_BATCH');
+  const current = await requireGrant(port, bearer, employerId, 'payment_approver');
+  if (current.actorId !== actor.actorId) throw Error('APPROVER_CHANGED');
+  const positions = balances.map(({ id, availableCents }) => {
+    const requiredCents = totals.get(id)!;
+    return {
+      accountId: id,
+      availableCents,
+      requiredCents,
+      shortfallCents: Math.max(0, requiredCents - availableCents),
+    };
+  });
+  return {
+    result: positions.some((p) => p.shortfallCents > 0) ? 'AWAITING_FUNDS' : 'FUNDS_AVAILABLE',
+    positions,
+    paymentAllowed: false,
+  } as const;
 }

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createEnrollmentHistory } from '@rez-claims/db';
-import { compareEnrollment, checkEnrolledFunding } from '@rez-claims/domain';
+import { compareEnrollment, checkEnrolledFunding, compareFundingBatch } from '@rez-claims/domain';
 
 export async function checkEnrollment({ url, db }) {
   const user = () => ({
@@ -81,28 +81,44 @@ export async function checkEnrollment({ url, db }) {
       { revision: run.enrollmentRevision, date: '2026-06-02' },
       (await review()).current,
     );
-    return checkEnrolledFunding(
-      {
-        verifyBearer: async () => second.employeeId,
-        grant: async (actorId) => ({ actorId, employerId, role: 'payment_approver' }),
-      },
-      'Bearer fixture',
-      run,
-      { id: claim.accountId, employerId, availableCents: 1100 },
-      new Map([
-        [
-          claim.id,
-          {
-            ...claim,
-            claimId: claim.id,
-            approvedCents: 1100,
-            preparedBy: first.employeeId,
-            consumed: false,
-            enrollment,
-          },
-        ],
-      ]),
-    );
+    const port = {
+      verifyBearer: async () => second.employeeId,
+      grant: async (actorId) => ({ actorId, employerId, role: 'payment_approver' }),
+    };
+    const balance = { id: claim.accountId, employerId, availableCents: 1100 };
+    const approvals = new Map([
+      [
+        claim.id,
+        {
+          ...claim,
+          claimId: claim.id,
+          approvedCents: 1100,
+          preparedBy: first.employeeId,
+          consumed: false,
+          enrollment,
+        },
+      ],
+    ]);
+    const batch = await compareFundingBatch(port, 'Bearer fixture', {
+      employerId,
+      batchId: run.batchId,
+      groups: [run],
+      balances: [balance],
+      approvals,
+    });
+    assert.deepEqual(batch, {
+      result: 'FUNDS_AVAILABLE',
+      paymentAllowed: false,
+      positions: [
+        {
+          accountId: claim.accountId,
+          availableCents: 1100,
+          requiredCents: 1100,
+          shortfallCents: 0,
+        },
+      ],
+    });
+    return checkEnrolledFunding(port, 'Bearer fixture', run, balance, approvals);
   }
   try {
     await assert.rejects(review({ ...command('prepare', 0), confirmed: false }));

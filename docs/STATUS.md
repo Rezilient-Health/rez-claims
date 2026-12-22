@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.2 Funding group verification · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1751 · 5.4 Ledger and settlement evidence · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.5 Managed payee verification and 5.1 Enrollment · local, pending acceptance |
-| Current item | 5.2 Funding group verification · RP-1750 |
+| Previous item | 5.2 Batch capacity and 5.3 Bank lookup evidence · local, pending acceptance |
+| Current item | 5.4 Ledger and settlement evidence · RP-1751 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1735-payee-workspace / 1ff7205 |
-| Scope / paths | Finance enrollment and funding checks |
-| Next concrete step | Compare authorized payment candidates by account, payee and batch against current enrollment. Keep fund reservation separate. |
-| Next item in phase | 5.3 Bank instruction recovery |
-| Next queued package | 5.3 Bank instruction recovery |
+| Branch / base | work/rp-1750-batch-capacity / 2d1584d |
+| Scope / paths | Bank posting and settlement checks |
+| Next concrete step | Recheck ledger and bank references across returns and settlement retries, including cross-batch conflicts |
+| Next item in phase | 5.5 Remittance generation |
+| Next queued package | 5.5 Remittance generation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 417 local checks passed, 21 diagrams cover 213 actions. The provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 5.2 Batch capacity and 5.3 Bank lookup evidence
+
+RP-1750 · The read-only batch comparison totals independently authorized groups per account and blocks reused claims. The loopback bank requires explicit absence by original reference before submission. Verified 419 tests, enrollment revocation, interrupted dispatch, three claims with exactly three submissions and three remittances, mobile recovery and 21 diagrams at three widths. Inspected the updated funding diagram. No production authorization or payment.
 
 ## December 21 · 4.5 Managed payee verification and 5.1 Enrollment
 

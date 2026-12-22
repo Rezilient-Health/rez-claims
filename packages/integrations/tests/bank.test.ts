@@ -15,7 +15,10 @@ test('no payout on shortfall or invalid balance and no automatic resubmission af
       throw Error('timeout');
     }
     if (String(url).endsWith('funding/')) return Response.json({ currency: 'USD', availableCents });
-    return new Response(null, { status: 404 });
+    return Response.json(
+      { state: 'NOT_FOUND', clientReference: payment.clientReference },
+      { status: 404 },
+    );
   });
   await assert.rejects(submitReserved(client, payment), /AWAITING_FUNDS/);
   availableCents = -1;
@@ -81,5 +84,28 @@ test('a malformed bank reply never authorizes a retry or records another payout'
     lookups = 0;
     await assert.rejects(submitReserved(client, payment), /BANK_MISMATCH/);
     assert.equal(posts, submitted ? 2 : 0);
+  }
+});
+
+test('generic or contradictory missing responses cannot authorize submission', async () => {
+  for (const missing of [
+    null,
+    'missing route',
+    {},
+    { state: 'NOT_FOUND', clientReference: randomUUID() },
+    { state: 'NOT_FOUND', clientReference: payment.clientReference, bankReference: randomUUID() },
+    { state: 'ACCEPTED', clientReference: payment.clientReference },
+  ]) {
+    let requests = 0;
+    const client = bank(async (url, init) => {
+      requests++;
+      assert.ok(String(url).endsWith('status/' + payment.clientReference));
+      assert.equal(init?.cache, 'no-store');
+      return typeof missing === 'string'
+        ? new Response(missing, { status: 404 })
+        : Response.json(missing, { status: 404 });
+    });
+    await assert.rejects(submitReserved(client, payment), /BANK_OUTCOME_UNKNOWN/);
+    assert.equal(requests, 1);
   }
 });
