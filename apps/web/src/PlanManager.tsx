@@ -728,6 +728,12 @@ function lineAmount(value: number | null) {
   return value === null ? 'Unknown' : currency.format(value / 100);
 }
 
+function recordedState(value: string) {
+  return value === 'NONE'
+    ? 'Not started'
+    : value[0]?.toUpperCase() + value.slice(1).toLowerCase().replaceAll('_', ' ');
+}
+
 function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent }) {
   const count = (rows: PlanImpactRow[]) => new Set(rows.map((r) => r.claim)).size;
   return (
@@ -757,6 +763,45 @@ function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent
         Payable amounts stay unchanged. Any adjustment requires policy review. A claim may appear in
         multiple groups by service line.
       </small>
+      {data.rows.some((r) => r.comparison?.financial) && (
+        <div className="impact-counts">
+          <span>
+            Settled or reconciled{' '}
+            <b>
+              {count(
+                data.rows.filter(
+                  (r) =>
+                    r.status !== 'excluded' &&
+                    r.comparison?.financial &&
+                    !r.comparison.financial.returned &&
+                    ['SETTLED', 'RECONCILED'].includes(r.comparison.payment),
+                ),
+              )}
+            </b>
+          </span>
+          <span>
+            Bank returns{' '}
+            <b>
+              {count(
+                data.rows.filter(
+                  (r) => r.status !== 'excluded' && r.comparison?.financial?.returned,
+                ),
+              )}
+            </b>
+          </span>
+          <span>
+            835 acknowledged{' '}
+            <b>
+              {count(
+                data.rows.filter(
+                  (r) =>
+                    r.status !== 'excluded' && r.comparison?.financial?.remit === 'ACKNOWLEDGED',
+                ),
+              )}
+            </b>
+          </span>
+        </div>
+      )}
       {data.sources?.length ? (
         <details>
           <summary>Written sources · {data.sources.length}</summary>
@@ -814,18 +859,26 @@ function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent
                   <>
                     <div className="impact-counts impact-amounts">
                       <span>
-                        Before <b>{lineAmount(r.payableCents)}</b>
+                        {r.comparison.financial?.returned ? 'Recorded payable' : 'Before'}{' '}
+                        <b>{lineAmount(r.payableCents)}</b>
                       </span>
                       <span>
                         After comparison <b>{lineAmount(r.comparison.afterCents)}</b>
                       </span>
                     </div>
                     <small>
-                      Payment ·{' '}
-                      {r.comparison.payment === 'NONE'
-                        ? 'Not started'
-                        : r.comparison.payment.toLowerCase().replaceAll('_', ' ')}
+                      {r.comparison.financial?.returned ? 'Original payment' : 'Payment'} ·{' '}
+                      {recordedState(r.comparison.payment)}
+                      {r.comparison.financial && (
+                        <> · 835 · {recordedState(r.comparison.financial.remit)}</>
+                      )}
                     </small>
+                    {r.comparison.financial?.returned && r.status !== 'historical' && (
+                      <strong>Bank return recorded. Finance review required.</strong>
+                    )}
+                    {r.comparison.financial?.returned && (
+                      <small>The payable amount is not the net payment after the return.</small>
+                    )}
                     <span>{r.comparison.nextCheck}</span>
                   </>
                 ) : (

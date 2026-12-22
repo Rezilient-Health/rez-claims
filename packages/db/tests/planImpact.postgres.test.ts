@@ -42,6 +42,7 @@ function fixture(id: string, person: string | null, dates = [start]) {
     batch_id: draft.batch,
     version: 1,
     claim_state: 'HELD',
+    events: [] as { id: string; revision: number; amount: number; evidence_ref: string }[],
     payment_state: 'NONE',
     remit_state: 'NONE',
     canonical: {

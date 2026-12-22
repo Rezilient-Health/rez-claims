@@ -149,6 +149,12 @@ export const PlanImpactRow = z.object({
     .object({
       afterCents: z.int().nonnegative().nullable(),
       payment: z.string(),
+      // Earlier reviews captured only the original payment state.
+      financial: z.object({
+        claim: z.string(),
+        remit: z.string(),
+        returned: z.boolean(),
+      }).optional(),
       nextCheck: z.string(),
     })
     .optional(),
@@ -255,6 +261,9 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
         'payment_state',
         'next_check',
         'recheck',
+        'claim_state',
+        'remittance_state',
+        'bank_return_recorded',
       ],
       ...rows.map((row) => [
         ...common,
@@ -274,6 +283,9 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
         rechecks.find(
           (r) => r.claim === row?.claim && r.revision === row.revision && r.lineNo === row.lineNo,
         )?.finding,
+        row?.comparison?.financial?.claim,
+        row?.comparison?.financial?.remit,
+        row?.comparison?.financial?.returned,
       ]),
     ]
       .map((row) => row.map(quote).join(','))
