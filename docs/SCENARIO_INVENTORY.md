@@ -68,6 +68,7 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | 837P | Stale copay | COPAY_AUTHORITY | Benefits | Obtain responsibility approval for the current version |
 | 837P | Line variance | LINE_BALANCE | Pricing | Reconcile the service charge, adjustment and responsibility |
 | 837P | Claim variance | CLAIM_BALANCE | Finance | Tie claim totals to the accepted service lines |
+| 837P | Balanced line substitution | ALLOCATION_MISMATCH | Finance | Compare each service payment and adjustment with the approved allocation before release |
 | 837P | Trace mismatch | PAYMENT_EVIDENCE | Finance | Verify the original bank trace without resubmitting payment |
 | 837P | Batch variance | PAYMENT_BALANCE | Finance | Compare the approved batch amount to all claim payments |
 | 837I | Balanced batch | Ready for review | Finance | Compare payment, two claims and three service lines before release |
@@ -81,6 +82,7 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | 837I | Stale copay | COPAY_AUTHORITY | Benefits | Obtain responsibility approval for the current version |
 | 837I | Line variance | LINE_BALANCE | Pricing | Reconcile the service charge, adjustment and responsibility |
 | 837I | Claim variance | CLAIM_BALANCE | Finance | Tie claim totals to the accepted service lines |
+| 837I | Balanced line substitution | ALLOCATION_MISMATCH | Finance | Compare each service payment and adjustment with the approved allocation before release |
 | 837I | Trace mismatch | PAYMENT_EVIDENCE | Finance | Verify the original bank trace without resubmitting payment |
 | 837I | Batch variance | PAYMENT_BALANCE | Finance | Compare the approved batch amount to all claim payments |
 

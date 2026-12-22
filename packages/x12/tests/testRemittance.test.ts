@@ -5,6 +5,33 @@ import { buildTestRemittance, inspectEnvelope, type TestRemittance } from '@rez-
 
 for (const form of ['837P', '837I'] as const) {
   const { batch, profile } = exampleRemittance(form);
+  test(form + ' requires the same approved allocation even when totals still balance', () => {
+    for (const mutate of [
+      (b: TestRemittance) => {
+        const [a, other] = b.claims[0]!.lines;
+        a!.paid++;
+        a!.contractual--;
+        other!.paid--;
+        other!.contractual++;
+      },
+      (b: TestRemittance) => (b.claims[0]!.lines[1]!.units = 2),
+      (b: TestRemittance) => (b.claims[1]!.control = 'SYN-C3'),
+      (b: TestRemittance) => (b.claims[1]!.lines[0]!.reference = 'SYN-NEW'),
+      (b: TestRemittance) => (b.claims[1]!.lines[0]!.procedure = '99213'),
+      (b: TestRemittance) => (b.claims[1]!.lines[0]!.date = '2026-12-09'),
+    ]) {
+      const changed = structuredClone(batch);
+      mutate(changed);
+      assert.throws(() => buildTestRemittance(changed, profile), /ALLOCATION_MISMATCH/);
+    }
+    for (const patch of [{ claims: [] }, { revision: 'SYN-STALE' }]) {
+      const payment = { ...profile.payment, ...patch };
+      assert.throws(
+        () => buildTestRemittance(batch, { ...profile, payment }),
+        /ALLOCATION_MISMATCH/,
+      );
+    }
+  });
   test(form + ' balances a test remittance across two claims and three services', () => {
     const bytes = buildTestRemittance(batch, profile);
     const { segments } = inspectEnvelope(bytes, { usage: 'T', versions: ['005010X221A1'] });

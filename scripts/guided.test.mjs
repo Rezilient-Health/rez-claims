@@ -526,7 +526,7 @@ test('the published scenario inventory matches all current decisions and gated 8
   const errors = new Set([
     'TEST_SCOPE_REQUIRED', 'CLAIM_SCOPE', 'TEST_REFERENCE', 'TEST_AMOUNT',
     'DUPLICATE_REFERENCE', 'SERVICE_EVIDENCE', 'COPAY_AUTHORITY', 'LINE_BALANCE',
-    'CLAIM_BALANCE', 'PAYMENT_EVIDENCE', 'PAYMENT_BALANCE',
+    'CLAIM_BALANCE', 'PAYMENT_EVIDENCE', 'PAYMENT_BALANCE', 'ALLOCATION_MISMATCH',
   ]);
   for (const form of ['837I', '837P']) {
     const rows = remittances.filter((r) => r.form === form);

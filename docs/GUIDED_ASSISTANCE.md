@@ -207,4 +207,6 @@ The three distinct zero cases are a missing rate, a matched zero rate and a zero
 
 [Operations fixtures](../packages/db/src/fixture.ts) use a compact 837 envelope with CLM02 in cents and companion records for service and identity facts. The paired [X12 examples](../packages/x12/src/examples.ts) exercise separate generated 837P, 837I and 835 fields. Cite the actual source. A companion field cannot be represented as a parsed production segment. A balanced synthetic pair does not confirm bank settlement or partner acceptance.
 
+For a balanced 835 with an allocation mismatch, Finance compares the approved revision, payee, trace, claim controls and service references with the proposed file. Identify the first changed amount, date, procedure, revenue code or unit count. A reviewer can do the same comparison manually. Hold generation and request the original approved allocation if missing. Never infer the approved split from the batch total or approve a new allocation from the file being checked.
+
 Keep [partner validation](EDI_EXCHANGE_DRAFT.md) separate. The corresponding expected institutional 835, confirmed identifier mapping, production envelope and acknowledgment rules, adjustment conventions and release trigger still require external confirmation. Use generated examples for internal coverage. Do not fabricate a partner interpretation.

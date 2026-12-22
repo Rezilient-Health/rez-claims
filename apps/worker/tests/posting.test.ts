@@ -55,7 +55,7 @@ for (const form of ['837I', '837P'] as const)
         form,
         payee,
         revision,
-        payment: { trace, control, cents: 28000 },
+        payment: { trace, control, revision, claims: structuredClone(claims), cents: 28000 },
         approvedCopay: rows.map(({ claim, line }) => ({ claim, line, revision, cents: 500 })),
       };
       const bytes = buildTestRemittance(batch, profile);

@@ -33,9 +33,59 @@ type Profile = {
   revision: string;
   form: TestClaim['form'];
   payee: string;
-  payment: { trace: string; cents: number; control: string };
+  payment: {
+    trace: string;
+    cents: number;
+    control: string;
+    revision: string;
+    claims: readonly TestClaim[];
+  };
   approvedCopay?: { revision: string; claim: string; line: string; cents: number }[];
 };
+
+// The payment record is supplied independently by the test host. A balanced
+// batch can still move cents or swap services without changing any claim total.
+function verifyAllocation(batch: TestRemittance, profile: Profile) {
+  const approved = profile.payment.claims;
+  if (
+    profile.payment.revision !== profile.revision ||
+    !Array.isArray(approved) ||
+    approved.length !== batch.claims.length
+  )
+    throw Error('ALLOCATION_MISMATCH');
+  for (const [index, claim] of batch.claims.entries()) {
+    const expected: TestClaim | undefined = approved[index];
+    if (
+      !expected ||
+      expected.reference !== claim.reference ||
+      expected.control !== claim.control ||
+      expected.form !== claim.form ||
+      expected.payee !== claim.payee ||
+      expected.billed !== claim.billed ||
+      expected.paid !== claim.paid ||
+      expected.responsibility !== claim.responsibility ||
+      !Array.isArray(expected.lines) ||
+      expected.lines.length !== claim.lines.length
+    )
+      throw Error('ALLOCATION_MISMATCH');
+    for (const [i, line] of claim.lines.entries()) {
+      const source = expected.lines[i];
+      if (
+        !source ||
+        source.reference !== line.reference ||
+        source.date !== line.date ||
+        source.procedure !== line.procedure ||
+        source.revenue !== line.revenue ||
+        source.units !== line.units ||
+        source.billed !== line.billed ||
+        source.paid !== line.paid ||
+        source.contractual !== line.contractual ||
+        source.responsibility !== line.responsibility
+      )
+        throw Error('ALLOCATION_MISMATCH');
+    }
+  }
+}
 
 // Deliberately abbreviated synthetic profile. Never emits payment instructions.
 function ref(value: string) {
@@ -164,6 +214,7 @@ export function buildTestRemittance(batch: TestRemittance, profile?: Profile) {
   }
   if (approvals.size) throw Error('COPAY_AUTHORITY');
   if (payment !== BigInt(batch.amount)) throw Error('PAYMENT_BALANCE');
+  verifyAllocation(batch, profile);
   const text = [
     [
       'ISA',

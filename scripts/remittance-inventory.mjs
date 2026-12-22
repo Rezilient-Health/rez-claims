@@ -108,6 +108,19 @@ const cases = [
     },
   ],
   [
+    'Balanced line substitution',
+    'ALLOCATION_MISMATCH',
+    'Finance',
+    'Compare each service payment and adjustment with the approved allocation before release',
+    ({ batch }) => {
+      const [a, b] = batch.claims[0].lines;
+      a.paid++;
+      a.contractual--;
+      b.paid--;
+      b.contractual++;
+    },
+  ],
+  [
     'Trace mismatch',
     'PAYMENT_EVIDENCE',
     'Finance',
