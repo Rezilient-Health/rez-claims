@@ -77,6 +77,12 @@ class ValidationScope(unittest.TestCase):
         self.assertTrue(all(select("workflow_dispatch", {"docs/STATUS.md"}).values()))
         self.assertTrue(select("pull_request", set())["reports"])
 
+    def test_database_setup(self):
+        for path in ("scripts/ci-schema.mjs", "scripts/lab-db.mjs"):
+            self.assertTrue(select("push", {path})["full"])
+            self.assertTrue(select("pull_request", {path})["runtime"])
+        self.assertFalse(select("pull_request", {"scripts/managed-processing.mjs"})["runtime"])
+
     def test_posting(self):
         for path in ("scripts/posting-followup.mjs", "scripts/ledger-drill.mjs"):
             for event in ("push", "pull_request"):
