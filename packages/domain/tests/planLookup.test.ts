@@ -130,3 +130,22 @@ test('dated plan routing isolates employer, site, contract and recording time', 
     assert.equal(planRoute([a, { ...b, ...change }], q).schedule, a.schedule);
   }
 });
+
+test('competing publications at the same revision never select a rule by input order', () => {
+  const competing = version(2, '2026-03-02T00:00:00Z');
+  for (const event of competing) event.line.reference.section = 'OTHER';
+  for (const history of [[...events, ...competing], [...competing, ...events]]) {
+    assert.equal(resolvePlan(history, [coverage], input).version, 1);
+    assert.deepEqual(resolvePlan(history, [coverage], { ...input, asOf: '2026-04-01T00:00:00Z' }),
+      { group, plan, status: 'Conflicting provisions' });
+    const correction = version(3, '2026-04-02T00:00:00Z');
+    assert.equal(resolvePlan([...history, ...correction], [coverage],
+      { ...input, asOf: '2026-05-01T00:00:00Z' }).version, 3);
+  }
+});
+
+test('a backdated decision cannot expose a proposal unknown at the lookup cutoff', () => {
+  const future = version(2, '2026-03-01T00:00:00Z');
+  future[1]!.at = coverage.recordedAt;
+  assert.equal(resolvePlan([...events, ...future], [coverage], input).version, 1);
+});

@@ -50,7 +50,7 @@ flowchart TD
     B -->|Yes| Y{Unique dated route compatible with claim type?}
     Y -->|Conflict| Z[Benefits and Admin verify route before schedule lookup]
     Y -->|Compatible| AA[Check schedule signature and service dates]
-    B -->|Yes| D{One applicable published provision?}
+    B -->|Yes| D{Unique latest published revision known at lookup time?}
     D -->|Yes| E[Show dated provision and remaining evidence check]
     D -->|Missing or conflicting| F[Find or create a linked change request]
     F --> G{Written authority on file?}
@@ -101,6 +101,8 @@ flowchart TD
 | Provision | Stable rule ID, version, service scope, type, evidence requirements, section and any explicitly authorized location or network restrictions |
 | Change request | Owner, origin, linked claims, evidence, draft, impact preview, decision history, due date and reason |
 | Claim finding | Claim and line revision, enrollment, service date, lookup time, result, matched version and rule IDs, citations, remaining checks and prior finding |
+
+For a given employer, plan, service and effective period, both the proposal and publication must be known at the lookup cutoff. If two publications share the highest revision, Benefits must clarify the conflict. Neither manual nor assisted review may select a winner by record order. A later unique correction for the same interval can resolve the conflict.
 
 One read-only resolver serves the claim UI, manual review, automation, reporting and AI. Return a unique match, unresolved enrollment, missing version, missing provision, conflicting matches or insufficient evidence. Include the reason, eligible next actions and responsible role. Use inclusive service dates and a separate as-of timestamp for publication history. Never default to the newest version. Keep the contract version and funding route separate from the plan version.
 

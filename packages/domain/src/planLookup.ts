@@ -33,6 +33,7 @@ export function resolvePlan(
   const versions = planRequests(events).filter(
     (e) =>
       e.decision?.action === 'publish' &&
+      known(e.at) &&
       known(e.decision.at) &&
       e.line.group === group &&
       e.line.reference.plan === plan &&
@@ -44,7 +45,10 @@ export function resolvePlan(
   // A correction replaces only the exact service interval it was approved for.
   const periods = new Set(matches.map((m) => m.line.reference.start + '/' + m.line.reference.end));
   if (periods.size > 1) return { group, plan, status: 'Conflicting provisions' } as const;
-  const match = matches.sort((a, b) => b.version - a.version)[0]!;
+  const latest = Math.max(...matches.map((m) => m.version));
+  const candidates = matches.filter((m) => m.version === latest);
+  if (candidates.length !== 1) return { group, plan, status: 'Conflicting provisions' } as const;
+  const match = candidates[0]!;
   return {
     group,
     plan,
