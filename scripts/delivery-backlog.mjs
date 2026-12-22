@@ -3,13 +3,17 @@ import { stat, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createLocalClaims, fixture } from '@rez-claims/db';
+import { serviceFixture } from './service-clock-drill.mjs';
+import { createLocalClaims, fixture, createServiceDesk, serviceMonitor } from '@rez-claims/db';
 import { scenarios } from '@rez-claims/contracts';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { sandbox } from './lab-db.mjs';
 
 await sandbox(async ({ url, root, db }) => {
   const store = createLocalClaims(url);
+  const { primary, backup, policy } = serviceFixture();
+  let grant = primary;
+  let desk = createServiceDesk(url, async () => grant);
   const sources = new Map();
   const failures = new Set();
   const attempts = [];
@@ -49,6 +53,38 @@ await sandbox(async ({ url, root, db }) => {
         )
       ).rows;
     const initial = await timestamps();
+    const {
+      rows: [source],
+    } = await db.query(`SELECT c.batch_id batch,c.id claim,a.id failure FROM local_claims c
+      JOIN local_documents d ON c.id=d.claim_id JOIN audit_events a ON a.entity_id=d.id
+      WHERE a.action='PUBLICATION_FAILED' AND c.scenario='professional' ORDER BY a.at,a.id LIMIT 1`);
+    const scope = { ...source, employer: primary.employer };
+    const monitor = () =>
+      serviceMonitor(desk, grant, policy, async () => [await store.deliveryRecovery(scope)]);
+    const current = async () => (await monitor()())[0];
+    const decide = (row, step) =>
+      monitor()({
+        step,
+        key: row.key,
+        employer: row.employer,
+        revision: row.revision,
+        base: row.history.length,
+        alertDigest: row.alert.digest,
+        confirmed: true,
+        evidence: 'SYN-FILE-CHECK',
+      });
+    const opened = await current();
+    assert.equal(opened.resolved, false);
+    assert.deepEqual(opened.alert.documents,['277CA','999']);
+    await assert.rejects(store.deliveryRecovery({...scope,failure:undefined}));
+    await assert.rejects(store.deliveryRecovery({ ...scope, batch: randomUUID() }));
+    await assert.rejects(store.deliveryRecovery({ ...scope, failure: randomUUID() }));
+    await decide(opened, 'acknowledge');
+    await decide(await current(), 'transfer');
+    grant = backup;
+    await decide(await current(), 'acknowledge');
+    const pending = await current();
+    await assert.rejects(decide(pending, 'close'), /SERVICE_CHANGED/);
     for (const doc of original) failures.add(doc.id + '.json');
     attempts.length = 0;
     const fresh = await start();
@@ -57,12 +93,19 @@ await sandbox(async ({ url, root, db }) => {
     assert.equal(first.length, 8);
     assert.ok(attempts.slice(0, fresh.length).every((key) => !failures.has(key)));
     await worker.close();
+    await desk.close();
+    desk = createServiceDesk(url, async () => grant);
     worker = await localRuns(url, root, adapter);
     attempts.length = 0;
     await worker.tick();
     assert.equal(attempts.length, 8);
     assert.equal(new Set([...first, ...attempts]).size, 16);
     assert.deepEqual(await timestamps(), initial);
+    const resumed = await current();
+    assert.equal(resumed.clock.primary, backup.team);
+    assert.equal(resumed.clock.dueAt, opened.clock.dueAt);
+    assert.deepEqual(resumed.history, pending.history);
+    assert.equal(resumed.key, opened.key);
     const audits = async (action) =>
       (
         await db.query(
@@ -88,10 +131,29 @@ await sandbox(async ({ url, root, db }) => {
     );
     for (const d of affected) assert.ok(!attempts.includes(d.id + '.json'));
     assert.equal(await audits('PUBLICATION_FAILED'), original.length);
+    assert.equal((await current()).resolved, false);
     await rename(saved, archive);
     for (let i = 0; i < Math.ceil(original.length / 8); i++) await worker.tick();
     await worker.tick();
     assert.equal((await store.unsent()).length, 0);
+    const recovered = await current();
+    assert.equal(recovered.resolved, true);
+    assert.equal(recovered.key, opened.key);
+    assert.notEqual(recovered.alert.digest, pending.alert.digest);
+    await assert.rejects(decide(pending, 'close'), /SERVICE_CHANGED/);
+    await decide(recovered, 'close');
+    assert.equal((await current()).clock.status, 'Closed');
+    const extra = randomUUID();
+    await db.query(
+      "INSERT INTO audit_events(id,entity,entity_id,action,actor) VALUES($1,'local_document',$2,'LOCAL_PUBLICATION','worker')",
+      [extra, affected[0].id],
+    );
+    try {
+      await assert.rejects(current(), /DELIVERY_SOURCE_CHANGED/);
+    } finally {
+      await db.query('DELETE FROM audit_events WHERE id=$1', [extra]);
+    }
+    assert.equal((await current()).history.length, 4);
     assert.equal(published.size, original.length + fresh.length);
     assert.ok([...published.values()].every((n) => n === 1));
     assert.equal(await audits('LOCAL_PUBLICATION'), published.size);
@@ -103,6 +165,7 @@ await sandbox(async ({ url, root, db }) => {
     );
   } finally {
     await worker.close();
+    await desk.close();
     await store.close();
   }
 });

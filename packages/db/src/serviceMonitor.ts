@@ -173,7 +173,9 @@ export function serviceMonitor(
       const row = ServiceBoard.parse([raw])[0]!;
       if (
         clock.status === 'Closed' &&
-        (!signal.resolved || history.at(-1)?.postingDigest !== signal.posting?.digest)
+        (!signal.resolved ||
+          history.at(-1)?.postingDigest !== signal.posting?.digest ||
+          history.at(-1)?.alertDigest !== signal.alert?.digest)
       )
         throw Error('RECOVERY_DISPUTED');
       if (signal.fingerprints) {

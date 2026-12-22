@@ -1,6 +1,7 @@
+import { deliveryRecovery } from './deliveryRecovery.js';
 import { isDeepStrictEqual } from 'node:util';
 import { reviewTimeline } from './reviewTimeline.js';
-import { localFundingExample, type TimelineRequest } from '@rez-claims/contracts';
+import { localFundingExample, type DeliveryCase, type TimelineRequest } from '@rez-claims/contracts';
 import { clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
 import { SupportRecord as SavedSupport } from '@rez-claims/contracts';
@@ -1728,6 +1729,11 @@ export function createLocalClaims(
         });
         return id;
       });
+    },
+    async deliveryRecovery(scope: DeliveryCase) {
+      if(exchangeId)throw Error('LOCAL_ONLY');
+      const pinned=structuredClone(scope);
+      return db.$transaction((tx)=>deliveryRecovery(tx,pinned),{isolationLevel:'RepeatableRead'});
     },
     async reviewTimeline(request: TimelineRequest, role: Operator, employee?: EmployeeAudit) {
       return db.$transaction((tx) => reviewTimeline(tx, request, role, employee), { isolationLevel: 'RepeatableRead' });

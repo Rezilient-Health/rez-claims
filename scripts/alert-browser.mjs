@@ -14,7 +14,7 @@ import { checkPhonePanel } from './phone-layout.mjs';
 // its age even if the bank settles before the next worker poll.
 for (const trigger of ['INITIATION', 'SETTLEMENT']) {
   await browserSandbox((lab) =>
-    stage(lab, 1, async ({ store, rows, worker }) => {
+    stage(lab, 1, async ({ store, rows, worker, ids }) => {
       const { id, version } = rows[0];
       await store.command({ action: 'approve', id, version }, 'reviewer');
       await store.command({ action: 'reserve', id, version: version + 1 }, 'finance');
@@ -45,6 +45,11 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
       await worker.tick();
       assert.ok((await store.unsent()).find(doc => doc.id === pending[0].id)?.failed_at);
       assert.deepEqual(await late(), alerts);
+      const {rows:[failed]}=await lab.db.query("SELECT id FROM audit_events WHERE action='PUBLICATION_FAILED' AND entity_id=$1",[pending[0].id]);
+      const scope={employer:'SYN-OPS',batch:ids[0],claim:id,failure:failed.id};
+      const blocked=await store.deliveryRecovery(scope);
+      assert.equal(blocked.resolved,false);
+      assert.deepEqual(blocked.alert.documents,['835']);
       const restored = await lab.db.query(
         `UPDATE local_events e SET at=p.source_at FROM local_ledger_entries p
          WHERE p.source_event=e.id AND e.claim_id=$1 AND e.action IN ('INITIATE','SETTLE')`, [id]);
@@ -52,9 +57,14 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
       await store.verifyOutbound(pending[0]);
       await worker.tick();
       assert.equal((await store.unsent()).some(doc => doc.id === pending[0].id), false);
+      const recovered=await store.deliveryRecovery(scope);
+      assert.equal(recovered.resolved,true);
+      assert.equal(recovered.opened,blocked.opened);
+      assert.notEqual(recovered.alert.digest,blocked.alert.digest);
       // Even with an old trigger time the published file is no longer overdue.
       await age(trigger === 'INITIATION' ? 'INITIATE' : 'SETTLE', 120);
       assert.deepEqual(await late(), []);
+      await assert.rejects(store.deliveryRecovery(scope),/LEDGER_CONFLICT/);
       console.log('835 delivery and recovery passed for', trigger);
     }, trigger),
   );
