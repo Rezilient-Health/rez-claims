@@ -248,6 +248,26 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
     });
   }
   // One snapshot for the authorized board. Saving still locks and replays the case.
+  // Check before invoking the host and again on either outcome. A slow
+  // source can fail with details that a revoked session must never receive.
+  async function readSource<T>(expected: Access, employer: string, read: () => Promise<T>) {
+    const pinned = structuredClone(expected);
+    const check = async () => {
+      if (
+        pinned.employer !== employer ||
+        !permitted(pinned) ||
+        !isDeepStrictEqual(pinned, await authorize()) ||
+        VerifiedEmployee.parse(pinned.employee).expiresAt <= Date.now()
+      )
+        throw Error('SERVICE_DENIED');
+    };
+    await check();
+    try {
+      return await read();
+    } finally {
+      await check();
+    }
+  }
   async function inspect(records: ServiceCase[], configured: ServicePolicy, expected: Access) {
     const access = structuredClone(expected);
     const policy = ServicePolicy.parse(configured);
@@ -293,5 +313,5 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
     await check();
     return result;
   }
-  return { apply, inspect, close: () => db.$disconnect() };
+  return { apply, inspect, readSource, close: () => db.$disconnect() };
 }
