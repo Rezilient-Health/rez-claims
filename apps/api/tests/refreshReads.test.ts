@@ -168,13 +168,18 @@ test('queue rechecks access and distinguishes invalid evidence, disconnects and 
   }
 });
 
-test('payment evidence can be shared before the read, never across batches or authorization changes', async (t) => {
+test('payment evidence can be shared before the read, never across batches or authorization changes', { timeout: 10000 }, async (t) => {
   const employee = {
     role: 'observer' as const, employeeId: randomUUID(), workspaceKey: randomUUID(), expiresAt: Date.now() + 60000,
   };
   const batch = randomUUID();
   let reads = 0;
   let revoked = false;
+  // Only requests authorized before the snapshot starts may share it. Release
+  // the first four together so TCP scheduling cannot split this test burst.
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => { release = resolve; });
+  let checks = 0;
   const server = createApiServer(undefined, undefined, {
     worklist: async () => ({ total: 0, items: [] }),
     command: async () => assert.fail('unexpected command'),
@@ -184,7 +189,11 @@ test('payment evidence can be shared before the read, never across batches or au
       revoked = true;
       return [];
     },
-  }, async (token) => token === 'revoked' && revoked ? null : employee);
+  }, async (token) => {
+    if (++checks === 4) release();
+    await ready;
+    return token === 'revoked' && revoked ? null : employee;
+  });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.close(); server.closeAllConnections(); });
@@ -197,6 +206,7 @@ test('payment evidence can be shared before the read, never across batches or au
   const burst = await Promise.all([
     get(batch, 'revoked'), get(batch, 'valid'), get(batch, 'valid', true), get(randomUUID(), 'valid'),
   ]);
+  assert.equal(checks, 8); // Initial authorization and release for each export.
   assert.deepEqual(burst.map((r) => r.status), [401, 404, 404, 404]);
   assert.equal(reads, 2);
   assert.equal((await get(batch, 'valid')).status, 404);
