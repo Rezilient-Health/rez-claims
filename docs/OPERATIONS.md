@@ -331,7 +331,7 @@ A pending 999 or 277CA keeps approval on hold. If Operations shows **Acknowledgm
 
 ## Finance reporting and posting checks
 
-In Operations → Reports, use the receipt dates and exchange source to select the population. Payment follow-up groups approved claims by outstanding action once each. Resolve evidence conflicts before relying on reported totals. A bank return restores the amount outstanding. The review aging threshold applies only to claim review.
+In Operations → Reports, use the receipt dates and exchange source to select the population. Payment follow-up groups approved claims by outstanding action once each. Open Exception reasons for funding, ledger, bank, service or 835 failures. A returned claim with a rejected 835 appears under both reasons and counts once in the exception total. Resolve evidence conflicts before relying on reported totals. A bank return restores the amount outstanding. The review aging threshold applies only to claim review.
 
 The local daily feed lacks independent Epic evidence. Finance sees **Evidence required** even after 835 acknowledgment. The separate internal `postingPosition` comparison requires a current, authorized Finance selection from one employee and one local run. It uses the local fixture assumption of no member liability, so its allowance equals the approved amount. It derives the adjustment from billed less allowed and compares independent posting at the service level.
 

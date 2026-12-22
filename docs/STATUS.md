@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 7.2 Financial reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1756 · 7.3 Employer reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.1 Operations reporting · local, pending acceptance |
-| Current item | 7.2 Financial reporting · RP-1752 |
+| Previous item | 7.2 Financial reporting · local, pending acceptance |
+| Current item | 7.3 Employer reporting · RP-1756 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-review-handoff-time / c8409b4 |
-| Scope / paths | Financial report and posting evidence |
-| Next concrete step | Verify payment accuracy, posting differences and outstanding amounts against settlement and return evidence. |
-| Next item in phase | 7.3 Employer reporting |
-| Next queued package | 7.3 Employer reporting |
+| Branch / base | work/rp-1752-payment-exception-report / 90cabd4 |
+| Scope / paths | Employer report filters and savings |
+| Next concrete step | Review utilization, funding and benchmark isolation for group and date selection. |
+| Next item in phase | 7.4 Carrier and stop-loss |
+| Next queued package | 7.4 Carrier and stop-loss |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 448 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 449 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 7.2 Financial reporting
+
+Daily payment follow-up separates funding shortfalls, ledger holds and failed 835 delivery or response from ordinary waits. One approved claim can have concurrent exception reasons. The total counts it once. Independent posting evidence remains necessary. Reporting diagram c85a45c7e4 awaits review.
 
 ## December 22 · 7.1 Operations reporting
 
