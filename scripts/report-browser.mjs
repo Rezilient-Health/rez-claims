@@ -61,13 +61,29 @@ try {
   assert.match(reduced,/SYN-P1/);
   assert.doesNotMatch(reduced,/SYN-[CE]\d|SYN-P[23]/);
   await checkPhonePanel(p,lab);
+  const exportButton = lab.getByRole('button', { name: 'Download stop-loss sample CSV' });
+  await exportButton.hover();
+  assert.ok(await exportButton.evaluate(el => {
+    const css = getComputedStyle(el);
+    return el.getBoundingClientRect().height >= 44 &&
+      css.backgroundColor === 'rgb(37, 99, 235)' && css.color === 'rgb(255, 255, 255)';
+  }), 'Mobile export button must retain its blue hover background and readable label');
   if(process.env.REPORT_SHOTS){
     for(const width of [1440,320]){
       await p.setViewportSize({width,height:740});
       await lab.screenshot({path:process.env.REPORT_SHOTS+width+'.png'});
     }
   }
+  // Returning to a previously viewed recipient must not expose cached detail
+  // or a download until the response and current session have been checked.
+  const incoming = Promise.withResolvers();
+  await p.route('**/api/sample-report?*', route => incoming.resolve(route), {times:1});
   await lab.getByLabel('Preview audience').selectOption('carrier');
+  const pending = await incoming.promise;
+  await lab.getByText('Loading preview…').waitFor({timeout:6000});
+  assert.doesNotMatch(await lab.innerText(), /SYN-P1|SYN-C1/);
+  assert.equal(await lab.getByRole('button', {name:/Download/}).count(), 0);
+  await pending.continue();
   await lab.getByText('SYN-P1 · SYN-C1').waitFor();
   await lab.getByLabel('Report group').selectOption('SYN-B');
   await lab.getByText('SYN-P3 · SYN-C4').waitFor();

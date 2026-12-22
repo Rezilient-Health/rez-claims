@@ -130,6 +130,12 @@ export const ReportResult = z
     if (
       r.from > r.through ||
       r.ledgerNet !== all.net ||
+      // People and encounters can recur at multiple sites. Neither overall
+      // count can be smaller than one site or greater than their sum.
+      (['people', 'encounters'] as const).some(k =>
+        bySite.some(s => s.totals[k] > all[k]) ||
+        bySite.reduce((n, s) => n + s.totals[k], 0) < all[k]
+      ) ||
       new Set(bySite.map((s) => s.system + '/' + s.site)).size !== bySite.length ||
       bySite.some(
         (s) => !s.totals.claims || (r.site !== 'all' && s.site !== 'SYN-' + r.site.toUpperCase()),

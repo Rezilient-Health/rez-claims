@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1756 · 7.3 Employer reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 7.5 Claim audit · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.2 Financial reporting · local, pending acceptance |
-| Current item | 7.3 Employer reporting · RP-1756 |
+| Previous item | 7.3–7.4 Employer, carrier and stop-loss reporting · local, pending acceptance |
+| Current item | 7.5 Claim audit · RP-1721 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1752-payment-exception-report / 90cabd4 |
-| Scope / paths | Employer report filters and savings |
-| Next concrete step | Review utilization, funding and benchmark isolation for group and date selection. |
-| Next item in phase | 7.4 Carrier and stop-loss |
-| Next queued package | 7.4 Carrier and stop-loss |
+| Branch / base | work/rp-1756-registered-export-parity / 24106b9 |
+| Scope / paths | Claim history and employee access |
+| Next concrete step | Verify receipt, review, investigation and disposition evidence against a single claim history. |
+| Next item in phase | 7.6 Audit export |
+| Next queued package | 7.6 Audit export |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 449 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 450 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 7.3–7.4 Employer, carrier and stop-loss reporting
+
+Registered group and site downloads compare CSV content to the verified plan selection. The audience preview hides cached details during revalidation. Aggregate counts must be possible across sites. Sample savings stay outside registered downloads and no external delivery is enabled. R14 and the reporting diagram revision remain open.
 
 ## December 22 · 7.2 Financial reporting
 

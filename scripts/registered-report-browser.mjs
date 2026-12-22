@@ -794,6 +794,9 @@ await browserSandbox((lab) =>
         for (const width of [1440, 320]) {
           await page.setViewportSize({ width, height: 900 });
           await references.screenshot({ path: process.env.BENCHMARK_SHOTS + width + '.png' });
+          await panel.locator('.tools').first().screenshot({
+            path: process.env.BENCHMARK_SHOTS + 'filters-' + width + '.png',
+          });
         }
         await page.setViewportSize(previous);
       }
@@ -808,6 +811,27 @@ await browserSandbox((lab) =>
       );
       assert.doesNotMatch(csv, /SYN-B|savings/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      // Preserve the requested filename and MIME type. Changing payload alone
+      // must prevent both plan and site exports from being released.
+      const rejectMismatchedCsv = async (button, filename, body) => {
+        const saved = [];
+        const track = (file) => saved.push(file);
+        page.on('download', track);
+        try {
+          await page.route('**/api/registered-report.csv?*', route => route.fulfill({
+            status: 200, contentType: 'text/csv',
+            headers: { 'content-disposition': 'attachment; filename="' + filename + '"' },
+            body,
+          }), { times: 1 });
+          await button.tap();
+          await panel.getByText(/The report changed. Review the refreshed totals/).waitFor();
+          assert.equal(saved.length, 0);
+        } finally {
+          page.off('download', track);
+        }
+      };
+      await rejectMismatchedCsv(panel.getByRole('button', {name: 'Download selected group CSV'}),
+        file.suggestedFilename(), csv.replaceAll('SYN-A', 'SYN-B'));
       const comparison = panel.getByRole('region', { name: 'Run comparison' });
       await comparison.getByLabel('Comparison run').selectOption(baseline);
       await comparison.getByText('Change in net +$125.00').waitFor();
@@ -1350,6 +1374,9 @@ await browserSandbox((lab) =>
           .map((line) => line.split(','));
       };
       const unknownRows = await siteExport();
+      await rejectMismatchedCsv(sitePanel.getByRole('button', { name: 'Download site CSV' }),
+        'registered-sites-SYN-B-' + batch + '.csv', csv.replaceAll('SYN-A', 'SYN-B'));
+      assert.deepEqual(await siteExport(), unknownRows);
       assert.equal(unknownRows.length, 1);
       assert.deepEqual(unknownRows[0].slice(0, 5), ['SYN-B', 'SYN-B-PLAN', 'unverified', '', '']);
       const oldVersion = (await fetch(api + '/api/registered-report?batch=' + batch)).headers.get(
