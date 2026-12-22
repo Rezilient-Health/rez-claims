@@ -54,25 +54,25 @@ test('only an unexamined, distinct, applicable record enables another comparison
 
 
 function snapshot() {
-  return { organization:'sample', workspace:'lab', claim:'a', revision:1, session:'one',
+  return { organization:'sample', workspace:'lab', claim:'a', revision:1, session:'one', employee:'reviewer-a',
     role:'REVIEWER', policy:'sandbox', enabled:true, decision:reviewDecision(input),
     available:[{read:'UPDATED_ROSTER' as const, version:'updated'}], inspected:[] };
 }
-const facts = [{line:17, matches:1, version:'updated', citation:'entry-a'}];
+const facts = [{line:17, date, matches:1, version:'updated', citation:'entry-a'}];
 const response = {finding:'MATCH', action:'RECHECK_PROVIDER', citations:['entry-a']};
 
 test('a comparison is single flight and reauthorized on every use', async () => {
   const state = snapshot();
   const compare = comparisonSession(() => state);
   let calls = 0;
-  const inspect = async () => { calls++; return {facts,response}; };
-  const [first, second] = await Promise.all([compare(inspect), compare(inspect)]);
+  const inspect = async () => { calls++; return facts; };
+  const [first, second] = await Promise.all([compare(inspect, async () => response), compare(inspect, async () => response)]);
   assert.equal(first.kind, 'PROPOSAL');
   assert.deepEqual(first, second);
   first.proposal.citations.pop();
-  assert.deepEqual(await compare(inspect), second);
+  assert.deepEqual(await compare(inspect, async () => response), second);
   state.enabled = false;
-  assert.equal((await compare(inspect)).kind, 'SKIP');
+  assert.equal((await compare(inspect, async () => response)).kind, 'SKIP');
   assert.equal(calls, 1);
 });
 
@@ -84,15 +84,15 @@ test('late responses cannot cross scopes or survive a handoff', async () => {
     const compare = comparisonSession(() => state);
     const late = await compare(async () => {
       Object.assign(state,change);
-      return {facts,response};
-    });
+      return facts;
+    }, async () => response);
     assert.equal(late.kind, 'STALE');
   }
 });
 
 test('citation and outcome must agree with every affected line and dated source', () => {
   const plan = planComparison(snapshot())!;
-  for (const invalid of [[], [...facts,...facts], ...[{line:2},{version:'old'},{matches:0},{matches:2}]
+  for (const invalid of [[], [...facts,...facts], ...[{date:'2026-01-01'},{line:2},{version:'old'},{matches:0},{matches:2}]
       .map(change => [{...facts[0]!,...change}])]) {
     assert.equal(verifyComparison(plan,invalid,response),undefined);
   }
@@ -149,4 +149,59 @@ test('roster cutoff identifies later services even when all enrollment flags pas
   const gap = reviewDecision({...claim,review:{...claim.review,
     evidence:[current,{...current, date:later,verifiedThrough:later, covered:false}]}});
   assert.deepEqual(nextComparison(gap,corrected,[])?.outcomes,['RECHECK_COVERAGE','REQUEST_COVERAGE']);
+});
+
+test('only the assigned role with an employee identity can request a comparison', () => {
+  const state = snapshot();
+  for (const role of ['BENEFITS', 'ADMIN', 'PRICING'])
+    assert.equal(planComparison({...state, role}), undefined);
+  assert.equal(planComparison({...state, employee:' '}), undefined);
+  const decision = reviewDecision({...input, escalated:true, owner:'BENEFITS'});
+  assert.equal(planComparison({...state, decision}), undefined);
+  assert.ok(planComparison({...state, decision, role:'BENEFITS'}));
+});
+
+test('a changed employee or service date stops the provider before dispatch', async () => {
+  for (const change of ['employee','date','unavailable','incorrect fact']) {
+    const state = snapshot();
+    let unavailable = false;
+    let calls = 0;
+    const compare = comparisonSession(() => {
+      if (unavailable) throw Error('session expired');
+      return state;
+    });
+    const result = await compare(async request => {
+      assert.deepEqual(Object.keys(request).sort(), ['dates','lines','next']);
+      if (change === 'employee') state.employee = 'reviewer-b';
+      if (change === 'date') state.decision.evidence!.dates[0] = '2026-04-11';
+      unavailable = change === 'unavailable';
+      return change === 'incorrect fact' ? [{...facts[0]!,date:'2025-01-01'}] : facts;
+    }, async () => { calls++; return response; });
+    assert.equal(calls, 0);
+    assert.equal(result.kind, change === 'incorrect fact' ? 'MANUAL' : 'STALE');
+  }
+});
+
+test('provider sees controlled instructions and cannot reuse a result after access loss', async () => {
+  const state = snapshot();
+  let active = true;
+  let reads = 0;
+  const compare = comparisonSession(() => {
+    if (!active) throw Error('access unavailable');
+    return state;
+  });
+  const read = async () => { reads++; return facts; };
+  const analyze = async (task: unknown) => {
+    assert.deepEqual(Object.keys(task as object).sort(), ['outcomes','question']);
+    return response;
+  };
+  assert.equal((await compare(read, analyze)).kind, 'PROPOSAL');
+  active = false;
+  assert.equal((await compare(read, analyze)).kind, 'SKIP');
+  active = true;
+  assert.equal((await compare(read, async task => {
+    active = false;
+    return analyze(task);
+  })).kind, 'STALE');
+  assert.equal(reads, 2);
 });

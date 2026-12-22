@@ -27,7 +27,7 @@ export function checkRosterReply(step: RosterStep, history: unknown[], review: L
     owner:'BENEFITS', escalated:true, review, authorized:true, blocked:false,
     hasWork:false, pricingReturned:false});
   const plan = planComparison({decision, organization:'SYN-TEST', workspace:'local',
-    role:'BENEFITS', claim, revision, session:actor, policy:'synthetic-only', enabled:true,
+    employee:employee ?? actor, role:'BENEFITS', claim, revision, session:actor, policy:'synthetic-only', enabled:true,
     available:[{read:'UPDATED_ROSTER',version}],
     inspected:prior.filter(r=>r.step==='CHECKED').map(r=>({read:'UPDATED_ROSTER',version:r.version}))});
   if (!plan || plan.lines.length !== 1 || plan.lines[0] !== line.lineNo) throw Error('STALE');

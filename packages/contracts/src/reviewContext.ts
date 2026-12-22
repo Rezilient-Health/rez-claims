@@ -18,6 +18,7 @@ type Issue = keyof typeof questions;
 function relevantLines(issue: Issue, review: LocalReview, submitted: ReviewInput['submitted']) {
   const [source, question] = questions[issue];
   const lines: number[] = [];
+  const dates: string[] = [];
   const expired: { line: number; date: string; verifiedThrough: string }[] = [];
   review.lines.forEach((line, i) => {
     const check = review.evidence?.[i];
@@ -30,10 +31,13 @@ function relevantLines(issue: Issue, review: LocalReview, submitted: ReviewInput
         (line.paid != null && line.adjustment != null && line.billed !== line.paid + line.adjustment)
       : issue === 'ZERO_PAY_REVIEW' ? line.paid === 0 && !!line.entryId
       : line.hold === issue;
-    if (relevant) lines.push(submitted[i]!.lineNo);
+    if (relevant) {
+      lines.push(submitted[i]!.lineNo);
+      dates.push(submitted[i]!.serviceDate);
+    }
   });
   const reference = source === 'coverage' || source === 'roster' ? review.roster : review.schedule;
-  return { source, lines, reference, question: expired.length
+  return { source, lines, dates, reference, question: expired.length
     ? 'Roster update required' : question,
     ...(expired.length && { expired }) };
 }
