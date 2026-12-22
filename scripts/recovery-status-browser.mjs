@@ -106,13 +106,20 @@ try {
   assert.equal(await set({ ...success, version: 14 }), 200);
   await worker.waitFor();
   await panel.getByText(/without using a control number/).waitFor();
+  const signouts = panel.getByText('Employee sign-outs verified');
+  assert.equal(await signouts.count(), 0);
+  assert.equal(await set({ ...success, version: 15 }), 200);
+  await signouts.waitFor();
+  await panel.getByText(/Signed-out test sessions stayed blocked/).waitFor();
   if(process.env.RECOVERY_SHOTS)for(const width of [1440,768,320]){
     await page.setViewportSize({width,height:820});
+    await signouts.locator('..').screenshot({path:process.env.RECOVERY_SHOTS+'signouts-'+width+'.png'});
     await worker.locator('..').screenshot({path:process.env.RECOVERY_SHOTS+width+'.png'});
   }
   await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
   await panel.getByText(/Result unavailable/).waitFor();
+  assert.equal(await signouts.count(), 0);
   assert.equal(await worker.count(), 0);
   assert.equal(await pilot.count(), 0);
   assert.equal(await payee.count(), 0);

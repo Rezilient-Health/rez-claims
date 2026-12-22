@@ -30,7 +30,8 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 14, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 15, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /Employee sign-outs matched/);
     assert.match(verified.stdout, /Failed jobs and control counters/);
     assert.match(verified.stdout, /Pilot claim and payment records matched/);
     assert.match(verified.stdout, /Review event links/);
@@ -93,7 +94,15 @@ try {
     }
   }
   await rejectReplacement(missing);
+  const omitted = await sandbox(async target => {
+    archiveDatabase('pg_restore', target.name, ['--exit-on-error', '--no-owner', '--no-acl'], dump);
+    return archiveDatabase('pg_dump', target.name, [
+      '-Fc', '--no-owner', '--no-acl', '--exclude-table-data=public.local_employee_signouts',
+    ]);
+  }, { migrate: false });
+  await rejectReplacement(omitted);
   for (const sql of [
+    "INSERT INTO local_employee_signouts VALUES (repeat('a',64),gen_random_uuid(),'finance',now())",
     "DELETE FROM dead_letters",
     "UPDATE dead_letters SET alerted_at=now()",
     "UPDATE control_number_sequences SET last_value=1 WHERE scope='SYN-RECOVERY-835'",
@@ -222,9 +231,10 @@ try {
     );
   }
   // Earlier manifests verify only their declared evidence.
-  for (const version of [3, 4, 5, 6, 8, 9, 10, 11, 12, 13]) {
+  for (const version of [3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14]) {
     const legacy = { ...record, version };
-    delete legacy.queue;
+    delete legacy.signouts;
+    if (version < 14) delete legacy.queue;
     if (version < 13) delete legacy.pilot;
     if (version < 12) delete legacy.reviewLinks;
     if (version < 11) delete legacy.enrollments;
@@ -251,7 +261,8 @@ try {
     assert.equal(previous.stdout.includes('Payee enrollment'), version >= 11);
     assert.equal(previous.stdout.includes('Review event links'), version >= 12);
     assert.equal(previous.stdout.includes('Pilot claim and payment'), version >= 13);
-    assert.doesNotMatch(previous.stdout, /Failed jobs and control counters/);
+    assert.equal(previous.stdout.includes('Failed jobs and control counters'), version >= 14);
+    assert.doesNotMatch(previous.stdout, /Employee sign-outs matched/);
   }
 
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
@@ -266,6 +277,7 @@ try {
     'followUp',
     'pilot',
     'queue',
+    'signouts',
     'reviewLinks',
     'enrollments',
     'clocks',
@@ -276,6 +288,7 @@ try {
     const mismatch = structuredClone(record);
     if (field === 'version') mismatch.version = 5;
     else if (
+      field === 'signouts' ||
       field === 'queue' ||
       field === 'pilot' ||
       field === 'reviewLinks' ||

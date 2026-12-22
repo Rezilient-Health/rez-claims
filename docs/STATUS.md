@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1744 · 9.1 Internal access foundation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.3 Evidence retrieval · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 9.1 Employee recovery
+
+RP-1744 · E1. Managed processing and the three employee drills passed. Manifest 15 checks signed-out sessions independently of the dump and repeats the revocation lookup across worker restarts. Missing and extra sign-out records blocked recovery despite an updated dump checksum. Tested previous manifest versions 3–6 and 8–14 without granting the new status. Rollback to 4bc391b and redeployment preserved revocation, queue state and a single 835. All 479 checks passed. Inspected the recovery panel and diagram at 320, 768 and 1440 pixels. Diagram revision 1c3427ef awaits review.
+
+9.2–9.5 remain deferred for authorized tenant registration, approved test identities and cutover authority. A backup cannot attest to subsequent revocations. Reconcile later sign-outs or invalidate old sessions before restoring access. No live Okta configuration changed. Continue the scope exit review with claim-specific evidence and manual parity. Confluence child version 338 includes a4232d4. Daily Jira updates await approval.
 
 ## December 22 · 8.9 Release evidence
 
@@ -272,15 +278,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Launch evidence · local, pending acceptance |
-| Current item | 9.1 Internal access foundation · RP-1744 |
+| Previous item | 9.1 Internal access foundation · local, pending acceptance |
+| Current item | 1.3 Evidence retrieval · RP-1790 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1757-demo-parity / 6cbf348 |
-| Scope / paths | Release review coverage and internal access readiness |
-| Next concrete step | Exercise managed role restrictions, sign-out and cross-employer isolation. Keep live Okta disabled. |
-| Next item in phase | 9.2 Registration · deferred pending tenant approval |
-| Next queued package | 9.2 Registration · deferred pending tenant approval |
+| Branch / base | work/rp-1744-restore-signouts / a4232d4 |
+| Scope / paths | Employee revocation on recovery and scope exit review |
+| Next concrete step | Audit evidence retrieval by claim and employee against the scenario inventory. Distinguish rehearsal coverage from reachable Operations actions. |
+| Next item in phase | 1.4 AI instructions and adapters |
+| Next queued package | 1.4 AI instructions and adapters |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 479 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

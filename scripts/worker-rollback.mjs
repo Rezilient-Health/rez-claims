@@ -1,3 +1,4 @@
+import { stageSignouts, verifySignouts } from './signout-backup.mjs';
 import { stageQueue, queueDigest, verifyQueue } from './queue-backup.mjs';
 import { sandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
@@ -26,6 +27,7 @@ export async function rehearseRollback(prior) {
     const store = createLocalClaims(lab.url);
     try {
       await prepareServiceRecovery(lab);
+      const signouts = await stageSignouts(lab);
       await stageQueue(lab);
       const queue = await queueDigest(lab.db);
       const digest = await serviceDigest(lab.db);
@@ -41,6 +43,7 @@ export async function rehearseRollback(prior) {
         }
         assert.equal(await serviceDigest(lab.db), digest);
         await verifyQueue(lab, queue);
+        await verifySignouts(lab, signouts);
         const [run] = await store.list(undefined, batch);
         const claim = run.claims.find((c) => c.id === id);
         assert.equal(claim.payment, 'SETTLED');
@@ -51,7 +54,7 @@ export async function rehearseRollback(prior) {
         assert.equal((await store.unsent()).length, 0);
       }
       console.log(
-        'Prior worker rollback and candidate redeploy retained failed jobs, controls, service clocks and $125 net with one 835',
+        'Prior worker rollback and candidate redeploy retained employee sign-outs, failed jobs, controls, service clocks and $125 net with one 835',
       );
     } finally {
       await store.close();
