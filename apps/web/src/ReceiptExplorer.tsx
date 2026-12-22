@@ -56,10 +56,10 @@ function Analysis({ title, children, line, action }: Selection & {
   </>;
 }
 
-function Fields({ source, segment, label }: {
-  source: ReturnType<typeof readTest>; segment: number; label: string;
+function Fields({ source, segment, label, control }: {
+  source: ReturnType<typeof readTest>; segment: number; label: string; control?: number;
 }) {
-  return <EdiInspector evidence={{ source, sourceLabel: label, point: { segment, tag: source.segments[segment - 1]![0]!, element: 1 } }} />;
+  return <EdiInspector evidence={{ source, sourceLabel: label, control, point: { segment, tag: source.segments[segment - 1]![0]!, element: 1 } }} />;
 }
 
 type SubmittedLine = NonNullable<LocalRuns[number]['claims'][number]['submission']>['lines'][number];
@@ -107,6 +107,19 @@ function Original({ file, segment, line, recorded }: ReceiptSelection) {
         (!mixed && rows.filter(r => r[0] === 'CLM').length !== 1) ||
         rows.some(r => r[0] === 'ST' && r[1] !== '837') ||
         (claim && (row[1] !== claim.claimReference || row[2] !== String(claim.billedCents)))) throw Error();
+    // CLM01 can repeat in a later transaction. Bind the shortcut to the
+    // containing ST/SE pair, even when the viewer opened on a service line.
+    let control: number | undefined;
+    if (file.format === 'MIXED_837') {
+      const item = file.claims.find(c => c.segment === start);
+      let header = start - 2;
+      while (header >= 0 && rows[header]?.[0] !== 'ST' && rows[header]?.[0] !== 'SE') header--;
+      const end = rows.findIndex((r, i) => i >= start && (r[0] === 'SE' || r[0] === 'ST'));
+      if (!item || rows[header]?.[0] !== 'ST' || rows[header]?.[2] !== item.transaction ||
+          rows[end]?.[0] !== 'SE' || rows[end]?.[2] !== item.transaction ||
+          Number(rows[end]?.[1]) !== end - header + 1) throw Error();
+      control = header;
+    }
     // Generated 837s have one LX per service immediately after the owning CLM.
     // A repeated line number in a neighboring claim is never a substitute.
     const services = claim?.lines ?? [];
@@ -125,7 +138,7 @@ function Original({ file, segment, line, recorded }: ReceiptSelection) {
       {selected && recorded && <ServiceComparison original={selected} recorded={recorded} />}
       <p>CLM02 is in cents in this test file. Patient and service details are stored separately.
         {mixed && ' All claims in this receipt are visible below.'}</p>
-      <Fields source={source} segment={selected?.sourceSegment ?? start}
+      <Fields source={source} control={control} segment={selected?.sourceSegment ?? start}
         label={file.format === '837' ? 'Verified synthetic 837' : 'Verified synthetic receipt · Embedded 837'} />
     </>;
   } catch {

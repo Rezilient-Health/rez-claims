@@ -10,10 +10,14 @@ BB --> BA
 BA -->|Source changed or duplicate| BC[Quarantine reference for Operations review]
 C -->|No| D[Quarantine and record rejection]
 D --> E[Correct source and submit a new linked file]
-C -->|Yes| F[Parse claims and issue intake responses]
+C -->|Yes| F[Check transaction syntax and identify claims]
 F --> G[Check duplicates and identity]
 G -->|Individual run| H[Queue accepted claims]
-G -->|Mixed file| J{Claim passed intake?}
+G -->|Mixed file| P1[Verify original and index. Compare 999 by transaction]
+P1 --> P2{Claim intake on hold?}
+P2 -->|Yes| P3[Claims Review checks evidence. No response sent]
+P2 -->|No| P4[Preview 277CA per claim. No response sent]
+P4 --> J{Claim passed intake?}
 J -->|No| K[Keep intake hold or rejection and skip eligibility]
 J -->|Yes| L[Verify patient link and compare each service date]
 L --> LA{Site history matches audit?}

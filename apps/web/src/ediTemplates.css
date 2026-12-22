@@ -106,3 +106,12 @@
 .source-comparison p { margin-bottom: 0 }
 .edi-library .cert-confirm {grid-template-columns:20px 1fr;align-items:center;gap:10px;min-height:44px}
 .edi-library .cert-confirm input {width:20px;min-height:20px;margin:0}
+
+.x12-shortcuts { display:flex; flex-wrap:wrap; gap:8px }
+.x12-shortcuts .claim-button { flex:1 1 170px; min-width:0 }
+.edi-library .x12-shortcuts .claim-button:disabled {
+  opacity: 1;
+  color: #19395e;
+  background: #eaf2ff;
+  border-color: #cfdef7;
+}

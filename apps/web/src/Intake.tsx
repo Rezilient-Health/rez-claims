@@ -12,7 +12,7 @@ import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { IntakeResponse } from '@rez-claims/contracts';
+import { IntakeResponse, mixedResponsePreview } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
 const filters = ['All receipts', 'Unique files', 'Duplicates', 'Control conflicts'] as const;
@@ -231,6 +231,18 @@ export function Intake({ canBrowse, exercise = false }: { canBrowse: boolean; ex
 
 type Receipt = IntakeResponse['receipts'][number];
 
+function MixedResponses({ status }: { status: Parameters<typeof mixedResponsePreview>[0] }) {
+  const result = mixedResponsePreview(status);
+  return (
+    <section className="mixed-responses" aria-label="Response preview">
+      <strong>Response preview</strong>
+      <span>Nothing sent</span>
+      <b>999</b><span>Transaction syntax passed</span>
+      <b>277CA</b><span>{result.label}</span>
+    </section>
+  );
+}
+
 export function FileDetail({
   focusClaim,
   canBrowse,
@@ -376,6 +388,11 @@ export function FileDetail({
                 <p>
                   Transaction {claim.transaction} · Claim segment {claim.segment}
                 </p>
+                {'duplicateOf' in row && row.duplicateOf ? (
+                  <p>Duplicate file · No new response. Review the original receipt.</p>
+                ) : (
+                  <MixedResponses status={claim.intake.status} />
+                )}
                 {claim.specialistHold && <ReceiptHold review={claim.specialistHold} />}
                 {claim.priorRequests && <FollowupHistory entries={claim.priorRequests} />}
                 {claim.work && (claim.work.options.length > 0 || claim.work.requests.length > 0) && <MixedFollowup key={claim.work.fingerprint} work={claim.work} recipient={!!claim.eligibility} receipt={row.id} claim={claim.claimId} />}

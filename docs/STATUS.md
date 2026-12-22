@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1726 · 6.5 Intake and acknowledgments · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1805 · 6.7 Certification preparation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.4 File lifecycle · local, pending acceptance |
-| Current item | 6.5 Intake and acknowledgments · RP-1726 |
+| Previous item | 6.5–6.6 Mixed intake and EDI inspection · local, pending acceptance |
+| Current item | 6.7 Certification preparation · RP-1805 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1725-archive-recovery / bfed230 |
-| Scope / paths | Receipt recovery, offline S3 and intake responses |
-| Next concrete step | Verify multi-claim acknowledgment scope, control references and replay against the original receipt. |
-| Next item in phase | 6.6 EDI inspection · RP-1724 |
-| Next queued package | 6.6 EDI inspection · RP-1724 |
+| Branch / base | work/rp-1726-mixed-responses / 246ce2c |
+| Scope / paths | Mixed-file receipts, controls, EDI inspector and certification |
+| Next concrete step | Verify direction-specific test evidence, ownership and prerequisites for each approved revision. |
+| Next item in phase | 6.8 Certification execution · RP-1805 · awaiting external inputs |
+| Next queued package | 6.8 Certification execution · RP-1805 · awaiting external inputs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 419 local checks passed, 21 diagrams cover 213 actions. The provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 420 local checks passed, 21 diagrams cover 213 actions. The intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 6.5–6.6 Mixed intake and EDI inspection
+
+RP-1726 and RP-1724 · The local comparison verified three transaction controls, six claim results and a single original index. Held claims await review. Duplicate files and damaged references cannot create a second response. Checked repeated CLM01 navigation at 320 and 1440 pixels, including return from ST02 to the exact claim without resizing. Passed 420 checks, mixed intake and settings rehearsals and diagram rendering. The revised intake diagram awaits approval. Partner response duties, deadlines and certification remain open.
 
 ## December 21 · 6.4 File lifecycle
 

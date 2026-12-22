@@ -7,7 +7,7 @@ import { InboundReceiptPoller } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
-import { indexMixedReceipt, previewMixedReceipt } from '@rez-claims/worker';
+import { indexMixedReceipt, inspectMixedResponses, previewMixedReceipt } from '@rez-claims/worker';
 import { loadMixedSample } from '../apps/worker/dist/mixedSample.js';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { browserSandbox } from './lab-db.mjs';
@@ -111,6 +111,17 @@ await browserSandbox(async ({ url, root: base, db }) => {
       original: original.id,
       claims: [],
     });
+    await assert.rejects(indexMixedReceipt(receipts, altered, duplicate.id), /ARCHIVE_MISMATCH/);
+    await assert.rejects(inspectMixedResponses(receipts, archive, original.id), /MIXED_INDEX_MISMATCH/);
+    for (const patch of [null, { duplicate_of: duplicate.id }, { size: 0n },
+      { archive_ref: 'other.bin' }, { receipt_id: duplicate.id }, { sha256: 'a'.repeat(64) }]) {
+      const source = await receipts.archiveMetadata(original.id);
+      const wrong = {
+        archiveMetadata: async id => id === original.id
+          ? patch && { ...source, ...patch } : receipts.archiveMetadata(id),
+      };
+      await assert.rejects(indexMixedReceipt(wrong, archive, duplicate.id), /INVALID_DUPLICATE_RECEIPT/);
+    }
     // Inject an audit write failure in this disposable database, after the claims insert.
     await db.query(`CREATE FUNCTION fail_index() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RAISE EXCEPTION 'INDEX_INTERRUPTED'; END; $$;
@@ -638,6 +649,26 @@ await browserSandbox(async ({ url, root, db }) => {
       ['POTENTIAL_DUPLICATE', 'EXACT_DUPLICATE', 'INVALID_NPI_CHECKSUM'],
     );
     const archive = await LocalFolderExchangeAdapter.create(join(root, 'rehearsal'));
+    const compare = () => inspectMixedResponses(receipts, archive, family.original);
+    const response = await compare();
+    assert.equal(response.releaseAllowed, false);
+    assert.deepEqual(response.transactions.map(t => [t.interchange, t.group, t.transaction, t.syntax]), [
+      ['000000201', '9', '01', '999'],
+      ['000000201', '9', '02', '999'],
+      ['000000201', '9', '03', '999'],
+    ]);
+    const lines = response.transactions.flatMap(t => t.claims);
+    assert.deepEqual(lines.map(c => [c.segment, c.response]), [
+      [4, '277CA'], [6, null], [10, '277CA'], [12, '277CA'], [14, '277CA'], [18, '277CA'],
+    ]);
+    assert.deepEqual(lines.map(c => c.id), detail.claims.map(c => c.claimId));
+    assert.deepEqual(lines.map(c => c.intake.status), detail.claims.map(c => c.intake.status));
+    assert.deepEqual(await compare(), response);
+    assert.deepEqual(await inspectMixedResponses(receipts, archive, family.duplicate),
+      { status: 'duplicate', original: family.original, claims: [] });
+    assert.equal(await rows("SELECT id FROM audit_events WHERE action='MIXED_CLAIMS_INDEXED'"), 2);
+    assert.equal(await rows('SELECT id FROM local_documents'), 0);
+    console.log('Three transaction controls and six distinct claim results verified without publication.');
     const shadow = await previewMixedReceipt(
       receipts,
       archive,
