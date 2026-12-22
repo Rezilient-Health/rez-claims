@@ -1,6 +1,6 @@
 import type { TestRemittance } from './testRemittance.js';
 import { inspectRouteEnvelope } from './routeEnvelope.js';
-import { tokenize } from './envelope.js';
+import { checkEnvelopeSegments, tokenize } from './envelope.js';
 
 // Fixed test envelopes independent of the profile under review.
 // Truncated transaction bodies exercise routing only. Never submit these examples.
@@ -212,4 +212,43 @@ export function exampleRemittance(form: '837I' | '837P') {
     approvedCopay: [{ revision, claim: 'SYN-A', line: 'SYN-L1', cents: 1000 }],
   };
   return { batch, profile };
+}
+
+
+// Read-only structural evidence. Keep malformed test files inspectable without
+// treating a segment from a neighboring transaction as a claim or service.
+export function reviewEnvelope(segments: string[][], selected: number) {
+  const outbound = segments.find((s) => s[0] === 'ST')?.[1] === '835';
+  try {
+    const { transactions } = checkEnvelopeSegments(segments, {
+      usage: 'T',
+      versions: outbound ? [guides['835']] : [guides['837P'], guides['837I'], 'FIXTURE'],
+    });
+    let transaction: number | undefined;
+    let claim: number | undefined;
+    let service: number | undefined;
+    for (let i = 0; i <= selected; i++) {
+      const tag = segments[i]?.[0];
+      if (tag === 'ST' || tag === 'SE') {
+        transaction = tag === 'ST' ? i : undefined;
+        claim = service = undefined;
+      } else if (tag === 'HL' || tag === 'PLB' || (outbound && tag === 'LX')) {
+        claim = service = undefined;
+      } else if (tag === (outbound ? 'CLP' : 'CLM')) {
+        claim = i;
+        service = undefined;
+      } else if (claim !== undefined && tag === (outbound ? 'SVC' : 'LX')) {
+        service = i;
+      }
+    }
+    return { transactions, transaction, claim, service };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : '';
+    const message = reason === 'CONTROL_MISMATCH' ? 'Header and trailer control numbers differ.'
+      : reason === 'COUNT_MISMATCH' ? 'A trailer count differs from the file contents.'
+      : reason === 'UNSUPPORTED_VERSION' ? 'The group guide is outside this test profile.'
+      : reason === 'INVALID_TRANSACTION' ? 'Check the transaction guide against its group.'
+      : 'Check envelope order and missing or extra segments.';
+    return { message };
+  }
 }
