@@ -258,6 +258,26 @@
   background: #f0f5fa;
   border-radius: 8px;
 }
+.ops .compact-route {
+  display: none;
+}
+.route-evidence {
+  margin-block: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #f0f5fa;
+  line-height: 1.5;
+}
+.route-evidence ul {
+  margin: 10px 0;
+  padding-left: 18px;
+}
+.route-evidence li + li {
+  margin-top: 6px;
+}
+.route-evidence p {
+  margin: 0;
+}
 .connection-editor p {
   line-height: 1.5;
   color: #52677a;
@@ -267,8 +287,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .route-list {
+    display: none;
+  }
+  .connection-editor {
+    padding-inline: 4px;
+  }
+  .ops .compact-route {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    min-width: 0;
+    font-weight: 600;
+  }
+  .compact-route select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .connection-editor .run-button {
+    width: 100%;
   }
 }
 

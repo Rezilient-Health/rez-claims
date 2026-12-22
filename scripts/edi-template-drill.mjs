@@ -38,6 +38,36 @@ await browserSandbox(async ({ url, root, db }) => {
       await page.reload();
       await page.getByRole('heading', { name: /^Integration routes/ }).waitFor();
       assert.equal(await panel.isVisible(), false);
+      const editor=page.locator('.connection-editor');
+      await editor.getByRole('button',{name:/835 acknowledgments/}).click();
+      await editor.getByLabel('Connection type').selectOption('SFTP');
+      await editor.getByRole('button',{name:'Test synthetic route'}).click();
+      const result=editor.getByRole('status');
+      await result.getByText(/Matched the 835 document/).waitFor();
+      const initialSize=page.viewportSize();
+      for(const width of [1440,768,320]){
+        await page.setViewportSize({width,height:860});
+        assert.ok(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth));
+        if(process.env.CERT_SHOTS)await editor.screenshot({path:process.env.CERT_SHOTS+'proof-'+width+'.png'});
+      }
+      const compact=editor.getByRole('combobox',{name:'Integration route',exact:true});
+      await checkPhonePanel(page,editor);
+      assert.equal(await compact.inputValue(),'response');
+      await compact.selectOption('archive');
+      await result.waitFor({state:'hidden'});
+      await editor.getByRole('heading',{name:/Original files/}).waitFor();
+      await compact.selectOption('response');
+      assert.equal(await result.count(),0);
+      await editor.getByRole('button',{name:'Test synthetic route'}).click();
+      await result.waitFor();
+      await page.setViewportSize(initialSize);
+      const directory=editor.getByLabel('Directory',{exact:true});
+      const savedPath=await directory.inputValue();
+      await directory.fill('rez-claims-demo/response-other/');
+      await result.waitFor({state:'hidden'});
+      await directory.fill(savedPath);
+      assert.equal(await result.count(),0);
+      await page.getByRole('button',{name:'Reset changes'}).click();
       await page.goBack();
       await panel.waitFor();
       await click('Explore format');

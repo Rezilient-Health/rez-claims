@@ -6,7 +6,10 @@ FinThrive is the proposed file exchange partner for WakeMed. S3 folders, enrollm
 flowchart TD
   A[Admin verifies test profile and route revisions] --> B{History and environment match?}
   B -->|No| C[Hold and review settings with Admin]
-  B -->|Yes| D[Compare archived guide, payer and addresses]
+  B -->|Yes| R[Run isolated test for the chosen direction]
+  R --> S{Revision, path and readback verified?}
+  S -->|No or edited| C
+  S -->|Yes| D[Compare archived guide, payer and addresses]
   D --> E{Both directions certified and release authorized?}
   E -->|No| F[Keep offline and request missing evidence]
   E -->|Yes| G[Planned FinThrive S3 exchange]
@@ -62,6 +65,8 @@ Paths are relative to one isolated partner and environment. SFTP is an alternate
 Use distinct keys and isolated roots per partner and environment. Allow inbound create and completion of a new upload only. Deny inbound listing, readback, replacement and deletion. Allow outbound listing and download only. Restrict access to the agreed exchange prefixes. Deny archive, working directories and other organizations. Disable shell and forwarding for SFTP. Confirm pickup evidence separately from a business acknowledgment.
 
 ## What is verified
+
+Under Integration routes, Admin can test one route in isolation. Every inbound file check rejects a stale revision before reading the listed version. The 835 acknowledgment probe compares the document reference, trace and checksum. SFTP also tests the separate pickup and response directories with temporary partner and worker keys. S3 and HTTP use generated acknowledgment records in memory. The archive probe retries an identical write and verifies the saved bytes. Switching routes or editing the draft clears the result. These ephemeral checks cannot certify a connection or replace partner evidence.
 
 `npm run test:exchange` uses distinct partner and worker keys on an in-memory loopback SFTP server. It tests new uploads, duplicate refusal, restricted directories, 835 pickup and a response upload. It also tests an internal HTTP simulator. Settings remain offline. No partner HTTP access is planned. A deployed SFTP service still needs per-organization isolation tests with multiple provisioned accounts, key rotation, monitoring and partner acceptance.
 
