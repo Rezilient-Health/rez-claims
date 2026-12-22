@@ -1,3 +1,4 @@
+import { checkReferenceAccess } from './reference-access.mjs';
 import { verifyManualParity } from './schedule-parity.mjs';
 import { prepareGuidance } from './analysis/prepare-guidance.mjs';
 import assert from 'node:assert/strict';
@@ -416,6 +417,7 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.equal(await runtime.sessions.revoked(hash(replacementId)), false);
     sessions[sessions.length - 1] = originalRow;
     assert.equal(await verifier()(originalToken), null);
+    const referenceAdmin = await checkReferenceAccess(db, local, issue, verifier, grants);
     const adminToken = await issue('admin'),
       pricingToken = await issue('pricing'),
       financeToken = await issue('finance');
@@ -786,8 +788,8 @@ await browserSandbox(async ({ url, db, root }) => {
         const exits = await db.query(
           'SELECT session_digest, employee_id, employee_role FROM local_employee_signouts',
         );
-        assert.equal(exits.rows.length, 4);
-        for (const actor of [originalActor, pricing, reviewer, finance]) {
+        assert.equal(exits.rows.length, 5);
+        for (const actor of [originalActor, referenceAdmin, pricing, reviewer, finance]) {
           const row = sessions.find((s) => s.workspaceKey === actor.workspaceKey);
           assert.deepEqual(exits.rows.find((e) => e.employee_id === actor.employeeId), {
             employee_id: actor.employeeId,

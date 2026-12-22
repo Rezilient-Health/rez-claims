@@ -2604,7 +2604,8 @@ export function createLocalClaims(
         await db.local_references.findMany({ orderBy: { created_at: 'desc' }, take: 50 })
       ).map((r) => Reference.parse(r.content));
     },
-    async importReference(value: unknown, employee?: EmployeeAudit) {
+    async importReference(value: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>) {
+      if (employee && !allowed(employee.role, 'reference')) throw Error('ROLE_DENIED');
       const content = Reference.parse(value);
       const digest = createHash('sha256').update(JSON.stringify(content)).digest('hex');
       return db.$transaction(async (tx) => {
@@ -2627,6 +2628,7 @@ export function createLocalClaims(
             .digest !== digest
         )
           throw Error('VERSION_CONFLICT');
+        if ((employee || authorized) && !(await authorized?.())) throw Error('SERVICE_DENIED');
       });
     },
     async reference(id: string) {

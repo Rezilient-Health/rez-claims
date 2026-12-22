@@ -160,7 +160,7 @@ export function createApiServer(
     alerts?(input: AlertSettings): Promise<Alerts>;
     alertPages?(input: AlertSettings, teams: AlertSettings['team'][]): Promise<Map<string, Alerts>>;
     references?(): Promise<Reference[]>;
-    importReference?(input: unknown, employee?: EmployeeAudit): Promise<void>;
+    importReference?(input: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
     list(before?: string, batchId?: string, withCoverage?: boolean): Promise<LocalRuns>;
     command(command: LocalCommand, role: Operator, employee?: EmployeeAudit): Promise<void>;
@@ -1072,7 +1072,11 @@ export function createApiServer(
       }
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());
-      const saveMixedEvidence = async (write: () => Promise<void>, conflict: string) => {
+      const saveEvidence = async (
+        write: () => Promise<void>,
+        conflict: string,
+        success: { recorded: true } | { ok: true } = { recorded: true },
+      ) => {
         if (!(await maySubmit())) return;
         try {
           await write();
@@ -1083,7 +1087,7 @@ export function createApiServer(
           if (await maySubmit()) return send(409, { error: conflict });
           return;
         }
-        if (await maySubmit()) return send(200, { recorded: true });
+        if (await maySubmit()) return send(200, success);
       };
       if (path === '/api/mixed-queue') {
         if (!MixedQueue.shape.role.safeParse(role).success) return send(403,{error:'permission_denied'});
@@ -1111,7 +1115,7 @@ export function createApiServer(
         catch { return send(400,{error:'invalid_request'}); }
         if (command.action === 'record_reply' ? !['admin','benefits'].includes(role) :
             !['pricing','finance'].includes(role)) return send(403,{error:'permission_denied'});
-        return await saveMixedEvidence(
+        return await saveEvidence(
           () => intake.requestMixed!(command, role, attribution, currentAccess), 'evidence_changed',
         );
       }
@@ -1129,7 +1133,7 @@ export function createApiServer(
         let command: SiteConfirmation;
         try { command = SiteConfirmation.parse(JSON.parse(body)); }
         catch { return send(400, {error:'invalid_site'}); }
-        return await saveMixedEvidence(
+        return await saveEvidence(
           () => intake.confirmSite!(command, role, attribution, currentAccess), 'site_conflict',
         );
       }
@@ -1195,13 +1199,11 @@ export function createApiServer(
           } catch {
             return send(400, { error: 'invalid_reference' });
           }
-          if (!(await maySubmit())) return;
-          try {
-            await local.importReference(value, attribution);
-          } catch {
-            return send(409, { error: 'reference_unavailable' });
-          }
-          return send(200, { ok: true });
+          return await saveEvidence(
+            () => local.importReference!(value, attribution, currentAccess),
+            'reference_unavailable',
+            { ok: true },
+          );
         }
       }
       if (local && request.method === 'GET' && request.url?.split('?')[0] === '/api/local-work') {

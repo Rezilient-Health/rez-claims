@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { setTimeout as delay } from 'node:timers/promises';
+import { interruptInsert } from './interrupt-insert.mjs';
 import { createApiServer } from '@rez-claims/api';
 
 // Hold the insert in PostgreSQL until the employee loses the original workspace.
@@ -34,35 +34,19 @@ export async function verifyMixedAccess(db, receipts, command, role) {
       'http://127.0.0.1:' +
       server.address().port +
       (site ? '/api/service-site' : '/api/mixed-queue');
-    let pending;
-    await db.query('BEGIN');
-    try {
-      await db.query(`LOCK TABLE ${table} IN SHARE MODE`);
-      pending = fetch(url, {
-        method: 'POST',
-        body: JSON.stringify(command),
-        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
-      });
-      let blocked = false;
-      for (let i = 0; i < 120; i++) {
-        const wait = await db.query(
-          `SELECT 1 FROM pg_locks WHERE relation=$1::regclass
-          AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
-          AND mode='RowExclusiveLock' AND NOT granted`,
-          [table],
-        );
-        if (wait.rowCount) {
-          blocked = true;
-          break;
-        }
-        await delay(20);
-      }
-      assert.ok(blocked, 'Expected pending insert into ' + table);
-      employee = site ? null : { ...employee, workspaceKey: randomUUID() };
-    } finally {
-      await db.query('ROLLBACK');
-    }
-    const response = await pending;
+    const response = await interruptInsert(
+      db,
+      table,
+      () =>
+        fetch(url, {
+          method: 'POST',
+          body: JSON.stringify(command),
+          headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        }),
+      () => {
+        employee = site ? null : { ...employee, workspaceKey: randomUUID() };
+      },
+    );
     assert.equal(response.status, 401);
     assert.deepEqual(await response.json(), { error: 'unauthorized' });
     assert.deepEqual(
