@@ -177,7 +177,9 @@ export function registeredRoute(
   );
   const routes = entries.flatMap(({ change: e }) => {
     if (e.action !== 'add_route') return [];
-    const { action, revision, ...route } = e;
+    // This preview compares enrollment and site only. Processing permission
+    // belongs to verifyEmployerRoute and cannot be inferred from a site match.
+    const { action, revision, comparison, ...route } = e;
     return [route];
   });
   const resolve = syntheticRouter({ enrollments, routes });

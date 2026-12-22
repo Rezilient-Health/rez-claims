@@ -3,6 +3,9 @@ import type { EmployerDirectory, Operator } from '@rez-claims/contracts';
 import { employerPeriod } from '@rez-claims/domain/routing-preview';
 
 const actions: Record<string, string> = {
+  comparisonOff: 'Claim comparison is off. Verify the dated site assignment with Admin.',
+  claimType: 'This site excludes the selected claim type. Check the approved forms.',
+  network: 'The provider network differs. Verify the network version for these dates.',
   site: 'Add a dated route for the required plan and site.',
   route: 'Add a plan route covering this date.',
   coverage: 'Add member coverage for each active plan.',
@@ -30,6 +33,8 @@ export function EmployerReadiness({
   const [scope, setScope] = useState('');
   const [end, setEnd] = useState('');
   const [site, select] = useState('');
+  const [form, setForm] = useState<'' | 'PB' | 'HB_OUTPATIENT'>('');
+  const [network, setNetwork] = useState('');
   const changes = history.map((e) => e.change);
   const sites = new Map(
     changes.flatMap((c) =>
@@ -38,6 +43,9 @@ export function EmployerReadiness({
         : [],
     ),
   );
+  const networks = new Set(changes.flatMap((c) =>
+    c.action === 'add_route' && c.group === group && c.comparison ? [c.comparison.network] : [],
+  ));
   const result = employerPeriod(
     changes,
     group,
@@ -46,6 +54,7 @@ export function EmployerReadiness({
     scope || undefined,
     role,
     sites.get(site),
+    form ? { form, network } : undefined,
   );
   return (
     <section className="panel" aria-label="Employer setup check">
@@ -53,9 +62,8 @@ export function EmployerReadiness({
         <h2>Employer setup check</h2>
       </div>
       <p>
-        Check the selected employer’s saved references and enrollment on a service date or across a
-        period. A required site adds a check to the group review. The proposed reporting group is
-        temporary. This check cannot grant access, verify contract terms or move funds.
+        Choose a site to check a claim type and provider network across the selected dates.
+        These checks do not enable processing or payments.
       </p>
       <div className="op-fields">
         <label>
@@ -68,7 +76,11 @@ export function EmployerReadiness({
         </label>
         <label>
           Required plan and site
-          <select value={site} onChange={(e) => select(e.target.value)}>
+          <select value={site} onChange={(e) => {
+            select(e.target.value);
+            setForm('');
+            setNetwork('');
+          }}>
             <option value="">Group checks only</option>
             {[...sites.keys()].map((key) => (
               <option key={key}>{key}</option>
@@ -84,14 +96,36 @@ export function EmployerReadiness({
             ))}
           </select>
         </label>
+        {site && (
+          <label>
+            Required claim type
+            <select value={form} onChange={(e) => {
+              setForm(e.target.value as typeof form);
+              setNetwork('');
+            }}>
+              <option value="">Site only</option>
+              <option value="PB">Professional (837P)</option>
+              <option value="HB_OUTPATIENT">Hospital outpatient (837I)</option>
+            </select>
+          </label>
+        )}
+        {form && networks.size > 0 && (
+          <label>
+            Required provider network
+            <select value={network} onChange={(e) => setNetwork(e.target.value)}>
+              <option value="">Any assigned network</option>
+              {[...networks].sort().map((n) => <option key={n}>{n}</option>)}
+            </select>
+          </label>
+        )}
       </div>
       {result.error ? (
         <p role="alert">{result.error}</p>
       ) : (
         <>
-          <div role="status">
+          <div role="status" className="setup-results">
             <p>
-              <strong>{result.clear ? 'Sample setup checks passed' : 'Setup needs review'}</strong>{' '}
+              <strong>{result.clear ? (form ? 'Claim comparison setup verified' : 'Sample setup checks passed') : 'Setup needs review'}</strong>{' '}
               · {group}
             </p>
             {result.windows.map((window) => (

@@ -89,11 +89,13 @@ export function employerPeriod(
   reportingGroup: string | undefined,
   role: Operator,
   required?: Site,
+  request?: { form: 'PB' | 'HB_OUTPATIENT'; network?: string },
 ) {
   if (role !== 'admin' && role !== 'sandbox')
     return { error: 'Administrator access required' } as const;
   if (!ServicePeriod.safeParse({ from, through }).success)
     return { error: 'Choose valid dates with the end on or after the start.' } as const;
+  if (request && !required) return { error: 'Choose a plan and site for this claim type.' } as const;
   const people = new Set(
     history.flatMap((e) => (e.group === group && e.action === 'add_coverage' ? [e.personId] : [])),
   );
@@ -111,16 +113,22 @@ export function employerPeriod(
   for (const [i, start] of starts.entries()) {
     const result = employerReadiness(relevant, group, start, reportingGroup, role);
     if (result.error) return { error: result.error } as const;
-    if (
-      required &&
-      !result.records.some(
-        (r) =>
-          r.plan === required.plan &&
-          r.system === required.system &&
-          r.location === required.location,
-      )
-    )
-      result.gaps.push('site');
+    if (required) {
+      const routes = result.records.filter(
+        (r) => r.plan === required.plan && r.system === required.system && r.location === required.location,
+      );
+      if (!routes.length) result.gaps.push('site');
+      if (request && routes.length === 1) {
+        const comparison = routes[0]!.comparison;
+        if (!comparison?.confirmed) result.gaps.push('comparisonOff');
+        else {
+          if (comparison.forms !== 'BOTH' && comparison.forms !== request.form)
+            result.gaps.push('claimType');
+          if (request.network && comparison.network !== request.network)
+            result.gaps.push('network');
+        }
+      }
+    }
     const next = starts[i + 1];
     windows.push({ ...result, through: next ? shiftDay(next, -1) : through });
   }

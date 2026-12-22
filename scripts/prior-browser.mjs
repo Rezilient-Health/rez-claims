@@ -179,6 +179,7 @@ export async function verifyPriorClaims(store, db) {
     await blocked();
     const damaged = (await store.overview(true)).rows.find((r) => r.id === earlier.id);
     assert.equal(damaged.submissionIssue, true);
+    assert.ok(damaged.referenceIssues.includes('SUBMISSION_MISMATCH'));
     assert.equal(damaged.member, '');
     const isolated = zero((await store.list(undefined, first.id, true))[0]);
     assert.equal(isolated.submissionIssue, true);
@@ -186,7 +187,7 @@ export async function verifyPriorClaims(store, db) {
     assert.equal(isolated.personId, null);
     const queue = await browser.newPage();
     for (const [team, id, title] of [
-      ['admin', earlier.id, 'Check original 837'],
+      ['admin', earlier.id, 'Operations · Verify original 837'],
       ['admin', current.id, 'Verify prior comparison'],
       ['reviewer', current.id, 'Verify prior comparison'],
     ]) {
