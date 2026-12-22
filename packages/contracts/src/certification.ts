@@ -1,6 +1,6 @@
 import type { Overview } from './operations.js';
 import { z } from 'zod';
-import { ediKey, type EdiVersion } from './ediTemplates.js';
+import { intakeResponses, ediKey, type EdiVersion } from './ediTemplates.js';
 
 export const formats = {
   '837P': 'professional',
@@ -134,12 +134,19 @@ export function certificationPreparation(
   if (!profile.payerId) missing.Identifiers.push('Payer ID');
 
   const replies = outbound
-    ? [['835 acknowledgment', profile.remitReply]] as const
-    : [['TA1', profile.ta1], ['999', profile.syntax], ['277CA', profile.claim]] as const;
-  for (const [label, value] of replies)
-    if (value === 'Confirm') missing.Responses.push(label);
-  const expectsReply = replies.some(([, value]) => value !== 'Not requested');
-  if (expectsReply && !profile.deadline) missing.Responses.push('Response window');
+    ? [{ label: '835 acknowledgment', rule: profile.remitReply, issuer: 'Trading partner', window: profile.deadline }]
+    : intakeResponses.map(({ label, key, issuer, window }) => ({
+        label, rule: profile[key], issuer: profile[issuer] ?? 'Confirm',
+        window: profile[window] || profile.deadline,
+      }));
+  const active = replies.filter((r) => r.rule !== 'Not requested');
+  for (const r of active)
+    if (r.rule === 'Confirm') missing.Responses.push(r.label);
+  for (const r of active) {
+    if (r.issuer === 'Confirm') missing.Responses.push(r.label + ' issuer');
+    if (!r.window) missing.Responses.push(outbound ? 'Response window' : r.label + ' response window');
+  }
+  const expectsReply = active.some((r) => outbound || r.issuer !== 'Trading partner');
   if (profile.duplicate === 'Confirm') missing.Responses.push('Duplicate handling');
   if (profile.reused === 'Confirm') missing.Responses.push('Reused control handling');
   if (!outbound && profile.reused === 'TA1 rejection' && profile.ta1 === 'Not requested')

@@ -5,7 +5,7 @@ import { EdiExamples } from './EdiExamples.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  type Overview, blankEdiProfile, ediGuides, ediKey, EdiLibrary, EdiProfile, EdiVersion, wakeMedDraft,
+  intakeResponses, responseIssuers, type Overview, blankEdiProfile, ediGuides, ediKey, EdiLibrary, EdiProfile, EdiVersion, wakeMedDraft,
 } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
 import './ediTemplates.css';
@@ -19,6 +19,8 @@ const names = {
   payerId: 'Payer ID', professional: '837P', institutional: '837I', remittance: '835',
   routeAlias: 'Route alias', transport: 'File transport', ta1: 'TA1 · Interchange',
   syntax: '999 · File syntax', claim: '277CA · Claim status', remitReply: '835 acknowledgment',
+  ta1Issuer: 'TA1 issuer', syntaxIssuer: '999 issuer', claimIssuer: '277CA issuer',
+  ta1Minutes: 'TA1 window (minutes)', syntaxMinutes: '999 window (minutes)', claimMinutes: '277CA window (minutes)',
   deadline: 'Response window (minutes)', release: '835 release', batching: '835 grouping',
   duplicate: 'Identical file', reused: 'Reused control',
 };
@@ -27,7 +29,7 @@ const fields = Object.keys(names) as Field[];
 const transactions = ['professional', 'institutional', 'remittance'] as const;
 const titles = ['Professional claims', 'Institutional claims', 'Remittance advice'];
 const describe = (p: EdiProfile) => [p.partner, p.employer, p.environment].join(' · ');
-const value = (v: string | boolean) => typeof v === 'boolean' ? (v ? 'Included' : 'Excluded') :
+const value = (v: string | boolean | undefined) => typeof v === 'boolean' ? (v ? 'Included' : 'Excluded') :
   !v || v === 'Confirm' ? 'To confirm' : v;
 
 function download(p: EdiProfile, revision: string) {
@@ -42,7 +44,13 @@ function download(p: EdiProfile, revision: string) {
         (k === 'remittance' ? 'Rezilient → ' + p.partner : p.partner + ' → Rezilient');
     }),
     '', '## Exchange settings', '',
-    ...fields.filter((k) => typeof p[k] !== 'boolean').map((k) => '- ' + names[k] + ' — ' + value(p[k])),
+    ...fields.filter((k) => typeof p[k] !== 'boolean' && !k.endsWith('Issuer') && !k.endsWith('Minutes'))
+      .map((k) => '- ' + names[k] + ' — ' + value(p[k])),
+    ...((p.professional || p.institutional) ? intakeResponses.filter(r => p[r.key] !== 'Not requested').map(r => {
+      const minutes = p[r.window] || p.deadline;
+      const issuer = p[r.issuer] === 'Trading partner' ? p.partner : value(p[r.issuer]);
+      return '- ' + r.label + ' issuer — ' + issuer + ' · Window — ' + (minutes ? minutes + ' minutes' : 'To confirm');
+    }) : []),
     '', '## Review before testing', '',
     '- Confirm sender, receiver, payer and payee identifiers for each direction.',
     '- Confirm test and production directories, file naming, encryption and pickup schedules separately.',
@@ -144,12 +152,21 @@ function Editor({ library, disabled, settings, settingsRevision }: { settings: O
   });
   function field(k: Exclude<Field, typeof transactions[number]>, options?: readonly string[]) {
     const locked = !!base && ['partner', 'employer', 'environment'].includes(k);
-    const change = (v: string) => { notify(''); setDraft({ ...draft, [k]: v }); };
+    const change = (v: string) => {
+      notify('');
+      const next = { ...draft, [k]: v };
+      const response = intakeResponses.find(r => r.key === k);
+      if (response && v === 'Not requested') {
+        delete next[response.issuer];
+        delete next[response.window];
+      }
+      setDraft(next);
+    };
     return (
       <label key={k}>{names[k]}
-        {options ? <select aria-label={names[k]} value={draft[k]} disabled={locked || older} onChange={(e) => change(e.target.value)}>
+        {options ? <select aria-label={names[k]} value={draft[k] ?? 'Confirm'} disabled={locked || older} onChange={(e) => change(e.target.value)}>
           {options.map((v) => <option value={v} key={v}>{value(v)}</option>)}
-        </select> : <input aria-label={names[k]} value={draft[k]} placeholder="To confirm" autoComplete="off"
+        </select> : <input aria-label={names[k]} value={draft[k] ?? ''} placeholder={k.endsWith('Minutes') && draft.deadline ? 'Default · ' + draft.deadline : 'To confirm'} autoComplete="off"
           readOnly={locked || older} onChange={(e) => change(e.target.value)}
           aria-invalid={problems.includes(names[k])} />}
       </label>
@@ -225,11 +242,24 @@ function Editor({ library, disabled, settings, settingsRevision }: { settings: O
           <div className="edi-fields">{field('partnerQualifier')}{field('partnerIsa')}{field('partnerGs')}
             {field('rezQualifier')}{field('rezIsa')}{field('rezGs')}{field('payerId')}</div>
         </>}
-        {section === 'Responses' && <div className="edi-fields">
-          {field('ta1', ack)}{field('syntax', ack)}{field('claim', ack)}{field('remitReply', ack)}
-          {field('deadline')}{field('duplicate', ['Confirm', 'Link and suppress', 'Manual review'])}
-          {field('reused', ['Confirm', 'TA1 rejection', 'Manual review'])}
-        </div>}
+        {section === 'Responses' && <>
+          <div className="edi-fields">
+            {field('deadline')}{field('duplicate', ['Confirm', 'Link and suppress', 'Manual review'])}
+            {field('reused', ['Confirm', 'TA1 rejection', 'Manual review'])}
+          </div>
+          {(draft.professional || draft.institutional) && <div className="edi-ownership">
+            <h3>837 acknowledgments</h3>
+            <p>Set the issuer from the partner agreement. Leave a window blank to use the default above.</p>
+            {intakeResponses.map(r => <div className="edi-fields" key={r.key}>
+              {field(r.key, ack)}
+              {draft[r.key] !== 'Not requested' && <>
+                {field(r.issuer, responseIssuers)}
+                {field(r.window)}
+              </>}
+            </div>)}
+          </div>}
+          {draft.remittance && <div className="edi-fields">{field('remitReply', ack)}</div>}
+        </>}
         {section === 'Delivery' && <div className="edi-fields">
           {field('transport', ['Confirm', 'S3', 'SFTP', 'HTTPS'])}{field('routeAlias')}
           {field('release', ['Confirm', 'Initiation', 'Settlement'])}

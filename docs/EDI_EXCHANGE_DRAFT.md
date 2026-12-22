@@ -112,6 +112,8 @@ In Operations → File intake, expand an indexed claim in a generated mixed file
 
 Use **Analyze 837** and the transaction shortcut to inspect ST02, then return to the selected CLM01 or LX01. Trace repeated claim references by interchange, group, transaction and segment. The worker compares the verified index with the original archive. The UI uses the server's verified fixture reconstruction. No partner implementation guide has been certified.
 
+In Settings → EDI templates → Responses, Admin records each proposed issuer and response window from the written agreement. A blank per-response window uses the shared default. When both are blank the window remains open. Older drafts and copies have no assigned issuer until reviewed. Selecting Not requested clears the issuer and override. Review each saved test direction under Certification. A partner-issued response is outside Rezilient’s outbound queue. No selection triggers a send, grants a login or records acceptance.
+
 Before sending anything, confirm who issues TA1 for envelope errors, who sends functional and claim acknowledgments, how held claims are reported, and each deadline and retry policy. The local comparison covers valid mixed test envelopes only. It does not assign external duties or deadlines.
 
 ### Rehearse both billing types locally

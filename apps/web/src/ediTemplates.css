@@ -118,3 +118,11 @@
 .cert-preparation > div { border-top: 1px solid #dce6ef; padding: 10px 0 }
 .cert-preparation > div p { margin: 4px 0 0; overflow-wrap: anywhere }
 .edi-library .cert-plan { margin: 0; font-size: 14px }
+
+.edi-ownership {container-type:inline-size;display:grid;gap:14px;min-width:0;background:#f2f7fe;padding:16px;border-radius:12px}
+.edi-ownership :is(h3,p) {margin:0}
+.edi-ownership .edi-fields {grid-template-columns:repeat(auto-fit,minmax(min(184px,100%),1fr))}
+.edi-ownership .edi-fields + .edi-fields {border-top:1px solid #d4dfed;padding-top:14px}
+@container (max-width:580px) {
+  .edi-ownership .edi-fields {grid-template-columns:minmax(0,1fr)}
+}
