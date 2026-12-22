@@ -80,6 +80,10 @@ Run the [worker cases](../apps/worker/tests/posting.test.ts) with both forms and
 
 Admin opens Operations → Settings → EDI templates → Review template → Certification on a saved Test version. Record synthetic references to enrollment, partner contact, internal test owner, guide, paired files and agreed criteria. Keep actual contacts and documents in the authorized evidence system. The agreed test date starts the evidence window. A revised plan restarts all seven checks while preserving earlier entries.
 
+Open **Saved configuration** for the selected direction. Check payer, interchange and application identifiers, the saved transport and alias, test environment, response rules, and the file and reply directories. For the outbound 835, also reconcile grouping and release timing with Finance. The checklist compares saved values only. A field match does not verify folder access or external approval. A written test result can remain in history with unresolved configuration work.
+
+After an accepted response, use **Start a retest** to record new evidence. Canceling leaves the prior record unchanged. Saving a test result clears the current written status but preserves it in history. A new plan restarts all seven cases. A decline for one direction leaves both other directions unchanged.
+
 Follow the [certification workflow](workflows/certification.md) separately for inbound 837P, inbound 837I and outbound 835. Retest each failure with a new reference. A written response requires its own reference and date. The internal confirmation records what the administrator reviewed. It cannot verify the external document, authorize live exchange or establish Epic posting. No partner access is granted.
 
 R10 and R11 remain open. Obtain the agreed environment and identifiers, enrollment, schedule, guide, paired examples, TA1/999/277CA responsibility and timing, pickup and replay conventions and written results by direction. Confirm posting separately with the responsible HB and PB owners. Run `node scripts/edi-template-drill.mjs` in the isolated lab to verify the controls.
@@ -109,3 +113,9 @@ In Operations → File intake, expand an indexed claim in a generated mixed file
 Use **Analyze 837** and the transaction shortcut to inspect ST02, then return to the selected CLM01 or LX01. Trace repeated claim references by interchange, group, transaction and segment. The worker compares the verified index with the original archive. The UI uses the server's verified fixture reconstruction. No partner implementation guide has been certified.
 
 Before sending anything, confirm who issues TA1 for envelope errors, who sends functional and claim acknowledgments, how held claims are reported, and each deadline and retry policy. The local comparison covers valid mixed test envelopes only. It does not assign external duties or deadlines.
+
+### Rehearse both billing types locally
+
+Run `npm run test:exchange -- --browser --restore` for the professional claim and repeat with `--facility` for the institutional claim. Both runs receive all 14 generated scenarios. The selected claim goes through independent reviewer and Finance actions, bank submission, response recovery and restart on loopback HTTP and SFTP. Compare the selected 837 type and test allowance against the reserved amount, the single outbound remittance and the returned balance. The fixture allowances are $125 for VISIT and $400 for SITE. They have no contractual authority.
+
+The rehearsal uses a synthetic envelope and JSON remittance. Passing it verifies application behavior only. Retain separate evidence for X12 conformance, FinThrive S3 connectivity and independent HB and PB posting in Epic.

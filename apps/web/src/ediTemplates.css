@@ -115,3 +115,6 @@
   background: #eaf2ff;
   border-color: #cfdef7;
 }
+.cert-preparation > div { border-top: 1px solid #dce6ef; padding: 10px 0 }
+.cert-preparation > div p { margin: 4px 0 0; overflow-wrap: anywhere }
+.edi-library .cert-plan { margin: 0; font-size: 14px }

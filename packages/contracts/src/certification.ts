@@ -1,3 +1,4 @@
+import type { Overview } from './operations.js';
 import { z } from 'zod';
 import { ediKey, type EdiVersion } from './ediTemplates.js';
 
@@ -107,4 +108,57 @@ export function verifyEntry(
     (last.action !== 'test' || (next.result === 'Accepted' && !progressFor(entries).complete))
   )
     throw Error('INVALID_EVIDENCE');
+}
+
+// Compare only the saved test template and saved connection settings. A written
+// test response remains evidence even if configuration work is outstanding.
+export function certificationPreparation(
+  profile: EdiVersion['profile'],
+  format: Certification['format'],
+  settings: Overview['settings'],
+) {
+  if (profile.environment !== 'Test' || !profile[formats[format]]) throw Error('INVALID_DIRECTION');
+  const outbound = format === '835';
+  const route = settings.connections[outbound ? 'remit' : 'inbound'];
+  const reply = settings.connections[outbound ? 'response' : 'outbound'];
+  const missing = {
+    Identifiers: [] as string[],
+    Responses: [] as string[],
+    Delivery: [] as string[],
+    'Environment & defaults': [] as string[],
+  };
+  if (!profile.partnerQualifier || !profile.partnerIsa || !profile.partnerGs)
+    missing.Identifiers.push('Partner interchange and application IDs');
+  if (!profile.rezQualifier || !profile.rezIsa || !profile.rezGs)
+    missing.Identifiers.push('Rezilient interchange and application IDs');
+  if (!profile.payerId) missing.Identifiers.push('Payer ID');
+
+  const replies = outbound
+    ? [['835 acknowledgment', profile.remitReply]] as const
+    : [['TA1', profile.ta1], ['999', profile.syntax], ['277CA', profile.claim]] as const;
+  for (const [label, value] of replies)
+    if (value === 'Confirm') missing.Responses.push(label);
+  const expectsReply = replies.some(([, value]) => value !== 'Not requested');
+  if (expectsReply && !profile.deadline) missing.Responses.push('Response window');
+  if (profile.duplicate === 'Confirm') missing.Responses.push('Duplicate handling');
+  if (profile.reused === 'Confirm') missing.Responses.push('Reused control handling');
+  if (!outbound && profile.reused === 'TA1 rejection' && profile.ta1 === 'Not requested')
+    missing.Responses.push('Resolve conflicting TA1 instructions');
+  if (profile.transport === 'Confirm' || profile.transport !== route.transport)
+    missing.Delivery.push('Match the saved ' + route.transport + ' transport');
+  if (!profile.routeAlias || profile.routeAlias !== settings.partner)
+    missing.Delivery.push('Match the saved partner alias');
+  if (outbound) {
+    if (profile.release === 'Confirm' || profile.release.toUpperCase() !== settings.trigger)
+      missing.Delivery.push('Match the saved 835 release timing');
+    if (profile.batching === 'Confirm') missing.Delivery.push('835 grouping');
+  }
+  if (settings.environment !== 'test-preview')
+    missing['Environment & defaults'].push('Select Test preview');
+  return {
+    route: route.path,
+    reply: expectsReply ? reply.path : null,
+    gaps: Object.entries(missing).filter(([, items]) => items.length),
+    liveAllowed: false as const,
+  };
 }

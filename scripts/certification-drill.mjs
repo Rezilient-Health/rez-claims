@@ -9,6 +9,14 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await click('Certification');
   const region = panel.getByRole('region', { name: 'Partner certification' });
   const [draft] = await local.ediVersions();
+  const review = region.locator('.cert-preparation');
+  await review.locator('summary').click();
+  await review.getByText(/Payer ID/).waitFor();
+  await review.getByText(/999 · 277CA/).waitFor();
+  assert.equal(await review.getByText(/835 grouping/).count(), 0);
+  const saved = (await local.overview()).settings.connections;
+  await review.getByText(saved.inbound.path, {exact:true}).waitFor();
+  await review.getByText('Reply · ' + saved.outbound.path, {exact:true}).waitFor();
   const scope = {
     key: ediKey(draft.profile),
     version: 1,
@@ -72,15 +80,49 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await click('Review template');
   await click('Certification');
   await region.getByText(/Written test response · Accepted/).waitFor();
+  assert.equal(await region.locator('form').count(), 0);
+  await region.getByText('Test owner · SYN-OWNER · Agreed date · 2026-01-02', {exact:true}).waitFor();
+  await click('Start a retest');
+  await region.getByText(/moves the accepted response to history/).waitFor();
+  await click('Cancel retest');
+  assert.equal((await local.certificationLog()).length, 10);
+  await review.locator('summary').click();
+  await review.getByText(/Payer ID/).waitFor();
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 840 });
+    await checkPhonePanel(page,region);
+    if (process.env.CERT_SHOTS)
+      await region.screenshot({path:process.env.CERT_SHOTS+'ready-'+width+'.png'});
+  }
+  await page.setViewportSize(original);
   for (const [format, direction] of [
     ['835', 'Outbound'],
     ['837I', 'Inbound'],
   ]) {
     await click(format + ' · ' + direction);
     await region.getByText(/0 of 7 passed/).waitFor();
+    if (format === '835') {
+      await review.locator('summary').click();
+      await review.getByText(/835 grouping/).waitFor();
+      await review.getByText(saved.remit.path, {exact:true}).waitFor();
+      await review.getByText('Reply · ' + saved.response.path, {exact:true}).waitFor();
+      assert.equal(await review.getByText(/277CA/).count(), 0);
+    }
     assert.equal(await post({ ...plan, format }), 200);
   }
   assert.equal((await local.certificationLog()).length, 12);
+  const outbound = {...test, format:'835', reference:'SYN-OUT'};
+  assert.equal(await post(outbound),200);
+  assert.equal(await post({...response, format:'835', result:'Declined', base:2, reference:'SYN-DECLINE'}),200);
+  assert.equal(await post({...outbound, base:3}),400);
+  await page.reload();
+  await click('Review template');
+  await click('Certification');
+  await click('835 · Outbound');
+  await region.getByText(/Declined. Review the reply/).waitFor();
+  await region.getByText(/1 of 7 passed/).waitFor();
+  assert.equal(await post({...outbound, base:3, reference:'SYN-OUT-RETEST'}),200);
+  assert.equal(await post({...response, format:'835', base:4, reference:'SYN-OUT-REPLY'}),400);
   await assert.rejects(db.query('DELETE FROM edi_certification'), /append only/);
   const settings = (await local.overview()).settings;
   await local.operate({ action: 'configure', version: 0, settings });
