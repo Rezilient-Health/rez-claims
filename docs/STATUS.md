@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1720 · CI verification of registered reports · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1802 · 2.6 Dispute case · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.4 Prior financial exposure · local, pending acceptance |
-| Current item | CI verification of registered reports · RP-1720 |
+| Previous item | 2.5 Voids and reversals · local, pending acceptance |
+| Current item | 2.6 Dispute case · RP-1802 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1752-prior-variance / 380ef56 |
-| Scope / paths | Claim action warning under concurrent refresh |
-| Next concrete step | Reproduce the missing schedule warning from the main run for PR #136 |
-| Next item in phase | 2.5 Voids and reversals · RP-1751 |
-| Next queued package | 2.5 Voids and reversals · RP-1751 |
+| Branch / base | work/rp-1751-void-controls / cc599a5 |
+| Scope / paths | Finance dispute case and independent authorization |
+| Next concrete step | Check independent review permissions after escalation and a subsequent proposal |
+| Next item in phase | 2.7 Underpayment and overpayment · RP-1802 |
+| Next queued package | 2.7 Underpayment and overpayment · RP-1802 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 2.5 Voids and reversals
+
+Unified void and replacement test header verification. Checked seven altered void envelopes and wrong receiver qualifiers on all three linked documents with fresh digests. Passed 429 checks and both managed and Finance database browser drills, including failed offset rollback and concurrent staging. Separate CI fix in PR #156 reproduced early POST release and passed the full registered report drill locally on main. Hosted result pending.
 
 ## December 21 · 2.4 Prior financial exposure
 

@@ -90,6 +90,22 @@ const prior = {
   },
 };
 const voidItem = inspectTestSubmissions(file('P-void'))[0];
+assert.equal(verifiedSettlement(voidItem, prior, 'REVIEW_REVERSAL_AND_835').authorized, true);
+for (const [from, to] of [
+  ['ISA*00*          ', 'ISA*01*SYNTHETIC '],
+  ['*00*          *ZZ*SYN-REZ', '*00*TEST      *ZZ*SYN-REZ'],
+  ['ZZ*SYN-REZ', 'XX*SYN-REZ'],
+  ['ZZ*SYN-PARTNER', 'XX*SYN-PARTNER'],
+  ['00501*000000103', '00401*000000103'],
+  ['*X*005010X221A1', '*Y*005010X221A1'],
+  ['BPR*I*0', 'BPR*I*1'],
+]) {
+  const changed = document.replace(from, to);
+  assert.notEqual(changed, document);
+  const correction = { ...prior.correction, document: changed, approvedDigest: hash(changed) };
+  const result = verifiedSettlement(voidItem, { ...prior, correction }, 'REVIEW_REVERSAL_AND_835');
+  assert.equal(result.authorized, false);
+}
 for (const change of [
   { form: '837I' },
   { issues: ['CLAIM_HEADER'] },

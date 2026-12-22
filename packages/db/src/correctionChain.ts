@@ -8,7 +8,8 @@ import {
   type EmployeeAudit,
   type ProcessingPolicy,
 } from '@rez-claims/contracts';
-import { inspectEnvelope, type Submission } from '@rez-claims/x12';
+import type { Submission } from '@rez-claims/x12';
+import { testCorrectionEnvelope } from './testCorrectionEnvelope.js';
 import type { activeDispute } from './dispute.js';
 import type { Prisma } from './generated/prisma/client.js';
 
@@ -44,10 +45,7 @@ export function verifyCorrectionChain(item: Submission, a: Adjustment, input: un
     reverse = false,
   ) {
     if (hash(file.document) !== file.approvedDigest) throw Error('UNVERIFIED_DOCUMENT');
-    const { segments: s } = inspectEnvelope(Buffer.from(file.document), {
-      usage: 'T',
-      versions: ['005010X221A1'],
-    });
+    const s = testCorrectionEnvelope(file.document);
     const control = s[0]?.[13],
       trace = s[4]?.[2];
     if (
@@ -55,18 +53,6 @@ export function verifyCorrectionChain(item: Submission, a: Adjustment, input: un
       !trace ||
       controls.has(control) ||
       traces.has(trace) ||
-      s.map((r) => r[0]).join('/') !== 'ISA/GS/ST/BPR/TRN/N1/CLP/SE/GE/IEA' ||
-      s[0]?.[6]?.trim() !== 'SYN-REZ' ||
-      s[0]?.[8]?.trim() !== 'SYN-PARTNER' ||
-      s[0]?.[1] !== '00' ||
-      s[0]?.[2]?.trim() ||
-      s[0]?.[3] !== '00' ||
-      s[0]?.[4]?.trim() ||
-      s[1]?.[1] !== 'HP' ||
-      s[1]?.[2] !== 'SYN-CLAIMS' ||
-      s[1]?.[3] !== 'SYN-INBOX' ||
-      s[2]?.[1] !== '835' ||
-      s[3]?.join('*') !== 'BPR*I*0*C*NON' ||
       s[4]?.join('*') !== 'TRN*1*' + trace ||
       s[5]?.join('*') !== 'N1*PE*SAMPLE PROVIDER*XX*' + files!.provider ||
       s[6]?.join('*') !==

@@ -111,6 +111,13 @@ export async function verifyAdjustment({
     reversal: remit('000000702', 'SYN-REV', 'SYN-P*22*-100.00*-1.00'),
     subsequent: remit('000000703', 'SYN-NEW', 'SYN-000000913*1*150.25*30.00'),
   };
+  for (const part of ['original', 'reversal', 'subsequent']) {
+    const document = docs[part].document.replace('ZZ*SYN-PARTNER', 'XX*SYN-PARTNER');
+    assert.notEqual(document, docs[part].document);
+    const approvedDigest = createHash('sha256').update(document).digest('hex');
+    history.settlement.correctionFiles = { ...docs, [part]: { document, approvedDigest } };
+    assert.equal((await review()).exposure.chain, undefined);
+  }
   for (const reversal of [
     remit('000000702', 'SYN-REV', 'SYN-P*22*-100.00*-2.00'),
     remit('000000702', 'X', 'SYN-P*22*-100.00*-1.00'),
