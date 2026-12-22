@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1737 · 4.9 Benefit design · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1740 · 4.10 Finalization · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.9 Benefit design
+
+RP-1737 · D2. Compare individual and family closing credits after corrections, late events or reversals even when the family total or amounts due stay unchanged. Verified 467 tests, the Operations benefits browser sequence, responsive diagrams and 390px and 1440px captures. These isolated examples cannot set real plan terms or member liability. PR #234 at 656a391 awaits CI.
 
 ## December 22 · 4.8 Zero-pay resolution
 
@@ -132,15 +136,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.8 Zero-pay resolution · local, pending acceptance |
-| Current item | 4.9 Benefit design · RP-1737 |
+| Previous item | 4.9 Benefit design · local, pending acceptance |
+| Current item | 4.10 Finalization · RP-1740 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1738-recheck-disputed-price / ca2dc4b |
-| Scope / paths | Original price verification before linked dispute comparisons |
-| Next concrete step | Verify allocation, late changes, same-day ordering, reversal and rollover in the isolated benefits lab. |
-| Next item in phase | 4.10 Finalization |
-| Next queued package | 4.10 Finalization |
+| Branch / base | work/rp-1737-deductible-history / 656a391 |
+| Scope / paths | Benefits lab closing credits by year |
+| Next concrete step | Verify finalization against mismatched lines and totals, unresolved holds and unapproved outcomes. |
+| Next item in phase | 4.11 Ownership and scope |
+| Next queued package | 4.11 Ownership and scope |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

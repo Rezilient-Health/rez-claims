@@ -1488,9 +1488,20 @@ operations: try {
   await standard.getByText(/Replays ignored · 1/).waitFor();
   await button('Reverse SYN-1').click();
   await standard.getByText('Member $760.00', { exact: true }).waitFor();
+  await impact.getByText('Subscriber $1,000.00 → $600.00').waitFor();
+  await impact.getByText('Dependent $500.00 → $900.00').waitFor();
+  await impact.getByText('Family $1,500.00 → $1,500.00').waitFor();
+  await checkPhonePanel(p, standard);
+  if (process.env.BENEFIT_SHOTS)
+    for (const width of [1440, 390]) {
+      await p.setViewportSize({width, height:900});
+      await impact.screenshot({path: process.env.BENEFIT_SHOTS + width + '.png'});
+    }
   await p.getByLabel('Benefit service date').fill('2027-01-01');
   await button('Add sample service').click();
   await standard.getByText('Member $1,260.00', { exact: true }).waitFor();
+  await impact.getByText('2027 closing deductible credits').waitFor();
+  assert.equal(await impact.getByText('2026 closing deductible credits').count(), 0);
   await p.getByLabel('Opening balances').selectOption('Missing');
   await standard.getByRole('alert').waitFor();
   assert.equal(await standard.locator('progress').count(), 0);

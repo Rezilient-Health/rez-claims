@@ -317,3 +317,28 @@ test('aggregate family credit can exceed one individual limit and never crosses 
   const split = claimCostShare(aggregate, credits, 'Subscriber', [{date:first.date,allowed:10000}],10000)!;
   assert.deepEqual([split.responsibility,split.planShare], [2800,7200]);
 });
+
+test('closing credits expose a shift within a family even with no family total change', () => {
+  const next = { ...first, id: 'SYN-NEXT', date: '2027-01-01' };
+  const events = [first, second, next, reverse];
+  const effect = benefitImpact(plan, opening, events)!;
+  assert.deepEqual(effect.credits, [{
+    from: { year: 2026, Subscriber: 10000, Dependent: 5000 },
+    to: { year: 2026, Subscriber: 6000, Dependent: 9000 },
+  }]);
+  assert.deepEqual(benefitImpact(plan, opening, [...events, reverse])!.credits, []);
+  const added = benefitImpact(plan, opening, [...events, {...next, id:'SYN-2027',member:'Dependent'}])!;
+  assert.deepEqual(added.credits.map(c => c.to.year), [2027]);
+});
+
+test('a corrected opening can change closing credit with identical service amounts', () => {
+  const corrected = [{...opening[0]!, Subscriber: 7500}, opening[1]!];
+  for (const design of ['EMBEDDED','AGGREGATE'] as const) {
+    const result = openingImpact({...plan, design, hsa:true}, opening, corrected, [{...first, allowed:2000}])!;
+    assert.deepEqual(result.changes, []);
+    assert.deepEqual(result.credits, [{
+      from:{year:2026, Subscriber:8000, Dependent:2000},
+      to:{year:2026, Subscriber:9500, Dependent:2000},
+    }]);
+  }
+});
