@@ -40,6 +40,15 @@ export const TestPostingReport = z.strictObject({
         claim: ref,
         control: ref,
         line: ref,
+        // Retain incomplete observations for follow-up without assigning the payment.
+        service: z.strictObject({
+          procedure: z.string().regex(/^[A-Z0-9]{5}$/),
+          modifiers: z.array(z.string().regex(/^[A-Z0-9]{2}$/)).max(4)
+            .refine(values => new Set(values).size === values.length),
+          revenue: z.string().regex(/^\d{4}$/).optional(),
+          date: z.iso.date(),
+          units: z.int().positive().max(999999999),
+        }).optional(),
         posted: cents,
         co45: cents,
         pr3: cents,

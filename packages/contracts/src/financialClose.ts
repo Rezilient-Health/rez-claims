@@ -82,9 +82,16 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
   if (!evidence.success) throw Error('INVALID_POSTING');
   const data = evidence.data;
   const sent = Date.parse(doc.sentAt);
-  const upstream = new Set(
-    [run.id, doc.id, claim.id, row.reference].map((id) => id.toLowerCase()),
-  );
+  const upstream = new Set([run.id.toLowerCase(), row.reference.toLowerCase()]);
+  for (const item of run.claims) {
+    upstream.add(item.id.toLowerCase());
+    for (const document of item.documents) upstream.add(document.id.toLowerCase());
+    for (const event of item.events) {
+      if (event.bank_reference) upstream.add(event.bank_reference.toLowerCase());
+      if (event.action === 'PAYMENT_RETURNED' && event.evidence_ref)
+        upstream.add(event.evidence_ref.toLowerCase());
+    }
+  }
   if (
     data.batch !== run.id ||
     data.trace !== claim.id ||
@@ -102,7 +109,7 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
   const observations = new Map(data.lines.map((l) => [l.line, l]));
   const events = data.lines.flatMap((l) => (l.reversalOf ? [l.event, l.reversalOf] : [l.event]));
   if (
-    events.some((id) => upstream.has(id.toLowerCase())) ||
+    events.some((id) => upstream.has(id.toLowerCase()) || id.toLowerCase() === data.source.toLowerCase()) ||
     new Set(events.map((id) => id.toLowerCase())).size !== events.length ||
     observations.size !== data.lines.length ||
     data.lines.some((l) => l.reversalOf && (!l.workqueue || l.posted !== 0))
@@ -152,6 +159,7 @@ export function postingPosition(
   const viewer = scope.safeParse(selected[0]!.grant).data?.employee;
   if (!viewer) throw Error('CLOSE_DISABLED');
   const seen = new Set<string>(),
+    sources = new Set<string>(),
     events = new Set<string>();
   const register = paymentRegister(run);
   const rows = selected.map(({ grant, posting }) => {
@@ -197,9 +205,13 @@ export function postingPosition(
             ? 'Posting pending'
             : 'Settlement or remittance pending',
       };
+    const source = check.evidence.source.toLowerCase();
+    if (events.has(source)) throw Error('DUPLICATE_POSTING_EVENT');
+    sources.add(source);
     for (const line of check.evidence.lines) {
       for (const event of line.reversalOf ? [line.event, line.reversalOf] : [line.event]) {
-        if (events.has(event.toLowerCase())) throw Error('DUPLICATE_POSTING_EVENT');
+        if (events.has(event.toLowerCase()) || sources.has(event.toLowerCase()))
+          throw Error('DUPLICATE_POSTING_EVENT');
         events.add(event.toLowerCase());
       }
     }

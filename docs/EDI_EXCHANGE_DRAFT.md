@@ -100,6 +100,19 @@ The test publisher binds one payment trace to one interchange control in the pri
 
 This is a local test safeguard. Confirm trace uniqueness, partner control scope, corrections and redelivery procedures with Finance and FinThrive before enabling any external exchange.
 
+### Synthetic posting crosswalk · RP-1746 and RP-1803
+
+| Check | Archived 835 | Independent report |
+| --- | --- | --- |
+| Interchange and payment | ISA13, TRN02 and approved payee | Match the control, trace, recipient, employer and revision. |
+| Claim | CLP01 and CLP07 | Match submitter reference and control within the HB or PB report. |
+| Service | REF with qualifier 6R, SVC01, SVC04, SVC05 and DTM with qualifier 472 | Match line reference, procedure, ordered modifiers, HB revenue code, units and service date. |
+| Dollars | SVC02, SVC03, CO 45 and approved PR 3 | Compare posted cents and both adjustments separately. |
+
+One report can cover multiple claims. Keep its source identifier separate from every posting and reversal event across the selection. Reject claim, bank and document identifiers from the same batch as posting evidence.
+
+If service evidence is missing or disputed, Finance retains the observation and workqueue reference but leaves posted and outstanding amounts unassigned for that line. Pricing compares the submitted modifiers against the approved service before any correction. Confirm the available report fields and normalization rules with WakeMed before accepting an Epic result.
+
 ### Reversal evidence for Epic posting · RP-1803
 
 Finance may supply a trusted `originalReport` reference containing the earlier source ID and SHA-256 of its complete archived posting record. The current report supplies the reversing event, original event, workqueue and service identifiers. Compare the two reports separately from the bank and the 835 acknowledgment.

@@ -29,6 +29,7 @@ for (const form of ['837I', '837P'] as const)
         lines: [1, 2].map((n) => ({
           reference: 'SYN-L' + n,
           procedure: '99213',
+          modifiers: n === 1 ? ['25', 'GT'] : [],
           ...(form === '837I' ? { revenue: '0450' } : {}),
           units: 1,
           date: '2026-12-08',
@@ -45,6 +46,13 @@ for (const form of ['837I', '837P'] as const)
           control: c.control,
           line: l.reference,
           event: c.reference + '-' + l.reference,
+          service: {
+            procedure: '99213',
+            modifiers: l.reference === 'SYN-L1' ? ['25', 'GT'] : [],
+            ...(form === '837I' ? { revenue: '0450' } : {}),
+            date: '2026-12-08',
+            units: 1,
+          },
           posted: 7000,
           co45: 2500,
           pr3: 500,
@@ -126,6 +134,24 @@ for (const form of ['837I', '837P'] as const)
           check({ ...report, ...patch }),
           /POSTING_SCOPE|INVALID_POSTING_REPORT|DUPLICATE_POSTING|INVALID_REVERSAL/,
         );
+      for (const [index, service] of [
+        undefined,
+        { ...first.service, modifiers: ['GT', '25'] },
+        { ...first.service, procedure: '99214' },
+        { ...first.service, revenue: '0123' },
+        { ...first.service, date: '2026-12-07' },
+        { ...first.service, units: 2 },
+      ].entries()) {
+        const result = await check({ ...report, source: 'SYN-SERVICE-' + index, rows: change({ service }) });
+        assert.equal(result.matched, false);
+        const line = result.lines[0]!;
+        assert.equal(line.outcome, 'UNMATCHED');
+        assert.equal(line.posted, null);
+        assert.equal(line.outstanding, null);
+        assert.equal(line.observedCents, 7000);
+        assert.deepEqual(line.observedService, service ?? null);
+        assert.equal(result.lines[1]?.outcome, 'FULL');
+      }
       const variants: [object, string][] = [
         [{ posted: 6000 }, 'PARTIAL'],
         [{ posted: 0 }, 'ZERO'],
@@ -206,6 +232,10 @@ for (const form of ['837I', '837P'] as const)
         rows: [reverse.rows[0], { ...rows[1], posted: 6999, event: 'SYN-NEW' }],
       });
       assert.equal(corrected.lines[1]?.outcome, 'PARTIAL');
+      await assert.rejects(inspect({
+        ...reverse,
+        rows: [{ ...reverse.rows[0], service: rows[1]!.service }],
+      }), /INVALID_REVERSAL_SOURCE/);
       const reversed = await inspect(reverse);
       assert.equal(reversed.matched, false);
       assert.equal(reversed.lines[0]!.outcome, 'REVERSED');

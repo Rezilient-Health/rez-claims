@@ -35,6 +35,13 @@ export async function inspectTestPosting(
       claim: c.reference,
       control: c.control,
       line: l.reference,
+      service: {
+        procedure: l.procedure,
+        modifiers: l.modifiers ?? [],
+        ...(l.revenue !== undefined && { revenue: l.revenue }),
+        date: l.date,
+        units: l.units,
+      },
       billed: l.billed,
       allowed: l.billed - l.contractual,
       paid: l.paid,
@@ -93,7 +100,7 @@ export async function inspectTestPosting(
       prior.interchange !== data.interchange
     )
       throw Error('INVALID_REVERSAL_SOURCE');
-    const services = new Set(expected.map((e) => key(e.claim, e.control, e.line)));
+    const services = new Map(expected.map((e) => [key(e.claim, e.control, e.line), e.service]));
     const originals = new Map(prior.rows.map((p) => [p.event, p]));
     const uniqueLines = new Set(prior.rows.map((p) => key(p.claim, p.control, p.line)));
     if (originals.size !== prior.rows.length || uniqueLines.size !== prior.rows.length)
@@ -116,6 +123,8 @@ export async function inspectTestPosting(
         previous.posted <= 0 ||
         key(previous.claim, previous.control, previous.line) !== service ||
         !services.has(service) ||
+        !isDeepStrictEqual(services.get(service), previous.service) ||
+        !isDeepStrictEqual(previous.service, row.service) ||
         originals.has(row.event)
       )
         throw Error('INVALID_REVERSAL_SOURCE');
@@ -127,7 +136,9 @@ export async function inspectTestPosting(
     const row = rows.get(id);
     rows.delete(id);
     let outcome: Outcome = 'MISSING';
-    if (row) {
+    const serviceVerified = !!row && isDeepStrictEqual(row.service, e.service);
+    if (row && !serviceVerified) outcome = 'UNMATCHED';
+    else if (row) {
       if (row.reversedEvent) {
         outcome = 'REVERSED';
       } else if (row.posted > e.paid || row.co45 !== e.co45 || row.pr3 !== e.pr3)
@@ -147,8 +158,11 @@ export async function inspectTestPosting(
             posted: linked.get(id)!,
           },
         }),
-      posted: row?.posted ?? null,
-      outstanding: row ? e.paid - row.posted : null,
+      serviceVerified,
+      observedService: row?.service ?? null,
+      observedCents: row?.posted ?? null,
+      posted: serviceVerified ? row.posted : null,
+      outstanding: serviceVerified ? e.paid - row.posted : null,
       event: row?.event,
       workqueue: row?.workqueue,
     };

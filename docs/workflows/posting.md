@@ -5,7 +5,10 @@ flowchart TD
 A[Finance retrieves archived 835 and separate HB or PB report] --> B{Authorized source and matching batch?}
 B -->|Missing or conflicting| C[Request corrected posting evidence]
 B -->|Yes| D[Confirm dated report and compare claim and service references]
-D --> V[Separate the bank balance from line payments and adjustments]
+D --> Service{Procedure, ordered modifiers, date, units and applicable revenue match?}
+Service -->|No| Seen[Keep observed cents separate and leave service balance unknown]
+Seen --> F
+Service -->|Yes| V[Separate the bank balance from line payments and adjustments]
 V --> E{All services and adjustments match?}
 E -->|Missing or unmatched| F[Trace Epic workqueue and request a new report]
 E -->|Partial, zero or excess| G[Investigate payment discrepancy]
@@ -13,7 +16,9 @@ E -->|Reversed| T{Verified earlier report for this service and event?}
 T -->|No| C
 T -->|Yes| H[Compare original posted amount and independent bank return]
 E -->|Full| I[Compare bank, ledger and payment trace]
-I --> J{All amounts agree?}
+I --> Independent{Posting source and events independent of batch, claim, document and bank IDs?}
+Independent -->|No| C
+Independent -->|Yes| J{All amounts agree?}
 J -->|No| G
 J -->|Yes| K[Present comparison for independent Finance review]
 H --> G
