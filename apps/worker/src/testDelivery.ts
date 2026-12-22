@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
-import { buildTestRemittance, type TestRemittance } from '@rez-claims/x12';
+import { buildTestRemittance, inspectEnvelope, type TestRemittance } from '@rez-claims/x12';
 
 type Profile = NonNullable<Parameters<typeof buildTestRemittance>[1]>;
 type Release = {
@@ -54,7 +54,14 @@ export async function publishTest835(
     confirmed: release.confirmed,
   };
   const proof = Buffer.from(JSON.stringify(receipt));
-  await files.assertTraceAvailable(receipt.trace, control);
+  await files.assertTraceAvailable(receipt.trace, control, (original, savedControl, savedTrace) => {
+    const { segments } = inspectEnvelope(original, { usage: 'T', versions: ['005010X221A1'] });
+    const traces = segments.filter(row => row[0] === 'TRN');
+    return segments[0]?.[13] === savedControl &&
+      segments.filter(row => row[0] === 'ST').length === 1 &&
+      segments.some(row => row[0] === 'ST' && row[1] === '835') &&
+      traces.length === 1 && traces[0]?.[1] === '1' && traces[0][2] === savedTrace;
+  });
   await files.archive(digest + '.bin', bytes);
   // Bind the payment trace across interchanges. Exclusive creation serializes
   // competing controls even when both preflight reads see an empty archive.

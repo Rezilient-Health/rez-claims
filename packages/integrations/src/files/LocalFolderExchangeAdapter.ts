@@ -2,6 +2,7 @@ import { constants, type BigIntStats } from 'node:fs';
 import { link, lstat, mkdir, open, readdir, realpath, unlink } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
+import { parseSyntheticObject } from '@rez-claims/domain';
 import type { ClaimFileExchangePort, InboundObject, StoredObject } from '@rez-claims/domain';
 
 const areas = ['inbound','archive','outbound','work','quarantine','error'] as const;
@@ -188,15 +189,39 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
 
   // Rehearsals written before trace indexing only have control receipts.
   // Inspect just this adapter's private 835 approval records. Never scan inbound files.
-  async assertTraceAvailable(trace: string, control: string) {
+  async assertTraceAvailable(
+    trace: string,
+    control: string,
+    matchesLegacy: (bytes: Uint8Array, control: string, trace: string) => boolean,
+  ) {
     await this.path('archive', 'directory-check');
     const keys = await readdir(join(this.root, 'archive'));
     for (const key of keys) {
       if (!/^approval-[0-9]{9}\.json$/.test(key)) continue;
-      const prior = JSON.parse((await this.readFile(await this.path('archive', key))).toString());
-      if (typeof prior?.trace !== 'string' || !/^SYN-[A-Z0-9-]{1,32}$/.test(prior.trace) ||
-          prior.key !== 'test-' + key.slice(9, 18) + '.835')
+      const priorControl = key.slice(9, 18);
+      let prior;
+      try {
+        const proof = await this.readFile(await this.path('archive', key));
+        prior = parseSyntheticObject(proof);
+        if (typeof prior.trace !== 'string' || !/^SYN-[A-Z0-9-]{1,32}$/.test(prior.trace) ||
+            prior.key !== 'test-' + priorControl + '.835' || typeof prior.digest !== 'string')
+          throw Error('VERIFY_PUBLICATION');
+        const indexKey = 'trace-' + hash(Buffer.from(prior.trace)) + '.json';
+        const index = await this.readFile(await this.path('archive', indexKey)).catch(error => {
+          if (isCode(error, 'ENOENT')) return null;
+          throw error;
+        });
+        if (index) {
+          if (!index.equals(proof)) throw Error('VERIFY_PUBLICATION');
+        } else {
+          // After pickup a legacy approval may be the last link to the original trace.
+          const original = await this.readVerifiedArchive(prior.digest);
+          if (!original || !matchesLegacy(original, priorControl, prior.trace))
+            throw Error('VERIFY_PUBLICATION');
+        }
+      } catch {
         throw Error('VERIFY_PUBLICATION');
+      }
       if ((prior.trace === trace) !== (key === 'approval-' + control + '.json'))
         throw Error('OBJECT_CONTENT_CONFLICT');
     }

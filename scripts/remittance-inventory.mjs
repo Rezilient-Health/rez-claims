@@ -72,6 +72,16 @@ const cases = [
     },
   ],
   [
+    'Changed service modifiers',
+    'ALLOCATION_MISMATCH',
+    'Pricing',
+    'Compare the ordered 837 modifiers with the approved service and reprice any correction',
+    ({ batch, profile }) => {
+      batch.claims[0].lines[0].modifiers = ['GT', '25'];
+      profile.payment.claims[0].lines[0].modifiers = ['25', 'GT'];
+    },
+  ],
+  [
     'Invalid date',
     'SERVICE_EVIDENCE',
     'Claims Review',

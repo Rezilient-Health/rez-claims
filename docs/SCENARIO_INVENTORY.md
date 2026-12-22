@@ -64,6 +64,7 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | 837P | Repeated control | DUPLICATE_REFERENCE | Claims Review | Match the original claims and controls before rebuilding |
 | 837P | Invalid reference | TEST_REFERENCE | Operations | Check the archived claim reference against the profile |
 | 837P | Negative amount | TEST_AMOUNT | Finance | Verify the adjustment and route any reversal separately |
+| 837P | Changed service modifiers | ALLOCATION_MISMATCH | Pricing | Compare the ordered 837 modifiers with the approved service and reprice any correction |
 | 837P | Invalid date | SERVICE_EVIDENCE | Claims Review | Compare service dates to the archived 837 and request correction |
 | 837P | Stale copay | COPAY_AUTHORITY | Benefits | Obtain responsibility approval for the current version |
 | 837P | Line variance | LINE_BALANCE | Pricing | Reconcile the service charge, adjustment and responsibility |
@@ -78,6 +79,7 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | 837I | Repeated control | DUPLICATE_REFERENCE | Claims Review | Match the original claims and controls before rebuilding |
 | 837I | Invalid reference | TEST_REFERENCE | Operations | Check the archived claim reference against the profile |
 | 837I | Negative amount | TEST_AMOUNT | Finance | Verify the adjustment and route any reversal separately |
+| 837I | Changed service modifiers | ALLOCATION_MISMATCH | Pricing | Compare the ordered 837 modifiers with the approved service and reprice any correction |
 | 837I | Invalid date | SERVICE_EVIDENCE | Claims Review | Compare service dates to the archived 837 and request correction |
 | 837I | Stale copay | COPAY_AUTHORITY | Benefits | Obtain responsibility approval for the current version |
 | 837I | Line variance | LINE_BALANCE | Pricing | Reconcile the service charge, adjustment and responsibility |

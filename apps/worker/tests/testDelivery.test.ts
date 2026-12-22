@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
@@ -37,6 +37,7 @@ for (const form of ['837P', '837I'] as const)
                 contractual: 2500,
                 units: 1,
                 procedure: '99213',
+                modifiers: ['25', 'GT'],
                 date: '2026-12-08',
                 ...(form === '837I' && { revenue: '0450' }),
               },
@@ -52,6 +53,10 @@ for (const form of ['837P', '837I'] as const)
         payment: { revision, claims: structuredClone(batch.claims), trace, control, cents: 7500 },
       };
       const bytes = buildTestRemittance(batch, profile);
+      assert.match(new TextDecoder().decode(bytes), /SVC\*HC:99213:25:GT\*/);
+      const reordered = structuredClone(batch);
+      reordered.claims[0]!.lines[0]!.modifiers.reverse();
+      await assert.rejects(publishTest835(files, reordered, profile), /ALLOCATION_MISMATCH/);
       const changed = structuredClone(batch);
       changed.claims[0]!.lines[0]!.units = 2;
       await assert.rejects(publishTest835(files, changed, profile), /ALLOCATION_MISMATCH/);
@@ -128,6 +133,18 @@ for (const form of ['837P', '837I'] as const)
       );
       await rm(join(root, 'outbound', receipt.key));
       await assert.rejects(reissue('000000105', trace), /OBJECT_CONTENT_CONFLICT/);
+      // A legacy approval can be the last surviving trace after pickup.
+      const proofPath = join(root, 'archive', 'approval-' + control + '.json');
+      const proof = await readFile(proofPath, 'utf8');
+      try {
+        await writeFile(proofPath, proof.slice(0, -1) + ',"tr\\u0061ce":"SYN-OTHER"}');
+        await assert.rejects(reissue('000000106', trace), /VERIFY_PUBLICATION/);
+        await writeFile(proofPath, JSON.stringify({ ...receipt, trace: 'SYN-OTHER' }));
+        await assert.rejects(reissue('000000107', trace), /VERIFY_PUBLICATION/);
+        assert.deepEqual(await readdir(join(root, 'outbound')), []);
+      } finally {
+        await writeFile(proofPath, proof);
+      }
       const reopened = await LocalFolderExchangeAdapter.create(root);
       await assert.rejects(
         publishTest835(reopened, batch, profile, approved),
