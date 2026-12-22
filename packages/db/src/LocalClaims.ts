@@ -48,6 +48,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { claimsAdapter } from './claimsAdapter.js';
 import { PrismaClient, Prisma } from './generated/prisma/client.js';
 import {
+  TestBenchmark,
   type ServicePeriod,
   type ReplayFinding,
   IntakeStage,
@@ -445,7 +446,7 @@ function simulation(tx: Tx, id: string) {
     },
   };
 }
-async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
+async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod, benchmark?: TestBenchmark) {
   const run = await tx.local_batches.findFirst({
     where: { id: batch, s3_demo: false, ready: true, replay_of: null },
     select: { id: true, reference_version: true },
@@ -513,6 +514,7 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
       id: row.id,
       personId: row.person_id,
       site: fixtureSite(row.scenario),
+      source: { digest: claim.source.sha256, lines: claim.lines.map(line => line.lineNo) },
       dates: claim.lines.map((line) => line.serviceDate),
       billed: claim.billedCents,
       approved: LocalReview.parse(row.review).total ?? 0,
@@ -520,7 +522,7 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
       events: row.events,
     };
   });
-  const report = registeredReport(batch, claims, directory, await journal());
+  const report = registeredReport(batch, claims, directory, await journal(), benchmark);
   await verifyGroup(tx, batch);
   if ((await bankIssues(tx, { batches: [batch] })).size) throw Error('BANK_EVIDENCE_MISMATCH');
   // A queued, pending or rejected 835 can be valid. Verify its evidence
@@ -538,6 +540,7 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
     selected,
     directory,
     await journal(selected.map((c) => c.id)),
+    benchmark,
   );
   return { ...scoped, period };
 }
@@ -547,7 +550,9 @@ export function createLocalClaims(
   exchangeId?: string,
   extended = false,
   bank?: SyntheticClaimBank,
+  reference?: TestBenchmark,
 ) {
+  const benchmark = reference === undefined ? undefined : TestBenchmark.parse(reference);
   // Local multi-write operations share a bounded transaction window, including
   // claim intake, payment group updates and individual review decisions.
   const db = new PrismaClient({
@@ -2178,7 +2183,7 @@ export function createLocalClaims(
       );
     },
     async registeredReport(batch: string, period?: ServicePeriod) {
-      return db.$transaction((tx) => paymentSnapshot(tx, batch, period), {
+      return db.$transaction((tx) => paymentSnapshot(tx, batch, period, benchmark), {
         isolationLevel: 'RepeatableRead',
       });
     },
@@ -2186,9 +2191,9 @@ export function createLocalClaims(
       // Changes to coverage or payment postings must affect both runs together.
       return db.$transaction(
         async (tx) => {
-          const current = await paymentSnapshot(tx, batch, period);
+          const current = await paymentSnapshot(tx, batch, period, benchmark);
           if (!current) return null;
-          const previous = await paymentSnapshot(tx, baseline, period);
+          const previous = await paymentSnapshot(tx, baseline, period, benchmark);
           return previous ? { current, baseline: previous } : null;
         },
         { isolationLevel: 'RepeatableRead' },

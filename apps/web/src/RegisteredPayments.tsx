@@ -232,9 +232,51 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
               </div>
             </>
           )}
-          <p>
-            Benchmark savings unavailable. No benchmark has been approved for registered groups.
-          </p>
+          {matched?.some((g) => g.benchmark) ? (
+            <section aria-label="Plan benchmarks">
+              <h3>Plan benchmarks</h3>
+              <p>
+                Sample savings subtract approved amounts from fictional reference amounts. This
+                comparison excludes unassigned claims and is unaffected by bank returns.
+              </p>
+              {matched.map(({ group, plan, totals, benchmark: b }) => (
+                <div className="op-line" key={group + ' ' + plan}>
+                  <strong>
+                    {group} · {plan}
+                  </strong>
+                  {b && (
+                    <span>
+                      {b.source} · Revision {b.revision} · Matched lines · {b.matched} of{' '}
+                      {totals.lines}
+                    </span>
+                  )}
+                  {!b || b.amount === null ? (
+                    <span>
+                      Savings unavailable
+                      {b && (
+                        <>
+                          {' '}
+                          · Missing {b.missing} · Conflicting {b.conflicting} · Unverified site{' '}
+                          {b.unverifiedSite}
+                        </>
+                      )}
+                    </span>
+                  ) : (
+                    <>
+                      <span>
+                        Benchmark {money(b.amount)} · Approved {money(totals.approved)}
+                      </span>
+                      <strong>Sample savings {money(b.amount - totals.approved)}</strong>
+                    </>
+                  )}
+                </div>
+              ))}
+            </section>
+          ) : (
+            <p>
+              Benchmark savings unavailable. No benchmark has been approved for registered groups.
+            </p>
+          )}
           {group && !matched?.length && <p role="status">No current match for this group.</p>}
           {matched?.map((g) => (
             <Summary key={g.group + ' ' + g.plan} name={g.group + ' · ' + g.plan} t={g.totals} />

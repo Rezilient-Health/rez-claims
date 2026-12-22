@@ -1,6 +1,13 @@
-import { RegisteredReport, type ServicePeriod, type EmployerChange } from '@rez-claims/contracts';
+import {
+  TestBenchmark,
+  RegisteredReport,
+  type ServicePeriod,
+  type EmployerChange,
+} from '@rez-claims/contracts';
 
 type Claim = {
+  id?: string;
+  source?: { digest: string; lines: number[] };
   personId: string | null;
   site?: { system: string; location: string } | null;
   dates: string[];
@@ -66,7 +73,18 @@ export function registeredReport(
   claims: Claim[],
   history: EmployerChange[],
   ledger: { settled: number; returned: number },
+  reference?: TestBenchmark,
 ) {
+  const benchmark = reference === undefined ? undefined : TestBenchmark.parse(reference);
+  const index = new Map<string, TestBenchmark['entries']>();
+  const seen = new Set<string>();
+  for (const item of benchmark?.entries ?? []) {
+    if (item.batch !== batch) continue;
+    const id = JSON.stringify([item.claim, item.line]);
+    const matches = index.get(id) ?? [];
+    matches.push(item);
+    index.set(id, matches);
+  }
   const assign = coverageLookup(history);
   const routes = history.filter((r) => r.action === 'add_route');
   const buckets = new Map<string, { key: Attribution; rows: Entry[] }>();
@@ -109,6 +127,8 @@ export function registeredReport(
     else {
       // A site is reportable only if every line has exactly one matching route.
       const sites = new Map<string, { site: NonNullable<Claim['site']> | null; rows: Entry[] }>();
+      const counts = { matched: 0, missing: 0, conflicting: 0, unverifiedSite: 0 };
+      let amount = 0;
       for (const row of rows) {
         const candidate = row.site;
         const site =
@@ -127,6 +147,39 @@ export function registeredReport(
           )
             ? candidate
             : null;
+        if (benchmark) {
+          for (const [i, date] of row.dates.entries()) {
+            const line = row.source?.lines[i];
+            const service = JSON.stringify([row.id, line]);
+            if (!site) {
+              counts.unverifiedSite++;
+              continue;
+            }
+            if (!row.id || !line || !row.source) {
+              counts.missing++;
+              continue;
+            }
+            if (seen.has(service)) throw Error('DUPLICATE_BENCHMARK_SERVICE');
+            seen.add(service);
+            const matches = index.get(service) ?? [];
+            const entry = matches[0];
+            if (!entry) counts.missing++;
+            else if (
+              matches.length !== 1 ||
+              entry.digest !== row.source.digest ||
+              entry.date !== date ||
+              entry.group !== key.group ||
+              entry.plan !== key.plan ||
+              entry.system !== site.system ||
+              entry.location !== site.location
+            )
+              counts.conflicting++;
+            else {
+              counts.matched++;
+              amount += entry.amount;
+            }
+          }
+        }
         const id = JSON.stringify(site ? [site.system, site.location] : null);
         if (!sites.has(id)) sites.set(id, { site, rows: [] });
         sites.get(id)!.rows.push(row);
@@ -134,6 +187,14 @@ export function registeredReport(
       groups.push({
         ...key,
         totals,
+        ...(benchmark && {
+          benchmark: {
+            source: benchmark.source,
+            revision: benchmark.revision,
+            ...counts,
+            amount: counts.matched === totals.lines ? amount : null,
+          },
+        }),
         sites: [...sites.values()].map((bucket) => ({
           site: bucket.site,
           totals: sum(bucket.rows),
