@@ -533,6 +533,22 @@ await browserSandbox(async ({ url, root: base, db }) => {
         [original.id],
       );
       await assert.rejects(local.registryPage(byToken), /PATIENT_LINK_MISMATCH/);
+      assert.deepEqual(await local.registryPage(independent), before);
+      // Model a partial restore in this disposable database. The indexed
+      // encounter exists, but its immutable patient link was never restored.
+      const visit = before.profile.claims[0];
+      const inserted = await db.query(`
+        INSERT INTO local_mixed_claims(receipt_id,segment,job_key,canonical)
+        SELECT receipt_id,100,repeat('a',64),jsonb_set(canonical,'{source,claimSegment}','100')
+        FROM local_mixed_claims WHERE id=$1 RETURNING id`, [visit.id]);
+      assert.equal(inserted.rowCount, 1);
+      await assert.rejects(local.registryPage(independent), /PATIENT_LINK_MISMATCH/);
+      await assert.rejects(local.patients(visit.id), /PATIENT_LINK_MISMATCH/);
+      await assert.rejects(local.registryPage({ ...start, claim: visit.id }), /PATIENT_LINK_MISMATCH/);
+      assert.equal((await local.registryPage({ ...browse, search: 'SYN-M70000' })).historyTotal, 1);
+      const missing = await db.query('SELECT * FROM local_mixed_people WHERE claim_id=$1',
+        [inserted.rows[0].id]);
+      assert.equal(missing.rowCount, 0);
       console.log(
         'Registry paging verified 19 people and 11 visits, including a pinned older claim.',
       );
