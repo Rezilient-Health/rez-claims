@@ -7,7 +7,10 @@ B -->|No| I[Finance checks source evidence and liability revision]
 I --> B
 B -->|Yes| J{Release authorized for this route?}
 J -->|No| K[Retain test evidence without delivery]
-J -->|Yes| C[Rezilient places 835 in outbound S3]
+J -->|Yes| N{Payment trace and interchange control}
+N -->|New pair| C[Rezilient places 835 in outbound S3]
+N -->|Existing release| L
+N -->|Conflicting pair| O[Finance checks archived approval and holds delivery]
 C --> D{Verified FinThrive pickup?}
 D -->|Missing or late| L[Operations checks the original delivery without resending]
 L --> D

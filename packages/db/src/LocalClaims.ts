@@ -1013,8 +1013,11 @@ export function createLocalClaims(
           ['SETTLE', 'BANK_MISMATCH'].includes(prior.action) &&
           prior.claim_id === c.id &&
           prior.amount === command.confirmedCents
-        )
+        ) {
+          await verifyGroup(tx, batch_id, id);
+          await requireRunLedger(tx, batch_id);
           return;
+        }
         throw new Error('REFERENCE_CONFLICT');
       }
       await confirmDispatch(tx, id, employee, proof);
@@ -2438,11 +2441,14 @@ export function createLocalClaims(
             }
             const prior = await bankPosting(tx, input.reference);
             if (prior) {
-              if (prior.action === 'PAYMENT_RETURNED' && prior.claim_id === c.id) return;
-              throw Error('REFERENCE_CONFLICT');
+              if (prior.action !== 'PAYMENT_RETURNED' || prior.claim_id !== c.id)
+                throw Error('REFERENCE_CONFLICT');
+              // Recheck local evidence without sending or posting another instruction.
+              await requireOriginalSubmission(tx, c);
+              await verifyGroup(tx, batch_id, c.id);
+              await requireRunLedger(tx, batch_id);
+              return;
             }
-            // An existing posting can be acknowledged idempotently above.
-            // A new simulated return must still match the original claim.
             await requireOriginalSubmission(tx, c);
             await confirmDispatch(tx, c.id, employee, proof, input.reference);
             const amount = c.events.find((e) => e.action === 'SETTLE')?.amount;

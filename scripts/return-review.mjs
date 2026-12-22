@@ -137,10 +137,8 @@ await browserSandbox((lab) =>
     await assert.rejects(store.operate(cmd, finance), /FORBIDDEN/);
     await access(false);
     assert.deepEqual(await claim(), returned);
-    await checkHold(async () => {
-      await postReturn();
-      await store.operate(cmd, finance);
-    });
+    await checkHold(postReturn);
+    await checkHold(() => store.operate(cmd, finance));
     // Keep the bank and claim evidence intact but invalidate the opening ledger entry.
     const shift = (seconds) => lab.db.query(
       "UPDATE local_batches SET created_at=created_at + $2::int * interval '1 second' WHERE id=$1",
@@ -148,6 +146,8 @@ await browserSandbox((lab) =>
     );
     await shift(1);
     try {
+      await assert.rejects(postReturn(), /LEDGER_CONFLICT/);
+      await assert.rejects(settle(), /LEDGER_CONFLICT/);
       await assert.rejects(store.operate(cmd, finance), /LEDGER_CONFLICT/);
       assert.equal((await claim()).version, returned.version);
       assert.equal((await lab.db.query(

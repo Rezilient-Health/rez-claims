@@ -112,6 +112,7 @@ await browserSandbox((lab) =>
     await shift(1);
     try {
       const digest = createHash('sha256').update(JSON.stringify(pending.payload)).digest('hex');
+      await assert.rejects(store.command(b), /LEDGER_CONFLICT/);
       await assert.rejects(store.sent(pending.id, digest), /LEDGER_CONFLICT/);
       assert.deepEqual(await publication(), []);
       await assert.rejects(store.verifyOutbound(pending), /LEDGER_CONFLICT/);

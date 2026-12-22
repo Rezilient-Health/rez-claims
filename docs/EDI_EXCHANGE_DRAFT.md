@@ -83,3 +83,11 @@ Admin opens Operations → Settings → EDI templates → Review template → Ce
 Follow the [certification workflow](workflows/certification.md) separately for inbound 837P, inbound 837I and outbound 835. Retest each failure with a new reference. A written response requires its own reference and date. The internal confirmation records what the administrator reviewed. It cannot verify the external document, authorize live exchange or establish Epic posting. No partner access is granted.
 
 R10 and R11 remain open. Obtain the agreed environment and identifiers, enrollment, schedule, guide, paired examples, TA1/999/277CA responsibility and timing, pickup and replay conventions and written results by direction. Confirm posting separately with the responsible HB and PB owners. Run `node scripts/edi-template-drill.mjs` in the isolated lab to verify the controls.
+
+### Repeated bank evidence and 835 publication
+
+In the isolated local rehearsal, Finance can acknowledge a previously recorded settlement or return only while the source submission, reservation group and ledger still agree. An exact retry adds no posting. An inconsistent reference stays on hold.
+
+The test publisher binds one payment trace to one interchange control in the private archive. It checks earlier approval receipts that predate the trace index. Concurrent releases cannot create two outbound files for one trace. After pickup, a missing file or incomplete approval requires investigation. Preserve the archive and verify delivery history before any recovery. No automatic reissue is allowed. A corrected remittance requires a separately approved correction flow.
+
+This is a local test safeguard. Confirm trace uniqueness, partner control scope, corrections and redelivery procedures with Finance and FinThrive before enabling any external exchange.

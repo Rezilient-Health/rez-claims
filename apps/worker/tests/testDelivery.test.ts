@@ -95,7 +95,35 @@ for (const form of ['837P', '837I'] as const)
         publishTest835(files, batch, profile, { ...approved, employee: 'SYN-X' }),
         /OBJECT_CONTENT_CONFLICT/,
       );
+      const reissue = async (control: string, trace: string) => {
+        const next = { ...batch, control, trace };
+        const config = { ...profile, payment: { ...profile.payment, control, trace } };
+        const digest = createHash('sha256').update(buildTestRemittance(next, config)).digest('hex');
+        return publishTest835(files, next, config, { ...approved, digest });
+      };
+      const attempts = await Promise.allSettled([
+        reissue('000000102', 'SYN-T2'),
+        reissue('000000103', 'SYN-T2'),
+      ]);
+      assert.equal(attempts.filter((a) => a.status === 'fulfilled').length, 1);
+      const winner = attempts.find((a) => a.status === 'fulfilled');
+      assert.ok(winner?.status === 'fulfilled');
+      await rm(join(root, 'outbound', winner.value.key));
+      await assert.rejects(reissue('000000104', trace), /OBJECT_CONTENT_CONFLICT/);
+      await assert.rejects(reissue(control, 'SYN-T3'), /OBJECT_CONTENT_CONFLICT/);
+      const winnerControl = winner.value.key.slice(5, 14);
+      await rm(join(root, 'archive', 'approval-' + winnerControl + '.json'));
+      await assert.rejects(reissue(winnerControl, 'SYN-T2'), /VERIFY_PUBLICATION/);
+      // A legacy approval remains authoritative even after pickup and index loss.
+      await rm(
+        join(
+          root,
+          'archive',
+          'trace-' + createHash('sha256').update(trace).digest('hex') + '.json',
+        ),
+      );
       await rm(join(root, 'outbound', receipt.key));
+      await assert.rejects(reissue('000000105', trace), /OBJECT_CONTENT_CONFLICT/);
       const reopened = await LocalFolderExchangeAdapter.create(root);
       await assert.rejects(
         publishTest835(reopened, batch, profile, approved),
