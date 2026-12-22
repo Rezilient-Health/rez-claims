@@ -204,6 +204,7 @@ export async function compareFundingBatch(
   const totals = new Map<string, number>();
   const seen = new Set<string>();
   const runs = new Set<string>();
+  const directories = new Map<string, string>();
   const versions = new Map<string, string>();
   for (const run of groups) {
     const balance = accounts.get(run.accountId.toLowerCase());
@@ -236,7 +237,12 @@ export async function compareFundingBatch(
       run.asOf !== first.asOf
     )
       throw Error('MIXED_PAYMENT_GROUP');
-    const stream = JSON.stringify([organization, group, contract, plan, location, run.mapping]);
+    // A directory revision covers all mappings in the same scoped directory.
+    const directory = JSON.stringify([organization, group, contract, plan, location]);
+    if (directories.has(directory) && directories.get(directory) !== run.directoryRevision)
+      throw Error('ENROLLMENT_RECHECK_REQUIRED');
+    directories.set(directory, run.directoryRevision);
+    const stream = JSON.stringify([directory, run.mapping]);
     const version = JSON.stringify([run.payeeId, run.directoryRevision, run.enrollmentRevision]);
     if (versions.has(stream) && versions.get(stream) !== version)
       throw Error('ENROLLMENT_RECHECK_REQUIRED');

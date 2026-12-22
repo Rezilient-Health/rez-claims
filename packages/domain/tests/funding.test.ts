@@ -229,6 +229,18 @@ test('compare an entire batch without reusing a balance, claim or approval', asy
     Object.assign(approval.enrollment, { scope: member.scope });
     await assert.rejects(compare(foreign), /MIXED_PAYMENT_GROUP/);
   }
+  // Two payees can each look current in isolation but cite incompatible directories.
+  const divergent = structuredClone(batch);
+  const second = divergent.groups[1]!;
+  const evidence = divergent.approvals.get(second.claims[0]!.id)!;
+  second.directoryRevision = 'SYN-OTHER';
+  second.scope = { ...second.scope, revision: second.directoryRevision };
+  evidence.scope = second.scope;
+  Object.assign(evidence.enrollment, { scope: second.scope, revision: second.directoryRevision });
+  await assert.rejects(compare(divergent), /ENROLLMENT_RECHECK_REQUIRED/);
+  // A different site has its own independent directory.
+  second.scope.location = 'SYN-OTHER-SITE';
+  assert.equal((await compare(divergent)).result, 'AWAITING_FUNDS');
   const mixed = structuredClone(batch);
   const otherRun = mixed.groups[2]!;
   const otherApproval = mixed.approvals.get(otherRun.claims[0]!.id)!;
