@@ -206,6 +206,7 @@ await browserSandbox(async ({ url, root, db }) => {
         await proof.getByText('Request dated participation').waitFor();
         await proof.getByText('NPI ending in 0014').waitFor();
         await proof.getByText('2026-12-01', { exact: true }).waitFor();
+        assert.equal(await proof.locator('.provider-history').count(), 0);
         await inspect('missing');
         const request = proof.getByRole('button', { name: 'Record evidence request' });
         assert.ok(await request.isDisabled());
@@ -218,6 +219,15 @@ await browserSandbox(async ({ url, root, db }) => {
         await visit();
         const send = proof.getByRole('button', { name: 'Confirm and send to Pricing' });
         await send.waitFor();
+        const history = proof.locator('.provider-history');
+        await history.locator('summary').click();
+        await history.getByText('Evidence requested', { exact: true }).waitFor();
+        await history.getByText('Request dated participation').waitFor();
+        await history.getByText('NPI ending in 0014').waitFor();
+        assert.doesNotMatch(await history.innerText(), /\d{10}/);
+        assert.ok(await send.isDisabled());
+        await inspect('prior');
+        await history.locator('summary').click();
         await proof.getByRole('checkbox').check();
         await proof.getByRole('button', { name: 'Request clarification' }).click();
         assert.ok(await request.isDisabled());
@@ -236,6 +246,7 @@ await browserSandbox(async ({ url, root, db }) => {
       },
     );
     const [facility] = await rows(benefits);
+    assert.deepEqual(facility.providerHistory, []);
     assert.equal(facility.form, '837I');
     assert.equal(facility.participation.findings[1].role, 'attending');
     await assert.rejects(w.command(benefits, { ...confirm(facility), confirmed: false }));
@@ -245,7 +256,7 @@ await browserSandbox(async ({ url, root, db }) => {
     const priced = await rows(pricing);
     assert.equal(priced.length, 2);
     assert.ok(
-      priced.every((r) => r.confirmedRoster === 'SYN-R2' && r.comparable && !r.participation),
+      priced.every((r) => r.confirmedRoster === 'SYN-R2' && r.comparable && !r.participation && !r.providerHistory),
     );
     assert.equal((await rows(benefits)).length, 0);
     await assert.rejects(w.command(pricing, confirm(priced[0])), /REVIEW_NOT_ALLOWED/);

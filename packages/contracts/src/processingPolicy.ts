@@ -234,6 +234,40 @@ const correctionDiff = z.strictObject({
   after: correctionLine.nullable(),
   allowed: z.int().nonnegative().nullable(),
 });
+const rosterProof = z.strictObject({
+  version: key,
+  through: z.iso.date(),
+  matched: z.boolean(),
+  findings: z
+    .array(
+      z.strictObject({
+        line: key,
+        suffix: z
+          .string()
+          .regex(/^\d{4}$/)
+          .nullable(),
+        override: z.boolean(),
+        periods: z.array(
+          z.strictObject({
+            start: z.iso.date(),
+            end: z.iso.date(),
+            participating: z.boolean(),
+          }),
+        ),
+        role: z.enum(['billing', 'rendering', 'attending']),
+        result: z.enum([
+          'Verify service date',
+          'Verify provider identity',
+          'Request current roster',
+          'Clarify overlapping entries',
+          'Request dated participation',
+          'Matched',
+          'Review nonparticipation',
+        ]),
+      }),
+    )
+    .min(1),
+});
 export const ScheduleInbox = z.strictObject({
   outstanding: z.int().nonnegative(),
   active: profile.nullable(),
@@ -248,41 +282,16 @@ export const ScheduleInbox = z.strictObject({
       reason: key,
       line: z.string().nullable(),
       comparable: z.boolean(),
-      participation: z
-        .strictObject({
-          version: key,
-          through: z.iso.date(),
-          matched: z.boolean(),
-          findings: z
-            .array(
-              z.strictObject({
-                line: key,
-                suffix: z
-                  .string()
-                  .regex(/^\d{4}$/)
-                  .nullable(),
-                override: z.boolean(),
-                periods: z.array(
-                  z.strictObject({
-                    start: z.iso.date(),
-                    end: z.iso.date(),
-                    participating: z.boolean(),
-                  }),
-                ),
-                role: z.enum(['billing', 'rendering', 'attending']),
-                result: z.enum([
-                  'Verify service date',
-                  'Verify provider identity',
-                  'Request current roster',
-                  'Clarify overlapping entries',
-                  'Request dated participation',
-                  'Matched',
-                  'Review nonparticipation',
-                ]),
-              }),
-            )
-            .min(1),
-        })
+      participation: rosterProof.optional(),
+      providerHistory: z
+        .array(
+          z.strictObject({
+            revision: z.int().positive(),
+            recordedAt: z.iso.datetime(),
+            outcome: z.enum(['REQUEST_EVIDENCE', 'CONFIRM_PROVIDER']),
+            participation: rosterProof,
+          }),
+        )
         .optional(),
       confirmedRoster: key.optional(),
       replacement: z

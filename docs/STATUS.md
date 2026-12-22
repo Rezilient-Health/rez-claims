@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1731 · 4.4 Provider participation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1735 · 4.5 Payee matching · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.3 Dated eligibility review · local, pending acceptance |
-| Current item | 4.4 Provider participation · RP-1731 |
+| Previous item | 4.4 Historical provider participation · local, pending acceptance |
+| Current item | 4.5 Payee matching · RP-1735 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1735-dated-eligibility / 95c8eaf |
-| Scope / paths | Dated provider evidence |
-| Next concrete step | Compare provider roles and coverage dates with the original service lines and corrected roster |
-| Next item in phase | 4.5 Payee matching · RP-1735 |
-| Next queued package | 4.5 Payee matching · RP-1735 |
+| Branch / base | work/rp-1731-provider-history / 8283d99 |
+| Scope / paths | Payee evidence |
+| Next concrete step | Compare authorized billing and payee scope for each service date |
+| Next item in phase | 4.6 Professional and facility pricing |
+| Next queued package | 4.6 Professional and facility pricing |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 433 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.4 Historical provider participation
+
+Benefits can compare previous audited provider requests with current masked findings on the same assigned claim. The current revision requires fresh confirmation. All 433 tests passed. Browser checks verified request, correction, role separation and concurrent sign-off. Reviewed narrow and wide layouts and the updated workflow. External authority and diagram approval remain open.
 
 ## December 21 · 4.3 Dated eligibility review
 

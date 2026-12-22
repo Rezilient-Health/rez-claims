@@ -194,6 +194,8 @@
   border-radius: 10px;
   line-height: 1.5;
 }
+.provider-history { grid-column: 1; min-width: 0; }
+.provider-history section { display: grid; gap: 8px; padding: 12px; background: #eef5ff; }
 .provider-checks {
   max-width: 640px;
   background: white;
