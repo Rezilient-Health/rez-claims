@@ -247,6 +247,25 @@ test('professional and institutional corrections require a one-to-one scoped F8 
           'REQUEST_ORIGINAL_CONTROL',
         );
       }
+      const source = file(prefix + '-' + kind).toString();
+      const otherPayer = source
+        .replace('REF*F8*SYN-ORIGINAL~', '')
+        .replace('LX*1~', 'SBR*S*18*SYN-OTHER~REF*F8*SYN-ORIGINAL~LX*1~')
+        .replace(/SE\*(\d+)\*/, (_, count) => 'SE*' + (Number(count) + 1) + '*');
+      const [foreignControl] = inspectTestSubmissions(Buffer.from(otherPayer));
+      assert.equal(foreignControl.otherCoverage, true);
+      assert.deepEqual(foreignControl.prior, []);
+      assert.ok(foreignControl.issues.includes('MISPLACED_ORIGINAL_CONTROL'));
+      assert.deepEqual(correctionReview(foreignControl, policy, [h]), {
+        step: 'VERIFY_SOURCE',
+        role: 'reviewer',
+        paymentAllowed: false,
+      });
+      assert.equal(
+        submissionGate(foreignControl, submissionTasks(foreignControl, library), policy, schedule)
+          .status,
+        'HELD',
+      );
       const misplaced = file(prefix + '-' + kind)
         .toString()
         .replace('REF*F8*SYN-ORIGINAL~', '')
@@ -255,6 +274,44 @@ test('professional and institutional corrections require a one-to-one scoped F8 
       assert.deepEqual(parsed.prior, []);
       assert.ok(parsed.issues.includes('MISPLACED_ORIGINAL_CONTROL'));
       assert.equal(correctionReview(parsed, policy, [h]).step, 'VERIFY_SOURCE');
+    }
+  }
+});
+test('competing corrections hold both siblings without affecting unrelated originals', () => {
+  for (const prefix of ['P', 'I']) {
+    const source = file(prefix + '-replace').toString();
+    const block = source.slice(source.indexOf('CLM*'), source.indexOf('SE*'));
+    const sibling = block.replace(/CLM\*[^*]+/, 'CLM*SYN-VOID').replace(':7*', ':8*');
+    const other = block.replace(/CLM\*[^*]+/, 'CLM*SYN-SECOND').replace('SYN-ORIGINAL', 'OTHER');
+    const extra = sibling + other;
+    const bytes = source.replace(
+      /SE\*(\d+)\*/,
+      (_, n) => extra + 'SE*' + (Number(n) + extra.split('~').length - 1) + '*',
+    );
+    const claims = inspectTestSubmissions(Buffer.from(bytes));
+    assert.deepEqual(
+      claims.map((c) => c.frequency),
+      ['7', '8', '7'],
+    );
+    assert.deepEqual(
+      claims.map((c) => c.issues),
+      [['REUSED_ORIGINAL_CONTROL'], ['REUSED_ORIGINAL_CONTROL'], []],
+    );
+    for (const c of claims.slice(0, 2)) {
+      const gate = submissionGate(c, submissionTasks(c, library), policy, schedule);
+      assert.equal(gate.reason, 'NON_ORIGINAL');
+      assert.equal(gate.paymentAllowed, false);
+      const original = {
+        organization: policy.organization,
+        group: policy.group,
+        form: c.form,
+        payerControl: 'SYN-ORIGINAL',
+        claimId: 'original',
+        verified: true,
+        payment: 'NONE',
+        remit: 'NONE',
+      };
+      assert.equal(correctionReview(c, policy, [original]).step, 'VERIFY_SOURCE');
     }
   }
 });

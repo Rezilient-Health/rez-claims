@@ -203,7 +203,8 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       claim.drugDetail = true;
     if (tag === 'SBR') claim.otherCoverage = true;
     if (tag === 'REF' && a === 'F8') {
-      if (line) claim.issues.push('MISPLACED_ORIGINAL_CONTROL');
+      // A reference in another payer's coverage loop cannot identify our original.
+      if (line || claim.otherCoverage) claim.issues.push('MISPLACED_ORIGINAL_CONTROL');
       else claim.prior.push(b.trim());
     }
     if (tag === 'DTP' && a === '434' && !line) {
@@ -266,6 +267,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
     }
   }
   const seen = new Map<string, Submission>();
+  const corrections = new Map<string, Submission>();
   for (const item of results) {
     const first = seen.get(item.reference);
     if (first) {
@@ -274,6 +276,20 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
     }
     seen.set(item.reference, item);
     if (item.form === '837D') continue;
+    // Check the whole archive before routing any ordinal. Assigning history to
+    // just one sibling cannot settle competing instructions for an original.
+    if (item.frequency === '7' || item.frequency === '8') {
+      for (const control of new Set(item.prior)) {
+        if (!control) continue;
+        const key = JSON.stringify([item.group, item.form, control]);
+        const earlier = corrections.get(key);
+        if (earlier) {
+          for (const conflict of [earlier, item])
+            if (!conflict.issues.includes('REUSED_ORIGINAL_CONTROL'))
+              conflict.issues.push('REUSED_ORIGINAL_CONTROL');
+        } else corrections.set(key, item);
+      }
+    }
     if (item.form === '837I' && !item.statement.length) item.issues.push('STATEMENT_PERIOD');
     if (
       !item.lines.length ||
