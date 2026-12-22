@@ -78,7 +78,9 @@ E -->|Missing, conflicting or reused| ER[Hold for original claim evidence]
 E -->|Verified| Link{Same original across recorded revisions of this receipt and claim?}
 Link -->|Changed| ReviewLink[Claims Review verifies the original before any comparison, void or reversal]
 ReviewLink --> ER
-Link -->|First link or consistent| F{Prior payment or 835?}
+Link -->|First link or consistent| Identity{Payer control and original agree across files for this employer, group and form?}
+Identity -->|Conflict in either direction| ReviewLink
+Identity -->|First verified pair or consistent| F{Prior payment or 835?}
 F -->|Yes| G[Finance reviews reversal and return exposure]
 F -->|No| H{Replacement with verified unpaid original?}
 H -->|Void| HV{Verified unpaid original without an 835?}

@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1724 · 2.1 Original claim linkage · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1736 · 2.2 Unpaid replacement comparison · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 2.1 Payer control conflicts across files
+
+RP-1724 · Two separately configured archives could point the same control at different originals and offer an unpaid void. Managed processing now checks the original ID and form-specific payer control in both directions under the employer and group lock. Conflicts stay with Claims Review. Existing replacement pairs are retained. Historical controls absent from stored evidence still need archive verification.
+
+The local suite passed 480 tests. Disposable database drills covered both mismatch directions, concurrent files, replay, immutable history, migration backfill, adjustment review and Finance controls. Checked the schedule diagram at 320, 768 and 1440 pixels. Migration is pending outside disposable databases. Diagram approval and partner sample validation remain open.
 
 ## December 22 · 1.8 Provider handoff and 1.9 coding ownership
 
@@ -302,15 +308,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.8 Role-specific review · local, pending acceptance |
-| Current item | 2.1 Original claim linkage · RP-1724 |
+| Previous item | 2.1 Original claim linkage · local, pending acceptance |
+| Current item | 2.2 Unpaid replacement comparison · RP-1736 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-roster-queue / 2105e17 |
-| Scope / paths | Provider handoff and reopened referrals |
-| Next concrete step | Verify payer control matches across employer, group and form. Test reused and ambiguous references. |
-| Next item in phase | 2.2 Unpaid replacement comparison |
-| Next queued package | 2.2 Unpaid replacement comparison |
+| Branch / base | work/rp-1724-archive-link / 95aaedb |
+| Scope / paths | Cross-file original claim identity in managed corrections |
+| Next concrete step | Verify frequency 7 comparison against signed terms and stable line controls with comparison disabled and enabled. |
+| Next item in phase | 2.3 Corrected line disposition |
+| Next queued package | 2.3 Corrected line disposition |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
