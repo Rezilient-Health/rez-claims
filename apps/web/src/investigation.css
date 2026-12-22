@@ -594,3 +594,10 @@
   overflow-wrap: anywhere;
 }
 .next-step > .zero-finding p { margin: 0; }
+
+.roster-cutoff {
+  display: grid;
+  gap: 3px;
+  margin-block: 6px;
+}
+.roster-cutoff time { white-space: nowrap; }

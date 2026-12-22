@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1735 · 4.3 Eligibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1731 · 4.4 Provider participation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.2 Mixed follow-up audit isolation · local, pending acceptance |
-| Current item | 4.3 Eligibility · RP-1735 |
+| Previous item | 4.3 Dated eligibility review · local, pending acceptance |
+| Current item | 4.4 Provider participation · RP-1731 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-mixed-history / fd025f8 |
-| Scope / paths | Dated eligibility and evidence |
-| Next concrete step | Verify coverage and roster freshness across service dates and employer changes |
-| Next item in phase | 4.4 Provider participation · RP-1731 |
-| Next queued package | 4.4 Provider participation · RP-1731 |
+| Branch / base | work/rp-1735-dated-eligibility / 95c8eaf |
+| Scope / paths | Dated provider evidence |
+| Next concrete step | Compare provider roles and coverage dates with the original service lines and corrected roster |
+| Next item in phase | 4.5 Payee matching · RP-1735 |
+| Next queued package | 4.5 Payee matching · RP-1735 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 432 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 433 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.3 Dated eligibility review
+
+Manual and assisted review show the expired roster date and affected services. Benefits receives a dated roster request draft with separate evidence, approval and save steps. Enrollment alone cannot clear stale roster evidence. Reproduced the missed route, then verified both browser paths, signed referral and note, retained hold, phone and desktop UI, diagram rendering and 433 local checks. Enrollment diagram approval remains pending.
 
 ## December 21 · 4.2 Mixed follow-up audit isolation
 

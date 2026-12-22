@@ -1,3 +1,4 @@
+import { confirmEvidence } from './investigation-steps.mjs';
 import { browserSandbox } from './lab-db.mjs';
 import { createReceiptStore, createLocalClaims } from '@rez-claims/db';
 import { withControlBrowser } from './control-browser.mjs';
@@ -41,6 +42,62 @@ await browserSandbox(async ({ url, root }) => {
       assert.equal(c.review.evidence[0].verifiedThrough,'2026-04-09');
       assert.equal(c.payment,'NONE');
       assert.ok(c.reasons.includes('NOT_ELIGIBLE_ON_DOS'));
+      const button = name => page.getByRole('button',{name, exact:true});
+      const panel = page.getByRole('dialog',{name:'AI investigation'});
+      const current = async () => (await store.list(undefined,id))[0].claims.find(row=>row.id===c.id);
+      const open = async width => {
+        await page.setViewportSize({width,height:900});
+        await page.goto(origin+'/runs?batch='+id+'&claim='+c.id);
+        await page.locator('.claim-id-tools').waitFor();
+      };
+      const checkCutoff = async region => {
+        const cutoff = region.locator('.roster-cutoff');
+        await cutoff.getByText(/Line 1 · Service/).waitFor();
+        assert.deepEqual(await cutoff.locator('time').allTextContents(),['2026-04-10','2026-04-09']);
+        assert.ok(await cutoff.locator('time').evaluateAll(dates=>dates.every(d=>d.getClientRects().length===1)));
+      };
+      for (const width of [320,1440]) {
+        await open(width);
+        const toggle = page.getByRole('switch',{name:'Show AI investigation guidance'});
+        if (await toggle.getAttribute('aria-checked')==='true') await toggle.click();
+        if (width===320) await button('Claim actions').click();
+        const manual = page.getByRole('region',{name:'Manual evidence check'});
+        await checkCutoff(manual);
+        assert.ok(await manual.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if (process.env.PLAN_SHOTS) await manual.screenshot({path:process.env.PLAN_SHOTS+'manual-'+width+'.png'});
+        if (width===1440) await toggle.click();
+      }
+      assert.equal((await current()).updates.length,0);
+      await button('Escalate with AI').click();
+      await confirmEvidence(panel);
+      await checkCutoff(panel);
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS) await panel.screenshot({path:process.env.PLAN_SHOTS+'assisted-1440.png'});
+      await button('Approve suggestion').click();
+      assert.equal((await current()).escalated,false);
+      await button('Send escalation to Benefits').click();
+      await button('Investigate with AI').waitFor();
+      const referred = await current();
+      assert.equal(referred.owner,'BENEFITS');
+      assert.match(referred.updates.at(-1).note,/updated eligibility roster/);
+      await open(320);
+      await button('Claim actions').click();
+      await button('Investigate with AI').click();
+      await confirmEvidence(panel);
+      await checkCutoff(panel);
+      assert.match(await panel.getByLabel('Specialist note draft').inputValue(),/updated eligibility roster/);
+      if(process.env.PLAN_SHOTS) await panel.screenshot({path:process.env.PLAN_SHOTS+'assisted-320.png'});
+      await button('Approve suggestion').click();
+      const recorded = page.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/api/local-runs'));
+      await panel.getByRole('button',{name:'Save specialist note'}).click();
+      assert.ok((await recorded).ok());
+      await panel.waitFor({state:'hidden'});
+      const saved = await current();
+      assert.equal(saved.updates.length,2);
+      assert.equal(saved.investigationSteps.length,2);
+      assert.equal(saved.updates.at(-1).action,'NOTE');
+      assert.equal(saved.claim,'HELD');
+      assert.equal(saved.payment,'NONE');
       console.log('Versioned roster cutoff held an otherwise eligible service without payment.');
     },store);
   } finally {
