@@ -12,6 +12,8 @@ A claim-only finding stays on the claim until an internal reviewer explicitly su
 
 In Change requests, open **Preview impact**. Compare each service line with the dated proposal. Expand the held, historical, unresolved and excluded groups. A provision changes which evidence is required. It supplies no price. Retain the recorded payable and leave any financial adjustment undetermined pending adjudication. Before and After comparison show recorded amounts only. Missing or mismatched pricing appears as Unknown. The next check reflects the proposed provision, exclusion or prior payment. Older snapshots retain only their original fields. Review the source and dates, then explicitly confirm the snapshot. Refresh clears confirmation. A changed snapshot requires a new review.
 
+Financial counts use distinct claims and omit excluded lines. Bank returns are counted separately from settled or reconciled payments. An acknowledged 835 can coexist with a bank return. Neither is proof of Epic posting. Finance reviews the original payment and 835 before any separately authorized correction. A return invalidates a pending preview. Historical decisions retain the financial evidence available when reviewed.
+
 Sandbox decisions cover unsigned synthetic examples only. For attributed requests the server must explicitly allow a verified internal administrator for comparison review. The allowlist defaults to empty. The reviewer must be independent of the author and all contributors, even after a role change. Production publication authority remains undecided. External contacts never sign in.
 
 **Request changes** closes the reviewed version and saves the correction reason, reviewer and exact preview. Select a source, date or provision issue and confirm again. Benefits can open **Prepare corrected version** in Change requests. The form keeps the service and plan fixed and requires fresh evidence entry. The same provision with the same evidence cannot be resubmitted unchanged. A new version requires independent review. Ordinary rejection closes the request without assigning a correction.
@@ -56,6 +58,7 @@ flowchart TD
     I --> J[Compare versions and preview affected claims]
     J --> P{Impact group}
     P -->|Approved or paid| Q[Separate correction review]
+    P -->|Bank return| QR[Finance compares original settlement and 835 without reissuing funds]
     P -->|Missing evidence| R[Identify missing input]
     P -->|Excluded| S[Show reason and retain original]
     P -->|Linked and additional holds| T[Review proposed and current provision]

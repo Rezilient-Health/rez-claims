@@ -77,6 +77,10 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
       claim_state: true,
       payment_state: true,
       remit_state: true,
+      events: {
+        where: { action: 'PAYMENT_RETURNED' },
+        select: { id: true, revision: true, amount: true, evidence_ref: true },
+      },
     },
     orderBy: { id: 'asc' },
   });
@@ -84,6 +88,12 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
   const evidence: unknown[] = [];
   for (const c of claims) {
     const linked = links.has(c.id);
+    const bankReturn = c.events[0];
+    const financial = {
+      claim: c.claim_state,
+      remit: c.remit_state,
+      returned: !!bankReturn,
+    };
     const base = {
       claim: c.id,
       batch: c.batch_id,
@@ -104,6 +114,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         comparison: {
           afterCents: null,
           payment: c.payment_state,
+          financial,
           nextCheck: 'Retrieve the service line before comparison.',
         },
       });
@@ -160,12 +171,15 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         } else if (c.claim_state === 'REJECTED') {
           row.reason = 'Rejected at intake';
         } else if (
+          bankReturn ||
           c.claim_state === 'APPROVED' ||
           c.payment_state !== 'NONE' ||
           c.remit_state !== 'NONE'
         ) {
           row.status = 'historical';
-          row.reason = 'Approved, payment started or remitted. Review separately.';
+          row.reason = bankReturn
+            ? 'Bank return recorded after settlement.'
+            : 'Approved, payment started or remitted. Review separately.';
         } else if (c.claim_state === 'HELD') {
           row.status = 'held';
           row.reason = linked
@@ -181,9 +195,12 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
       row.comparison = {
         afterCents: row.payableCents,
         payment: c.payment_state,
+        financial,
         nextCheck:
           row.status === 'historical'
-            ? 'Keep the original result. Any correction needs separate authorization.'
+            ? bankReturn
+              ? 'Finance must review the return against the original payment and 835. Do not reissue funds.'
+              : 'Keep the original result. Any correction needs separate authorization.'
             : row.status === 'excluded'
               ? 'No change applies to this line.'
               : row.status === 'unresolved'
@@ -200,6 +217,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           c.claim_state,
           c.payment_state,
           c.remit_state,
+          bankReturn && [bankReturn.id, bankReturn.revision, bankReturn.amount, bankReturn.evidence_ref],
           service,
           review?.schedule,
           priced,

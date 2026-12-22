@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import {schedule} from './schedule-task-fixtures.mjs';
 import { createScheduleStore, createReceiptStore } from '@rez-claims/db';
-import { planNote } from '@rez-claims/contracts';
+import { planNote, planDecisionCsv } from '@rez-claims/contracts';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { withControlBrowser } from './control-browser.mjs';
 
 await browserSandbox((lab) =>
-  stage(lab, 3, async ({ store, ids }) => {
+  stage(lab, 3, async ({ store, ids, worker, rows: [professional] }) => {
     const receipts = createReceiptStore(lab.url);
     const claims = await Promise.all(
       ids.map(async (id) =>
@@ -430,6 +430,59 @@ await browserSandbox((lab) =>
             (await lab.db.query('SELECT count(*)::int AS n FROM local_plan_rechecks')).rows[0].n,
             9,
           );
+          // Exercise the normal simulated settlement, 835 and bank return services.
+          await store.operate({action:'add_coverage',revision:4,group,plan,start,end,
+            eligibilityId:'SYN-PB',individual:'SYN-PB',personId:professional.personId});
+          const paidClaim = async () => (await store.list(undefined, ids[0]))[0].claims.find(c=>c.id===professional.id);
+          const move = async (action, args={}) => store.command({
+            action,id:professional.id,version:(await paidClaim()).version,...args,
+          });
+          for (const action of ['approve','reserve','initiate']) await move(action);
+          await move('settle',{bankReference:randomUUID(),confirmedCents:professional.review.total});
+          await worker.tick();
+          await move('acknowledge',{documentId:(await paidClaim()).documents.find(d=>d.kind==='835').id,response:'999_ACCEPTED'});
+          await move('reconcile');
+          const visit = await store.planChange({...next, base:0, line:{...next.line,service:'VISIT'}},'benefits');
+          const prior = await store.planImpact(visit.id,'sandbox');
+          const paidLine = prior.rows.find(r=>r.claim===professional.id);
+          assert.equal(paidLine.status,'historical');
+          assert.equal(paidLine.comparison.financial.returned,false);
+          await store.operate({action:'return_payment',id:professional.id,version:(await paidClaim()).version,reference:randomUUID()});
+          const afterReturn = await fingerprint(all);
+          const approveVisit = {action:'publish',confirmed:true,target:visit.id,digest:prior.digest};
+          await assert.rejects(store.planChange(approveVisit,'sandbox'),/STALE/);
+          const revised = await store.planImpact(visit.id,'sandbox');
+          const line = revised.rows.find(r=>r.claim===professional.id);
+          assert.equal(line.status,'historical');
+          assert.equal(line.comparison.payment,'RECONCILED');
+          assert.deepEqual(line.comparison.financial,{claim:'APPROVED',remit:'ACKNOWLEDGED',returned:true});
+          await page.goto(origin+'/operations?tab=Benefits&section=requests&request='+visit.id);
+          await button('Preview impact').click();
+          await preview.getByText('Bank returns 1',{exact:true}).waitFor();
+          await preview.getByText('835 acknowledged 1',{exact:true}).waitFor();
+          await preview.getByText('Settled or reconciled 0',{exact:true}).waitFor();
+          await preview.getByText(/Separate historical review/).click();
+          const historical = preview.locator('.impact-line').filter({hasText:'Bank return recorded'});
+          await historical.getByText(/Original payment · Reconciled · 835 · Acknowledged/).waitFor();
+          for(const width of [1440,320]){
+            await page.setViewportSize({width,height:900});
+            assert.ok(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(process.env.PLAN_SHOTS)await historical.screenshot({path:process.env.PLAN_SHOTS+'returned-payment-'+width+'.png'});
+          }
+          assert.deepEqual(await fingerprint(all),afterReturn);
+          const visitDecision = await store.planChange({...approveVisit,digest:revised.digest},'sandbox');
+          const savedVisit = await store.planDecision(visitDecision.id,'sandbox');
+          assert.ok(!savedVisit.rechecks.some(r=>r.claim===professional.id));
+          assert.match(planDecisionCsv(savedVisit),/"ACKNOWLEDGED","true"/);
+          assert.deepEqual(await fingerprint(financial),afterReturn.slice(0,financial.length));
+          const visitHolds = revised.rows.filter(r=>r.status==='held').map(r=>r.claim).sort();
+          assert.equal(visitHolds.length,3);
+          const zeroRechecks = async () => {
+            const queue = await store.planReassessments('reviewer');
+            assert.deepEqual(queue.filter(r=>r.service==='VISIT').map(r=>r.claim).sort(),visitHolds);
+            assert.ok(queue.every(r=>r.service==='VISIT'||r.service==='ZERO'));
+            return queue.filter(r=>r.service==='ZERO');
+          };
           // Alter disposable records only after verifying the entire financial fingerprint.
           const person = {name:'Alex Example',birthDate:'1990-01-01',sex:'Male',
             address:'100 Example Lane, Sample City, NC 00000'};
@@ -441,7 +494,7 @@ await browserSandbox((lab) =>
           assert.equal(mismatch.status,'Group conflict');
           assert.equal(mismatch.canLink,false);
           for(const key of ['reference','request','draftBase','candidate','group','plan'])assert.equal(mismatch[key],undefined);
-          assert.equal((await store.planReassessments('reviewer')).length,2);
+          assert.equal((await zeroRechecks()).length,2);
           assert.deepEqual(await store.planHistory(claim.id,'reviewer'),history);
           // An altered companion must stop at intake before plan review.
           await page.setViewportSize({width:1440,height:900});
@@ -471,12 +524,12 @@ await browserSandbox((lab) =>
           assert.equal(assigned.length,1);
           assert.equal(assigned[0].team,'Benefits');
           assert.ok(assigned[0].otherHolds);
-          assert.equal((await store.planReassessments('reviewer')).length,2);
+          assert.equal((await zeroRechecks()).length,2);
           await lab.db.query("UPDATE local_claims SET version=version+1 WHERE id=$1",[claim.id]);
-          assert.equal((await store.planReassessments('reviewer')).length,2);
+          assert.equal((await zeroRechecks()).length,2);
           assert.deepEqual(await store.planReassessments('benefits'),[]);
           await lab.db.query("UPDATE local_claims SET claim_state='APPROVED',reasons='{}',payment_state='SETTLED' WHERE id=$1",[second.id]);
-          assert.equal((await store.planReassessments('reviewer')).length,1);
+          assert.equal((await zeroRechecks()).length,1);
           assert.deepEqual(await store.planHistory(claim.id,'reviewer'),history);
           assert.deepEqual(await store.planDecision(decision.id,'sandbox'),recorded);
           console.log(
