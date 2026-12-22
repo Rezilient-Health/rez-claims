@@ -94,8 +94,11 @@ export function serviceMonitor(
     const change = input && ServiceCommand.parse(input);
     const rules = ServicePolicy.parse(policy);
     if (grant.employer !== rules.employer) throw Error('SERVICE_DENIED');
+    if (change && (change.revision !== rules.revision || change.employer !== rules.employer))
+      throw Error('SERVICE_CHANGED');
+    const load = () => desk.readSource(grant, rules.employer, read);
     const items = new Map<string, { item: ServiceCase; signal: Observation }>();
-    for (const signal of structuredClone(await read())) {
+    for (const signal of structuredClone(await load())) {
       if (signal.employer !== grant.employer) throw Error('SERVICE_DENIED');
       const { source, reason, opened } = signal;
       if (!source || typeof signal.resolved !== 'boolean') throw Error('INVALID_SOURCE');
@@ -118,13 +121,7 @@ export function serviceMonitor(
         signal,
       });
     }
-    if (
-      change &&
-      (!items.has(change.key) ||
-        change.revision !== rules.revision ||
-        change.employer !== rules.employer)
-    )
-      throw Error('SERVICE_CHANGED');
+    if (change && !items.has(change.key)) throw Error('SERVICE_CHANGED');
     const board: ServiceBoard = [];
     const visible = [...items.values()].filter(({ item }) => {
       if (change && item.key !== change.key) return false;
@@ -194,7 +191,7 @@ export function serviceMonitor(
         )
           throw Error('SERVICE_CHANGED');
         await desk.apply(item, rules, change, grant, async () => {
-          const current = (await read()).filter(
+          const current = (await load()).filter(
             (r) =>
               r.employer === grant.employer &&
               r.opened === signal.opened &&

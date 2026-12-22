@@ -39,7 +39,8 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     intermediate,
     latest,
   });
-  const desk = createServiceDesk(url, async () => access);
+  let authorized = access;
+  const desk = createServiceDesk(url, async () => authorized);
   try {
     const monitor = postingFollowup(desk, access, policy, read);
     assert.throws(() => postingFollowup(desk, primary, policy, read), /SERVICE_DENIED/);
@@ -220,6 +221,19 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
         monitor.prepareAudit({ ...request, ...patch }, employee),
         /SERVICE_CHANGED/,
       );
+    let exportReads = 0;
+    const guarded = postingFollowup(desk, access, policy, async () => {
+      exportReads++;
+      return read();
+    });
+    authorized = null;
+    await assert.rejects(guarded.prepareAudit(request, employee), /SERVICE_DENIED/);
+    authorized = access;
+    await assert.rejects(
+      guarded.prepareAudit({ ...request, employer: 'SYN-OTHER' }, employee),
+      /SERVICE_CHANGED/,
+    );
+    assert.equal(exportReads, 0);
     const changedSource = postingFollowup(desk, access, policy, async () => {
       const result = await read();
       result.run.claims.find((c) => c.id === grant.claim).submission.source.sha256 = 'e'.repeat(64);

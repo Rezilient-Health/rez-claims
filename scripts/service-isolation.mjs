@@ -87,6 +87,44 @@ export async function checkServiceIsolation({ db, url }) {
     assert.equal(row.history[0].evidence, left.employer);
     assert.equal(row.resolved, false);
     await assert.rejects(b.review(), /SERVICE_DENIED/);
+    let deniedReads = 0;
+    const forbidden = b.bind(async () => {
+      deniedReads++;
+      return [];
+    });
+    await assert.rejects(forbidden(), /SERVICE_DENIED/);
+    assert.equal(deniedReads, 0);
+    let misroutedReads = 0;
+    await assert.rejects(
+      a.bind(async () => {
+        misroutedReads++;
+        return [a.signal];
+      })(command(right)),
+      /SERVICE_CHANGED/,
+    );
+    assert.equal(misroutedReads, 0);
+
+    // Revoke while successful and failing reads overlap. Neither may expose
+    // stale employer data or the underlying source error after revocation.
+    const entered = Promise.withResolvers(),
+      release = Promise.withResolvers();
+    let started = 0;
+    const reads = Array.from({ length: 12 }, (_, i) =>
+      assert.rejects(
+        a.bind(async () => {
+          if (++started === 12) entered.resolve();
+          await release.promise;
+          if (i % 2) throw Error('PRIVATE_SOURCE_FAILURE');
+          return [a.signal];
+        })(),
+        /SERVICE_DENIED/,
+      ),
+    );
+    await entered.promise;
+    a.revoke();
+    release.resolve();
+    await Promise.all(reads);
+    assert.equal(await count(), 2);
     console.log(
       'Two employer queues, twelve competing actions, delayed source withdrawal and revoked access verified.',
     );

@@ -190,7 +190,13 @@ export function postingFollowup(
   async function prepareAudit(input: PostingAuditRequest, viewer: Monitor[1]['employee']) {
     if (!isDeepStrictEqual(viewer, access.employee)) throw Error('SERVICE_DENIED');
     const request = PostingAuditRequest.parse(input);
-    const { signal, claim, version, document } = await observe();
+    if (request.employer !== access.employer || request.revision !== rules.revision)
+      throw Error('SERVICE_CHANGED');
+    const { signal, claim, version, document } = await desk.readSource(
+      access,
+      rules.employer,
+      observe,
+    );
     const [row] = await serviceMonitor(desk, access, rules, async () => [signal])();
     if (!row?.posting || row.clock.status !== 'Closed') throw Error('CLOSED_POSTING_REQUIRED');
     const { employer, key, revision, opened, queue } = row;
@@ -211,7 +217,7 @@ export function postingFollowup(
       undefined,
       access,
       async () => {
-        const { signal: fresh } = await observe();
+        const { signal: fresh } = await desk.readSource(access, rules.employer, observe);
         return (
           fresh?.resolved === true &&
           fresh.posting?.digest === digest &&

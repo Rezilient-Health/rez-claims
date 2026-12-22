@@ -2,7 +2,11 @@
 
 ```mermaid
 flowchart TD
-X[Check expected feed or operational alert] --> T{Validate source and route}
+XA{Current employee and employer grant?} -->|No| C
+XA -->|Yes| X[Check expected feed or operational alert]
+X --> XB{Grant still current after read or error?}
+XB -->|No| C
+XB -->|Yes| T{Validate source and route}
 T -->|Missing feed or failed delivery| F1[Failed file queue]
 T -->|Late partner response| F2[External follow-up]
 T -->|Finance issue| F3[Payment discrepancy queue]
