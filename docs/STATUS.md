@@ -29,6 +29,12 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 | Verification | 450 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
+## December 22 · 1.8 Conflict guidance · RP-1743
+
+Following [team queue verification](https://github.com/Rezilient-Health/rez-claims/pull/205), work/rp-1743-conflict-guidance independently targets f11cd1a. A rejected write mounted two competing alerts. Confirmed one focused warning for roster, acknowledgment and pricing conflicts after the fix. The reason persists after closing the drawer. Verified 455 tests on this branch, the registered-report browser drill and the warning at 320, 390, 430 and 1440 pixels. Check hosted results before attributing the earlier timeouts to this defect. No permission or decision changed.
+
+Next is 1.9 coding ownership. The existing [proposal](DECISIONS.md#coding-ownership-proposal--rp-1801--december-21-2026) requires external sign-off. Continue independent verification of 2.1 payer control matching while ownership remains open.
+
 ## December 22 · 1.7 Revenue Integrity
 
 Schedule decisions recheck employee access inside the transaction. The interrupted activation drill previously returned unauthorized while saving a revision and audit entry. Activation, inspection, coding requests, replies, closures and the Benefits handoff now roll back under lost access in disposable PostgreSQL. Both correction routes passed, including revised mapping revalidation. All 455 tests and diagram checks passed. The updated schedule diagram awaits approval. Partner coding ownership remains open.
