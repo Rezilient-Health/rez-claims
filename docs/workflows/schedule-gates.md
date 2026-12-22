@@ -33,7 +33,12 @@ GAP -->|Balanced| CLOSE
 FIX --> APPROVE{Finance reviewer independent of proposer and escalator confirms unchanged evidence?}
 FIXP --> APPROVE
 MONEY --> APPROVE
-APPROVE -->|Decline or stale| FH
+APPROVE -->|Stale| FH
+APPROVE -->|Decline| DECLINED{Independent escalation already recorded?}
+DECLINED -->|Yes| SECONDHOLD[Independent reviewer checks evidence before no-change closure]
+SECONDHOLD --> CLOSE
+DECLINED -->|No| ESC
+DECLINED -->|Confirmed no change| CLOSE
 APPROVE -->|Approve once| QUAR[Record authorization only and retain payment hold]
 QUAR --> LINK{Current authorization and verified test documents?}
 LINK -->|Missing or inconsistent| FH

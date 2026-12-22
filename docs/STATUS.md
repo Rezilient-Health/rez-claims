@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1802 · 2.6 Dispute case · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1802 · 2.7 Underpayment and overpayment · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 2.6 Dispute case
+
+Finance can escalate once after declining an adjustment when there was no previous escalation. Verified closure by another Finance reviewer, blocked repeat escalation and self-closure, recorded all five events and retained the payment hold. Build, 457 tests, schedule inbox, workflow rendering and visual checks from 320 to 1440 pixels passed. Authority remains subject to R09.
+
+[PR #212](https://github.com/Rezilient-Health/rez-claims/pull/212) at c8b2fc1 covers void history. [PR #213](https://github.com/Rezilient-Health/rez-claims/pull/213) at 3530cb4 independently checks layout and evidence confirmation after resizing. Three local provider drills and [hosted CI](https://github.com/Rezilient-Health/rez-claims/actions/runs/51140914988) passed. The #207 main retry is separate. Integration log v292 includes both PRs. Daily Jira review pending.
 
 ## December 22 · 2.5 Voids and reversals
 
@@ -46,15 +52,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.5 Voids and reversals · local, pending acceptance |
-| Current item | 2.6 Dispute case · RP-1802 |
+| Previous item | 2.6 Dispute case · local, pending acceptance |
+| Current item | 2.7 Underpayment and overpayment · RP-1802 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1751-void-history / b9dc2f7 |
-| Scope / paths | Prevent conflicting void and reversal actions across revisions |
-| Next concrete step | Verify active dispute ownership, escalation and closure after updated evidence. |
-| Next item in phase | 2.7 Underpayment and overpayment |
-| Next queued package | 2.7 Underpayment and overpayment |
+| Branch / base | work/rp-1802-dispute-review / c8b2fc1 |
+| Scope / paths | Dispute escalation after a declined adjustment |
+| Next concrete step | Verify proposed recoveries and supplemental amounts against original payment, remittance and posting. |
+| Next item in phase | 2.8 Corrected remittance |
+| Next queued package | 2.8 Corrected remittance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
