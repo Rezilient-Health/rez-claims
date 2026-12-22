@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1788 · 3.6 Independent approval · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1788 · 3.7 Activation and reassessment · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.6 Independent approval
+
+RP-1788 · E1. A separate employee who recorded evidence could previously decide the shared proposal. The same independence check now covers recording, verification, linking and proposal authorship for publishing, rejection, requests for edits and audit retrieval. The regression reproduced before the fix. All 460 tests, 11 database checks, independent approval and plan manager drills and 22 responsive diagrams passed. Approval authority remains open. PR #221 at 9057392 restored dated line guidance after an integration failure. Main e87a0c8 passed. PR #222 carries six earlier branch merges toward main.
 
 ## December 22 · 3.5 Impact preview
 
@@ -86,15 +90,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.5 Impact preview · local, pending acceptance |
-| Current item | 3.6 Independent approval · RP-1788 |
+| Previous item | 3.6 Independent approval · local, pending acceptance |
+| Current item | 3.7 Activation and reassessment · RP-1788 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-preview-amounts / c4f180e |
-| Scope / paths | Plan impact preview and linked evidence controls |
-| Next concrete step | Verify reviewer independence, stale preview rejection and concurrent decisions. |
-| Next item in phase | 3.7 Activation and reassessment |
-| Next queued package | 3.7 Activation and reassessment |
+| Branch / base | work/rp-1788-plan-contributors / 9057392 |
+| Scope / paths | Plan evidence contributors and independent approval |
+| Next concrete step | Verify the reassessment queue against current service evidence, supersession and unrelated holds. |
+| Next item in phase | 3.8 Historical correction |
+| Next queued package | 3.8 Historical correction |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

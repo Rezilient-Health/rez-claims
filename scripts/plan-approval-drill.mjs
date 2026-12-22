@@ -12,6 +12,8 @@ await browserSandbox((lab) =>
   stage(lab, 2, async ({ store, ids }) => {
     const author = { role: 'reviewer', employeeId: randomUUID() };
     const admin = { role: 'admin', employeeId: randomUUID() };
+    const recorder = { role: 'reviewer', employeeId: randomUUID() };
+    const verifier = { role: 'reviewer', employeeId: randomUUID() };
     const linker = { role: 'reviewer', employeeId: randomUUID() };
     const zero = async (id) =>
       (await store.list(undefined, id))[0].claims.find((c) => c.scenario === 'zero-pay');
@@ -56,6 +58,7 @@ await browserSandbox((lab) =>
     const written = { authority: 'SYN-PLAN', source: 'SYN-TERM', received: '2026-04-11' };
     const submit = async (claim, author, submitRule) => {
       for (const step of ['REQUEST', 'DRAFT', 'VERIFY']) {
+        const contributor = step === 'DRAFT' ? recorder : step === 'VERIFY' && !submitRule ? verifier : author;
         await store.command(
           {
             action: 'review_update',
@@ -71,8 +74,8 @@ await browserSandbox((lab) =>
               ...(step === 'VERIFY' && { submitRule }),
             },
           },
-          author.role,
-          author,
+          contributor.role,
+          contributor,
         );
       }
     };
@@ -101,7 +104,10 @@ await browserSandbox((lab) =>
     assert.deepEqual(preview.sources[0].written, written);
     assert.equal(preview.rows.filter((r) => r.linked).length, 1);
     assert.equal(preview.rows.filter((r) => !r.linked && r.status === 'held').length, 1);
-    await submit(await zero(ids[1]), linker, { group, base: 1, target: draft.id });
+    const second = await zero(ids[1]);
+    await submit(second, linker);
+    await store.planChange({action:'link', claim:second.id, revision:second.version, target:draft.id},
+      'reviewer',linker);
     const baseline = await fingerprint();
     const linked = await store.planImpact(draft.id, 'admin', admin);
     assert.equal(linked.rows.filter((r) => r.linked).length, 2);
@@ -124,6 +130,13 @@ await browserSandbox((lab) =>
       store.planChange({ ...approve, digest: preview.digest }, 'admin', admin),
       /STALE/,
     );
+    for (const contributor of [recorder, verifier]) {
+      for (const command of [approve, {...approve,action:'reject'},
+        {...approve,action:'reject',correction:'SOURCE'}]) {
+        await assert.rejects(store.planChange(command,'admin',
+          {...admin,employeeId:contributor.employeeId.toUpperCase()}),/FORBIDDEN/);
+      }
+    }
     for (const action of ['publish', 'reject']) {
       await assert.rejects(
         store.planChange({ ...approve, action }, 'admin', {

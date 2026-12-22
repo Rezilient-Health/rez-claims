@@ -14,7 +14,7 @@ In Change requests, open **Preview impact**. Compare each service line with the 
 
 Financial counts use distinct claims and omit excluded lines. Bank returns are counted separately from settled or reconciled payments. An acknowledged 835 can coexist with a bank return. Neither is proof of Epic posting. Finance reviews the original payment and 835 before any separately authorized correction. A return invalidates a pending preview. Historical decisions retain the financial evidence available when reviewed.
 
-Sandbox decisions cover unsigned synthetic examples only. For attributed requests the server must explicitly allow a verified internal administrator for comparison review. The allowlist defaults to empty. The reviewer must be independent of the author and all contributors, even after a role change. Production publication authority remains undecided. External contacts never sign in.
+Sandbox decisions cover unsigned synthetic examples only. For attributed requests the server must explicitly allow a verified internal administrator for comparison review. The allowlist defaults to empty. The reviewer must be independent of the author and every contributor, even after a role change. For each linked claim, publication, rejection, change requests and decision export check who recorded the written draft or correction, verified it and linked it. Each check uses the evidence available at the linked claim revision. Production publication authority remains undecided. External contacts never sign in.
 
 Each proposal, link and decision has one immutable audit record. Attribution checks compare the action, acting role and employee role. Employee ID capitalization does not change identity. The saved decision and CSV require the same independent review evidence. Missing or conflicting attribution blocks the action or export. New audit records share the event timestamp. Earlier timestamps remain as recorded. If duplicate audit records prevent migration, retain the originals and refer the discrepancy for review.
 
@@ -70,7 +70,7 @@ flowchart TD
     W -->|Yes| X[Benefits verifies related visit, exceptions or accumulators]
     W -->|No| O
     U -->|No| J
-    U -->|Yes| AD{Independent reviewer and complete attribution?}
+    U -->|Yes| AD{Reviewer independent of authors, evidence recorders, verifiers and linkers?}
     AD -->|No| AE[Stop and verify audit evidence or assign another reviewer]
     AD -->|Yes| K{Authorized human decision}
     K -->|Needs edits or rejection| CheckAccess{Session and decision grant still current?}
