@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1787 · 3.4 Rule authoring · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1788 · 3.5 Impact preview · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.4 Rule authoring
+
+RP-1787 · C1. PR #220 at 032ba23. Reproduced an old claim link becoming eligible to propose a shared rule after an amendment. Existing links now remain claim evidence. Confirmed the newer lookup, original audit reference, rejected direct submission and unchanged hold. All 460 tests and 22 responsive diagrams passed. One local navigation timeout during a concurrent asset build. The sequential rule, manager and independent approval drills passed without changing timeouts. Sign-off remains open. Previous PR #219 at 7e80131 awaits CI. PRs through #217 passed.
 
 ## December 22 · 3.3 Written clarification
 
@@ -78,15 +82,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.3 Written clarification · local, pending acceptance |
-| Current item | 3.4 Rule authoring · RP-1787 |
+| Previous item | 3.4 Rule authoring · local, pending acceptance |
+| Current item | 3.5 Impact preview · RP-1788 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1738-written-clarification / eb81e52 |
-| Scope / paths | Written plan authority in the review form, command validation and audit |
-| Next concrete step | Verify claim-only links, missing provisions and shared corrections against the exact written response. |
-| Next item in phase | 3.5 Impact preview |
-| Next queued package | 3.5 Impact preview |
+| Branch / base | work/rp-1787-claim-only-reference / 7e80131 |
+| Scope / paths | Keep existing rule links out of shared proposals |
+| Next concrete step | Verify historical amounts and unresolved evidence for linked and unlinked claims without writes. |
+| Next item in phase | 3.6 Independent approval |
+| Next queued package | 3.6 Independent approval |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

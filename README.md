@@ -18,7 +18,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| 3.4 Rule authoring · local | RP-1788 · 3.5 Impact preview · in_progress | work/rp-1787-claim-only-reference / 7e80131 | Verify historical amounts and unresolved evidence for linked and unlinked claims without writes. |
+| 3.4 Rule authoring · local | RP-1788 · 3.5 Impact preview · in_progress | Verify historical amounts and unresolved evidence for linked and unlinked claims without writes. | 3.6 Independent approval |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
