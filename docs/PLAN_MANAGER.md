@@ -120,4 +120,6 @@ When the submitted group conflicts with enrollment, Benefits reconciles those re
 
 Run `node scripts/plan-approval-drill.mjs` in the built local workspace with disposable PostgreSQL available. A synthetic reviewer records a missing provision and confirms the written source. A second employee reviews the exact preview. Self-approval, unsigned substitution, missing confirmation and replay must fail. The linked hold and one matching unlinked hold receive a single comparison each. Claim, batch, ledger, bank, document and event fingerprints must stay unchanged.
 
+In Claim plan history, expand Request history to review recorded requests and responses, newest first. Each entry uses the team and revision saved on that claim. Withdrawal and clarification reasons remain visible after a new request. A draft or a withdrawn request does not verify a provision. The audit trail retains actor attribution. Viewing history never sends a request or releases a hold.
+
 Run `node scripts/plan-manager-browser.mjs` for amendments, corrections, role visibility, history and rollback. The impact tests in `packages/db/tests/planImpact.postgres.test.ts` cover exclusions, missing inputs, overlap and prior payment. [Contract evidence](DECISIONS.md#contract-evidence) remains outstanding.

@@ -391,7 +391,15 @@ await browserSandbox((lab) =>
             await open(0);
             if(width===320) await button('Claim actions').click();
             const past=page.locator('.plan-history:visible').first();
-            await past.locator('summary').click();
+            await past.getByText('Claim plan history',{exact:true}).click();
+            const requests = past.getByText(/Request history ·/);
+            await requests.click();
+            const entries = past.locator('.plan-correspondence');
+            await entries.getByText('Written response requested').waitFor();
+            await entries.getByText('Reference verified').waitFor();
+            assert.ok(await entries.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(process.env.PLAN_SHOTS)await entries.screenshot({path:process.env.PLAN_SHOTS+'requests-'+width+'.png'});
+            await requests.click();
             await past.getByText('View decision v4').waitFor();
             assert.equal(await past.locator('option').count(),3);
             await past.getByLabel('Compared version').selectOption({index:2});

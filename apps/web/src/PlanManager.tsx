@@ -3,6 +3,9 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  absenceSummary,
+  planReasons,
+  type PlanStep,
   PlanCorrection,
   correctionLabels,
   WrittenReply,
@@ -953,6 +956,18 @@ function ClaimHistory({ id }: { id: string }) {
     </details>
   );
 }
+const requestLabels: Record<PlanStep, string> = {
+  REQUEST: 'Written response requested',
+  CLARIFY: 'Clarification requested',
+  CANCEL: 'Request withdrawn',
+  NO_RULE: 'No governing rule reported',
+  MATCH: 'Existing provision linked',
+  DRAFT: 'Missing provision drafted',
+  CORRECT: 'Correction proposed',
+  REJECT: 'Reference rejected',
+  VERIFY: 'Reference verified',
+};
+
 function HistoryRows({ id }: { id: string }) {
   const q = usePlanData('?history=' + id, ClaimPlanHistory);
   const [selection, select] = useState('');
@@ -974,6 +989,26 @@ function HistoryRows({ id }: { id: string }) {
           <small>{r.written ? writtenSummary(r.written) : 'Written source unavailable'}</small>
         </div>
       ))}
+      {q.data.correspondence.length > 0 && (
+        <details>
+          <summary>Request history · {q.data.correspondence.length}</summary>
+          <ol className="plan-correspondence">
+            {q.data.correspondence.map((r) => (
+              <li key={r.event}>
+                <strong>{requestLabels[r.step]}</strong>
+                <small>
+                  {r.team === 'BENEFITS' ? 'Benefits' : 'Claims Review'} · Revision {r.revision} ·{' '}
+                  {new Date(r.at).toLocaleString()}
+                </small>
+                {r.reason && <span>{planReasons[r.reason]}</span>}
+                {r.reference && <span>{planSummary(r.reference)}</span>}
+                {r.written && <small>{writtenSummary(r.written)}</small>}
+                {r.absence && <small>{absenceSummary(r.absence)}</small>}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       <strong>Comparison history</strong>
       <small>These checks did not change the amount payable.</small>
       {!q.data.comparisons.length && <small>No comparisons recorded.</small>}

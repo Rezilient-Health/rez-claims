@@ -146,6 +146,11 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await box.getByText('How to handle ZERO').waitFor();
     await click(ids[0],'Save rule draft','DRAFT');
     await box.getByText(/Missing enrollment/).waitFor();
+    const trail = (await store.planHistory(first.id,'reviewer')).correspondence;
+    assert.deepEqual(trail.map(r=>r.step),['DRAFT','REQUEST','CANCEL','REQUEST']);
+    assert.equal(trail[2].reason,'WRONG_SOURCE');
+    assert.deepEqual(trail[0].written,written);
+    assert.ok(trail.every(r=>r.team==='REVIEWER' && !('employee' in r)));
     assert.equal(await box.locator('option[value=SUBMIT]').count(),0);
     await box.getByRole('combobox').selectOption('VERIFY');
     await box.getByRole('checkbox').check();
@@ -400,6 +405,10 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await click(ids[1],'Link the existing rule','MATCH');
     await box.getByRole('combobox').selectOption('VERIFY');
     await click(ids[1],'Confirm rule reference','VERIFY');
+    const benefitsTrail = (await store.planHistory(second.id,'benefits')).correspondence;
+    assert.deepEqual(benefitsTrail.map(r=>r.step),['VERIFY','MATCH','CLARIFY','REQUEST']);
+    assert.equal(benefitsTrail[2].reason,'VERSION');
+    assert.ok(benefitsTrail.every(r=>r.team==='BENEFITS'));
     assert.equal((await current(ids[1])).updates.at(-1).plan_record.ruleId,proposal.id);
     assert.match(await page.getByLabel('Specialist note',{exact:true}).inputValue(), /Benefits verified/);
     await page.getByLabel(/I reviewed the claim evidence/).check();

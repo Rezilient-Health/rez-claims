@@ -224,6 +224,19 @@
   border-radius: 8px;
 }
 
+.plan-shadow .plan-correspondence,
+.plan-shadow .plan-correspondence li {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+.plan-shadow .plan-correspondence li {
+  background: #f2f7ff;
+  padding: 12px;
+  border-radius: 8px;
+}
 .plan-shadow .history-list label {
   display: grid;
   gap: 6px;
