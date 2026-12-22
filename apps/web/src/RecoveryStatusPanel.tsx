@@ -75,6 +75,13 @@ export function RecoveryStatusPanel() {
                   <span>Referral, specialist note, evidence and audit history matched</span>
                 </div>
               )}
+              {data.version >= 13 && (
+                <div className="op-line">
+                  <strong>Pilot records matched</strong>
+                  <span>14 submissions and 12 mixed-file claims checked against the backup</span>
+                  <span>Only the pending 835 was published. No payment or claim changed on retry.</span>
+                </div>
+              )}
               {data.version >= 12 && (
                 <div className="op-line">
                   <strong>Review history verified</strong>

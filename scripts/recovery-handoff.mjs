@@ -1,4 +1,5 @@
 import { checkEnrollment, enrollmentDigest } from './enrollment-drill.mjs';
+import { pilotSnapshot, pilotDigest, beforePublication } from './pilot-backup.mjs';
 import { serviceDigest as clockDigest, prepareServiceRecovery } from './service-clock-backup.mjs';
 import { serviceDigest, stageServiceReview } from './service-backup.mjs';
 import { stageComparison, stageReassessment, comparisonDigest } from './comparison-backup.mjs';
@@ -83,6 +84,7 @@ async function resumeRemittance(target, store, manifest) {
   assert.ok(!manifest.files.some(([name]) => name === file));
   // Resume only inside the temporary copy. Reopening the worker must verify
   // the new file and skip publication on the second pass.
+  let firstPublication;
   for (let pass = 0; pass < 2; pass++) {
     const worker = await localRuns(target.url, target.root);
     try {
@@ -109,6 +111,12 @@ async function resumeRemittance(target, store, manifest) {
       [settlement.document],
     );
     assert.deepEqual(audit.rows, [{ actor: 'worker' }]);
+    if (manifest.version >= 13) {
+      const snapshot = await pilotSnapshot(target.db);
+      assert.equal(beforePublication(snapshot, settlement), manifest.pilot);
+      if (pass === 0) firstPublication = pilotDigest(snapshot);
+      else assert.equal(pilotDigest(snapshot), firstPublication);
+    }
     const files = await inventory(target.root);
     assert.deepEqual(
       files.filter(([name]) => name !== file),
@@ -194,13 +202,15 @@ async function prepare() {
       const members = await employerDigest(source.db);
       const files = await inventory(source.root);
       assert.equal(files.filter(([path]) => path.includes('/archive/')).length, 17);
+      const pilot = pilotDigest(await pilotSnapshot(source.db));
       const dump = archiveDatabase('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
       await writeFile(join(folder, 'claims.dump'), dump, exclusive);
       const exchange = join(folder, 'exchange');
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
       return {
-        version: 12,
+        version: 13,
+        pilot,
         reviewLinks: await reviewLinksDigest(source.db),
         enrollments,
         clocks,
@@ -239,7 +249,9 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(manifest.version));
+  assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(manifest.version));
+  assert.equal(Object.hasOwn(manifest, 'pilot'), manifest.version >= 13);
+  if (manifest.version >= 13) assert.match(manifest.pilot, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'reviewLinks'), manifest.version >= 12);
   if (manifest.version >= 12) assert.match(manifest.reviewLinks, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'enrollments'), manifest.version >= 11);
@@ -280,6 +292,8 @@ async function verify(fingerprint) {
         ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
         dump,
       );
+      if (manifest.version >= 13)
+        assert.equal(pilotDigest(await pilotSnapshot(target.db)), manifest.pilot);
       await verifyEmployerDigest(target.db, manifest.members);
       if (manifest.version >= 10) assert.equal(await clockDigest(target.db), manifest.clocks);
       if (manifest.version >= 11) assert.equal(await enrollmentDigest(target.db), manifest.enrollments);
@@ -320,6 +334,7 @@ async function verify(fingerprint) {
     { migrate: false },
   );
   await publish({ state: 'verified', version: manifest.version });
+  if (manifest.version >= 13) console.log('Pilot claim and payment records matched before and after publication.');
   if (manifest.version >= 12) console.log('Review event links verified after restart.');
   if (manifest.version >= 11) console.log('Payee enrollment and revocation history verified after restart.');
   if (manifest.version >= 10) console.log('Service clock and ownership audit verified across worker restart.');
