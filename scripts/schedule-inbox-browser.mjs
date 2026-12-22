@@ -280,6 +280,21 @@ await browserSandbox(async ({ url, root, db }) => {
             current = actor;
           },
         });
+        // The void references the same original as the authorized replacement.
+        // It must not offer a second financial action, even after a replay.
+        const conflict = await workspace.process(ids[2], 1);
+        assert.equal(conflict.evidence.followup, 'VERIFY_PRIOR_FINANCES');
+        assert.equal(conflict.evidence.owner, 'finance');
+        assert.equal((await workspace.process(ids[2], 1)).taskId, conflict.taskId);
+        const held = (await workspace.inbox(finance)).rows.find(r => r.taskId === conflict.taskId);
+        assert.ok(held && !held.settlement && !held.exposure && !held.unpaidVoid);
+        for (const step of ['MATCH_SETTLEMENT', 'REVERSE', 'STAGE_835'])
+          await assert.rejects(workspace.command(finance, {
+            action: 'STEP', taskId: held.taskId, fingerprint: held.fingerprint, step, confirmed: true,
+          }), /REVIEW_NOT_ALLOWED/);
+        const authorized = await workspace.process(ids[1], 1);
+        assert.equal(authorized.evidence.followup, 'REVIEW_PAID_REPLACEMENT');
+        assert.equal((await db.query('SELECT count(*) FROM local_dispute_events WHERE authorization_key IS NOT NULL')).rows[0].count, '1');
         const rows = (await workspace.inbox(pricing)).rows;
         assert.equal(rows.length, 1);
         const cmd = {
