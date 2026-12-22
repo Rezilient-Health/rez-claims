@@ -72,12 +72,14 @@ export function claimTasks(
   blocked = false,
   localHold?: ReturnType<typeof localLedgerHold>,
 ): Task[] {
-  const tasks = workflowTasks(c, blocked, localHold);
+  let tasks = workflowTasks(c, blocked, localHold);
   if (c.reassessmentPending) {
     const reviewer = task('Review', 'reviewer', 'Reassess prior claim');
-    return [reviewer, ...tasks.filter((t) => t.team !== 'reviewer')];
+    // Reassessment replaces ordinary reviewer work only. Operations still owns integrity checks.
+    tasks = [reviewer, ...tasks.filter((t) => t.team !== 'reviewer' && t.stage !== 'Complete')];
   }
-  if (c.submissionIssue) tasks.unshift(task('Intake', 'admin', 'Check original 837'));
+  if (c.submissionIssue && !c.referenceIssues?.includes('SUBMISSION_MISMATCH'))
+    tasks.unshift(task('Intake', 'admin', 'Check original 837'));
   if (!c.comparisonIssue && !c.submissionIssue) return tasks;
   return [
     ...(c.comparisonIssue ? [task('Review', 'admin', 'Verify prior comparison')] : []),

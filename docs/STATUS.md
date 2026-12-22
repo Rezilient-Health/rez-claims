@@ -20,13 +20,13 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 | Current item | 1.8 Role-specific review · RP-1743 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1801-coding-access / 673ef0e |
-| Scope / paths | Revenue Integrity and internal mapping access checks under interrupted writes |
-| Next concrete step | Verify the queue, assigned role and next action when evidence or responsibility changes. |
+| Branch / base | work/rp-1743-role-handoff / f11cd1a |
+| Scope / paths | Team queues during concurrent reassessment and evidence disputes |
+| Next concrete step | Verify that a stale command keeps the correct team guidance visible after the claim refreshes. |
 | Next item in phase | 1.9 Coding ownership |
 | Next queued package | 1.9 Coding ownership |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 450 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 456 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.7 Revenue Integrity
@@ -712,6 +712,8 @@ Receipt and analyzer frames stayed fixed across segment selections. Close stayed
 [RP-1718 · Rezilient Claims Platform](https://rezilient.atlassian.net/browse/RP-1718) covers the eight phase tasks and 40 subtasks. Phase links · [A](https://rezilient.atlassian.net/browse/RP-1719) · [B](https://rezilient.atlassian.net/browse/RP-1722) · [C](https://rezilient.atlassian.net/browse/RP-1729) · [D](https://rezilient.atlassian.net/browse/RP-1734) · [E](https://rezilient.atlassian.net/browse/RP-1741) · [F](https://rezilient.atlassian.net/browse/RP-1745) · [G](https://rezilient.atlassian.net/browse/RP-1749) · [H](https://rezilient.atlassian.net/browse/RP-1753). The build checklist and release approvals remain separate from Jira assignment.
 
 ### Publication checkpoints
+
+- December 22 · RP-1743. [PR #204](https://github.com/Rezilient-Health/rez-claims/pull/204) passed at 1e13ad3 and [main f11cd1a](https://github.com/Rezilient-Health/rez-claims/actions/runs/51118451654). Earlier main runs [#201](https://github.com/Rezilient-Health/rez-claims/actions/runs/51118372241) and [#203](https://github.com/Rezilient-Health/rez-claims/actions/runs/51118423419) timed out waiting for acknowledgment and schedule conflict guidance. The full registered report drill passed locally on the merged baseline. Intermittent failure remains under investigation. Queue changes await hosted checks and review. Include in the daily work log and consolidated Jira review.
 
 - December 21 · RP-1801 through RP-1805 created under phases E, G, F, H and H respectively. The [item map](SCOPE_LANES.md) references these subtasks. Verified parents, descriptions, assignment, creator and integrations label. The 24 original acceptance packages remain unchanged. Daily engineering log v131 includes [PR #55](https://github.com/Rezilient-Health/rez-claims/pull/55) at 2c48e9d. [PR #52 validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/50873478989) passed. Merges and main checks remain separate.
 

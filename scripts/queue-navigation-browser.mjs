@@ -171,6 +171,31 @@ try {
       }
     }
     assert.equal(writes, 0);
+    Object.assign(row, {
+      scenario: 'zero-pay', claim: 'HELD', reasons: ['ZERO_PAY_REVIEW'], amount: 0,
+      owner: 'REVIEWER', reassessmentPending: true, comparisonIssue: true, submissionIssue: true,
+    });
+    for (const employee of ['admin', 'reviewer']) {
+      sessionRole = role = employee;
+      await page.goto(root + '/');
+      await queue.getByText('Operations · Check original 837').waitFor();
+      await queue.getByText('Operations · Verify prior comparison').waitFor();
+      await queue.getByText('Claims reviewer · Reassess prior claim').waitFor();
+      assert.equal(await queue.locator('tr').count(), 1);
+      const firstTask = queue.locator('[data-field="Status"] small').first();
+      assert.equal(await firstTask.innerText(), employee === 'reviewer'
+        ? 'Claims reviewer · Reassess prior claim' : 'Operations · Verify prior comparison');
+      assert.equal(await queue.getByRole('link', { name: 'Review changes' }).count(),
+        employee === 'reviewer' ? 1 : 0);
+      if (employee === 'reviewer') {
+        const badge = await queue.getByRole('button', { name: /Check original 837/ }).boundingBox();
+        const link = await queue.getByRole('link', { name: 'Review changes' }).boundingBox();
+        assert.ok(link.y >= badge.y + badge.height + 7);
+      }
+      if (process.env.CLAIMS_ROLE_SHOTS)
+        await queue.screenshot({ path: process.env.CLAIMS_ROLE_SHOTS + employee + width + '.png' });
+    }
+    assert.equal(writes, 0);
     assert.deepEqual(errors, []);
     await page.close();
     console.log(width + 'px queue cancellation, evidence refresh, access denial and filter recovery passed.');

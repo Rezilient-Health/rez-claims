@@ -52,3 +52,20 @@ test('escalations change team after a transfer and a return, with evidence check
   assert.deepEqual(exceptionTeams({ ...held, escalated: false, owner: 'REVIEWER' }), ['Reviewer']);
   assert.deepEqual(exceptionTeams({ ...held, acknowledgmentIssue: true, referenceIssues: ['SUBMISSION_MISMATCH'] }), ['Operations']);
 });
+
+test('pending reassessment keeps independent evidence checks visible until each clears', () => {
+  const held = { ...claim, claim: 'HELD', payment: 'NONE', remit: 'NONE', docs: [],
+    reasons: ['ZERO_PAY_REVIEW'], reassessmentPending: true };
+  const disputed = { ...held, submissionIssue: true, comparisonIssue: true };
+  for (const row of [disputed, { ...disputed, documents: [], updates: [], events: [] }]) {
+    assert.deepEqual(exceptionTeams(row), ['Operations', 'Reviewer']);
+    assert.equal(exceptionAction(row, 'Operations').title, 'Verify prior comparison');
+    assert.equal(exceptionAction(row, 'Reviewer').title, 'Reassess prior claim');
+    assert.deepEqual(claimTasks({ ...row, comparisonIssue: false }).map(t => t.title),
+      ['Check original 837', 'Reassess prior claim']);
+    assert.deepEqual(claimTasks({ ...row, referenceIssues: ['SUBMISSION_MISMATCH'] }).map(t => t.title),
+      ['Verify prior comparison', 'Reassess prior claim', 'Verify original 837']);
+  }
+  assert.deepEqual(exceptionTeams(held), ['Reviewer']);
+  assert.equal(claimTasks({ ...held, reassessmentPending: false })[0].title, 'Investigate hold');
+});
