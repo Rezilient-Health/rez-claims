@@ -516,6 +516,19 @@ await browserSandbox((lab) =>
           const parties = {patient:person,subscriber:person,relationship:'Self',subscriberId:'SYN-SUB-1',
             payer:'Example Health Plan',groupNumber:'SYN-GROUP-2'};
           const original = (await lab.db.query('SELECT canonical FROM local_claims WHERE id=$1',[claim.id])).rows[0].canonical;
+          const oldReview=(await lab.db.query('SELECT review FROM local_claims WHERE id=$1',[claim.id])).rows[0].review;
+          for(const [canonical,review] of [
+            [{...original,lines:original.lines.map(line=>({...line,modifiers:['25']}))},oldReview],
+            [original,{...oldReview,schedule:randomUUID()}],
+          ]){
+            await lab.db.query('UPDATE local_claims SET canonical=$1,review=$2 WHERE id=$3',[canonical,review,claim.id]);
+            const active=await zeroRechecks();
+            assert.equal(active.length,2);
+            assert.ok(!active.some(row=>row.claim===claim.id));
+            assert.deepEqual(await store.planHistory(claim.id,'reviewer'),history);
+          }
+          await lab.db.query('UPDATE local_claims SET canonical=$1,review=$2 WHERE id=$3',[original,oldReview,claim.id]);
+          assert.equal((await zeroRechecks()).length,3);
           await lab.db.query('UPDATE local_claims SET canonical=$1 WHERE id=$2',[{...original,syntheticParties:parties},claim.id]);
           const mismatch = await store.planFinding(claim.id,'reviewer');
           assert.equal(mismatch.status,'Group conflict');

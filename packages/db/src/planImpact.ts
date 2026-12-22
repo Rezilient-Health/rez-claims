@@ -14,6 +14,15 @@ import type { Prisma } from './generated/prisma/client.js';
 
 type Library = { events: PlanEvent[]; coverage: Enrollment[] };
 
+// Both inputs are schema-normalized so JSONB key order cannot change the result.
+export function serviceDigest(
+  service: CanonicalClaim['lines'][number], review: LocalReview, index: number,
+) {
+  return createHash('sha256').update(JSON.stringify([
+    service, review.lines[index], review.schedule, review.roster, review.eligible,
+  ])).digest('hex');
+}
+
 // Call from the preview snapshot or from within the serializable decision transaction.
 // A provision describes evidence requirements, never a replacement payable amount.
 export async function impact(tx: Prisma.TransactionClient, lib: Library, target: string) {
@@ -144,6 +153,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
       const row: PlanImpactRow = {
         ...base,
         lineNo: service.lineNo,
+        serviceDigest: review ? serviceDigest(service, review, index) : undefined,
         date,
         service: service.code,
         group: current.group,
