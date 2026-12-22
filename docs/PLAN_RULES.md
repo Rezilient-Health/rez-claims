@@ -1,5 +1,7 @@
 # Plan rules and exception coverage
 
+When the plan administrator confirms in writing that no provision governs the service date, Claims Review or Benefits records the responding authority, response reference and receipt date. Both review paths require explicit confirmation. An unanswered request stays open. A confirmed absence requires manual policy review and keeps payment held. Historical records without an authority remain readable and show that it was not recorded.
+
 **Claims Review or Benefits owns the case end to end.** An internal employee contacts the designated plan authority outside the platform, obtains written evidence and records it internally. The external party has no interactive account. The sample plan administrator is a placeholder until the employer identifies its authorized source. FinThrive handles exchange. File exchange does not convey authority to change a plan.
 
 See the local [version-controlled plan manager](PLAN_MANAGER.md) for the shared lookup, change request, approval and recheck workflow.

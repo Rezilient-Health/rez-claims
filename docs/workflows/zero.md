@@ -10,7 +10,7 @@ TERMS -->|No| PRICING[Pricing obtains the applicable signed version]
 TERMS -->|Yes| COMPARE[Compare rates separately and retain hold]
 B -->|Disputed| C[Pricing checks the schedule]
 B -->|Confirmed| D[Obtain governing provision]
-D -->|Written confirmation of no rule| NR[Owner records dated source and signs finding]
+D -->|Written confirmation of no rule| NR[Owner records authority, response reference and date and signs finding]
 NR --> NX{With Benefits?}
 NX -->|Yes| NY[Confirm return to Claims Review]
 NY --> NZ[Manual policy review with payment held]

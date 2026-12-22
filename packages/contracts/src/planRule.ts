@@ -49,15 +49,18 @@ export const withdrawalReasons = {
 } as const;
 export const PlanReason = z.enum(['DATES','VERSION','CONFLICT','ENROLLMENT','DUPLICATE','WRONG_SOURCE','RATE']);
 export const planReasons = { ...clarificationReasons, ...withdrawalReasons };
+const responseId = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9.-]{0,15}$/);
 export const PolicyAbsence = z.strictObject({
-  source:z.string().regex(/^SYN-[A-Z0-9][A-Z0-9.-]{0,15}$/),
+  // Historical records predate authority capture. New commands require it.
+  authority:responseId.optional(),
+  source:responseId,
   received:z.iso.date(),
   serviceDate:z.iso.date(),
   service:identifier,
 });
 export type PolicyAbsence=z.infer<typeof PolicyAbsence>;
 export function absenceSummary(a:PolicyAbsence) {
-  return 'No governing rule · '+a.service+' · '+a.serviceDate+' · '+a.source+' · Received '+a.received;
+  return 'No governing rule · '+a.service+' · '+a.serviceDate+' · Authority '+(a.authority ?? 'not recorded')+' · '+a.source+' · Received '+a.received;
 }
 export function canRecordPolicyAbsence(status:string) {
   return ['Missing enrollment','Ambiguous enrollment','Missing version','Missing provision'].includes(status);

@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1738 · 3.3 Written clarification · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1787 · 3.4 Rule authoring · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.3 Written clarification
+
+RP-1738 · D3. Claims Review and Benefits must record the responding authority for a written finding of no governing rule. Existing history remains readable. A direct store test exposed missing validation and passed after the fix. The plan drill covered both owners, confirmation, audit CSV, withdrawal, clarification and continued hold. Reviewed phone and desktop captures. The contract suite passed with 69 tests including legacy records. All 22 diagrams rendered. Sign-off remains open. Previous PR #218 at eb81e52 awaits CI. Merge runs for #205, #206 and #208 passed.
 
 ## December 22 · 3.2 Plan resolution
 
@@ -74,15 +78,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.2 Plan resolution · local, pending acceptance |
-| Current item | 3.3 Written clarification · RP-1738 |
+| Previous item | 3.3 Written clarification · local, pending acceptance |
+| Current item | 3.4 Rule authoring · RP-1787 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1787-plan-conflict / 21d75bb |
-| Scope / paths | Dated provision lookup and plan manager diagram |
-| Next concrete step | Check dated replies, clarification, withdrawal and holds across both review paths. |
-| Next item in phase | 3.4 Rule authoring |
-| Next queued package | 3.4 Rule authoring |
+| Branch / base | work/rp-1738-written-clarification / eb81e52 |
+| Scope / paths | Written plan authority in the review form, command validation and audit |
+| Next concrete step | Verify claim-only links, missing provisions and shared corrections against the exact written response. |
+| Next item in phase | 3.5 Impact preview |
+| Next queued package | 3.5 Impact preview |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
