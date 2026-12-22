@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.5 Claim audit · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1804 · 8.1 Ownership · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 7.5–7.7 Audit and reporting agreement
+
+RP-1721 · A2. Finance can reconstruct the recorded comparison, independent authorization and three staged 835 documents. Historical employer policy checks and current permissions gate export. Tested both supplement and remittance-only paths, revocation, employer isolation and blocked retries. Review drill verified employee decisions, decline, reopening, stale evidence and competing confirmations. Verified 476 tests and 22 diagrams. Schedule gates cd05b13f pending approval.
+
+RP-1756 · H2. Reporting agreement remains open under R14. No external delivery, financial action or release approval. #251 (30b3c2e) awaits hosted checks. #246 hit an Ubuntu package lock on setup and a failed-job retry is running. #244 contains the installation fix and awaits merge.
 
 ## December 22 · 7.3–7.4 Reporting
 
@@ -226,15 +232,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.3 Employer reporting and 7.4 Carrier and stop-loss · local, pending acceptance |
-| Current item | 7.5 Claim audit · RP-1721 |
+| Previous item | 7.5 Claim audit and 7.6 Audit export · local, pending acceptance |
+| Current item | 8.1 Ownership · RP-1804 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1756-report-scope / bdf1576 |
-| Scope / paths | Reporting access and exclusions |
-| Next concrete step | Trace corrected claims through evidence, decisions and financial recovery. |
-| Next item in phase | 7.6 Audit export |
-| Next queued package | 7.6 Audit export |
+| Branch / base | work/rp-1721-audit-reconstruction / 30b3c2e |
+| Scope / paths | Correction audit and reporting controls |
+| Next concrete step | Check queue and exception ownership, primary and backup roles and transfer rules. |
+| Next item in phase | 8.2 Service clocks |
+| Next queued package | 8.2 Service clocks |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

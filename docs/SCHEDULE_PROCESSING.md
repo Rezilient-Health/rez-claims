@@ -197,3 +197,9 @@ Run `node scripts/provider-review-browser.mjs` after the build with disposable P
 ### Pricing handoff between employees
 
 An inspection belongs to the employee who signed that task revision. A colleague sees the shared evidence and recorded finding, but must confirm their own inspection. Once someone accepts or declines guidance, colleagues continue manually without inheriting a suggested selection or repeating that decision. The audit retains each inspection and the original decision. A finding still requires separate confirmation.
+
+### Reconstructing a staged 835 correction
+
+Finance can download a single authorized correction while its employer profile permits staging. Sort by sequence and check receipt, claim ordinal, archive digest and the policy revision on each row. The opening request and optional escalation have no proposed comparison. The proposal and independent authorization record expected, bank-paid, remitted and posted cents. Compare the authorization event ID with the three staged rows. The original plus reversal must equal zero. The subsequent amount must equal the verified bank settlement for an 835-only correction or the corrected schedule total for a supplement or recovery. Never add the proposal amount to the staged rows.
+
+STAGED_ONLY records document preparation. Delivery, posting, fund movement and any remaining pricing difference require separate evidence. Original and posting references are employer-scoped digests. Raw transaction contents and patient fields are excluded. A disabled profile, missing historical policy, mismatched group or incomplete decision chain blocks the download.
