@@ -204,6 +204,18 @@ export const serviceReasons = [
   ...AlertKind.options,
   'Posting discrepancy',
 ] as const;
+export const DeliveryDocuments = z.union([
+  z.tuple([z.literal('TA1')]),
+  z.tuple([z.literal('835')]),
+  z.tuple([z.literal('277CA'), z.literal('999')]),
+]);
+export const DeliveryCase = z.strictObject({
+  employer: ref,
+  batch: z.uuid(),
+  claim: z.uuid(),
+  failure: z.uuid(),
+});
+export type DeliveryCase = z.infer<typeof DeliveryCase>;
 export const ServiceBoard = z.array(
   z.strictObject({
     ...Case.shape,
@@ -212,6 +224,7 @@ export const ServiceBoard = z.array(
     alert: z
       .strictObject({
         team: roles,
+        documents: DeliveryDocuments.optional(),
         digest,
         responseProblem: ResponseProblem.optional(),
         missingAcceptance: z.literal(true).optional(),

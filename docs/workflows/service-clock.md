@@ -8,7 +8,10 @@ T -->|Late partner response| F2[External follow-up]
 T -->|Finance issue| F3[Payment discrepancy queue]
 T -->|Other alert| F4[Use validated alert team]
 T -->|Invalid or unauthorized| C
-F1 --> A[Bind employer revision and queue calendar]
+F1 --> AA{Publication failure?}
+AA -->|Yes| AB[Retain first failure and affected response set across retries]
+AB --> A[Bind employer revision and queue calendar]
+AA -->|No| A
 F2 --> A
 F3 --> A
 F4 --> A
@@ -33,7 +36,12 @@ L --> R{Scope, owner and evidence digest still current?}
 M --> R
 N --> R
 O --> R
-P --> R
+P --> AC{Published response set?}
+AC -->|Intake| AD[Verify TA1 or both 999 and 277CA]
+AC -->|835| AE[Verify publication, remittance, approval and ledger]
+AC -->|Other case| R
+AD --> R
+AE --> R
 R -->|No| C
 R -->|Yes| Q[Record employee, source digest and evidence]
 Q -->|Save response received| D

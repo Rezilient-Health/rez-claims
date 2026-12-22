@@ -15,7 +15,12 @@ const labels = {
   transfer: 'Transfer to backup',
   close: 'Close alert',
 };
+function alertTitle(row: ServiceBoard[number]) {
+  return row.alert?.documents ? 'Outbound publication failure' : row.reason;
+}
 function guidance(row: ServiceBoard[number]) {
+  if (row.alert?.documents)
+    return 'Check the delivery log and archived source. The worker handles retries. Do not resend manually.';
   if (row.reason === 'Missing feed') return 'Compare the expected delivery with verified receipts.';
   if (row.reason === 'Posting discrepancy')
     return 'Compare the 835 with the posting report. Request a corrected report before closing. Do not repeat payment.';
@@ -329,7 +334,7 @@ export function ServiceMonitor() {
               <select value={row.key} onChange={(e) => pick(e.target.value)}>
                 {rows.map((r) => (
                   <option key={r.key} value={r.key}>
-                    {r.reason} · {r.clock.status} · {r.key.slice(-8)}
+                    {alertTitle(r)} · {r.clock.status} · {r.key.slice(-8)}
                   </option>
                 ))}
               </select>
@@ -337,7 +342,7 @@ export function ServiceMonitor() {
           )}
           <div className="service-body">
             <div>
-              <h3 tabIndex={-1}>{row.reason}</h3>
+              <h3 tabIndex={-1}>{alertTitle(row)}</h3>
               <p>
                 {row.employer} · {row.reference}
               </p>
@@ -357,6 +362,15 @@ export function ServiceMonitor() {
                       Backup · {row.clock.backup}
                     </>
                   )}
+                </p>
+              )}
+              {row.alert?.documents && (
+                <p>
+                  Outbound · {row.alert.documents.join(' and ')}
+                  <br />
+                  {row.resolved
+                    ? 'Publication verified. Partner receipt is a separate check.'
+                    : 'Awaiting verified publication.'}
                 </p>
               )}
               {row.posting && (

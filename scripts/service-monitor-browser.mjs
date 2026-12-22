@@ -82,6 +82,7 @@ await browserSandbox(async ({ url, root }) => {
     }),
   });
   const alerts = AlertKind.options.map((kind) => monitorAlert(employer, source(kind)));
+  alerts.find((a) => a.reason === 'Pickup failed').alert.documents = ['277CA', '999'];
   const review = { ...source('Review overdue'), team: 'Benefits' };
   const finance = { ...source('Remittance mismatch'), team: 'Finance', responseProblem: 'PAYMENT' };
   alerts.push(monitorAlert(employer, review), monitorAlert(employer, finance));
@@ -209,6 +210,16 @@ await browserSandbox(async ({ url, root }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         if (process.env.MONITOR_SHOTS)
           await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'rate-1440.png' });
+        await picker.selectOption(list.find((r) => r.reason === 'Pickup failed').key);
+        await panel.getByRole('heading',{name:'Outbound publication failure'}).waitFor();
+        await panel.getByText(/Outbound · 277CA and 999/).waitFor();
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({ width, height: 850 });
+          if (process.env.MONITOR_SHOTS)
+            await panel.screenshot({
+              path: process.env.MONITOR_SHOTS + 'delivery-' + width + '.png',
+            });
+        }
         await picker.selectOption(key);
         await page.setViewportSize({ width: 320, height: 850 });
         await act('Acknowledge', 1);
