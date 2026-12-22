@@ -27,6 +27,21 @@ function visibleExposure(data: NonNullable<ScheduleInbox['rows'][number]['exposu
 export const digest = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 type Tx = Prisma.TransactionClient;
+// The worker evaluates archived inputs without an employee. The API supplies
+// a session check for every employee command. Guard all return paths, including
+// early returns after a response or a linked change of task ownership.
+export function scheduleTransaction<T>(
+  db: PrismaClient,
+  authorized: (() => Promise<boolean>) | undefined,
+  work: (tx: Tx) => Promise<T>,
+) {
+  return db.$transaction(async (tx) => {
+    const result = await work(tx);
+    if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
+    return result;
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
 export async function currentPolicy(tx: Tx, p: ProcessingPolicy) {
   const { organization, group: employer_group } = p;
   await tx.$executeRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${JSON.stringify([organization, employer_group])}, 8))`;
@@ -376,13 +391,13 @@ export function scheduleWorkspace(
         });
       });
     },
-    async command(employee: EmployeeAudit, input: ScheduleCommand) {
+    async command(employee: EmployeeAudit, input: ScheduleCommand, authorized?: () => Promise<boolean>) {
       const cmd = ScheduleCommand.parse(input);
       if (cmd.action === 'ACTIVATE') {
         const profile = profiles.find((v) => digest(v) === cmd.fingerprint);
         if (employee.role !== 'admin' || !profile || profile.revision <= cmd.previous)
           throw Error('NOT_ALLOWED');
-        return db.$transaction(async (tx) => {
+        return scheduleTransaction(db, authorized, async (tx) => {
           const prev = await active(tx);
           if ((prev?.revision ?? 0) !== cmd.previous) throw Error('STALE_POLICY');
           if (prev?.providerRoster && !profile.providerRoster) throw Error('ROSTER_REQUIRED');
@@ -454,7 +469,7 @@ export function scheduleWorkspace(
       await evaluate(task.receipt_id, task.ordinal, await load(task.receipt_id), route, p, {
         employee,
         review: cmd,
-      });
+      }, authorized);
     },
   };
 }

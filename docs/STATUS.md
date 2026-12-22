@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1801 · 1.7 Revenue Integrity · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 1.8 Role-specific review · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.6 Specialist handoff · local, pending acceptance |
-| Current item | 1.7 Revenue Integrity · RP-1801 |
+| Previous item | 1.7 Revenue Integrity · local, pending acceptance |
+| Current item | 1.8 Role-specific review · RP-1743 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1742-benefits-review-draft / ed708fd |
-| Scope / paths | Benefits specialist draft protection before plan review |
-| Next concrete step | Verify correction routing, aging and revalidation under changed employee access. |
-| Next item in phase | 1.8 Role-specific review |
-| Next queued package | 1.8 Role-specific review |
+| Branch / base | work/rp-1801-coding-access / 673ef0e |
+| Scope / paths | Revenue Integrity and internal mapping access checks under interrupted writes |
+| Next concrete step | Verify the queue, assigned role and next action when evidence or responsibility changes. |
+| Next item in phase | 1.9 Coding ownership |
+| Next queued package | 1.9 Coding ownership |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 450 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 1.7 Revenue Integrity
+
+Schedule decisions recheck employee access inside the transaction. The interrupted activation drill previously returned unauthorized while saving a revision and audit entry. Activation, inspection, coding requests, replies, closures and the Benefits handoff now roll back under lost access in disposable PostgreSQL. Both correction routes passed, including revised mapping revalidation. All 455 tests and diagram checks passed. The updated schedule diagram awaits approval. Partner coding ownership remains open.
 
 ## December 22 · 1.6 Specialist handoff
 

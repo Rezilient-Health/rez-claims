@@ -14,6 +14,7 @@ import {
   digest,
   currentPolicy,
   scheduleWorkspace,
+  scheduleTransaction,
   type ScheduleHost,
 } from './scheduleWorkspace.js';
 import {
@@ -100,6 +101,7 @@ export function createScheduleTasks(
           | CodingCommand
           | Extract<ScheduleCommand, { action: 'STEP' }>;
       },
+      authorized?: () => Promise<boolean>,
     ) {
       const policy = ProcessingPolicy.parse(configuration);
       const bytes = Buffer.from(source);
@@ -107,7 +109,8 @@ export function createScheduleTasks(
       let submission = sign && structuredClone(sign);
       if (profile.direction !== 'inbound' || profile.usage !== 'T')
         throw Error('TEST_INBOUND_ONLY');
-      return db.$transaction(
+      return scheduleTransaction(
+        db, authorized,
         async (tx) => {
           await tx.$executeRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${receiptId}, 3))`;
           const pinned = await currentPolicy(tx, policy);
@@ -786,7 +789,6 @@ export function createScheduleTasks(
               (latest?.id === task.id ? (latest.review?.outcome ?? null) : null),
           };
         },
-        { isolationLevel: 'ReadCommitted' },
       );
     },
   };
