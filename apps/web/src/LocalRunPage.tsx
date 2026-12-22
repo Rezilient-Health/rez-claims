@@ -142,7 +142,6 @@ const readable = (text: string) =>
 const key = ['local-runs'];
 export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const { back } = useContext(QueueNavigation);
-  const assistance = useAssistance();
   const { read: readEvidence } = useWorkspaceEvidence();
   const session = useQuery({
     queryKey: ['operator'],
@@ -267,6 +266,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  const assistance = useAssistance(false, c && [c.id, c.version, role].join('/'));
   const linesMatch = c && remittanceLinesAgree(c);
   const unmatchedBank = c?.events.find((e) => e.action === 'BANK_AUTHORIZATION_MISSING');
   const checks = batch && c ? localChecks(batch, c.id) : undefined;
@@ -975,6 +975,11 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       manualZero={!!manualZero}
                       guidedZero={manualZero && !showAssistance && !!canAssist && assistance.enabled}
                       enabled={showAssistance && assistance.enabled}
+                      continueManually={assistance.continueManually}
+                      refreshClaim={async () => {
+                        const result = await query.refetch({ throwOnError: true });
+                        return result.data?.find(run => run.id === batch.id)?.claims.find(row => row.id === c.id);
+                      }}
                       claim={c}
                       earlier={rows.find((r) => r.id === c.duplicateOf)}
                       role={role}
@@ -1325,7 +1330,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       !c.escalated &&
                       ['HELD', 'REVIEW'].includes(c.claim)) ||
                       (operations && c.claim === 'REJECTED')) && (
-                      <ManualReview key={c.id + ':' + c.version}>
+                      <ManualReview key={c.id + ':' + c.version} expanded={assistance.continuing}>
                         {c.claim === 'REJECTED' ? (
                           <>
                             <strong>Check the original submission</strong>

@@ -26,10 +26,14 @@ function preference(storageKey: string) {
     return true;
   }
 }
-export function useAssistance(demo = false) {
+export function useAssistance(demo = false, scope?: string) {
   const storageKey = demo ? 'rez-claims:demo-guidance' : 'rez-claims:synthetic-guidance';
-  const [enabled, setEnabled] = useState(() => guidanceAllowed && preference(storageKey));
-  if (!guidanceAllowed) return { enabled: false, control: null };
+  const [preferred, setEnabled] = useState(() => guidanceAllowed && preference(storageKey));
+  const [manualScope, setManualScope] = useState<string>();
+  const continuing = !!scope && scope === manualScope;
+  const enabled = preferred && !continuing;
+  const continueManually = () => setManualScope(scope);
+  if (!guidanceAllowed) return { enabled: false, control: null, continueManually, continuing };
   const control = (
     <div className="ai-controls">
       <div className="investigation-heading">
@@ -40,6 +44,7 @@ export function useAssistance(demo = false) {
           aria-checked={enabled}
           aria-label="Show AI investigation guidance"
           onClick={() => {
+            setManualScope(undefined);
             setEnabled(!enabled);
             try {
               localStorage.setItem(storageKey, enabled ? 'off' : 'on');
@@ -54,7 +59,7 @@ export function useAssistance(demo = false) {
       </div>
     </div>
   );
-  return { enabled, control };
+  return { enabled, control, continueManually, continuing };
 }
 
 export function InvestigationPreview({ reasons, claim }: { reasons: string[]; claim: Claim }) {
@@ -82,9 +87,9 @@ export function Investigation({
   );
   if (!topics.length) topics.push('MANUAL_REVIEW');
   const [open, setOpen] = useState(false);
-  const specialistRequested = useRef(false);
-  const close = (toSpecialist = false) => {
-    specialistRequested.current = toSpecialist;
+  const destination = useRef<'specialist' | 'manual' | undefined>(undefined);
+  const close = (target?: 'specialist' | 'manual') => {
+    destination.current = target;
     setOpen(false);
   };
   const { action, proposal } = context
@@ -117,8 +122,11 @@ export function Investigation({
         onClose={() => close()}
         SlideProps={{
           onExited: () => {
-            if (specialistRequested.current && context?.kind === 'local') context.openSpecialist();
-            specialistRequested.current = false;
+            const target = destination.current;
+            destination.current = undefined;
+            if (context?.kind !== 'local' || context.disabled) return;
+            if (target === 'specialist') context.openSpecialist();
+            if (target === 'manual') context.continueManually();
           },
         }}
         PaperProps={{

@@ -27,6 +27,8 @@ export function LocalGuidance({
   claim,
   earlier,
   enabled,
+  continueManually,
+  refreshClaim,
   manualZero,
   guidedZero,
   role,
@@ -38,6 +40,8 @@ export function LocalGuidance({
   claim: Local;
   earlier: Local | undefined;
   enabled: boolean;
+  continueManually: () => void;
+  refreshClaim: () => Promise<Local | undefined>;
   manualZero: boolean;
   guidedZero: boolean;
   role: Operator;
@@ -164,6 +168,8 @@ export function LocalGuidance({
             saved: saved?.note,
             resolution,
             acceptNote,
+            continueManually,
+            refreshClaim,
             openSpecialist: () => {
               if (!claim.escalated || !canResolve || disabled) return;
               acceptNote(undefined);
