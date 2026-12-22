@@ -14,6 +14,7 @@ Run `npm run build` and then `npm run replay:837` from the repository root. Each
 | Inpatient, outpatient and room revenue with no procedure | Review the statement interval and service dates. Pricing confirms whether revenue alone supports a rate. |
 | Authorization reference | Benefits verifies scope and effective dates. Presence alone does not confirm authorization. |
 | Dependent and secondary payer in both formats | Benefits checks dependent identity and payer responsibility. Secondary coverage remains on hold. |
+| Conflicting CLM05 components | Flag a nonempty component after the bill frequency as a claim header problem. Preserve the submitted claim, request source verification and withhold pricing and original linkage. Confirm partner formatting before changing this test profile. |
 | Professional and institutional replacements or voids | Missing, repeated, service-line or other-payer F8 references stop linkage. Corrections competing for the same group, form and original in one archive both require intake review. A single reference still requires scoped history and financial review. A void never starts a payout. |
 | Interim first, continuing and last bills, late charges | Check stay continuity, missing bills and overlap before reviewing amounts. |
 | Zero submitted charge and institutional nonpayment bill | Check billing intent separately from a zero amount calculated during adjudication. |
