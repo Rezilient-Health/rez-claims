@@ -7,7 +7,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import {
   allowed,
   reviewDecision, returnedReferral,
-  investigationPrefix, reviewEvidenceText,
+  investigationPrefix, reviewEvidenceText, pricingReturnEvidenceText,
   ownsEscalation,
   type Claim,
   type LocalRuns,
@@ -323,6 +323,7 @@ export function InvestigationPlan({
         if (!local.submission || !local.review) throw Error();
         const response = await postCommand(submit, 'local-runs', {
           action: 'investigation_step', id: local.id, version: local.version,
+          ...(resolution ? { purpose: 'PRICING_RETURN' as const } : {}),
           reviewId: id, step: action, evidence: {
             source: local.submission.source.sha256, roster: local.review.roster, schedule: local.review.schedule,
           },
@@ -407,7 +408,7 @@ export function InvestigationPlan({
           <label className="review-confirmation">
             <input type="checkbox" checked={checked} disabled={!inspected || saving}
               onChange={e => check(e.currentTarget.checked)} />
-            <span>{reviewEvidenceText}</span>
+            <span>{resolution ? pricingReturnEvidenceText : reviewEvidenceText}</span>
           </label>
           {!inspected && <p>Open the evidence before confirming review.</p>}
           <button type="button" className="step-next" disabled={!checked || saving || context.disabled}

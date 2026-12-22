@@ -12,7 +12,13 @@ A --> Session{Same employee, role and workspace before each review write commits
 Session -->|No| Rollback[Roll back decision, claim changes and audit together. Reload current evidence]
 Rollback --> A
 Session -->|Yes| Save[Retain only the confirmed action and its audit history]
-B --> Q{Evidence for the current question}
+B --> Existing{Same specialist team and signed finding on unchanged evidence in this escalation?}
+Existing -->|Yes, including after transfer back| Resume[Resume the finding without a duplicate investigation or signature]
+Resume -->|Assisted zero-pay return on latest Pricing finding| ReturnCheck[Record separate evidence check for return to Claims]
+ReturnCheck --> HC
+Resume -->|Manual return| HC
+Resume -->|Information missing| G
+Existing -->|No| Q{Evidence for the current question}
 Q -->|Missing or disputed| N[Identify owner and missing source]
 N --> W{New evidence available}
 W -->|No| P[Keep held for internal follow-up]

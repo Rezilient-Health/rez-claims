@@ -26,6 +26,8 @@ For managed Pricing reviews, both manual review and assistance require a verifie
 
 Once Pricing accepts or declines a suggestion, that revision stops offering it to every reviewer. Only the employee who prepared the request sees the draft selection again after reopening the task. A decline leaves the manual finding blank. The confirmation checkbox always starts unchecked on return. Only a separately confirmed finding records the outcome.
 
+For a specialist escalation, resume an existing team finding when the original 837, roster and schedule are unchanged. A transfer back or a manual note does not justify another investigation. For a verified zero amount, Pricing may explicitly review its latest saved finding before returning it to Claims. Record that review separately from the final service and rate confirmation. Neither step releases the hold.
+
 ## Decision table
 
 The first field contains exact catalog keys or additional hold and plan outcomes. Keys grouped together share a question. The last field is the evidence or decision required to resume. A Demo action describes a fictional step only. The platform overview has no executable routes.

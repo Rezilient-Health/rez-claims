@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1742 · 1.6 Specialist handoff · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1801 · 1.7 Revenue Integrity · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 1.6 Specialist handoff
+
+RP-1742 · Prevented duplicate investigation confirmations on unchanged findings after manual notes or team transfers. A separate Pricing return confirmation identifies the current eligible zero-payment finding in the UI and review CSV. The final return still requires explicit verification and preserves the hold. Verified 479 local tests, assisted and manual role drills, review export, specialist return and diagram rendering. Inspected the checkbox and diagram at phone, tablet and desktop widths. Revised review diagram awaits approval.
 
 ## December 22 · 1.4–1.5 Pricing guidance and manual parity
 
@@ -286,15 +290,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.4–1.5 Pricing guidance and manual parity · local, pending acceptance |
-| Current item | 1.6 Specialist handoff · RP-1742 |
+| Previous item | 1.6 Specialist handoff · local, pending acceptance |
+| Current item | 1.7 Revenue Integrity · RP-1801 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-guidance-decisions / 189ca2e |
-| Scope / paths | Pricing decision replay and manual draft recovery |
-| Next concrete step | Trace a specialist referral through transfer, evidence return and resumption of the failed check. |
-| Next item in phase | 1.7 Revenue Integrity |
-| Next queued package | 1.7 Revenue Integrity |
+| Branch / base | work/rp-1742-specialist-resume / f6275a7 |
+| Scope / paths | Specialist transfer and zero-payment return attestation |
+| Next concrete step | Check correction ownership, response age and revalidation for external source errors and internal mappings. |
+| Next item in phase | 1.8 Role-specific review |
+| Next queued package | 1.8 Role-specific review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 479 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

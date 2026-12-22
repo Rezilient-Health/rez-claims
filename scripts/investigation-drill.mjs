@@ -46,9 +46,9 @@ await browserSandbox((lab) =>
         },
       };
     }
-    const sign = async (role, cmd) => {
+    const sign = async (role, cmd, purpose) => {
       const { id, version, reviewId, investigation: evidence } = cmd;
-      await api.run(role, { action: 'investigation_step', step: 'REVIEWED', id, version, reviewId, evidence });
+      await api.run(role, { action: 'investigation_step', step: 'REVIEWED', id, version, reviewId, evidence, purpose });
       return cmd;
     };
     try {
@@ -149,6 +149,8 @@ await browserSandbox((lab) =>
       assert.deepEqual(after.documents, c.documents);
       // Even a fresh version cannot repeat the same evidence within the open escalation.
       async function rejectRepeat(current) {
+        await assert.rejects(sign('pricing', plan(current)), /command_conflict/);
+        await assert.rejects(sign('pricing', plan(current), 'PRICING_RETURN'), /command_conflict/);
         await assert.rejects(api.run('pricing', plan(current)), /command_conflict/);
         assert.deepEqual(await find('unlisted'), current);
       }
@@ -229,6 +231,9 @@ await browserSandbox((lab) =>
       await api.run('benefits', await sign('benefits', followUp));
       const active = await find('unknown-provider');
       assert.equal(active.payment, 'NONE');
+      await assert.rejects(sign('benefits', plan(active)), /command_conflict/);
+      await assert.rejects(sign('benefits', plan(active), 'PRICING_RETURN'), /command_conflict/);
+      assert.deepEqual(await find('unknown-provider'), active);
       const benefitReturn = { ...confirmed, id: active.id, version: active.version };
       const specialist = await api.issue('benefits');
       assert.equal((await api.request(specialist.jwt, {
@@ -274,6 +279,7 @@ await browserSandbox((lab) =>
       };
       const decline = { ...step, step: 'DECLINED' };
       const submitStep = async (cmd, who = signer) => (await api.request(who.jwt, cmd)).status;
+      assert.equal(await submitStep({ ...step, purpose: 'PRICING_RETURN' }), 409);
       assert.equal(await submitStep(decline), 409);
       assert.equal(await submitStep(step, observer), 403);
       assert.equal(await submitStep({ ...step, version: zero.version + 1 }), 409);
