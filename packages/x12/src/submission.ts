@@ -162,7 +162,7 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
     if (tag === 'CLM') {
       if (expectedPayer !== undefined && !payerMatched) throw Error('PAYER_UNVERIFIED');
       if (!['22', '23'].includes(level)) throw Error('INVALID_HIERARCHY');
-      const [facility = '', qualifier, frequency = ''] = e.split(component);
+      const [facility = '', qualifier, frequency = '', ...extra] = e.split(component);
       line = undefined;
       claim = {
         form,
@@ -191,7 +191,8 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
         !a.trim() ||
         !/^\d{2}$/.test(facility) ||
         qualifier !== (form === '837I' ? 'A' : 'B') ||
-        !frequency
+        !frequency ||
+        extra.some((value) => value.trim().length > 0)
       )
         claim.issues.push('CLAIM_HEADER');
       if (billingNpi && taxId)

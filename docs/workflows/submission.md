@@ -5,7 +5,10 @@ flowchart TD
 A[Verified test envelope] --> B{Recognized medical profile?}
 B -->|No| C[Operations holds for scope review]
 B -->|Yes| D[Isolate claim and service lines]
-D --> E{Complete and balanced?}
+D --> Shape{Extra value after the CLM05 frequency?}
+Shape -->|Yes| Repair[Hold for source verification before pricing or original linkage]
+Repair --> F
+Shape -->|No| E{Complete and balanced?}
 E -->|No| F[Operations requests corrected evidence]
 E -->|Yes| G{Identity and payer clear?}
 G -->|No| H[Benefits checks enrollment or payer order]

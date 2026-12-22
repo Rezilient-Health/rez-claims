@@ -521,3 +521,28 @@ test('malformed service composites and repeated charges cannot produce a compari
     assert.deepEqual(result.matches,[]);
   }
 });
+
+test('conflicting bill frequencies cannot reach pricing or identify a prior claim', () => {
+  for (const prefix of ['P', 'I']) {
+    for (const name of [prefix === 'P' ? 'office' : 'outpatient', prefix + '-replace', prefix + '-void']) {
+      const source = file(name).toString();
+      const conflict = source.replace(/(:[AB]:)([178])\*/, (_, start, code) =>
+        start + code + (code === '8' ? ':7' : ':8') + '*');
+      assert.notEqual(conflict, source);
+      const [item] = inspectTestSubmissions(Buffer.from(conflict));
+      assert.ok(item.issues.includes('CLAIM_HEADER'), name);
+      const plan = submissionTasks(item, library);
+      assert.equal(plan.primary.key, 'submission/repair');
+      const gate = submissionGate(item, plan, policy, schedule);
+      assert.equal(gate.status, 'HELD');
+      assert.deepEqual(gate.matches, []);
+      assert.equal(gate.paymentAllowed, false);
+      if (item.frequency !== '1') {
+        const history = [{ organization: policy.organization, group: policy.group, form: item.form,
+          payerControl: item.prior[0], claimId: 'original', verified: true, payment: 'NONE', remit: 'NONE' }];
+        assert.deepEqual(correctionReview(item, policy, history),
+          { step: 'VERIFY_SOURCE', role: 'reviewer', paymentAllowed: false });
+      }
+    }
+  }
+});
