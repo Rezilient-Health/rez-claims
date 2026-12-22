@@ -138,6 +138,12 @@ test('Finance checks the 835 separately from settlement, returns and acknowledgm
     assert.equal(run({}).paymentAllowed, false);
     assert.equal(run({}, false).step, 'AWAIT_ACKNOWLEDGMENT');
     assert.equal(run({ state: 'RETURNED' }).step, 'RECONCILE_RETURN');
+    assert.equal(run({ state: 'RETURNED', trace: 'OTHER' }).step, 'MATCH_BANK_TRACE');
+    assert.equal(run({ state: 'RETURNED', amount: amount - 1 }).step, 'MATCH_BANK_TRACE');
+    assert.equal(financeReview(
+      { issues: [], evidence: { trace: bank.trace, payment: 0, paid: 0 } },
+      { ...bank, state: 'RETURNED' }, 0, true,
+    ).step, 'CHECK_UNEXPECTED_PAYMENT');
     assert.equal(run({ state: 'PENDING' }).step, 'AWAIT_SETTLEMENT');
     assert.equal(run({ trace: 'OTHER' }).step, 'MATCH_BANK_TRACE');
     assert.equal(run({ amount: amount - 1 }).step, 'MATCH_BANK_TRACE');
@@ -420,6 +426,20 @@ test('Finance blocks corrections against conflicting, pending, returned and remi
       bank: { state: 'SETTLED', trace: 'bank', amount: 100 },
       report: { issues: [], evidence: { trace: 'bank', payment: 100, paid: 100 } },
     };
+    for (const state of ['RETURNED', 'PENDING']) {
+      const history = [{ ...h, payment: state }];
+      const bank = { ...settlement.bank, state };
+      for (const [entry, expected] of [
+        [undefined, 'VERIFY_PRIOR_FINANCES'],
+        [{ ...settlement, bank: { ...bank, trace: 'OTHER' } }, 'MATCH_BANK_TRACE'],
+        [{ ...settlement, bank: { ...bank, amount: 99 } }, 'MATCH_BANK_TRACE'],
+        [{ ...settlement, bank, report: { issues: [], evidence: null } }, 'REVIEW_835'],
+        [{ ...settlement, bank, report: { ...settlement.report, issues: ['mismatch'] } }, 'REVIEW_835'],
+      ]) {
+        const result = followupRoute(item, policy, { history, settlement: entry });
+        assert.deepEqual([result.step, result.role, result.paymentAllowed], [expected, 'finance', false]);
+      }
+    }
     for (const [history, entry, step] of [
       [h, undefined, 'VERIFY_PRIOR_FINANCES'],
       [{ ...h, payment: 'NONE', remit: 'NONE' }, settlement, 'VERIFY_PRIOR_FINANCES'],
