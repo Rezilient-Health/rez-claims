@@ -206,6 +206,7 @@ export function scheduleWorkspace(
                   followup?: string;
                 };
                 codingHistory: { line: string; route: string; rejected: unknown[] }[];
+                providerHistory: unknown;
                 pricingHistory: unknown;
                 disputes: unknown;
                 requested: Date | null;
@@ -213,6 +214,23 @@ export function scheduleWorkspace(
               }>
             >`
  SELECT COALESCE((
+ SELECT jsonb_agg(jsonb_build_object(
+   'revision',old.revision,'outcome',finding.outcome,
+   'recordedAt',to_char(ev.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+   'participation',old.evidence->'participation') ORDER BY old.revision DESC)
+ FROM local_schedule_tasks old
+ JOIN local_schedule_reviews finding ON finding.task_id=old.id AND finding.confirmed
+ JOIN audit_events ev ON ev.id=finding.event_id AND ev.entity='schedule_task' AND ev.entity_id=old.id
+   AND ev.action=finding.outcome AND ev.employee_role='benefits' AND ev.employee_id IS NOT NULL
+ WHERE old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal AND old.revision<t.revision
+ AND old.evidence->'participation' IS NOT NULL
+ AND finding.outcome IN ('REQUEST_EVIDENCE','CONFIRM_PROVIDER')
+ AND old.evidence->>'owner'='benefits' AND t.evidence->>'owner'='benefits'
+ AND old.evidence->>'organization'=t.evidence->>'organization'
+ AND old.evidence->>'group'=t.evidence->>'group'
+ AND old.evidence->>'archive'=t.evidence->>'archive'
+ AND old.evidence->>'assignmentHash'=t.evidence->>'assignmentHash'
+ ),'[]'::jsonb) AS "providerHistory", COALESCE((
  SELECT jsonb_agg(jsonb_build_object(
    'revision',old.revision,'outcome',finding.outcome,
    'recordedAt',to_char(ev.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
@@ -309,7 +327,7 @@ export function scheduleWorkspace(
                   digest(host.assignments.get(r.receipt + '/' + r.ordinal)) ===
                     r.data.assignmentHash),
             )
-            .map(({ data, receipt, requested, otherDecision, ...row }) => ({
+            .map(({ data, receipt, requested, otherDecision, providerHistory, ...row }) => ({
               ...(requested &&
               (row.outcome === 'SOURCE_CODING' || row.outcome === 'INTERNAL_MAPPING')
                 ? { requestedAt: requested.toISOString() }
@@ -321,7 +339,7 @@ export function scheduleWorkspace(
                   rejectedMapping(request.line, data, rejected),
               })),
               ...(data.participation && employee.role === 'benefits'
-                ? { participation: data.participation }
+                ? { participation: data.participation, providerHistory }
                 : {}),
               ...(data.confirmedRoster ? { confirmedRoster: data.confirmedRoster } : {}),
               ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),

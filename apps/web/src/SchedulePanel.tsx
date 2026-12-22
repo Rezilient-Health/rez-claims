@@ -974,18 +974,10 @@ function ManagedSteps({
   );
 }
 
-function ProviderFinding({
-  row,
-  disabled,
-  submit,
-}: {
+function RosterEvidence({ row, proof }: {
   row: ScheduleInbox['rows'][number];
-  disabled: boolean;
-  submit: (command: ScheduleCommand) => void;
+  proof: NonNullable<ScheduleInbox['rows'][number]['participation']>;
 }) {
-  const proof = row.participation!;
-  const [request, setRequest] = useState(false);
-  const confirm = proof.matched && !request;
   return (
     <>
       <div>
@@ -1019,6 +1011,37 @@ function ProviderFinding({
             ))}
         </div>
       ))}
+    </>
+  );
+}
+
+function ProviderFinding({
+  row,
+  disabled,
+  submit,
+}: {
+  row: ScheduleInbox['rows'][number];
+  disabled: boolean;
+  submit: (command: ScheduleCommand) => void;
+}) {
+  const proof = row.participation!;
+  const [request, setRequest] = useState(false);
+  const confirm = proof.matched && !request;
+  return (
+    <>
+      <RosterEvidence row={row} proof={proof} />
+      {row.providerHistory?.length ? (
+        <details className="provider-history">
+          <summary>Previous Benefits reviews · {row.providerHistory.length}</summary>
+          {row.providerHistory.map((past) => (
+            <section key={past.revision}>
+              <b>{past.outcome === 'REQUEST_EVIDENCE' ? 'Evidence requested' : 'Participation confirmed'}</b>
+              <small>Revision {past.revision} · {new Date(past.recordedAt).toLocaleString()}</small>
+              <RosterEvidence row={row} proof={past.participation} />
+            </section>
+          ))}
+        </details>
+      ) : null}
       {row.outcome ? (
         <p>
           Request recorded. Benefits must obtain dated evidence from the roster owner. An

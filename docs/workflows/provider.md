@@ -15,7 +15,8 @@ F -->|Local claim| C
 F -->|Managed task| M[Benefits obtains corrected source outside the app]
 M --> R[Admin activates a new scoped roster revision]
 R --> RECHECK[Recheck original 837 and every line under the new revision]
-RECHECK --> CA
+RECHECK --> HISTORY[Benefits can inspect prior dated requests for the same assigned claim]
+HISTORY --> CA
 E -->|Managed matches| SIGN{Benefits confirms all dated roles?}
 SIGN -->|Clarification| F
 SIGN -->|Confirmed| AUDIT[Link employee decision to roster and claim revision]
