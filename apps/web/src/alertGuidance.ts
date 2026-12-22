@@ -61,3 +61,20 @@ export function nextStep(
       : 'Review the escalation and latest specialist note. Record the next step.';
   return recovery[row.kind];
 }
+
+export function jobEvidence(job: NonNullable<Alerts['rows'][number]['job']>) {
+  const stage =
+    job.status === 'READY'
+      ? 'Waiting for a worker'
+      : job.status === 'RUNNING'
+        ? 'Worker has not finished'
+        : 'Pricing stopped';
+  const failure =
+    job.lastFailure === 'LEASE_EXPIRED'
+      ? 'Worker lease expired'
+      : job.lastFailure === 'TRANSIENT'
+        ? 'Temporary processing failure'
+        : '';
+  return stage + ' · Attempts used ' + job.attempts + ' of ' + job.limit +
+    (failure ? ' · Last failure · ' + failure : '');
+}

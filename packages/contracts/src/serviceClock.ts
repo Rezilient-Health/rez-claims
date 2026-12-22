@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ResponseProblem } from './localRun.js';
-import { AlertKind, AlertTeam } from './alerts.js';
+import { AlertKind, AlertTeam, Alerts } from './alerts.js';
 
 const ref = z.string().regex(/^SYN-[A-Z0-9-]{1,40}$/);
 const stamp = z.iso.datetime({ precision: 3 });
@@ -225,6 +225,7 @@ export const ServiceBoard = z.array(
       .strictObject({
         team: roles,
         documents: DeliveryDocuments.optional(),
+        job: Alerts.shape.rows.element.shape.job,
         digest,
         responseProblem: ResponseProblem.optional(),
         missingAcceptance: z.literal(true).optional(),

@@ -11,7 +11,13 @@ U -->|No| B{Same reference, patient, provider, dates and submitted terms?}
 B -->|Yes| C[Reject duplicate and preserve original]
 B -->|No| D{Reference reused or similar encounter?}
 D -->|No| E[Continue review]
-D -->|Yes| F[Compare linked service lines, coding, charges and visit evidence]
+D -->|Yes| P{Pricing job outcome}
+P -->|Lease replaced| L[Leave new lease intact and continue other claims]
+L --> P
+P -->|Attempts exhausted| M[Keep duplicate and technical holds. Operations verifies recovery]
+M --> N[Recheck in a linked run while preserving the original holds]
+N --> A
+P -->|Priced| F[Compare linked service lines, coding, charges and visit evidence]
 F -->|Distinct visit confirmed| R{One matching reviewer audit in lifecycle order?}
 R -->|Yes| E
 R -->|No| H[Hold payment and report the evidence mismatch to Operations]

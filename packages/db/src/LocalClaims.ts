@@ -3201,7 +3201,13 @@ export function createLocalClaims(
             await event(tx, row.id, 1, reasons.length ? 'REVIEW_HELD' : 'REVIEW_REQUIRED');
           });
         } catch {
-          await jobs.fail(lease);
+          // Only the current lease can record a failure. Recovery or another
+          // worker may have taken ownership during the failed transaction.
+          try {
+            await jobs.fail(lease);
+          } catch (error) {
+            if (!(error instanceof Error && error.message === 'STALE_LEASE')) throw error;
+          }
         }
       }
       // A failed last attempt can commit before a process crash. Repair from the durable queue state on every pass.
@@ -3212,7 +3218,11 @@ export function createLocalClaims(
         for (const c of dead) {
           const updated = await tx.local_claims.updateMany({
             where: { id: c.id, claim_state: 'QUEUED' },
-            data: { claim_state: 'HELD', version: { increment: 1 }, reasons: ['JOB_EXHAUSTED'] },
+            data: {
+              claim_state: 'HELD',
+              version: { increment: 1 },
+              reasons: [...new Set(['JOB_EXHAUSTED', ...c.reasons])],
+            },
           });
           if (updated.count) await event(tx, c.id, c.version + 1, 'PRICING_EXHAUSTED');
         }

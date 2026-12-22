@@ -241,6 +241,78 @@ await browserSandbox(async ({ db, url, root }) => {
       held,
     );
     assert.deepEqual(await jobs.pendingAlerts(), pending);
+    // Exhaust a real queued claim already flagged as a possible duplicate.
+    // Losing the final lease must not erase the earlier intake decision.
+    await db.query(`CREATE TRIGGER pause_pricing BEFORE INSERT ON claim_jobs
+      FOR EACH ROW EXECUTE FUNCTION defer_pricing()`);
+    const mixed = randomUUID();
+    await store.command({ action: "start", id: mixed, trigger: "SETTLEMENT" });
+    for (let i = 0; i < 4; i++) await worker.tick();
+    const { rows: [candidate] } = await db.query(
+      "SELECT id,job_id,reasons FROM local_claims WHERE batch_id=$1 AND scenario='possible-duplicate'",
+      [mixed],
+    );
+    assert.deepEqual(candidate.reasons, ["POTENTIAL_DUPLICATE"]);
+    for (let i = 0; i < 3; i++) {
+      await due(candidate.job_id);
+      const attempt = await jobs.take(randomUUID(), candidate.job_id);
+      if (i < 2) assert.equal(await jobs.fail(attempt), "READY");
+      else await expire(candidate.job_id);
+    }
+    // Model a replacement lease between taking and completing one other job.
+    // The previous worker cannot fail that lease or stop unrelated claims.
+    await db.query(`CREATE FUNCTION replace_lease() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM local_claims WHERE job_id=NEW.entity_id AND scenario='facility') THEN
+          UPDATE claim_jobs SET lease=gen_random_uuid(),locked_by=gen_random_uuid()
+            WHERE id=NEW.entity_id AND attempts=1;
+        END IF;
+        RETURN NEW;
+      END; $$;
+      CREATE TRIGGER replace_first_lease AFTER INSERT ON audit_events
+      FOR EACH ROW WHEN (NEW.entity='claim_job' AND NEW.action='JOB_STARTED')
+      EXECUTE FUNCTION replace_lease()`);
+    await worker.close();
+    worker = await localRuns(url, root);
+    await db.query("UPDATE claim_jobs SET next_attempt_at=now()-interval '1 second' WHERE status='READY'");
+    await worker.tick();
+    const [progress] = await store.list(undefined, mixed);
+    assert.equal(progress.problem, null);
+    assert.equal(progress.ready, false);
+    const {rows: [running]} = await db.query(
+      "SELECT j.id,j.status,j.attempts FROM claim_jobs j JOIN local_claims c ON c.job_id=j.id WHERE c.batch_id=$1 AND c.scenario='facility'",
+      [mixed],
+    );
+    assert.equal(running.status, "RUNNING");
+    assert.equal(running.attempts, 1);
+    await expire(running.id);
+    await worker.tick();
+    await due(running.id);
+    await worker.tick();
+    await worker.tick();
+    const [result] = await store.list(undefined, mixed);
+    assert.equal(result.ready, true);
+    const resumed = result.claims.find((c) => c.scenario === "facility");
+    assert.equal(resumed.claim, "REVIEW");
+    const actions = (await history(resumed)).map((e) => e.action);
+    assert.equal(actions.filter((e) => e === "JOB_RECOVERED").length, 1);
+    assert.equal(actions.filter((e) => e === "JOB_DONE").length, 1);
+    assert.ok(!actions.includes("JOB_RETRY"));
+    const combined = result.claims.find((c) => c.id === candidate.id);
+    assert.deepEqual(combined.reasons, ["JOB_EXHAUSTED", "POTENTIAL_DUPLICATE"]);
+    assert.equal(combined.claim, "HELD");
+    assert.ok(!combined.review);
+    assert.equal(combined.payment, "NONE");
+    assert.equal(combined.events.filter((e) => e.action === "PRICING_EXHAUSTED").length, 1);
+    for (const action of ["resolve", "approve"])
+      await assert.rejects(store.command({ action, id: combined.id, version: combined.version }), /STALE/);
+    const audit = await store.reviewTimeline({
+      action: "EXPORT_REVIEW_HISTORY", confirmed: true, batch: mixed,
+      claim: combined.id, version: combined.version, updates: 0, investigations: 0,
+      lifecycle: { events: combined.events.length, serviceReviews: 0 },
+    }, "sandbox");
+    assert.ok(audit.includes("JOB_EXHAUSTED|POTENTIAL_DUPLICATE"));
+    console.log("Exhausted pricing retained the duplicate hold and audit after restart.");
     console.log(
       "Operations routing, manual and assisted hold, audit and isolated replay to review passed.",
     );

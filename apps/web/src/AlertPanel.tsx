@@ -1,5 +1,5 @@
 import { useWorkspaceEvidence } from './commandAccess.js';
-import { nextStep } from './alertGuidance.js';
+import { jobEvidence, nextStep } from './alertGuidance.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -10,27 +10,6 @@ function missingIdentity(row: Alerts['rows'][number]) {
   return row.missingActors[0] === 'APPROVE'
     ? 'Approval actor ID missing'
     : 'Reservation actor ID missing';
-}
-
-function jobEvidence(job: NonNullable<Alerts['rows'][number]['job']>) {
-  const stage =
-    job.status === 'READY'
-      ? 'Waiting for a worker'
-      : job.status === 'RUNNING'
-        ? 'Worker has not finished'
-        : 'Pricing stopped';
-  const failure =
-    job.lastFailure === 'LEASE_EXPIRED'
-      ? 'Worker lease expired'
-      : job.lastFailure === 'TRANSIENT'
-        ? 'Temporary processing failure'
-        : '';
-  return (
-    <small>
-      {stage} · Attempts used {job.attempts} of {job.limit}
-      {failure && ' · Last failure · ' + failure}
-    </small>
-  );
 }
 
 const storage = 'synthetic-alert-settings';
@@ -212,7 +191,7 @@ export function AlertPanel({
                   {row.kind === 'Replay evidence conflict' && 'Replay started · '}
                   {new Date(row.since).toLocaleString()}
                   {row.delivery && <small>Awaiting publication · {row.delivery.join(' and ')}</small>}
-                  {row.job && jobEvidence(row.job)}
+                  {row.job && <small>{jobEvidence(row.job)}</small>}
                   <small>{nextStep(row)}</small>
                 </span>
                 <strong>Open →</strong>
