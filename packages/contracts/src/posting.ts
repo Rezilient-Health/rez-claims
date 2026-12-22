@@ -13,6 +13,9 @@ export const postingOutcomes = [
 ] as const;
 export const TestPostingScope = z.strictObject({
   enabled: z.literal(true),
+  originalReport: z
+    .strictObject({ source: ref, sha256: z.string().regex(/^[a-f0-9]{64}$/) })
+    .optional(),
   role: z.literal('finance'),
   employee: ref,
   employer: ref,

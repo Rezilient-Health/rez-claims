@@ -8,7 +8,9 @@ B -->|Yes| D[Confirm dated report and compare claim and service references]
 D --> E{All services and adjustments match?}
 E -->|Missing or unmatched| F[Trace Epic workqueue and request a new report]
 E -->|Partial, zero or excess| G[Investigate payment discrepancy]
-E -->|Reversed| H[Trace original posting and bank return]
+E -->|Reversed| T{Verified earlier report for this service and event?}
+T -->|No| C
+T -->|Yes| H[Compare original posted amount and independent bank return]
 E -->|Full| I[Compare bank, ledger and payment trace]
 I --> J{All amounts agree?}
 J -->|No| G

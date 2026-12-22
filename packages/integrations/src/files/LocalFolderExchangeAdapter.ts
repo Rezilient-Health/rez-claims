@@ -134,6 +134,16 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     }
   }
 
+  // Reference and digest must come from an independent Finance grant.
+  async readPostingReport(source: string, digest: string): Promise<Buffer> {
+    if (!/^SYN-[A-Z0-9-]{1,32}$/.test(source) || !/^[a-f0-9]{64}$/.test(digest))
+      throw Error('INVALID_POSTING_REFERENCE');
+    const path = await this.path('archive', 'posting-' + source + '.json');
+    const bytes = await this.readFile(path).catch(() => null);
+    if (!bytes || hash(bytes) !== digest) throw Error('POSTING_ARCHIVE_MISMATCH');
+    return bytes;
+  }
+
   // Private, content-addressed milestones. Never copy source records, partner
   // filenames or error strings into these directories.
   async recordIntakeStage(
