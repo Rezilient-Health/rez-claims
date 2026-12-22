@@ -211,7 +211,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
               : row.status === 'unresolved'
                 ? !active || current.status === 'Group conflict'
                   ? 'Resolve enrollment before applying the provision.'
-                  : 'Verify the dated service, billed amount, adjustment and payable before rechecking.'
+                  : 'Verify the dated line, rate, billed amount, adjustment and payable before rechecking.'
                 : (row.payableCents === null ? 'Verify the dated line and rate first. ' : '') +
                   ruleTypes[rule.kind][1],
       };
