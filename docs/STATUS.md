@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1744 · 9.1 Internal access foundation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.3 Evidence retrieval · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Launch evidence · local, pending acceptance |
-| Current item | 9.1 Internal access foundation · RP-1744 |
+| Previous item | 9.1 Internal access foundation · local, pending acceptance |
+| Current item | 1.3 Evidence retrieval · RP-1790 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-release-evidence / 21bd0fb |
-| Scope / paths | Offline release review and rollback evidence |
-| Next concrete step | Verify employee scope changes and persistent sign-out during concurrent evidence access without enabling live Okta. |
-| Next item in phase | Lane 1 acceptance gaps · claims evidence and manual parity |
-| Next queued package | Lane 1 acceptance gaps · claims evidence and manual parity |
+| Branch / base | work/rp-1744-reference-revocation / 3d90be8 |
+| Scope / paths | Reference draft transaction and employee grant revocation |
+| Next concrete step | Check whether in-flight claim investigations retain authorization and exact evidence scope through decision recording. |
+| Next item in phase | 1.4 AI instructions and adapters |
+| Next queued package | 1.4 AI instructions and adapters |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 450 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 9.1 Internal access foundation
+
+RP-1744 · Reproduced an admin reference import completing after persistent sign-out. Revalidate employee access before commit. Sign-out and employer grant changes rolled back both writes. An authorized retry retained one draft with the correct admin attribution. Verified all five sign-outs, mixed receipts, isolated employee browser checks and the pricing diagram at three widths. All 452 checks passed. Live Okta stays last and disabled. Hosted checks passed through #195. The next pass follows the remaining claim evidence gaps.
 
 ## December 22 · 8.9 Launch evidence
 
