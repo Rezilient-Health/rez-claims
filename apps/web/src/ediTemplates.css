@@ -135,3 +135,5 @@
 .edi-library .cert-directions button {display:grid;justify-items:center;gap:4px;height:auto;min-height:44px;padding:10px 6px}
 .cert-directions small {font-size:13px;font-weight:400}
 .edi-library .cert-directions button small {color:inherit}
+.x12-viewer .x12-list button:focus-visible {outline:2px solid var(--rez-action-blue);outline-offset:-3px}
+.x12-viewer .x12-slots button:focus-visible {outline:2px solid white;outline-offset:1px}

@@ -31,12 +31,13 @@ function Analysis({ title, children, line, action }: Selection & {
   action?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (open) dialog.current?.showModal();
   }, [open]);
   return <>
-    <button type="button" className="claim-button" onClick={() => setOpen(true)}>
+    <button ref={trigger} type="button" aria-haspopup="dialog" className="claim-button" onClick={() => setOpen(true)}>
       {action ?? (line ? 'View line ' + line + ' in 837' : 'Analyze 837')}
     </button>
     {open && <dialog ref={dialog} className="edi-evidence edi-library" aria-label={title}
@@ -46,6 +47,14 @@ function Analysis({ title, children, line, action }: Selection & {
         // React forwards the native close event to the surrounding Pipeline drawer.
         event.stopPropagation();
         setOpen(false);
+        // The receipt may have reflowed behind the modal at a new viewport width.
+        const button = trigger.current;
+        if (button && (document.activeElement === button || document.activeElement === document.body)) {
+          button.focus({ preventScroll: true });
+          const rect = button.getBoundingClientRect();
+          if (!button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)))
+            button.scrollIntoView({ block: 'center', inline: 'nearest' });
+        }
       }}>
       <div className="popup-heading">
         <strong>{title}</strong>

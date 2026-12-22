@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 8.7 UI and accessibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1757 · 8.8 Demo and regression · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.6 Performance and isolation · local, pending acceptance |
-| Current item | 8.7 UI and accessibility · RP-1743 |
+| Previous item | 8.7 UI and accessibility · local, pending acceptance |
+| Current item | 8.8 Demo and regression · RP-1757 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1720-mixed-read-isolation / bf06c94 |
-| Scope / paths | Mixed receipt authorization and intake diagram |
-| Next concrete step | Check keyboard navigation and focus recovery in mixed claim dialogs at phone and desktop widths. |
-| Next item in phase | 8.8 Demo and regression |
-| Next queued package | 8.8 Demo and regression |
+| Branch / base | work/rp-1743-evidence-navigation / 10bd35c |
+| Scope / paths | Keyboard navigation in the shared EDI viewer and return to the invoking claim |
+| Next concrete step | Verify assistance-on and manual paths through settlement, return and recovery on the same synthetic scenarios. |
+| Next item in phase | 8.9 Launch evidence |
+| Next queued package | 8.9 Launch evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 450 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 8.7 UI and accessibility
+
+Reproduced lost focus after jumping from a service line to its claim and a hidden return button after resizing. The segment list now takes one Tab stop. Arrow keys, Home and End move between matches, Enter focuses the matching field and closing the analysis restores the original control. Verified original and duplicate 837 receipts at 320, 390, 430, 768 and 1440 pixels. Inspected phone, tablet and desktop layouts. The template and all 24 Demo scenarios passed, including 835 evidence and trace navigation. No decision or approval changes.
 
 ## December 22 · 8.6 Performance and isolation
 

@@ -10,6 +10,8 @@ On a wide screen, the right sidebar shows the current step, acting role and avai
 
 Select **Analyze 837** to inspect the synthetic patient, member ID, submitted payer, service location, charges and dates. Select **View line 2 in 837** on a multi-line claim to jump directly to the second service. Once the current run has sent its remittance, **Analyze 835** appears beside it. Search for **TRN02** to inspect the payment trace, **N102** for the payee, **BPR02** for the payment total or **SVC03** for a service payment.
 
+For keyboard review, search for a field and press **Tab** to enter the results. Use **↑** and **↓** to move between matches, or **Home** and **End** to jump to the first or last match. Press **Enter** to focus the matching field. Use **Return to** to revisit the original field. Close the analysis to return to the button that opened it.
+
 To inspect an earlier run, choose **Demo → Pipeline → Outbound**, find the run and select **Review 835 → Analyze 835**. Check the run number against the payment trace. An 835 shows the recorded advice. The bank history separately shows settlement or return.
 
 These are partial field examples built from walkthrough values. Empty positions represent information the walkthrough does not supply. They are unsuitable for partner submission. Use **File intake** to inspect an actual received synthetic file.

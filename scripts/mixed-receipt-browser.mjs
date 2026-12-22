@@ -394,6 +394,46 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.equal(await dialog.getByRole('button', { name: 'View line 2 in 837' }).evaluate(
         (el) => el === document.activeElement,
       ), true);
+      const openLine = dialog.getByRole('button', { name: 'View line 2 in 837' });
+      for (const width of [1440, 768, 430, 390, 320]) {
+        await page.setViewportSize({ width, height: 780 });
+        await openLine.press('Enter');
+        await viewer.getByText('8 · LX · Service line').waitFor();
+        const selected = viewer.locator('.x12-slots button[aria-pressed=true]');
+        const focused = async (target) => assert.ok(await target.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return el === document.activeElement &&
+            el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }), 'Expected visible focus on ' + await target.innerText());
+        await viewer.locator('.x12-context button').filter({ hasText: 'Claim' }).press('Enter');
+        await viewer.getByText('CLM01 · Claim reference', { exact: true }).waitFor();
+        await focused(selected);
+        await viewer.getByText('Return to LX01').press('Enter');
+        await viewer.getByText('8 · LX · Service line').waitFor();
+        await focused(selected);
+        const search = viewer.getByRole('searchbox');
+        await search.fill('LX');
+        await page.keyboard.press('Tab');
+        const rows = viewer.locator('.x12-list button');
+        await focused(rows.filter({ has: page.getByText('8', { exact: true }) }));
+        await page.keyboard.press('End');
+        await focused(rows.last());
+        await page.keyboard.press('Home');
+        await focused(rows.first());
+        await page.keyboard.press('ArrowDown');
+        await focused(rows.nth(1));
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('Enter');
+        await focused(selected);
+        if (process.env.NAV_SHOTS)
+          await viewer.screenshot({ path: process.env.NAV_SHOTS + width + '.png' });
+        await page.keyboard.press('Escape');
+        await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+        await focused(openLine);
+        if (process.env.NAV_SHOTS)
+          await dialog.screenshot({ path: process.env.NAV_SHOTS + 'return-' + width + '.png' });
+      }
+      await page.setViewportSize(originalSize);
       await dialog.getByText('Transaction 02 · Claim segment 11').waitFor();
       assert.equal(await dialog.locator('pre').count(), 0);
       await checkPhonePanel(page, dialog);

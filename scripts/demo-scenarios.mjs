@@ -429,10 +429,19 @@ try {
           await drawer.getByRole('button', { name: 'Analyze 835' }).click();
           const advice = page.getByRole('dialog', { name: 'Demo 835' });
           await advice.getByRole('searchbox').fill('TRN02');
-          await advice.locator('.x12-list button').click();
+          if (width === 390) await advice.locator('.x12-list button').click();
+          else {
+            await page.keyboard.press('Tab');
+            assert.equal(await advice.locator('.x12-list button:focus').count(), 1);
+            await page.keyboard.press('Enter');
+            assert.equal(await advice.locator('.x12-slots button[aria-label^="TRN02 "]:focus').count(), 1);
+          }
           await advice.locator('.x12-detail').getByText('DEMO-WM-10481-2', { exact: true }).waitFor();
           await advice.getByRole('button', { name: 'Close analysis' }).click();
           await advice.waitFor({ state: 'detached' });
+          assert.ok(await drawer.getByRole('button', { name: 'Analyze 835' }).evaluate(
+            button => document.activeElement === button,
+          ));
           await drawer.getByText(/Partner acceptance pending/).click();
           await drawer.getByText(/Verify dedicated S3 paths/).waitFor();
           assert.ok(await drawer.evaluate((el) => el.scrollWidth <= el.clientWidth));
