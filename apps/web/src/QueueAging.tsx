@@ -57,10 +57,12 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
     );
   const overdue = items.filter((i) => i.timing.overdue);
   const visible = late ? overdue : items;
-  const unknown = items.filter(
+  const returned = (row: CaseRow) =>
+    !row.escalated && row.owner === 'REVIEWER' && row.reviewerReturnedAt !== undefined;
+  const unknown = visible.filter(
     ({ row, timing }) =>
       (['HELD', 'REVIEW'].includes(row.claim) && timing.review === null) ||
-      (row.escalated && timing.team === null),
+      ((row.escalated || returned(row)) && timing.team === null),
   ).length;
   return (
     <section className="panel queue-aging" aria-label="Queue aging">
@@ -143,6 +145,7 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
           </div>
           <div>
             Claim age · {elapsed(timing.age)}
+            {returned(row) && <div>Reviewer wait since return · {elapsed(timing.team)}</div>}
             {row.escalated && (
               <div>
                 {row.owner === 'PRICING'

@@ -16,7 +16,7 @@ import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { changedSource, changedSources, replayChecks, requireOriginalSubmission, type ReplayCheck } from './originalSubmission.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
-import { claimLedgerIssue, escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
+import { claimLedgerIssue, escalationTiming, reviewerReturn, type RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkFindings, patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
@@ -2061,7 +2061,12 @@ export function createLocalClaims(
               escalated: c.escalated,
               approvedAt: history.find((e) => e.action === 'APPROVE')?.at.toISOString() ?? null,
               ...(['REVIEW','HELD'].includes(c.claim_state)
-                ? { reviewStartedAt: (reviewStarts.get(c.id) ?? b.created_at).toISOString() }
+                ? {
+                    reviewStartedAt: (reviewStarts.get(c.id) ?? b.created_at).toISOString(),
+                    reviewerReturnedAt: c.escalated ? undefined : reviewerReturn(
+                      c.owner, routingByClaim.get(c.id) ?? [], reviewStarts.get(c.id),
+                    ),
+                  }
                 : {}),
               ...escalationTiming(c.escalated, c.owner, routingByClaim.get(c.id) ?? []),
               ...supportByClaim.get(c.id),
