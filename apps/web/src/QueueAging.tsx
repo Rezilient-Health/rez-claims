@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { queueTiming, type CaseRow } from '@rez-claims/contracts';
-import { claimTasks, teamNames, phases } from './claimTasks.js';
+import { claimTasks, reviewAssignment, teamNames, phases } from './claimTasks.js';
 import { reasons, label } from './ReviewReason.js';
 import { savedAlertSettings } from './AlertPanel.js';
 import './queueAging.css';
@@ -39,30 +39,37 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
   const items = rows
     .flatMap((row) => {
       const timing = queueTiming(row, now, threshold);
-      const active = claimTasks(row).filter((t) => t.team && (!stage || stage === t.stage));
-      // A single claim can carry several tasks for the same team.
-      if (!late || timing.overdue) {
-        for (const owner of new Set(active.map((t) => t.team!)))
-          teamCounts.set(owner, (teamCounts.get(owner) ?? 0) + 1);
-      }
-      const tasks = active.filter((t) => !team || team === t.team);
-      return tasks.length ? [{ row, timing, tasks }] : [];
+      const assignment = reviewAssignment(row);
+      const work = claimTasks(row);
+      const ownsReview = (t: typeof work[number]) =>
+        !!assignment && t.team === assignment.team && t.stage === assignment.stage;
+      if (assignment && !work.some(ownsReview)) work.push(assignment);
+      const active = work.filter(t => t.team && (!stage || stage === t.stage));
+      const matching = active.filter(t => !team || team === t.team);
+      const reviewing = matching.some(ownsReview);
+      // One claim may involve multiple teams. Only the review owner
+      // inherits the deadline, even when a second team has a blocking task.
+      const filtered = late ? active.filter(t => timing.overdue && ownsReview(t)) : active;
+      for (const owner of new Set(filtered.map(t => t.team!)))
+        teamCounts.set(owner, (teamCounts.get(owner) ?? 0) + 1);
+      const tasks = late ? filtered.filter(t => !team || team === t.team) : matching;
+      return matching.length ? [{ row, timing, tasks, reviewing, due: reviewing && !!timing.overdue }] : [];
     })
     .sort(
       (a, b) =>
-        Number(!!b.timing.overdue) - Number(!!a.timing.overdue) ||
-        (a.timing.overdue && b.timing.overdue ? b.timing.review! - a.timing.review! : 0) ||
+        Number(b.due) - Number(a.due) ||
+        (a.due && b.due ? b.timing.review! - a.timing.review! : 0) ||
         (b.timing.age ?? -1) - (a.timing.age ?? -1) ||
         a.row.id.localeCompare(b.row.id),
     );
-  const overdue = items.filter((i) => i.timing.overdue);
+  const overdue = items.filter((i) => i.due);
   const visible = late ? overdue : items;
   const returned = (row: CaseRow) =>
     !row.escalated && row.owner === 'REVIEWER' && row.reviewerReturnedAt !== undefined;
   const unknown = visible.filter(
-    ({ row, timing }) =>
-      (['HELD', 'REVIEW'].includes(row.claim) && timing.review === null) ||
-      ((row.escalated || returned(row)) && timing.team === null),
+    ({ row, timing, reviewing }) => reviewing && (
+      timing.review === null || row.estimatedReviewStart ||
+      ((row.escalated || returned(row)) && timing.team === null)),
   ).length;
   return (
     <section className="panel queue-aging" aria-label="Queue aging">
@@ -130,7 +137,7 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
         </button>
       </div>
       {!visible.length && <p role="status">No matching work.</p>}
-      {visible.slice(0, count).map(({ row, timing, tasks }) => (
+      {visible.slice(0, count).map(({ row, timing, tasks, reviewing }) => (
         <div className="aging-row" key={row.id}>
           <div>
             {tasks.map((t) => (
@@ -145,8 +152,8 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
           </div>
           <div>
             Claim age · {elapsed(timing.age)}
-            {returned(row) && <div>Reviewer wait since return · {elapsed(timing.team)}</div>}
-            {row.escalated && (
+            {reviewing && returned(row) && <div>Reviewer wait since return · {elapsed(timing.team)}</div>}
+            {reviewing && row.escalated && (
               <div>
                 {row.owner === 'PRICING'
                   ? 'Pricing'
@@ -156,9 +163,10 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
                 wait · {elapsed(timing.team)}
               </div>
             )}
-            {['HELD', 'REVIEW'].includes(row.claim) && (
+            {reviewing && (
               <div data-late={!!timing.overdue}>
                 {timing.overdue ? 'Review overdue' : 'Review age'} · {elapsed(timing.review)}
+                {row.estimatedReviewStart && <div>Estimated from run start · Review event missing</div>}
               </div>
             )}
           </div>

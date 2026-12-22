@@ -105,6 +105,17 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
             await expand.click();
             await panel.getByText('Payment differs by $0.01.').waitFor();
             await panel.getByText('Bank outstanding').waitFor();
+            const variance = name => panel.getByText(name,{exact:true}).locator('xpath=following-sibling::dd[1]').textContent();
+            assert.equal(await variance('Payments below allowance'), '$0.01');
+            assert.equal(await variance('Payments above allowance'), '$0.00');
+            firstReport = { ...posting, lines: [{ ...posting.lines[0], line: 2 }] };
+            await page.reload();
+            await expand.click();
+            await panel.getByText('Match all service lines before comparing totals.').waitFor();
+            assert.equal(await panel.getByText('Payments below allowance').count(), 0);
+            firstReport = original;
+            await page.reload();
+            await expand.click();
             await checkPhonePanel(page, panel);
             for (const width of [1440, 768, 320]) {
               await page.setViewportSize({ width, height: 900 });
@@ -115,6 +126,8 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
             await page.reload();
             await expand.click();
             await panel.getByText('Adjustment differs from the 835.').waitFor();
+            assert.equal(await variance('Adjustments above 835'), '$0.01');
+            assert.equal(await variance('Payments below allowance'), '$0.00');
             assert.equal(await panel.getByText(/Payment differs by/).count(), 0);
             firstReport = reversal;
             for (const present of [false, true]) {

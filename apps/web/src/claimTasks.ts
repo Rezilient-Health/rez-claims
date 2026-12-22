@@ -50,6 +50,17 @@ export function needsPricingRecovery(c: Pick<CaseRow, 'claim' | 'reasons' | 'esc
   return c.claim === 'HELD' && !c.escalated && c.reasons.includes('JOB_EXHAUSTED');
 }
 
+// Mirror the review alert owner even if a separate integrity task
+// temporarily prevents the specialist from acting on the claim.
+export function reviewAssignment(row: CaseRow) {
+  if (!['HELD', 'REVIEW'].includes(row.claim)) return;
+  const stage = row.escalated ? 'Escalation' : 'Review';
+  const team = needsPricingRecovery(row) ? 'admin'
+    : row.escalated && row.owner === 'PRICING' ? 'pricing'
+    : row.escalated && row.owner === 'BENEFITS' ? 'benefits' : 'reviewer';
+  return task(stage, team, 'Review paused for verification');
+}
+
 export function reservationHold(row: CaseRow) {
   return !!(row.reservationIssue || row.missingBatchApproval || row.missingPaymentActor);
 }

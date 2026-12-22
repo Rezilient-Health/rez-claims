@@ -2081,6 +2081,7 @@ export function createLocalClaims(
               ...(['REVIEW','HELD'].includes(c.claim_state)
                 ? {
                     reviewStartedAt: (reviewStarts.get(c.id) ?? b.created_at).toISOString(),
+                    ...(!reviewStarts.has(c.id) && { estimatedReviewStart: true as const }),
                     reviewerReturnedAt: c.escalated ? undefined : reviewerReturn(
                       c.owner, routingByClaim.get(c.id) ?? [], reviewStarts.get(c.id),
                     ),

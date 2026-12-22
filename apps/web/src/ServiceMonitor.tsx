@@ -2,7 +2,7 @@ import { jobEvidence, nextStep } from './alertGuidance.js';
 import { CsvDownload } from './CsvDownload.js';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ServiceBoard, ServiceCommand, serviceChoices } from '@rez-claims/contracts';
+import { postingVariances, ServiceBoard, ServiceCommand, serviceChoices } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, useWorkspaceSubmit, immediateCommand } from './commandAccess.js';
 import './serviceMonitor.css';
 const money = (cents: number) =>
@@ -35,6 +35,7 @@ function guidance(row: ServiceBoard[number]) {
 }
 function PostingBalances({ posting }: { posting: NonNullable<ServiceBoard[number]['posting']> }) {
   const { billed, allowed, adjusted, paid, returned, outstanding } = posting.balances;
+  const variances = postingVariances(posting.services, posting.unlinked);
   return (
     <details className="posting-balances">
       <summary>Compare payment and service lines</summary>
@@ -53,7 +54,15 @@ function PostingBalances({ posting }: { posting: NonNullable<ServiceBoard[number
         <dt>Bank outstanding</dt>
         <dd>{money(outstanding)}</dd>
       </dl>
-      <p>A posting difference alone does not change the bank balance.</p>
+      <h4>Posting differences by service</h4>
+      {!variances ? <p>Match all service lines before comparing totals.</p> :
+        <dl>
+          <dt>Payments below allowance</dt><dd>{money(variances.below)}</dd>
+          <dt>Payments above allowance</dt><dd>{money(variances.above)}</dd>
+          <dt>Adjustments below 835</dt><dd>{money(variances.adjustmentBelow)}</dd>
+          <dt>Adjustments above 835</dt><dd>{money(variances.adjustmentAbove)}</dd>
+        </dl>}
+      <p>Differences include reversals. The bank balance stays unchanged.</p>
       {posting.services.map((s) => (
         <div key={s.line}>
           <h4>
