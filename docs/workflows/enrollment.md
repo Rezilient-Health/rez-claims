@@ -9,7 +9,10 @@ L --> B
 C[Identify the patient from the 837] --> D{Unique enrollment on service date?}
 B --> D
 D -->|Yes| J{Roster evidence covers the service date?}
-J -->|Outdated| F
+J -->|Outdated| R[Hold affected claim and show cutoff by service line]
+R --> S[Benefits obtains an updated eligibility roster]
+S -->|Dated evidence available| G
+S -->|Still missing| I
 J -->|Yes| E[Resolve plan and provider route]
 D -->|Missing or conflicting| F[Hold and request coverage history]
 F --> G[Benefits compares dated response with patient record]

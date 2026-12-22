@@ -125,3 +125,28 @@ test('Pricing guidance uses only the dated written response and matched fee entr
   assert.equal(allowanceDecision({...record,reference:{...reference,section:'B6'}},review,true).kind,'REFRESH');
   assert.equal(allowanceDecision({...record,serviceDate:'2026-04-11'},review,true).kind,'REFRESH');
 });
+
+test('roster cutoff identifies later services even when all enrollment flags pass', () => {
+  const current = { ...input.review.evidence[0]!, providerListed: true, verifiedThrough: date };
+  const later = '2026-04-11';
+  const claim = {
+    ...input, reasons: ['NOT_ELIGIBLE_ON_DOS'],
+    submitted: [...input.submitted, { lineNo: 23, serviceDate: later }],
+    review: { ...input.review, evidence: [current, { ...current, date: later }],
+      lines: [...input.review.lines, { ...input.review.lines[0]!, serviceDate: later }] },
+  };
+  const route = reviewDecision(claim);
+  assert.equal(route.kind, 'PROPOSE');
+  assert.deepEqual(route.evidence?.lines, [23]);
+  assert.match(route.draft.note, /updated eligibility roster/);
+  assert.equal(route.draft.owner, 'BENEFITS');
+  const corrected = [{read: 'DATED_ENROLLMENT' as const, version: 'new'}];
+  assert.equal(nextComparison(route, corrected, []), undefined);
+  const specialist = reviewDecision({...claim, escalated:true, owner:'BENEFITS'});
+  assert.equal(specialist.kind,'PROPOSE');
+  assert.match(specialist.draft.note, /Keep the claim on hold/);
+  assert.equal(reviewDecision({...claim, authorized:false}).kind, 'WAIT_FOR_OWNER');
+  const gap = reviewDecision({...claim,review:{...claim.review,
+    evidence:[current,{...current, date:later,verifiedThrough:later, covered:false}]}});
+  assert.deepEqual(nextComparison(gap,corrected,[])?.outcomes,['RECHECK_COVERAGE','REQUEST_COVERAGE']);
+});

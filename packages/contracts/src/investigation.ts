@@ -65,15 +65,27 @@ const findings = new Map([
   ],
 ]);
 
+type DatedCheck = { date: string; verifiedThrough?: string | undefined };
+export function beyondRoster(check?: DatedCheck) {
+  return !!check?.verifiedThrough && check.date > check.verifiedThrough;
+}
+
 export function investigationDraft(
   reasons: readonly string[],
   escalated: boolean,
   owner: string | null,
+  evidence?: readonly DatedCheck[],
 ) {
   const primary = reasons.filter((r) => r !== 'PRICING_REQUIRED');
   const item = primary.length === 1 ? checks.get(primary[0]!) : undefined;
   const operation = escalated ? 'NOTE' : 'ESCALATE';
   if (item && (!escalated || owner === item[0])) {
+    if (primary[0] === 'NOT_ELIGIBLE_ON_DOS' && evidence?.some(beyondRoster)) {
+      const text = escalated
+        ? 'The roster verification ends before service. Obtain an updated eligibility roster and recheck coverage. Keep the claim on hold.'
+        : 'Obtain an updated eligibility roster covering the service dates and verify coverage with Benefits.';
+      return { operation, owner: item[0], note: investigationPrefix + text } as const;
+    }
     const text = escalated ? findings.get(primary[0]!) : item[1];
     if (text) return { operation, owner: item[0], note: investigationPrefix + text } as const;
   }

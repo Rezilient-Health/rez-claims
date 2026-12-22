@@ -139,6 +139,10 @@ function planState(context: InvestigationContext) {
         );
       return 'Review the evidence manually. No single specialist action is available.';
     }
+    if (route?.evidence?.expired)
+      return context.claim.escalated
+        ? 'Obtain an updated eligibility roster. Keep the claim on hold for a dated recheck.'
+        : 'Refer to Benefits for an updated eligibility roster. Coverage remains unconfirmed.';
     return context.claim.escalated
       ? 'Unresolved · ' +
           human(owner!) +
@@ -160,6 +164,20 @@ function planState(context: InvestigationContext) {
     proposal,
     route,
   };
+}
+
+export function RosterCutoff({ evidence }: {
+  evidence: NonNullable<ReturnType<typeof reviewDecision>['evidence']>;
+}) {
+  const expired = evidence.expired ?? [];
+  const remaining = evidence.lines.filter(line => !expired.some(row => row.line === line));
+  return <>
+    {expired.map(row => <span className="roster-cutoff" key={row.line}>
+      <span>Line {row.line} · Service <time>{row.date}</time></span>
+      <span>Roster verified through <time>{row.verifiedThrough}</time></span>
+    </span>)}
+    {!!remaining.length && <span>Other coverage checks · Lines {remaining.join(', ')}</span>}
+  </>;
 }
 
 export function investigationSummary(context: InvestigationContext) {
@@ -386,7 +404,9 @@ export function InvestigationPlan({
       {guided && step === 'review' && route?.evidence && route.evidence.lines.length > 0 && (
         <p className="decision-source">
           <strong>{route.evidence.question}</strong><br />
-          {route.evidence.source === 'roster' ? 'No active roster match' : 'Review needed'} · {route.evidence.lines.length === 1 ? 'Line' : 'Lines'} {route.evidence.lines.join(', ')}
+          {route.evidence.expired ? <RosterCutoff evidence={route.evidence} /> : <>
+            {route.evidence.source === 'roster' ? 'No active roster match' : 'Review needed'} · {route.evidence.lines.length === 1 ? 'Line' : 'Lines'} {route.evidence.lines.join(', ')}
+          </>}
         </p>
       )}
       {local && !guided &&

@@ -677,7 +677,7 @@ export function createLocalClaims(
     // Reuse the same evidence checks without changing ownership or claim state.
     const step = command.action === 'investigation_step' ? command : undefined;
     if (command.action === 'investigation_step') {
-      const plan = investigationDraft(c.reasons, c.escalated, c.owner);
+      const plan = investigationDraft(c.reasons, c.escalated, c.owner, LocalReview.parse(c.review).evidence);
       if (!plan) throw Error('INVALID_REVIEW_UPDATE');
       command = { id, version: command.version, action: 'review_update', ...plan, investigation: command.evidence };
     }
@@ -851,7 +851,7 @@ export function createLocalClaims(
           throw Error('INVALID_REVIEW_UPDATE');
         if (command.rosterStep)
           rosterHistory = historyChecks.flatMap(u => u.roster_record ? [u.roster_record] : []);
-        const plan = investigationDraft(c.reasons, c.escalated, c.owner);
+        const plan = investigationDraft(c.reasons, c.escalated, c.owner, LocalReview.parse(c.review).evidence);
         if (!plan || plan.operation !== operation || plan.owner !== owner || (!command.rosterStep && plan.note !== note))
           throw Error('INVALID_REVIEW_UPDATE');
         if (command.investigation && operation === 'ESCALATE' &&

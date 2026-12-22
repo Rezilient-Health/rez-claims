@@ -20,6 +20,8 @@ For a comparison, classify the supplied evidence as SUPPORTS, CONFLICT or INSUFF
 
 For mixed files, verify the site and specialist request and reply history before suggesting a rate or site action. If the audit and records disagree, withhold comparisons for that claim. Admin must reconcile the records manually. Never invent a response or authorize a correction from an incomplete history. Continue independent claims.
 
+If a service date is later than the verified roster cutoff, identify the affected lines and both dates. Benefits must obtain an updated eligibility roster and recheck coverage. An enrollment record alone cannot extend the cutoff. Keep the hold and suppress a second comparison until the evidence changes.
+
 ## Decision table
 
 The first field contains exact catalog keys or additional hold and plan outcomes. Keys grouped together share a question. The last field is the evidence or decision required to resume. A Demo action describes a fictional step only. The platform overview has no executable routes.

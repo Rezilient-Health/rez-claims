@@ -1,6 +1,6 @@
 import { accumulatorIssue } from './accumulatorEvidence.js';
 import type { LocalReview } from './localRun.js';
-import { investigationDraft } from './investigation.js';
+import { beyondRoster, investigationDraft } from './investigation.js';
 
 // A decision reads only the relevant slice of the already authorized claim.
 // The source references are for local validation and audit, never a model payload.
@@ -18,10 +18,14 @@ type Issue = keyof typeof questions;
 function relevantLines(issue: Issue, review: LocalReview, submitted: ReviewInput['submitted']) {
   const [source, question] = questions[issue];
   const lines: number[] = [];
+  const expired: { line: number; date: string; verifiedThrough: string }[] = [];
   review.lines.forEach((line, i) => {
     const check = review.evidence?.[i];
+    if (source === 'coverage' && check?.verifiedThrough && beyondRoster(check)) {
+      expired.push({ line: submitted[i]!.lineNo, date: check.date, verifiedThrough: check.verifiedThrough });
+    }
     const relevant = source === 'roster' ? check?.providerListed === false
-      : source === 'coverage' ? !!check && [check.covered, check.engaged, check.raleigh, check.employerActive].includes(false)
+      : source === 'coverage' ? !!check && (beyondRoster(check) || [check.covered, check.engaged, check.raleigh, check.employerActive].includes(false))
       : source === 'balance' ? line.hold === 'BALANCE_ERROR' ||
         (line.paid != null && line.adjustment != null && line.billed !== line.paid + line.adjustment)
       : issue === 'ZERO_PAY_REVIEW' ? line.paid === 0 && !!line.entryId
@@ -29,7 +33,9 @@ function relevantLines(issue: Issue, review: LocalReview, submitted: ReviewInput
     if (relevant) lines.push(submitted[i]!.lineNo);
   });
   const reference = source === 'coverage' || source === 'roster' ? review.roster : review.schedule;
-  return { source, question, lines, reference };
+  return { source, lines, reference, question: expired.length
+    ? 'Roster update required' : question,
+    ...(expired.length && { expired }) };
 }
 
 type ReviewInput = {
@@ -55,7 +61,7 @@ export function reviewDecision(input: ReviewInput) {
     return { kind: 'MANUAL' } as const;
   if (input.pricingReturned) return { kind: 'PLAN_RULE' } as const;
   if (input.hasWork) return { kind: 'CONTINUE_WORK' } as const;
-  const draft = investigationDraft(input.reasons, input.escalated, input.owner);
+  const draft = investigationDraft(input.reasons, input.escalated, input.owner, review.evidence);
   if (!draft) return { kind: 'MANUAL' } as const;
   const issue = input.reasons.find(r => r !== 'PRICING_REQUIRED');
   const evidence = issue && Object.hasOwn(questions, issue)
@@ -87,6 +93,8 @@ export function nextComparison(
   inspected: readonly Source[],
 ) {
   if (decision.kind !== 'PROPOSE' || !decision.evidence?.lines.length) return;
+  // An enrollment entry alone cannot extend the roster verification period.
+  if (decision.evidence.expired) return;
   const { source, reference } = decision.evidence;
   const [read, question, match, unresolved] = comparisons[source];
   const versions = new Set(available

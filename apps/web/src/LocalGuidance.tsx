@@ -11,7 +11,7 @@ import {
   type LocalRuns,
   type Operator,
 } from '@rez-claims/contracts';
-import { investigationBlocker, localReviewTask } from './InvestigationPlan.js';
+import { investigationBlocker, localReviewTask, RosterCutoff } from './InvestigationPlan.js';
 import { Investigation } from './Investigation.js';
 import guides from './investigationNotes.json';
 import { Escalation } from './Escalation.js';
@@ -127,9 +127,14 @@ export function LocalGuidance({
     <>
       {!enabled && manualCheck && <section className="zero-finding" aria-label="Manual evidence check">
         <strong>{route?.evidence?.question ?? manualCheck.question}</strong>
-        {route?.evidence && <span>Service lines · {route.evidence.lines.join(', ')}</span>}
-        <span>{manualCheck.evidence.join(' · ')}</span>
-        <small>{manualCheck.owner} · {manualCheck.missing}</small>
+        {route?.evidence?.expired ? <>
+          <RosterCutoff evidence={route.evidence} />
+          <small>Benefits · Obtain an updated eligibility roster and recheck coverage. Keep the claim on hold.</small>
+        </> : <>
+          {route?.evidence && <span>Service lines · {route.evidence.lines.join(', ')}</span>}
+          <span>{manualCheck.evidence.join(' · ')}</span>
+          <small>{manualCheck.owner} · {manualCheck.missing}</small>
+        </>}
       </section>}
       {guidedZero && !planPending(plan) && plan!=='NO_RULE' && !awaitingEvidence(claim) && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
         <strong>AI recommendation</strong>
