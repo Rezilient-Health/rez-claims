@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { familyExample } from './mixedFixture.js';
+import { exampleClaims, familyExample, mixedExample } from './mixedFixture.js';
 import { isDeepStrictEqual } from 'node:util';
 import { parseCanonicalClaim, type CanonicalClaim } from '@rez-claims/contracts';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
@@ -18,7 +18,9 @@ export function mixedIndex(db: PrismaClient, mode: 'index' | 'verify') {
     // A shared subscriber number never authorizes an individual link.
     const family = familyExample();
     const knownFamily = createHash('sha256').update(family.bytes).digest('hex') === sha256;
-    if(knownFamily && claims.length !== family.companions.length) throw Error('INVALID_FAMILY_EVIDENCE');
+    const known = knownFamily ? family : [mixedExample(), mixedExample(true)].find(
+      sample => createHash('sha256').update(sample.bytes).digest('hex') === sha256,
+    );
     const rows = claims
       .map((input) => {
         const canonical = parseCanonicalClaim(input);
@@ -45,6 +47,10 @@ export function mixedIndex(db: PrismaClient, mode: 'index' | 'verify') {
         };
       })
       .sort((a, b) => a.segment - b.segment);
+    // An individual ID alone cannot distinguish two visits by the same dependent.
+    // Check the whole decoded batch before even the first identity write.
+    if (known && !isDeepStrictEqual(rows.map(r=>r.canonical),exampleClaims(known,receiptId,sha256)))
+      throw Error(knownFamily ? 'INVALID_FAMILY_EVIDENCE' : 'MIXED_INDEX_MISMATCH');
     const run = async (tx: Prisma.TransactionClient) => {
         // Lock only after archive I/O. Concurrent importers must see the winner's complete index.
         const [receipt] = await tx.$queryRaw<{ receipt_id: string }[]>`

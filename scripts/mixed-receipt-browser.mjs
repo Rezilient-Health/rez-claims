@@ -368,6 +368,13 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       const originalSize = page.viewportSize();
       for (const width of [1210, 768, 320]) {
         await page.setViewportSize({ width, height: 860 });
+        // Compare segment changes only after Chromium has applied the new viewport
+        // and recomputed the native scrollbar gutter for the open modal.
+        await page.waitForFunction(expected => innerWidth === expected, width);
+        await viewer.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
         const frame = await viewer.boundingBox();
         const close = viewer.getByRole('button', { name: 'Close analysis' });
         const anchor = await close.boundingBox();

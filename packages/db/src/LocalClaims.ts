@@ -2768,7 +2768,7 @@ export function createLocalClaims(
  LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  ), filtered AS (
  SELECT * FROM work WHERE cardinality(flags)>0 AND (${kind}='ALL' OR ${kind}=ANY(flags))
- AND since <= CURRENT_TIMESTAMP - ${Number(hours)}::int * interval '1 hour'
+ AND (${hours === '0'} OR since <= CURRENT_TIMESTAMP - ${Number(hours)}::int * interval '1 hour')
  ), slice AS (
  SELECT * FROM filtered ORDER BY since,batch,claim LIMIT 10 OFFSET ${Number(page) * 10}
  )

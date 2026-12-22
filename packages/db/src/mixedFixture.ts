@@ -1,5 +1,5 @@
 import { fixture } from './fixture.js';
-import type { CanonicalClaim } from '@rez-claims/contracts';
+import { parseCanonicalClaim, type CanonicalClaim } from '@rez-claims/contracts';
 export function mixedExample(related = false) {
   const id = 'mixed';
   const [p, m, f] = (['professional', 'multi-line', 'facility'] as const).map((s) =>
@@ -125,4 +125,25 @@ export function familyExample() {
     };
   });
   return { bytes: Buffer.from(JSON.stringify({ envelope, companions })), companions, interchange };
+}
+
+// Build the exact expected encounters from a recognized synthetic archive.
+export function exampleClaims(example: ReturnType<typeof mixedExample> | ReturnType<typeof familyExample>,
+  receiptId: string, sha256: string) {
+  return example.companions.map((entry) =>
+    parseCanonicalClaim({
+      ...entry.companion,
+      claimReference: entry.claimReference,
+      billedCents: entry.companion.lines.reduce((sum, line) => sum + line.billedCents, 0),
+      source: {
+        receiptId,
+        sha256,
+        group: entry.group,
+        interchange: example.interchange,
+        transaction: entry.transaction,
+        claimSegment: entry.claimSegment,
+        version: 'FIXTURE',
+      },
+    }),
+  );
 }
