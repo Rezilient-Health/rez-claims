@@ -102,3 +102,18 @@ export function initialRoutes(existing: { inbound: string; outbound: string; arc
     ),
   );
 }
+
+// Offline probe evidence is for one editor request against a single saved revision.
+export const RouteCheck = z.strictObject({
+  requestId: z.uuid(),
+  revision: z.int().nonnegative(),
+  flow: z.enum(routes),
+  profiles: Connections,
+});
+export const RouteCheckResult = RouteCheck.pick({
+  requestId: true, revision: true, flow: true,
+}).extend({
+  at: z.iso.datetime(),
+  steps: z.array(z.string().min(1)).min(1),
+  offline: z.literal(true),
+});

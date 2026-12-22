@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -5,7 +6,14 @@ import { available, defaults, routes, template } from '@rez-claims/contracts';
 import { createApiServer } from '@rez-claims/api';
 test('only admins can exercise isolated adapters and all test routes verify their results', async (t) => {
   for (const role of ['reviewer', 'admin'] as const) {
-    const api = createApiServer(undefined, undefined, undefined, role);
+    let revision = 1;
+    let changeAfterRead = false;
+    const api = createApiServer(undefined, undefined, {
+      worklist: async () => ({ total: 0, items: [] }),
+      list: async () => [],
+      command: async () => assert.fail('read only'),
+      settingsRevision: async () => changeAfterRead ? revision++ : revision,
+    }, role);
     api.listen(0, '127.0.0.1');
     await once(api, 'listening');
     t.after(() => {
@@ -14,17 +22,23 @@ test('only admins can exercise isolated adapters and all test routes verify thei
     });
     const addr = api.address();
     assert.ok(addr && typeof addr !== 'string');
+    const requestId = randomUUID();
     const check = (flow: string, profiles: unknown) =>
       fetch('http://127.0.0.1:' + addr.port + '/api/route-check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
-        body: JSON.stringify({ flow, profiles }),
+        body: JSON.stringify({ flow, profiles, revision: 1, requestId }),
       });
     if (role === 'reviewer') {
       assert.equal((await check('inbound', defaults.connections)).status, 403);
       continue;
     }
     assert.equal((await check('unknown', {})).status, 400);
+    changeAfterRead = true;
+    assert.equal((await check('inbound', defaults.connections)).status, 409);
+    changeAfterRead = false;
+    assert.equal((await check('inbound', defaults.connections)).status, 409);
+    revision = 1;
     for (const flow of routes)
       for (const transport of available(flow)) {
         const res = await check(flow, {
@@ -32,7 +46,9 @@ test('only admins can exercise isolated adapters and all test routes verify thei
           [flow]: template(flow, transport),
         });
         assert.equal(res.status, 200, flow + ' ' + transport);
-        const { steps } = await res.json();
+        const { steps, at, ...binding } = await res.json();
+        assert.ok(Number.isFinite(Date.parse(at)));
+        assert.deepEqual(binding, { flow, revision: 1, requestId, offline: true });
         assert.ok(steps.length >= 2);
         if (flow === 'response') {
           assert.ok(

@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import {
   available,
   Connections,
+  RouteCheckResult,
   flows,
   methods,
   routes,
@@ -28,11 +29,13 @@ const routeAccess: Record<Flow, string> = {
 type Profiles = Overview['settings']['connections'];
 export function ConnectionsEditor({
   profiles,
+  revision,
   active,
   disabled,
   update,
 }: {
   profiles: Profiles;
+  revision: number;
   active: boolean;
   disabled: boolean;
   update: (profiles: Profiles) => void;
@@ -46,7 +49,7 @@ export function ConnectionsEditor({
     steps?: string[];
     at?: string;
   }>();
-  const key = JSON.stringify({ flow, profiles });
+  const key = JSON.stringify({ revision, flow, profiles });
   const generation = useRef(0);
   useLayoutEffect(() => {
     report(undefined);
@@ -59,27 +62,23 @@ export function ConnectionsEditor({
     checking(true);
     report(undefined);
     try {
+      const requestId = crypto.randomUUID();
       const response = await submitAction('/api/route-check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
-        body: key,
+        body: JSON.stringify({ requestId, revision, flow, profiles }),
       });
-      if (!response.ok)
-        throw Error(
-          response.status === 409
-            ? 'Another check is running. Try again shortly.'
-            : 'Test failed. Verify the profile and your admin role.',
-        );
-      const { steps, at } = await response.json();
-      if (
-        !Array.isArray(steps) ||
-        !steps.length ||
-        steps.some((step) => typeof step !== 'string') ||
-        typeof at !== 'string' ||
-        !Number.isFinite(Date.parse(at))
-      )
+      if (response.status === 409) {
+        const conflict = await response.json();
+        throw Error(conflict.error === 'busy'
+          ? 'Another check is running. Try again shortly.'
+          : 'Settings changed. Refresh and review the route before testing again.');
+      }
+      if (!response.ok) throw Error('Test failed. Verify the profile and your admin role.');
+      const result = RouteCheckResult.safeParse(await response.json()).data;
+      if (!result || result.requestId !== requestId || result.revision !== revision || result.flow !== flow)
         throw Error('Unable to verify the test result.');
-      if (started === generation.current) report({ key, steps, at });
+      if (started === generation.current) report({ key, steps: result.steps, at: result.at });
     } catch (error) {
       if (started === generation.current)
         report({ key, error: error instanceof Error ? error.message : 'Check failed.' });
@@ -147,7 +146,7 @@ export function ConnectionsEditor({
             ) : (
               <div className="route-evidence" role="status">
                 <strong>
-                  Offline check passed · {c.transport} · {new Date(result.at!).toLocaleString()}
+                  Offline check passed · Draft based on v{revision} · {c.transport} · {new Date(result.at!).toLocaleString()}
                 </strong>
                 <ul>
                   {result.steps?.map((step) => (

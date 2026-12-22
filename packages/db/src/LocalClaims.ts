@@ -1706,6 +1706,10 @@ export function createLocalClaims(
   }
   return {
     ...ediDrafts(db),
+    async settingsRevision() {
+      const row = await db.local_settings.findUnique({ where: { id: 1 }, select: { version: true } });
+      return row?.version ?? 0;
+    },
     ...planManager(db),
     async scheduledTick() {
       if (exchangeId) return;

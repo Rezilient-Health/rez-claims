@@ -38,8 +38,8 @@ import {
   type EmployeeAudit,
   AuditFilter,
   AuditPage,
-  Connections,
-  routes,
+  RouteCheck,
+  RouteCheckResult,
   OpsCommand,
   EmployerDirectory,
   ClaimsPatients,
@@ -152,6 +152,7 @@ export function createApiServer(
     registryPage?(input: RegistryQuery): Promise<RegistryPage>;
     patients?(claimId?: string): Promise<ClaimsPatients>;
     employers?(): Promise<EmployerDirectory>;
+    settingsRevision?(): Promise<number>;
     overview?(withCoverage?: boolean): Promise<Overview>;
     operate?(input: OpsCommand, employee?: EmployeeAudit): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
@@ -665,16 +666,23 @@ export function createApiServer(
         } catch {
           return send(400, { error: 'invalid_profile' });
         }
-        const flow = routes.find((r) => r === parsed?.flow);
-        const profile = Connections.safeParse(parsed?.profiles);
-        if (!flow || !profile.success) return send(400, { error: 'invalid_profile' });
+        const check = RouteCheck.safeParse(parsed);
+        if (!check.success) return send(400, { error: 'invalid_profile' });
         if (!(await maySubmit())) return;
+        if (!local?.settingsRevision) return send(503, { error: 'settings_unavailable' });
         if (testing) return send(409, { error: 'busy' });
+        const { requestId, revision, flow, profiles } = check.data;
         testing = true;
         try {
-          const steps = await routeProbe(flow, profile.data[flow]);
+          if ((await local.settingsRevision()) !== revision)
+            return send(409, { error: 'settings_changed' });
+          const steps = await routeProbe(flow, profiles[flow]);
+          const current = await local.settingsRevision();
           if (!(await currentAccess())) return send(401, { error: 'unauthorized' });
-          return send(200, { steps, at: new Date().toISOString() });
+          if (current !== revision) return send(409, { error: 'settings_changed' });
+          return send(200, RouteCheckResult.parse({
+            requestId, revision, flow, offline: true, steps, at: new Date().toISOString(),
+          }));
         } catch {
           return send(503, { error: 'probe_failed' });
         } finally {
