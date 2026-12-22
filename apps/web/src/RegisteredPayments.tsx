@@ -9,6 +9,7 @@ import {
   paymentEvidenceIssues,
   RegisteredComparison,
   RegisteredReport,
+  registeredCsv,
   type Overview,
 } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
@@ -72,7 +73,7 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
         <h2>Registered group payments</h2>
         {batch && (
           <button
-            className="link"
+            className="claim-button"
             disabled={invalid || result.isFetching}
             onClick={() =>
               blocked
@@ -131,7 +132,7 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
             </label>
             {(from || through) && (
               <button
-                className="link"
+                className="claim-button"
                 onClick={() => {
                   notify('');
                   start('');
@@ -166,6 +167,7 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
         {report && !!matched?.length && result.data && (
           <ReportDownload
             key={[batch, baseline, group, result.data.version].join('/')}
+            rows={matched}
             batch={report.batch}
             period={report.period}
             baseline={previous?.batch}
@@ -293,6 +295,7 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
                 <div className="tools">
                   <ReportDownload
                     sites
+                    rows={matched}
                     batch={report.batch}
                     period={report.period}
                     baseline={previous?.batch}
@@ -363,7 +366,7 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
   );
 }
 function usePaymentReport(batch?: string, baseline?: string, period?: ServicePeriod) {
-  const { read: readEvidence } = useWorkspaceEvidence();
+  const { read: readEvidence, confirm } = useWorkspaceEvidence();
   return useQuery({
     queryKey: ['operations', 'registered-report', batch, baseline, period],
     enabled: !!batch,
@@ -386,12 +389,14 @@ function usePaymentReport(batch?: string, baseline?: string, period?: ServicePer
       }
       const version = response.headers.get('X-Report-Version');
       if (!version || !/^[a-f0-9]{64}$/.test(version)) throw Error();
+      await confirm(signal);
       return { ...pair, version };
     },
   });
 }
 
 function ReportDownload({
+  rows,
   period,
   sites = false,
   batch,
@@ -401,6 +406,7 @@ function ReportDownload({
   notify,
   refresh,
 }: {
+  rows: RegisteredReport['groups'];
   period: ServicePeriod | undefined;
   sites?: boolean;
   batch: string;
@@ -419,7 +425,8 @@ function ReportDownload({
     ...(group ? { group } : {}),
   });
   return (
-    <CsvDownload
+    <CsvDownload className="claim-button"
+      expected={registeredCsv(rows, sites)}
       path={'/api/registered-report.csv?' + params}
       filename={
         (sites ? 'registered-sites-' : 'registered-') +

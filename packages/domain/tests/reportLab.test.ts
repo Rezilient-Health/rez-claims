@@ -177,3 +177,20 @@ test('audience reports reject inconsistent ledger, site, service and payment evi
   ])
     assert.equal(ReportResult.safeParse({ ...r, ...patch }).success, false);
 });
+
+test('aggregate and stop-loss counts must be possible across the selected sites', () => {
+  const employer = sampleReport(q);
+  const stop = sampleReport({ ...q, audience: 'stop-loss' });
+  for (const report of [employer, stop]) {
+    assert.equal(ReportResult.safeParse({
+      ...report, totals: { ...report.totals, encounters: 3 },
+    }).success, false);
+  }
+  const north = sampleReport({ ...q, site: 'north' });
+  assert.equal(ReportResult.safeParse({
+    ...north, bySite: north.bySite.map(s => ({ ...s, totals: { ...s.totals, people: 2 } })),
+  }).success, false);
+  assert.ok(ReportResult.safeParse({
+    ...employer, totals: { ...employer.totals, people: 1 },
+  }).success, 'A person may have claims at both sites');
+});

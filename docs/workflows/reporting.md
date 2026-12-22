@@ -9,7 +9,9 @@ D -->|Queue| E[Count claims by team and stage]
 E --> O[Preserve overall review age. Show team wait from assignment or return to reviewer]
 D -->|Finance| F[Count blocked claims once and show concurrent bank and 835 issues separately]
 F --> G[Require independent posting evidence]
-D -->|Audience preview| H[Check group period site and sample ledger]
+D -->|Registered payments| U[Verify run, group, plan, site and service period]
+U --> M
+D -->|Audience preview| H[Hide prior detail while verifying recipient, group, period and site]
 H --> I{Recipient purpose}
 I -->|Employer| J[Aggregate utilization and plan funding. Withhold incomplete savings]
 I -->|Carrier| K[Authorized claim detail only]
@@ -22,7 +24,7 @@ Q --> M{Session and scope still valid?}
 K --> M
 L --> M
 M -->|No| C
-M -->|Yes| T{Ledger, site totals and reviewed CSV match?}
+M -->|Yes| T{Ledger, site counts and CSV match the verified preview?}
 T -->|No| C
 T -->|Yes| N[Allow internal sample review and scoped CSV only]
 ```

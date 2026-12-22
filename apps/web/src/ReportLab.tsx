@@ -53,6 +53,8 @@ export function ReportLab({ role }: { role: Operator }) {
   const result = useQuery({
     queryKey: ['sample-report', role, q],
     enabled: permitted && valid,
+    // Never redisplay a previous recipient's detail while verifying a selection.
+    gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
       const r = await readEvidence('/api/sample-report?' + new URLSearchParams(q), { signal });
@@ -65,14 +67,14 @@ export function ReportLab({ role }: { role: Operator }) {
     },
   });
   if (!permitted) return null;
-  const data = valid && !result.isError ? result.data : undefined;
+  const data = valid && !result.isFetching && !result.isError ? result.data : undefined;
   const t = data?.totals;
   return (
     <section className="panel audience-report" aria-label="Audience preview">
       <div className="tools">
         <h2>Audience preview</h2>
         {data && t && t.claims > 0 && (
-          <CsvDownload
+          <CsvDownload className="claim-button"
             expected={reportCsv(data)}
             path={'/api/sample-report.csv?' + new URLSearchParams(q)}
             filename={
