@@ -115,7 +115,10 @@ LINES -->|No| ER
 LINES -->|Yes| DIFF[Compare added, removed, changed and unchanged services]
 DIFF --> BASIS[Identify changed fields and verify unit rate times units. Exclude removed lines]
 BASIS --> N
-L --> LA{Guided review enabled?}
+L --> XA{Selected Pricing task still matches assignment and archived 837?}
+XA -->|No| XB[Keep on hold. Operations verifies the original receipt]
+XB -->|Recheck selected task| XA
+XA -->|Yes| LA{Guided review enabled?}
 LA -->|No| N
 LA -->|Another employee already decided| N
 LA -->|Yes| CIT{Current context and verified citations?}

@@ -122,14 +122,19 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
   const [guidedTask, setGuidedTask] = useState('');
   const [edit, resetConfirmation] = useState(0);
   const [finding, choose] = useState('');
-  const query = useQuery({
-    queryKey: ['schedule-inbox', role],
+  const selection = role === 'pricing' ? selected : '';
+  const query = useQuery<ScheduleInbox>({
+    queryKey: ['schedule-inbox', role, selection],
+    placeholderData: (previous, prior) => prior?.queryKey[1] === role ? previous : undefined,
     enabled,
     retry: false,
     gcTime: 0,
     refetchInterval: 60000,
     queryFn: async ({ signal }) => {
-      const res = await read(path, { signal });
+      const res = await read(path, {
+        signal,
+        headers: selection ? { 'X-Schedule-Task': selection } : undefined,
+      });
       if (!res.ok) throw Error();
       const data = ScheduleInbox.parse(await res.json());
       await confirm(signal);
@@ -356,7 +361,19 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   {selected === row.fingerprint ? 'Close' : state}
                 </strong>
               </button>
-              {selected === row.fingerprint && (
+              {selected === row.fingerprint && (query.isPlaceholderData ? (
+                <p role="status">Loading task…</p>
+              ) : row.rateEvidence && role === 'pricing' && row.archiveCheck !== 'VERIFIED' ? (
+                <div className="schedule-proof" role="alert">
+                  <strong>Original 837 unavailable</strong>
+                  <p>Ask Operations to verify the archived file against the receipt before continuing.</p>
+                  <button className="claim-button" type="button" disabled={disabled}
+                    onClick={event => {
+                      event.currentTarget.closest('article')?.querySelector<HTMLButtonElement>('.schedule-row')?.focus();
+                      void query.refetch();
+                    }}>Check original 837 again</button>
+                </div>
+              ) : (
                 <div className={row.participation ? 'schedule-proof provider-proof' : 'schedule-proof'}>
                   <small>
                     Claim {row.ordinal} in this submission · Task {row.taskId.slice(0, 8)}
@@ -628,7 +645,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                     </OtherFinding>
                   )}
                 </div>
-              )}
+              ))}
             </article>
           ))}
           {visible.length > 5 && (

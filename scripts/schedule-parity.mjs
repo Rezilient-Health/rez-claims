@@ -68,6 +68,9 @@ export async function verifyManualParity({
       await activate(0);
       const row = async () => (await w.inbox(pricing)).rows[0];
       const first = await row();
+      const selected = (await w.inbox(pricing, first.fingerprint)).rows[0];
+      assert.equal(selected.archiveCheck, 'VERIFIED');
+      assert.equal(selected.guidance, null);
       assert.equal(first.guidance, null);
       assert.deepEqual(first.rateEvidence, initial.rateEvidence);
       assert.deepEqual(first.amendment, initial.amendment);

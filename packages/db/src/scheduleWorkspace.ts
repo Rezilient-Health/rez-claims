@@ -172,7 +172,50 @@ export function scheduleWorkspace(
       if (!p) throw Error('NO_POLICY');
       return evaluate(receiptId, ordinal, await load(receiptId), route, p);
     },
-    async inbox(employee: EmployeeAudit) {
+    async inbox(employee: EmployeeAudit, selected?: string, authorized?: () => Promise<boolean>) {
+      // Never read a whole queue of files or accept a browser-supplied archive key.
+      // Release the policy lock before reading storage. The query below resolves the
+      // current policy, revision and assignment again after the read.
+      let verified: { task: string; hash: string } | undefined;
+      if (employee.role === 'pricing' && selected) {
+        const source = await db.$transaction(async tx => {
+          const profile = await active(tx);
+          if (!profile) return;
+          const matches = await tx.$queryRaw<Array<{
+            task: string; receipt: string; ordinal: number; hash: string; assignment: string | null;
+          }>>`
+            SELECT t.id AS task,t.receipt_id AS receipt,t.ordinal,f.sha256 AS hash,
+                   t.evidence->>'assignmentHash' AS assignment
+            FROM local_schedule_tasks t JOIN inbound_files f ON f.receipt_id=t.receipt_id
+            WHERE t.policy_hash=${digest(profile)} AND t.fingerprint=${selected}
+              AND t.evidence->>'owner'='pricing' AND t.evidence->>'archive'=f.sha256
+              AND t.evidence->>'organization'=${profile.organization}
+              AND t.evidence->>'group'=${profile.group}
+              AND t.evidence->'rateEvidence' IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id
+                AND n.ordinal=t.ordinal AND n.revision>t.revision)
+            LIMIT 2`;
+          const match = matches[0];
+          if (matches.length !== 1 || !match) return;
+          const assignment = host.assignments?.get(match.receipt + '/' + match.ordinal);
+          if (host.assignments && (!assignment || assignment.sha256 !== match.hash ||
+            digest(assignment) !== match.assignment)) return;
+          return match;
+        });
+        if (source) {
+          if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
+          let bytes: Uint8Array | null | undefined;
+          try {
+            bytes = await host.readVerifiedArchive(source.hash);
+          } catch {
+            // A storage failure leaves the task blocked until a successful retry.
+            bytes = null;
+          }
+          if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
+          if (bytes && createHash('sha256').update(bytes).digest('hex') === source.hash)
+            verified = source;
+        }
+      }
       return db.$transaction(async (tx) => {
         const p = await active(tx);
         const choices =
@@ -358,8 +401,13 @@ export function scheduleWorkspace(
                 : {}),
               ...(data.confirmedRoster ? { confirmedRoster: data.confirmedRoster } : {}),
               ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),
+              ...(data.rateEvidence && employee.role === 'pricing' && selected === row.fingerprint
+                ? { archiveCheck: verified?.task === row.taskId && verified.hash === data.archive
+                  ? 'VERIFIED' : 'UNAVAILABLE' }
+                : {}),
               guidance:
-                p?.assistance && employee.role === 'pricing' && !otherDecision
+                p?.assistance && employee.role === 'pricing' && !otherDecision &&
+                verified?.task === row.taskId && verified.hash === data.archive
                   ? currentGuide(data.guidance, data.rateEvidence?.basis, data.amendment?.matches, row.inspected)
                   : null,
               ...(data.replacement ? { replacement: data.replacement } : {}),

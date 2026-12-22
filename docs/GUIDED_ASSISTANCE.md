@@ -22,6 +22,8 @@ For mixed files, verify the site and specialist request and reply history before
 
 If a service date is later than the verified roster cutoff, identify the affected lines and both dates. Benefits must obtain an updated eligibility roster and recheck coverage. An enrollment record alone cannot extend the cutoff. Keep the hold and suppress a second comparison until the evidence changes.
 
+For managed Pricing reviews, both manual review and assistance require a verified original 837 for the selected revision. A missing or changed archive blocks both paths. An unavailable guidance adapter alone allows manual review with the same verified evidence.
+
 ## Decision table
 
 The first field contains exact catalog keys or additional hold and plan outcomes. Keys grouped together share a question. The last field is the evidence or decision required to resume. A Demo action describes a fictional step only. The platform overview has no executable routes.

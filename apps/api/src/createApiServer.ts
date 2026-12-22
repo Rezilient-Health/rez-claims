@@ -179,7 +179,7 @@ export function createApiServer(
   scheduleAccess?:(employee:VerifiedEmployee)=>{
     payees?(viewer:VerifiedEmployee,authorized:()=>Promise<boolean>,input?:PayeeReviewCommand):Promise<PayeeReviews>;
     correctionExport?(actor:EmployeeAudit,requestId:string):Promise<string>;
-    inbox(actor:EmployeeAudit):Promise<ScheduleInbox>;
+    inbox(actor:EmployeeAudit, selected?:string, authorized?:()=>Promise<boolean>):Promise<ScheduleInbox>;
     command(actor:EmployeeAudit,command:ScheduleCommand,authorized:()=>Promise<boolean>):Promise<void>;
   }|undefined,
   serviceAccess?: (employee: VerifiedEmployee) => (
@@ -423,7 +423,13 @@ export function createApiServer(
           return send(403,{error:'permission_denied'});
         if(request.method==='GET'){
           try{
-            const result=await readForSession(workspace.inbox(attribution));
+            const selected = request.headers['x-schedule-task'];
+            if (selected !== undefined) {
+              if (!displayed || role !== 'pricing') return send(403,{error:'permission_denied'});
+              if (typeof selected !== 'string' || !/^[a-f0-9]{64}$/.test(selected))
+                return send(400,{error:'invalid_request'});
+            }
+            const result=await readForSession(workspace.inbox(attribution,selected,currentAccess));
             if(result)return send(200,ScheduleInbox.parse(result.data));
             return;
           }catch{return send(409,{error:'unverified_evidence'});}
