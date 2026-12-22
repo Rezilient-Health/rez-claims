@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { guide, instruction, keys, evaluate, remittanceChecks } from './analysis/guided.mjs';
 import {
+  planResponseTask,
   AcknowledgmentProblem,
   ResponseProblem,
   ReferenceIssue,
@@ -54,6 +55,7 @@ const expected = {
     'Missing version',
     'Missing enrollment',
     'Ambiguous enrollment',
+    'Group conflict',
     'Missing provision',
     'Conflicting provisions',
     'Unavailable',
@@ -370,6 +372,10 @@ test('dated plan results distinguish absent information, conflict and confirmed 
     ];
   }
   const events = published(1, interval.start);
+  const mismatch = resolvePlan(events, [enrollment], {...line, submittedGroup:'SYN-OTHER'});
+  assert.deepEqual(mismatch, {status:'Group conflict'});
+  assert.equal(instruction('lookup/' + mismatch.status).method, 'Human');
+  assert.equal(planResponseTask(mismatch.status).reason, 'ENROLLMENT');
   for (const [status, versions, coverage] of [
     ['Missing enrollment', events, []],
     ['Ambiguous enrollment', events, [enrollment, { ...enrollment, plan: 'SYN-Q' }]],

@@ -452,6 +452,7 @@ Each row identifies the review owner and suggested check. The service validates 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
 | --- | --- | --- | --- | --- | --- | --- |
 | lookup/Conflicting provisions | Benefits | competing sections, written response | Present dated authority for human verification | Request written reconciliation of the conflicting sections | Compare | [lookup/Conflicting provisions](../scripts/guided.test.mjs) |
+| lookup/Group conflict | Benefits | submitted group, dated enrollment | Recheck enrollment before linking any rule | Ask Benefits to reconcile the submitted employer group with dated enrollment before linking any rule | Human | [lookup/Group conflict](../scripts/guided.test.mjs) |
 | lookup/Missing enrollment | Benefits | employer group, enrollment intervals | Recheck the verified enrollment interval | Obtain authoritative coverage dates before selecting a rule | Human | [lookup/Missing enrollment](../scripts/guided.test.mjs) |
 | lookup/Ambiguous enrollment | Benefits | employer group, enrollment intervals | Recheck the verified enrollment interval | Obtain authoritative coverage dates before selecting a rule | Human | [lookup/Ambiguous enrollment](../scripts/guided.test.mjs) |
 | lookup/Missing version | Benefits | enrolled plan, service date | Inspect the supplied version | Obtain the governing document and effective interval | Human | [lookup/Missing version](../scripts/guided.test.mjs) |

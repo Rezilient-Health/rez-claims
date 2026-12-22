@@ -13,6 +13,7 @@ export function resolvePlan(
   coverage: Enrollment[],
   line: {
     personId: string | null;
+    submittedGroup?: string | undefined;
     service: string;
     date: string;
     asOf: string;
@@ -27,6 +28,8 @@ export function resolvePlan(
   if (eligible.length !== 1)
     return { status: eligible.length ? 'Ambiguous enrollment' : 'Missing enrollment' } as const;
   const { group, plan } = eligible[0]!;
+  if (line.submittedGroup !== undefined && line.submittedGroup !== group)
+    return { status: 'Group conflict' } as const;
   const versions = planRequests(events).filter(
     (e) =>
       e.decision?.action === 'publish' &&

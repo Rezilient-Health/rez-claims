@@ -41,7 +41,7 @@ On a phone, show the current action in the claim drawer. Retain the claim and re
 
 ```mermaid
 flowchart TD
-    A[Resolve enrollment for the service date] --> B{One group and plan?}
+    A[Resolve enrollment for the service date] --> B{One enrolled plan and no submitted group conflict?}
     B -->|No| C[Benefits verifies enrollment]
     B -->|Yes| Y{Unique dated route compatible with claim type?}
     Y -->|Conflict| Z[Benefits and Admin verify route before schedule lookup]
@@ -114,7 +114,7 @@ Open decisions are the authoritative plan and enrollment sources, who may publis
 
 For a single-line plan lookup, Claims Review and Benefits see the enrolled group, plan and provision separately from the dated schedule evidence. A matched provision can coexist with an unavailable rate. The application uses the exact routed version and checks its current signature status and inclusive dates. A signed schedule still requires individual service and rate checks.
 
-When the submitted group conflicts with enrollment, Benefits reconciles those records. Admin checks a missing employer route. If a route specifies claim types, compare the 837P or outpatient 837I against that scope before showing a schedule. Benefits and Admin investigate mismatches. A route covering both forms still excludes inpatient bills. Older routes without a claim type remain available for reference only. Multiple applicable routes require site evidence. Never infer a health system from the first route. Pricing obtains a missing, unsigned or out-of-period schedule. These checks do not publish plan changes or change payments. Historical signature state requires separate history.
+When the submitted group conflicts with enrollment, Benefits reconciles those records. Withhold the provision and schedule, prevent shared rule linking and route the discrepancy for enrollment clarification. A linked conflict blocks publication. An unlinked conflict stays unresolved and is excluded from reassessment. Preserve earlier decision history. Admin checks a missing employer route. If a route specifies claim types, compare the 837P or outpatient 837I against that scope before showing a schedule. Benefits and Admin investigate mismatches. A route covering both forms still excludes inpatient bills. Older routes without a claim type remain available for reference only. Multiple applicable routes require site evidence. Never infer a health system from the first route. Pricing obtains a missing, unsigned or out-of-period schedule. These checks do not publish plan changes or change payments. Historical signature state requires separate history.
 
 ## Lane 3 verification
 

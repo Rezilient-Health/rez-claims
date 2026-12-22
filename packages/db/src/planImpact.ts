@@ -116,6 +116,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
       const date = service.serviceDate;
       const current = resolvePlan(lib.events, lib.coverage, {
         personId: c.person_id,
+        submittedGroup: canonical.syntheticParties?.groupNumber,
         service: line.service,
         date,
         asOf,
@@ -151,7 +152,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         reason: 'Outside the proposed effective dates',
       };
       if (date >= rule.start && date <= rule.end) {
-        if (!active) {
+        if (!active || current.status === 'Group conflict') {
           row.status = 'unresolved';
           row.reason = current.status;
         } else if (active.group !== line.group || active.plan !== rule.plan) {
@@ -195,6 +196,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         evidence.push([
           c.id,
           c.person_id,
+          ...(canonical.syntheticParties ? [canonical.syntheticParties.groupNumber] : []),
           c.claim_state,
           c.payment_state,
           c.remit_state,

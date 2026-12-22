@@ -210,6 +210,24 @@ test('publication rechecks each eligible held line once and refuses stale eviden
   await assert.rejects(recheckHeldLines(tx, lib, snapshot, decision), /STALE/);
   additional.version--;
   await assert.rejects(recheckHeldLines(tx, { ...lib, coverage: [] }, snapshot, decision), /STALE/);
+  const person = { name: 'Alex Example', birthDate: '1990-01-01', sex: 'Male',
+    address: '100 Example Lane, Sample City, NC 00000' };
+  const original = held.canonical;
+  const withGroup = (groupNumber: string) => ({ ...original, syntheticParties: {
+    patient: person, subscriber: person, relationship: 'Self', subscriberId: 'SYN-SUB-1',
+    payer: 'Example Health Plan', groupNumber,
+  } });
+  held.canonical = withGroup('SYN-GROUP-2');
+  const mismatch = await impact(reader(held), { events: [draft], coverage: [enrollment] }, target);
+  assert.equal(mismatch.rows[0]?.reason, 'Group conflict');
+  assert.equal(mismatch.rows[0]?.status, 'unresolved');
+  assert.ok(mismatch.conflicts.length);
+  held.canonical = withGroup('SYN-GROUP-3');
+  const changed = await impact(reader(held), { events: [draft], coverage: [enrollment] }, target);
+  assert.notEqual(changed.digest, mismatch.digest);
+  await assert.rejects(recheckHeldLines(tx, lib, snapshot, decision), /STALE/);
+  assert.equal(calls.length, 0);
+  held.canonical = original;
   await recheckHeldLines(tx, lib, snapshot, decision);
   const finding = { decision, revision: 1, finding: 'BUNDLE' };
   assert.deepEqual(calls, [

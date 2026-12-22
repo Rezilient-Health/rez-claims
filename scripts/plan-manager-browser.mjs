@@ -431,6 +431,41 @@ await browserSandbox((lab) =>
             9,
           );
           // Alter disposable records only after verifying the entire financial fingerprint.
+          const person = {name:'Alex Example',birthDate:'1990-01-01',sex:'Male',
+            address:'100 Example Lane, Sample City, NC 00000'};
+          const parties = {patient:person,subscriber:person,relationship:'Self',subscriberId:'SYN-SUB-1',
+            payer:'Example Health Plan',groupNumber:'SYN-GROUP-2'};
+          const original = (await lab.db.query('SELECT canonical FROM local_claims WHERE id=$1',[claim.id])).rows[0].canonical;
+          await lab.db.query('UPDATE local_claims SET canonical=$1 WHERE id=$2',[{...original,syntheticParties:parties},claim.id]);
+          const mismatch = await store.planFinding(claim.id,'reviewer');
+          assert.equal(mismatch.status,'Group conflict');
+          assert.equal(mismatch.canLink,false);
+          for(const key of ['reference','request','draftBase','candidate','group','plan'])assert.equal(mismatch[key],undefined);
+          assert.equal((await store.planReassessments('reviewer')).length,2);
+          assert.deepEqual(await store.planHistory(claim.id,'reviewer'),history);
+          // An altered companion must stop at intake before plan review.
+          await page.setViewportSize({width:1440,height:900});
+          await open(0);
+          await page.getByText('Verify original 837',{exact:true}).first().waitFor();
+          assert.equal(await page.locator('.plan-shadow').count(),0);
+          await lab.db.query('UPDATE local_claims SET canonical=$1 WHERE id=$2',[original,claim.id]);
+          // Independently render the captured plan finding against the intact sandbox shell.
+          // Standard single-line fixtures have no group in the archived submission.
+          const lookupUrl = origin + '/api/plan-manager?claim=' + claim.id;
+          await page.route(lookupUrl, route=>route.fulfill({json:mismatch}));
+          for(const width of [1440,320]){
+            await page.setViewportSize({width,height:900});
+            await open(0);
+            if(width===320)await button('Claim actions').click();
+            const conflict = page.locator('.plan-shadow:visible').filter({hasText:'Plan lookup · Group conflict'}).first();
+            await conflict.getByText('Plan lookup · Group conflict').waitFor();
+            await conflict.getByText('Benefits review required').waitFor();
+            assert.equal(await conflict.getByRole('link').count(),0);
+            assert.doesNotMatch(await conflict.innerText(),/Approved for comparison|reopen this claim/);
+            assert.ok(await conflict.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(process.env.PLAN_SHOTS)await conflict.screenshot({path:process.env.PLAN_SHOTS+'group-'+width+'.png'});
+          }
+          await page.unroute(lookupUrl);
           await lab.db.query("UPDATE local_claims SET owner='BENEFITS', escalated=true, reasons=array_append(reasons,'PROVIDER_NOT_ON_LIST') WHERE id=$1",[claim.id]);
           const assigned=await store.planReassessments('benefits');
           assert.equal(assigned.length,1);

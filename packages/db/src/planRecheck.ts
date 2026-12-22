@@ -41,13 +41,13 @@ export async function recheckHeldLines(
       c.id,
       {
         ...c,
-        lines: CanonicalClaim.safeParse(c.canonical).data?.lines,
+        parsed: CanonicalClaim.safeParse(c.canonical).data,
       },
     ]),
   );
   const data = held.map((row) => {
     const claim = claims.get(row.claim);
-    const line = claim?.lines?.find((l) => l.lineNo === row.lineNo);
+    const line = claim?.parsed?.lines.find((l) => l.lineNo === row.lineNo);
     if (
       !claim ||
       claim.version !== row.revision ||
@@ -59,6 +59,7 @@ export async function recheckHeldLines(
       throw Error('STALE');
     const result = resolvePlan(lib.events, lib.coverage, {
       personId: claim.person_id,
+      submittedGroup: claim.parsed?.syntheticParties?.groupNumber,
       date: line.serviceDate,
       service: line.code,
       asOf: published.at,

@@ -113,6 +113,7 @@ export function planResponseTask(status: string) {
     case 'Matched':
       return { step: 'MATCH', label: 'Review matched rule' } as const;
     case 'Missing enrollment':
+    case 'Group conflict':
     case 'Ambiguous enrollment':
       return {
         step: 'CLARIFY',

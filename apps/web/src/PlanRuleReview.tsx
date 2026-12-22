@@ -150,6 +150,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
         <span>{proposal.target ? 'A matching request is pending. Link this claim to it.' :
           'Submit this service rule for independent Admin review, or limit verification to this claim.'}</span>
       </> : <small>{lookup.isLoading ? 'Checking dated enrollment…' : !row ? 'Shared rule lookup unavailable. Refresh before submitting a plan change.' :
+        row.status === 'Group conflict' ? 'Benefits must reconcile the submitted group with enrollment before linking a shared rule.' :
         !row.group ? row.status + '. Ask an internal Admin to confirm dated coverage in Operations → Employers. Only this claim can use the finding until enrollment is resolved.' :
         row.plan !== reference.plan ? 'The response differs from enrollment. Return for clarification before submitting a shared rule.' :
         'Check existing versions, dates and pending requests in Plan Manager before adding a shared rule.'}</small>)}
