@@ -30,7 +30,9 @@ export function CodingFollowUp({
   const source = request.route === 'SOURCE_CODING';
   const last = request.events.at(-1);
   const entry =
+    !request.mappingBlocked &&
     row.comparable &&
+    row.matches.filter((m) => m.line === request.line).length === 1 &&
     row.revision > request.revision &&
     row.matches.find((m) => m.line === request.line);
   const closed = last?.result === 'CLOSED';
@@ -103,11 +105,13 @@ export function CodingFollowUp({
                 ? last?.result === 'CORRECTION_REQUIRED'
                   ? 'Await a separate corrected 837 through the approved channel. Keep the original intact.'
                   : 'Coding confirmation still needed. A schedule change cannot correct the submitted 837.'
-                : entry
-                  ? 'Rechecked against entry ' +
-                    entry.entry +
-                    '. Verify the new mapping before confirming.'
-                  : 'No verified mapping for this line. Keep the hold with Pricing.'}
+                : request.mappingBlocked
+                  ? 'Pricing requested a correction to this entry. Wait for a changed mapping or a revised signed schedule, then recheck this line.'
+                  : entry
+                    ? 'Rechecked against entry ' +
+                      entry.entry +
+                      '. Verify the new mapping before confirming.'
+                    : 'No verified mapping for this line. Keep the hold with Pricing.'}
           </span>
           {open ? (
             <form

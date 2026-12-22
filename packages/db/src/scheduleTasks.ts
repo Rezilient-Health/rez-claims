@@ -641,8 +641,10 @@ export function createScheduleTasks(
                 group: policy.group,
                 archive: receipt.sha256,
                 assignmentHash: digest(assignment),
-                matchedLines:
-                  gate.status === 'REVIEW_REQUIRED' ? gate.matches.map((m) => m.line) : [],
+                mapping: {
+                  schedule: policy.scheduleVersion,
+                  gate: { matches: gate.status === 'REVIEW_REQUIRED' ? gate.matches : [] },
+                },
               });
               return {
                 taskId: latest.id,

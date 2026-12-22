@@ -34,6 +34,25 @@ export const ProcessingPolicy = z.strictObject({
 });
 export type ProcessingPolicy = z.infer<typeof ProcessingPolicy>;
 
+// Compare the exact line and signed schedule entry across task revisions.
+// A partial reply or a policy-only refresh cannot release a rejected mapping.
+const mappingEvidence = z.object({
+  schedule: key,
+  gate: z.object({ matches: z.array(z.object({ line: key, entry: key })) }),
+});
+export type MappingEvidence = z.infer<typeof mappingEvidence>;
+
+export function rejectedMapping(line: string, current: MappingEvidence, history: unknown[]) {
+  const match = current.gate.matches.find((m) => m.line === line);
+  if (!match) return false;
+  return history.some((value) => {
+    const previous = mappingEvidence.safeParse(value);
+    if (!previous.success) return true;
+    return previous.data.schedule === current.schedule &&
+      previous.data.gate.matches.some((m) => m.line === line && m.entry === match.entry);
+  });
+}
+
 export const codingRoutes = ['SOURCE_CODING', 'INTERNAL_MAPPING'] as const;
 export const scheduleOutcomes = [
   'CONFIRM_COMPARISON',
@@ -410,6 +429,7 @@ export const ScheduleInbox = z.strictObject({
               }),
             ),
             route: z.enum(codingRoutes),
+            mappingBlocked: z.boolean(),
             revision: z.int().positive(),
             line: key,
             requestedAt: z.iso.datetime(),

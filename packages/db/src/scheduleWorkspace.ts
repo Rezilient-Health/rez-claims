@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   ProcessingPolicy,
+  rejectedMapping,
   ScheduleCommand,
   ScheduleInbox,
   type EmployeeAudit,
@@ -191,10 +192,11 @@ export function scheduleWorkspace(
                   archive: string;
                   lines?: unknown[];
                   form: string;
-                  gate: { reason: string; line: string | null; status: string; matches: unknown[] };
+                  schedule: string;
+                  gate: { reason: string; line: string | null; status: string; matches: { line: string; entry: string }[] };
                   followup?: string;
                 };
-                codingHistory: unknown;
+                codingHistory: { line: string; route: string; rejected: unknown[] }[];
                 disputes: unknown;
                 requested: Date | null;
                 outcome: string | null;
@@ -220,6 +222,10 @@ export function scheduleWorkspace(
  AND old.evidence->>'group'=t.evidence->>'group'
  ),'[]'::jsonb) AS disputes, COALESCE((
  SELECT jsonb_agg(jsonb_build_object('revision',old.revision,'route',finding.outcome,'requestId',old.id,
+ 'rejected',COALESCE((SELECT jsonb_agg(jsonb_build_object('schedule',checked.evidence->'schedule',
+ 'gate',jsonb_build_object('matches',checked.evidence#>'{gate,matches}')))
+ FROM local_coding_events log JOIN local_schedule_tasks checked ON checked.id=log.task_id
+ WHERE log.request_id=old.id AND log.result='CORRECTION_REQUIRED'),'[]'::jsonb),
  'events',COALESCE((SELECT jsonb_agg(jsonb_build_object('result',log.result,'received',log.received,
  'revision',checked.revision,'reference',log.reference,
  'recordedAt',to_char(audit.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY log.sequence)
@@ -279,6 +285,11 @@ export function scheduleWorkspace(
                 ? { requestedAt: requested.toISOString() }
                 : {}),
               ...row,
+              codingHistory: row.codingHistory.map(({ rejected, ...request }) => ({
+                ...request,
+                mappingBlocked: request.route === 'INTERNAL_MAPPING' &&
+                  rejectedMapping(request.line, data, rejected),
+              })),
               ...(data.participation && employee.role === 'benefits'
                 ? { participation: data.participation }
                 : {}),

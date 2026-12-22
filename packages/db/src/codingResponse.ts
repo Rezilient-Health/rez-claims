@@ -1,4 +1,9 @@
-import { ScheduleCommand, type EmployeeAudit } from '@rez-claims/contracts';
+import {
+  ScheduleCommand,
+  rejectedMapping,
+  type MappingEvidence,
+  type EmployeeAudit,
+} from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
 export type CodingCommand = Extract<ScheduleCommand, { action: 'CODING_REPLY' | 'CLOSE_REQUEST' }>;
@@ -17,7 +22,7 @@ export async function recordCodingResponse(
     group: string;
     archive: string;
     assignmentHash: string;
-    matchedLines: string[];
+    mapping: MappingEvidence;
   },
 ) {
   const command = ScheduleCommand.parse(input);
@@ -29,7 +34,14 @@ export async function recordCodingResponse(
     throw Error('REVIEW_NOT_ALLOWED');
   const request = await tx.local_schedule_reviews.findUniqueOrThrow({
     where: { task_id: command.requestId },
-    include: { event: true, task: true, coding_events: { orderBy: { sequence: 'asc' } } },
+    include: {
+      event: true,
+      task: true,
+      coding_events: {
+        orderBy: { sequence: 'asc' },
+        include: { task: { select: { evidence: true } } },
+      },
+    },
   });
   const original = request.task;
   const proof = original.evidence as {
@@ -63,7 +75,12 @@ export async function recordCodingResponse(
   const expected = source ? 'CODE_CONFIRMED' : 'MAPPING_CONFIRMED';
   const mapped =
     current.revision > original.revision &&
-    current.matchedLines.filter((l) => l === line).length === 1;
+    current.mapping.gate.matches.filter((m) => m.line === line).length === 1 &&
+    !rejectedMapping(
+      line,
+      current.mapping,
+      history.filter((e) => e.result === 'CORRECTION_REQUIRED').map((e) => e.task.evidence),
+    );
   if (command.action === 'CLOSE_REQUEST') {
     if (last?.result !== expected || (!source && (!mapped || last.task_id !== command.taskId)))
       throw Error('REVIEW_NOT_ALLOWED');

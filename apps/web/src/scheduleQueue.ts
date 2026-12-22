@@ -6,7 +6,8 @@ export function responseReady(row: Row, request: Request) {
   const last = request.events.at(-1);
   return request.route === 'SOURCE_CODING'
     ? last?.result === 'CODE_CONFIRMED'
-    : last?.result === 'MAPPING_CONFIRMED' &&
+    : !request.mappingBlocked &&
+        last?.result === 'MAPPING_CONFIRMED' &&
         last.revision === row.revision &&
         row.comparable &&
         row.revision > request.revision &&
@@ -72,7 +73,9 @@ export function scheduleQueueItem(row: Row): {
             ? 'Await a corrected 837'
             : 'Await Revenue Integrity confirmation',
       };
-    if (row.comparable && row.matches.some((m) => m.line === request.line))
+    if (request.mappingBlocked)
+      return { state: 'Waiting', next: 'Await a corrected mapping for line ' + request.line };
+    if (row.comparable && row.matches.filter((m) => m.line === request.line).length === 1)
       return { state: 'Review', next: 'Check the revised mapping and record the response' };
     return { state: 'Waiting', next: 'Await a verified mapping revision' };
   }

@@ -110,7 +110,9 @@ MAP -->|Dated response| RESP
 RESP -->|Partial or correction required| HOLD[Await clarification or corrected evidence]
 HOLD -->|New reply| RESP
 RESP -->|Original coding confirmed| FINAL[Pricing separately confirms request closure]
-RESP -->|Mapping confirmed after linked recheck| FINAL
+RESP -->|Internal mapping rechecked| MREV{One match and no prior correction against this signed schedule entry?}
+MREV -->|Yes, employee confirms mapping| FINAL
+MREV -->|No, even after a partial reply| MAP
 FINAL --> HELD[Preserve all payment and claim holds]
 SRC -->|Corrected 837 received separately| E
 Q -->|Internal mapping questioned| MAP[Pricing awaits verified mapping revision]

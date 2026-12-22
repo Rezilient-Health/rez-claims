@@ -161,6 +161,10 @@ await browserSandbox(async ({ url, db, root }) => {
     ],
     receipts: [],
   };
+  settings.profiles.push(
+    { ...settings.profiles[4], revision: 6, assistance: true },
+    { ...settings.profiles[4], revision: 7, scheduleVersion: 'SYN-ROUTE-7', sourceSha256: 'f'.repeat(64) },
+  );
   let runtime;
   try {
     for (const name of ['multiple', 'P-void', 'P-replace', 'absent', 'mismatch', 'unpaid-void']) {
@@ -317,6 +321,15 @@ await browserSandbox(async ({ url, db, root }) => {
     await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-TEST' WHERE id=$1", [
       corrected,
     ]);
+    const revised = await schedules.importProposal({
+      ...schedule,
+      version: 'SYN-ROUTE-7',
+      sourceSha256: 'f'.repeat(64),
+      status: 'PROPOSED',
+      signedBy: null,
+      entries: [schedule.entries[0], { ...schedule.entries[1], rateCents: 1050 }],
+    });
+    await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-TEST' WHERE id=$1", [revised]);
     const disputed = await schedules.importProposal({
       ...schedule,
       version: 'SYN-ROUTE-4',
@@ -981,7 +994,7 @@ await browserSandbox(async ({ url, db, root }) => {
     await activate(4);
     await tick();
     await tick();
-    const resumed = (await w.inbox(signer)).rows.filter((row) => row.codingHistory?.length);
+    let resumed = (await w.inbox(signer)).rows.filter((row) => row.codingHistory?.length);
     assert.equal(resumed.length, 2);
     assert.deepEqual(resumed.map((row) => row.codingHistory[0].route).sort(), [
       'INTERNAL_MAPPING',
@@ -1032,6 +1045,50 @@ await browserSandbox(async ({ url, db, root }) => {
         /REVIEW_NOT_ALLOWED/,
       );
     }
+    const resumedSource = resumed.find(r => r.codingHistory[0].route === 'SOURCE_CODING');
+    const mapping = resumed.find(r => r.codingHistory[0].route === 'INTERNAL_MAPPING');
+    const mappingRow = async () => (await w.inbox(signer)).rows.find(r =>
+      r.codingHistory?.[0]?.requestId === mapping.codingHistory[0].requestId);
+    const respond = (row, sequence, reference, result) =>
+      w.command(signer, { ...reply(row), sequence, reference, result });
+    await respond(mapping, 1, 'SYN-REJECT', 'CORRECTION_REQUIRED');
+    await assert.rejects(respond(mapping, 2, 'SYN-REUSE', 'MAPPING_CONFIRMED'), /REVIEW_NOT_ALLOWED/);
+    await respond(mapping, 2, 'SYN-PART2', 'INCOMPLETE');
+    await activate(5);
+    await tick();
+    const unchanged = await mappingRow();
+    assert.equal(unchanged.revision, 6);
+    assert.equal(unchanged.codingHistory[0].mappingBlocked, true);
+    await assert.rejects(respond(unchanged, 3, 'SYN-REUSE', 'MAPPING_CONFIRMED'), /REVIEW_NOT_ALLOWED/);
+    await withControlBrowser(root, receipts, async (page, origin) => {
+      await page.goto(origin + '/');
+      const panel = page.getByRole('region', { name: 'Schedule review' });
+      await panel.getByLabel('Filter schedule work').selectOption('Waiting');
+      await panel.getByText('Await a corrected mapping for line 2').click();
+      const box = panel.getByRole('region', { name: 'Pricing follow-up' });
+      await box.getByText(/Pricing requested a correction/).waitFor();
+      await box.getByRole('button', { name: 'Record another response' }).click();
+      assert.equal(await box.locator('option[value="MAPPING_CONFIRMED"]').count(), 0);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({width,height:900});
+        assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.SCOPE_SHOTS) await box.screenshot({
+          path: process.env.SCOPE_SHOTS + 'correction-' + width + '.png',
+        });
+      }
+    }, local, 'dist', {
+      access: Object.assign(() => verify(newToken), { signOut: verify.signOut }),
+      schedule: () => w,
+    });
+    await activate(6);
+    await tick();
+    resumed = (await w.inbox(signer)).rows.filter(r => r.codingHistory?.length);
+    assert.equal(resumed.length, 2);
+    const revisedMapping = await mappingRow();
+    assert.equal(revisedMapping.revision, 7);
+    assert.equal(revisedMapping.codingHistory[0].mappingBlocked, false);
+    assert.equal(revisedMapping.matches.find(m => m.line === '2').allowedCents, 1050);
+    await assert.rejects(respond(unchanged, 3, 'SYN-STALE', 'MAPPING_CONFIRMED'), /STALE_REVIEW/);
     await withControlBrowser(
       root,
       receipts,
@@ -1114,7 +1171,7 @@ await browserSandbox(async ({ url, db, root }) => {
             .locator('.schedule-row')
             .filter({ hasText: row.taskId.slice(0, 8) })
             .click();
-          await box.getByText('Response history · 3').click();
+          await box.getByText('Response history · ' + (source ? 3 : 5)).click();
           await box.getByText(/Received.*FINAL2|FINAL2.*Received/).waitFor();
           assert.equal(await button('Close request').count(), 0);
           const updated = (await w.inbox(signer)).rows.find((r) => r.taskId === row.taskId);
@@ -1122,10 +1179,11 @@ await browserSandbox(async ({ url, db, root }) => {
           await panel.getByLabel('Finding', { exact: true }).waitFor();
           assert.deepEqual(
             updated.codingHistory[0].events.map((e) => e.result),
-            ['INCOMPLETE', source ? 'CODE_CONFIRMED' : 'MAPPING_CONFIRMED', 'CLOSED'],
+            source ? ['INCOMPLETE', 'CODE_CONFIRMED', 'CLOSED'] :
+              ['INCOMPLETE', 'CORRECTION_REQUIRED', 'INCOMPLETE', 'MAPPING_CONFIRMED', 'CLOSED'],
           );
           await assert.rejects(
-            w.command(signer, { ...follow(row, 3), action: 'CLOSE_REQUEST' }),
+            w.command(signer, { ...follow(row, source ? 3 : 5), action: 'CLOSE_REQUEST' }),
             /STALE_REVIEW/,
           );
           const audit = await db.query(
@@ -1138,7 +1196,7 @@ await browserSandbox(async ({ url, db, root }) => {
               employee_id: signer.employeeId,
               employee_role: 'pricing',
               action: 'CODING_' + e.result,
-              entity_id: row.taskId,
+              entity_id: e.revision === 5 ? (source ? resumedSource : mapping).taskId : row.taskId,
             })),
           );
           await assert.rejects(
