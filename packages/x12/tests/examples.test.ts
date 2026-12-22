@@ -250,3 +250,26 @@ for (const form of ['837P', '837I'] as const) {
     assert.equal(inspectTestSubmissions(Buffer.from(claim.replace('PI*SYN-PLAN','PI*SYN-OTHER'))).length, 1);
   });
 }
+
+import { reviewEnvelope, tokenize } from '@rez-claims/x12/examples';
+
+test('field context follows the exact claim and service occurrence and clears at boundaries', () => {
+  const pair = generatedPair('837I');
+  for (const [text, head, line] of [[pair.claim, 'CLM', 'LX'], [pair.remit, 'CLP', 'SVC']] as const) {
+    const { segments } = tokenize(Buffer.from(text));
+    const headers = (tag: string) => segments.flatMap((s,i) => s[0] === tag ? [i] : []);
+    const end = headers('SE')[0]!;
+    const selected = reviewEnvelope(segments, end - 1);
+    assert.equal(selected.transaction, headers('ST')[0]);
+    assert.equal(selected.claim, headers(head)[0]);
+    assert.equal(selected.service, headers(line)[1]);
+    assert.equal(reviewEnvelope(segments, end).claim, undefined);
+    const trailer = segments[end]!;
+    trailer[2] = 'WRONG';
+    assert.match(reviewEnvelope(segments, end - 1).message!, /control numbers/);
+    assert.equal(reviewEnvelope(segments, end - 1).claim, undefined);
+    trailer[2] = '0001';
+    trailer[1] = '9999';
+    assert.match(reviewEnvelope(segments, 0).message!, /count/);
+  }
+});

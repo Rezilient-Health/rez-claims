@@ -40,7 +40,12 @@ function count(value: string | undefined, actual: number) {
 // Structural checks only. The caller supplies the reviewed version list. No release or intake decision.
 export function inspectEnvelope(bytes: Uint8Array, profile: Profile) {
   const result = tokenize(bytes);
-  const { segments } = result;
+  return { ...result, ...checkEnvelopeSegments(result.segments, profile) };
+}
+
+// Used by the viewer after tokenizing and masking test data. The archive path
+// must still verify the original bytes before relying on the envelope.
+export function checkEnvelopeSegments(segments: string[][], profile: Profile) {
   const isa = segments[0]!;
   if (isa[15] !== profile.usage) throw new Error('USAGE_MISMATCH');
   let cursor = 1,
@@ -79,5 +84,5 @@ export function inspectEnvelope(bytes: Uint8Array, profile: Profile) {
   pair(isa[13], iea[2]);
   count(iea[1], groups);
   if (cursor !== segments.length) throw new Error('TRAILING_SEGMENTS');
-  return { ...result, groups, transactions };
+  return { groups, transactions };
 }

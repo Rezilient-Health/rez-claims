@@ -220,6 +220,8 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await dialog.getByRole('button', { name: 'Analyze 837' }).tap();
       const viewer = page.getByRole('dialog', { name: 'Received 837' });
       await viewer.getByText('10 · CLM · Claim').waitFor();
+      await viewer.locator('.x12-context').getByText('Claim · CLM 10').waitFor();
+      await viewer.locator('.x12-context').getByText('Transaction · ST 9').waitFor();
       const beforeControl = page.viewportSize();
       for (const width of [1440, 320]) {
         await page.setViewportSize({width, height:840});

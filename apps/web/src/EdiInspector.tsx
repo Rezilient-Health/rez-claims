@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
-import { generatedPair, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
+import { generatedPair, reviewEnvelope, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
 import { explain, segmentName, position } from './ediFields.js';
 
 const formats = ['837P','837I','835'] as const;
@@ -55,6 +55,7 @@ export function EdiInspector({ profile, identify, evidence }: {
   const picker = useRef<HTMLInputElement>(null);
   const { segments, element, component, repetition, terminator } = evidence?.source ?? file ?? example(format);
   const outbound = segments.find(s => s[0] === 'ST')?.[1] === '835';
+  const context = reviewEnvelope(segments, index);
   const row = segments[index]!;
   const value = row[field] ?? '';
   const detail = explain(row,field,outbound,profile);
@@ -93,6 +94,9 @@ export function EdiInspector({ profile, identify, evidence }: {
       {file && <button className="claim-button" onClick={reset}>Clear file</button>}
     </div>}
     <p>{evidence?.sourceLabel ?? <>{evidence ? evidence.point.format + ' · Generated evidence' : file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile?.partner || 'partner') : (profile?.partner || 'Partner') + ' → Rezilient'}</>} · {segments.length} segments</p>
+    {context.message
+      ? <p role="alert">Envelope needs review · {context.message}</p>
+      : <p>Envelope counts and controls match · {context.transactions} {context.transactions === 1 ? 'transaction' : 'transactions'}</p>}
     {evidence ? <div className="x12-shortcuts">
       {evidence.control !== undefined && <button type="button" className="claim-button"
         disabled={!query && index === evidence.control && field === 2}
@@ -123,6 +127,13 @@ export function EdiInspector({ profile, identify, evidence }: {
       </div>
       <div className="x12-inspect" key={index}>
         <strong>{index+1} · {row[0]} · {segmentName(row[0])}</strong>
+        {context.transaction !== undefined && <div role="group" className="x12-context" aria-label="Selected segment context">
+          {([['Transaction', context.transaction], ['Claim', context.claim], ['Service', context.service]] as const)
+            .map(([name, at]) => at === undefined ? null : <button type="button" key={name}
+              disabled={at === index && !query} onClick={() => { jump(at); inspect(at === context.transaction ? 2 : 1); search(''); }}>
+              {name} · {segments[at]![0]} {at + 1}
+            </button>)}
+        </div>}
         <div className="x12-slots">
           <b>{row[0]}</b>
           {row.slice(1).map((v,k) => <span key={k}>{element}<button

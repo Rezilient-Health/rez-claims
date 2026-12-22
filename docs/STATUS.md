@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1724 · 6.6 EDI inspection · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1805 · 6.7 Certification preparation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,28 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.5 Acknowledgment ownership and windows · local, pending acceptance |
-| Current item | 6.6 EDI inspection · RP-1724 |
+| Previous item | 6.6 EDI inspection · local, pending acceptance |
+| Current item | 6.7 Certification preparation · RP-1805 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1726-response-responsibilities / 5457757 |
-| Scope / paths | Receipt, evidence and EDI inspection |
-| Next concrete step | Verify transaction and claim navigation with repeated references and mixed receipts. |
-| Next item in phase | 6.7 Certification preparation |
-| Next queued package | 6.7 Certification preparation |
+| Branch / base | work/rp-1724-edi-envelope-review / 6feeb5d |
+| Scope / paths | Certification evidence and configuration checks |
+| Next concrete step | Verify certification histories and configuration changes for each direction. |
+| Next item in phase | 6.8 Partner acceptance |
+| Next queued package | 6.8 Partner acceptance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 444 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 446 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 6.6 EDI inspection
+
+The test explorer shows envelope comparison results. Navigation ties each selected segment to its enclosing transaction, claim and service by position. Structural errors withhold inferred links while keeping readable segments available.
+
+The template and mixed receipt browser drills passed. At 320 pixels the selected context now stays above the translated fields. The browser check verifies this placement at 320, 768 and 1440 pixels.
+
+## December 22 · Intake retry verification
+
+The exchange drill exposed a lost revision after a transport failure. The regression test failed before the fix and passed afterward. The two local exchange orders passed over HTTPS and SFTP, including reply rejection and restore. Partial reads still require a new observation.
 
 ## December 22 · 6.5 Acknowledgment ownership and windows
 

@@ -116,10 +116,30 @@ await browserSandbox(async ({ url, root, db }) => {
       page.on('request', r => requests.push(r.url() + (r.postData() ?? '')));
       await load(data.replace('*T*:', '*P*:'));
       await viewer.getByRole('alert').waitFor();
+      await load(data.replace('SE*', 'SE*99'));
+      await viewer.getByText(/trailer count differs/).waitFor();
+      assert.equal(await viewer.locator('.x12-context').count(), 0);
       await load(data);
+      await viewer.getByText(/Envelope counts and controls match/).waitFor();
       await viewer.getByText(/Local test file/).waitFor();
       await find.fill('CLM01');
       await viewer.locator('.x12-list button').first().click();
+      await viewer.locator('.x12-detail').getByText('TEST-LOCAL-ONLY', { exact: true }).waitFor();
+      await find.fill('SV202');
+      await viewer.locator('.x12-list button').last().click();
+      const trail = viewer.getByRole('group', {name: 'Selected segment context'});
+      for (const width of [320, 768, 1440]) {
+        await page.setViewportSize({width, height: 890});
+        assert.ok(await viewer.evaluate(el => el.scrollWidth <= el.clientWidth));
+        assert.ok(await trail.evaluate(el => {
+          const slots = el.nextElementSibling.getBoundingClientRect();
+          return Array.from(el.children).every(button => button.getBoundingClientRect().bottom <= slots.top);
+        }), 'Context buttons must fit above the selected segment');
+        if (process.env.CERT_SHOTS) await viewer.screenshot({path:process.env.CERT_SHOTS+'context-'+width+'.png'});
+      }
+      await trail.getByRole('button',{name:/Service · LX/}).click();
+      await viewer.getByRole('button',{name:'LX01 2',exact:true}).first().waitFor();
+      await trail.getByRole('button',{name:/Claim · CLM/}).click();
       await viewer.locator('.x12-detail').getByText('TEST-LOCAL-ONLY', { exact: true }).waitFor();
       await click('Clear file');
       assert.equal(await viewer.getByText(/TEST-LOCAL-ONLY/).count(), 0);
