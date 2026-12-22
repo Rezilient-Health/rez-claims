@@ -7,6 +7,7 @@ interface Observation {
   size: number;
   modified: number;
   revision: string | undefined;
+  sha256?: string;
   recorded: boolean;
 }
 
@@ -34,7 +35,21 @@ export class InboundReceiptPoller {
       verificationFailures: 0,
       firstFailure: null as IntakeStage | null,
     };
-    for (const { key, size, modifiedAt, revision } of await this.files.listInbound()) {
+    const listing = await this.files.listInbound();
+    const keys = new Set<string>();
+    for (const { key, size, modifiedAt, revision } of listing) {
+      if (
+        !key ||
+        keys.has(key) ||
+        !Number.isSafeInteger(size) ||
+        size < 0 ||
+        !Number.isFinite(modifiedAt.getTime()) ||
+        revision === ''
+      )
+        throw Error('INVALID_INBOUND_LIST');
+      keys.add(key);
+    }
+    for (const { key, size, modifiedAt, revision } of listing) {
       const sourceHash = digest(key);
       const prior = previous.get(sourceHash);
       const modified = modifiedAt.getTime();
@@ -42,22 +57,36 @@ export class InboundReceiptPoller {
       // unchanged object can inherit either stability or a completed receipt.
       const unchanged =
         prior?.size === size && prior.modified === modified && prior.revision === revision;
-      if (unchanged && prior.recorded) {
+      if (revision !== undefined && unchanged && prior.recorded) {
         this.previous.set(sourceHash, prior);
         continue;
       }
       const current: Observation = { size, modified, revision, recorded: false };
       this.previous.set(sourceHash, current);
-      if (!unchanged && now - modified <= 60_000) continue;
+      const fresh = now - modified <= 60_000;
+      if (revision !== undefined && !unchanged && fresh) continue;
 
       let stage: IntakeStage = 'READ_INPUT';
       try {
         const bytes = await this.files.readInbound(key, revision);
+        // A transport error leaves the listing intact for an identical revision.
+        // A partial read contradicts the listing and needs a new observation.
         if (bytes.byteLength !== size) {
           this.previous.delete(sourceHash);
-          continue;
+          throw Error('INPUT_SIZE_CHANGED');
         }
         const sha256 = digest(bytes);
+        // Without a revision, timestamps and sizes cannot identify a replacement.
+        // Retain just the digest between polls and never cache bytes or source names.
+        if (revision === undefined) {
+          current.sha256 = sha256;
+          if (unchanged && prior.sha256 === sha256) {
+            if (prior.recorded) {
+              current.recorded = true;
+              continue;
+            }
+          } else if (fresh) continue;
+        }
         const archiveRef = sha256 + '.bin';
         stage = 'WRITE_ARCHIVE';
         const stored = await this.files.archive(archiveRef, bytes);

@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1725 · 6.4 File lifecycle · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1726 · 6.5 Intake and acknowledgments · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.3 Offline route verification · local, pending acceptance |
-| Current item | 6.4 File lifecycle · RP-1725 |
+| Previous item | 6.4 Stable file intake · local, pending acceptance |
+| Current item | 6.5 Intake and acknowledgments · RP-1726 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1728-route-check-revision / 8a0aa4b |
-| Scope / paths | Worker, archive and quarantine checks |
-| Next concrete step | Verify intake isolation, file stability and recovery with generated files. |
-| Next item in phase | 6.5 Intake and acknowledgments |
-| Next queued package | 6.5 Intake and acknowledgments |
+| Branch / base | work/rp-1725-intake-observation / 312b183 |
+| Scope / paths | Intake response and control evidence |
+| Next concrete step | Verify mixed transactions, acknowledgment ownership and control number handling. |
+| Next item in phase | 6.6 EDI inspection |
+| Next queued package | 6.6 EDI inspection |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 440 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 443 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 6.4 Stable file intake
+
+Unversioned files are rechecked by content, including same-size replacements with unchanged timestamps. Short reads flag transport failure while unrelated receipts can proceed. Duplicate or malformed listings fail before archive writes.
 
 ## December 22 · 6.3 Offline route verification
 
