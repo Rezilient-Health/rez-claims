@@ -426,7 +426,10 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await click(ids[1],'Link the existing rule','MATCH');
     await box.getByRole('combobox').selectOption('VERIFY');
     await click(ids[1],'Confirm rule reference','VERIFY');
-    const benefitsTrail = (await store.planHistory(second.id,'benefits')).correspondence;
+    const verifiedHistory = await store.planHistory(second.id,'benefits');
+    const benefitsTrail = verifiedHistory.correspondence;
+    assert.equal(verifiedHistory.verified[0].publication.request,proposal.id);
+    assert.equal(verifiedHistory.verified[0].publication.version,1);
     assert.deepEqual(benefitsTrail.map(r=>r.step),['VERIFY','MATCH','CLARIFY','REQUEST']);
     assert.equal(benefitsTrail[2].reason,'VERSION');
     assert.ok(benefitsTrail.every(r=>r.team==='BENEFITS'));
@@ -451,6 +454,20 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     const preserved=await current(ids[1]);
     assert.equal(preserved.updates.find(u=>u.plan_record?.step==='VERIFY').plan_record.ruleId,proposal.id);
     assert.deepEqual([preserved.claim,preserved.payment,preserved.remit],['HELD','NONE','NONE']);
+    const afterAmendment=await store.planHistory(second.id,'reviewer');
+    assert.deepEqual(afterAmendment.verified,verifiedHistory.verified);
+    for (const width of [1440,390]) {
+      await page.setViewportSize({width,height:900});
+      await open(ids[1]);
+      if (width===390) await button('Claim actions').click();
+      const past=page.locator('.plan-history:visible').first();
+      await past.getByText('Claim plan history',{exact:true}).click();
+      await past.getByText('Plan revision 1',{exact:true}).waitFor();
+      await past.getByText(/^Published /).first().waitFor();
+      assert.ok(await past.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS)await past.locator('.history-list > div').first()
+        .screenshot({path:process.env.PLAN_SHOTS+'verified-'+width+'.png'});
+    }
     console.log('Two internal paths, audit, source correction, role checks and held return verified.');
   },store).finally(()=>receipts.close());
 }));

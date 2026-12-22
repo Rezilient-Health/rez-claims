@@ -65,7 +65,7 @@ flowchart TD
     P -->|Excluded| S[Show reason and retain original]
     P -->|Linked and additional holds| T[Review proposed and current provision]
     T --> U{Confirmed snapshot still current?}
-    N -->|Complete| V[Inspect or export saved decision and findings]
+    N -->|Complete| V[Inspect saved findings and original linked revision]
     V --> LIVE{Current held revision and matching service evidence?}
     LIVE -->|No| OLD[Retain history and omit stale queue entry]
     LIVE -->|Yes| W{Additional evidence needed?}
@@ -134,6 +134,6 @@ When the submitted group conflicts with enrollment, Benefits reconciles those re
 
 Run `node scripts/plan-approval-drill.mjs` in the built local workspace with disposable PostgreSQL available. A synthetic reviewer records a missing provision and confirms the written source. A second employee reviews the exact preview. Self-approval, unsigned substitution, missing confirmation and replay must fail. The linked hold and one matching unlinked hold receive a single comparison each. Claim, batch, ledger, bank, document and event fingerprints must stay unchanged.
 
-In Claim plan history, expand Request history to review recorded requests and responses, newest first. Each entry uses the team and revision saved on that claim. Withdrawal and clarification reasons remain visible after a new request. A draft or a withdrawn request does not verify a provision. The audit trail retains actor attribution. Viewing history never sends a request or releases a hold.
+In Claim plan history, a verified existing rule shows the linked revision and its publication date. A later amendment or rollback cannot replace the originally verified reference. Expand Request history to review recorded requests and responses, newest first. Each entry uses the team and revision saved on that claim. Withdrawal and clarification reasons remain visible after a new request. A draft or a withdrawn request does not verify a provision. The audit trail retains actor attribution. Viewing history never sends a request or releases a hold.
 
 Run `node scripts/plan-manager-browser.mjs` for amendments, corrections, role visibility, history and rollback. The impact tests in `packages/db/tests/planImpact.postgres.test.ts` cover exclusions, missing inputs, overlap and prior payment. [Contract evidence](DECISIONS.md#contract-evidence) remains outstanding.

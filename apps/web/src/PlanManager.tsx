@@ -1037,8 +1037,14 @@ function HistoryRows({ id }: { id: string }) {
       {q.data.verified.map((r) => (
         <div key={r.event}>
           <small>
-            Revision {r.revision} · {new Date(r.at).toLocaleString()}
+            Claim revision {r.revision} · {new Date(r.at).toLocaleString()}
           </small>
+          {r.publication && (
+            <>
+              <strong>Plan revision {r.publication.version}</strong>
+              <small>Published {new Date(r.publication.at).toLocaleDateString()}</small>
+            </>
+          )}
           <span>{planSummary(r.reference)}</span>
           <small>{r.written ? writtenSummary(r.written) : 'Written source unavailable'}</small>
         </div>

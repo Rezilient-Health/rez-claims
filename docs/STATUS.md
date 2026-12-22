@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1788 · 3.8 Historical correction · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1732 · 4.1 Patient registry · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.8 Historical correction and 3.9 contract decisions
+
+RP-1788 · D3. Verified references retain the specific published plan revision when an amendment supersedes it. Claim history labels claim and plan revisions separately. Reviewed 390px and 1440px captures. The full local suite, database checks, rule and manager drills, rollback history and 22 responsive diagrams passed. Previous PR #224 at 6ab31e4 awaits CI.
+
+RP-1730 · C1. Rechecked the [contract evidence matrix](DECISIONS.md#contract-evidence). R06, R07 and R09 remain open for signed rates, methods, date precedence, rounding, bundling, overrides and publication authority. Keep those gates disabled. Lane 3 remains pending human and external acceptance. Continue independent registry checks.
 
 ## December 22 · 3.7 Activation and reassessment
 
@@ -94,15 +100,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.7 Activation and reassessment · local, pending acceptance |
-| Current item | 3.8 Historical correction · RP-1788 |
+| Previous item | 3.8 Historical correction · local, pending acceptance |
+| Current item | 4.1 Patient registry · RP-1732 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-queue-line-snapshot / 9c78afd |
-| Scope / paths | Bind held plan findings to dated service and review evidence |
-| Next concrete step | Reconstruct the exact published version linked to a verified claim after a later amendment. |
-| Next item in phase | 3.9 Contract decisions |
-| Next queued package | 3.9 Contract decisions |
+| Branch / base | work/rp-1788-verified-provision-history / 6ab31e4 |
+| Scope / paths | Original linked plan publication and claim verification history |
+| Next concrete step | Verify subscriber and dependent links against the archived 837 before indexing encounters. |
+| Next item in phase | 4.2 Mixed batches |
+| Next queued package | 4.2 Mixed batches |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
