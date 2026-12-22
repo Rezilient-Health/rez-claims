@@ -34,7 +34,7 @@ RP-1724, RP-1738, RP-1742, RP-1746, RP-1751–1752, RP-1802 · Risks R03, R08–
 
 | Item | Related ticket · package | Baseline | Reviewable outcome | Review links |
 | --- | --- | --- | --- | --- |
-| 2.1 Original claim linkage | RP-1724 · B2 | Extend | Link a replacement or void by payer control reference within the correct employer, group and claim form. Hold missing, conflicting, reused or ambiguous references. | [#60](https://github.com/Rezilient-Health/rez-claims/pull/60) |
+| 2.1 Original claim linkage | RP-1724 · B2 | Extend | Link a replacement or void by payer control reference within the correct employer, group and claim form. Hold missing, conflicting, reused or ambiguous references. | [#60](https://github.com/Rezilient-Health/rez-claims/pull/60), [#153](https://github.com/Rezilient-Health/rez-claims/pull/153) |
 | 2.2 Unpaid replacement comparison | RP-1736 · D2 | Local | Optional frequency 7 comparison preserves the unpaid original and presents corrected lines against signed rates without authorizing payment. | [#61](https://github.com/Rezilient-Health/rez-claims/pull/61) |
 | 2.3 Corrected line disposition | RP-1736 · D2 | Extend | Compare added, removed and changed lines, recalculate amounts and preserve both versions. Require review before changing the disposition. | [#61](https://github.com/Rezilient-Health/rez-claims/pull/61) |
 | 2.4 Prior financial exposure | RP-1752 · G3 | Extend | Route pending payments, settled payments, returns and existing remittances to Finance. Prevent a second payout while the first is unresolved. | [#62](https://github.com/Rezilient-Health/rez-claims/pull/62) |

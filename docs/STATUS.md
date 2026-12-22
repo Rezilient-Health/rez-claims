@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1736 · 2.2 Unpaid replacement comparison · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 2.4 Prior financial exposure · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.1 Original payer control scope · local, pending acceptance |
-| Current item | 2.2 Unpaid replacement comparison · RP-1736 |
+| Previous item | 2.2–2.3 Unpaid replacement comparison and corrected lines · local, pending acceptance |
+| Current item | 2.4 Prior financial exposure · RP-1752 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1724-payer-scope / 025a3eb |
-| Scope / paths | Archived professional and institutional corrections |
-| Next concrete step | Verify signed rate comparisons and line identity across corrected bills |
-| Next item in phase | 2.3 Corrected line disposition · RP-1736 |
-| Next queued package | 2.3 Corrected line disposition · RP-1736 |
+| Branch / base | work/rp-1736-corrected-comparison / 4ac1683 |
+| Scope / paths | Finance review of prior payment and remittance evidence |
+| Next concrete step | Verify payment, bank return and 835 conflicts on corrected claims |
+| Next item in phase | 2.5 Voids and reversals · RP-1751 |
+| Next queued package | 2.5 Voids and reversals · RP-1751 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 2.2–2.3 Unpaid replacement comparison and corrected lines
+
+Pricing sees the billed change and total signed allowance. The controlled replacement compared a changed service, a new two-unit service and a removed service. The billed increase was $10.25 and the signed allowance was $30.00. Disabling the feature removed the comparison and rejected stale confirmation. Passed 429 checks and a managed database and browser drill with desktop and phone visual review. Original payment holds remain in place.
 
 ## December 21 · 2.1 Original payer control scope
 

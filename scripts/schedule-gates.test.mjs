@@ -354,6 +354,12 @@ test('unpaid corrections compare only signed rates with stable line evidence and
     const original = snapshot([before]);
     const compare = (p, i = item) => compareReplacementLines(i, p, gate.matches);
     assert.equal(compare(original)[0].kind, 'Unchanged');
+    assert.equal(compare({ ...original, payment: 'PENDING' }), null);
+    assert.equal(compare({ ...original, remit: 'SENT' }), null);
+    assert.equal(compare(snapshot([])), null);
+    assert.equal(compare(original, { ...item, cents: item.cents + 1 }), null);
+    for (const allowedCents of [0, -1, 1.5, l.cents + 1])
+      assert.equal(compareReplacementLines(item, original, [{ line: '1', allowedCents }]), null);
     assert.equal(compare({ ...original, comparison: undefined }), null);
     assert.equal(compare({ ...original, billed: 0 }), null);
     assert.equal(compare(snapshot([before, before])), null);
@@ -366,6 +372,14 @@ test('unpaid corrections compare only signed rates with stable line evidence and
     const corrected = { ...item, lines: [l, second], cents: 2 * l.cents };
     const rates = replacementGate(corrected, plan, enabled, schedule).matches;
     const versions = structuredClone([corrected, prior]);
+    assert.equal(compareReplacementLines(corrected, prior, [rates[0], rates[0]]), null);
+    const repeatedLine = { ...corrected, lines: [l, { ...second, number: l.number }] };
+    assert.equal(compareReplacementLines(repeatedLine, prior, rates), null);
+    assert.deepEqual(
+      compareReplacementLines(corrected, prior, [{ ...rates[1], allowedCents: 500 }, rates[0]])
+        .map((r) => r.allowed),
+      [1000, 500, null],
+    );
     assert.deepEqual(
       compareReplacementLines(corrected, prior, rates).map((r) => [r.kind, r.allowed]),
       [
