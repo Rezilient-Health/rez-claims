@@ -4,7 +4,7 @@
 flowchart TD
 A[Admin registers employer and dated plan route] --> K{Compare claim types?}
 K -->|Off| B[Record dated coverage for the patient]
-K -->|Yes| L[Admin confirms network version and supported forms]
+K -->|Yes| L[Admin confirms network and forms for current group revision]
 L --> B
 C[Identify the patient from the 837] --> D{Unique enrollment on service date?}
 B --> D
