@@ -465,7 +465,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                     .map((record, index) => {
                       const card = (
                         <ScheduleDispute
-                          key={record.requestId + '/' + record.events.length}
+                          key={[record.requestId, record.events.length, row.fingerprint].join('/')}
                           row={row}
                           record={record}
                           disabled={disabled}

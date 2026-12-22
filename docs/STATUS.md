@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1802 · 2.7 Underpayment and overpayment · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1746 · 2.8 Corrected remittance · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 2.7 Finance evidence after decline
+
+RP-1802 · Finance can inspect the signed entries, bank, 835 and posting used for a declined adjustment. The proposal remains read only after escalation. Changes to the evidence fingerprint reset the decision form. Verified 480 local tests and the Finance inbox with separate prior and current declines. Inspected 320, 768 and 1440 pixel layouts. Human approval, R09 authority and workflow acceptance remain open. No funds moved.
 
 ## December 22 · 2.6 Dispute ownership
 
@@ -326,15 +330,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.6 Dispute case · local, pending acceptance |
-| Current item | 2.7 Underpayment and overpayment · RP-1802 |
+| Previous item | 2.7 Underpayment and overpayment · local, pending acceptance |
+| Current item | 2.8 Corrected remittance · RP-1746 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1802-dispute-handoff / fe995f6 |
-| Scope / paths | Dispute ownership across changes to the assigned team |
-| Next concrete step | Verify the expected, bank, remittance and posting comparisons, independent authorization and duplicate recovery prevention. |
-| Next item in phase | 2.8 Corrected remittance |
-| Next queued package | 2.8 Corrected remittance |
+| Branch / base | work/rp-1802-proposal-evidence / 1e8d56f |
+| Scope / paths | Finance dispute evidence, schedule workflow and browser checks |
+| Next concrete step | Verify the linked 835 chain against changed evidence, repeated submissions and concurrent staging. |
+| Next item in phase | 2.9 Authority |
+| Next queued package | 2.9 Authority |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
