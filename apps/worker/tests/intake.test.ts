@@ -284,3 +284,60 @@ test('an adapter without a revision must observe the same modification time twic
   assert.equal((await poller.poll(time)).recorded, 0);
   assert.equal((await poller.poll(time)).recorded, 1);
 });
+
+test('fresh unversioned bytes must repeat, including replacements under unchanged metadata', async (t) => {
+  const { now, files, receipts, records, put } = await fixture(t);
+  await put('FIRST');
+  files.listInbound = async () => [{ key: 'synthetic.dat', size: 5, modifiedAt: new Date(now) }];
+  const poller = new InboundReceiptPoller(files, receipts);
+  await poller.poll(now);
+  await put('OTHER');
+  assert.equal((await poller.poll(now)).recorded, 0);
+  assert.equal((await poller.poll(now)).recorded, 1);
+  await put('FINAL');
+  assert.equal((await poller.poll(now)).recorded, 0);
+  assert.equal((await poller.poll(now)).recorded, 1);
+  assert.equal((await poller.poll(now)).recorded, 0);
+  assert.deepEqual(records.map((r) => r.sha256),
+    ['OTHER', 'FINAL'].map((value) => createHash('sha256').update(value).digest('hex')));
+});
+
+test('a short read reports a transport failure and leaves the sibling receipt intact', async (t) => {
+  const { root, files, receipts, put, now, records } = await fixture(t);
+  await put('FIRST', 61000);
+  await writeFile(join(root, 'inbound', 'other.dat'), 'OTHER');
+  const poller = new InboundReceiptPoller(files, receipts);
+  const read = files.readInbound.bind(files);
+  files.readInbound = async (key, revision) =>
+    key === 'synthetic.dat' ? Buffer.from('PART') : read(key, revision);
+  const pass = await poller.poll(now + 120000);
+  assert.equal(pass.firstFailure, 'READ_INPUT');
+  assert.equal(pass.failed, 1);
+  assert.equal(pass.recorded, 1);
+  files.readInbound = read;
+  assert.equal((await poller.poll(now + 120000)).recorded, 1);
+  assert.equal(records.length, 2);
+});
+
+test('duplicate or invalid observations stop the listing before any archive writes', async (t) => {
+  const { root, files, receipts, put, now, records } = await fixture(t);
+  await put('FIRST');
+  const list = files.listInbound.bind(files);
+  const entry = (await list())[0]!;
+  const poller = new InboundReceiptPoller(files, receipts);
+  for (const invalid of [
+    entry,
+    { ...entry, key: 'other', size: -1 },
+    { ...entry, key: 'other', modifiedAt: new Date(NaN) },
+    { ...entry, key: 'other', revision: '' },
+  ]) {
+    await poller.poll(now);
+    files.listInbound = async () => [entry, invalid];
+    await assert.rejects(poller.poll(now), /INVALID_INBOUND_LIST/);
+    files.listInbound = list;
+  }
+  assert.deepEqual(await readdir(join(root, 'archive')), []);
+  assert.equal(records.length, 0);
+  assert.equal((await poller.poll(now)).recorded, 0);
+  assert.equal((await poller.poll(now)).recorded, 1);
+});
