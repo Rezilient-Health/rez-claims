@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1740 · 4.10 Finalization · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.1 Funding and payees · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.9 Aggregate and embedded family comparisons · local, pending acceptance |
-| Current item | 4.10 Finalization · RP-1740 |
+| Previous item | 4.10 Finalization and 4.11 ownership review · local, pending acceptance |
+| Current item | 5.1 Funding and payees · RP-1750 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1737-family-design / 68083c4 |
-| Scope / paths | Finalization evidence and release holds |
-| Next concrete step | Verify balanced service amounts and unresolved holds before finalization |
-| Next item in phase | 4.11 Ownership and scope |
-| Next queued package | 4.11 Ownership and scope |
+| Branch / base | work/rp-1740-finalization-checks / 5b872cd |
+| Scope / paths | Funding authority and recipient verification |
+| Next concrete step | Check effective payee enrollment and revocation across funding and reservation |
+| Next item in phase | 5.2 Payment runs |
+| Next queued package | 5.2 Payment runs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 433 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.10 Finalization and 4.11 ownership review
+
+RP-1740 · Reproduced a false candidate and verified stale roster evidence, duplicate service numbers, invalid comparisons and audit conflicts in the pilot report. An approval audit conflict fails the decision independently of rate checks. Both 835 timings, grouped payments, Operations, desktop and mobile filters, 435 tests and the mixed dependent proof passed. RP-1731 · R06 and R15 remain open under [identity and pilot boundaries](DECISIONS.md#identity-and-pilot-boundaries). No automatic finalization or release.
 
 ## December 21 · 4.9 Aggregate and embedded family comparisons
 

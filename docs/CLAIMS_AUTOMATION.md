@@ -164,7 +164,9 @@ These are proposed responsibilities for production. The role descriptions indica
 
 Open **Operations → Tests → Review readiness**. Five of eleven accepted submissions in a fresh fourteen-case run pass the recorded rules. The smaller four-case exchange has two candidates. These counts describe selected examples only. Changes to the underlying evidence can remove a candidate. A prior escalation remains a manual exception even after approval.
 
-Compare the recorded approval separately. The pilot export distinguishes pending review, approvals that match the priced amount and mismatches. A matching recorded amount cannot establish a contract rate or substitute for an independent check. See [Operations workspace](OPERATIONS_WORKSPACE.md#review-readiness) for the filters and limits.
+Check **Evidence conflicts** for an invalid original, patient or prior comparison, repeated service line numbers, or a positive eligibility finding beyond the roster verification date. The last verified day is inclusive. A pending reassessment on a held claim remains an expected manual step. A claim advanced with that reassessment outstanding fails the comparison.
+
+Compare the recorded approval separately. **Decision mismatch** includes an unverified approval audit even when the amount agrees. The rule candidate count remains independent of that decision. The pilot export distinguishes pending review, approvals that match the priced amount and mismatches. A matching recorded amount cannot establish a contract rate or substitute for an independent check. See [Operations workspace](OPERATIONS_WORKSPACE.md#review-readiness) for the filters and limits.
 
 ## Evidence and dependencies
 
