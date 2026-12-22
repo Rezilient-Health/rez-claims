@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { queueTiming, type CaseRow } from '@rez-claims/contracts';
 import { claimTasks, teamNames, phases } from './claimTasks.js';
@@ -22,23 +22,46 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
     [stage, setStage] = useState(''),
     [late, showLate] = useState(false),
     [count, show] = useState(5);
+  // Advance elapsed time without reloading the claims feed or losing filters.
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const update = () => refresh((value) => value + 1);
+    const timer = window.setInterval(update, 60000);
+    window.addEventListener('focus', update);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', update);
+    };
+  }, []);
   const threshold = Number(savedAlertSettings().review);
   const now = Date.now();
+  const teamCounts = new Map<string, number>();
   const items = rows
     .flatMap((row) => {
       const timing = queueTiming(row, now, threshold);
-      const tasks = claimTasks(row).filter(
-        (t) => t.team && (!team || team === t.team) && (!stage || stage === t.stage),
-      );
+      const active = claimTasks(row).filter((t) => t.team && (!stage || stage === t.stage));
+      // A single claim can carry several tasks for the same team.
+      if (!late || timing.overdue) {
+        for (const owner of new Set(active.map((t) => t.team!)))
+          teamCounts.set(owner, (teamCounts.get(owner) ?? 0) + 1);
+      }
+      const tasks = active.filter((t) => !team || team === t.team);
       return tasks.length ? [{ row, timing, tasks }] : [];
     })
     .sort(
       (a, b) =>
         Number(!!b.timing.overdue) - Number(!!a.timing.overdue) ||
-        (b.timing.age ?? -1) - (a.timing.age ?? -1),
+        (a.timing.overdue && b.timing.overdue ? b.timing.review! - a.timing.review! : 0) ||
+        (b.timing.age ?? -1) - (a.timing.age ?? -1) ||
+        a.row.id.localeCompare(b.row.id),
     );
   const overdue = items.filter((i) => i.timing.overdue);
   const visible = late ? overdue : items;
+  const unknown = items.filter(
+    ({ row, timing }) =>
+      (['HELD', 'REVIEW'].includes(row.claim) && timing.review === null) ||
+      (row.escalated && timing.team === null),
+  ).length;
   return (
     <section className="panel queue-aging" aria-label="Queue aging">
       <div className="tools">
@@ -49,8 +72,15 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
       </div>
       <p>
         Review is overdue after {threshold % 60 ? threshold + ' min' : threshold / 60 + ' hours'}{' '}
-        from intake, including transfers. Other stages use separate alerts.
+        from the first review event. Transfers reset team wait only. Other stages use separate
+        alerts.
       </p>
+      {unknown > 0 && (
+        <p role="status">
+          {unknown} with incomplete timing. Check the audit trail for missing review or assignment
+          dates.
+        </p>
+      )}
       <div className="op-fields">
         <label>
           Responsible team
@@ -64,7 +94,7 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
             <option value="">All teams</option>
             {Object.entries(teamNames).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {v} · {teamCounts.get(k) ?? 0}
               </option>
             ))}
           </select>
@@ -113,7 +143,16 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
           </div>
           <div>
             Claim age · {elapsed(timing.age)}
-            {row.escalated && <div>Team wait · {elapsed(timing.team)}</div>}
+            {row.escalated && (
+              <div>
+                {row.owner === 'PRICING'
+                  ? 'Pricing'
+                  : row.owner === 'BENEFITS'
+                    ? 'Benefits'
+                    : 'Reviewer'}{' '}
+                wait · {elapsed(timing.team)}
+              </div>
+            )}
             {['HELD', 'REVIEW'].includes(row.claim) && (
               <div data-late={!!timing.overdue}>
                 {timing.overdue ? 'Review overdue' : 'Review age'} · {elapsed(timing.review)}
