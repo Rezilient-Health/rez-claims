@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
 import { generatedPair, reviewEnvelope, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
-import { explain, segmentName, position } from './ediFields.js';
+import { explain, fieldUsage, segmentName, position } from './ediFields.js';
 
 const formats = ['837P','837I','835'] as const;
 type Format = typeof formats[number];
@@ -81,6 +81,8 @@ export function EdiInspector({ profile, identify, evidence }: {
   const row = segments[index]!;
   const value = row[field] ?? '';
   const detail = explain(row,field,outbound,profile);
+  const { usage, missing } = fieldUsage(row, field, outbound);
+  const observed = detail.id === 'ISA06' || detail.id === 'ISA08' ? value.trimEnd() : value;
   function label(r: string[]) {
     const role = ['NM1','N1','REF'].includes(r[0]) && explain(r,1,outbound,profile).decoded;
     return role || segmentName(r[0]);
@@ -188,12 +190,17 @@ export function EdiInspector({ profile, identify, evidence }: {
         <div className="x12-detail" aria-live="polite">
           <strong>{detail.id} · {detail.title}</strong>
           <p>{value.trim() || (value ? 'Blank padding' : 'Empty position')}{detail.decoded && ' · ' + detail.decoded}</p>
+          <small>{usage}</small>
+          {!!missing.length && <b className="x12-missing">Missing from this segment · {missing.join(', ')}</b>}
           {detail.hint && <p>{detail.hint}</p>}
           {composite && value.split(component).map((v,i) =>
             <p key={i}>{detail.id}-{i+1} · {['SV101','SV202','SVC01'].includes(detail.id)
               ? (i === 0 ? 'Qualifier' : i === 1 ? 'Procedure' : i <= 5 ? 'Modifier' : 'Description') : 'Component'} · {v || 'Empty'}</p>)}
           {detail.key && <>
             <p>{detail.binding} · Template value · {detail.expected || 'Not configured'}</p>
+            {detail.expected && <b className={observed === detail.expected ? '' : 'x12-missing'}>
+              {observed === detail.expected ? 'Matches draft identifier' : 'Differs from draft identifier'}
+            </b>}
             {identify && <button className="claim-button" onClick={identify}>View identifiers</button>}
           </>}
         </div>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { certificationStream, type CertificationLog, ediKey, certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
+import { template, certificationStream, type CertificationLog, ediKey, certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
 
 const settings = { ...defaults, environment: 'test-preview' as const };
 const profile = EdiProfile.parse({
@@ -90,4 +90,22 @@ test('certification summaries isolate revisions and prioritize failed cases over
   history.push({ actor: 'admin', at, entry: { ...plan, base: 3 } });
   assert.equal(stream().state.passed, 0);
   assert.equal(stream().log.length, 4);
+});
+
+test('confirm a different reply transport only for the active response route', () => {
+  const connections = settings.connections;
+  const split = { ...settings, connections: { ...connections,
+    outbound: template('outbound', 'SFTP'),
+    response: template('response', 'HTTPS'),
+  }};
+  for (const format of ['837P','837I'] as const) {
+    const check = certificationPreparation(profile, format, split);
+    assert.deepEqual(check.gaps, [['Delivery', ['Confirm separate reply transport · SFTP for replies to S3 files']]]);
+    const partner = { ...profile, syntaxIssuer: 'Trading partner' as const, claimIssuer: 'Trading partner' as const };
+    assert.deepEqual(certificationPreparation(partner, format, split).gaps, []);
+  }
+  const remit = { ...profile, release: 'Initiation' as const, batching: 'By payee' as const };
+  assert.deepEqual(certificationPreparation({ ...remit, remitReply: 'Required' }, '835', split).gaps,
+    [['Delivery', ['Confirm separate reply transport · HTTPS for replies to S3 files']]]);
+  assert.deepEqual(certificationPreparation({ ...remit, remitReply: 'Not requested' }, '835', split).gaps, []);
 });

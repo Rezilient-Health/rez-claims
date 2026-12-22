@@ -177,6 +177,9 @@ function RecordPanel({
           ))}
           <div>
             <strong>Integration routes · {format === '835' ? 'Outbound' : 'Inbound'}</strong>
+            <p>File via {settings.connections[format === '835' ? 'remit' : 'inbound'].transport}
+              {preparation.reply && <> · Reply via {settings.connections[format === '835' ? 'response' : 'outbound'].transport}</>}
+            </p>
             <p>{preparation.route}</p>
             {preparation.reply && <p>Reply · {preparation.reply}</p>}
           </div>

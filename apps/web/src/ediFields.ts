@@ -111,3 +111,32 @@ export function explain(row: string[], n: number, outbound: boolean, profile?: E
     decoded, key, binding: key && profile ? (key === 'payerId' ? 'Payer' : key.startsWith('rez') ? 'Rezilient' : profile.partner || 'Partner') : '',
     expected: key && profile ? String(profile[key]) : undefined };
 }
+
+// Scope these labels to envelope.ts and pair.ts. A partner guide may add
+// requirements, and an unknown position must never default to optional.
+const envelopeFields: Record<string, number[]> = {
+  ISA: [13, 15], GS: [6, 8], ST: [1, 2], SE: [1, 2], GE: [1, 2], IEA: [1, 2],
+};
+const comparisonFields: Record<string, number[]> = {
+  CLM: [1, 2], LX: [1], SV1: [1, 2, 3, 4], SV2: [1, 2, 3, 4, 5],
+  CLP: [1, 3, 4, 5], BPR: [2], TRN: [1, 2], SVC: [1, 2, 3], CAS: [1, 2, 3],
+};
+export function fieldUsage(row: string[], field: number, outbound: boolean) {
+  const [tag = '', role] = row;
+  const envelope = envelopeFields[tag];
+  let required = envelope ?? comparisonFields[tag] ?? [];
+  if (tag === 'NM1' && ['IL','QC',...(outbound ? [] : ['85','PR'])].includes(role ?? ''))
+    required = [1, 2, 8, 9];
+  if (tag === 'N1' && outbound && role === 'PE') required = [1, 3, 4];
+  if (tag === 'REF' && (role === '6R' || (outbound && role === '2U'))) required = [1, 2];
+  if (tag === 'DTP' && !outbound && role === '472') required = [1, 2, 3];
+  if (tag === 'DTM' && outbound && role === '472') required = [1, 2];
+  if (outbound && tag === 'LX') required = [];
+  const optional = (tag === 'ST' && field === 3) ||
+    (outbound && tag === 'SVC' && [4, 5, 7].includes(field));
+  const scope = envelope ? 'the test envelope' : 'the local 837 and 835 comparison';
+  const usage = required.includes(field) ? 'Required for ' + scope :
+    optional ? 'Optional for ' + scope : 'Check the partner guide for field requirements';
+  const missing = required.filter(n => !row[n]?.trim()).map(n => position(tag, n));
+  return { usage, missing };
+}

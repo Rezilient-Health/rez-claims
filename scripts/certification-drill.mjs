@@ -15,6 +15,7 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await review.getByText(/999 · 277CA/).waitFor();
   assert.equal(await review.getByText(/835 grouping/).count(), 0);
   const saved = (await local.overview()).settings.connections;
+  await review.getByText('File via ' + saved.inbound.transport + ' · Reply via ' + saved.outbound.transport, {exact:true}).waitFor();
   await review.getByText(saved.inbound.path, {exact:true}).waitFor();
   await review.getByText('Reply · ' + saved.outbound.path, {exact:true}).waitFor();
   const scope = {
@@ -109,6 +110,7 @@ export async function checkCertification(page, panel, local, origin, headers, db
     if (format === '835') {
       await review.locator('summary').click();
       await review.getByText(/835 grouping/).waitFor();
+      await review.getByText('File via ' + saved.remit.transport + ' · Reply via ' + saved.response.transport, {exact:true}).waitFor();
       await review.getByText(saved.remit.path, {exact:true}).waitFor();
       await review.getByText('Reply · ' + saved.response.path, {exact:true}).waitFor();
       assert.equal(await review.getByText(/277CA/).count(), 0);

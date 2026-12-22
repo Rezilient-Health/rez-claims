@@ -137,3 +137,6 @@
 .edi-library .cert-directions button small {color:inherit}
 .x12-viewer .x12-list button:focus-visible {outline:2px solid var(--rez-action-blue);outline-offset:-3px}
 .x12-viewer .x12-slots button:focus-visible {outline:2px solid white;outline-offset:1px}
+
+.x12-detail small {font-size:13px;color:var(--rez-muted, #465e77)}
+.x12-detail .x12-missing {color:#884300}

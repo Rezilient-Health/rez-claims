@@ -179,6 +179,8 @@ export function certificationPreparation(
     missing.Responses.push('Resolve conflicting TA1 instructions');
   if (profile.transport === 'Confirm' || profile.transport !== route.transport)
     missing.Delivery.push('Match the saved ' + route.transport + ' transport');
+  if (expectsReply && route.transport !== reply.transport)
+    missing.Delivery.push('Confirm separate reply transport · ' + reply.transport + ' for replies to ' + route.transport + ' files');
   if (!profile.routeAlias || profile.routeAlias !== settings.partner)
     missing.Delivery.push('Match the saved partner alias');
   if (outbound) {
