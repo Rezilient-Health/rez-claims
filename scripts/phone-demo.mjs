@@ -61,6 +61,9 @@ try {
           page.getByRole('button', { name: 'Claim actions', exact: true }),
           'Open claim actions',
         );
+        await waitForActions();
+      }
+      async function waitForActions() {
         await actions.waitFor();
         await actions.evaluate(async (el) => {
           await Promise.all(el.getAnimations().map((a) => a.finished));
@@ -71,6 +74,9 @@ try {
         await openActions();
       }
       async function closeActions() {
+        // Evidence rows can open the drawer without going through openActions.
+        // Measure the close target at rest, after the same slide-in transition.
+        await waitForActions();
         await tap(
           actions.getByRole('button', { name: 'Close claim actions' }),
           'Close claim actions',
