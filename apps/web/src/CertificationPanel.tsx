@@ -21,7 +21,15 @@ const refs = {
   criteria: 'Test criteria',
 };
 type Format = Certification['format'];
-export function CertificationPanel({ draft, older }: { draft: EdiVersion; older: boolean }) {
+export function CertificationPanel({
+  draft,
+  older,
+  settingsRevision,
+}: {
+  draft: EdiVersion;
+  older: boolean;
+  settingsRevision: number;
+}) {
   const { read, confirm } = useWorkspaceEvidence();
   const enabled = (['837P', '837I', '835'] as Format[]).filter((f) => draft.profile[formats[f]]);
   const [format, select] = useState(enabled[0]!);
@@ -58,7 +66,10 @@ export function CertificationPanel({ draft, older }: { draft: EdiVersion; older:
       {query.isError ? (
         <p role="alert">History could not be verified. Reload before recording evidence.</p>
       ) : log ? (
-        <RecordPanel key={format + '-' + log.length} {...{ draft, format, log, older }} />
+        <RecordPanel
+          key={[format, log.length, settingsRevision].join('-')}
+          {...{ draft, format, log, older, settingsRevision }}
+        />
       ) : (
         <p>Checking history…</p>
       )}
@@ -71,7 +82,9 @@ function RecordPanel({
   format,
   log,
   older,
+  settingsRevision,
 }: {
+  settingsRevision: number;
   draft: EdiVersion;
   format: Format;
   log: CertificationLog;
@@ -79,8 +92,10 @@ function RecordPanel({
 }) {
   const submit = useWorkspaceSubmit(),
     client = useQueryClient();
-  const state = progressFor(log.map((x) => x.entry));
-  const last = log.at(-1)?.entry;
+  const previous = log.at(-1)?.entry;
+  const stale = !!previous && previous.settingsRevision !== settingsRevision;
+  const last = stale ? undefined : previous;
+  const state = progressFor(stale ? [] : log.map((x) => x.entry));
   const [action, choose] = useState(
     !last ? 'prepare' : state.complete && !state.response ? 'response' : 'test',
   );
@@ -96,7 +111,7 @@ function RecordPanel({
       if (!r.ok)
         throw Error(
           r.status === 409
-            ? 'The template or evidence changed. Reload before continuing.'
+            ? 'The template, settings or evidence changed. Reload before continuing.'
             : r.status === 400
               ? 'Use a new evidence ID and a date from the last entry through today.'
               : 'Save unverified. Reload to check history.',
@@ -114,19 +129,24 @@ function RecordPanel({
             {format} · Test v{draft.version} · {state.passed} of 7 passed
           </strong>
           <p>
-            {!last
-              ? 'Record the test plan first.'
-              : state.response
-                ? 'Written test response · ' + state.response
-                : state.complete
-                  ? 'Written response pending.'
-                  : 'Record each result and retest failures.'}
+            {stale
+              ? 'Settings changed or were unverified. Record a new test plan for this direction.'
+              : !last
+                ? 'Record the test plan first.'
+                : state.response
+                  ? 'Written test response · ' + state.response
+                  : state.complete
+                    ? 'Written response pending.'
+                    : 'Record each result and retest failures.'}
           </p>
         </div>
         <span>{p.guides[format]}</span>
       </div>
-      <p>Test evidence only. Live exchange and Epic posting require separate approval.</p>
-      {last && (
+      <p>
+        Settings revision {settingsRevision} · Test evidence only. Live exchange and Epic posting
+        require separate approval.
+      </p>
+      {previous && (
         <details className="edi-result">
           <summary>Results and history · {log.length}</summary>
           {certificationCases.map((c) => (
@@ -154,7 +174,8 @@ function RecordPanel({
                     : e.reference}
                 </p>
                 <p>
-                  {actor} · {new Date(at).toLocaleString()}
+                  Settings {e.settingsRevision ?? 'unverified'} · {actor} ·{' '}
+                  {new Date(at).toLocaleString()}
                 </p>
               </div>
             ))}
@@ -177,6 +198,7 @@ function RecordPanel({
               format,
               key: ediKey(p),
               version: draft.version,
+              settingsRevision,
               base: log.length,
             });
             if (!parsed.success) return setError('Check the date, references and confirmation.');

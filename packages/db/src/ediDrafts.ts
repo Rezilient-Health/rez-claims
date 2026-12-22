@@ -122,6 +122,11 @@ export function ediDrafts(db: PrismaClient) {
             .filter((d) => ediKey(d.profile) === entry.key)
             .sort((a, b) => b.version - a.version)[0];
           if (!draft) throw Error('STALE_EDI_DRAFT');
+          // Lock the initial empty configuration too. Settings saves increment
+          // this revision in the same transaction as the configuration change.
+          await tx.$executeRaw`LOCK TABLE local_settings IN SHARE MODE`;
+          const settings = await tx.local_settings.findUnique({ where: { id: 1 } });
+          if (entry.settingsRevision !== (settings?.version ?? 0)) throw Error('STALE_EDI_DRAFT');
           const log = await evidence(tx, drafts);
           const entries = log
             .map((e) => e.entry)

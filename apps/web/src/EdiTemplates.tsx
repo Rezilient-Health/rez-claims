@@ -58,7 +58,7 @@ function download(p: EdiProfile, revision: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function EdiTemplates({ disabled }: { disabled: boolean }) {
+export function EdiTemplates({ disabled, settingsRevision }: { disabled: boolean; settingsRevision: number }) {
   const { read, confirm } = useWorkspaceEvidence();
   const query = useQuery({
     queryKey: key, retry: false, refetchOnWindowFocus: false,
@@ -75,12 +75,12 @@ export function EdiTemplates({ disabled }: { disabled: boolean }) {
       <h2>EDI templates</h2>
       <p>Manage partner requirements separately from active connections. All versions are drafts. Use test identifiers only and keep credentials out of these fields.</p>
       {query.isError ? <div role="alert">Could not load templates. <button className="claim-button" onClick={() => query.refetch()}>Retry</button></div>
-        : query.data ? <Editor library={query.data} disabled={disabled} /> : <p role="status">Loading templates…</p>}
+        : query.data ? <Editor settingsRevision={settingsRevision} library={query.data} disabled={disabled} /> : <p role="status">Loading templates…</p>}
     </section>
   );
 }
 
-function Editor({ library, disabled }: { library: EdiVersion[]; disabled: boolean }) {
+function Editor({ library, disabled, settingsRevision }: { library: EdiVersion[]; disabled: boolean; settingsRevision: number }) {
   const client = useQueryClient();
   const submit = useWorkspaceSubmit();
   const latest = new Map<string, EdiVersion>();
@@ -236,7 +236,7 @@ function Editor({ library, disabled }: { library: EdiVersion[]; disabled: boolea
           {field('batching', ['Confirm', 'By payee', 'By payment', 'One claim'])}
         </div>}
         {section === 'Certification' && (base && !dirty && draft.environment==='Test'
-          ? <CertificationPanel key={JSON.stringify([id,base.version])} draft={base} older={older}/>
+          ? <CertificationPanel settingsRevision={settingsRevision} key={JSON.stringify([id,base.version])} draft={base} older={older}/>
           : <p>Save a Test template before recording certification evidence.</p>)}
         {section === 'Compare 835' && <EdiPair key={JSON.stringify(draft)} profile={draft} />}
         {section === 'Test routes' && (valid.success
