@@ -58,7 +58,9 @@ export function reviewDecision(input: ReviewInput) {
   if (!input.authorized) return { kind: 'WAIT_FOR_OWNER' } as const;
   if (input.blocked || !input.review) return { kind: 'MANUAL' } as const;
   const { submitted, review } = input;
+  // The draft reads the entire roster array. Every row must belong to a submitted line.
   if (!submitted.length || submitted.length !== review.lines.length ||
+      submitted.length !== review.evidence?.length ||
       new Set(submitted.map(l => l.lineNo)).size !== submitted.length ||
       submitted.some((line, i) => line.serviceDate !== review.evidence?.[i]?.date ||
         line.serviceDate !== review.lines[i]?.serviceDate))

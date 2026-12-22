@@ -10,7 +10,9 @@ C[Identify the patient from the 837] --> CHECK{Encounter and individual evidence
 CHECK -->|No| STOP[Withhold the identity link and verify original receipt]
 CHECK -->|Yes| D{Unique enrollment on service date?}
 B --> D
-D -->|Yes| J{Roster evidence covers the service date?}
+D -->|Yes| M{One dated check per submitted service line?}
+M -->|No| N[Review original evidence manually and withhold assisted referral]
+M -->|Yes| J{Roster evidence covers the service date?}
 J -->|Outdated| R[Hold affected claim and show cutoff by service line]
 R --> S[Benefits obtains an updated eligibility roster]
 S -->|Dated evidence available| G
