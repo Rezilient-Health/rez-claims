@@ -18,6 +18,7 @@ await browserSandbox((lab) =>
         id: c.id,
         version: c.version,
         ...draft,
+        reviewId: randomUUID(),
         investigation: {
           source: c.submission.source.sha256,
           roster: c.review.roster,
@@ -25,6 +26,11 @@ await browserSandbox((lab) =>
         },
       };
     }
+    const sign = async (role, cmd) => {
+      const { id, version, reviewId, investigation: evidence } = cmd;
+      await api.run(role, { action: 'investigation_step', step: 'REVIEWED', id, version, reviewId, evidence });
+      return cmd;
+    };
     try {
       const c = await find('unlisted');
       const cmd = plan(c);
@@ -35,7 +41,7 @@ await browserSandbox((lab) =>
         { owner: 'BENEFITS' },
         { operation: 'ASSIGN' },
         { note: 'Please check pricing.' },
-        { investigation: undefined },
+        { investigation: undefined, reviewId: undefined },
         { investigation: { ...cmd.investigation, source: '0'.repeat(64) } },
         { investigation: { ...cmd.investigation, roster: randomUUID() } },
         { investigation: { ...cmd.investigation, schedule: randomUUID() } },
@@ -49,6 +55,11 @@ await browserSandbox((lab) =>
       await assert.rejects(api.run('reviewer', cmd), /command_conflict/);
       await change(c.review);
       assert.deepEqual(await find('unlisted'), c);
+      await assert.rejects(api.run('reviewer', cmd), /command_conflict/);
+      const outsider = await api.issue('reviewer');
+      assert.equal((await api.request(outsider.jwt, { ...cmd, reviewId: undefined })).status, 400);
+      await sign('reviewer', cmd);
+      assert.equal((await api.request(outsider.jwt, cmd)).status, 409);
       const attempts = await Promise.allSettled([
         api.run('reviewer', cmd),
         api.run('reviewer', cmd),
@@ -67,6 +78,8 @@ await browserSandbox((lab) =>
         api.run('pricing', { ...note, operation: 'RETURN', confirmedReview: 'CLAIM_EVIDENCE', owner: 'REVIEWER', note: 'Reviewed.' }),
         /command_conflict/,
       );
+      await assert.rejects(api.run('pricing', { ...note, reviewId: cmd.reviewId }), /command_conflict/);
+      await sign('pricing', note);
       await api.run('pricing', note);
       await assert.rejects(api.run('pricing', note), /command_conflict/);
       const after = await find('unlisted');
@@ -154,7 +167,7 @@ await browserSandbox((lab) =>
       const report = await api.request(observer.jwt, undefined, route);
       assert.equal(report.status, 200);
       const csv = await report.text();
-      assert.equal(csv.trim().split('\n').length, 2);
+      assert.equal(csv.trim().split('\n').length, 2 + returned.investigationSteps.length);
       for (const value of [record.statement, record.event_id, pricing.employeeId, awaitingReturn.id])
         assert.ok(csv.includes(value));
       assert.equal(csv.includes(returning.note), false);
@@ -163,9 +176,9 @@ await browserSandbox((lab) =>
       await assert.rejects(api.run('reviewer', plan(returned)), /command_conflict/);
       assert.deepEqual(await find('unlisted'), returned);
       // A reviewer can still ask a new question explicitly.
-      await api.run('reviewer', { ...plan(returned), investigation: undefined,
+      await api.run('reviewer', { ...plan(returned), investigation: undefined, reviewId: undefined,
         note: 'Please check the revised schedule from the contract owner.' });
-      await api.run('pricing', plan(await find('unlisted')));
+      await api.run('pricing', await sign('pricing', plan(await find('unlisted'))));
       const reopened = await find('unlisted');
       assert.equal(reopened.updates.filter((u) => u.action === 'NOTE' && u.investigation).length, 2);
       assert.equal(reopened.payment, 'NONE');
@@ -173,10 +186,10 @@ await browserSandbox((lab) =>
       const other = await find('unknown-provider');
       const benefits = plan(other);
       assert.equal(benefits.owner, 'BENEFITS');
-      await api.run('reviewer', benefits);
+      await api.run('reviewer', await sign('reviewer', benefits));
       const followUp = plan(await find('unknown-provider'));
       assert.match(followUp.note, /updated provider roster/);
-      await api.run('benefits', followUp);
+      await api.run('benefits', await sign('benefits', followUp));
       const active = await find('unknown-provider');
       assert.equal(active.payment, 'NONE');
       const benefitReturn = { ...confirmed, id: active.id, version: active.version };
@@ -187,10 +200,12 @@ await browserSandbox((lab) =>
       assert.equal((await api.request(specialist.jwt, benefitReturn)).status, 200);
       const runRoute = 'review-audit.csv?batch=' + batch + '&scope=run';
       const runCsv = await (await api.request(observer.jwt, undefined, runRoute)).text();
-      assert.equal(runCsv.trim().split('\n').length, 3);
+      assert.equal(runCsv.trim().split('\n').length, 3 + reopened.investigationSteps.length + active.investigationSteps.length);
       assert.ok(runCsv.includes(specialist.employeeId) && runCsv.includes(pricing.employeeId));
       assert.equal((await api.request(observer.jwt, undefined, route + '&scope=run')).status, 400);
-      assert.equal(await (await api.request(observer.jwt, undefined, route)).text(), csv);
+      const nextCsv = await (await api.request(observer.jwt, undefined, route)).text();
+      assert.ok(csv.trim().split('\r\n').every(line => nextCsv.includes(line)));
+      assert.equal(nextCsv.trim().split('\n').length, 2 + reopened.investigationSteps.length);
       assert.equal(
         investigationDraft(['NOT_ELIGIBLE_ON_DOS', 'CODE_NOT_ON_SCHEDULE'], false, null),
         undefined,
@@ -213,6 +228,7 @@ await browserSandbox((lab) =>
       assert.equal(await submitStep(decline, otherSigner), 409);
       assert.equal(await submitStep(decline), 200);
       assert.equal(await submitStep(decline), 409);
+      assert.equal(await submitStep({ ...plan(zero), reviewId: step.reviewId }), 409);
       const { investigationSteps, ...unchanged } = await find('zero-pay');
       assert.deepEqual(unchanged, zero);
       assert.deepEqual(investigationSteps.map(s => s.step), ['REVIEWED', 'DECLINED']);
@@ -230,11 +246,13 @@ await browserSandbox((lab) =>
       const timeline = await history(reopened);
       assert.equal(timeline.status, 200);
       const text = await timeline.text();
-      assert.equal(text.trim().split('\n').length, reopened.updates.length + 1);
+      assert.equal(text.trim().split('\n').length, reopened.updates.length + reopened.investigationSteps.length + 1);
+      for (const signed of reopened.investigationSteps) assert.equal(text.split(signed.review_id).length - 1, 2);
       assert.equal(text.split('ESCALATION_TRANSFERRED').length - 1, 2);
       assert.equal(text.split('REVIEW_ESCALATE').length - 1, 2);
       assert.ok(text.includes(record.event_id) && text.includes(pricing.employeeId));
       assert.ok(!text.includes(returning.note) && !text.includes('Manual pricing check.'));
+      await assert.rejects(lab.db.query('UPDATE local_review_actions SET review_id=NULL WHERE claim_id=$1 AND review_id IS NOT NULL', [reopened.id]), /immutable/);
       const declined = await history(await find('zero-pay'));
       assert.equal(declined.status, 200);
       const decisions = await declined.text();

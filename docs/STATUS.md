@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.5 Claim audit · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 7.6 Audit export · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.4 Carrier and stop-loss · local, pending acceptance |
-| Current item | 7.5 Claim audit · RP-1721 |
+| Previous item | 7.5 Signed assisted action history · local, pending acceptance |
+| Current item | 7.6 Audit export · RP-1721 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1756-audience-validation / aefb257 |
-| Scope / paths | Audience report contracts and exports, claim history |
-| Next concrete step | Trace claim history across evidence, signed review, reopening, ledger and posting activity. |
-| Next item in phase | 7.6 Audit export · RP-1721 |
-| Next queued package | 7.6 Audit export · RP-1721 |
+| Branch / base | work/rp-1721-assisted-signoff / b9c94c0 |
+| Scope / paths | Review sign-off, action fingerprint, timeline and recovery |
+| Next concrete step | Reconstruct a claim across receipt, review and payment records. Check missing evidence and restricted roles. |
+| Next item in phase | 7.7 Reporting agreement · RP-1756 |
+| Next queued package | 7.7 Reporting agreement · RP-1756 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 7.5 Signed assisted action history
+
+Assisted referrals and specialist notes require the same employee’s current signed review. The timeline links both events. Apply migration 20261221001900_assisted_signoff and refresh clients together. Historical actions remain unlinked. Manual review stays available. The 424 checks, concurrent save and rejection cases, Pricing and Benefits browser paths, desktop and phone review, and two fresh restore verifications passed locally. Diagram approval remains pending.
 
 ## December 21 · 7.4 Carrier and stop-loss
 

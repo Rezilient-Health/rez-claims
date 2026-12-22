@@ -1,29 +1,26 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { investigationDraft, savedSpecialistFinding } from '@rez-claims/contracts';
 
 const held = async (store, batch) =>
   (await store.list(undefined, batch))[0].claims.find((c) => c.scenario === 'unlisted');
 
+async function signedDraft(store, c, role) {
+  const reviewId = randomUUID();
+  const draft = assisted(c);
+  await store.command({
+    action: 'investigation_step', id: c.id, version: c.version,
+    reviewId, step: 'REVIEWED', evidence: draft.investigation,
+  }, role);
+  return { ...draft, reviewId };
+}
 export async function stageReview(store, batch) {
   for (const role of ['reviewer', 'pricing']) {
     const c = await held(store, batch);
-    const draft = investigationDraft(c.reasons, c.escalated, c.owner);
-    assert.ok(draft);
-    await store.command(
-      {
-        action: 'review_update',
-        id: c.id,
-        version: c.version,
-        ...draft,
-        investigation: {
-          source: c.submission.source.sha256,
-          roster: c.review.roster,
-          schedule: c.review.schedule,
-        },
-      },
-      role,
-    );
+    await store.command({
+      action: 'review_update', id: c.id, version: c.version,
+      ...await signedDraft(store, c, role),
+    }, role);
   }
 }
 
@@ -113,7 +110,7 @@ export async function stageFollowUp(store, batch) {
         action: 'review_update',
         id: c.id,
         version: c.version,
-        ...(note ? { operation, owner, note } : assisted(c)),
+        ...(note ? { operation, owner, note } : await signedDraft(store, c, actor.toLowerCase())),
       },
       actor.toLowerCase(),
     );
@@ -144,7 +141,7 @@ export async function verifyFollowUp(db, store, manifest) {
   const { batch, followUp: expected } = manifest;
   assert.equal(await followUpDigest(db, store, batch), expected);
   const c = await provider(store, batch);
-  const command = { action: 'review_update', id: c.id, version: c.version, ...assisted(c) };
+  const command = { action: 'review_update', id: c.id, version: c.version, reviewId: randomUUID(), ...assisted(c) };
   await assert.rejects(store.command(command, 'pricing'), /ROLE_DENIED/);
   await assert.rejects(store.command(command, 'benefits'), /INVALID_REVIEW_UPDATE/);
   assert.equal(await followUpDigest(db, store, batch), expected);

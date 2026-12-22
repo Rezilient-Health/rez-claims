@@ -57,7 +57,7 @@ export async function reviewTimeline(
         WHEN r.action='ESCALATE' THEN 'Escalated'
         WHEN e.action='ESCALATION_TRANSFERRED' THEN 'Transferred'
         ELSE 'Assigned' END AS result,
-      NULL::uuid AS review,r.investigation->>'source' AS source,
+      r.review_id AS review,r.investigation->>'source' AS source,
       r.investigation->>'roster' AS roster,r.investigation->>'schedule' AS schedule,
       e.review_digest AS fingerprint,
       CASE WHEN r.audit_expected THEN e.id IS NOT NULL AND e.review_digest=review_fingerprint(r,e)

@@ -17,7 +17,10 @@ R -->|Synthetic evaluation only| T{Validated finding}
 T -->|Insufficient or conflicting| N
 T -->|Supported| D
 D -->|Decline| C
-D -->|Approve referral| E[Assign Benefits or Pricing]
+D -->|Approve suggestion| AA{Same signed review, employee, team, revision and evidence?}
+AA -->|No or declined| X
+AA -->|Confirmed referral| E[Assign Benefits or Pricing]
+AA -->|Confirmed specialist note| F
 C -->|Specialist needed| E
 C -->|Missing source| N
 E --> F[Record finding and evidence]

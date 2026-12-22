@@ -123,6 +123,7 @@ export async function verifyPriorClaims(store, db) {
     await investigation.getByText('Saved comparison · ' + earlier.id.slice(0, 8)).click();
     await investigation.getByText(/provider matches/).waitFor();
     const assisted = {
+      reviewId: randomUUID(),
       action: 'review_update', id: after.id, version: after.version,
       ...investigationDraft(after.reasons, false, after.owner),
       investigation: {
@@ -197,6 +198,8 @@ export async function verifyPriorClaims(store, db) {
       [earlier.id, event.comparison.prior.provider]);
     assert.deepEqual(await comparisonEvents(current.id), [event]);
     await verifyRouting(false);
+    await store.command({ action: 'investigation_step', id: after.id, version: after.version,
+      reviewId: assisted.reviewId, step: 'REVIEWED', evidence: assisted.investigation }, 'reviewer');
     await store.command(assisted, 'reviewer');
     assert.equal(zero((await store.list(undefined, last.id))[0]).escalated, true);
     await page.goto(root + '/runs?batch=' + last.id + '&claim=' + possible.id);

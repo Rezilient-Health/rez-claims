@@ -1234,8 +1234,11 @@ export function createApiServer(
             return send(400, { error: 'invalid_request' });
           }
           // Dated replies include the original request and verified provision IDs.
-          if (body.length > 512 && !(value && typeof value==='object' && ('supportCheck' in value || 'planCheck' in value)))
-            return send(413,{error:'too_large'});
+          // An assisted update carries one additional UUID linking the signed review.
+          const fields = value && typeof value === 'object' ? value : {};
+          const limit = 'supportCheck' in fields || 'planCheck' in fields ? 1024
+            : 'investigation' in fields && 'reviewId' in fields ? 512 + 50 : 512;
+          if (body.length > limit) return send(413, { error: 'too_large' });
           const input = LocalCommand.safeParse(value);
           if (!input.success) return send(400, { error: 'invalid_request' });
           if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
