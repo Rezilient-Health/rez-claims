@@ -6,7 +6,8 @@ import { writeFile, readdir, rename, unlink, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createReceiptStore } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
-import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
+import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
+import { LocalFolderExchangeAdapter, S3ExchangeAdapter } from '@rez-claims/integrations';
 import { preflight837, register837 } from '@rez-claims/worker';
 import { browserSandbox } from './lab-db.mjs';
 
@@ -28,6 +29,78 @@ const file = [
   'GS*FIX*FROM*TO***10**FAC', 'ST*837*01*FAC', 'CLM*SECOND', 'SE*3*01', 'GE*1*10',
   'IEA*2*000000001', '',
 ].join('~');
+
+// A disconnected receipt write must survive loss of the inbound drop.
+// Only the isolated adapter stub below can read or write these objects.
+async function recoverArchivedBatch(url, db, receipts) {
+  const layout = {
+    exchangeBucket: 'synthetic-drop', archiveBucket: 'synthetic-private',
+    inboundPrefix: 'in/', outboundPrefix: 'out/', archivePrefix: 'archive/', maxBytes: 4096,
+  };
+  const source = Buffer.from(file.replaceAll('000000001', '000000003'));
+  const digest = createHash('sha256').update(source).digest('hex');
+  const key = 'archive/' + digest + '.bin';
+  let archived;
+  let dropped = true;
+  const adapter = () => new S3ExchangeAdapter({
+    async send(command) {
+      const input = command.input;
+      if (input.Bucket === layout.exchangeBucket) {
+        assert.ok(dropped);
+        if (command instanceof ListObjectsV2Command) {
+          assert.equal(input.Prefix, 'in/');
+          return { Contents: [{ Key: 'in/batch.837', Size: source.length, ETag: 'v1', LastModified: new Date(0) }] };
+        }
+        assert.ok(command instanceof GetObjectCommand);
+        assert.equal(input.Key, 'in/batch.837');
+        assert.equal(input.IfMatch, 'v1');
+        return { ContentLength: source.length, Body: { transformToByteArray: async () => source } };
+      }
+      assert.equal(input.Bucket, layout.archiveBucket);
+      assert.equal(input.Key, key);
+      if (command instanceof PutObjectCommand) {
+        assert.equal(input.IfNoneMatch, '*');
+        assert.equal(archived, undefined);
+        archived = Buffer.from(input.Body);
+        return {};
+      }
+      assert.ok(command instanceof GetObjectCommand);
+      if (!archived) throw Error('Missing copy');
+      return { ContentLength: archived.length, Body: { transformToByteArray: async () => archived } };
+    },
+  }, layout);
+  const interrupted = new InboundReceiptPoller(adapter(), {
+    async record(row) {
+      await receipts.record(row);
+      throw Error('Disconnected after commit');
+    },
+  });
+  assert.equal((await interrupted.poll(Date.now())).firstFailure, 'SAVE_RECEIPT');
+  dropped = false;
+  const restarted = createReceiptStore(url);
+  try {
+    const { rows } = await db.query('SELECT receipt_id FROM inbound_files WHERE sha256=$1', [digest]);
+    assert.equal(rows.length, 1);
+    const id = rows[0].receipt_id;
+    const recover = () => register837(restarted, adapter(), id, route);
+    assert.deepEqual(archived, source);
+    archived = undefined;
+    await assert.rejects(recover(), /ARCHIVE_READ_FAILED/);
+    archived = Buffer.from(source.toString().replace('FIRST', 'OTHER'));
+    await assert.rejects(recover(), /ARCHIVE_READ_FAILED/);
+    const history = () => db.query("SELECT action FROM audit_events WHERE entity_id=$1 AND action LIKE 'TEST_837_CONTROL_%'", [id]);
+    assert.equal((await history()).rowCount, 0);
+    archived = Buffer.from(source);
+    const result = await recover();
+    assert.equal(result.status, 'indexed');
+    assert.deepEqual(result.index.entries.map(e => e.format), ['837P', '837I']);
+    assert.deepEqual(await recover(), result);
+    assert.equal((await history()).rowCount, 1);
+    console.log('Isolated S3 recovery after lost receipt response, missing drop and damaged archive passed.');
+  } finally {
+    await restarted.close();
+  }
+}
 
 await browserSandbox(async ({ url, root, db, name: database }) => {
   const exchange = await LocalFolderExchangeAdapter.create(root);
@@ -141,6 +214,7 @@ await browserSandbox(async ({ url, root, db, name: database }) => {
       const { reviewControls } = await import('./control-browser.mjs');
       await reviewControls(root, receipts, winner, rejected, repeat, first);
     }
+    await recoverArchivedBatch(url, db, receipts);
     await db.query('UPDATE inbound_files SET duplicate_of=$1 WHERE receipt_id=$2', [broken, repeat]);
     await assert.rejects(check(repeat), /INVALID_DUPLICATE_RECEIPT/);
     await writeFile(join(root, 'archive', result.index.sha256 + '.bin'), file.replace('FIRST', 'OTHER'));

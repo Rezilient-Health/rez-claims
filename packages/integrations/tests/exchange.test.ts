@@ -145,3 +145,44 @@ test('reject overlapping layouts, escaped paths, unlisted reads and broken pagin
   );
   await assert.rejects(bad.listInbound(), { message: 'EXCHANGE_LIST_FAILED' });
 });
+
+test('archive recovery bounds the read and requires the original digest without listing', async () => {
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  let reads = 0;
+  let destroyed = 0;
+  let consumed = 0;
+  let size: number | undefined;
+  let value = bytes;
+  const exchange = new S3ExchangeAdapter(
+    client((cmd) => {
+      reads++;
+      assert.ok(cmd instanceof GetObjectCommand);
+      assert.equal(cmd.input.Bucket, layout.archiveBucket);
+      assert.equal(cmd.input.Key, 'original/' + digest + '.bin');
+      return {
+        ContentLength: size,
+        Body: {
+          destroy() { destroyed++; },
+          async transformToByteArray() { consumed++; return value; },
+        },
+      };
+    }),
+    layout,
+  );
+  await assert.rejects(exchange.readVerifiedArchive('../' + digest), /INVALID_ARCHIVE_DIGEST/);
+  assert.equal(reads, 0);
+  for (size of [undefined, -1, 1.5, layout.maxBytes + 1]) {
+    await assert.rejects(exchange.readVerifiedArchive(digest), /ARCHIVE_READ_FAILED/);
+  }
+  assert.equal(destroyed, 4);
+  assert.equal(consumed, 0);
+  size = bytes.length + 1;
+  await assert.rejects(exchange.readVerifiedArchive(digest), /ARCHIVE_READ_FAILED/);
+  size = bytes.length;
+  value = Buffer.from('broken');
+  await assert.rejects(exchange.readVerifiedArchive(digest), /ARCHIVE_READ_FAILED/);
+  value = bytes;
+  assert.deepEqual(await exchange.readVerifiedArchive(digest), bytes);
+  const missing = new S3ExchangeAdapter(client(() => { throw Error('private key'); }), layout);
+  await assert.rejects(missing.readVerifiedArchive(digest), { message: 'ARCHIVE_READ_FAILED' });
+});

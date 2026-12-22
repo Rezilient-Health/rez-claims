@@ -133,6 +133,10 @@ export async function routeProbe(flow, { transport, path }) {
       assert.equal(stored.sha256, hash(bytes));
       assert.deepEqual(await adapter.archive(hash(bytes) + '.bin', bytes), stored);
       assert.equal(hash(storage.get(path + stored.key)), stored.sha256);
+      storage.delete(paths.inbound + key);
+      assert.deepEqual(await adapter.readVerifiedArchive(stored.sha256), bytes);
+      storage.set(path + stored.key, Buffer.alloc(bytes.length));
+      await assert.rejects(adapter.readVerifiedArchive(stored.sha256), /ARCHIVE_READ_FAILED/);
       results.push('Verified archive checksum after readback and repeat storage');
     } else if (inbound) {
       const listed = await adapter.listInbound();
