@@ -60,6 +60,12 @@ AT --> AR
 AS -->|Withdraw or no correction| AU[Keep manual hold and retain history]
 AS -->|Correction confirmed| AJ[Owner corrects source and rechecks. Payment stays blocked]
 AJ --> L
+Y --> AX{Same employee, role and workspace before saving?}
+AF --> AX
+AR --> AX
+AS --> AX
+AX -->|No| AY[Roll back the change and its audit entry. Sign in and reload]
+AX -->|Yes| AZ[Save evidence and audit together]
 H -->|Processing error| I[Retry with the same receipt]
 I --> H
 ```

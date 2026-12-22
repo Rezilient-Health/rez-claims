@@ -1,3 +1,4 @@
+import { verifyMixedAccess } from './mixed-access.mjs';
 import assert from 'node:assert/strict';
 import { referenceTemplate } from '@rez-claims/contracts';
 import { createLocalClaims } from '@rez-claims/db';
@@ -41,6 +42,7 @@ export async function checkMixedRates(root, url, db, receipts, first) {
     const command = {action:site.history.length ? 'correct_site' : 'confirm_site',
       receipt:original,claim:claim.claimId, date, lineNo, system:'SYN-X',location,
       source:'SYN-DOC-'+lineNo, context:site.context,revision:site.history.length,confirmed:true};
+    if (!site.history.length && lineNo === 1) await verifyMixedAccess(db, receipts, command, 'benefits');
     await receipts.confirmSite(command,'benefits');
   };
   let previous;
@@ -65,6 +67,7 @@ export async function checkMixedRates(root, url, db, receipts, first) {
     const action = role==='finance' ? 'verify_site' : reason==='ZERO_PAY_REVIEW' ? 'verify_policy' : 'verify_rate';
     const recipient = action==='verify_rate' ? 'admin' : 'benefits';
     const command = {action, claim:claim.claimId, receipt:original, fingerprint:work.fingerprint, confirmed:true};
+    if (!previous || reason === 'SCHEDULE_NOT_EFFECTIVE') await verifyMixedAccess(db, receipts, command, role);
     if (previous) await assert.rejects(receipts.requestMixed(previous,role));
     previous = command;
     assert.equal((await read(role,first.duplicate)).work.options.length,0);
@@ -99,6 +102,7 @@ export async function checkMixedRates(root, url, db, receipts, first) {
       await assert.rejects(receipts.requestMixed({...reply,...patch},recipient));
     }
     await assert.rejects(receipts.requestMixed(reply,role));
+    if (!reason || reason === 'SCHEDULE_NOT_EFFECTIVE') await verifyMixedAccess(db, receipts, reply, recipient);
     const racing=await Promise.allSettled([1,2].map(()=>receipts.requestMixed(reply,recipient)));
     assert.equal(racing.filter(r=>r.status==='fulfilled').length,1);
     const accept={...base,action:'accept_reply',revision:revision+1};

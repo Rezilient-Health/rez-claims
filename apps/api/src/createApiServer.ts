@@ -121,8 +121,10 @@ export function createApiServer(
     exerciseStatus?(): Promise<{ state: string; attempt: number }>;
     requestExercise?(restage?: number): Promise<void>;
     mixedQueue?(role: Operator): Promise<MixedQueue>;
-    requestMixed?(input: MixedCommand, role: Operator, employee?: EmployeeAudit): Promise<void>;
-    confirmSite?(input: SiteConfirmation, role: Operator, employee?: EmployeeAudit): Promise<void>;
+    requestMixed?(input: MixedCommand, role: Operator, employee?: EmployeeAudit,
+      authorized?: () => Promise<boolean>): Promise<void>;
+    confirmSite?(input: SiteConfirmation, role: Operator, employee?: EmployeeAudit,
+      authorized?: () => Promise<boolean>): Promise<void>;
     detail?(id: string, withCoverage?: boolean, siteRole?: Operator): Promise<ReceivedFile | null>;
     list(): Promise<IntakeResponse['receipts']>;
   },
@@ -1070,6 +1072,19 @@ export function createApiServer(
       }
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());
+      const saveMixedEvidence = async (write: () => Promise<void>, conflict: string) => {
+        if (!(await maySubmit())) return;
+        try {
+          await write();
+        } catch (error) {
+          if (response.destroyed) return;
+          if (error instanceof Error && error.message === 'SERVICE_DENIED')
+            return send(401, { error: 'unauthorized' });
+          if (await maySubmit()) return send(409, { error: conflict });
+          return;
+        }
+        if (await maySubmit()) return send(200, { recorded: true });
+      };
       if (path === '/api/mixed-queue') {
         if (!MixedQueue.shape.role.safeParse(role).success) return send(403,{error:'permission_denied'});
         if (request.method === 'GET') {
@@ -1096,12 +1111,9 @@ export function createApiServer(
         catch { return send(400,{error:'invalid_request'}); }
         if (command.action === 'record_reply' ? !['admin','benefits'].includes(role) :
             !['pricing','finance'].includes(role)) return send(403,{error:'permission_denied'});
-        if (!(await maySubmit())) return;
-        try {
-          await intake.requestMixed(command,role,attribution);
-          if (!(await currentAccess())) return send(401,{error:'unauthorized'});
-          return send(200,{recorded:true});
-        } catch { return send(409,{error:'evidence_changed'}); }
+        return await saveMixedEvidence(
+          () => intake.requestMixed!(command, role, attribution, currentAccess), 'evidence_changed',
+        );
       }
       if (path === '/api/service-site') {
         if (request.method !== 'POST') return send(405, {error:'invalid_method'});
@@ -1117,12 +1129,9 @@ export function createApiServer(
         let command: SiteConfirmation;
         try { command = SiteConfirmation.parse(JSON.parse(body)); }
         catch { return send(400, {error:'invalid_site'}); }
-        if (!(await maySubmit())) return;
-        try {
-          await intake.confirmSite(command, role, attribution);
-          if (!(await currentAccess())) return send(401, {error:'unauthorized'});
-          return send(200, {recorded:true});
-        } catch { return send(409, {error:'site_conflict'}); }
+        return await saveMixedEvidence(
+          () => intake.confirmSite!(command, role, attribution, currentAccess), 'site_conflict',
+        );
       }
       if (request.method === 'GET' && request.url?.startsWith('/api/intake/')) {
         const id = ReceiptId.safeParse(request.url.slice('/api/intake/'.length));
