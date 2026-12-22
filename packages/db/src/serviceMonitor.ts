@@ -4,7 +4,7 @@ import {
   ServiceCommand,
   ServicePolicy,
   serviceChoices,
-  type Alerts,
+  Alerts,
   type ServiceCase,
   type VerifiedEmployee,
 } from '@rez-claims/contracts';
@@ -18,6 +18,7 @@ type Observation = {
   opened: string;
   resolved: boolean;
   fingerprints?: string[];
+  alert?: ServiceBoard[number]['alert'];
   posting?: ServiceBoard[number]['posting'];
 };
 // A dated manifest from the host must identify exactly which feed was expected.
@@ -44,26 +45,42 @@ export function missedFeed(
     resolved: matches.length === 1 && matches[0]!.verified === true,
   };
 }
-export function monitorAlert(
-  employer: string,
-  row: Alerts['rows'][number],
-): Observation | undefined {
-  switch (row.kind) {
-    case 'Job stalled':
-    case 'Dead letter':
-    case 'Funding wait':
-    case 'Reconciliation overdue':
-    case 'Response overdue':
-    case 'Bank mismatch':
-      return {
-        employer,
-        source: [row.batch, row.claim, row.kind].join('/'),
-        opened: row.since,
-        reason: row.kind,
-        resolved: false,
-      };
-  }
+export function monitorAlert(employer: string, input: Alerts['rows'][number]): Observation {
+  const row = Alerts.shape.rows.element.parse(input);
+  const { team, responseProblem, missingAcceptance, missingApproval, sourceHold } = row;
+  return {
+    employer,
+    source: [row.batch, row.claim, row.kind].join('/'),
+    opened: new Date(row.since).toISOString(),
+    reason: row.kind,
+    resolved: false,
+    alert: {
+      team,
+      responseProblem,
+      missingAcceptance,
+      missingApproval,
+      sourceHold,
+      ...(row.missingActors && { missingActors: true as const }),
+      digest: createHash('sha256').update(JSON.stringify(row)).digest('hex'),
+    },
+  };
 }
+
+function queueFor(signal: Observation): ServiceCase['queue'] {
+  if (signal.reason === 'Missing feed') return 'Failed file';
+  if (signal.reason === 'Posting discrepancy') return 'Payment discrepancy';
+  if (!signal.alert) throw Error('INVALID_SOURCE');
+  if (signal.reason === 'Response overdue' || signal.reason === '835 confirmation overdue')
+    return 'External follow-up';
+  if (
+    signal.reason === 'Delivery overdue' ||
+    signal.reason === 'Pickup failed' ||
+    signal.reason === 'Response failed'
+  )
+    return 'Failed file';
+  return signal.alert.team === 'Finance' ? 'Payment discrepancy' : signal.alert.team;
+}
+
 // Source reconciliations remain visible after the alert disappears. Absence from a page
 // never constitutes resolution. The host supplies only evidence for this employer.
 export function serviceMonitor(
@@ -89,14 +106,12 @@ export function serviceMonitor(
           .digest('hex')
           .slice(0, 32)
           .toUpperCase();
-      const queue =
-        reason === 'Missing feed'
-          ? 'Failed file'
-          : reason === 'Response overdue'
-            ? 'External follow-up'
-            : reason === 'Dead letter' || reason === 'Job stalled'
-              ? 'Engineering'
-              : 'Payment discrepancy';
+      const queue = queueFor(signal);
+      if (
+        !!signal.posting !== (reason === 'Posting discrepancy') ||
+        (signal.posting && (grant.team !== 'Finance' || grant.employee.role !== 'finance'))
+      )
+        throw Error('SERVICE_DENIED');
       if (items.has(key)) throw Error('DUPLICATE_SOURCE');
       items.set(key, {
         item: { employer: rules.employer, revision: rules.revision, key, queue, opened },
@@ -111,14 +126,22 @@ export function serviceMonitor(
     )
       throw Error('SERVICE_CHANGED');
     const board: ServiceBoard = [];
-    for (const { item, signal } of items.values()) {
-      if (change && item.key !== change.key) continue;
+    const visible = [...items.values()].filter(({ item }) => {
+      if (change && item.key !== change.key) return false;
       const owners = rules.owners[item.queue];
       if (grant.team !== owners.primary && grant.team !== owners.backup) {
         if (change) throw Error('SERVICE_DENIED');
-        continue;
+        return false;
       }
-      const { clock, history } = await desk.apply(item, rules, undefined, grant);
+      return true;
+    });
+    const snapshots = await desk.inspect(
+      visible.map((v) => v.item),
+      rules,
+      grant,
+    );
+    for (const { item, signal } of visible) {
+      const { clock, history } = snapshots.get(item.key)!;
       const raw = {
         ...item,
         team: grant.team,
@@ -133,10 +156,12 @@ export function serviceMonitor(
                 .map((v) => v.slice(0, 8).toUpperCase())
                 .join('-'),
         reason: signal.reason,
+        ...(signal.alert && { alert: signal.alert }),
         ...(signal.posting && { posting: signal.posting }),
         resolved: signal.resolved,
         clock,
-        history: history.map(({ sequence, at, role, step, evidence, confirmed }) => ({
+        history: history.map(({ sequence, at, role, step, evidence, confirmed, alertDigest }) => ({
+          ...(alertDigest && { alertDigest }),
           sequence,
           at,
           role,
@@ -161,6 +186,7 @@ export function serviceMonitor(
       }
       if (change) {
         if (
+          change.alertDigest !== signal.alert?.digest ||
           change.postingDigest !== signal.posting?.digest ||
           !serviceChoices(row).includes(change.step)
         )
@@ -175,6 +201,7 @@ export function serviceMonitor(
           );
           return (
             current.length === 1 &&
+            current[0]!.alert?.digest === signal.alert?.digest &&
             current[0]!.resolved === signal.resolved &&
             current[0]!.posting?.digest === signal.posting?.digest
           );

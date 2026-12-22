@@ -2,7 +2,17 @@
 
 ```mermaid
 flowchart TD
-X[Check expected feed or operational alert] --> A[Bind employer case and dated calendar] --> B{Authorized primary or backup?}
+X[Check expected feed or operational alert] --> T{Validate source and route}
+T -->|Missing feed or failed delivery| F1[Failed file queue]
+T -->|Late partner response| F2[External follow-up]
+T -->|Finance issue| F3[Payment discrepancy queue]
+T -->|Other alert| F4[Use validated alert team]
+T -->|Invalid or unauthorized| C
+F1 --> A[Bind employer revision and queue calendar]
+F2 --> A
+F3 --> A
+F4 --> A
+A --> B{Authorized primary or backup?}
 B -->|No| C[Deny access]
 B -->|Yes| D[Replay confirmed history]
 D --> E{Service status}
@@ -16,16 +26,16 @@ E -->|Open or suspended| J
 J --> K{Confirmed action}
 K -->|Acknowledge| L[Accept assignment]
 K -->|Transfer| M[Swap owner and backup. Keep time]
-K -->|Wait| N[Apply external wait policy]
+K -->|Wait| N[Show and apply queue wait policy]
 K -->|Resume| O[Continue remaining time]
 K -->|Close| P[Require acknowledgment and verified recovery]
-L --> R{Scope and source still current?}
+L --> R{Scope, owner and evidence digest still current?}
 M --> R
 N --> R
 O --> R
 P --> R
 R -->|No| C
-R -->|Yes| Q[Record employee and evidence]
+R -->|Yes| Q[Record employee, source digest and evidence]
 Q -->|Save response received| D
 Q -->|Response lost| S[Refresh history before another decision]
 S --> D

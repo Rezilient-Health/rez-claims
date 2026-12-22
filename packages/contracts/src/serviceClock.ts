@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { AlertTeam } from './alerts.js';
+import { ResponseProblem } from './localRun.js';
+import { AlertKind, AlertTeam } from './alerts.js';
 
 const ref = z.string().regex(/^SYN-[A-Z0-9-]{1,40}$/);
 const stamp = z.iso.datetime({ precision: 3 });
@@ -14,26 +15,33 @@ const queues = z.enum([
 const owner = z
   .strictObject({ primary: roles, backup: roles })
   .refine((x) => x.primary !== x.backup);
+const timing = {
+  calendar: ref,
+  // Explicit UTC intervals account for holidays, DST changes and split shifts.
+  shifts: z
+    .array(z.tuple([stamp, stamp]))
+    .min(1)
+    .max(1500),
+  targetMinutes: z.int().positive().max(525600),
+  remindBefore: z.int().positive(),
+  pauseExternal: z.boolean(),
+};
+function validTiming(x: z.infer<typeof clockFields>) {
+  return (
+    x.remindBefore < x.targetMinutes &&
+    x.shifts.every(([start, end], i) => start < end && (!i || x.shifts[i - 1]![1] <= start))
+  );
+}
+const clockFields = z.strictObject(timing);
 export const ServicePolicy = z
   .strictObject({
     employer: ref,
     revision: z.int().positive(),
-    calendar: ref,
     owners: z.record(queues, owner),
-    // Explicit UTC intervals account for holidays, DST changes and split shifts.
-    shifts: z
-      .array(z.tuple([stamp, stamp]))
-      .min(1)
-      .max(1500),
-    targetMinutes: z.int().positive().max(525600),
-    remindBefore: z.int().positive(),
-    pauseExternal: z.boolean(),
+    ...timing,
+    queueClocks: z.partialRecord(queues, clockFields.refine(validTiming)).optional(),
   })
-  .refine(
-    (x) =>
-      x.remindBefore < x.targetMinutes &&
-      x.shifts.every(([start, end], i) => start < end && (!i || x.shifts[i - 1]![1] <= start)),
-  );
+  .refine(validTiming);
 export type ServicePolicy = z.infer<typeof ServicePolicy>;
 
 const Case = z.strictObject({
@@ -47,6 +55,7 @@ const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const Event = z.strictObject({
   ...Case.pick({ employer: true, key: true, revision: true }).shape,
   sequence: z.int().positive(),
+  alertDigest: digest.optional(),
   at: stamp,
   actor: z.uuidv4(),
   role: roles,
@@ -71,8 +80,9 @@ export function serviceClock(
   let cursor = Date.parse(item.opened);
   if (item.employer !== rules.employer || item.revision !== rules.revision || cursor > now)
     throw Error('SERVICE_SCOPE');
-  const shifts = rules.shifts.map(([s, e]) => ({ start: Date.parse(s), end: Date.parse(e) }));
-  const target = rules.targetMinutes * 60000;
+  const timing = rules.queueClocks?.[item.queue] ?? rules;
+  const shifts = timing.shifts.map(([s, e]) => ({ start: Date.parse(s), end: Date.parse(e) }));
+  const target = timing.targetMinutes * 60000;
   let active = 0,
     waiting = false,
     closed = false,
@@ -80,7 +90,7 @@ export function serviceClock(
   let { primary, backup } = rules.owners[item.queue];
   let due: number | null = null;
   function advance(until: number) {
-    if (!closed && !(waiting && rules.pauseExternal)) {
+    if (!closed && !(waiting && timing.pauseExternal)) {
       for (const { start, end } of shifts) {
         const from = Math.max(cursor, start);
         const elapsed = Math.max(0, Math.min(until, end) - from);
@@ -129,7 +139,7 @@ export function serviceClock(
     }
   }
   advance(now);
-  const suspended = waiting && rules.pauseExternal;
+  const suspended = waiting && timing.pauseExternal;
   if (!closed && !suspended && active < target) {
     let left = target - active;
     for (const { start, end } of shifts) {
@@ -149,7 +159,7 @@ export function serviceClock(
         ? 'Suspended'
         : due === null
           ? 'Calendar needed'
-          : active >= target - rules.remindBefore * 60000
+          : active >= target - timing.remindBefore * 60000
             ? 'Reminder'
             : 'Open';
   return {
@@ -159,6 +169,8 @@ export function serviceClock(
     waiting,
     suspended,
     status,
+    calendar: timing.calendar,
+    pauseExternal: timing.pauseExternal,
     elapsedMs: active,
     dueAt: due === null ? null : new Date(due).toISOString(),
     notify: status === 'Overdue' ? backup : status === 'Reminder' ? primary : null,
@@ -169,6 +181,7 @@ export const ServiceCommand = z.strictObject({
   key: ref,
   revision: z.int().positive(),
   base: z.int().nonnegative(),
+  alertDigest: digest.optional(),
   employer: ref,
   step: z.enum(serviceSteps),
   confirmed: z.literal(true),
@@ -188,12 +201,7 @@ export const PostingAuditRequest = z.strictObject({
 export type PostingAuditRequest = z.infer<typeof PostingAuditRequest>;
 export const serviceReasons = [
   'Missing feed',
-  'Response overdue',
-  'Job stalled',
-  'Dead letter',
-  'Funding wait',
-  'Reconciliation overdue',
-  'Bank mismatch',
+  ...AlertKind.options,
   'Posting discrepancy',
 ] as const;
 export const ServiceBoard = z.array(
@@ -201,6 +209,17 @@ export const ServiceBoard = z.array(
     ...Case.shape,
     reference: ref,
     reason: z.enum(serviceReasons),
+    alert: z
+      .strictObject({
+        team: roles,
+        digest,
+        responseProblem: ResponseProblem.optional(),
+        missingAcceptance: z.literal(true).optional(),
+        sourceHold: z.literal(true).optional(),
+        missingApproval: z.literal(true).optional(),
+        missingActors: z.literal(true).optional(),
+      })
+      .optional(),
     posting: z
       .strictObject({
         digest,
@@ -253,6 +272,8 @@ export const ServiceBoard = z.array(
       waiting: z.boolean(),
       suspended: z.boolean(),
       status: z.enum(['Overdue', 'Reminder', 'Open', 'Calendar needed', 'Closed', 'Suspended']),
+      calendar: ref,
+      pauseExternal: z.boolean(),
       elapsedMs: z.int().nonnegative(),
       dueAt: stamp.nullable(),
       notify: roles.nullable(),

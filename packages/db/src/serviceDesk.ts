@@ -9,11 +9,14 @@ import {
   type ServiceEvent,
 } from '@rez-claims/contracts';
 import { claimsAdapter } from './claimsAdapter.js';
-import { PrismaClient } from './generated/prisma/client.js';
+import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 
 type Team = ServiceEvent['role'];
 type Access = { employee: VerifiedEmployee; team: Team; employer: string };
-type Decision = Pick<ServiceEvent, 'step' | 'confirmed' | 'evidence' | 'postingDigest'> & {
+type Decision = Pick<
+  ServiceEvent,
+  'step' | 'confirmed' | 'evidence' | 'postingDigest' | 'alertDigest'
+> & {
   base: number;
 };
 function permitted({ employee, team }: Access) {
@@ -21,6 +24,49 @@ function permitted({ employee, team }: Access) {
     employee.role === team.toLowerCase() ||
     (employee.role === 'admin' && (team === 'Operations' || team === 'Engineering'))
   );
+}
+
+type Entry = Prisma.local_service_logGetPayload<{ include: { audit: true } }>;
+function replay(
+  rows: Entry[],
+  item: ServiceCase,
+  policy: ServicePolicy,
+  access: Access,
+  now: string,
+) {
+  const history: ServiceEvent[] = [];
+  for (const [i, row] of rows.entries()) {
+    const saved = row.entry as {
+      event: ServiceEvent;
+      item?: ServiceCase;
+      policy?: ServicePolicy;
+    };
+    if (
+      i === 0 &&
+      (!isDeepStrictEqual(saved.item, item) || !isDeepStrictEqual(saved.policy, policy))
+    )
+      throw Error('SERVICE_CHANGED');
+    const event = saved.event;
+    const a = row.audit;
+    if (
+      row.sequence !== i + 1 ||
+      event.sequence !== row.sequence ||
+      a.actor !== event.role ||
+      a.employee_id !== event.actor ||
+      a.at.toISOString() !== event.at ||
+      a.action !== 'SERVICE_' + event.step ||
+      a.entity !== 'service_case' ||
+      a.entity_id !== row.id ||
+      a.employee_role !==
+        (['Engineering', 'Operations'].includes(event.role) ? 'admin' : event.role.toLowerCase())
+    )
+      throw Error('SERVICE_AUDIT');
+    history.push(event);
+  }
+  const before = serviceClock(policy, item, history, now);
+  if (access.team !== before.primary && access.team !== before.backup)
+    throw Error('SERVICE_DENIED');
+  return { clock: before, history };
 }
 
 // Pilot only. The trusted host binds an immutable source and policy, and resolves the session
@@ -65,40 +111,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
       const at = new Date();
       const now = at.toISOString();
       if (employee.expiresAt <= at.getTime()) throw Error('SERVICE_DENIED');
-      const history: ServiceEvent[] = [];
-      for (const [i, row] of rows.entries()) {
-        const saved = row.entry as {
-          event: ServiceEvent;
-          item?: ServiceCase;
-          policy?: ServicePolicy;
-        };
-        if (
-          i === 0 &&
-          (!isDeepStrictEqual(saved.item, item) || !isDeepStrictEqual(saved.policy, policy))
-        )
-          throw Error('SERVICE_CHANGED');
-        const event = saved.event;
-        const a = row.audit;
-        if (
-          row.sequence !== i + 1 ||
-          event.sequence !== row.sequence ||
-          a.actor !== event.role ||
-          a.employee_id !== event.actor ||
-          a.at.toISOString() !== event.at ||
-          a.action !== 'SERVICE_' + event.step ||
-          a.entity !== 'service_case' ||
-          a.entity_id !== row.id ||
-          a.employee_role !==
-            (['Engineering', 'Operations'].includes(event.role)
-              ? 'admin'
-              : event.role.toLowerCase())
-        )
-          throw Error('SERVICE_AUDIT');
-        history.push(event);
-      }
-      const before = serviceClock(policy, item, history, now);
-      if (access.team !== before.primary && access.team !== before.backup)
-        throw Error('SERVICE_DENIED');
+      const { clock: before, history } = replay(rows, item, policy, access, now);
       if (exportScope) {
         const { claim, version, document, reversals } = exportScope;
         if (!Number.isSafeInteger(reversals) || reversals < 0) throw Error('SERVICE_CHANGED');
@@ -203,6 +216,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
         sequence: history.length + 1,
         confirmed: command.confirmed,
         evidence: command.evidence,
+        ...(command.alertDigest && { alertDigest: command.alertDigest }),
         ...(command.postingDigest && { postingDigest: command.postingDigest }),
         step: command.step,
       };
@@ -233,5 +247,51 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
       return { clock, history };
     });
   }
-  return { apply, close: () => db.$disconnect() };
+  // One snapshot for the authorized board. Saving still locks and replays the case.
+  async function inspect(records: ServiceCase[], configured: ServicePolicy, expected: Access) {
+    const access = structuredClone(expected);
+    const policy = ServicePolicy.parse(configured);
+    const items = structuredClone(records);
+    const employee = VerifiedEmployee.parse(access.employee);
+    const check = async () => {
+      if (
+        !isDeepStrictEqual(access, await authorize()) ||
+        !permitted(access) ||
+        access.employer !== policy.employer ||
+        employee.expiresAt <= Date.now()
+      )
+        throw Error('SERVICE_DENIED');
+    };
+    await check();
+    for (const item of items) {
+      const owner = policy.owners[item.queue];
+      if (item.employer !== access.employer || ![owner.primary, owner.backup].includes(access.team))
+        throw Error('SERVICE_DENIED');
+    }
+    const rows = await db.$transaction(
+      (tx) =>
+        tx.local_service_log.findMany({
+          where: { employer: access.employer, case_key: { in: items.map((i) => i.key) } },
+          include: { audit: true },
+          orderBy: { sequence: 'asc' },
+        }),
+      { isolationLevel: 'RepeatableRead' },
+    );
+    const grouped = new Map<string, Entry[]>();
+    for (const row of rows) {
+      const list = grouped.get(row.case_key) ?? [];
+      list.push(row);
+      grouped.set(row.case_key, list);
+    }
+    const now = new Date().toISOString();
+    const result = new Map(
+      items.map((item) => [
+        item.key,
+        replay(grouped.get(item.key) ?? [], item, policy, access, now),
+      ]),
+    );
+    await check();
+    return result;
+  }
+  return { apply, inspect, close: () => db.$disconnect() };
 }
