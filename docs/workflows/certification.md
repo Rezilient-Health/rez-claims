@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart TD
-A[Admin selects a saved Test template and one direction] --> P[Check saved IDs, routes, response rules and release timing]
+A[Admin selects a saved Test template and one direction] --> P[Check IDs, routes, acknowledgment issuers, windows and release timing]
 P --> B[Confirm enrollment contacts guide paired files test date and criteria]
 B --> C[Record dated result and unique reference for each case]
 C --> D{All seven cases passed?}

@@ -298,9 +298,27 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.equal(await results('Mismatch'), 3);
       await click('Responses');
       await field('TA1 · Interchange').selectOption('On error');
+      assert.equal(await field('TA1 issuer').inputValue(), 'Confirm');
+      await field('TA1 issuer').selectOption('Trading partner');
+      await field('TA1 window (minutes)').fill('0');
+      assert.ok(await panel.getByRole('button', {name:'Save draft'}).isDisabled());
+      await field('TA1 window (minutes)').fill('15');
+      await field('999 issuer').selectOption('Rezilient');
+      const owners = panel.locator('.edi-ownership');
+      for (const width of [1440, 768, 320]) {
+        await page.setViewportSize({width, height: 860});
+        assert.ok(await owners.evaluate(el => el.scrollWidth <= el.clientWidth));
+        if (process.env.CERT_SHOTS) await owners.screenshot({path:process.env.CERT_SHOTS+'issuer-'+width+'.png'});
+      }
+      await page.setViewportSize(initialSize);
       await click('Save draft');
       await panel.getByText(/Saved draft v1/).waitFor();
       const stale=await checkCertification(page,panel,local,origin,headers,db);
+      await field('TA1 · Interchange').selectOption('Not requested');
+      assert.equal(await field('TA1 issuer').count(), 0);
+      await field('TA1 · Interchange').selectOption('On error');
+      assert.equal(await field('TA1 issuer').inputValue(), 'Confirm');
+      assert.equal(await field('TA1 window (minutes)').inputValue(), '');
       await field('Response window (minutes)').fill('60');
       await click('Save draft');
       await panel.getByText(/Saved draft v2/).waitFor();
@@ -316,7 +334,12 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.match(guide, /Draft v3/);
       assert.match(guide, /005010X223A2/);
       assert.match(guide, /TA1 · Interchange — On error/);
+      assert.match(guide, /TA1 issuer — FinThrive · Window — 15 minutes/);
+      assert.match(guide, /999 issuer — Rezilient/);
       await click('Copy template');
+      await click('Responses');
+      assert.equal(await field('TA1 issuer').inputValue(), 'Confirm');
+      assert.equal(await field('TA1 window (minutes)').inputValue(), '');
       await click('Identifiers');
       assert.equal(await field('Partner interchange ID').inputValue(), '');
       await field('Trading partner').fill('New Exchange');

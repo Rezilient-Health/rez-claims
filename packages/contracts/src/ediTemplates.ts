@@ -11,6 +11,14 @@ export const ediGuides = {
 const name = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9][A-Za-z0-9 .&'()-]*$/);
 const code = (max: number) => z.string().trim().max(max).regex(/^[A-Za-z0-9._-]*$/);
 const qualifier = z.string().regex(/^([A-Z0-9]{2})?$/);
+export const responseIssuers = ['Confirm', 'Rezilient', 'Trading partner'] as const;
+const issuer = z.enum(responseIssuers).optional();
+const minutes = z.string().regex(/^([1-9][0-9]{0,3})?$/);
+export const intakeResponses = [
+  { key: 'ta1', label: 'TA1', issuer: 'ta1Issuer', window: 'ta1Minutes' },
+  { key: 'syntax', label: '999', issuer: 'syntaxIssuer', window: 'syntaxMinutes' },
+  { key: 'claim', label: '277CA', issuer: 'claimIssuer', window: 'claimMinutes' },
+] as const;
 const response = z.enum(['Confirm', 'Required', 'On error', 'Not requested']);
 export const ediEnvironment = z.enum(['Test', 'Production']);
 export const EdiProfile = z.strictObject({
@@ -29,7 +37,9 @@ export const EdiProfile = z.strictObject({
   transport: z.enum(['Confirm', 'S3', 'SFTP', 'HTTPS']),
   routeAlias: code(40),
   ta1: response, syntax: response, claim: response, remitReply: response,
-  deadline: z.string().regex(/^([1-9][0-9]{0,3})?$/),
+  deadline: minutes,
+  ta1Issuer: issuer, syntaxIssuer: issuer, claimIssuer: issuer,
+  ta1Minutes: minutes.optional(), syntaxMinutes: minutes.optional(), claimMinutes: minutes.optional(),
   release: z.enum(['Confirm', 'Initiation', 'Settlement']),
   batching: z.enum(['Confirm', 'By payee', 'By payment', 'One claim']),
   duplicate: z.enum(['Confirm', 'Link and suppress', 'Manual review']),
