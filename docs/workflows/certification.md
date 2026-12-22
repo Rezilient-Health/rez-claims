@@ -2,7 +2,8 @@
 
 ```mermaid
 flowchart TD
-A[Admin selects a saved Test template and one direction] --> B[Confirm enrollment contacts guide paired files test date and criteria]
+A[Admin selects a saved Test template and one direction] --> P[Check saved IDs, routes, response rules and release timing]
+P --> B[Confirm enrollment contacts guide paired files test date and criteria]
 B --> C[Record dated result and unique reference for each case]
 C --> D{All seven cases passed?}
 D -->|No| E[Record failures or written decline and arrange retest]
@@ -10,6 +11,7 @@ E --> C
 D -->|Yes| F[Admin records separate written response for this direction]
 F -->|Declined| E
 F -->|Accepted| G[Preserve test evidence only. Epic posting and live release remain gated]
+G -->|Explicit retest resets written status| C
 G -->|New profile, settings revision or test plan| B
 C -->|Settings changed| H[Keep previous results as history. Start a new plan for the current revision]
 H --> B

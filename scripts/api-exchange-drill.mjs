@@ -16,6 +16,11 @@ import { InboundReceiptPoller } from '@rez-claims/domain';
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
 
+// Independent known allowances for the generated VISIT and SITE schedules.
+const facility = process.argv.includes('--facility');
+const scenario = facility ? 'facility' : 'professional';
+const expectedCents = facility ? 40000 : 12500;
+console.log('Testing', facility ? '837I' : '837P', 'through payment and remittance.');
 const returnFirst = process.argv.includes('--return-first');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 for (const transport of ['HTTPS', 'SFTP']) {
@@ -114,7 +119,7 @@ async function exercise(transport, response) {
       operators = await operatorLab(store);
       worker = await localRuns(url, root, lab);
       const get = async () => (await store.list(undefined, id))[0];
-      const claim = async () => (await get()).claims.find((c) => c.scenario === 'professional');
+      const claim = async () => (await get()).claims.find((c) => c.scenario === scenario);
       const move = async (action, options = {}, specialist) => {
         const c = await claim();
         const role = ['approve', 'review_update'].includes(action)
@@ -181,7 +186,7 @@ async function exercise(transport, response) {
         note: 'Check terms.',
       });
       const original = (await store.overview()).rows.find(
-        (row) => row.id === run.claims.find((c) => c.scenario === 'professional').id,
+        (row) => row.id === run.claims.find((c) => c.scenario === scenario).id,
       );
       assert.equal(original.escalatedAt, (await claim()).updates.at(-1).at);
       assert.equal(original.teamSince, original.escalatedAt);
@@ -254,6 +259,8 @@ async function exercise(transport, response) {
       }
       const reserved = await claim();
       assert.equal(reserved.payment, 'RESERVED');
+      assert.equal(reserved.review.total, expectedCents);
+      assert.equal(reserved.submission.type, facility ? '837I' : '837P');
       const instruction = { clientReference: reserved.id, amountCents: reserved.review.total };
       await checkPending('finance', {
         id: reserved.id,
@@ -265,7 +272,7 @@ async function exercise(transport, response) {
       const accepted = await bank.client.lookup(instruction);
       assert.equal(accepted.state, 'ACCEPTED');
       assert.equal(bank.submissions(), 1);
-      assert.equal(await bank.client.availableCents(), 487500);
+      assert.equal(await bank.client.availableCents(), 500000 - expectedCents);
       await worker.close();
       worker = await localRuns(url, root, lab);
       await worker.tick();
@@ -290,7 +297,7 @@ async function exercise(transport, response) {
         : JSON.parse(sent.get(paths.remit + documentId + '.json'));
       assert.equal(remit.documentId, documentId);
       assert.equal(remit.trace, c.id);
-      assert.equal(remit.amount, 12500);
+      assert.equal(remit.amount, expectedCents);
       if (ssh) {
         const publisher = ssh.exchange(null);
         const key = documentId + '.json';
@@ -657,8 +664,8 @@ async function exercise(transport, response) {
       assert.ok(summary.docs.some((doc) => doc.id === documentId && doc.state === 'Sent'));
       const register = paymentRegister(await get());
       assert.equal(register.paid, 0);
-      assert.equal(register.outstanding, 12500);
-      assert.equal(register.rows[0].returnedCents, 12500);
+      assert.equal(register.outstanding, expectedCents);
+      assert.equal(register.rows[0].returnedCents, expectedCents);
       assert.equal(await bank.client.availableCents(), 500000);
       assert.equal(bank.submissions(), 1);
       console.log(

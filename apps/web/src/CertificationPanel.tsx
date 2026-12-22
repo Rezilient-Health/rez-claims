@@ -4,6 +4,8 @@ import {
   Certification,
   CertificationLog,
   certificationCases,
+  certificationPreparation,
+  type Overview,
   progressFor,
   ediKey,
   formats,
@@ -25,7 +27,9 @@ export function CertificationPanel({
   draft,
   older,
   settingsRevision,
+  settings,
 }: {
+  settings: Overview['settings'];
   draft: EdiVersion;
   older: boolean;
   settingsRevision: number;
@@ -68,7 +72,7 @@ export function CertificationPanel({
       ) : log ? (
         <RecordPanel
           key={[format, log.length, settingsRevision].join('-')}
-          {...{ draft, format, log, older, settingsRevision }}
+          {...{ draft, format, log, older, settingsRevision, settings }}
         />
       ) : (
         <p>Checking history…</p>
@@ -83,7 +87,9 @@ function RecordPanel({
   log,
   older,
   settingsRevision,
+  settings,
 }: {
+  settings: Overview['settings'];
   settingsRevision: number;
   draft: EdiVersion;
   format: Format;
@@ -96,6 +102,10 @@ function RecordPanel({
   const stale = !!previous && previous.settingsRevision !== settingsRevision;
   const last = stale ? undefined : previous;
   const state = progressFor(stale ? [] : log.map((x) => x.entry));
+  const preparation = certificationPreparation(draft.profile, format, settings);
+  const plan = stale ? undefined : log.slice().reverse().find(x => x.entry.action === 'prepare')?.entry;
+  const [retesting, retest] = useState(false);
+  const accepted = state.response === 'Accepted';
   const [action, choose] = useState(
     !last ? 'prepare' : state.complete && !state.response ? 'response' : 'test',
   );
@@ -133,6 +143,8 @@ function RecordPanel({
               ? 'Settings changed or were unverified. Record a new test plan for this direction.'
               : !last
                 ? 'Record the test plan first.'
+                : state.response === 'Declined'
+                  ? 'Written test response · Declined. Review the reply and record a retest.'
                 : state.response
                   ? 'Written test response · ' + state.response
                   : state.complete
@@ -146,6 +158,30 @@ function RecordPanel({
         Settings revision {settingsRevision} · Test evidence only. Live exchange and Epic posting
         require separate approval.
       </p>
+      {!older && (
+        <details className="edi-result cert-preparation">
+          <summary>
+            Saved configuration · {preparation.gaps.length
+              ? preparation.gaps.length + (preparation.gaps.length === 1 ? ' section to review' : ' sections to review')
+              : 'Fields complete'}
+          </summary>
+          <p>Test responses do not confirm these settings. Saving changes requires a new plan.</p>
+          {preparation.gaps.map(([section, items]) => (
+            <div key={section}>
+              <strong>{section}</strong>
+              <p>{items.join(' · ')}</p>
+            </div>
+          ))}
+          <div>
+            <strong>Integration routes · {format === '835' ? 'Outbound' : 'Inbound'}</strong>
+            <p>{preparation.route}</p>
+            {preparation.reply && <p>Reply · {preparation.reply}</p>}
+          </div>
+        </details>
+      )}
+      {plan?.action === 'prepare' && !older && (
+        <p className="cert-plan">Test owner · {plan.owner} · Agreed date · {plan.date}</p>
+      )}
       {previous && (
         <details className="edi-result">
           <summary>Results and history · {log.length}</summary>
@@ -181,7 +217,14 @@ function RecordPanel({
             ))}
         </details>
       )}
-      {!older && (
+      {!older && accepted && (
+        <button type="button" className="claim-button" aria-expanded={retesting}
+          onClick={() => { retest(!retesting); choose('test'); setError(''); mutation.reset(); }}
+          disabled={mutation.isPending}>
+          {retesting ? 'Cancel retest' : 'Start a retest'}
+        </button>
+      )}
+      {!older && (!accepted || retesting) && (
         <form
           onChange={(e) => {
             const box = e.currentTarget.querySelector<HTMLInputElement>('[name=confirmed]');
@@ -207,6 +250,7 @@ function RecordPanel({
           }}
         >
           <fieldset disabled={mutation.isPending}>
+            {accepted && <p>Saving a new result or plan moves the accepted response to history. A new written response will be required.</p>}
             {last && (
               <label>
                 Record type

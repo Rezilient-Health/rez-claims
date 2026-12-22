@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1805 · 6.7 Certification preparation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 7.1 Operations reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.5–6.6 Mixed intake and EDI inspection · local, pending acceptance |
-| Current item | 6.7 Certification preparation · RP-1805 |
+| Previous item | 6.7–6.8 Direction-specific certification rehearsal · local, pending acceptance |
+| Current item | 7.1 Operations reporting · RP-1743 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1726-mixed-responses / 246ce2c |
-| Scope / paths | Mixed-file receipts, controls, EDI inspector and certification |
-| Next concrete step | Verify direction-specific test evidence, ownership and prerequisites for each approved revision. |
-| Next item in phase | 6.8 Certification execution · RP-1805 · awaiting external inputs |
-| Next queued package | 6.8 Certification execution · RP-1805 · awaiting external inputs |
+| Branch / base | work/rp-1805-direction-readiness / cafa578 |
+| Scope / paths | EDI settings, synthetic exchange recovery and queue aging |
+| Next concrete step | Compare stage, ownership, overdue and missing timing evidence in the queue against operational alerts. |
+| Next item in phase | 7.2 Financial reporting · RP-1752 |
+| Next queued package | 7.2 Financial reporting · RP-1752 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 420 local checks passed, 21 diagrams cover 213 actions. The intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 6.7–6.8 Direction-specific certification rehearsal
+
+RP-1805 · Admin can compare saved identifiers, response rules, paths and release timing separately from a written test response. Verified cancellation, decline, stale settings and draft history. The browser selector initially matched both owner entries. Reran with the exact plan date. Reviewed phone and desktop screens and diagram. All 422 local checks passed. Separate HTTP and SFTP runs verified the $125 professional and $400 facility examples through rejection recovery, restore, one remittance and bank return. Generated JSON only. R10 and R11 await external certification and Epic proof. Live access remains disabled.
 
 ## December 21 · 6.5–6.6 Mixed intake and EDI inspection
 

@@ -5,7 +5,7 @@ import { EdiExamples } from './EdiExamples.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  blankEdiProfile, ediGuides, ediKey, EdiLibrary, EdiProfile, EdiVersion, wakeMedDraft,
+  type Overview, blankEdiProfile, ediGuides, ediKey, EdiLibrary, EdiProfile, EdiVersion, wakeMedDraft,
 } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
 import './ediTemplates.css';
@@ -58,7 +58,7 @@ function download(p: EdiProfile, revision: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function EdiTemplates({ disabled, settingsRevision }: { disabled: boolean; settingsRevision: number }) {
+export function EdiTemplates({ disabled, settings, settingsRevision }: { settings: Overview["settings"]; disabled: boolean; settingsRevision: number }) {
   const { read, confirm } = useWorkspaceEvidence();
   const query = useQuery({
     queryKey: key, retry: false, refetchOnWindowFocus: false,
@@ -75,12 +75,12 @@ export function EdiTemplates({ disabled, settingsRevision }: { disabled: boolean
       <h2>EDI templates</h2>
       <p>Manage partner requirements separately from active connections. All versions are drafts. Use test identifiers only and keep credentials out of these fields.</p>
       {query.isError ? <div role="alert">Could not load templates. <button className="claim-button" onClick={() => query.refetch()}>Retry</button></div>
-        : query.data ? <Editor settingsRevision={settingsRevision} library={query.data} disabled={disabled} /> : <p role="status">Loading templates…</p>}
+        : query.data ? <Editor settings={settings} settingsRevision={settingsRevision} library={query.data} disabled={disabled} /> : <p role="status">Loading templates…</p>}
     </section>
   );
 }
 
-function Editor({ library, disabled, settingsRevision }: { library: EdiVersion[]; disabled: boolean; settingsRevision: number }) {
+function Editor({ library, disabled, settings, settingsRevision }: { settings: Overview["settings"]; library: EdiVersion[]; disabled: boolean; settingsRevision: number }) {
   const client = useQueryClient();
   const submit = useWorkspaceSubmit();
   const latest = new Map<string, EdiVersion>();
@@ -236,7 +236,7 @@ function Editor({ library, disabled, settingsRevision }: { library: EdiVersion[]
           {field('batching', ['Confirm', 'By payee', 'By payment', 'One claim'])}
         </div>}
         {section === 'Certification' && (base && !dirty && draft.environment==='Test'
-          ? <CertificationPanel settingsRevision={settingsRevision} key={JSON.stringify([id,base.version])} draft={base} older={older}/>
+          ? <CertificationPanel settings={settings} settingsRevision={settingsRevision} key={JSON.stringify([id,base.version])} draft={base} older={older}/>
           : <p>Save a Test template before recording certification evidence.</p>)}
         {section === 'Compare 835' && <EdiPair key={JSON.stringify(draft)} profile={draft} />}
         {section === 'Test routes' && (valid.success
