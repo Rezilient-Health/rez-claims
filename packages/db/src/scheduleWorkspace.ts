@@ -197,12 +197,33 @@ export function scheduleWorkspace(
                   followup?: string;
                 };
                 codingHistory: { line: string; route: string; rejected: unknown[] }[];
+                pricingHistory: unknown;
                 disputes: unknown;
                 requested: Date | null;
                 outcome: string | null;
               }>
             >`
  SELECT COALESCE((
+ SELECT jsonb_agg(jsonb_build_object(
+   'revision',old.revision,'outcome',finding.outcome,
+   'recordedAt',to_char(ev.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+   'schedule',old.evidence->>'schedule','reason',old.evidence#>>'{gate,reason}',
+   'entries',CASE WHEN finding.outcome='CONFIRM_COMPARISON'
+     THEN old.evidence#>'{gate,matches}' ELSE '[]'::jsonb END,
+   'line',old.evidence#>>'{rateEvidence,line}','service',old.evidence#>>'{rateEvidence,service}',
+   'date',old.evidence#>>'{rateEvidence,date}') ORDER BY old.revision DESC)
+ FROM local_schedule_tasks old
+ JOIN local_schedule_reviews finding ON finding.task_id=old.id AND finding.confirmed
+ JOIN audit_events ev ON ev.id=finding.event_id AND ev.entity='schedule_task' AND ev.entity_id=old.id
+   AND ev.action=finding.outcome AND ev.employee_role='pricing' AND ev.employee_id IS NOT NULL
+ WHERE old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal AND old.revision<t.revision
+ AND finding.outcome IN ('REQUEST_EVIDENCE','CONFIRM_COMPARISON')
+ AND old.evidence->>'owner'='pricing' AND t.evidence->>'owner'='pricing'
+ AND old.evidence->>'organization'=t.evidence->>'organization'
+ AND old.evidence->>'group'=t.evidence->>'group'
+ AND old.evidence->>'archive'=t.evidence->>'archive'
+ AND old.evidence->>'assignmentHash'=t.evidence->>'assignmentHash'
+ ),'[]'::jsonb) AS "pricingHistory", COALESCE((
  SELECT jsonb_agg(jsonb_build_object('requestId',old.id,'reason',d.reason,'amount',d.amount,
  'deadline',to_char(d.deadline,'YYYY-MM-DD'),'reference',d.reference,
  'contract',old.evidence->>'schedule','owner',old.evidence->>'owner',

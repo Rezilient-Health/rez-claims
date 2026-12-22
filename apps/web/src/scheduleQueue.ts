@@ -119,5 +119,11 @@ export function scheduleQueueItem(row: Row): {
   if (row.inspected) return { state: 'Review', next: 'Inspection confirmed · Record a finding' };
   if (row.codingHistory?.length)
     return { state: 'Review', next: 'Follow-up closed · Check the current comparison' };
+  if (row.rateEvidence)
+    return { state: 'Review', next: 'Inspect the submitted line and dated terms' };
+  if (row.comparable && row.pricingHistory?.[0]?.outcome === 'REQUEST_EVIDENCE')
+    return { state: 'Review', next: 'Compare the revised terms with the earlier request' };
+  if (row.comparable && row.pricingHistory?.length)
+    return { state: 'Review', next: 'Review this revision before confirming again' };
   return { state: 'Review', next: '' };
 }

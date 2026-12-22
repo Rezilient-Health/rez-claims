@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 1.8 Role-specific review · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 2.1 Original claim linkage · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.7 Recheck rejected mappings · local, pending acceptance |
-| Current item | 1.8 Role-specific review · RP-1743 |
+| Previous item | 1.8 Pricing history across rechecks · local, pending acceptance |
+| Current item | 2.1 Original claim linkage · RP-1724 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1801-mapping-recheck / 2a86e88 |
-| Scope / paths | Revenue Integrity and internal mapping follow-up |
-| Next concrete step | Inspect queue ownership, action visibility and handoffs after a revised mapping |
-| Next item in phase | 1.9 Coding ownership · RP-1801 |
-| Next queued package | 1.9 Coding ownership · RP-1801 |
+| Branch / base | work/rp-1743-pricing-history / 511a78d |
+| Scope / paths | Role-specific Pricing handoff and claim history |
+| Next concrete step | Verify payer control scope and conflicting originals across replacement and void processing |
+| Next item in phase | 2.2 Unpaid replacement comparison · RP-1736 |
+| Next queued package | 2.2 Unpaid replacement comparison · RP-1736 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 1.8 Pricing history across rechecks
+
+Pricing now sees confirmed comparisons and evidence requests from matching earlier revisions, including their service and allowed amounts. Prior decisions cannot preselect the current finding. Passed 428 checks, the managed seven-revision drill, schedule inbox isolation, responsive diagram checks and phone and desktop visual review. Lane 1.9 remains open under R08 for written HB and PB ownership decisions. Automated denials remain disabled.
 
 ## December 21 · 1.7 Recheck rejected mappings
 

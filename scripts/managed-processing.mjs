@@ -826,6 +826,14 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.equal(rechecked.length, 3);
     for (const task of rechecked) {
       assert.equal(task.revision, 3);
+      assert.equal(task.pricingHistory.length, 1);
+      const [prior] = task.pricingHistory;
+      assert.ok(Date.parse(prior.recordedAt));
+      assert.deepEqual({ ...prior, recordedAt: undefined }, {
+        revision: 1, schedule: 'SYN-ROUTE-1', outcome: 'REQUEST_EVIDENCE', entries: [],
+        service: '71046', line: '2', date: '2026-12-08', reason: 'RATE_MISSING',
+        recordedAt: undefined,
+      });
       assert.equal(task.outcome, null);
       assert.equal(task.inspected, false);
       assert.equal(task.guidance, null);
@@ -844,6 +852,38 @@ await browserSandbox(async ({ url, db, root }) => {
     );
     const correctedTask = await w.process(settings.receipts[0].id, 1);
     const assisted = rechecked.find((r) => r.taskId === correctedTask.taskId);
+    for (const actor of [admin, reviewer, finance]) {
+      assert.ok((await w.inbox(actor)).rows.every(row => row.pricingHistory.length === 0));
+    }
+    const nextPricing = await issue('pricing');
+    await withControlBrowser(root, receipts, async (page, origin) => {
+      await page.goto(origin + '/');
+      const panel = page.getByRole('region', { name: 'Schedule review' });
+      const current = panel.locator('.schedule-row').filter({ hasText: assisted.taskId.slice(0, 8) });
+      await current.getByText('Compare the revised terms with the earlier request').click();
+      const history = panel.locator('.pricing-history');
+      await history.getByText('Pricing history · 1').click();
+      await history.getByText('Line 2 · 71046 · 2026-12-08').waitFor();
+      await history.getByText('Current entry P2 · $10.00 allowed').waitFor();
+      assert.ok((await history.innerText()).includes('SYN-ROUTE-1'));
+      assert.equal(await panel.getByLabel('Finding', { exact: true }).inputValue(), '');
+      assert.ok(await panel.getByRole('button', { name: 'Record finding' }).isDisabled());
+      for (const width of [320, 768, 1440]) {
+        await page.setViewportSize({width, height: 950});
+        assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.SCOPE_SHOTS) await panel.locator('.schedule-proof').screenshot({
+          path: process.env.SCOPE_SHOTS + 'history-' + width + '.png',
+        });
+      }
+      await page.reload();
+      await current.click();
+      assert.equal(await history.evaluate(el => el.open), false);
+      assert.equal(await panel.getByLabel('Finding', { exact: true }).inputValue(), '');
+    }, local, 'dist', {
+      access: Object.assign(() => verify(nextPricing), { signOut: verify.signOut }),
+      schedule: () => w,
+    });
+    assert.deepEqual((await w.inbox(pricing)).rows.find(r => r.taskId === assisted.taskId), assisted);
     await w.command(pricing, { ...request(assisted), outcome: 'CONFIRM_COMPARISON' });
     const signed = (await w.inbox(pricing)).rows.find((r) => r.taskId === correctedTask.taskId);
     assert.deepEqual(
@@ -852,6 +892,13 @@ await browserSandbox(async ({ url, db, root }) => {
     );
     await activate(3);
     await tick();
+    const reopened = await w.process(settings.receipts[0].id, 1);
+    const decisions = (await w.inbox(pricing)).rows.find(r => r.taskId === reopened.taskId);
+    assert.deepEqual(decisions.pricingHistory.map(p => [p.revision, p.outcome]),
+      [[3, 'CONFIRM_COMPARISON'], [1, 'REQUEST_EVIDENCE']]);
+    assert.deepEqual(decisions.pricingHistory[0].entries, assisted.matches);
+    assert.equal(decisions.outcome, null);
+    assert.equal(decisions.inspected, false);
     const competing = (await w.inbox(pricing)).rows.find((r) => r.reason === 'AMBIGUOUS_RATE');
     assert.equal(competing.rateEvidence.line, '2');
     assert.deepEqual(
@@ -1085,6 +1132,11 @@ await browserSandbox(async ({ url, db, root }) => {
     resumed = (await w.inbox(signer)).rows.filter(r => r.codingHistory?.length);
     assert.equal(resumed.length, 2);
     const revisedMapping = await mappingRow();
+    const finalCheck = await w.process(settings.receipts[0].id, 1);
+    const finalPricing = (await w.inbox(signer)).rows.find(r => r.taskId === finalCheck.taskId);
+    const comparison = finalPricing.pricingHistory.find(h => h.outcome === 'CONFIRM_COMPARISON');
+    assert.equal(comparison.entries.find(m => m.line === '2').allowedCents, 1000);
+    assert.equal(finalPricing.matches.find(m => m.line === '2').allowedCents, 1050);
     assert.equal(revisedMapping.revision, 7);
     assert.equal(revisedMapping.codingHistory[0].mappingBlocked, false);
     assert.equal(revisedMapping.matches.find(m => m.line === '2').allowedCents, 1050);
@@ -1096,6 +1148,19 @@ await browserSandbox(async ({ url, db, root }) => {
         await page.goto(origin + '/');
         const panel = page.getByRole('region', { name: 'Schedule review' });
         const filter = panel.getByLabel('Filter schedule work');
+        const historyRow = panel.locator('.schedule-row').filter({ hasText: finalPricing.taskId.slice(0, 8) });
+        await historyRow.click();
+        const history = panel.locator('.pricing-history');
+        await history.locator('summary').click();
+        await history.getByText('Line 2 · P2 · $10.00 previously allowed').waitFor();
+        await history.getByText('Current entry P2 · $10.50 allowed').first().waitFor();
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.SCOPE_SHOTS) await history.screenshot({
+            path: process.env.SCOPE_SHOTS + 'revised-' + width + '.png',
+          });
+        }
         await filter.selectOption('Waiting');
         assert.equal(await panel.locator('.schedule-row').count(), 1);
         await panel.getByText('Await Revenue Integrity confirmation').waitFor();

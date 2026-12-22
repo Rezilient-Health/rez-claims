@@ -98,7 +98,10 @@ LB --> LC{Accept guidance?}
 LC -->|No| N
 LC -->|Yes| LD[Prepare request for separate confirmation]
 LD --> N
-N --> NA[Assigned team inspects evidence]
+N --> PH{Prior Pricing decisions for the same assigned submission?}
+PH -->|Yes| HIST[Compare prior requests and confirmations with current line evidence]
+HIST --> NA[Assigned team inspects evidence]
+PH -->|No| NA
 NA --> O{Current revision and explicit employee confirmation?}
 O -->|No| P[Keep held and refresh evidence]
 O -->|Yes| Q[Record comparison, request or dispute and retain hold]

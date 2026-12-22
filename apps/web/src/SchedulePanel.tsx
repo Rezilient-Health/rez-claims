@@ -305,6 +305,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <small>
                     Claim {row.ordinal} in this submission · Task {row.taskId.slice(0, 8)}
                   </small>
+                  {row.pricingHistory?.length ? <PricingHistory row={row} /> : null}
                   {row.confirmedRoster && <b>Benefits verified roster {row.confirmedRoster}</b>}
                   {row.participation && (
                     <ProviderFinding
@@ -757,6 +758,37 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
         </div>
       )}
     </div>
+  );
+}
+
+function PricingHistory({ row }: { row: ScheduleInbox['rows'][number] }) {
+  const history = row.pricingHistory!;
+  return (
+    <details className="pricing-history">
+      <summary>Pricing history · {history.length}</summary>
+      {history.map((prior) => {
+        const match = row.comparable && prior.line && row.matches.find(m => m.line === prior.line);
+        return (
+          <div key={prior.revision}>
+            <b>{prior.outcome === 'REQUEST_EVIDENCE' ? 'Evidence requested' : 'Comparison confirmed'}</b>
+            <small>Revision {prior.revision} · {prior.schedule} · {new Date(prior.recordedAt).toLocaleString()}</small>
+            {prior.entries.map((entry) => {
+              const current = row.comparable && row.matches.find(m => m.line === entry.line);
+              return (
+                <div key={entry.line}>
+                  <span>Line {entry.line} · {entry.entry} · {currency.format(entry.allowedCents / 100)} previously allowed</span>
+                  {current && <strong>Current entry {current.entry} · {currency.format(current.allowedCents / 100)} allowed</strong>}
+                </div>
+              );
+            })}
+            {prior.line && <span>Line {prior.line} · {prior.service} · {prior.date}</span>}
+            {prior.outcome === 'REQUEST_EVIDENCE' && <span>{title(prior.reason)}</span>}
+            {match && <strong>Current entry {match.entry} · {currency.format(match.allowedCents / 100)} allowed</strong>}
+          </div>
+        );
+      })}
+      <small>Previous decisions apply only to the revision shown. Payment stays on hold.</small>
+    </details>
   );
 }
 

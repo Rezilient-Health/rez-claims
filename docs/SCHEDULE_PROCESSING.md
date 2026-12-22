@@ -116,6 +116,12 @@ The assigned Pricing employee confirms inspection before recording a request or 
 
 Run `node scripts/managed-processing.mjs` against the disposable test database to verify the two visible rates, excluded site, manual confirmation and held request. The [workflow](workflows/schedule-gates.md) awaits revision approval.
 
+## Previous Pricing decisions · RP-1743
+
+On the Review queue, open an assigned schedule task and expand **Pricing history**. A new comparison shows the prior evidence request, service, date and current matching amount. When Pricing already confirmed a comparison, review each previously allowed amount alongside the current entry. An unmatched line has no current amount.
+
+History includes confirmed evidence requests and comparisons signed by Pricing for the same employer, group, assignment, archive, receipt and claim ordinal. The newest decision appears first. No employee identifiers, drafts or model output are returned in this history. A colleague can read the old finding without inheriting a signature, finding selection or approval. Coding responses and disputes retain their separate histories.
+
 ## Coding and mapping follow-up · RP-1801
 
 In the managed Pricing inbox, inspect the affected service and signed terms. A missing or competing rate alone cannot establish a coding error. Request signed terms if the cause is uncertain. The two additional findings require an assigned original claim, a current evidence inspection by the signing Pricing employee and a separate confirmation. A changed selection clears confirmation.

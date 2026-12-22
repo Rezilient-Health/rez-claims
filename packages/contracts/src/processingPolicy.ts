@@ -412,6 +412,17 @@ export const ScheduleInbox = z.strictObject({
           }),
         )
         .optional(),
+      pricingHistory: z.array(z.strictObject({
+        revision: z.int().positive(),
+        outcome: z.enum(['REQUEST_EVIDENCE', 'CONFIRM_COMPARISON']),
+        entries: z.array(z.strictObject({ line: key, entry: key, allowedCents: z.int().positive() })),
+        recordedAt: z.iso.datetime(),
+        schedule: key,
+        reason: key,
+        line: key.nullable(),
+        service: key.nullable(),
+        date: z.iso.date().nullable(),
+      })).optional(),
       codingHistory: z
         .array(
           z.strictObject({
