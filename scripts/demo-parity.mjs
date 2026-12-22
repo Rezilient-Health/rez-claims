@@ -6,6 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPreview, createApiServer } from '@rez-claims/api';
+import { demoPaymentAudit } from '@rez-claims/contracts';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
@@ -133,8 +134,101 @@ async function walkthrough(assisted) {
       .find((c) => c.id === claim.id);
     assert.equal(restarted.run, claim.run + 1);
     assert.deepEqual(restarted.history.slice(0, actions.length), claim.history);
+    // Review and settlement may arrive in either order. A changed bank state
+    // invalidates a draft attestation, even when the delivery ID stays the same.
+    await page.setViewportSize({ width: 1440, height: 940 });
+    const corrections = [];
+    const audits = [demoPaymentAudit(claim, claim.run)];
+    assert.equal(audits[0].netPaid, 0);
+    for (const [kind, settleFirst] of [
+      ['TA1', true],
+      ['999', false],
+      ['999', true],
+      ['TA1', false],
+    ]) {
+      if (corrections.length) {
+        page.once('dialog', (d) => d.accept());
+        await button('Restart demo').click();
+        await button('Archive file').waitFor();
+      }
+      for (const action of [
+        ...presentationActions.slice(0, 5),
+        ...presentationActions.slice(7, 15),
+      ]) {
+        if (!assisted) {
+          await button('Review manually').or(button(action)).first().waitFor();
+          if (await button('Review manually').isVisible()) await button('Review manually').click();
+        }
+        await button(action).click();
+      }
+      await button('Simulate ' + kind + ' rejection').click();
+      const evidence = page.getByRole('region', { name: '835 rejection evidence' });
+      await evidence.getByText('FinThrive · ' + kind + ' rejected').waitFor();
+      const current = () => demo.list().find((row) => row.id === claim.id);
+      const run = current().run;
+      const delivery = '835-' + claim.id + '-' + run;
+      await evidence.getByText(delivery, { exact: false }).first().waitFor();
+      const confirm = page.getByLabel(/I compared the reply/);
+      const review = button('Record 835 rejection review');
+      assert.ok(await review.isDisabled());
+      await confirm.check();
+      if (settleFirst) {
+        await button('Bank · Simulate bank settlement').click();
+        await evidence.getByText('Demo Bank · Settled').waitFor();
+        assert.equal(current().stage, 'settledRejected835');
+        assert.ok(!(await confirm.isChecked()));
+        assert.ok(await review.isDisabled());
+        await confirm.check();
+        const saved = structuredClone(current());
+        demo = createPreview(dir);
+        await page.reload();
+        await review.waitFor();
+        assert.deepEqual(current(), saved);
+        assert.ok(!(await confirm.isChecked()));
+        assert.ok(await review.isDisabled());
+        await confirm.check();
+      }
+      await review.click();
+      if (!settleFirst) {
+        await button('Simulate bank settlement').waitFor();
+        assert.equal(current().stage, 'reviewed835');
+        await button('Simulate bank settlement').click();
+      }
+      await evidence.getByText('Demo Bank · Settled').waitFor();
+      await review.waitFor({ state: 'detached' });
+      await page.getByText('Awaiting 835 correction', { exact: true }).first().waitFor();
+      assert.equal(await toggle.getAttribute('aria-checked'), String(assisted));
+      for (const forbidden of [
+        'Reconcile payment',
+        'Pay provider via Demo Bank',
+        'Send simulated 835',
+      ])
+        assert.equal(await button(forbidden).count(), 0);
+      const persisted = createPreview(dir)
+        .list()
+        .find((row) => row.id === claim.id);
+      const report = demoPaymentAudit(persisted, run);
+      assert.equal(report.stage, 'awaitingCorrection');
+      assert.equal(report.delivery, delivery);
+      assert.equal(report.netPaid, 106000);
+      const steps = report.events.map((event) => event.action);
+      for (const action of [
+        'Record initiation',
+        'Send remittance',
+        'Confirm settlement',
+        'Record 835 rejection review',
+      ])
+        assert.equal(steps.filter((step) => step === action).length, 1);
+      assert.deepEqual(
+        report.events.filter((event) => event.replyDelivery).map((event) => event.replyDelivery),
+        [delivery, delivery],
+      );
+      for (const prior of audits) assert.deepEqual(demoPaymentAudit(persisted, prior.run), prior);
+      audits.push(report);
+      corrections.push({ steps, delivery, netPaid: report.netPaid });
+    }
     assert.deepEqual(errors, []);
-    return final;
+    return { ...final, corrections };
   } finally {
     await browser?.close();
     await web?.close();
@@ -144,3 +238,6 @@ async function walkthrough(assisted) {
   }
 }
 assert.deepEqual(await walkthrough(false), await walkthrough(true));
+console.log(
+  'Manual and assisted returns, TA1 and 999 rejections passed in both settlement orders. Prior audits preserved.',
+);
