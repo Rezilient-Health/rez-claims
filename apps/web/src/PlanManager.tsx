@@ -87,19 +87,20 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
   if (q.isError || (row && row.revision !== revision))
     return <small>Plan comparison unavailable. Refresh the claim before linking.</small>;
   if (!row) return <small>Checking plan history…</small>;
-  const request = row.linked ?? row.candidate ?? row.request;
+  const groupConflict = row.status === 'Group conflict';
+  const request = groupConflict ? undefined : row.linked ?? row.candidate ?? row.request;
   return (
     <div className="plan-shadow">
       <strong>Plan lookup · {row.status}</strong>
-      <small>
+      {!groupConflict && <small>
         {row.group
           ? row.group + ' · ' + row.plan
           : 'Confirm dated enrollment before linking a plan.'}
-      </small>
+      </small>}
       <ClaimHistory key={id + revision} id={id} />
       {row.routing && (
         <div className="plan-route">
-          <strong>{row.routing.status}</strong>
+          <strong>{groupConflict ? 'Benefits review required' : row.routing.status}</strong>
           <small>Service date · {row.date}</small>
           {'schedule' in row.routing && (
             <>
@@ -162,13 +163,13 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
           {row.candidate ? 'Link existing change request' : 'Create plan change request'}
         </button>
       )}
-      {row.linkedStatus && (
+      {!groupConflict && row.linkedStatus && (
         <small role="status">
           Plan Manager · {row.linkedStatus}
           {row.linkedStatus === 'Pending approval' && ' · Independent Admin review required.'}
         </small>
       )}
-      {plan && !row.group && (
+      {!groupConflict && plan && !row.group && (
         <small>
           Claim only. Ask an internal Admin to confirm coverage for {row.date} in Operations →
           Employers, then reopen this claim to submit the rule.

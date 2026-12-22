@@ -33,6 +33,11 @@ function version(n: number, at: string, from = start): PlanEvent[] {
   ];
 }
 const events = [...version(1, '2026-01-01T00:00:00Z'), ...version(2, '2026-03-01T00:00:00Z')];
+test('a conflicting submitted group cannot expose the enrolled provision', () => {
+  assert.deepEqual(resolvePlan(events, [coverage], { ...input, submittedGroup: 'SYN-OTHER' }),
+    { status: 'Group conflict' });
+  assert.equal(resolvePlan(events, [coverage], { ...input, submittedGroup: group }).version, 1);
+});
 test('inclusive dates, prior publication and corrections are reproducible', () => {
   for (const date of [start, end])
     assert.equal(resolvePlan(events, [coverage], { ...input, date }).version, 1);

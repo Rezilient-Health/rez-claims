@@ -57,14 +57,14 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   const asOf = new Date().toISOString();
   const result = resolvePlan(lib.events, lib.coverage, {
     personId: c.person_id,
+    submittedGroup: claim.syntheticParties?.groupNumber,
     date: line.serviceDate,
     service: line.code,
     asOf,
   });
   const route = result.group && result.plan ? planRoute(lib.routes, {
     form: claimForm(claim), group: result.group, plan: result.plan, date: line.serviceDate, asOf,
-    ...(claim.syntheticParties && { submittedGroup: claim.syntheticParties.groupNumber }),
-  }) : undefined;
+  }) : result.status === 'Group conflict' ? { status: result.status } as const : undefined;
   let routing: PlanFinding['routing'];
   if (route?.status === 'Routed') {
     const schedule = await tx.fee_schedules.findUnique({
@@ -351,6 +351,7 @@ export function planManager(db: PrismaClient) {
               line_no: number;
               finding: string;
               person_id: string | null;
+              submitted_group: string | null;
               batch_id: string;
               owner: string | null;
               escalated: boolean;
@@ -358,7 +359,8 @@ export function planManager(db: PrismaClient) {
             }[]
           >`
           SELECT r.claim,r.decision,r.revision,r.line_no,r.finding,
-            c.person_id,c.batch_id,c.owner,c.escalated,c.reasons
+            c.person_id,c.batch_id,c.owner,c.escalated,c.reasons,
+            c.canonical #>> '{syntheticParties,groupNumber}' AS submitted_group
           FROM local_plan_rechecks r JOIN local_claims c ON c.id=r.claim
           WHERE c.claim_state='HELD' AND c.version=r.revision
             AND c.payment_state='NONE' AND c.remit_state='NONE'
@@ -409,6 +411,7 @@ export function planManager(db: PrismaClient) {
               throw Error('STALE');
             const match = resolvePlan(lib.events, lib.coverage, {
               personId: check.person_id,
+              submittedGroup: check.submitted_group ?? undefined,
               service: row.service,
               date: row.date,
               asOf: now,
