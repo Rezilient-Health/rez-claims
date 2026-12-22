@@ -12,6 +12,12 @@ Choose **Review only** for the specialist record or **Claim history** for a sing
 
 Run `npm run test:handoff` against the disposable database. Manifest 12 adds an independent digest of all review links in the fresh exercise. Operations → Tests shows “Review history verified” after a matching restore and restart. Earlier manifests report only the evidence they contain.
 
+## Read a workflow revision
+
+As an Admin, open **Operations → Settings → Workflow diagrams**. Filter by approval status and select the workflow. Check the revision and approval record before using the diagram as a reference. **Read workflow steps** opens by default on phones. Use the selector to jump to a step or follow the named connections using touch or Enter. **Back** retraces your path, including loops. A dotted connection corresponds to a dotted line in the diagram. Changing workflows starts a new path.
+
+The reader uses the same diagram revision as the SVG. It can show pending designs. Following a connection never updates a claim, grants permission or approves a revision.
+
 ## Managed intake recovery
 
 Use one isolated local test root. Only inbound and outbound are exchange paths. The worker retains the original bytes in the private archive. Three additional private directories contain content-addressed milestone records with receipt ID, ordinal, configuration revision, digest and stage. They contain no source filenames, error text or claim payload. These records supplement the database audit. Never use the presence of a file as payment authority.

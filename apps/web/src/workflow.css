@@ -249,3 +249,42 @@
     line-height: 1.35;
   }
 }
+.workflow-reading {
+  margin-block: 12px;
+  background: #eff5ff;
+  border: 1px solid #d3e1f4;
+  border-radius: 10px;
+  padding-inline: 14px;
+}
+.workflow-reader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-bottom: 14px;
+}
+.workflow-reader > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.workflow-reader select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.workflow-reader h4 {
+  margin: 6px 0 0;
+  scroll-margin: 90px;
+}
+.workflow .workflow-reader > button {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  padding: 10px 12px;
+  gap: 4px;
+  font-weight: 500;
+}
+.workflow-reader strong {
+  color: #082543;
+}

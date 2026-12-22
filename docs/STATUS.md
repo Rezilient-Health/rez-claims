@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 8.7 UI and accessibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1757 · 8.8 Demo and regression · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.6 Source access during concurrent reviews · local, pending acceptance |
-| Current item | 8.7 UI and accessibility · RP-1743 |
+| Previous item | 8.7 Accessible workflow steps · local, pending acceptance |
+| Current item | 8.8 Demo and regression · RP-1757 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1720-source-isolation / 91b255c |
-| Scope / paths | Admin workflow viewer and responsive checks |
-| Next concrete step | Verify keyboard and touch navigation of long workflow diagrams and legibility on a phone. |
-| Next item in phase | 8.8 Demo and regression · RP-1757 |
-| Next queued package | 8.8 Demo and regression · RP-1757 |
+| Branch / base | work/rp-1743-diagram-access / edc888a |
+| Scope / paths | Demo parity and recovery |
+| Next concrete step | Check assisted and manual recovery on small screens after an interrupted Demo workflow. |
+| Next item in phase | 8.9 Launch evidence · RP-1755 |
+| Next queued package | 8.9 Launch evidence · RP-1755 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 8.7 Accessible workflow steps
+
+Admin workflow diagrams now include text navigation derived from the same Mermaid graph. The reader opens by default on phones, preserves the selected step across resizing and supports return through decision branches. All 21 diagrams rendered at three widths and restricted roles were denied. Checked Enter, touch, Back, resize and screenshot layouts. All 425 automated checks passed. No workflow approval changed.
 
 ## December 21 · 8.6 Source access during concurrent reviews
 
