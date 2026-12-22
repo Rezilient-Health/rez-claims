@@ -68,6 +68,51 @@ export async function inspectTestPosting(
     }
     rows.set(id, row);
   }
+  const original = scope.originalReport;
+  const linked = new Map<string, number>();
+  if (original) {
+    if (!data || data.source === original.source || !data.rows.some((r) => r.reversedEvent))
+      throw Error('INVALID_REVERSAL_SOURCE');
+    const proof = await files.readPostingReport(original.source, original.sha256);
+    const archived = JSON.parse(proof.toString());
+    const prior = TestPostingReport.parse(archived.data);
+    const authority = TestPostingScope.parse(archived.result?.scope);
+    if (
+      prior.source !== original.source ||
+      Date.parse(prior.observedAt) >= Date.parse(data.observedAt) ||
+      authority.employer !== scope.employer ||
+      authority.digest !== scope.digest ||
+      authority.revision !== scope.revision ||
+      prior.employer !== data.employer ||
+      prior.revision !== data.revision ||
+      prior.digest !== data.digest ||
+      prior.billing !== data.billing ||
+      prior.trace !== data.trace ||
+      prior.payee !== data.payee ||
+      prior.interchange !== data.interchange
+    )
+      throw Error('INVALID_REVERSAL_SOURCE');
+    const services = new Set(expected.map((e) => key(e.claim, e.control, e.line)));
+    const originals = new Map(prior.rows.map((p) => [p.event, p]));
+    const uniqueLines = new Set(prior.rows.map((p) => key(p.claim, p.control, p.line)));
+    if (originals.size !== prior.rows.length || uniqueLines.size !== prior.rows.length)
+      throw Error('INVALID_REVERSAL_SOURCE');
+    for (const row of data.rows) {
+      if (!row.reversedEvent) continue;
+      const previous = originals.get(row.reversedEvent);
+      const service = key(row.claim, row.control, row.line);
+      if (
+        !previous ||
+        previous.reversedEvent ||
+        previous.posted <= 0 ||
+        key(previous.claim, previous.control, previous.line) !== service ||
+        !services.has(service) ||
+        originals.has(row.event)
+      )
+        throw Error('INVALID_REVERSAL_SOURCE');
+      linked.set(service, previous.posted);
+    }
+  }
   const lines = expected.map((e) => {
     const id = key(e.claim, e.control, e.line);
     const row = rows.get(id);
@@ -85,6 +130,14 @@ export async function inspectTestPosting(
     return {
       ...e,
       outcome,
+      ...(row?.reversedEvent &&
+        original && {
+          originalPosting: {
+            source: original.source,
+            event: row.reversedEvent,
+            posted: linked.get(id)!,
+          },
+        }),
       posted: row?.posted ?? null,
       outstanding: row ? e.paid - row.posted : null,
       event: row?.event,

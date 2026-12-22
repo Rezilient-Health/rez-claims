@@ -91,3 +91,13 @@ In the isolated local rehearsal, Finance can acknowledge a previously recorded s
 The test publisher binds one payment trace to one interchange control in the private archive. It checks earlier approval receipts that predate the trace index. Concurrent releases cannot create two outbound files for one trace. After pickup, a missing file or incomplete approval requires investigation. Preserve the archive and verify delivery history before any recovery. No automatic reissue is allowed. A corrected remittance requires a separately approved correction flow.
 
 This is a local test safeguard. Confirm trace uniqueness, partner control scope, corrections and redelivery procedures with Finance and FinThrive before enabling any external exchange.
+
+### Reversal evidence for Epic posting · RP-1803
+
+Finance may supply a trusted `originalReport` reference containing the earlier source ID and SHA-256 of its complete archived posting record. The current report supplies the reversing event, original event, workqueue and service identifiers. Compare the two reports separately from the bank and the 835 acknowledgment.
+
+- Without a prior grant, retain the reported reversal as unresolved. No verified original amount is inferred.
+- With a grant, require an earlier confirmed report for the same employer, revision, billing type, remittance digest, payee, trace and interchange. The original posting must be positive and unique for the same claim, control and service line. The new reversal event cannot reuse a prior event ID.
+- Preserve both records and expose the original event, source and posted cents in the comparison. A reversal still needs Finance investigation. It cannot authorize a recovery or close a discrepancy. To supply missing evidence later, retain the first observation and submit an amended report with a new source reference.
+
+The test adapter assumes one authorized prior report for the reversals in each comparison. Confirm the Epic reference format and multi-report requirements with the posting owner.

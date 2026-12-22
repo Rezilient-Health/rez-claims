@@ -146,6 +146,52 @@ for (const form of ['837I', '837P'] as const)
         await readFile(join(root, 'archive', 'posting-SYN-FULL.json'), 'utf8'),
       );
       assert.deepEqual(stored.data, report);
+      const sha256 = createHash('sha256')
+        .update(await readFile(join(root, 'archive', 'posting-SYN-FULL.json')))
+        .digest('hex');
+      const originalReport = { source: report.source, sha256 };
+      const reverse = {
+        ...report,
+        source: 'SYN-REVERSE',
+        observedAt: '2026-12-21T15:12:11Z',
+        rows: change({
+          event: 'SYN-REVERSE',
+          posted: 0,
+          reversedEvent: first.event,
+          workqueue: 'SYN-W',
+        }),
+      };
+      const inspect = (evidence: unknown, original = originalReport) =>
+        inspectTestPosting(files, batch, profile, { ...scope, originalReport: original }, evidence);
+      await assert.rejects(
+        inspect(reverse, { ...originalReport, sha256: '0'.repeat(64) }),
+        /POSTING_ARCHIVE_MISMATCH/,
+      );
+      await assert.rejects(
+        inspect({ ...reverse, observedAt: report.observedAt }),
+        /INVALID_REVERSAL_SOURCE/,
+      );
+      await assert.rejects(
+        inspect({ ...reverse, rows: [{ ...reverse.rows[0], line: 'SYN-WRONG' }] }),
+        /INVALID_REVERSAL_SOURCE/,
+      );
+      await assert.rejects(
+        inspect({ ...reverse, rows: [{ ...reverse.rows[0], reversedEvent: 'SYN-UNKNOWN' }] }),
+        /INVALID_REVERSAL_SOURCE/,
+      );
+      await assert.rejects(
+        inspect({ ...reverse, rows: [{ ...reverse.rows[0], event: rows[2]!.event }] }),
+        /INVALID_REVERSAL_SOURCE/,
+      );
+      const reversed = await inspect(reverse);
+      assert.equal(reversed.matched, false);
+      assert.equal(reversed.lines[0]!.outcome, 'REVERSED');
+      assert.deepEqual(reversed.lines[0]!.originalPosting, {
+        source: report.source,
+        event: first.event,
+        posted: 7000,
+      });
+      assert.deepEqual(await inspect(reverse), reversed);
       assert.equal(stored.result.scope.employee, 'SYN-F');
     } finally {
       await rm(root, { recursive: true, force: true });
