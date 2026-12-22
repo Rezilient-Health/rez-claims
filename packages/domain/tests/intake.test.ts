@@ -176,3 +176,29 @@ test('a changed submission under one reference stays held and each exact replay 
     ['passed',null], ['held',6], ['rejected',6], ['rejected',10],
   ]);
 });
+
+test('shared coverage cannot make conflicting patient or subscriber evidence an exact replay', () => {
+  const person = {name:'Riley Example', birthDate:'2017-01-02', sex:'Female',
+    address:'100 Example Lane, Sample City, NC 00000'} as const;
+  const subscriber = {...person, name:'Avery Example', birthDate:'1980-01-02'};
+  const parties = {patient:person, subscriber, relationship:'Child', payer:'Example Health Plan',
+    subscriberId:'SYN-SUB-1', groupNumber:'SYN-GROUP-1'} as const;
+  const first = parseCanonicalClaim({...sample, syntheticParties:parties});
+  for (const patch of [
+    {patient:{...person, birthDate:'2017-01-03'}},
+    {patient:{...person, name:'Jordan Example'}},
+    {subscriber:{...subscriber, birthDate:'1979-01-02'}},
+    {relationship:'Self'},
+  ]) {
+    const changed = parseCanonicalClaim({...first, syntheticParties:{...parties,...patch}});
+    assert.deepEqual(intakeChecks(changed,'SYN-P',[first]), {errors:[], holds:['POTENTIAL_DUPLICATE']});
+    const rows = mixedIntake([first, changed, first, changed].map((c, i) => ({
+      ...c, source:{...c.source, claimSegment:6+i*6},
+      lines:c.lines.map(l=>({...l, sourceSegment:l.sourceSegment+i*6})),
+    })), 'SYN-P');
+    assert.deepEqual(rows.map(r=>[r.status,r.matchedSegment]), [
+      ['passed',null], ['held',6], ['rejected',6], ['rejected',12],
+    ]);
+    assert.doesNotMatch(JSON.stringify(rows), /Example|2017|1980/);
+  }
+});

@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1727 · 4.7 Duplicate prevention · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 · 4.8 Zero-pay resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.7 Duplicate prevention
+
+RP-1727 · B5. A conflicting patient, subscriber or relationship could be rejected as an exact duplicate. Changed evidence now requires review. Subsequent exact replays preserve the matching encounter. No party values are added to decision output. Verified all 465 tests, three local worker exercises, mixed receipts, 42 acknowledgment faults and responsive diagrams. PR #229 passed CI. PR #232 at 72c53c8 awaits CI.
 
 ## December 22 · 4.6 Professional and facility pricing
 
@@ -124,15 +128,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.6 Professional and facility pricing · local, pending acceptance |
-| Current item | 4.7 Duplicate prevention · RP-1727 |
+| Previous item | 4.7 Duplicate prevention · local, pending acceptance |
+| Current item | 4.8 Zero-pay resolution · RP-1738 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1736-overlapping-ranges / 28b79d8 |
-| Scope / paths | Signed schedule range conflicts and correction holds |
-| Next concrete step | Verify submitted identity, encounter evidence, replay and duplicate disposition. |
-| Next item in phase | 4.8 Zero-pay resolution |
-| Next queued package | 4.8 Zero-pay resolution |
+| Branch / base | work/rp-1727-duplicate-patient-evidence / 72c53c8 |
+| Scope / paths | Duplicate patient evidence and reviewed pairs |
+| Next concrete step | Check that zero-payment decisions stay bound to verified written evidence across handoffs. |
+| Next item in phase | 4.9 Benefit design |
+| Next queued package | 4.9 Benefit design |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
