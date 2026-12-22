@@ -116,6 +116,13 @@ function Enrollment({
   const [step, choose] = useState<Step>();
   const [confirmed, check] = useState(false);
   const [error, setError] = useState(false);
+  if (row.reason === 'Verify Benefits review')
+    return (
+      <div className="schedule-proof">
+        Ask Benefits to recheck the signed provider findings against the original service lines
+        and dated roster. Payee verification stays on hold until the evidence matches.
+      </div>
+    );
   if (!row.mapping)
     return (
       <div className="schedule-proof">

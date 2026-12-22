@@ -1,3 +1,4 @@
+import { providerEvidence } from './providerEvidence.js';
 import { verifyCorrectionChain, stageCorrection, type StageCorrection } from './correctionChain.js';
 import { activeDispute, decideDispute, type DisputeDecision } from './dispute.js';
 import { DisputeOpening } from '@rez-claims/contracts';
@@ -24,7 +25,6 @@ import {
   type ManagedSettings,
 } from '@rez-claims/contracts';
 import {
-  providerParticipation,
   compareAdjustment,
   submissionGate,
   replacementGate,
@@ -209,37 +209,10 @@ export function createScheduleTasks(
           const roster = policy.providerRoster;
           let providerEvent: string | undefined;
           if (roster && primary === 'Pricing' && item.frequency === '1') {
-            const comparison = providerParticipation(item, policy.organization, roster);
-            if (!('findings' in comparison) || !comparison.findings.length)
-              throw Error('UNVERIFIED_PROVIDER_SOURCE');
-            const matched = comparison.findings.every((f) => f.result === 'Matched');
-            const evidence = {
-              owner: 'benefits',
-              organization: policy.organization,
-              group: policy.group,
-              archive: receipt.sha256,
-              form: item.form,
-              ...(assignment && { assignmentHash: digest(assignment) }),
-              participation: {
-                version: roster.version,
-                through: roster.verifiedThrough,
-                matched,
-                findings: comparison.findings,
-              },
-              lines: item.lines.map((l) => ({
-                line: l.number,
-                billedCents: l.cents,
-                units: l.units,
-                dates: l.dates,
-              })),
-              gate: {
-                reason: 'PROVIDER_REVIEW',
-                status: 'HELD',
-                paymentAllowed: false,
-                line: null,
-                matches: [],
-              },
-            };
+            const evidence = providerEvidence(
+              item, policy, receipt.sha256, assignment && digest(assignment),
+            );
+            const { matched } = evidence.participation;
             const fingerprint = digest({ receiptId, ordinal, policyHash, evidence });
             const previous = await tx.local_schedule_tasks.findFirst({
               where: { receipt_id: receiptId, ordinal, policy_hash: policyHash, fingerprint },

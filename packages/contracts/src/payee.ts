@@ -121,6 +121,7 @@ export const PayeeReviews = z.array(
       'Payee lookup disabled',
       'Verify directory scope',
       'Verify submission',
+      'Verify Benefits review',
       'Verify billing identifiers',
       'Missing payee mapping',
       'Verify service dates',

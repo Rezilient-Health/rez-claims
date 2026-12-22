@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+import { providerEvidence } from './providerEvidence.js';
 import { enrollmentEvidence } from './employerEvidence.js';
 import { createHash } from 'node:crypto';
 import {
@@ -91,31 +93,9 @@ export function payeeWorkspace(
           review.event.entity !== 'schedule_task' ||
           review.event.entity_id !== task.id ||
           review.event.action !== review.outcome ||
-          data.assignmentHash !== digest(assigned) ||
-          (policy.providerRoster && !data.providerEvent)
+          data.assignmentHash !== digest(assigned)
         )
           return;
-        if (policy.providerRoster) {
-          const approval = await tx.local_schedule_reviews.findUnique({
-            where: { event_id: data.providerEvent! },
-            include: { task: true, event: true },
-          });
-          if (
-            !approval?.confirmed ||
-            approval.outcome !== 'CONFIRM_PROVIDER' ||
-            approval.task.receipt_id !== receipt_id ||
-            approval.task.ordinal !== ordinal ||
-            approval.task.policy_hash !== task.policy_hash ||
-            approval.task.revision >= task.revision ||
-            approval.event.entity !== 'schedule_task' ||
-            approval.event.entity_id !== approval.task_id ||
-            approval.event.action !== approval.outcome ||
-            !approval.event.employee_id ||
-            approval.event.employee_role !== 'benefits' ||
-            data.confirmedRoster !== policy.providerRoster.version
-          )
-            throw Error('UNVERIFIED_PROVIDER_REVIEW');
-        }
         if (
           receipt.duplicate_of ||
           !control ||
@@ -140,7 +120,6 @@ export function payeeWorkspace(
         if (!item || item.ordinal !== ordinal || item.frequency !== '1' || item.form !== data.form)
           return;
         const { directory } = config;
-        const result = reviewPayee(item, binding.scope, directory);
         const dates = item.lines
           .flatMap((l) => l.dates)
           .sort()
@@ -157,6 +136,37 @@ export function payeeWorkspace(
           through: dates.at(-1) ?? null,
           paymentAllowed: false,
         };
+        if (policy.providerRoster) {
+          const evidence = providerEvidence(item, policy, receipt.sha256, digest(assigned));
+          const approval = data.providerEvent && await tx.local_schedule_reviews.findUnique({
+            where: { event_id: data.providerEvent! },
+            include: { task: true, event: true },
+          });
+          if (
+            !approval || !approval.confirmed ||
+            !evidence.participation.matched ||
+            !isDeepStrictEqual(approval.task.evidence, evidence) ||
+            approval.task.fingerprint !== digest({
+              receiptId: receipt_id, ordinal, policyHash: task.policy_hash, evidence,
+            }) ||
+            approval.event.actor !== 'benefits' ||
+            approval.outcome !== 'CONFIRM_PROVIDER' ||
+            approval.task.receipt_id !== receipt_id ||
+            approval.task.ordinal !== ordinal ||
+            approval.task.policy_hash !== task.policy_hash ||
+            approval.task.revision >= task.revision ||
+            approval.event.entity !== 'schedule_task' ||
+            approval.event.entity_id !== approval.task_id ||
+            approval.event.action !== approval.outcome ||
+            !approval.event.employee_id ||
+            approval.event.employee_role !== 'benefits' ||
+            data.confirmedRoster !== policy.providerRoster.version
+          ) {
+            if (request) throw Error('UNVERIFIED_PROVIDER_REVIEW');
+            return { ...base, reason: 'Verify Benefits review', base: 0 };
+          }
+        }
+        const result = reviewPayee(item, binding.scope, directory);
         if (!('mapping' in result)) {
           if (request) throw Error('MAPPING_REQUIRED');
           return { ...base, reason: result.reason, base: 0 };
