@@ -32,7 +32,11 @@ J -->|New question from reviewer| E
 J -->|Revised evidence| A
 C -->|Findings complete| I
 I --> U[Admin or observer reviews the single claim timeline]
-U --> V{Confirmed export and current verified evidence?}
+U --> AB{Export scope}
+AB -->|Review only| V{Confirmed export and current verified evidence?}
+AB -->|Claim history| AC{Receipt, claim revisions, ledger and remittance match?}
+AC -->|Yes| V
+AC -->|No| X
 V -->|No| X[Withhold download and refresh]
 V -->|Yes| Y[Record preparation and recheck session before download]
 Y --> Z[Separate linked employee actions, simulations and unverified legacy entries]

@@ -654,6 +654,9 @@ export function reviewAuditCsv(batch: LocalRuns[number], claimId: string) {
 
 export const TimelineRequest = z.strictObject({
   action: z.literal('EXPORT_REVIEW_HISTORY'),
+  lifecycle: z.strictObject({
+    events: z.int().positive(), serviceReviews: z.int().nonnegative(),
+  }).optional(),
   batch: z.uuid(), claim: z.uuid(), version: z.int().nonnegative(),
   updates: z.int().nonnegative(), investigations: z.int().nonnegative(),
   confirmed: z.literal(true),

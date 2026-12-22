@@ -101,6 +101,11 @@
   font-weight: 600;
   color: #174dcc;
 }
+.claim-trail .review-timeline select {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 8px;
+}
 .claim-trail .review-timeline label {
   display: grid;
   align-items: center;

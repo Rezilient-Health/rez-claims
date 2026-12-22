@@ -363,8 +363,8 @@ function Timeline(props: Source) {
           {props.role && ['admin', 'observer', 'sandbox'].includes(props.role) && (
             <>
               <ReviewExport batch={props.batch} id={props.local.id} />
-              {!props.batch.s3Demo && (props.local.updates.length>0 || !!props.local.investigationSteps?.length) &&
-                <TimelineDownload key={[props.local.id,props.local.version,props.local.investigationSteps?.length].join('/')} batch={props.batch.id} claim={props.local}/>}
+              {!props.batch.s3Demo && props.local.events.length>0 &&
+                <TimelineDownload key={[props.local.id,props.local.version,props.local.investigationSteps?.length,props.local.serviceReviews?.length].join('/')} batch={props.batch.id} claim={props.local}/>}
             </>
           )}
           {props.batch.replayOf && (
@@ -450,15 +450,22 @@ function TimelineDownload({batch,claim}:{batch:string;claim:Batch['claims'][numb
   const [message,notify]=useState('');
   const updates=claim.updates.length;
   const investigations=claim.investigationSteps?.length??0;
+  const [full,setFull]=useState(updates+investigations===0);
+  const lifecycle=full?{events:claim.events.length,serviceReviews:claim.serviceReviews?.length??0}:undefined;
   return <details className="review-timeline" onToggle={e=>{if(!e.currentTarget.open)setChecked(false)}}>
-    <summary>Review history · {updates+investigations} actions</summary>
-    <p>Includes team changes, recorded decisions and employee IDs where verified. Note text is excluded.</p>
+    <summary>Export claim history</summary>
+    {updates+investigations>0 && <select aria-label="History to export" value={full?'claim':'review'}
+      onChange={e=>{setChecked(false);notify('');setFull(e.target.value==='claim')}}>
+      <option value="review">Review only</option>
+      <option value="claim">Claim history</option>
+    </select>}
+    <p>{full?'Includes receipt, decisions and recorded payment and remittance events.':'Includes team changes and recorded decisions.'} Verified employee IDs are included. Notes and bank details are excluded.</p>
     <label><input type="checkbox" checked={checked} onChange={e=>{setChecked(e.target.checked);notify('')}}/>
       <span>I confirm this internal export for the selected claim.</span></label>
-    <CsvDownload path="/api/review-history.csv" filename={'review-history-'+claim.id+'.csv'}
-      label="Download review history" className="claim-button"
-      confirmation={{checked,body:JSON.stringify({action:'EXPORT_REVIEW_HISTORY',confirmed:checked,batch,claim:claim.id,version:claim.version,updates,investigations}),
-        onComplete:()=>{setChecked(false);notify('Review history download started.')}}}
+    <CsvDownload key={String(full)} path="/api/review-history.csv" filename={(full?'claim-history-':'review-history-')+claim.id+'.csv'}
+      label={full?"Download claim history":"Download review history"} className="claim-button"
+      confirmation={{checked,body:JSON.stringify({action:'EXPORT_REVIEW_HISTORY',confirmed:checked,batch,claim:claim.id,version:claim.version,updates,investigations,lifecycle}),
+        onComplete:()=>{setChecked(false);notify(full?'Claim history download started.':'Review history download started.')}}}
       notify={notify} refresh={()=>{setChecked(false);void client.invalidateQueries({queryKey:['local-runs']})}}/>
     {message&&<p role="status">{message}</p>}
   </details>
