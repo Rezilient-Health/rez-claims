@@ -170,7 +170,7 @@ For the internal test format, supply source bytes plus a detached signature over
 
 Pricing should obtain a corrected source for invalid settings, duplicate terms or inclusive overlaps within a setting, code system, code width and modifier sequence. Site-specific precedence cannot be inferred. Return source or signature mismatches to the source owner. A conflicting version requires a new version. Never edit accepted source evidence.
 
-The import transaction saves an inactive proposal, audit ID, public key fingerprint, normalized digest and signature. Replaying the same proposal is idempotent. Database guards preserve its terms. Contract authority must separately approve use. Multiple signed versions covering a date remain ambiguous without a verified route. Run node scripts/schedule-tasks.postgres.mjs to verify these controls.
+The import transaction saves an inactive proposal, audit ID, public key fingerprint, normalized digest and signature. Replaying the same verified proposal returns the existing schedule ID, including after sign-off or supersession. It does not add another import event, change the signer or restore an inactive version. Database guards preserve its terms. Contract authority must separately approve use. Multiple signed versions covering a date remain ambiguous without a verified route. Run node scripts/schedule-tasks.postgres.mjs to verify these controls.
 
 ## Mixed-file written responses · RP-1738
 
