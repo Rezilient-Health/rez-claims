@@ -15,6 +15,8 @@ await sandbox((lab) =>
       item('reused-control', 'TA1'),
       item('professional', '999'),
       item('professional', '277CA'),
+      item('facility', '999'),
+      item('facility', '277CA'),
       item('exact-duplicate', '999'),
       item('exact-duplicate', '277CA'),
       item('possible-duplicate', '277CA'),
@@ -47,11 +49,17 @@ await sandbox((lab) =>
           payload,
         ])
       ).rows[0];
+    let faultCount = 0;
     for (const original of targets) {
       const { id, payload } = original;
       const valid = await update(id, payload);
       await store.verifyOutbound(valid);
+      // Swapping real receipt references within a batch must fail even
+      // when the response type and disposition agree.
+      const other = targets.find(r => r.kind === original.kind && r.payload.receipt !== payload.receipt);
+      assert.ok(other);
       for (const change of [
+        { receipt: other.payload.receipt },
         { receipt: randomUUID() },
         { kind: 'other' },
         { synthetic: false },
@@ -69,6 +77,7 @@ await sandbox((lab) =>
         const digest = createHash('sha256').update(JSON.stringify(damaged.payload)).digest('hex');
         await assert.rejects(store.sent(id, digest), /INVALID_ACKNOWLEDGMENT/);
         await update(id, payload);
+        faultCount++;
       }
     }
     const rejected = item('exact-duplicate', '277CA');
@@ -172,7 +181,7 @@ await sandbox((lab) =>
       'Changed receipt, digest and actor blocked approval, reservation, initiation and settlement. Recovery sent one 835.',
     );
     console.log(
-      '42 acknowledgment faults rejected before delivery and at commit. Both related responses held, 24 independent confirmations continued and 26 recovered once.',
+      `${faultCount} acknowledgment faults rejected before delivery and at commit. Both related responses held, 24 independent confirmations continued and 26 recovered once.`,
     );
   }),
 );

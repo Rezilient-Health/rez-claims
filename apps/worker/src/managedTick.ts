@@ -8,7 +8,8 @@ export function managedTick(
   runtime: ReturnType<typeof managedRuntime>,
   receipts: ReturnType<typeof createReceiptStore>,
   archive: Pick<LocalFolderExchangeAdapter, 'readVerifiedArchive'> &
-    Partial<Pick<LocalFolderExchangeAdapter, 'recordIntakeStage'>>,
+    (Pick<LocalFolderExchangeAdapter, 'recordIntakeStage' | 'intakeQuarantined'> |
+      { recordIntakeStage?: never; intakeQuarantined?: never }),
 ) {
   let revision = 0;
   const held = new Set<string>();
@@ -33,6 +34,11 @@ export function managedTick(
         archive.recordIntakeStage?.(row.id, row.ordinal, current, row.sha256, stage);
       let quarantine = false;
       try {
+        if (archive.recordIntakeStage && await archive.intakeQuarantined(row.id, row.ordinal, current, row.sha256)) {
+          held.add(key);
+          failures++;
+          continue;
+        }
         await mark('STARTED');
         const metadata = await receipts.archiveMetadata(row.id);
         if (metadata?.sha256 !== row.sha256) {

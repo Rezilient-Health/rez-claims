@@ -8,6 +8,8 @@ import type { ClaimFileExchangePort, InboundObject, StoredObject } from '@rez-cl
 const areas = ['inbound','archive','outbound','work','quarantine','error'] as const;
 type Area = typeof areas[number];
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+const intakeRecord = (receipt: string, ordinal: number, revision: number, digest: string, stage: string) =>
+  Buffer.from(JSON.stringify({ receipt, ordinal, revision, digest, stage }));
 const isCode = (error: unknown, code: string) =>
   error instanceof Error && 'code' in error && error.code === code;
 
@@ -145,6 +147,22 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     return bytes;
   }
 
+  // Check only this managed receipt and revision. A damaged record or an
+  // inaccessible directory blocks processing until the journal is restored.
+  async intakeQuarantined(receipt: string, ordinal: number, revision: number, digest: string) {
+    for (const stage of ['SOURCE_CHANGED', 'DUPLICATE', 'REUSED_CONTROL']) {
+      const expected = intakeRecord(receipt, ordinal, revision, digest, stage);
+      const path = await this.path('quarantine', hash(expected) + '.json');
+      try {
+        if (!(await this.readFile(path)).equals(expected)) throw Error('INVALID_INTAKE_RECORD');
+        return true;
+      } catch (error) {
+        if (!isCode(error, 'ENOENT')) throw Error('INTAKE_JOURNAL_UNAVAILABLE');
+      }
+    }
+    return false;
+  }
+
   // Private, content-addressed milestones. Never copy source records, partner
   // filenames or error strings into these directories.
   async recordIntakeStage(
@@ -158,7 +176,7 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
       throw Error('INVALID_INTAKE_STAGE');
     const area = stage === 'RETRY' ? 'error' :
       stage === 'STARTED' || stage === 'PROCESSED' ? 'work' : 'quarantine';
-    const data = Buffer.from(JSON.stringify({ receipt, ordinal, revision, digest, stage }));
+    const data = intakeRecord(receipt, ordinal, revision, digest, stage);
     return this.store(area, hash(data) + '.json', data);
   }
 
