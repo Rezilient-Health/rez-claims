@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.5 Claim audit · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1804 · 8.1 Ownership · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.3–7.4 Employer, carrier and stop-loss reporting · local, pending acceptance |
-| Current item | 7.5 Claim audit · RP-1721 |
+| Previous item | 7.5–7.6 Claim audit and export · local, pending acceptance |
+| Current item | 8.1 Ownership · RP-1804 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1756-registered-export-parity / 24106b9 |
-| Scope / paths | Claim history and employee access |
-| Next concrete step | Verify receipt, review, investigation and disposition evidence against a single claim history. |
-| Next item in phase | 7.6 Audit export |
-| Next queued package | 7.6 Audit export |
+| Branch / base | work/rp-1721-claim-audit-scope / 013e7bc |
+| Scope / paths | Queue assignment, exception routing and backup coverage |
+| Next concrete step | Verify primary and backup routing for unowned exceptions and failed deliveries. |
+| Next item in phase | 8.2 Service clocks |
+| Next queued package | 8.2 Service clocks |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 450 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 7.5–7.6 Claim audit and export
+
+Review and claim history exports now distinguish plan, roster and supporting evidence outcomes, retaining confirmed returns. The browser verifies claim, receipt, row count and linked confirmations before download. All 450 local tests passed. Roster, dispute, investigation and specialist drills passed, including rejection of wrong-claim and truncated files. Reviewed desktop and mobile export and workflow views. Diagram approval and the 7.7 reporting agreement remain open.
 
 ## December 22 · 7.3–7.4 Employer, carrier and stop-loss reporting
 

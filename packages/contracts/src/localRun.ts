@@ -662,3 +662,10 @@ export const TimelineRequest = z.strictObject({
   confirmed: z.literal(true),
 });
 export type TimelineRequest = z.infer<typeof TimelineRequest>;
+
+export function timelineHeader(full: boolean) {
+  return 'claim,receipt,source_837_sha256,revision,at_utc,action,role,assigned_to,result,identity,employee,employee_role,event,review,evidence_source,roster,schedule,review_digest' +
+      (full
+        ? ',record_type,reason_code,amount_cents,ledger_entry,source_835_sha256,audit_at_utc'
+        : '');
+}

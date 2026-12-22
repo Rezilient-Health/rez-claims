@@ -158,6 +158,18 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     assert.equal(csv.match(/ROSTER_RECEIVED/g)?.length,3);
     assert.ok(!csv.includes('Benefits verified one active'));
     const returned = await current();
+    const audited = returned;
+    for(const full of [false,true]){
+      const timeline = await store.reviewTimeline({
+        action:'EXPORT_REVIEW_HISTORY',confirmed:true,batch:batch,claim:audited.id,
+        version:audited.version,updates:audited.updates.length,
+        investigations:audited.investigationSteps?.length??0,
+        ...(full && {lifecycle:{events:audited.events.length,serviceReviews:audited.serviceReviews?.length??0}}),
+      },'sandbox');
+      for(const result of ['REQUEST_ROSTER','CONFLICT','RECHECK_PROVIDER'])
+        assert.ok(timeline.includes('Roster '+result+' / SYN-ROSTER-'));
+      assert.ok(!timeline.includes('1234567893') && !timeline.includes('Benefits verified one active'));
+    }
     assert.deepEqual([returned.owner,returned.escalated,returned.claim,returned.payment,returned.remit],
       ['REVIEWER',false,'HELD','NONE','NONE']);
     assert.equal(returned.updates.filter(u=>u.roster_record).length,6);

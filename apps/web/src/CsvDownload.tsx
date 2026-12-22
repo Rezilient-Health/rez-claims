@@ -6,6 +6,7 @@ type Props = {
   confirmation?: { body: string; checked: boolean; onComplete: () => void };
   filename: string;
   expected?: string;
+  validate?: (contents: string) => boolean;
   label: string;
   className?: string;
   notify: (message: string) => void;
@@ -25,6 +26,7 @@ function DownloadButton({
   notify,
   refresh,
   expected,
+  validate,
   className,
 }: Props) {
   const submit = useWorkspaceSubmit();
@@ -70,10 +72,15 @@ function DownloadButton({
       }
       const blob = await res.blob();
       if (controller.signal.aborted) return;
-      if (expected !== undefined) {
+      if (expected !== undefined || validate) {
         const contents = await blob.text();
         if (controller.signal.aborted) return;
-        if (contents !== expected) {
+        if (validate && !validate(contents)) {
+          notify("History changed. Refresh and confirm the selected claim again.");
+          refresh();
+          return;
+        }
+        if (expected !== undefined && contents !== expected) {
           notify('The report changed. Review the refreshed totals before downloading again.');
           refresh();
           return;
