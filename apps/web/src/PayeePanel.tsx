@@ -82,7 +82,11 @@ export function PayeePanel() {
                 </small>
               </span>
               <b>
-                {row.enrollment?.status === 'pending' ? 'Pending independent review' : row.reason}
+                {row.enrollment?.status === 'pending'
+                  ? 'Pending independent review'
+                  : row.reason === 'Review funding group' && !row.fundingRoute
+                    ? 'Verify employer route'
+                    : row.reason}
               </b>
             </button>
             {selected === row.task && (
@@ -147,9 +151,24 @@ function Enrollment({
       {e?.status === 'pending' && e.mine && (
         <p>Another Finance employee must approve this revision.</p>
       )}
-      {row.reason === 'Review funding group' && (
-        <p>Compare the funding group and balance separately before requesting authorization.</p>
-      )}
+      {row.reason === 'Review funding group' &&
+        (row.fundingRoute ? (
+          <div>
+            <strong>Funding group · {row.fundingRoute.funding}</strong>
+            <p>
+              {row.fundingRoute.system} · Employer revision {row.fundingRoute.revision}
+            </p>
+            <p>
+              Network {row.fundingRoute.network} · Fee schedule {row.fundingRoute.schedule}
+            </p>
+            <p>Compare the funding group and available balance before requesting authorization.</p>
+          </div>
+        ) : (
+          <p>
+            Ask Admin to verify the employer route, network and fee schedule for the service dates.
+            Payment stays on hold.
+          </p>
+        ))}
       <p>
         Changes apply to all claims using this mapping. A new revision replaces the current
         enrollment immediately. No funds move.

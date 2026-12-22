@@ -1,7 +1,7 @@
 import type { createLocalClaims } from '@rez-claims/db';
 import { RouteComparison, Participation } from '@rez-claims/contracts';
 import {managedTestRoute} from '@rez-claims/db';
-import { compareEnrollment, reviewPayee, providerParticipation, submissionGate } from '@rez-claims/domain';
+import { verifyEmployerRoute, compareEnrollment, reviewPayee, providerParticipation, submissionGate } from '@rez-claims/domain';
 import { controlScope } from '@rez-claims/db';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
@@ -210,22 +210,8 @@ export async function inspectEmployerRoute(
   if (!item || item.ordinal !== scope.ordinal || item.group !== scope.group ||
       item.frequency !== '1' || item.issues.length || item.drugDetail || !item.lines.length)
     return hold('Verify submission');
-  const form = item.form === '837P' ? 'PB' :
-    item.form === '837I' && item.facility === '13' ? 'HB_OUTPATIENT' : null;
-  const events = (await directory.employers()).history.map(e => e.change).filter(e => e.group === scope.group);
-  if (!form || events.length !== scope.revision || events[0]?.action !== 'register_employer' ||
-      events[0].roster !== scope.roster) return hold('Verify dated setup');
-  const routes = events.filter(e => e.action === 'add_route');
-  for (const line of item.lines) {
-    const date = line.dates[0]?.replace(/^(....)(..)(..)$/, '$1-$2-$3');
-    if (!date || line.dates.length !== 1) return hold('Verify service date');
-    const matched = routes.filter(r => r.plan === scope.plan && r.system === scope.system &&
-      r.location === scope.location && r.start <= date && date <= r.end);
-    const route = matched[0];
-    if (matched.length !== 1 || !route?.comparison?.confirmed ||
-        ![form, 'BOTH'].includes(route.comparison.forms) || route.comparison.network !== scope.network ||
-        route.schedule !== scope.schedule || route.funding !== scope.funding || route.contract !== scope.contract)
-      return hold('Verify dated setup');
-  }
+  const history = (await directory.employers()).history.map(e => e.change);
+  const reason = verifyEmployerRoute(history, scope, item);
+  if (reason) return hold(reason);
   return providerParticipation(item, scope.organization, network);
 }

@@ -1,3 +1,4 @@
+import { RouteComparison } from './employers.js';
 import { z } from 'zod';
 
 const id = z.string().regex(/^SYN-[A-Z0-9-]{1,40}$/);
@@ -84,7 +85,14 @@ export const FinanceHost = z
   .strictObject({
     directory: PayeeDirectory,
     assignments: z
-      .array(z.strictObject({ receipt: z.uuid(), ordinal: z.int().positive(), scope: PayeeScope }))
+      .array(
+        z.strictObject({
+          receipt: z.uuid(),
+          ordinal: z.int().positive(),
+          scope: PayeeScope,
+          route: RouteComparison.optional(),
+        }),
+      )
       .min(1)
       .max(50),
   })
@@ -123,6 +131,15 @@ export const PayeeReviews = z.array(
       'Independent enrollment confirmation required',
       'Review funding group',
     ]),
+    fundingRoute: z
+      .strictObject({
+        system: id,
+        schedule: id,
+        network: id,
+        funding: id,
+        revision: z.int().positive(),
+      })
+      .optional(),
     mapping: id.optional(),
     payee: id.optional(),
     base: z.int().nonnegative(),

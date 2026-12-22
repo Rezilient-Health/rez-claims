@@ -26,7 +26,7 @@ export {
   type BankRecord,
 } from './bank.js';
 export { routingOwner, syntheticRouter, syntheticSetupGaps } from './syntheticRouting.js';
-export { checkEmployerChange } from './employerHistory.js';
+export { checkEmployerChange, verifyEmployerRoute } from './employerHistory.js';
 export { sampleReport, projectReport } from './reportLab.js';
 export { registeredReport, firstServiceInPeriod, coverageLookup } from './registeredReport.js';
 export {

@@ -96,12 +96,55 @@ await browserSandbox(async ({ url, root, db }) => {
       start: '2026-01-01',
       end: '2026-12-31',
     };
+    const site = {
+      system: 'SYN-SYS',
+      plan: scope.plan,
+      location: scope.location,
+      contract: scope.contract,
+      group: scope.group,
+      schedule: policy.scheduleVersion,
+      funding: 'SYN-FBO',
+    };
+    const network = 'SYN-R2',
+      roster = 'SYN-ROSTER';
+    await local.operate({
+      action: 'register_employer',
+      group: scope.group,
+      revision: 0,
+      issuer: 'SYN-I',
+      roster,
+    });
+    const addRoute = (revision, location) =>
+      local.operate({
+        action: 'add_route',
+        ...site,
+        location,
+        revision,
+        start: '2026-01-01',
+        end: '2026-12-31',
+        comparison: { network, forms: 'BOTH', confirmed: true },
+      });
+    await addRoute(1, scope.location);
     const settings = {
       profiles,
       receipts: assignments,
       finance: {
         directory: { scope, rows: [row] },
-        assignments: assignments.map(({ id, ordinal }) => ({ receipt: id, ordinal, scope })),
+        assignments: assignments.map(({ id, ordinal }) => ({
+          receipt: id,
+          ordinal,
+          scope,
+          route: {
+            ...site,
+            organization: scope.organization,
+            enabled: true,
+            receipt: id,
+            ordinal,
+            revision: 2,
+            network,
+            roster,
+          },
+        })),
       },
     };
     const mixed = structuredClone(settings);
@@ -264,6 +307,30 @@ await browserSandbox(async ({ url, root, db }) => {
               step === 'prepare' ? /Another Finance employee/ : /Compare the funding group/,
             )
             .waitFor();
+          if (step === 'approve') {
+            await panel.getByText('Funding group · SYN-FBO').waitFor();
+            for (const width of [1440, 768, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
+              if (process.env.PROVIDER_SHOTS)
+                await panel.screenshot({
+                  path: process.env.PROVIDER_SHOTS + 'route-' + width + '.png',
+                });
+            }
+            const current = (await w.payees(first, authorized)).find((r) => r.task === task);
+            assert.equal(current.reason, 'Review funding group');
+            assert.equal(current.paymentAllowed, false);
+            assert.equal(current.fundingRoute.funding, site.funding);
+            await addRoute(2, 'SYN-NEW');
+
+            await page.reload();
+            await button(/837P/).click();
+            await panel.getByText(/Ask Admin to verify/).waitFor();
+            assert.equal(await panel.getByText(/Funding group · SYN-FBO/).count(), 0);
+            await checkPhonePanel(page, panel);
+            if (process.env.PROVIDER_SHOTS)
+              await panel.screenshot({ path: process.env.PROVIDER_SHOTS + 'stale-320.png' });
+          }
         },
         local,
         'dist',
@@ -282,9 +349,10 @@ await browserSandbox(async ({ url, root, db }) => {
       /ACCESS_CHANGED/,
     );
     await financeVisit(second, 'approve');
-    const current = (await w.payees(first, authorized)).find((r) => r.task === task);
-    assert.equal(current.reason, 'Review funding group');
-    assert.equal(current.paymentAllowed, false);
+    const stale = (await w.payees(first, authorized)).find((r) => r.task === task);
+    assert.equal(stale.fundingRoute, undefined);
+    assert.equal(stale.paymentAllowed, false);
+    assert.equal(stale.enrollment.status, 'approved');
     const revoke = () => submit(second, { base: 2, step: 'revoke' });
     assert.equal(
       (await Promise.allSettled([revoke(), revoke()])).filter((r) => r.status === 'fulfilled')

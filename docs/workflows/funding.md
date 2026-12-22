@@ -16,7 +16,10 @@ X --> K
 M -->|Unconfirmed| K
 M -->|Confirmed| N{Current enrollment and independent Finance confirmation?}
 N -->|Pending changed expired or revoked| K
-N -->|Exact revision verified| P{Separate positive claim approval and funding authority?}
+N -->|Exact revision verified| Y{Current employer route matches site, network, schedule and funding on every service date?}
+Y -->|No| Z[Admin verifies assignment and Finance refreshes. Keep payment on hold]
+Z --> Y
+Y -->|Yes| P{Separate positive claim approval and funding authority?}
 P -->|No| Q[Hold for claims review and Finance authority]
 P -->|Yes| B[Group eligible payments]
 B --> C{Each account covers all its groups in the batch?}
