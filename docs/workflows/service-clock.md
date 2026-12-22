@@ -22,17 +22,21 @@ F4 --> A
 A --> B{Authorized primary or backup?}
 B -->|No| C[Deny access]
 B -->|Yes| D[Replay confirmed history]
-D --> E{Service status}
+D --> DA{Recovered before any action?}
+DA -->|Yes| DB[Hide assignment and reject stale actions]
+DA -->|No| DC[Separate primary, backup and closed assignments]
+DC --> E{Service status}
 E -->|Due soon| F[Remind primary]
 E -->|Overdue| G[Flag backup]
 E -->|Calendar missing| H[Obtain dated shifts]
 E -->|Closed| I[Read history only]
 F --> J[Primary reviews evidence]
-G --> J
+G --> GA[Backup follows up with primary. No automatic reassignment]
+GA --> J
 E -->|Open or suspended| J
 J --> K{Confirmed action}
 K -->|Acknowledge| L[Accept assignment]
-K -->|Transfer| M[Swap owner and backup. Keep time]
+K -->|Transfer| M[Confirm named backup. Keep elapsed time and wait. Require new acknowledgment]
 K -->|Wait| N[Show and apply queue wait policy]
 K -->|Resume| O[Continue remaining time]
 K -->|Close| P[Require acknowledgment and verified recovery]
