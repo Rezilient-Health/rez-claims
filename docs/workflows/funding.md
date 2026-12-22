@@ -2,7 +2,9 @@
 
 ```mermaid
 flowchart TD
-A[Pricing confirms original service comparison. Payment stays blocked] --> J{Lookup enabled for verified scope?}
+A[Pricing confirms original service comparison. Payment stays blocked] --> BR{Required Benefits findings match archived lines and active roster?}
+BR -->|No| BH[Hold this claim and ask Benefits to verify the dated evidence]
+BR -->|Yes or roster gate disabled| J{Lookup enabled for verified scope?}
 J -->|No| K[Finance holds and verifies directory]
 J -->|Yes| L{One approved billing NPI and TIN mapping for all service dates?}
 L -->|Missing expired conflicting or revoked| K

@@ -292,6 +292,17 @@ await browserSandbox(async ({ url, root, db }) => {
           const panel = page.getByRole('region', { name: 'Payee verification' });
           const button = (name) => panel.getByRole('button', { name });
           await button(/837P/).click();
+          if (step === 'held') {
+            await panel.getByText(/Ask Benefits to recheck/).waitFor();
+            assert.equal(await panel.locator('form').count(), 0);
+            await checkPhonePanel(page, panel);
+            for (const width of [1440, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              if (process.env.PROVIDER_SHOTS)
+                await panel.screenshot({path: process.env.PROVIDER_SHOTS + 'held-' + width + '.png'});
+            }
+            return;
+          }
           await button(step === 'prepare' ? 'Prepare enrollment' : 'Approve enrollment').click();
           if (step === 'prepare') {
             await panel.getByLabel('New revision').fill('SYN-R2');
@@ -391,6 +402,59 @@ await browserSandbox(async ({ url, root, db }) => {
       actions.rows.map((r) => r.action),
       ['REQUEST_EVIDENCE', 'CONFIRM_PROVIDER', 'CONFIRM_PROVIDER'],
     );
+    // A restored record can retain a valid employee event and the original
+    // fingerprint while the dated finding itself belongs to a different line.
+    // Append a disposable pair without changing the original audit history.
+    const originalTask = (await db.query(
+      'SELECT evidence FROM local_schedule_tasks WHERE id=$1', [task],
+    )).rows[0].evidence;
+    async function appendFinding(source, revision, role, action, evidence) {
+      const id = randomUUID();
+      await db.query(
+        `INSERT INTO local_schedule_tasks
+         (id,receipt_id,ordinal,revision,policy_revision,policy_hash,fingerprint,evidence)
+         SELECT $1,receipt_id,ordinal,$2,policy_revision,policy_hash,fingerprint,$3
+         FROM local_schedule_tasks WHERE id=$4`,
+        [id, revision, evidence, source],
+      );
+      const event = randomUUID();
+      await db.query(
+        `INSERT INTO audit_events (id,actor,action,entity,entity_id,employee_id,employee_role)
+         VALUES ($1,$2,$3,'schedule_task',$4,$5,$2)`,
+        [event, role.role, action, id, role.employeeId],
+      );
+      await db.query(
+        'INSERT INTO local_schedule_reviews (event_id,task_id,outcome,confirmed) VALUES ($1,$2,$3,true)',
+        [event, id, action],
+      );
+      return { id, event };
+    }
+    const prior = (await db.query(
+      `SELECT t.id,t.evidence,t.revision FROM local_schedule_tasks t
+       JOIN local_schedule_reviews r ON r.task_id=t.id WHERE r.event_id=$1`,
+      [originalTask.providerEvent],
+    )).rows[0];
+    prior.evidence.participation.findings[1].line = '99';
+    const changed = await appendFinding(prior.id, prior.revision + 2, benefits,
+      'CONFIRM_PROVIDER', prior.evidence);
+    const downstream = await appendFinding(task, prior.revision + 3, pricing,
+      'CONFIRM_COMPARISON', { ...originalTask, providerEvent: changed.event });
+    const held = await w.payees(first, authorized);
+    assert.equal(held.length, 2);
+    assert.equal(held.find(r => r.form === '837I').reason, 'Missing payee mapping');
+    const blocked = held.find(r => r.task === downstream.id);
+    assert.equal(blocked.reason, 'Verify Benefits review');
+    assert.equal(blocked.paymentAllowed, false);
+    for (const key of ['payee', 'mapping', 'enrollment', 'fundingRoute']) assert.ok(!(key in blocked));
+    await financeVisit(first, 'held');
+    await assert.rejects(
+      w.payees(first, authorized, {
+        task: downstream.id, fingerprint, command: { ...command, step: 'prepare',
+          base: 3, revision: 'SYN-R3', start: '2026-01-01', end: '2099-01-01' },
+      }),
+      /UNVERIFIED_PROVIDER_REVIEW/,
+    );
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM local_payee_history')).rows[0].n, 3);
     console.log(
       'Verified dated PB and HB roles, request, recheck, concurrent sign-off, audit and separate Pricing tasks.',
     );
