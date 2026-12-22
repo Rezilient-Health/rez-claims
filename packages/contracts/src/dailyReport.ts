@@ -132,24 +132,46 @@ export function queueTiming(row: CaseRow, now: number, reviewMinutes: number) {
 
 // The daily feed carries settlement and 835 status only. Posting comparisons
 // require a separate, authorized postingPosition evidence selection.
-export function paymentTiming(rows: CaseRow[]) {
+export function paymentFollowUp(rows: CaseRow[]) {
   const counts = { settlement: 0, remittance: 0, reconciliation: 0, posting: 0, exceptions: 0 };
+  const reasons = {
+    'Funding shortfall': 0,
+    'Ledger verification': 0,
+    'Payout rejected': 0,
+    'Bank return': 0,
+    'Bank evidence': 0,
+    '835 delivery or response failed': 0,
+    '835 rejected': 0,
+    '835 evidence': 0,
+    'Service review': 0,
+  };
   for (const r of rows) {
     if (r.claim !== 'APPROVED') continue;
-    if (
-      r.returned ||
-      r.remit === 'REJECTED' ||
-      r.dispatchOutcome === 'REJECTED' ||
-      r.bankIssue ||
-      r.responseIssue ||
-      r.ledgerIssue ||
-      r.serviceWork
-    )
-      counts.exceptions++;
+    // Count a claim once in the stage summary, but retain simultaneous
+    // bank and clearinghouse issues for the follow-up breakdown.
+    let blocked = false;
+    const flag = (label: keyof typeof reasons) => {
+      reasons[label]++;
+      blocked = true;
+    };
+    if (r.payment === 'AWAITING_FUNDS') flag('Funding shortfall');
+    if (r.ledgerIssue || r.ledgerWait) flag('Ledger verification');
+    if (r.dispatchOutcome === 'REJECTED') flag('Payout rejected');
+    if (r.returned) flag('Bank return');
+    if (r.bankIssue) flag('Bank evidence');
+    if (r.docs.some(d => d.kind === '835' && d.state === 'Failed')) flag('835 delivery or response failed');
+    if (r.remit === 'REJECTED') flag('835 rejected');
+    if (r.responseIssue || r.missingAcceptance) flag('835 evidence');
+    if (r.serviceWork) flag('Service review');
+    if (blocked) counts.exceptions++;
     else if (!['SETTLED', 'RECONCILED'].includes(r.payment)) counts.settlement++;
     else if (r.remit !== 'ACKNOWLEDGED') counts.remittance++;
     else if (r.payment !== 'RECONCILED') counts.reconciliation++;
     else counts.posting++;
   }
-  return counts;
+  return { counts, reasons: Object.entries(reasons).filter(([, count]) => count > 0) };
+}
+
+export function paymentTiming(rows: CaseRow[]) {
+  return paymentFollowUp(rows).counts;
 }

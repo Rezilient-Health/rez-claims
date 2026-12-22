@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { dailyReport, paymentTiming, queueTiming, DailyQuery, type CaseRow, type Overview } from '@rez-claims/contracts';
+import { dailyReport, paymentFollowUp, paymentTiming, queueTiming, DailyQuery, type CaseRow, type Overview } from '@rez-claims/contracts';
 
 const run = (s3: boolean): Overview['runs'][number] => ({
   id: randomUUID(),
@@ -227,4 +227,22 @@ test('daily timing separates outstanding stages from exceptions without assuming
  assert.deepEqual(paymentTiming([current,matched,{...matched,returned:true},{...current,remit:'ACKNOWLEDGED'},
   {...current,remit:'REJECTED'},{...current,claim:'HELD'},{...current,payment:'RESERVED'}]),
  {settlement:1,remittance:1,reconciliation:1,posting:1,exceptions:2});
+});
+
+test('blocked payments retain concurrent return and 835 reasons without counting a claim twice', () => {
+  const failed = { id: randomUUID(), kind: '835', state: 'Failed' };
+  const { counts, reasons } = paymentFollowUp([
+    { ...current, returned: true, remit: 'REJECTED' },
+    { ...current, docs: [failed, failed] },
+    { ...current, payment: 'AWAITING_FUNDS' },
+    { ...current, ledgerWait: true },
+    { ...current, docs: [{ ...failed, kind: '999' }] },
+    { ...current, claim: 'HELD', docs: [failed] },
+    { ...current, payment: 'RESERVED', dispatchOutcome: 'PENDING' },
+  ]);
+  assert.deepEqual(counts, { settlement: 1, remittance: 1, reconciliation: 0, posting: 0, exceptions: 4 });
+  assert.deepEqual(Object.fromEntries(reasons), {
+    'Funding shortfall': 1, 'Ledger verification': 1, 'Bank return': 1,
+    '835 delivery or response failed': 1, '835 rejected': 1,
+  });
 });

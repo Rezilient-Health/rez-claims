@@ -341,6 +341,8 @@ await browserSandbox((lab) =>
       assert.equal(exports.length, 0);
       const followUp = page.getByRole('region',{name:'Payment follow-up'});
       await followUp.getByText('Evidence required').waitFor();
+      await followUp.getByText(/Exception reasons/).click();
+      await followUp.locator('.op-line').filter({hasText:'Payout rejected'}).getByText('1', {exact:true}).waitFor();
       await checkPhonePanel(page,followUp);
       if(process.env.PLAN_SHOTS){
         const previous=page.viewportSize();

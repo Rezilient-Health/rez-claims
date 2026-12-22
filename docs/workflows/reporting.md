@@ -7,7 +7,7 @@ B -->|No| C[Deny view and export]
 B -->|Yes| D{Which evidence set?}
 D -->|Queue| E[Count claims by team and stage]
 E --> O[Preserve overall review age. Show team wait from assignment or return to reviewer]
-D -->|Finance| F[Separate settlement returns and pending responses]
+D -->|Finance| F[Count blocked claims once and show concurrent bank and 835 issues separately]
 F --> G[Require independent posting evidence]
 D -->|Audience preview| H[Check group period site and sample ledger]
 H --> I{Recipient purpose}
