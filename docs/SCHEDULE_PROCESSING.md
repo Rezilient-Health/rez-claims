@@ -182,3 +182,7 @@ A managed test host may supply `finance.directory` and up to 50 `finance.assignm
 4. A current independent match leads to funding group review only. A positive claim decision, employer funding authority and payment authorization remain separate requirements. No payment, bank submission, 835 or external request results from this panel.
 
 Run `node scripts/provider-review-browser.mjs` after the build with disposable PostgreSQL available. Check both employees, a missing hospital mapping, a stale revision, session loss during approval, competing revocations and the three linked history entries. The funding diagram awaits review. Test evidence does not establish contracted payee rules.
+
+### Pricing handoff between employees
+
+An inspection belongs to the employee who signed that task revision. A colleague sees the shared evidence and recorded finding, but must confirm their own inspection. Once someone accepts or declines guidance, colleagues continue manually without inheriting a suggested selection or repeating that decision. The audit retains each inspection and the original decision. A finding still requires separate confirmation.

@@ -159,6 +159,7 @@ export function scheduleWorkspace(
               Array<{
                 steps: string[];
                 inspected: boolean;
+                otherDecision: boolean;
                 receipt: string;
                 taskId: string;
                 fingerprint: string;
@@ -239,8 +240,13 @@ export function scheduleWorkspace(
  AND old.evidence->>'archive'=t.evidence->>'archive'
  AND old.evidence->>'assignmentHash'=t.evidence->>'assignmentHash'
  ),'[]'::jsonb) AS "codingHistory",
+ EXISTS(SELECT 1 FROM local_schedule_steps s JOIN audit_events e ON e.id=s.event_id
+ WHERE s.task_id=t.id AND s.step IN ('ACCEPT_GUIDANCE','DECLINE_GUIDANCE')
+ AND e.employee_id IS DISTINCT FROM ${employee.employeeId}::uuid) AS "otherDecision",
  ARRAY(SELECT s.step FROM local_schedule_steps s JOIN local_schedule_tasks old ON old.id=s.task_id
- WHERE old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal AND (old.id=t.id OR (
+ JOIN audit_events signer ON signer.id=s.event_id
+ WHERE (s.step NOT IN ('INSPECT','ACCEPT_GUIDANCE','DECLINE_GUIDANCE') OR signer.employee_id=${employee.employeeId}::uuid)
+ AND old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal AND (old.id=t.id OR (
  old.revision<t.revision AND s.step IN ('VOID_UNPAID','REVERSE','STAGE_835')
  AND old.evidence->>'assignmentHash'=t.evidence->>'assignmentHash'
  AND old.evidence->>'organization'=t.evidence->>'organization'
@@ -267,7 +273,7 @@ export function scheduleWorkspace(
                   digest(host.assignments.get(r.receipt + '/' + r.ordinal)) ===
                     r.data.assignmentHash),
             )
-            .map(({ data, receipt, requested, ...row }) => ({
+            .map(({ data, receipt, requested, otherDecision, ...row }) => ({
               ...(requested &&
               (row.outcome === 'SOURCE_CODING' || row.outcome === 'INTERNAL_MAPPING')
                 ? { requestedAt: requested.toISOString() }
@@ -279,7 +285,7 @@ export function scheduleWorkspace(
               ...(data.confirmedRoster ? { confirmedRoster: data.confirmedRoster } : {}),
               ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),
               guidance:
-                p?.assistance && employee.role === 'pricing'
+                p?.assistance && employee.role === 'pricing' && !otherDecision
                   ? currentGuide(data.guidance, data.rateEvidence?.basis, data.amendment?.matches, row.inspected)
                   : null,
               ...(data.replacement ? { replacement: data.replacement } : {}),
