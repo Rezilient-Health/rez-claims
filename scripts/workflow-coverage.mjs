@@ -48,7 +48,19 @@ const required = {
   investigation: investigation.shape.step.options,
   flow: Object.keys(flows),
 };
+// Mermaid silently merges nodes with the same ID. Check the task and
+// decision shapes used by the catalog before reviewers sign a revision.
+function checkLabels({ source, id }) {
+  const labels = new Map();
+  for (const [, node, label] of source.matchAll(/\b([\w-]+)(\[[^\]\n]+\]|\{[^}\n]+\})/g)) {
+    if (labels.has(node))
+      assert.equal(label, labels.get(node), id + ' has conflicting labels for ' + node);
+    labels.set(node, label);
+  }
+}
+assert.throws(() => checkLabels({ id: 'sample', source: 'A[First] --> A[Second]' }), /conflicting labels/);
 const items = await workflows();
+items.forEach(checkLabels);
 const proof = { revision: items[0].revision, date: '2026-01-01', decision: 'RP-0' };
 assert.equal(matchingApproval(proof.revision, proof), proof);
 assert.equal(matchingApproval(items[1].revision, proof), null);

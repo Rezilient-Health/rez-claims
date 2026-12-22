@@ -179,7 +179,7 @@ export function createApiServer(
     payees?(viewer:VerifiedEmployee,authorized:()=>Promise<boolean>,input?:PayeeReviewCommand):Promise<PayeeReviews>;
     correctionExport?(actor:EmployeeAudit,requestId:string):Promise<string>;
     inbox(actor:EmployeeAudit):Promise<ScheduleInbox>;
-    command(actor:EmployeeAudit,command:ScheduleCommand):Promise<void>;
+    command(actor:EmployeeAudit,command:ScheduleCommand,authorized:()=>Promise<boolean>):Promise<void>;
   }|undefined,
   serviceAccess?: (employee: VerifiedEmployee) => (
     ((command?: ServiceCommand) => Promise<ServiceBoard>) & {
@@ -351,6 +351,23 @@ export function createApiServer(
         if (!response.destroyed) send(401, { error: 'unauthorized' });
         return false;
       };
+      const saveEvidence = async (
+        write: () => Promise<void>,
+        conflict: string,
+        success: { recorded: true } | { ok: true } = { recorded: true },
+      ) => {
+        if (!(await maySubmit())) return;
+        try {
+          await write();
+        } catch (error) {
+          if (response.destroyed) return;
+          if (error instanceof Error && error.message === 'SERVICE_DENIED')
+            return send(401, { error: 'unauthorized' });
+          if (await maySubmit()) return send(409, { error: conflict });
+          return;
+        }
+        if (await maySubmit()) return send(200, success);
+      };
       // Revalidate before revealing even a missing batch or an evidence conflict.
       // Keep the endpoint's existing error mapping and never repeat the read.
       const readForSession = async <T>(read: T) => {
@@ -419,12 +436,9 @@ export function createApiServer(
         if((command.action==='CODING_REPLY'||command.action==='CLOSE_REQUEST')&&role!=='pricing')
           return send(403,{error:'permission_denied'});
         if(command.action==='ACTIVATE'&&role!=='admin')return send(403,{error:'permission_denied'});
-        if(!(await maySubmit()))return;
-        try{
-          await workspace.command(attribution,command);
-          if(!(await currentAccess()))return send(401,{error:'unauthorized'});
-          return send(200,{recorded:true});
-        }catch{return send(409,{error:'evidence_changed'});}
+        return saveEvidence(
+          () => workspace.command(attribution, command, currentAccess), 'evidence_changed',
+        );
       }
       if (
         local &&
@@ -1081,23 +1095,6 @@ export function createApiServer(
       }
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());
-      const saveEvidence = async (
-        write: () => Promise<void>,
-        conflict: string,
-        success: { recorded: true } | { ok: true } = { recorded: true },
-      ) => {
-        if (!(await maySubmit())) return;
-        try {
-          await write();
-        } catch (error) {
-          if (response.destroyed) return;
-          if (error instanceof Error && error.message === 'SERVICE_DENIED')
-            return send(401, { error: 'unauthorized' });
-          if (await maySubmit()) return send(409, { error: conflict });
-          return;
-        }
-        if (await maySubmit()) return send(200, success);
-      };
       if (path === '/api/mixed-queue') {
         if (!MixedQueue.shape.role.safeParse(role).success) return send(403,{error:'permission_denied'});
         if (request.method === 'GET') {

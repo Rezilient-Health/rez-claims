@@ -250,6 +250,11 @@ await browserSandbox(async ({ url, root, db }) => {
     assert.equal(facility.form, '837I');
     assert.equal(facility.participation.findings[1].role, 'attending');
     await assert.rejects(w.command(benefits, { ...confirm(facility), confirmed: false }));
+    // Confirming a provider writes both a Benefits finding and the next Pricing task.
+    const pricingBefore = await rows(pricing);
+    await assert.rejects(w.command(benefits, confirm(facility), async () => false), /SERVICE_DENIED/);
+    assert.deepEqual(await rows(pricing), pricingBefore);
+    assert.deepEqual(await rows(benefits), [facility]);
     const race = await Promise.allSettled([1, 2].map(() => w.command(benefits, confirm(facility))));
     assert.equal(race.filter((r) => r.status === 'fulfilled').length, 1);
     await managedTick(runtime, receipts, { readVerifiedArchive })();

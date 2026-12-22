@@ -6,6 +6,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 export async function interruptInsert(db, table, submit, interrupt) {
   assert.ok(
     [
+      'local_schedule_policies',
+      'local_schedule_steps',
+      'local_schedule_reviews',
+      'local_coding_events',
       'local_service_sites',
       'local_mixed_requests',
       'local_mixed_replies',

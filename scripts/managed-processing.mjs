@@ -1,3 +1,4 @@
+import { scheduleInterruption } from './schedule-access.mjs';
 import { checkReferenceAccess } from './reference-access.mjs';
 import { verifyManualParity } from './schedule-parity.mjs';
 import { prepareGuidance } from './analysis/prepare-guidance.mjs';
@@ -437,6 +438,10 @@ await browserSandbox(async ({ url, db, root }) => {
         fingerprint: choices[i].fingerprint,
         confirmed: true,
       });
+    const interruptSchedule = scheduleInterruption(db, w, verify, grants);
+    await interruptSchedule(adminToken, {
+      action:'ACTIVATE', previous:0, fingerprint:choices[0].fingerprint, confirmed:true,
+    }, 'local_schedule_policies');
     await activate(0);
     const incomplete = structuredClone(settings);
     delete incomplete.receipts[2].unpaidOriginal.comparison;
@@ -1019,10 +1024,13 @@ await browserSandbox(async ({ url, db, root }) => {
               .locator('.schedule-row')
               .filter({ hasText: row.taskId.slice(0, 8) })
               .click();
+          await interruptSchedule(newToken, step(row, 'INSPECT'), 'local_schedule_steps');
           await openRow();
           await panel.getByLabel(/I reviewed the schedule conflict/).check();
           await panel.getByRole('button', { name: 'Confirm evidence review' }).click();
           const select = panel.getByLabel('Finding', { exact: true });
+          await select.waitFor();
+          await interruptSchedule(newToken, record, 'local_schedule_reviews');
           await select.selectOption(outcome);
           await panel.getByLabel(/I reviewed the evidence and confirm/).check();
           await select.selectOption('DISPUTE');
@@ -1136,6 +1144,7 @@ await browserSandbox(async ({ url, db, root }) => {
         },
       ])
         await assert.rejects(w.command(signer, { ...cmd, ...patch }));
+      await interruptSchedule(await issue('pricing'), cmd, 'local_coding_events', true);
       const attempts = await Promise.allSettled([w.command(signer, cmd), w.command(signer, cmd)]);
       assert.equal(attempts.filter((x) => x.status === 'fulfilled').length, 1);
       await assert.rejects(w.command(signer, { ...cmd, sequence: 1 }), /REVIEW_NOT_ALLOWED/);
@@ -1281,6 +1290,9 @@ await browserSandbox(async ({ url, db, root }) => {
           await panel.getByText('Verify the response before closing the request').waitFor();
           assert.ok(await button('Close request').isDisabled());
           await box.getByRole('checkbox').check();
+          await interruptSchedule(newToken, {
+            ...follow(row, source ? 2 : 4), action:'CLOSE_REQUEST',
+          }, 'local_coding_events');
           await button('Close request').click();
           await box.getByText(/Only this request is closed/).waitFor();
           await page.reload();
