@@ -1,4 +1,4 @@
-import { mixedResponsePreview } from '@rez-claims/contracts';
+import { mixedResponsePreview, SyntheticEncounter } from '@rez-claims/contracts';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { mixedIntake, syntheticRouter, routingOwner } from '@rez-claims/domain';
@@ -50,20 +50,27 @@ export async function previewMixedReceipt(
       (a) => a.receiptId === receiptId && a.claimSegment === claim.source.claimSegment,
     );
     const entry = candidates[0];
-    if (
-      candidates.length !== 1 ||
-      !entry ||
-      entry.claimReference !== claim.claimReference ||
-      entry.memberId !== claim.memberId ||
-      (claim.syntheticParties && claim.syntheticParties.groupNumber !== entry.encounter.group)
-    ) {
-      const reason = candidates.length ? 'IDENTITY_CONFLICT' : 'IDENTITY_INCOMPLETE';
-      return { claim, status: 'held' as const, reason, owner: routingOwner(reason), evidence: [] };
-    }
-    const result = resolve({
+    const hold = (reason: 'IDENTITY_CONFLICT' | 'IDENTITY_INCOMPLETE' | 'ROUTE_MISSING') =>
+      ({ claim, status: 'held' as const, reason, owner: routingOwner(reason), evidence: [] });
+    if (!entry) return hold('IDENTITY_INCOMPLETE');
+    if (candidates.length !== 1 || entry.claimReference !== claim.claimReference ||
+        entry.memberId !== claim.memberId) return hold('IDENTITY_CONFLICT');
+
+    // Keep invalid assignment data local to its claim. Archive and directory errors
+    // still invalidate the whole preview.
+    const encounter = SyntheticEncounter.safeParse({
       ...entry.encounter,
       serviceDates: claim.lines.map((l) => l.serviceDate),
     });
+    if (!encounter.success) {
+      const siteOnly = encounter.error.issues.every(
+        ({ path }) => path[0] === 'location' || path[0] === 'system',
+      );
+      return hold(siteOnly ? 'ROUTE_MISSING' : 'IDENTITY_INCOMPLETE');
+    }
+    if (claim.syntheticParties && claim.syntheticParties.groupNumber !== encounter.data.group)
+      return hold('IDENTITY_CONFLICT');
+    const result = resolve(encounter.data);
     return result.status === 'held'
       ? { claim, ...result, owner: routingOwner(result.reason) }
       : { claim, ...result };

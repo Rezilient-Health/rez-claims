@@ -121,6 +121,20 @@ await browserSandbox(async ({ url, root, db }) => {
       ],
       [[60000, null, null, 'CODE_NOT_ON_SCHEDULE']],
     ]);
+    const original = inputs[0].encounter;
+    for (const [encounter, reason, owner] of [
+      [null, 'IDENTITY_INCOMPLETE', 'Benefits'],
+      [{ ...original, eligibilityId: '' }, 'IDENTITY_INCOMPLETE', 'Benefits'],
+      [{ ...original, location: '' }, 'ROUTE_MISSING', 'Pricing'],
+      [{ ...original, system: undefined }, 'ROUTE_MISSING', 'Pricing'],
+      [{ ...original, location: '', group: '' }, 'IDENTITY_INCOMPLETE', 'Benefits'],
+    ]) {
+      inputs[0].encounter = encounter;
+      const { claims: [affected, ...siblings] } = await preview();
+      assert.deepEqual([affected.status, affected.reason, affected.owner], ['held', reason, owner]);
+      assert.equal('lines' in affected, false);
+      assert.deepEqual(siblings, claims.slice(1));
+    }
     inputs[0].encounter = inputs[1].encounter;
     const changed = await preview();
     assert.equal(changed.claims[0].reason, 'IDENTITY_CONFLICT');
