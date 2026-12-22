@@ -113,6 +113,16 @@ class ValidationScope(unittest.TestCase):
         self.assertTrue(mixed["runtime"] and mixed["plans"])
         self.assertTrue(select("pull_request", {"scripts/control-browser.mjs"})["runtime"])
 
+    def test_regression_selection(self):
+        for path in ("apps/web/src/ClaimAudit.tsx", "apps/web/src/DemoResolution.tsx",
+                     "packages/contracts/src/preview.ts", "scripts/operations-browser.mjs"):
+            plan = select("pull_request", {path})
+            self.assertTrue(plan["runtime"] and plan["provider_audit"])
+            self.assertFalse(plan["full"])
+        self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["provider_audit"])
+        self.assertTrue(select("pull_request", {"scripts/certification-drill.mjs"})["templates"])
+        self.assertTrue(select("pull_request", {"scripts/registered-report-browser.mjs"})["reports"])
+
     def test_reports(self):
         for path in ("apps/api/src/employeeAccess.ts", "apps/web/src/SomeReport.tsx",
                      "apps/web/src/QueueAging.tsx", "scripts/registered-report-browser.mjs"):

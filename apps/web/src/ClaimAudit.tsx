@@ -6,7 +6,7 @@ import { reviewAuditCsv, localPaymentAuditCsv, mayExportPaymentAudit } from '@re
 import { PaymentAuditExport } from './PaymentAuditExport.js';
 import { paymentHold } from './paymentHold.js';
 import { eventRole } from './demoRoles.js';
-import { isDemoReferenceAction } from '@rez-claims/contracts';
+import { demoClinician, isDemoReferenceAction } from '@rez-claims/contracts';
 import { ReferenceComparison } from './DemoResolution.js';
 import { Drawer } from '@mui/material';
 import { useState, type ReactNode } from 'react';
@@ -62,7 +62,11 @@ function demoEntries(c: Claim): Entry[] {
           <small>
             Demo · Request revision {e.snapshot.requestRevision} · Run {e.snapshot.run}
           </small>
-          <ReferenceComparison input={e.snapshot} response={e.snapshot.response} />
+          <ReferenceComparison
+            input={e.snapshot}
+            response={e.snapshot.response}
+            clinician={e.snapshot.version === 2 ? demoClinician(c) : undefined}
+          />
         </details>
       ) : isDemoReferenceAction(e.action) ? (
         <small>Evidence was not saved for this earlier action.</small>

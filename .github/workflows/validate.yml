@@ -192,6 +192,8 @@ jobs:
         run: node scripts/demo-scenarios.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node --test --test-timeout=45000 scripts/queue-navigation-browser.mjs
+      - if: steps.scope.outputs.provider_audit == 'true' && steps.scope.outputs.full != 'true'
+        run: node scripts/operations-browser.mjs --provider-audit
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/operations-browser.mjs
       - if: steps.scope.outputs.full == 'true'
