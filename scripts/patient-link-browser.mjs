@@ -76,6 +76,15 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
     assert.equal(changed.recordedClaimDiffers, true);
     assert.equal(changed.claimsPatientId, null);
     assert.deepEqual(changed.claim.lines, canonical.lines);
+    // A timestamp ahead of the database clock cannot hide a source hold under Any age.
+    const originalTime=(await db.query('SELECT at::text AS stamp FROM local_events WHERE claim_id=$1 AND revision=0',[id])).rows[0].stamp;
+    try {
+      await db.query("UPDATE local_events SET at=now()+interval '15 minutes' WHERE claim_id=$1 AND revision=0",[id]);
+      assert.deepEqual((await sourceWork()).items.map(item=>item.claim),[id]);
+      assert.equal((await store.worklist({kind:'SUBMISSION_MISMATCH',hours:'1'})).total,0);
+    } finally {
+      await db.query('UPDATE local_events SET at=$1 WHERE claim_id=$2 AND revision=0',[originalTime,id]);
+    }
     const sourceFlag = (await sourceWork()).items;
     assert.deepEqual(sourceFlag.map(item => item.claim), [id]);
     assert.ok(!sourceFlag[0].flags.includes('REVIEW'));

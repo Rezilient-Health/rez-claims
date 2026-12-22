@@ -7,7 +7,7 @@ import { InboundReceiptPoller } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
-import { indexMixedReceipt, inspectMixedResponses, previewMixedReceipt } from '@rez-claims/worker';
+import { decodeSyntheticBatch, indexMixedReceipt, inspectMixedResponses, previewMixedReceipt } from '@rez-claims/worker';
 import { loadMixedSample } from '../apps/worker/dist/mixedSample.js';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { browserSandbox } from './lab-db.mjs';
@@ -626,6 +626,23 @@ await browserSandbox(async ({ url, root, db }) => {
         ![first.original, first.duplicate].includes(row.id));
       assert.equal(pending.length, 1);
       await db.query('DROP TRIGGER fail_family_link ON local_mixed_people');
+      const archived = familyExample().bytes;
+      const receiptId = pending[0].id;
+      const { sha256 } = await receipts.archiveMetadata(receiptId);
+      const decoded = decodeSyntheticBatch(archived, {receiptId, sha256});
+      // Two encounters share the same child and reference but belong to different transactions.
+      for(const mutate of [
+        claim => { claim.source.transaction = '03'; },
+        claim => { claim.claimReference = 'OTHER'; },
+        claim => { claim.lines[0].serviceDate = '2026-04-21'; },
+      ]){
+        const changed = structuredClone(decoded);
+        mutate(changed[0]);
+        await assert.rejects(receipts.indexMixed(receiptId,sha256,archived.length,changed),/INVALID_FAMILY_EVIDENCE/);
+        assert.equal(await rows('SELECT id FROM local_claim_people'),before);
+        assert.equal(await rows('SELECT claim_id FROM local_mixed_people'),3);
+        assert.equal(await rows("SELECT id FROM audit_events WHERE action='MIXED_CLAIMS_INDEXED'"),1);
+      }
       const recovered = await Promise.all(importFamily());
       assert.deepEqual(recovered.map((r) => r.status).sort(), ['indexed', 'replayed']);
       family = recovered.find((r) => r.status === 'indexed');

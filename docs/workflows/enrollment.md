@@ -6,7 +6,9 @@ A[Admin registers employer and dated plan route] --> K{Compare claim types?}
 K -->|Off| B[Record dated coverage for the patient]
 K -->|Yes| L[Admin confirms network and forms for current group revision]
 L --> B
-C[Identify the patient from the 837] --> D{Unique enrollment on service date?}
+C[Identify the patient from the 837] --> CHECK{Encounter and individual evidence agree?}
+CHECK -->|No| STOP[Withhold the identity link and verify original receipt]
+CHECK -->|Yes| D{Unique enrollment on service date?}
 B --> D
 D -->|Yes| J{Roster evidence covers the service date?}
 J -->|Outdated| R[Hold affected claim and show cutoff by service line]

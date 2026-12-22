@@ -1,8 +1,8 @@
 import { mixedWork, type Followup } from './mixedRequests.js';
 import { createHash } from 'node:crypto';
-import { ReceivedFile, parseCanonicalClaim, type EmployeeAudit, type Operator, type SiteConfirmation, type MixedEligibility, type SpecialistHold } from '@rez-claims/contracts';
+import { ReceivedFile, type EmployeeAudit, type Operator, type SiteConfirmation, type MixedEligibility, type SpecialistHold } from '@rez-claims/contracts';
 import { mixedIntake } from '@rez-claims/domain';
-import { mixedExample, familyExample } from './mixedFixture.js';
+import { mixedExample, familyExample, exampleClaims } from './mixedFixture.js';
 import { mixedIndex } from './mixedIndex.js';
 import { receiptEligibility } from './mixedEligibility.js';
 import { siteReview } from './siteReview.js';
@@ -38,23 +38,8 @@ export async function mixedDetail(
       createHash('sha256').update(bytes).digest('hex') === receipt.sha256,
   );
   if (!example) throw Error('RECEIPT_MISMATCH');
-  const { bytes, companions, interchange } = example;
-  const claims = companions.map((entry) =>
-    parseCanonicalClaim({
-      ...entry.companion,
-      claimReference: entry.claimReference,
-      billedCents: entry.companion.lines.reduce((sum, line) => sum + line.billedCents, 0),
-      source: {
-        receiptId: original,
-        sha256: receipt.sha256,
-        group: entry.group,
-        interchange,
-        transaction: entry.transaction,
-        claimSegment: entry.claimSegment,
-        version: 'FIXTURE',
-      },
-    }),
-  );
+  const { bytes } = example;
+  const claims = exampleClaims(example, original, receipt.sha256);
   const verified = await mixedIndex(db, 'verify')(
     original,
     receipt.sha256,
