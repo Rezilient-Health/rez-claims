@@ -14,7 +14,7 @@ import {
   type EmployeeAudit,
   type Operator,
 } from '@rez-claims/contracts';
-import { planRoute, resolvePlan, scheduleHold } from '@rez-claims/domain';
+import { claimForm, planRoute, resolvePlan, scheduleHold } from '@rez-claims/domain';
 import type { PrismaClient, Prisma } from './generated/prisma/client.js';
 import { impact } from './planImpact.js';
 import { recheckHeldLines } from './planRecheck.js';
@@ -62,7 +62,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
     asOf,
   });
   const route = result.group && result.plan ? planRoute(lib.routes, {
-    group: result.group, plan: result.plan, date: line.serviceDate, asOf,
+    form: claimForm(claim), group: result.group, plan: result.plan, date: line.serviceDate, asOf,
     ...(claim.syntheticParties && { submittedGroup: claim.syntheticParties.groupNumber }),
   }) : undefined;
   let routing: PlanFinding['routing'];

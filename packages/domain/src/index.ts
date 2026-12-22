@@ -14,7 +14,7 @@ export { syntheticAdvisor, samplePilot, type Audit } from './advice.js';
 export { reviewGate } from './reviewGate.js';
 export { requireGrant, reviewPreflight } from './reviewPolicy.js';
 export { checkFunding, checkEnrolledFunding, compareFundingBatch } from './funding.js';
-export { priceLocal, localLine } from './localPricing.js';
+export { priceLocal, localLine, claimForm } from './localPricing.js';
 export {
   dispatchReserved,
   type BankStep,

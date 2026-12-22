@@ -41,6 +41,7 @@ await browserSandbox((lab) =>
       schedule: 'SYN-V1',
       contract: 'SYN-C',
       funding: 'SYN-F',
+      comparison: { network: 'SYN-N', confirmed: true, forms: 'PB' },
     });
     await store.operate({
       action: 'add_coverage',

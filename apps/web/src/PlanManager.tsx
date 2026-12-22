@@ -111,6 +111,7 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
             {
               {
                 'Group conflict': 'Benefits must reconcile the submitted group with enrollment.',
+                'Claim type conflict': 'This route does not cover the submitted claim type. Ask Benefits and Admin to verify the route for this service date.',
                 'Missing route': 'Ask Admin to verify the dated employer route.',
                 'Competing routes': 'Confirm the health system and service location with Benefits.',
                 'Missing schedule': 'Ask Pricing for the referenced schedule.',

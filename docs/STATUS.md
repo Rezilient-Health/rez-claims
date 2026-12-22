@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1787 · 3.2 Plan resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 · 3.3 Written clarification · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.1 Verified schedule replay · local, pending acceptance |
-| Current item | 3.2 Plan resolution · RP-1787 |
+| Previous item | 3.2 Dated claim type routing · local, pending acceptance |
+| Current item | 3.3 Written clarification · RP-1738 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1730-source-replay / 714969c |
-| Scope / paths | Dated employer plan and signed schedule lookup |
-| Next concrete step | Check dated plan routing against scoped employer claim types |
-| Next item in phase | 3.3 Written clarification · RP-1738 |
-| Next queued package | 3.3 Written clarification · RP-1738 |
+| Branch / base | work/rp-1787-plan-form / f4b73bb |
+| Scope / paths | Plan evidence and internal follow-up |
+| Next concrete step | Verify response provenance and withdrawal history on held claims |
+| Next item in phase | 3.4 Rule authoring · RP-1787 |
+| Next queued package | 3.4 Rule authoring · RP-1787 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 3.2 Dated claim type routing
+
+Dated routes with explicit claim types withhold the schedule on a mismatch. Legacy routes retain reference-only lookup. Passed 429 local checks, plan approval and browser drills with matching and conflicting routes. Inspected phone and desktop layouts and diagram. Revision approval remains open.
 
 ## December 21 · 3.1 Verified schedule replay
 

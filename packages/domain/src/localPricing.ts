@@ -35,6 +35,11 @@ type Service = Pick<
   'code' | 'codeSystem' | 'serviceDate' | 'units' | 'modifiers' | 'billedCents'
 >;
 
+export function claimForm(claim: Pick<CanonicalClaim, 'type' | 'billType'>) {
+  if (claim.type === '837P') return 'PB';
+  return /^13[0-9X]$/.test(claim.billType ?? '') ? 'HB_OUTPATIENT' : null;
+}
+
 export function localLine<T extends Service>(
   claim: Pick<CanonicalClaim, 'type' | 'billType'>,
   line: T,
@@ -42,12 +47,8 @@ export function localLine<T extends Service>(
 ) {
   const code = line.code ?? '';
   const day = new Date(line.serviceDate);
-  const setting =
-    claim.type === '837P'
-      ? 'PROFESSIONAL'
-      : /^13[0-9X]$/.test(claim.billType ?? '')
-        ? 'OUTPATIENT'
-        : null;
+  const form = claimForm(claim);
+  const setting = form === 'PB' ? 'PROFESSIONAL' : form === 'HB_OUTPATIENT' ? 'OUTPATIENT' : null;
   const candidates = schedule.entries
     .flatMap((e) => {
       if (
