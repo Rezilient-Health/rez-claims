@@ -51,6 +51,48 @@ await browserSandbox((lab) =>
           await panel.getByText(/Review overdue ·/).waitFor();
           await page.getByLabel('Exchange source').selectOption('s3');
           await panel.getByText('No matching work.').waitFor();
+          const [batch] = await store.list(undefined, hold.batch);
+          let version = batch.claims.find((c) => c.id === hold.id).version;
+          const update = (role, operation, owner) =>
+            store.command(
+              {
+                action: 'review_update',
+                id: hold.id,
+                version: version++,
+                operation,
+                owner,
+                ...(operation === 'RETURN' && { confirmedReview: 'CLAIM_EVIDENCE' }),
+                note: 'Check the synthetic service date.',
+              },
+              role,
+            );
+          await update('reviewer', 'ESCALATE', 'PRICING');
+          await update('pricing', 'ASSIGN', 'BENEFITS');
+          await update('benefits', 'NOTE', 'BENEFITS');
+          const overdueFor = async (team) =>
+            (await store.alerts(AlertSettings.parse({ team }))).rows
+              .filter((x) => x.kind === 'Review overdue')
+              .map((x) => x.claim);
+          assert.deepEqual(await overdueFor('Pricing'), []);
+          assert.deepEqual(await overdueFor('Benefits'), [hold.id]);
+          await page.goto(origin + '/operations?tab=Reports');
+          await panel.getByText(/Benefits wait · Under 1 min/).waitFor();
+          await panel.getByRole('button', { name: 'Overdue reviews only' }).click();
+          await panel.getByLabel('Work stage').selectOption('Escalation');
+          await panel.getByLabel('Responsible team').selectOption({ label: 'Benefits · 1' });
+          await panel.getByText('Review overdue · 2d 0h').waitFor();
+          await checkPhonePanel(page, panel);
+          const now = Date.now();
+          await page.clock.setFixedTime(now + 90 * 60000);
+          await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+          await panel.getByText('Review overdue · 2d 1h').waitFor();
+          await panel.getByText('Benefits wait · 1h 30m').waitFor();
+          await update('benefits', 'RETURN', 'REVIEWER');
+          assert.deepEqual(await overdueFor('Benefits'), []);
+          assert.deepEqual(await overdueFor('Reviewer'), [hold.id]);
+          await page.reload();
+          await panel.getByText('Review overdue · 2d 1h').waitFor();
+          assert.equal(await panel.getByText(/Benefits wait/).count(), 0);
         },
         store,
       );

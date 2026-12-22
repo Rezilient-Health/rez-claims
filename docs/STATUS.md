@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 7.1 Operations reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 7.2 Financial reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.7–6.8 Direction-specific certification rehearsal · local, pending acceptance |
-| Current item | 7.1 Operations reporting · RP-1743 |
+| Previous item | 7.1 Operations reporting · local, pending acceptance |
+| Current item | 7.2 Financial reporting · RP-1752 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1805-direction-readiness / cafa578 |
-| Scope / paths | EDI settings, synthetic exchange recovery and queue aging |
-| Next concrete step | Compare stage, ownership, overdue and missing timing evidence in the queue against operational alerts. |
-| Next item in phase | 7.2 Financial reporting · RP-1752 |
-| Next queued package | 7.2 Financial reporting · RP-1752 |
+| Branch / base | work/rp-1743-review-clocks / da0f019 |
+| Scope / paths | Operations queue aging, reporting diagram and isolated browser regression |
+| Next concrete step | Check how daily totals distinguish unverified posting from confirmed balances and discrepancies. |
+| Next item in phase | 7.3 Employer reporting · RP-1756 |
+| Next queued package | 7.3 Employer reporting · RP-1756 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 7.1 Operations reporting
+
+Queue aging counts distinct claims per team within the selected stage and overdue filter. Review age persists across transfers. Team wait follows the current assignment. The clock advances each minute and on focus using the loaded records. All 422 checks passed. A disposable overdue claim moved to Pricing, Benefits and back to Review with matching alerts. Phone and desktop layouts inspected. Reporting diagram revision awaits approval.
 
 ## December 21 · 6.7–6.8 Direction-specific certification rehearsal
 
