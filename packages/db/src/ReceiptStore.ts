@@ -387,18 +387,21 @@ export function createReceiptStore(url: string) {
         return MixedQueue.parse({role:team,rows});
       },{isolationLevel:'RepeatableRead',timeout:15000});
     },
-    async requestMixed(input: MixedCommand, role: Operator, employee?: EmployeeAudit) {
+    async requestMixed(input: MixedCommand, role: Operator, employee?: EmployeeAudit,
+      authorized?: () => Promise<boolean>) {
       const request = MixedCommand.parse(input);
-      if (!MixedQueue.shape.role.safeParse(role).success ||
+      if ((employee && employee.role !== role) || !MixedQueue.shape.role.safeParse(role).success ||
           (request.action === 'record_reply' ? !['benefits','admin'].includes(role) :
             !['finance','pricing'].includes(role))) throw Error('FORBIDDEN');
       await db.$transaction(async tx => {
         const receipt = await tx.inbound_files.findUniqueOrThrow({where:{receipt_id:request.receipt}});
         if (receipt.duplicate_of || receipt.archive_ref !== receipt.sha256 + '.bin') throw Error('ORIGINAL_REQUIRED');
         await mixedDetail(tx,db,request.receipt,receipt,role==='admin'||role==='benefits',role,undefined,{request,employee});
+        if ((authorized || employee) && !(await authorized?.())) throw Error('SERVICE_DENIED');
       },{isolationLevel:'Serializable'});
     },
-    async confirmSite(input: SiteConfirmation, role: Operator, employee?: EmployeeAudit) {
+    async confirmSite(input: SiteConfirmation, role: Operator, employee?: EmployeeAudit,
+      authorized?: () => Promise<boolean>) {
       const command = SiteConfirmation.parse(input);
       if (!['reviewer', 'benefits', 'sandbox'].includes(role) ||
           (employee && employee.role !== role)) throw Error('FORBIDDEN');
@@ -407,6 +410,7 @@ export function createReceiptStore(url: string) {
         if (receipt.duplicate_of) throw Error('ORIGINAL_REQUIRED');
         if (receipt.archive_ref !== receipt.sha256 + '.bin') throw Error('RECEIPT_MISMATCH');
         await mixedDetail(tx, db, command.receipt, receipt, true, role, { command, employee });
+        if ((authorized || employee) && !(await authorized?.())) throw Error('SERVICE_DENIED');
       }, { isolationLevel: 'Serializable' });
     },
     async detail(id: string, withCoverage = false, siteRole?: Operator) {
