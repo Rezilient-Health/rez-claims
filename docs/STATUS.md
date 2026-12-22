@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1725 · 6.4 File lifecycle · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1726 · 6.5 Intake and acknowledgments · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.3 Connector administration · local, pending acceptance |
-| Current item | 6.4 File lifecycle · RP-1725 |
+| Previous item | 6.4 File lifecycle · local, pending acceptance |
+| Current item | 6.5 Intake and acknowledgments · RP-1726 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1728-route-proofs / 0ea36cd |
-| Scope / paths | Integration probes, route settings and offline evidence |
-| Next concrete step | Compare receipt recovery and safe replay across isolated routes. |
-| Next item in phase | 6.5 Intake and acknowledgments · RP-1726 |
-| Next queued package | 6.5 Intake and acknowledgments · RP-1726 |
+| Branch / base | work/rp-1725-archive-recovery / bfed230 |
+| Scope / paths | Receipt recovery, offline S3 and intake responses |
+| Next concrete step | Verify multi-claim acknowledgment scope, control references and replay against the original receipt. |
+| Next item in phase | 6.6 EDI inspection · RP-1724 |
+| Next queued package | 6.6 EDI inspection · RP-1724 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 419 local checks passed, 21 diagrams cover 213 actions. The provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 6.4 File lifecycle
+
+RP-1725 · A fresh S3 adapter can reopen a private original by digest without an inbound drop. A disposable mixed 837P and 837I receipt survived a lost commit response. Missing and corrupt copies blocked control registration. Restoration and retry recorded one control event with no jobs. Passed 420 checks and the archive browser and restore drill, including seven damaged restores. No live client or production permission was added.
 
 ## December 21 · 6.3 Connector administration
 

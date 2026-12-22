@@ -90,18 +90,24 @@ export class S3ExchangeAdapter implements ClaimFileExchangePort {
       throw new Error('EXCHANGE_LIST_FAILED');
     }
   }
-  private async read(Bucket: string, Key: string, size: number, IfMatch?: string) {
-    if (size > this.layout.maxBytes) throw new Error();
+  private async read(Bucket: string, Key: string, size?: number, IfMatch?: string) {
+    if (size !== undefined && size > this.layout.maxBytes) throw new Error();
     const { Body, ContentLength } = await this.client.send(
       new GetObjectCommand({ Bucket, Key, IfMatch }),
     );
     if (!Body) throw new Error();
-    if (ContentLength !== size) {
+    if (
+      ContentLength === undefined ||
+      !Number.isSafeInteger(ContentLength) ||
+      ContentLength < 0 ||
+      ContentLength > this.layout.maxBytes ||
+      (size !== undefined && ContentLength !== size)
+    ) {
       if ('destroy' in Body) Body.destroy();
       throw new Error();
     }
     const bytes = await Body.transformToByteArray();
-    if (bytes.length !== size) throw new Error();
+    if (bytes.length !== ContentLength) throw new Error();
     return bytes;
   }
   async readInbound(key: string, revision?: string) {
@@ -116,6 +122,18 @@ export class S3ExchangeAdapter implements ClaimFileExchangePort {
       );
     } catch {
       throw new Error('EXCHANGE_READ_FAILED');
+    }
+  }
+  // Recovery uses the trusted receipt digest, never a partner key or listing.
+  async readVerifiedArchive(digest: string): Promise<Buffer> {
+    if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error('INVALID_ARCHIVE_DIGEST');
+    const { archiveBucket, archivePrefix } = this.layout;
+    try {
+      const bytes = await this.read(archiveBucket, archivePrefix + digest + '.bin');
+      if (hash(bytes).toString('hex') !== digest) throw new Error();
+      return Buffer.from(bytes);
+    } catch {
+      throw new Error('ARCHIVE_READ_FAILED');
     }
   }
   async archive(key: string, input: Uint8Array) {

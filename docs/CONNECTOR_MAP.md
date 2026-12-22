@@ -85,3 +85,9 @@ The trusted host supplies a complete employer batch, one current available balan
 For the loopback bank, only a status lookup returning HTTP 404 with exactly `state=NOT_FOUND` and the requested client reference establishes absence. A generic error, wrong reference or contradictory record leaves the outcome unknown. Pending authorizations can only look up the original reference. Never submit again on an uncertain result. Confirm actual bank semantics separately.
 
 Use `node scripts/bank-dispatch-drill.mjs` to verify lost replies, restart and concurrency. Run the enrollment exercise in `scripts/operations-drill.mjs` for the funded case, stale revisions and revocation. Keep the test bank on loopback.
+
+### Recover a receipt after interrupted intake
+
+For the [intake retry](workflows/intake.md), use the recorded receipt and its private archive digest. The isolated S3 adapter can now retrieve the original without listing the exchange or relying on the inbound file still being present. It validates length and digest before the worker checks route and control history. If the copy is absent or damaged, keep processing stopped for that receipt and investigate the archive. Never substitute a current drop with the same name.
+
+Run `node scripts/claim-archive-drill.mjs --browser --restore` with disposable PostgreSQL. The S3 portion uses an in-memory client. It exercises a lost response after receipt commit, removal of the drop, blocked reads, restoration of the original and repeated registration of one mixed 837P and 837I interchange. This does not enable cloud intake or establish retention guarantees.
