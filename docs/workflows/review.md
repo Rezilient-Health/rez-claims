@@ -32,6 +32,12 @@ AA -->|Confirmed specialist note| F
 C -->|Specialist needed| E
 C -->|Missing source| N
 E --> F[Record finding and evidence]
+E -->|Benefits opens plan review| Draft{Unsaved specialist note?}
+Draft -->|Keep editing| Reconfirm[Restore note and require fresh confirmation before return]
+Reconfirm --> F
+Draft -->|Empty or explicitly discarded| Plan[Review plan request separately]
+Plan -->|Back without submitting| Reconfirm
+Plan -->|Confirmed request| P
 F -->|Unresolved| G[Keep escalated with next action]
 F -->|Confirmed| HC{Original 837, acknowledgments, dated pricing and current holds verified?}
 HC -->|Changed or missing| G

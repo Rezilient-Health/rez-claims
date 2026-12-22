@@ -254,7 +254,34 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     assert.equal(referred.payment, 'NONE');
     assert.match(referred.updates.at(-1).note, /Verify the applicable plan rule/);
     assert.equal(await button('Investigate with AI').count(), 0);
-    await page.getByLabel('Specialist note', {exact:true}).fill('Plan rules require the correct contracted rate.');
+    const draft = 'Plan rules require the correct contracted rate.';
+    const original = await current();
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({width,height:850});
+      if (width === 320) await button('Claim actions').click();
+      await field.fill(draft);
+      await confirmation.check();
+      await button('Check with plan administrator').click();
+      const warning = page.getByRole('region',{name:'Unsaved specialist note'});
+      await warning.waitFor();
+      assert.equal(await button('Resolve and return to review').count(),0);
+      assert.equal(await button('Record external request').count(),0);
+      assert.ok(await warning.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      if (process.env.DRAFT_SHOTS) await warning.screenshot({path:process.env.DRAFT_SHOTS+width+'.png'});
+      await button('Back to specialist note').click();
+      assert.equal(await field.inputValue(),draft);
+      assert.equal(await confirmation.isChecked(),false);
+      assert.ok(await button('Resolve and return to review').isDisabled());
+    }
+    await button('Check with plan administrator').click();
+    await button('Discard draft and check plan').click();
+    assert.ok(await button('Record external request').isDisabled());
+    await button('Back to specialist review').click();
+    assert.equal(await field.inputValue(),'');
+    assert.equal(await confirmation.isChecked(),false);
+    assert.deepEqual((await current()).updates,original.updates);
+    await page.setViewportSize({width:1440,height:950});
+    await field.fill(draft);
     await page.getByLabel(/I reviewed the claim evidence/).check();
     await button('Resolve and return to review').click();
     await route.selectOption('PRICING');
