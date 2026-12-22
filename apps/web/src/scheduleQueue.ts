@@ -126,6 +126,18 @@ export function scheduleQueueItem(row: Row): {
     return row.settlement?.authorized
       ? { state: 'Review', next: 'Verify the approved correction before reversal' }
       : { state: 'Waiting', next: 'Await an authorized correction' };
+  if (row.reason === 'RECONCILE_RETURN')
+    return { state: 'Review', next: 'Match the return to the original bank trace and 835' };
+  if (row.reason === 'MATCH_BANK_TRACE')
+    return { state: 'Review', next: 'Match the bank amount and trace to the 835' };
+  if (row.reason === 'REVIEW_835')
+    return { state: 'Review', next: 'Verify the 835 totals against the original payment' };
+  if (row.reason === 'VERIFY_PRIOR_FINANCES')
+    return { state: 'Review', next: 'Obtain the original bank and remittance records' };
+  if (row.reason === 'CHECK_UNEXPECTED_PAYMENT')
+    return { state: 'Review', next: 'Investigate the bank entry against the zero payment' };
+  if (row.reason === 'VERIFY_ZERO_POLICY')
+    return { state: 'Review', next: 'Verify the zero-payment decision and 835' };
   if (row.reason === 'CHECK_PENDING_PAYMENT')
     return { state: 'Waiting', next: 'Await the bank outcome before adjusting the claim' };
   if (row.reason === 'REVIEW_PAID_REPLACEMENT')

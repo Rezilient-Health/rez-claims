@@ -39,10 +39,35 @@ const guidance: Record<string, string> = {
   MATCH_BANK_TRACE: 'Match the bank reference to the 835',
   REVIEW_835: 'Check the remittance amount and trace',
   RECONCILE_RETURN: 'Reconcile the returned payment',
+  CHECK_UNEXPECTED_PAYMENT: 'Unexpected bank activity',
+  VERIFY_ZERO_POLICY: 'Zero-payment remittance',
   VERIFY_ORIGINAL: 'Verify the original payer control',
   COMPARE_REPLACEMENT: 'Compare the replacement with the original',
   CONFIRM_VOID: 'Verify the original before void review',
 };
+function paymentHold(reason: string, prior: NonNullable<ScheduleInbox['rows'][number]['exposure']>) {
+  switch (reason) {
+    case 'RECONCILE_RETURN':
+      return 'Confirm the funds returned to the account before reviewing a correction.';
+    case 'CHECK_PENDING_PAYMENT':
+    case 'AWAIT_SETTLEMENT':
+      return 'Wait for settlement or a confirmed return. Do not initiate a second payment.';
+    case 'AWAIT_ACKNOWLEDGMENT':
+      return 'Match the acknowledgment to this 835 before reviewing a correction.';
+    case 'MATCH_BANK_TRACE':
+      if (!prior.bank) return 'Obtain the bank record. The 835 alone does not establish settlement.';
+      break;
+    case 'VERIFY_ZERO_POLICY':
+      return 'Confirm the written zero-payment rule before reviewing a correction.';
+    case 'CHECK_UNEXPECTED_PAYMENT':
+      return 'Verify why a bank entry exists for a zero-payment remittance.';
+  }
+  if (prior.bank === 'SETTLED' && prior.bankAmount !== prior.expected &&
+      prior.paid !== null && prior.paid !== prior.bankAmount)
+    return 'Verify the bank trace and original amount before correcting the 835.';
+  return 'Verify the original before requesting an adjustment.';
+}
+
 function title(reason: string) {
   return guidance[reason] ?? reason.charAt(0) + reason.slice(1).replaceAll('_', ' ').toLowerCase();
 }
@@ -415,14 +440,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                             ? ' · Acknowledged'
                             : ' · Acknowledgment pending'}
                         </span>
-                        <small>
-                          {row.exposure.bank === 'SETTLED' &&
-                          row.exposure.bankAmount !== row.exposure.expected &&
-                          row.exposure.paid !== null &&
-                          row.exposure.paid !== row.exposure.bankAmount
-                            ? 'Payment blocked. Verify the bank trace and original amount before correcting the 835.'
-                            : 'Payment blocked. Verify the original before requesting an adjustment.'}
-                        </small>
+                        <small>Payment blocked. {paymentHold(row.reason, row.exposure)}</small>
                       </div>
                     )
                   )}

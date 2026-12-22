@@ -128,6 +128,32 @@ await browserSandbox(async ({ url, root, db }) => {
         } finally {
           await before.close();
         }
+        current = finance;
+        for (const [state, reason, action, detail] of [
+          ['PENDING', 'CHECK_PENDING_PAYMENT', 'Await the bank outcome', 'Do not initiate a second payment'],
+          ['RETURNED', 'RECONCILE_RETURN', 'Match the return to the original bank trace', 'Confirm the funds returned'],
+          ['NONE', 'MATCH_BANK_TRACE', 'Match the bank amount and trace', 'The 835 alone does not establish settlement'],
+        ]) {
+          prior.payment = state;
+          history.settlement.bank = state === 'NONE' ? null : { ...originalHistory.settlement.bank, state };
+          const held = await workspace.process(ids[1], 1);
+          assert.equal(held.evidence.owner, 'finance');
+          assert.equal(held.evidence.followup, reason);
+          assert.ok(!held.evidence.settlement && !held.evidence.exposure.adjustment);
+          await page.goto(origin + '/');
+          await panel.locator('.schedule-row').filter({ hasText: action }).click();
+          await panel.getByText(detail, {exact:false}).waitFor();
+          assert.equal(await panel.locator('option[value="CONFIRM_COMPARISON"]').count(), 0);
+          for (const width of [320, 768, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.SCOPE_SHOTS) await panel.screenshot({
+              path: process.env.SCOPE_SHOTS + state + '-' + width + '.png',
+            });
+          }
+        }
+        prior.payment = originalHistory.history[0].payment;
+        history.settlement.bank = originalHistory.settlement.bank;
         for (const id of ids) await workspace.process(id, 1);
         assert.deepEqual(history, originalHistory);
         assert.equal((await workspace.inbox(finance)).rows.length, 2);

@@ -167,7 +167,9 @@ F -->|Earlier void or reversal under different evidence| FH
 F -->|Conflicting history| FH[Finance requests consistent original evidence]
 R -->|Pending or returned| TRACE{Verified 835, positive amount and matching bank trace?}
 TRACE -->|No| FH
-TRACE -->|Yes| BANKHOLD[Finance checks pending payment or reconciles return. Keep payout blocked]
+TRACE -->|Pending and matched| BANKWAIT[Wait for settlement or confirmed return. Keep payout blocked]
+TRACE -->|Returned and matched| BANKHOLD[Verify funds returned against the bank trace and 835. Keep payout blocked]
+R -->|835 without bank record| NOSETTLE[Obtain the matching bank record before treating the claim as settled]
 R -->|Paid replacement| HOLDPAY[Keep payment blocked pending independent adjustment review]
 R --> S{Original settlement matched and acknowledged?}
 S -->|No| T[Hold for reconciliation]
