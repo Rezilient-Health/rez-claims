@@ -805,6 +805,10 @@ await browserSandbox(async ({ url, db, root }) => {
           await restored.selectOption('REQUEST_EVIDENCE');
           await confirm('Record finding');
           await panel.getByText(/Finding recorded/).waitFor();
+          // Saving switches from the selected task to a fresh inbox query.
+          // Keep this runtime alive until that second read has completed.
+          await panel.locator('.schedule-row:enabled[aria-expanded="false"]')
+            .filter({ hasText: pr.taskId.slice(0, 8) }).waitFor();
         } finally {
           workspace = w;
           await interrupted.close();
