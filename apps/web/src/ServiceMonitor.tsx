@@ -1,3 +1,4 @@
+import { nextStep } from './alertGuidance.js';
 import { CsvDownload } from './CsvDownload.js';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -14,17 +15,13 @@ const labels = {
   transfer: 'Transfer to backup',
   close: 'Close alert',
 };
-const guidance = {
-  'Missing feed': 'Compare the expected delivery with verified receipts.',
-  'Response overdue': 'Check the outbound trace and acknowledgment.',
-  'Dead letter': 'Verify failed attempts and prior effects before replay.',
-  'Job stalled': 'Check the worker lease and recovery history.',
-  'Funding wait': 'Compare available funds with the required reservation.',
-  'Posting discrepancy':
-    'Compare the 835 with the posting report. Request a corrected report before closing. Do not repeat payment.',
-  'Bank mismatch': 'Match the settlement amount and bank trace.',
-  'Reconciliation overdue': 'Compare payment, remittance and acceptance records.',
-};
+function guidance(row: ServiceBoard[number]) {
+  if (row.reason === 'Missing feed') return 'Compare the expected delivery with verified receipts.';
+  if (row.reason === 'Posting discrepancy')
+    return 'Compare the 835 with the posting report. Request a corrected report before closing. Do not repeat payment.';
+  if (!row.alert) return 'Verify the source alert before proceeding.';
+  return nextStep({ ...row.alert, kind: row.reason });
+}
 function PostingBalances({ posting }: { posting: NonNullable<ServiceBoard[number]['posting']> }) {
   const { billed, allowed, adjusted, paid, returned, outstanding } = posting.balances;
   return (
@@ -159,6 +156,7 @@ function Decision({
     revision: row.revision,
     base: row.history.length,
     postingDigest: row.posting?.digest,
+    alertDigest: row.alert?.digest,
   });
   const save = useMutation({
     ...immediateCommand,
@@ -224,6 +222,15 @@ function Decision({
             ))}
           </select>
         </label>
+      )}
+      {step === 'wait' && (
+        <p>
+          {row.clock.pauseExternal
+            ? row.clock.status === 'Overdue'
+              ? 'Waiting preserves the overdue status.'
+              : 'Waiting pauses the service clock until work resumes.'
+            : 'The service clock keeps running while you wait.'}
+        </p>
       )}
       <label>
         Evidence reference
@@ -332,7 +339,7 @@ export function ServiceMonitor() {
             <div>
               <h3 tabIndex={-1}>{row.reason}</h3>
               <p>
-                {row.employer} · {row.queue} · {row.reference}
+                {row.employer} · {row.reference}
               </p>
               {row.clock.status === 'Closed' ? (
                 <p role="status">
@@ -341,8 +348,15 @@ export function ServiceMonitor() {
                 </p>
               ) : (
                 <p>
-                  <b>{row.clock.status}</b> · {row.clock.primary} owns this alert.
-                  {!row.posting && ' Backup · ' + row.clock.backup}
+                  <b>{row.clock.status}</b> · Queue · {row.queue}
+                  <br />
+                  Owner · {row.clock.primary}
+                  {!row.posting && (
+                    <>
+                      <br />
+                      Backup · {row.clock.backup}
+                    </>
+                  )}
                 </p>
               )}
               {row.posting && (
@@ -379,11 +393,16 @@ export function ServiceMonitor() {
               <p>Detected {new Date(row.opened).toLocaleString()}</p>
               {row.clock.status !== 'Closed' && (
                 <>
+                  {row.clock.status === 'Calendar needed' && (
+                    <p>
+                      Request dated shifts for {row.clock.calendar} before relying on a deadline.
+                    </p>
+                  )}
                   {row.clock.dueAt && <p>Due {new Date(row.clock.dueAt).toLocaleString()}</p>}
                   <p>
                     {row.resolved
                       ? 'Recovery verified. Review the evidence before closure.'
-                      : guidance[row.reason] + ' Closure requires verified recovery.'}
+                      : guidance(row) + ' Closure requires verified recovery.'}
                   </p>
                   {!row.posting && row.clock.notify && (
                     <strong>Follow-up due · {row.clock.notify}</strong>
@@ -411,6 +430,7 @@ export function ServiceMonitor() {
                 row.history.length,
                 row.resolved,
                 row.team,
+                row.alert?.digest,
                 row.posting?.digest,
                 row.posting?.source837,
                 row.posting?.source835,

@@ -1,3 +1,4 @@
+import { AlertKind, alertTeams } from '@rez-claims/contracts';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import {
@@ -47,22 +48,44 @@ await browserSandbox(async ({ url, root }) => {
       ].map((q) => [q, { primary: 'Operations', backup: 'Engineering' }]),
     ),
   };
+  policy.queueClocks = {
+    Benefits: {
+      calendar: 'SYN-BENEFITS',
+      shifts: policy.shifts,
+      targetMinutes: 90,
+      remindBefore: 10,
+      pauseExternal: false,
+    },
+  };
   const expected = { employer, source: 'SYN-837P-NORTH', due: at(-40) };
   const receipt = { employer, source: expected.source, verified: true };
   const received = [];
   const feed = () => missedFeed(expected, received, Date.now());
   assert.equal(missedFeed({ ...expected, due: at(60) }, [], Date.now()), undefined);
   assert.equal(missedFeed(expected, [receipt, receipt], Date.now()).resolved, false);
-  const alerts = [
-    'Response overdue',
-    'Job stalled',
-    'Dead letter',
-    'Funding wait',
-    'Bank mismatch',
-    'Reconciliation overdue',
-  ].map((kind) =>
-    monitorAlert(employer, { batch: randomUUID(), claim: randomUUID(), since: at(-10), kind }),
-  );
+  const source = (kind) => ({
+    batch: randomUUID(),
+    claim: kind === 'Replay evidence conflict' ? null : randomUUID(),
+    since: at(-10),
+    kind,
+    team: alertTeams[kind],
+    ...(kind === 'Delivery overdue' && { delivery: ['835'] }),
+    ...(kind === 'Remittance mismatch' && { responseProblem: 'DOCUMENT' }),
+    ...(['Dead letter', 'Job stalled'].includes(kind) && {
+      job: {
+        status: kind === 'Dead letter' ? 'DEAD' : 'READY',
+        attempts: 1,
+        limit: 1,
+        lastFailure: 'TRANSIENT',
+        deadLetterRecorded: kind === 'Dead letter',
+      },
+    }),
+  });
+  const alerts = AlertKind.options.map((kind) => monitorAlert(employer, source(kind)));
+  const review = { ...source('Review overdue'), team: 'Benefits' };
+  const finance = { ...source('Remittance mismatch'), team: 'Finance', responseProblem: 'PAYMENT' };
+  alerts.push(monitorAlert(employer, review), monitorAlert(employer, finance));
+  assert.throws(() => monitorAlert(employer, { ...finance, team: 'Operations' }));
   const monitor = serviceMonitor(desk, grant, policy, async () => [feed(), ...alerts]);
   assert.equal(
     missedFeed(expected, [{ ...receipt, employer: 'SYN-B' }], Date.now()).resolved,
@@ -73,7 +96,44 @@ await browserSandbox(async ({ url, root }) => {
     /SERVICE_DENIED/,
   );
   const list = await monitor();
-  assert.equal(list.length, 7);
+  assert.equal(list.length, AlertKind.options.length + 3);
+  for (const reason of AlertKind.options) assert.ok(list.some((r) => r.reason === reason));
+  for (const [kind, team, queue] of [
+    ['Remittance mismatch', 'Finance', 'Payment discrepancy'],
+    ['Remittance mismatch', 'Operations', 'Operations'],
+    ['Review overdue', 'Benefits', 'Benefits'],
+    ['Delivery overdue', 'Operations', 'Failed file'],
+    ['835 confirmation overdue', 'Operations', 'External follow-up'],
+    ['Roster mismatch', 'Benefits', 'Benefits'],
+    ['Schedule mismatch', 'Pricing', 'Pricing'],
+    ['Dead letter', 'Engineering', 'Engineering'],
+  ])
+    assert.ok(
+      list.some((r) => r.reason === kind && r.alert?.team === team && r.queue === queue),
+      kind,
+    );
+  const target = list.find((r) => r.reason === 'Review overdue' && r.alert.team === 'Benefits');
+  const command = {
+    key: target.key,
+    employer,
+    base: 0,
+    revision: 1,
+    step: 'acknowledge',
+    confirmed: true,
+    evidence: 'SYN-ASSIGN',
+  };
+  await assert.rejects(monitor(command), /SERVICE_CHANGED/);
+  const signed = { ...command, alertDigest: target.alert.digest };
+  let reads = 0;
+  const competing = serviceMonitor(desk, grant, policy, async () => [
+    monitorAlert(employer, ++reads === 1 ? review : { ...review, team: 'Pricing' }),
+  ]);
+  await assert.rejects(competing(signed), /SERVICE_CHANGED/);
+  await monitor(signed);
+  assert.equal(
+    (await monitor()).find((r) => r.key === target.key).history[0].alertDigest,
+    signed.alertDigest,
+  );
   const { key, revision } = list[0];
   const decision = {
     key,
@@ -137,6 +197,20 @@ await browserSandbox(async ({ url, root }) => {
           if (process.env.MONITOR_SHOTS)
             await panel.screenshot({ path: process.env.MONITOR_SHOTS + width + '.png' });
         }
+        const picker = panel.getByLabel('Assigned alerts');
+        await picker.selectOption(target.key);
+        await panel.getByText(/clock keeps running/).waitFor();
+        await panel.getByText(/Review the escalation and latest specialist note/).waitFor();
+        if (process.env.MONITOR_SHOTS)
+          await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'review-320.png' });
+        const rate = list.find((r) => r.reason === 'Schedule mismatch');
+        await picker.selectOption(rate.key);
+        await panel.getByText(/Ask Pricing to verify/).waitFor();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        if (process.env.MONITOR_SHOTS)
+          await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'rate-1440.png' });
+        await picker.selectOption(key);
+        await page.setViewportSize({ width: 320, height: 850 });
         await act('Acknowledge', 1);
         await panel.locator('form select:focus').waitFor();
         assert.equal(await post(decision), 409);

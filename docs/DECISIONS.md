@@ -208,6 +208,12 @@ Open. Reporting, Finance and Privacy need to approve each recipient, employer sc
 
 Keep receipt date, service date and original payment date distinct. Reconcile ledger totals and reversals independently from 835 acknowledgment and Epic posting. A missing benchmark or posting record must remain unknown. Restricted synthetic test grants provide no evidence of business approval.
 
+### RP-1756 · Reporting approval record
+
+For each proposed recipient, retain the approver, decision date, report revision, employer, purpose, allowed fields, worked totals and written authority. Record the reporting period and time zone, correction cutoff, destination owner, secure delivery method, acknowledgment deadline and deletion evidence. A change to recipient, scope or fields needs a new decision. No recipients or deadlines have been authorized.
+
+The internal preview uses service date or original payment date. Gross less returns equals net. Allowed less member share equals liability. Savings compare the complete benchmark with allowed cost. Incomplete coverage leaves savings unknown. Employer CSV groups by site and system. Carrier CSV includes claim and encounter detail. Stop-loss CSV includes person, claim count, liability and net. The test grant for stop-loss covers only SYN-A. Confirm suppression and aggregation across sites before sharing totals. Never sum site-level distinct patient counts as a count of unique people across the entire employer.
+
 ### RP-1752 · Posting history before Finance close
 
 The internal test host must retain the original discrepancy, each subsequent report and any earlier service event needed to substantiate a reversal. A corrected total alone cannot clear missing reversal evidence. Finance can confirm service closure after all lines match and all reviewed reports remain in order. The CSV includes the verified reversal count for the case. Report retrieval remains a host responsibility. An unseen report cannot be detected from two snapshots alone. Epic report completeness, correction authority, recovery terms and independent settlement approval remain open. No external action or money movement follows closure.

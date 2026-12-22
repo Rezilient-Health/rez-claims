@@ -72,6 +72,15 @@ export async function checkServiceDesk({ db, url }) {
     await apply('close', 5);
     await assert.rejects(apply('transfer', 6), /INVALID_SERVICE_HISTORY/);
     const after = await desk.apply(item, policy);
+    const board = await desk.inspect([item], policy, backup);
+    assert.deepEqual(board.get(item.key),after);
+    await assert.rejects(desk.inspect([{...item,employer:'SYN-B'}],policy,backup),/SERVICE_DENIED/);
+    let checks=0;
+    const revoked=createServiceDesk(url,async()=>++checks===1?backup:null);
+    try {
+      await assert.rejects(revoked.inspect([item],policy,backup),/SERVICE_DENIED/);
+      assert.equal(checks,2);
+    } finally { await revoked.close(); }
     assert.equal(after.clock.status, 'Closed');
     assert.equal(after.history.length, 6);
     assert.deepEqual(

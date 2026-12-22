@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1756 · 7.7 Reporting agreement · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 8.3 Worker reliability · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.6 Claim history export · local, pending acceptance |
-| Current item | 7.7 Reporting agreement · RP-1756 |
+| Previous item | 8.1–8.2 Alert ownership and queue clocks · local, pending acceptance |
+| Current item | 8.3 Worker reliability · RP-1721 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-claim-reconstruction / fc1a15d |
-| Scope / paths | Reporting agreement and scope evidence |
-| Next concrete step | Map internal report previews to recipient, purpose, frequency, delivery and retention decisions. Keep external release disabled. |
-| Next item in phase | 8.1 Ownership · RP-1804 |
-| Next queued package | 8.1 Ownership · RP-1804 |
+| Branch / base | work/rp-1804-alert-ownership / 37c751a |
+| Scope / paths | Worker restart and retained service evidence |
+| Next concrete step | Check restart recovery for delayed delivery and alert ownership using isolated synthetic evidence. |
+| Next item in phase | 8.4 Monitoring · RP-1755 |
+| Next queued package | 8.4 Monitoring · RP-1755 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 8.1–8.2 Alert ownership and queue clocks
+
+Reconciled Lane 7 reporting definitions and approval needs in Decisions. All 31 validated alert kinds can feed a managed service board with scoped ownership, source-bound decisions, a single read snapshot and optional queue calendars. 425 checks, the 34-case browser exercise, service isolation, competing confirmations, reload, two 835 timings, posting recovery and phone and desktop diagrams passed. No operational policy or report recipient approved. See R13 and R14. Refreshed supporting links across all nine lanes through PR #139.
 
 ## December 21 · 7.6 Claim history export
 

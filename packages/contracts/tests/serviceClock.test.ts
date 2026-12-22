@@ -101,3 +101,33 @@ test('reject incomplete routing, conflicting shifts, cross-scope, unsigned, out 
   ])
     assert.throws(() => serviceClock(policy, item, history as ServiceEvent[], at(84)));
 });
+
+test('queue calendar overrides the employer clock as a unit and follows the case across transfers', () => {
+  const queueClock = {
+    calendar: 'SYN-CONTINUOUS',
+    shifts: [[at(16), at(90)]],
+    targetMinutes: 240,
+    remindBefore: 30,
+    pauseExternal: false,
+  };
+  const scoped = ServicePolicy.parse({
+    ...policy,
+    queueClocks: { 'External follow-up': queueClock },
+  });
+  const clock = serviceClock(scoped, item, waiting, at(19));
+  assert.equal(clock.dueAt, at(20));
+  assert.equal(clock.suspended, false);
+  assert.equal(clock.calendar, queueClock.calendar);
+  assert.equal(serviceClock(scoped, item, transfer, at(84)).dueAt, at(20));
+  assert.equal(
+    serviceClock(scoped, { ...item, queue: 'Benefits' }, waiting, at(19)).suspended,
+    true,
+  );
+  for (const invalid of [
+    { ...queueClock, shifts: [] },
+    { ...queueClock, remindBefore: 240 },
+    { targetMinutes: 5 },
+  ]) {
+    assert.throws(() => ServicePolicy.parse({ ...policy, queueClocks: { Finance: invalid } }));
+  }
+});
