@@ -56,6 +56,14 @@ jobs:
         run: node --test scripts/exchange.postgres.mjs
         env:
           DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
+      - name: Prepare isolated test databases from a clean schema
+        if: steps.scope.outputs.runtime == 'true'
+        run: |
+          docker compose exec -T postgres createdb -U claims_local claims_ci_schema
+          DATABASE_URL=postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_ci_schema npm run migrate -w @rez-claims/db
+          docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U claims_local -d postgres -c 'ALTER DATABASE claims_ci_schema ALLOW_CONNECTIONS false'
+          CLAIMS_CI_SCHEMA_PORT=54329 node scripts/ci-schema.mjs
+          echo 'CLAIMS_CI_SCHEMA_PORT=54329' >> "$GITHUB_ENV"
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/schedule-tasks.postgres.mjs
       - if: steps.scope.outputs.full == 'true'

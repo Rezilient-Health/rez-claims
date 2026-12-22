@@ -23,9 +23,18 @@ export async function sandbox(task, { migrate = true, port = 54329 } = {}) {
   const db = new Client({ connectionString: url });
   try {
     await admin.connect();
-    await admin.query('CREATE DATABASE ' + name);
+    // Only use the sealed schema on the explicitly selected disposable runner.
+    // Empty restore targets and tests of migration itself retain the original path.
+    const clone = migrate && process.env.CLAIMS_CI_SCHEMA_PORT === String(port);
+    if (clone) {
+      const sealed = await admin.query(
+        "SELECT 1 FROM pg_database WHERE datname='claims_ci_schema' AND NOT datallowconn",
+      );
+      if (!sealed.rowCount) throw Error('Missing sealed CI schema');
+    }
+    await admin.query('CREATE DATABASE ' + name + (clone ? ' TEMPLATE claims_ci_schema' : ''));
     created = true;
-    if (migrate) migrateSandbox(url);
+    if (migrate && !clone) migrateSandbox(url);
     await db.connect();
     return await task({ name, url, db, root, migrate: () => migrateSandbox(url) });
   } finally {
