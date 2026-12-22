@@ -183,6 +183,12 @@ export function serviceMonitor(
           if (index < 0) throw Error('POSTING_HISTORY_CHANGED');
         }
       }
+      // A source recovered before the first action never opened an assignment.
+      // Reject stale writes to the same rows omitted from the read model.
+      if (!history.length && signal.resolved) {
+        if (change) throw Error('SERVICE_CHANGED');
+        continue;
+      }
       if (change) {
         if (
           change.alertDigest !== signal.alert?.digest ||
@@ -207,7 +213,6 @@ export function serviceMonitor(
         });
         return [];
       }
-      if (!history.length && signal.resolved) continue;
       board.push(row);
     }
     return ServiceBoard.parse(

@@ -146,6 +146,16 @@ await browserSandbox(async ({ url, root }) => {
     evidence: 'SYN-X',
   };
   try {
+    // A recovered feed with no prior action vanishes from the board.
+    // A stale primary or transfer request must not create a new assignment.
+    const recovered = serviceMonitor(desk, grant, policy, async () => [
+      { ...feed(), resolved: true },
+    ]);
+    const missing = list.find((row) => row.reason === 'Missing feed');
+    assert.deepEqual(await recovered(), []);
+    for (const step of ['acknowledge', 'transfer'])
+      await assert.rejects(recovered({ ...command, key: missing.key, step }), /SERVICE_CHANGED/);
+    assert.equal((await monitor()).find((row) => row.key === missing.key).history.length, 0);
     await withControlBrowser(
       root,
       receipts,
@@ -211,7 +221,7 @@ await browserSandbox(async ({ url, root }) => {
         if (process.env.MONITOR_SHOTS)
           await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'rate-1440.png' });
         await picker.selectOption(list.find((r) => r.reason === 'Pickup failed').key);
-        await panel.getByRole('heading',{name:'Outbound publication failure'}).waitFor();
+        await panel.getByRole('heading', { name: 'Outbound publication failure' }).waitFor();
         await panel.getByText(/Outbound · 277CA and 999/).waitFor();
         for (const width of [1440, 320]) {
           await page.setViewportSize({ width, height: 850 });
@@ -250,6 +260,56 @@ await browserSandbox(async ({ url, root }) => {
               path: process.env.MONITOR_SHOTS + 'closed-' + width + '.png',
             });
           }
+        // The former primary sees the case as read-only until a fresh transfer.
+        const delivery = list.find((r) => r.reason === 'Pickup failed');
+        await picker.selectOption(delivery.key);
+        await panel.getByLabel('Next action').selectOption('transfer');
+        await panel.getByText(/Engineering must acknowledge/).waitFor();
+        await panel.getByLabel('Evidence reference').fill('SYN-HANDOFF');
+        const transfer = panel.getByRole('button', { name: 'Transfer to Engineering' });
+        assert.ok(await transfer.isDisabled());
+        await panel.getByRole('checkbox').check();
+        await transfer.click();
+        await panel.getByText('Backup only', { exact: true }).waitFor();
+        await panel.getByText('Awaiting acknowledgment from Engineering').waitFor();
+        assert.equal(await panel.locator('form').count(), 0);
+        assert.equal(
+          await picker.locator('optgroup[label="Backup only · 1"] option').getAttribute('value'),
+          delivery.key,
+        );
+        const handoff = {
+          ...command,
+          key: delivery.key,
+          base: 1,
+          alertDigest: delivery.alert.digest,
+        };
+        assert.equal(await post(handoff), 409);
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.MONITOR_SHOTS)
+            await panel.screenshot({
+              path: process.env.MONITOR_SHOTS + 'backup-' + width + '.png',
+            });
+        }
+        active = {
+          ...grant,
+          team: 'Engineering',
+          employee: { ...employee, employeeId: randomUUID() },
+        };
+        const backup = serviceMonitor(desk, active, policy, async () => alerts);
+        await assert.rejects(backup({ ...handoff, step: 'wait' }), /SERVICE_CHANGED/);
+        await backup(handoff);
+        const assigned = (await backup()).find((row) => row.key === delivery.key);
+        assert.equal(assigned.clock.dueAt, delivery.clock.dueAt);
+        assert.equal(assigned.clock.acknowledged, true);
+        assert.deepEqual(
+          assigned.history.map((e) => [e.role, e.step]),
+          [
+            ['Operations', 'transfer'],
+            ['Engineering', 'acknowledge'],
+          ],
+        );
         active = null;
         assert.equal(await post(decision), 403);
         const requests = [];

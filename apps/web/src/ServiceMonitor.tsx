@@ -15,6 +15,12 @@ const labels = {
   transfer: 'Transfer to backup',
   close: 'Close alert',
 };
+function assignmentGroup(row: ServiceBoard[number]) {
+  if (row.clock.status === 'Closed') return 'Closed';
+  if (row.clock.primary === row.team) return 'Your team';
+  return 'Backup only';
+}
+
 function alertTitle(row: ServiceBoard[number]) {
   return row.alert?.documents ? 'Outbound publication failure' : row.reason;
 }
@@ -183,7 +189,17 @@ function Decision({
   if (row.clock.status === 'Closed' && row.posting)
     return <ClosedPosting row={row} refresh={refresh} />;
   if (!step)
-    return row.clock.status === 'Closed' ? null : <p>{row.clock.primary} owns the next action.</p>;
+    return row.clock.status === 'Closed' ? null : (
+      <div>
+        <strong>Backup only</strong>
+        <p>
+          {row.clock.notify === row.team && (
+            <>Follow up with {row.clock.primary} about this overdue case. </>
+          )}
+          {row.clock.primary} owns the next action. A transfer is required before your team can act.
+        </p>
+      </div>
+    );
   if (save.isError || save.isSuccess)
     return (
       <p role="alert">
@@ -228,6 +244,12 @@ function Decision({
           </select>
         </label>
       )}
+      {step === 'transfer' && (
+        <p>
+          {row.clock.backup} must acknowledge the handoff. Elapsed time
+          {row.clock.waiting ? ' and the current wait' : ''} will carry over.
+        </p>
+      )}
       {step === 'wait' && (
         <p>
           {row.clock.pauseExternal
@@ -263,7 +285,11 @@ function Decision({
         I reviewed the evidence and confirm this action.
       </label>
       <button className="run-button" disabled={!command.success || save.isPending}>
-        {save.isPending ? 'Saving…' : labels[step]}
+        {save.isPending
+          ? 'Saving…'
+          : step === 'transfer'
+            ? 'Transfer to ' + row.clock.backup
+            : labels[step]}
       </button>
     </form>
   );
@@ -291,7 +317,11 @@ export function ServiceMonitor() {
     },
   });
   const rows = query.data ?? [];
-  const row = rows.find((r) => r.key === selected) ?? rows[0];
+  const groups = (['Your team', 'Backup only', 'Closed'] as const).map((label) => ({
+    label,
+    cases: rows.filter((r) => assignmentGroup(r) === label),
+  }));
+  const row = rows.find((r) => r.key === selected) ?? groups.find((g) => g.cases.length)?.cases[0];
   useEffect(() => {
     if (row && selected !== row.key) pick(row.key);
   }, [selected, row?.key]);
@@ -332,11 +362,19 @@ export function ServiceMonitor() {
             <label>
               Assigned alerts
               <select value={row.key} onChange={(e) => pick(e.target.value)}>
-                {rows.map((r) => (
-                  <option key={r.key} value={r.key}>
-                    {alertTitle(r)} · {r.clock.status} · {r.key.slice(-8)}
-                  </option>
-                ))}
+                {groups.map(
+                  ({ label, cases }) =>
+                    cases.length > 0 && (
+                      <optgroup key={label} label={label + ' · ' + cases.length}>
+                        {cases.map((r) => (
+                          <option key={r.key} value={r.key}>
+                            {r.key.slice(-8)} · {r.clock.status} · {alertTitle(r)} ·{' '}
+                            {r.clock.primary}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ),
+                )}
               </select>
             </label>
           )}
@@ -363,6 +401,9 @@ export function ServiceMonitor() {
                     </>
                   )}
                 </p>
+              )}
+              {row.clock.status !== 'Closed' && !row.clock.acknowledged && (
+                <strong>Awaiting acknowledgment from {row.clock.primary}</strong>
               )}
               {row.alert?.documents && (
                 <p>
