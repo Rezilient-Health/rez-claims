@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.4 Claim-specific assistance · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1742 · 1.6 Specialist handoff · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.3–1.5 Pricing citations and interrupted guidance · local, pending acceptance |
-| Current item | 1.4 Claim-specific assistance · RP-1790 |
+| Previous item | 1.5 Pricing handoff across employees · local, pending acceptance |
+| Current item | 1.6 Specialist handoff · RP-1742 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-guidance-sources / fb4b24e |
-| Scope / paths | Claim-specific evidence and manual parity |
-| Next concrete step | Verify provider-independent interpretation against authorized test evidence |
-| Next item in phase | 1.6 Specialist handoff · RP-1742 |
-| Next queued package | 1.6 Specialist handoff · RP-1742 |
+| Branch / base | work/rp-1790-decision-recheck / 1c53bd4 |
+| Scope / paths | Pricing review and audit evidence |
+| Next concrete step | Check held referrals and the evidence required to resume a failed check |
+| Next item in phase | 1.7 Revenue Integrity · RP-1801 |
+| Next queued package | 1.7 Revenue Integrity · RP-1801 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 1.5 Pricing handoff across employees
+
+Scoped inspection and guidance decisions to the signing employee. A second employee can independently inspect the same evidence without inheriting a decision or reopening assistance. Tested both employees and their audit records, 426 checks, managed processing and the schedule diagram at three widths. The managed browser timed out during a simultaneous web rebuild and passed in isolation. Refreshed scope evidence through PR #148.
 
 ## December 21 · 1.3–1.5 Pricing citations and interrupted guidance
 

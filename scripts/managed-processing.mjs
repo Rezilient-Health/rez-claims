@@ -439,6 +439,8 @@ await browserSandbox(async ({ url, db, root }) => {
       await assert.rejects(w.command(pricing, request(row)), /INSPECTION_REQUIRED/);
       await assert.rejects(w.command(finance, step(row, 'INSPECT')));
     }
+    const alternate = await verify(await issue('pricing'));
+    assert.ok(alternate);
     const replacement = rows.find((r) => r.replacement);
     assert.equal(replacement.reason, 'COMPARE_REPLACEMENT');
     assert.equal(replacement.comparable, true);
@@ -611,6 +613,18 @@ await browserSandbox(async ({ url, db, root }) => {
             await checkComparison(row, false);
             await panel.getByRole('button', { name: 'Continue manually' }).click();
             await panel.getByText(/Suggestion declined/).waitFor();
+            const otherView = async () => (await w.inbox(alternate)).rows.find(
+              (item) => item.taskId === row.taskId);
+            const pending = await otherView();
+            assert.deepEqual(pending.steps, []);
+            assert.equal(pending.guidance, null);
+            await assert.rejects(w.command(alternate, request(row)), /INSPECTION_REQUIRED/);
+            await w.command(alternate, step(row, 'INSPECT'));
+            const inspected = await otherView();
+            assert.equal(inspected.inspected, true);
+            assert.deepEqual(inspected.steps, ['INSPECT']);
+            assert.equal(inspected.guidance, null);
+            await assert.rejects(w.command(alternate, step(row, 'ACCEPT_GUIDANCE')), /REVIEW_NOT_ALLOWED/);
           }
           // Lose assistance after decline and finish from the same signed evidence.
           const disconnected = managedRuntime(
@@ -745,14 +759,19 @@ await browserSandbox(async ({ url, db, root }) => {
         "SELECT action,employee_id FROM audit_events WHERE entity='schedule_task' AND entity_id=$1",
         [row.taskId],
       );
-      assert.ok(audit.rows.every((e) => e.employee_id === pricing.employeeId));
-      assert.deepEqual(audit.rows.map((e) => e.action).sort(), [
+      const other = audit.rows.filter((e) => e.employee_id !== pricing.employeeId);
+      assert.deepEqual(other, row === mismatch ? [{ action: 'INSPECT', employee_id: alternate.employeeId }] : []);
+      assert.deepEqual(audit.rows.filter((e) => e.employee_id === pricing.employeeId).map((e) => e.action).sort(), [
         ...(row === absent ? [] : [row === pr ? 'ACCEPT_GUIDANCE' : 'DECLINE_GUIDANCE']),
         'INSPECT',
         'REQUEST_EVIDENCE',
       ]);
     }
     const reviewed = (await w.inbox(pricing)).rows.find((r) => r.taskId === pr.taskId);
+    const afterAccept = (await w.inbox(alternate)).rows.find((r) => r.taskId === pr.taskId);
+    assert.equal(afterAccept.guidance, null);
+    assert.deepEqual(afterAccept.steps, []);
+    assert.equal(afterAccept.outcome, 'REQUEST_EVIDENCE');
     const manual = await verifyManualParity({
       settings,
       readVerifiedArchive,

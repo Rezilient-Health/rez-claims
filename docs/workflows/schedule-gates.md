@@ -88,6 +88,7 @@ LINES -->|Yes| DIFF[Compare added, removed, changed and unchanged services]
 DIFF --> N
 L --> LA{Guided review enabled?}
 LA -->|No| N
+LA -->|Another employee already decided| N
 LA -->|Yes| CIT{Current context and verified citations?}
 CIT -->|Yes| LB[Show cited line, dated terms and evidence gaps to inspecting employee]
 CIT -->|Invalid or unavailable guide| N
