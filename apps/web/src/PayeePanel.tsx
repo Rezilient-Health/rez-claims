@@ -116,6 +116,14 @@ function Enrollment({
   const [step, choose] = useState<Step>();
   const [confirmed, check] = useState(false);
   const [error, setError] = useState(false);
+  if (row.reason === 'Verify pay-to address')
+    return (
+      <div className="schedule-proof">
+        The 837 includes a pay-to address. Finance must confirm the intended recipient with the
+        authorized source. Keep enrollment and funding on hold until the instructions are verified
+        and supported.
+      </div>
+    );
   if (row.reason === 'Verify Benefits review')
     return (
       <div className="schedule-proof">
