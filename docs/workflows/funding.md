@@ -25,7 +25,11 @@ Y -->|No| Z[Admin verifies assignment and Finance refreshes. Keep payment on hol
 Z --> Y
 Y -->|Yes| P{Separate positive claim approval and funding authority?}
 P -->|No| Q[Hold for claims review and Finance authority]
-P -->|Yes| B[Group eligible payments]
+P -->|Yes| S{Claim approval and payee evidence match the same organization, group, contract, plan and site?}
+S -->|No| K
+S -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
+T1 -->|No| K
+T1 -->|Yes| B[Group eligible payments]
 B --> C{Each account covers all its groups in the batch?}
 C -->|No| D[Hold batch and confirm replenishment per account]
 D --> C

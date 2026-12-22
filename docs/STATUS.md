@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.1 Funding and payees · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.3 Bank connector · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.10 Finalization and 4.11 ownership review · local, pending acceptance |
-| Current item | 5.1 Funding and payees · RP-1750 |
+| Previous item | 5.1–5.2 Payee scope and batch consistency · local, pending acceptance |
+| Current item | 5.3 Bank connector · RP-1750 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1740-finalization-checks / 5b872cd |
-| Scope / paths | Funding authority and recipient verification |
-| Next concrete step | Check effective payee enrollment and revocation across funding and reservation |
-| Next item in phase | 5.2 Payment runs |
-| Next queued package | 5.2 Payment runs |
+| Branch / base | work/rp-1750-funding-scope / 3555196 |
+| Scope / paths | Test bank status and authorization |
+| Next concrete step | Verify duplicate protection and recovery after an uncertain bank submission |
+| Next item in phase | 5.4 Ledger and settlement |
+| Next queued package | 5.4 Ledger and settlement |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 433 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 5.1–5.2 Payee scope and batch consistency
+
+RP-1750 · The read-only funding comparison checks approval scope, one comparison date and a consistent enrollment revision per payee mapping across accounts. Tested stale and conflicting snapshots, two employer groups, shortfall, enrollment updates and revocation. 435 checks, 53 submission tests, Operations and desktop and phone diagram rendering passed. Human diagram approval and production funding authority remain open. No posting enabled.
 
 ## December 21 · 4.10 Finalization and 4.11 ownership review
 

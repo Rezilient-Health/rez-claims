@@ -101,5 +101,11 @@ export function compareEnrollment(
     decision.reviewer.toLowerCase() === entry.preparedBy.toLowerCase()
   )
     return hold('Independent enrollment confirmation required');
-  return { ...result, reason: 'Review funding group', enrollmentRevision: entry.revision };
+  return {
+    ...result,
+    reason: 'Review funding group',
+    enrollmentRevision: entry.revision,
+    scope,
+    asOf: current.date,
+  };
 }

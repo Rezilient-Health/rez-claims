@@ -1,3 +1,4 @@
+import { PayeeEnrollment, PayeeScope } from '@rez-claims/contracts';
 import { requireGrant } from './reviewPolicy.js';
 type Run = {
   preparedBy: string;
@@ -81,7 +82,10 @@ function assess(run: Run, account: Balance, actorId: string) {
 }
 
 type EnrollmentReview = ReturnType<typeof import('./payee.js').compareEnrollment>;
+type Scope = PayeeEnrollment['scope'];
 type FundingSnapshot = {
+  // Pinned by the claim approval, independently of the latest directory lookup.
+  scope: Scope;
   claimId: string;
   held: boolean;
   consumed: boolean;
@@ -98,7 +102,13 @@ type FundingSnapshot = {
 export async function checkEnrolledFunding(
   port: Parameters<typeof requireGrant>[0],
   bearer: string | undefined,
-  run: Run & { enrollmentRevision: string; mapping: string; directoryRevision: string },
+  run: Run & {
+    scope: Scope;
+    asOf: string;
+    enrollmentRevision: string;
+    mapping: string;
+    directoryRevision: string;
+  },
   account: Parameters<typeof checkFunding>[3],
   snapshots: ReadonlyMap<string, FundingSnapshot>,
 ) {
@@ -116,11 +126,21 @@ function enrolled(
   actorId: string,
 ) {
   const result = assess(proposal, balance, actorId);
+  const scope = PayeeScope.safeParse(proposal.scope);
+  if (
+    !scope.success ||
+    scope.data.revision !== proposal.directoryRevision ||
+    !PayeeEnrollment.shape.start.safeParse(proposal.asOf).success
+  )
+    throw Error('ENROLLMENT_RECHECK_REQUIRED');
+  const sameScope = (value: Scope) =>
+    JSON.stringify(PayeeScope.safeParse(value).data) === JSON.stringify(scope.data);
   if (evidence.size !== proposal.claims.length) throw Error('FUNDING_EVIDENCE_MISMATCH');
   for (const claim of proposal.claims) {
     const current = evidence.get(claim.id);
     if (
       !current ||
+      !sameScope(current.scope) ||
       current.claimId !== claim.id ||
       current.held !== false ||
       current.consumed !== false ||
@@ -136,6 +156,8 @@ function enrolled(
       !match ||
       match.reason !== 'Review funding group' ||
       !('enrollmentRevision' in match) ||
+      !sameScope(match.scope) ||
+      match.asOf !== proposal.asOf ||
       !match.enrollmentRevision ||
       !match.mapping ||
       !match.revision ||
@@ -182,6 +204,7 @@ export async function compareFundingBatch(
   const totals = new Map<string, number>();
   const seen = new Set<string>();
   const runs = new Set<string>();
+  const versions = new Map<string, string>();
   for (const run of groups) {
     const balance = accounts.get(run.accountId.toLowerCase());
     if (
@@ -203,6 +226,21 @@ export async function compareFundingBatch(
       rows.set(claim.id, approved);
     }
     enrolled(run, balance, rows, actor.actorId);
+    // The same enrollment stream can draw from separate accounts, but all
+    // groups must see one current recipient and revision on the comparison day.
+    const { organization, group, contract, plan, location } = run.scope;
+    const first = groups[0]!;
+    if (
+      organization !== first.scope.organization ||
+      group !== first.scope.group ||
+      run.asOf !== first.asOf
+    )
+      throw Error('MIXED_PAYMENT_GROUP');
+    const stream = JSON.stringify([organization, group, contract, plan, location, run.mapping]);
+    const version = JSON.stringify([run.payeeId, run.directoryRevision, run.enrollmentRevision]);
+    if (versions.has(stream) && versions.get(stream) !== version)
+      throw Error('ENROLLMENT_RECHECK_REQUIRED');
+    versions.set(stream, version);
     const total = (totals.get(run.accountId) ?? 0) + run.totalCents;
     if (!Number.isSafeInteger(total)) throw Error('INVALID_FUNDING_AMOUNT');
     totals.set(run.accountId, total);
