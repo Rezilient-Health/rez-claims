@@ -1,15 +1,16 @@
 import { stage } from './contention.mjs';
-import { stat, rename } from 'node:fs/promises';
+import { cp, readFile, stat, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { serviceFixture } from './service-clock-drill.mjs';
 import { createLocalClaims, fixture, createServiceDesk, serviceMonitor } from '@rez-claims/db';
 import { scenarios } from '@rez-claims/contracts';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
-import { sandbox } from './lab-db.mjs';
+import { archiveDatabase, sandbox } from './recovery-lab.mjs';
+import { serviceDigest } from './service-clock-backup.mjs';
 
-await sandbox(async ({ url, root, db }) => {
+await sandbox(async ({ name, url, root, db }) => {
   const store = createLocalClaims(url);
   const { primary, backup, policy } = serviceFixture();
   let grant = primary;
@@ -73,10 +74,70 @@ await sandbox(async ({ url, root, db }) => {
         confirmed: true,
         evidence: 'SYN-FILE-CHECK',
       });
+    // Pause worker ticks while pairing each disposable database with its files.
+    const verifyRestore = async (expected) => {
+      const digest = await serviceDigest(db);
+      const dump = archiveDatabase('pg_dump', name, ['-Fc', '--no-owner', '--no-acl']);
+      await sandbox(
+        async (target) => {
+          archiveDatabase(
+            'pg_restore',
+            target.name,
+            ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
+            dump,
+          );
+          await cp(root, target.root, { recursive: true });
+          assert.equal(await serviceDigest(target.db), digest);
+          const copy = createLocalClaims(target.url);
+          const restored = createServiceDesk(target.url, async () => grant);
+          try {
+            const observe = () =>
+              serviceMonitor(restored, grant, policy, async () => [
+                await copy.deliveryRecovery(scope),
+              ])();
+            const [row] = await observe();
+            assert.deepEqual(row.history, expected.history);
+            assert.deepEqual(row.alert, expected.alert);
+            assert.equal(row.clock.dueAt, expected.clock.dueAt);
+            assert.equal(row.clock.primary, expected.clock.primary);
+            assert.equal(row.clock.status, expected.clock.status);
+            assert.equal(row.resolved, expected.resolved);
+            const files = await target.db.query(
+              `SELECT d.id,d.sha256,f.sha256 AS receipt
+            FROM local_documents d JOIN local_claims c ON c.id=d.claim_id
+            JOIN inbound_files f ON f.receipt_id=c.receipt_id WHERE c.id=$1`,
+              [scope.claim],
+            );
+            assert.equal(files.rowCount, 2);
+            const hash = async (dir, file) =>
+              createHash('sha256')
+                .update(await readFile(join(target.root, 'rehearsal', dir, file)))
+                .digest('hex');
+            for (const doc of files.rows) {
+              assert.equal(await hash('archive', doc.receipt + '.bin'), doc.receipt);
+              if (expected.resolved) {
+                assert.equal(await hash('outbound', doc.id + '.json'), doc.sha256);
+              } else {
+                assert.equal(doc.sha256, null);
+                await assert.rejects(hash('outbound', doc.id + '.json'), { code: 'ENOENT' });
+              }
+            }
+            // A matching service history alone cannot establish successful delivery.
+            await target.db.query('DELETE FROM audit_events WHERE id=$1', [scope.failure]);
+            assert.equal(await serviceDigest(target.db), digest);
+            await assert.rejects(observe(), { code: 'P2025' });
+          } finally {
+            await restored.close();
+            await copy.close();
+          }
+        },
+        { migrate: false },
+      );
+    };
     const opened = await current();
     assert.equal(opened.resolved, false);
-    assert.deepEqual(opened.alert.documents,['277CA','999']);
-    await assert.rejects(store.deliveryRecovery({...scope,failure:undefined}));
+    assert.deepEqual(opened.alert.documents, ['277CA', '999']);
+    await assert.rejects(store.deliveryRecovery({ ...scope, failure: undefined }));
     await assert.rejects(store.deliveryRecovery({ ...scope, batch: randomUUID() }));
     await assert.rejects(store.deliveryRecovery({ ...scope, failure: randomUUID() }));
     await decide(opened, 'acknowledge');
@@ -85,6 +146,7 @@ await sandbox(async ({ url, root, db }) => {
     await decide(await current(), 'acknowledge');
     const pending = await current();
     await assert.rejects(decide(pending, 'close'), /SERVICE_CHANGED/);
+    await verifyRestore(pending);
     for (const doc of original) failures.add(doc.id + '.json');
     attempts.length = 0;
     const fresh = await start();
@@ -143,6 +205,7 @@ await sandbox(async ({ url, root, db }) => {
     await assert.rejects(decide(pending, 'close'), /SERVICE_CHANGED/);
     await decide(recovered, 'close');
     assert.equal((await current()).clock.status, 'Closed');
+    await verifyRestore(await current());
     const extra = randomUUID();
     await db.query(
       "INSERT INTO audit_events(id,entity,entity_id,action,actor) VALUES($1,'local_document',$2,'LOCAL_PUBLICATION','worker')",
