@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { priorNotes, planNote, SupportRecord, supportNotes } from '@rez-claims/contracts';
+import { referenceTemplate, priorNotes, planNote, SupportRecord, supportNotes } from '@rez-claims/contracts';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
@@ -213,6 +213,16 @@ await browserSandbox((lab) =>
     await assert.rejects(store.command({...back,confirmedReview:'CLAIM_EVIDENCE'},'pricing'));
     await store.command(discrepancy,'pricing');
     a.version++;
+    const disputeEvent = (await history(a.id)).at(-1).record.event;
+    const referenceVersion = 'SYN-LAB-RECHECK';
+    await store.importReference({ ...referenceTemplate, version: referenceVersion,
+      entries: referenceTemplate.entries.map(e => e.codeStart === 'ZERO' ? { ...e, rateCents: balances.allowed } : e) });
+    const replay = { action: 'start', trigger: 'SETTLEMENT', id: randomUUID(),
+      replayOf: a.id, disputeEvent, referenceVersion };
+    await rate(2501);
+    await assert.rejects(store.command(replay), /SCHEDULE_CHANGED/);
+    await rate(2500);
+    assert.deepEqual(await query('SELECT id FROM local_batches WHERE id=$1', [replay.id]), []);
     await assert.rejects(store.command({...discrepancy,version:a.version},'pricing'));
     await assert.rejects(store.command(back,'pricing'));
     await store.command({...back,version:a.version},'pricing');
