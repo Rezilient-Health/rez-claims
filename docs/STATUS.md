@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.5 Disaster recovery · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1720 · 8.6 Performance and isolation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.3–8.4 Worker recovery and monitoring · local, pending acceptance |
-| Current item | 8.5 Disaster recovery · RP-1755 |
+| Previous item | 8.5 Disaster recovery · local, pending acceptance |
+| Current item | 8.6 Performance and isolation · RP-1720 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-worker-recovery / 4302283 |
-| Scope / paths | Restore manifest and recovery runbook |
-| Next concrete step | Check restore evidence against held claims, worker history and rollout rollback procedures. |
-| Next item in phase | 8.6 Performance and isolation |
-| Next queued package | 8.6 Performance and isolation |
+| Branch / base | work/rp-1755-restore-queues / 5e0e126 |
+| Scope / paths | Session isolation, employer scope and reviewer concurrency |
+| Next concrete step | Check concurrent mixed-file review and session revocation during slow reads and writes. |
+| Next item in phase | 8.7 UI and accessibility |
+| Next queued package | 8.7 UI and accessibility |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 450 local checks passed, 21 diagrams cover 213 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 450 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 8.5 Disaster recovery
+
+Manifest 14 verifies dead letters and control counters across migration and two worker starts. Altered counters, missing failures and premature acknowledgments were rejected even with a matching dump checksum. Rollback from the candidate to worker 685b483 and redeployment passed on synthetic data. All 450 tests, handoff, phone and desktop recovery status and diagram checks passed. Hosted checks passed through #193. Recovery objectives and workflow approval remain open.
 
 ## December 22 · 8.3–8.4 Worker recovery and monitoring
 

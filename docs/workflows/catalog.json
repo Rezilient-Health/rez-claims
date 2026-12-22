@@ -1,4 +1,5 @@
 [
+  {"id":"recovery","title":"Synthetic backup and restore","stage":"Operations","file":"docs/workflows/recovery.md","coverage":["recovery/prepare","recovery/verify"]},
   {"id":"service-clock","title":"Queue ownership and service clocks","stage":"Operations","file":"docs/workflows/service-clock.md","coverage":["clock/acknowledge","clock/wait","clock/resume","clock/transfer","clock/close"]},
   {"id":"reporting","title":"Reporting access and evidence","stage":"Internal review","file":"docs/workflows/reporting.md","coverage":["audience/employer","audience/carrier","audience/stop-loss"]},
   {"id":"certification","title":"Partner certification","stage":"Test evidence","file":"docs/workflows/certification.md","coverage":["certification/prepare","certification/test","certification/response"]},

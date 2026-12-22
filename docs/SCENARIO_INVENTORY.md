@@ -112,6 +112,13 @@ See [gate tests](../scripts/schedule-gates.test.mjs) and the [schedule workflow]
 
 Each row identifies the review owner and suggested check. The service validates any action. The regression column links to the applicable drill or instruction test. A decision-only test does not prove an end-to-end workflow. Use the [scope map](SCOPE_LANES.md) for remaining approvals and external dependencies.
 
+### recovery · RP-1755
+
+| Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
+| --- | --- | --- | --- | --- | --- | --- |
+| [recovery/prepare](../docs/workflows/recovery.md) | Operations | isolated synthetic database, paused worker, archive inventory | Keep the manifest fingerprint separately | Stop and verify the source | Human | [recovery/prepare](../scripts/recovery-handoff.test.mjs) |
+| [recovery/verify](../docs/workflows/recovery.md) | Operations | retained fingerprint, isolated restore, worker and payment history | Record the local result and retain production gates | Keep processing stopped and inspect the mismatch | Human | [recovery/verify](../scripts/recovery-handoff.test.mjs) |
+
 ### enrollment · RP-1750
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |

@@ -30,7 +30,8 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 13, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 14, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /Failed jobs and control counters/);
     assert.match(verified.stdout, /Pilot claim and payment records matched/);
     assert.match(verified.stdout, /Review event links/);
     assert.match(verified.stdout, /Payee enrollment/);
@@ -92,6 +93,20 @@ try {
     }
   }
   await rejectReplacement(missing);
+  for (const sql of [
+    "DELETE FROM dead_letters",
+    "UPDATE dead_letters SET alerted_at=now()",
+    "UPDATE control_number_sequences SET last_value=1 WHERE scope='SYN-RECOVERY-835'",
+    "INSERT INTO control_number_sequences VALUES ('SYN-EXTRA', 15)",
+  ]) {
+    const damaged = await sandbox(async target => {
+      archiveDatabase('pg_restore', target.name, ['--exit-on-error', '--no-owner', '--no-acl'], dump);
+      assert.equal((await target.db.query(sql)).rowCount, 1);
+      return archiveDatabase('pg_dump', target.name, ['-Fc', '--no-owner', '--no-acl']);
+    }, { migrate: false });
+    await rejectReplacement(damaged);
+  }
+  console.log('Missing or prematurely acknowledged failures and changed controls blocked.');
   const alteredLink = await sandbox(async target => {
     archiveDatabase('pg_restore', target.name, ['--exit-on-error', '--no-owner', '--no-acl'], dump);
     await target.db.query('ALTER TABLE audit_events DISABLE TRIGGER preserve_review_link');
@@ -207,9 +222,10 @@ try {
     );
   }
   // Earlier manifests verify only their declared evidence.
-  for (const version of [3, 4, 5, 6, 8, 9, 10, 11, 12]) {
+  for (const version of [3, 4, 5, 6, 8, 9, 10, 11, 12, 13]) {
     const legacy = { ...record, version };
-    delete legacy.pilot;
+    delete legacy.queue;
+    if (version < 13) delete legacy.pilot;
     if (version < 12) delete legacy.reviewLinks;
     if (version < 11) delete legacy.enrollments;
     if (version < 10) delete legacy.clocks;
@@ -234,7 +250,8 @@ try {
     assert.equal(previous.stdout.includes('Service clock and ownership audit'), version >= 10);
     assert.equal(previous.stdout.includes('Payee enrollment'), version >= 11);
     assert.equal(previous.stdout.includes('Review event links'), version >= 12);
-    assert.doesNotMatch(previous.stdout, /Pilot claim and payment/);
+    assert.equal(previous.stdout.includes('Pilot claim and payment'), version >= 13);
+    assert.doesNotMatch(previous.stdout, /Failed jobs and control counters/);
   }
 
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
@@ -248,6 +265,7 @@ try {
     'dispatch',
     'followUp',
     'pilot',
+    'queue',
     'reviewLinks',
     'enrollments',
     'clocks',
@@ -258,6 +276,7 @@ try {
     const mismatch = structuredClone(record);
     if (field === 'version') mismatch.version = 5;
     else if (
+      field === 'queue' ||
       field === 'pilot' ||
       field === 'reviewLinks' ||
       field === 'enrollments' ||

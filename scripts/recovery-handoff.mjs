@@ -1,3 +1,4 @@
+import { stageQueue, queueDigest, verifyQueue } from './queue-backup.mjs';
 import { checkEnrollment, enrollmentDigest } from './enrollment-drill.mjs';
 import { pilotSnapshot, pilotDigest, beforePublication } from './pilot-backup.mjs';
 import { serviceDigest as clockDigest, prepareServiceRecovery } from './service-clock-backup.mjs';
@@ -13,7 +14,7 @@ import {
   verifyFollowUp,
 } from './review-backup.mjs';
 import { stageFamily, familyDigest } from './registry-backup.mjs';
-import { RecoveryStatus, scenarios } from '@rez-claims/contracts';
+import { RecoveryStatus, recoveryActions, scenarios } from '@rez-claims/contracts';
 import { rename } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -111,6 +112,7 @@ async function resumeRemittance(target, store, manifest) {
       [settlement.document],
     );
     assert.deepEqual(audit.rows, [{ actor: 'worker' }]);
+    if (manifest.version >= 14) await verifyQueue(target, manifest.queue);
     if (manifest.version >= 13) {
       const snapshot = await pilotSnapshot(target.db);
       assert.equal(beforePublication(snapshot, settlement), manifest.pilot);
@@ -202,6 +204,8 @@ async function prepare() {
       const members = await employerDigest(source.db);
       const files = await inventory(source.root);
       assert.equal(files.filter(([path]) => path.includes('/archive/')).length, 17);
+      await stageQueue(source);
+      const queue = await queueDigest(source.db);
       const pilot = pilotDigest(await pilotSnapshot(source.db));
       const dump = archiveDatabase('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
       await writeFile(join(folder, 'claims.dump'), dump, exclusive);
@@ -209,7 +213,8 @@ async function prepare() {
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
       return {
-        version: 13,
+        version: 14,
+        queue,
         pilot,
         reviewLinks: await reviewLinksDigest(source.db),
         enrollments,
@@ -249,7 +254,9 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(manifest.version));
+  assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].includes(manifest.version));
+  assert.equal(Object.hasOwn(manifest, 'queue'), manifest.version >= 14);
+  if (manifest.version >= 14) assert.match(manifest.queue, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'pilot'), manifest.version >= 13);
   if (manifest.version >= 13) assert.match(manifest.pilot, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'reviewLinks'), manifest.version >= 12);
@@ -292,6 +299,7 @@ async function verify(fingerprint) {
         ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
         dump,
       );
+      if (manifest.version >= 14) assert.equal(await queueDigest(target.db), manifest.queue);
       if (manifest.version >= 13)
         assert.equal(pilotDigest(await pilotSnapshot(target.db)), manifest.pilot);
       await verifyEmployerDigest(target.db, manifest.members);
@@ -301,6 +309,7 @@ async function verify(fingerprint) {
       // An older handoff can predate optional employee audit fields. Upgrade only
       // the restored disposable database, leaving the original backup untouched.
       target.migrate();
+      if (manifest.version >= 14) await verifyQueue(target, manifest.queue);
       const store = createLocalClaims(target.url);
       try {
         const { history } = await store.employers();
@@ -334,6 +343,7 @@ async function verify(fingerprint) {
     { migrate: false },
   );
   await publish({ state: 'verified', version: manifest.version });
+  if (manifest.version >= 14) console.log('Failed jobs and control counters verified across restart and rollback.');
   if (manifest.version >= 13) console.log('Pilot claim and payment records matched before and after publication.');
   if (manifest.version >= 12) console.log('Review event links verified after restart.');
   if (manifest.version >= 11) console.log('Payee enrollment and revocation history verified after restart.');
@@ -380,8 +390,9 @@ async function publish(outcome) {
 
 try {
   const [action, fingerprint, ...extra] = process.argv.slice(2);
-  if (action === 'prepare' && fingerprint === undefined) await prepare();
-  else if (action === 'verify' && fingerprint && !extra.length) await verify(fingerprint);
+  const [prepareAction, verifyAction] = recoveryActions;
+  if (action === prepareAction && fingerprint === undefined) await prepare();
+  else if (action === verifyAction && fingerprint && !extra.length) await verify(fingerprint);
   else throw Error('Invalid arguments');
 } catch {
   if (process.argv[2] === 'verify')
