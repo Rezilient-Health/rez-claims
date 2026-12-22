@@ -26,7 +26,7 @@ BANKCHECK -->|Yes| FIX[Propose 835 correction]
 GAP -->|Posting versus 835| FIXP[Propose posting correction]
 GAP -->|Rate versus confirmed payment| MONEY[Propose supplement or recovery]
 GAP -->|Balanced| CLOSE
-FIX --> APPROVE{Different Finance employee confirms unchanged evidence?}
+FIX --> APPROVE{Finance reviewer independent of proposer and escalator confirms unchanged evidence?}
 FIXP --> APPROVE
 MONEY --> APPROVE
 APPROVE -->|Decline or stale| FH
@@ -40,6 +40,7 @@ EXPORT -->|No| BLOCKCSV[Withhold export and check original records]
 EXPORT -->|Yes| CSV[Record export preparation and recheck the employee before download]
 OWNER -->|Escalate once| ESC[Request independent review and retain hold]
 ESC --> SECOND[Different employee on the owning team reviews response]
+SECOND -->|Propose adjustment| AMTS
 SECOND -->|Confirm no change| CLOSE
 OWNER -->|Confirm no change| CLOSE[Close dispute only and preserve payment hold]
 QUEUE -->|Waiting| FOLLOW[Show missing evidence and responsible team]

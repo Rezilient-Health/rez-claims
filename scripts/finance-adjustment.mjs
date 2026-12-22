@@ -25,6 +25,7 @@ export async function verifyAdjustment({
   finance,
   pricing,
   other,
+  independent,
   page,
   panel,
   db,
@@ -83,25 +84,56 @@ export async function verifyAdjustment({
     decision: 'PROPOSE',
     reference: 'SYN-OVERR',
   };
-  await workspace.command(finance, propose);
-  const decline = { ...propose, decision: 'DECLINE', sequence: 2, reference: 'SYN-REJECT' };
-  await assert.rejects(workspace.command(finance, decline));
-  await workspace.command(other, decline);
+  await workspace.command(finance, {
+    ...propose, action: 'DISPUTE_DECISION', decision: 'ESCALATE', reference: 'SYN-ESCALATE',
+  });
+  await workspace.command(other, { ...propose, sequence: 2 });
+  const decline = { ...propose, decision: 'DECLINE', sequence: 3, reference: 'SYN-REJECT' };
+  for (const decision of ['AUTHORIZE', 'DECLINE']) {
+    await assert.rejects(
+      workspace.command(finance, { ...decline, decision }),
+      /INDEPENDENT_REVIEW_REQUIRED/,
+    );
+    await assert.rejects(workspace.command(other, { ...decline, decision }), /REVIEW_NOT_ALLOWED/);
+  }
+  const reopen = async (employee, label) => {
+    selectActor(employee);
+    await page.reload();
+    const row = panel.locator('.schedule-row').filter({ hasText: recovery.taskId.slice(0, 8) });
+    await row.getByText('Replacement · Recovery', { exact: true }).waitFor();
+    await row.getByText(label, { exact: true }).waitFor();
+    await row.click();
+  };
+  for (const actor of [finance, other]) {
+    await reopen(actor, 'Await independent Finance review');
+    await panel.getByText(/Another member of your team/).waitFor();
+    assert.equal(await panel.getByLabel('Dispute decision').count(), 0);
+    if (process.env.SCOPE_SHOTS && actor === finance)
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+        await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'independent-' + width + '.png' });
+      }
+  }
+  await reopen(independent, 'Review the proposed adjustment');
+  await panel.getByLabel('Dispute decision').waitFor();
+  await workspace.command(independent, decline);
+  await reopen(finance, 'Independent review due 2099-01-01');
+  await panel.getByText(/Another member of your team/).waitFor();
+  assert.equal(await panel.getByLabel('Dispute decision').count(), 0);
   await assert.rejects(
     workspace.command(other, {
-      ...decline,
-      sequence: 3,
-      decision: 'AUTHORIZE',
-      reference: 'SYN-AFTER',
+      ...decline, sequence: 4, decision: 'AUTHORIZE', reference: 'SYN-AFTER',
     }),
   );
-  await workspace.command(other, {
-    ...decline,
-    action: 'DISPUTE_DECISION',
-    sequence: 3,
-    decision: 'NO_CHANGE',
-    reference: 'SYN-NONE',
-  });
+  const close = {
+    ...decline, action: 'DISPUTE_DECISION', sequence: 4, decision: 'NO_CHANGE', reference: 'SYN-NONE',
+  };
+  await assert.rejects(workspace.command(finance, close), /INDEPENDENT_REVIEW_REQUIRED/);
+  await workspace.command(independent, close);
+  const closed = (await workspace.inbox(finance)).rows.find(r => r.taskId === recovery.taskId);
+  assert.deepEqual(closed.disputes.at(-1).events.map(e => e.decision),
+    ['OPEN', 'ESCALATE', 'PROPOSE', 'DECLINE', 'NO_CHANGE']);
   history.settlement = snapshot;
   const docs = {
     submittedReference: 'SYN-P',

@@ -272,6 +272,7 @@ await browserSandbox(async ({ url, root, db }) => {
           finance,
           pricing,
           other: person('finance'),
+          independent: person('finance'),
           page,
           panel,
           db,
