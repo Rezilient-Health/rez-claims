@@ -51,6 +51,18 @@ const totals = z
     savings: z.int().nullable(),
   })
   .refine((t) => {
+    if (
+      t.allowed !== t.member + t.liability ||
+      t.gross > t.liability ||
+      t.returned > t.gross ||
+      t.net !== t.gross - t.returned ||
+      t.people > t.claims ||
+      t.encounters > t.claims ||
+      t.lines < t.claims ||
+      !!t.claims !== !!t.people ||
+      !!t.claims !== !!t.encounters
+    )
+      return false;
     if (t.benchmarkClaims > t.claims || t.discount !== t.billed - t.allowed) return false;
     if (!t.claims || t.benchmarkClaims !== t.claims)
       return t.benchmarkCents === null && t.savings === null;
@@ -79,27 +91,156 @@ const summary = {
   bySite: z.array(z.strictObject({ site: key, system: key, totals })),
   ledgerNet: z.int(),
 };
-export const ReportResult = z.discriminatedUnion('audience', [
-  z.strictObject({ ...summary, audience: z.literal('employer') }),
-  z
-    .strictObject({
-      ...summary,
-      group: z.literal('SYN-A'),
-      audience: z.literal('stop-loss'),
-      participants: z.array(
-        z.strictObject({ person: key, claims: value.positive(), liability: value, net: value }),
+export const ReportResult = z
+  .discriminatedUnion('audience', [
+    z.strictObject({ ...summary, audience: z.literal('employer') }),
+    z
+      .strictObject({
+        ...summary,
+        group: z.literal('SYN-A'),
+        audience: z.literal('stop-loss'),
+        participants: z.array(
+          z.strictObject({ person: key, claims: value.positive(), liability: value, net: value }),
+        ),
+      })
+      .refine(
+        (r) =>
+          new Set(r.participants.map((p) => p.person)).size === r.participants.length &&
+          r.participants.length === r.totals.people &&
+          r.participants.every((p) => p.net <= p.liability) &&
+          (['claims', 'liability', 'net'] as const).every(
+            (k) => r.participants.reduce((sum, p) => sum + p[k], 0) === r.totals[k],
+          ) &&
+          r.ledgerNet === r.totals.net,
       ),
-    })
-    .refine(
-      (r) =>
-        new Set(r.participants.map((p) => p.person)).size === r.participants.length &&
-        r.participants.length === r.totals.people &&
-        r.participants.every((p) => p.net <= p.liability) &&
-        (['claims', 'liability', 'net'] as const).every(
-          (k) => r.participants.reduce((sum, p) => sum + p[k], 0) === r.totals[k],
-        ) &&
-        r.ledgerNet === r.totals.net,
-    ),
-  z.strictObject({ ...summary, audience: z.literal('carrier'), detail: z.array(ReportLine) }),
-]);
+    z.strictObject({ ...summary, audience: z.literal('carrier'), detail: z.array(ReportLine) }),
+  ])
+  .refine((r) => {
+    const { bySite, totals: all } = r;
+    const amounts = [
+      'lines',
+      'billed',
+      'allowed',
+      'member',
+      'liability',
+      'gross',
+      'returned',
+      'net',
+    ] as const;
+    if (
+      r.from > r.through ||
+      r.ledgerNet !== all.net ||
+      new Set(bySite.map((s) => s.system + '/' + s.site)).size !== bySite.length ||
+      bySite.some(
+        (s) => !s.totals.claims || (r.site !== 'all' && s.site !== 'SYN-' + r.site.toUpperCase()),
+      ) ||
+      ([...amounts, 'claims', 'benchmarkClaims'] as const).some(
+        (k) => bySite.reduce((n, s) => n + s.totals[k], 0) !== all[k],
+      ) ||
+      (all.benchmarkCents !== null &&
+        bySite.reduce((n, s) => n + (s.totals.benchmarkCents ?? 0), 0) !== all.benchmarkCents)
+    )
+      return false;
+    if (r.audience !== 'carrier') return true;
+    const reconciles = (items: ReportLine[], expected: typeof all) =>
+      items.length === expected.claims &&
+      new Set(items.map((x) => x.person)).size === expected.people &&
+      new Set(items.map((x) => x.encounter)).size === expected.encounters &&
+      amounts.every((k) => items.reduce((n, x) => n + x[k], 0) === expected[k]);
+    return (
+      new Set(r.detail.map((x) => x.claim)).size === r.detail.length &&
+      r.detail.every((x) => {
+        const date = r.basis === 'service' ? x.service : x.payment;
+        return (
+          !!date &&
+          date >= r.from &&
+          date <= r.through &&
+          x.lines > 0 &&
+          x.billed >= x.allowed &&
+          x.allowed === x.member + x.liability &&
+          (x.payment
+            ? x.payment >= x.service &&
+              x.payment <= r.through &&
+              x.gross > 0 &&
+              x.gross === x.liability
+            : !x.gross) &&
+          (x.returnDate
+            ? !!x.payment &&
+              x.returnDate >= x.payment &&
+              x.returnDate <= r.through &&
+              x.returned === x.gross
+            : !x.returned) &&
+          x.net === x.gross - x.returned
+        );
+      }) &&
+      reconciles(r.detail, all) &&
+      bySite.every((s) =>
+        reconciles(
+          r.detail.filter((x) => x.site === s.site && x.system === s.system),
+          s.totals,
+        ),
+      )
+    );
+  }, 'Report rows do not reconcile to the selected scope');
 export type ReportResult = z.infer<typeof ReportResult>;
+
+export function reportCsv(report: ReportResult) {
+  const header = ['group', 'basis', 'from', 'through', 'siteFilter', 'site', 'system'];
+  const identity = ['person', 'encounter', 'claim', 'service', 'payment', 'returnDate'] as const;
+  const financial = [
+    'lines',
+    'billed',
+    'allowed',
+    'member',
+    'liability',
+    'gross',
+    'returned',
+    'net',
+  ] as const;
+  const counts = ['people', 'encounters', 'claims', 'discount', 'savings'] as const;
+  const prefix = [report.group, report.basis, report.from, report.through, report.site];
+  if (report.audience === 'stop-loss') {
+    return (
+      [
+        [...header.slice(0, 5), 'person', 'claims', 'liability', 'net'],
+        ...report.participants.map((p) => [...prefix, p.person, p.claims, p.liability, p.net]),
+      ]
+        .map((row) => row.join(','))
+        .join('\r\n') + '\r\n'
+    );
+  }
+  const rows =
+    report.audience === 'carrier'
+      ? [
+          [...header, ...identity, ...financial],
+          ...report.detail.map((r) => [
+            ...prefix,
+            r.site,
+            r.system,
+            ...identity.map((k) => r[k]),
+            ...financial.map((k) => r[k]),
+          ]),
+        ]
+      : [
+          [
+            ...header,
+            ...counts,
+            ...financial,
+            'benchmarkSource',
+            'benchmarkClaims',
+            'benchmarkCents',
+          ],
+          ...report.bySite.map((r) => [
+            ...prefix,
+            r.site,
+            r.system,
+            ...counts.map((k) => r.totals[k]),
+            ...financial.map((k) => r.totals[k]),
+            report.benchmarkSource,
+            r.totals.benchmarkClaims,
+            r.totals.benchmarkCents,
+          ]),
+        ];
+  // Keys, dates, enums and integer cents have been checked by the strict schemas.
+  return rows.map((r) => r.join(',')).join('\r\n') + '\r\n';
+}

@@ -22,7 +22,9 @@ Q --> M{Session and scope still valid?}
 K --> M
 L --> M
 M -->|No| C
-M -->|Yes| N[Allow internal sample review and scoped CSV only]
+M -->|Yes| T{Ledger, site totals and reviewed CSV match?}
+T -->|No| C
+T -->|Yes| N[Allow internal sample review and scoped CSV only]
 ```
 
 Internal synthetic review only. No Yuzu delivery, partner access, payment authority or production export. The employee role and selected audience determine sample scope. The stop-loss view covers only SYN-A for Finance and administration. Confirm the actual recipient, agreement, purpose, minimum fields, delivery channel, retention, access audit and plan terms before enabling a production route. Returns reduce net paid without changing the reference savings calculation.

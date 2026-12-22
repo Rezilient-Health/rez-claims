@@ -137,6 +137,15 @@ try {
   await lab.getByRole('button', { name: 'Download carrier sample CSV' }).tap();
   await lab.getByText(/Download unavailable/).waitFor();
   assert.equal(unexpected, 0);
+  // Even a correctly named response must contain the exact reviewed audience.
+  await p.route('**/api/sample-report.csv?*', route => route.fulfill({
+    status: 200, contentType: 'text/csv',
+    headers: { 'content-disposition': 'attachment; filename="synthetic-SYN-B-carrier-north-payment-2026-01-21-2026-01-21.csv"' },
+    body: carrierFile,
+  }), { times: 1 });
+  await lab.getByRole('button', { name: 'Download carrier sample CSV' }).tap();
+  await lab.getByText(/report changed/i).waitFor();
+  assert.equal(unexpected, 0);
   const releaseCarrier = await holdExport('carrier');
   await signIn('observer');
   await lab.getByText('Net paid $30.00', { exact: true }).waitFor();

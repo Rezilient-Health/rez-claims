@@ -156,3 +156,24 @@ test('stop-loss matches member totals without exposing claim detail or a second 
   );
   assert.throws(() => ReportResult.parse({ ...report, detail: [] }));
 });
+
+test('audience reports reject inconsistent ledger, site, service and payment evidence', () => {
+  const r = sampleReport({ ...q, audience: 'carrier' });
+  assert.equal(r.audience, 'carrier');
+  for (const patch of [
+    { ledgerNet: 1 },
+    { site: 'south' },
+    { through: '2026-01-31' },
+    { bySite: r.bySite.slice(1) },
+    { detail: r.detail.slice(1) },
+    ...[
+      { claim: r.detail[1]!.claim },
+      { payment: null },
+      { returned: 0 },
+      { site: 'SYN-SOUTH' },
+      { service: '2025-01-01' },
+      { liability: 9999 },
+    ].map((change) => ({ detail: [{ ...r.detail[0], ...change }, ...r.detail.slice(1)] })),
+  ])
+    assert.equal(ReportResult.safeParse({ ...r, ...patch }).success, false);
+});

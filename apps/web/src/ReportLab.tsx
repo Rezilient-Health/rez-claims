@@ -3,6 +3,7 @@ import { CsvDownload } from './CsvDownload.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  reportCsv,
   ReportRequest,
   ReportResult,
   mayPreviewReport,
@@ -72,6 +73,7 @@ export function ReportLab({ role }: { role: Operator }) {
         <h2>Audience preview</h2>
         {data && t && t.claims > 0 && (
           <CsvDownload
+            expected={reportCsv(data)}
             path={'/api/sample-report.csv?' + new URLSearchParams(q)}
             filename={
               ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join('-') +
