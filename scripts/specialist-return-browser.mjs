@@ -1,3 +1,4 @@
+import { manualContinuation } from './manual-continuation.mjs';
 import { referenceTemplate } from '@rez-claims/contracts';
 import { confirmEvidence } from './investigation-steps.mjs';
 import { readFile } from 'node:fs/promises';
@@ -7,13 +8,14 @@ import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { withControlBrowser } from './control-browser.mjs';
 
-await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
+await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryBatch] }) => {
   const receipts = createReceiptStore(lab.url);
   const current = async () => (await store.list(undefined, batch))[0].claims.find(c => c.scenario === 'zero-pay');
   const { id } = await current();
   await withControlBrowser(lab.root, receipts, async (page, origin) => {
     const button = name => page.getByRole('button', { name, exact: true });
     const panel = page.getByRole('dialog', { name: 'AI investigation' });
+    await manualContinuation(page, origin, store, recoveryBatch);
     await page.setViewportSize({ width: 1440, height: 950 });
     await page.goto(origin + '/runs?batch=' + batch + '&claim=' + id);
     const header = page.locator('.claim-id-tools');

@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1739 · 1.5 Manual parity · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1742 · 1.6 Specialist handoff · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.4 AI instructions and adapters · local, pending acceptance |
-| Current item | 1.5 Manual parity · RP-1739 |
+| Previous item | 1.5 Manual parity · local, pending acceptance |
+| Current item | 1.6 Specialist handoff · RP-1742 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-comparison-scope / 5ba574e |
-| Scope / paths | Comparison permissions and dated evidence in the synthetic analysis adapter |
-| Next concrete step | Verify interrupted or declined assistance keeps evidence and authorized actions available. |
-| Next item in phase | 1.6 Specialist handoff |
-| Next queued package | 1.6 Specialist handoff |
+| Branch / base | work/rp-1739-manual-continuation / c160f32 |
+| Scope / paths | Manual routing after decline and interrupted investigation confirmation |
+| Next concrete step | Check specialist handoff and return continuity when a saved draft or assignment changes. |
+| Next item in phase | 1.7 Revenue Integrity |
+| Next queued package | 1.7 Revenue Integrity |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 450 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 22 · 1.5 Manual parity
+
+Continue manual review opens the form for the current claim revision without changing the saved assistance preference. A missing confirmation response triggers one read of the current audit record and never resubmits the decision. The phone and desktop walkthroughs covered referral to Benefits and Pricing, an unsaved review, a saved decline with a lost response, and a zero-pay hold. All 455 tests and the workflow library checks passed. The revised review diagram awaits approval.
 
 ## December 22 · 1.4 AI instructions and adapters
 

@@ -39,6 +39,8 @@ export type InvestigationContext =
       saved: string | undefined;
       resolution: ((onWrite: () => void) => ReactNode) | null;
       openSpecialist: () => void;
+      continueManually: () => void;
+      refreshClaim: () => Promise<Local | undefined>;
       acceptNote: (command?: Update) => void;
       claim: Local;
       earlier: Local | undefined;
@@ -194,7 +196,7 @@ export function InvestigationPlan({
   close,
 }: {
   context: InvestigationContext;
-  close: (toSpecialist?: boolean) => void;
+  close: (target?: 'manual' | 'specialist') => void;
 }) {
   const [step, set] = useState<'review' | 'approved' | 'declined'>('review');
   const {
@@ -259,7 +261,7 @@ export function InvestigationPlan({
   }
   const specialist = context.kind === 'local' && local?.escalated && authorized;
   const manualAction = !returned && (
-    <button type="button" disabled={context.disabled} onClick={() => close(!!specialist)}>
+    <button type="button" disabled={context.disabled} onClick={() => close(specialist ? 'specialist' : 'manual')}>
       {specialist
         ? context.editing
           ? 'Continue specialist note'
@@ -301,6 +303,7 @@ export function InvestigationPlan({
   const [lookingBack, goBack] = useState(false);
   const [saving, save] = useState(false);
   const [error, report] = useState('');
+  const [refreshed, setRefreshed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const submit = useWorkspaceSubmit();
   const client = useQueryClient();
@@ -332,7 +335,24 @@ export function InvestigationPlan({
       else decide('declined');
       top();
     } catch {
+      // A lost response does not prove a failed write. Read the exact event
+      // back once. Never replay a decision or infer approval from a refresh.
+      top();
       report('Confirmation unavailable. Check the audit trail and reopen the current claim before continuing.');
+      if (context.kind === 'local') {
+        try {
+          const current = await context.refreshClaim();
+          if (!current || current.version !== context.claim.version) return;
+          const recorded = current.investigationSteps?.some(s =>
+            s.review_id === id && s.step === action && s.revision === current.version);
+          const label = action === 'REVIEWED' ? 'Evidence confirmation' : 'Decline';
+          report(recorded ? label + ' saved. No claim action was taken.'
+            : label + ' was not found in the refreshed audit trail. No retry was sent.');
+          setRefreshed(true);
+        } catch {
+          // Keep actions blocked until current evidence is available.
+        }
+      }
     } finally {
       save(false);
     }
@@ -362,6 +382,15 @@ export function InvestigationPlan({
   const scope = demo ? 'Demo · Scripted claim evidence. Actions stay in this walkthrough.'
     : 'Local Claims · Recorded synthetic checks.';
   const resolution = context.kind === 'local' && !!context.resolution;
+  if (error) return (
+    <div className="investigation-plan">
+      <small>{scope}</small>
+      <h3 ref={heading} tabIndex={-1}>Check review status</h3>
+      <p role="alert">{error}</p>
+      {refreshed && <div className="plan-actions">{manualAction}</div>}
+      {evidence}
+    </div>
+  );
   if (guided && (!reviewId || lookingBack)) return (
     <div className="investigation-plan">
       <small>{scope}</small>
@@ -381,9 +410,8 @@ export function InvestigationPlan({
             <span>{reviewEvidenceText}</span>
           </label>
           {!inspected && <p>Open the evidence before confirming review.</p>}
-          <button type="button" className="step-next" disabled={!checked || saving || context.disabled || !!error}
+          <button type="button" className="step-next" disabled={!checked || saving || context.disabled}
             onClick={() => record('REVIEWED')}>{saving ? 'Saving…' : 'Confirm review and continue'}</button>
-          {error && <p role="alert">{error}</p>}
         </>
       )}
     </div>
@@ -397,7 +425,6 @@ export function InvestigationPlan({
         </button>
         <h3 ref={heading} tabIndex={-1}>{step === 'review' ? '2 · AI recommendation' :
           step === 'approved' ? '3 · Confirm action' : '3 · Suggestion declined'}</h3>
-        {error && <p role="alert">{error}</p>}
       </>}
       {!guided && <strong>Suggested action</strong>}
       <p>{authorized ? proposal : 'Review the evidence with the assigned team.'}</p>
@@ -467,7 +494,7 @@ export function InvestigationPlan({
                 the claim.
               </p>
             )}
-            {context.resolution?.(() => close(true)) ?? fallback}
+            {context.resolution?.(() => close('specialist')) ?? fallback}
           </>
         ) : (
           <>
@@ -487,14 +514,14 @@ export function InvestigationPlan({
               <div className="plan-actions">
                 <button
                   type="button"
-                  disabled={context.disabled || saving || !!error}
+                  disabled={context.disabled || saving}
                   onClick={() => { decide('approved'); top(); }}
                 >
                   Approve suggestion
                 </button>
                 <button
                   type="button"
-                  disabled={context.disabled || saving || !!error}
+                  disabled={context.disabled || saving}
                   onClick={() => record('DECLINED')}
                 >
                   Decline suggestion

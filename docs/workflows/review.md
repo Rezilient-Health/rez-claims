@@ -20,7 +20,11 @@ T -->|Revision changed| A
 R -->|Synthetic evaluation only| T{Validated finding}
 T -->|Insufficient or conflicting| N
 T -->|Supported| D
-D -->|Decline| C
+D -->|Decline| Manual[Open manual review for this claim and keep the team choice explicit]
+D -->|No confirmation response| Readback[Refresh claim and check the exact audit event without retrying]
+Readback -->|Current revision| Manual
+Readback -->|Unavailable or changed| A
+Manual --> C
 D -->|Approve suggestion| AA{Same signed review, employee, team, revision and evidence?}
 AA -->|No or declined| X
 AA -->|Confirmed referral| E[Assign Benefits or Pricing]
