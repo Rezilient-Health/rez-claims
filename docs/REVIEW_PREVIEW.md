@@ -54,6 +54,8 @@ Search for a delivery, trace or bank reference to narrow the list. **Operations 
 
 Demo uses fictional evidence and bank responses. Operations evaluates generated files against local references. A specialist returning a case to the reviewer records a finding. Only successful checks can clear an underlying hold.
 
+Before recording a signed return, Operations verifies the original 837, patient link, published acknowledgments, dated roster and schedule, calculated amounts and outstanding holds. A duplicate check also verifies the original submission pair and any distinct encounter decision. Changed evidence blocks the return. Refresh the claim and investigate the discrepancy with the assigned specialist. The original owner, escalation and payment hold stay in place until a valid handoff. Returning a finding never initiates another intake, payment or 835.
+
 | Scenario | Reviewer action | Expected outcome |
 | --- | --- | --- |
 | Professional, facility, multi-line, multi-unit, modifier | Check the units, rates and service lines. Approve the reviewed amount. | Finance must reserve and initiate the payment separately. |
