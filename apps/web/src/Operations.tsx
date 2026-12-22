@@ -1860,6 +1860,7 @@ function Profile({
       </div>
       <div hidden={!routes}>
       <ConnectionsEditor
+        active={routes}
         disabled={disabled}
         profiles={draft.connections}
         update={(connections) => set({ ...draft, connections })}

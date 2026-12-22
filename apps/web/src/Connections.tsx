@@ -1,5 +1,5 @@
 import { useWorkspaceSubmit } from './commandAccess.js';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   available,
   Connections,
@@ -19,7 +19,7 @@ const routeAccess: Record<Flow, string> = {
   remit: 'Partner pickup only · Collect 835 remittances.',
   archive:
     'Internal storage · The worker verifies original files before parsing. No partner access.',
-  rates: 'Pricing · Fee schedule format and example scenarios pending.',
+  rates: 'Pricing · Check delivery separately from the signed schedule and service rates.',
   roster: 'Benefits · Import source and roster format pending.',
   funding: 'Finance · Request available funds from the bank.',
   payout: 'Finance · Release approved payments through the bank connector.',
@@ -28,10 +28,12 @@ const routeAccess: Record<Flow, string> = {
 type Profiles = Overview['settings']['connections'];
 export function ConnectionsEditor({
   profiles,
+  active,
   disabled,
   update,
 }: {
   profiles: Profiles;
+  active: boolean;
   disabled: boolean;
   update: (profiles: Profiles) => void;
 }) {
@@ -45,7 +47,15 @@ export function ConnectionsEditor({
     at?: string;
   }>();
   const key = JSON.stringify({ flow, profiles });
+  const generation = useRef(0);
+  useLayoutEffect(() => {
+    report(undefined);
+    return () => {
+      generation.current++;
+    };
+  }, [key, active]);
   async function check() {
+    const started = generation.current;
     checking(true);
     report(undefined);
     try {
@@ -61,9 +71,18 @@ export function ConnectionsEditor({
             : 'Test failed. Verify the profile and your admin role.',
         );
       const { steps, at } = await response.json();
-      report({ key, steps, at });
+      if (
+        !Array.isArray(steps) ||
+        !steps.length ||
+        steps.some((step) => typeof step !== 'string') ||
+        typeof at !== 'string' ||
+        !Number.isFinite(Date.parse(at))
+      )
+        throw Error('Unable to verify the test result.');
+      if (started === generation.current) report({ key, steps, at });
     } catch (error) {
-      report({ key, error: error instanceof Error ? error.message : 'Check failed.' });
+      if (started === generation.current)
+        report({ key, error: error instanceof Error ? error.message : 'Check failed.' });
     } finally {
       checking(false);
     }
@@ -81,14 +100,25 @@ export function ConnectionsEditor({
       <p>
         <strong>Partner access · File exchange only</strong>
         <br />
-        FinThrive drops 837 files and picks up 835 files through the planned S3 exchange.
-        Each partner uses separate inbound and outbound locations.
+        FinThrive drops 837 files and picks up 835 files through the planned S3 exchange. Each
+        partner uses separate inbound and outbound locations.
       </p>
       <p>
-        Offline preview · Use placeholder hosts ending in .invalid and synthetic credential aliases
-        only. No connections or payment instructions are sent.
+        Offline checks use generated data, .invalid hosts and test credential aliases. They cannot
+        verify partner access.
       </p>
       <div className="route-layout">
+        <label className="compact-route">
+          Integration route
+          <select value={flow} onChange={(e) => select(e.target.value as Flow)}>
+            {routes.map((r) => (
+              <option key={r} value={r}>
+                {flows[r]}
+                {errors.some((e) => e.path[0] === r) ? ' · Check settings' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="route-list">
           {routes.map((r) => (
             <button key={r} type="button" aria-pressed={flow === r} onClick={() => select(r)}>
@@ -110,18 +140,24 @@ export function ConnectionsEditor({
           >
             {busy ? 'Testing…' : 'Test synthetic route'}
           </button>
-          <p>Uses generated data. The configured host and credentials are never contacted.</p>
+
           {result?.key === key &&
             (result.error ? (
               <p role="alert">{result.error}</p>
             ) : (
-              <div role="status">
-                <strong>Simulation passed · {new Date(result.at!).toLocaleTimeString()}</strong>
+              <div className="route-evidence" role="status">
+                <strong>
+                  Offline check passed · {c.transport} · {new Date(result.at!).toLocaleString()}
+                </strong>
                 <ul>
                   {result.steps?.map((step) => (
                     <li key={step}>{step}</li>
                   ))}
                 </ul>
+                <p>
+                  Live status unknown. Confirm the route and permissions separately before partner
+                  testing.
+                </p>
               </div>
             ))}
           <div className="op-fields">

@@ -34,11 +34,36 @@ test('only admins can exercise isolated adapters and all test routes verify thei
         assert.equal(res.status, 200, flow + ' ' + transport);
         const { steps } = await res.json();
         assert.ok(steps.length >= 2);
+        if (flow === 'response') {
+          assert.ok(
+            steps.includes(
+              'Matched the 835 document, trace and checksum to the test acknowledgment',
+            ),
+          );
+          assert.equal(
+            steps.some((s: string) => s.includes('pickup partner')),
+            transport === 'SFTP',
+          );
+        }
+        if (flow === 'archive')
+          assert.ok(steps.includes('Verified archive checksum after readback and repeat storage'));
+        if (
+          ['response', 'inbound', 'rates', 'roster', 'funding', 'status'].includes(flow) &&
+          transport !== 'Bank API'
+        ) {
+          assert.ok(
+            steps.includes('Rejected a stale file revision and verified the listed version'),
+          );
+        }
         if (flow === 'remit') {
           assert.ok(steps.includes('Checked the separate 835 pickup directory'));
-          assert.ok(steps.includes(transport === 'S3'
-            ? 'Duplicate held for independent delivery verification'
-            : 'Verified identical retry without replacing the file'));
+          assert.ok(
+            steps.includes(
+              transport === 'S3'
+                ? 'Duplicate held for independent delivery verification'
+                : 'Verified identical retry without replacing the file',
+            ),
+          );
         }
       }
   }

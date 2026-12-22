@@ -12,14 +12,26 @@ export async function routeProbe(flow, { transport, path }) {
   const inbound = ['inbound', 'response', 'roster', 'rates', 'status', 'funding'].includes(flow);
   const id = randomUUID(),
     key = id + '.json';
-  const bytes = Buffer.from(JSON.stringify({ synthetic: true, id, flow }));
+  const reply = flow === 'response';
+  const trace = randomUUID();
+  const remittance = Buffer.from(JSON.stringify({ synthetic: true, documentId: id, trace }));
+  const acknowledgment = {
+    synthetic: true,
+    documentId: id,
+    trace,
+    sha256: hash(remittance),
+    response: '999_ACCEPTED',
+  };
+  const bytes = reply
+    ? Buffer.from(JSON.stringify(acknowledgment))
+    : Buffer.from(JSON.stringify({ synthetic: true, id, flow }));
   const root = 'rez-claims-demo/' + id + '/';
   const remit = flow === 'remit';
   const paths = {
-    inbound: inbound ? path : root + 'in/',
+    inbound: inbound && !(reply && transport === 'SFTP') ? path : root + 'in/',
     outbound: inbound || remit ? root + 'out/' : path,
     remit: remit ? path : root + 'remit/',
-    response: root + 'response/',
+    response: reply ? path : root + 'response/',
   };
   const results = ['Validated test path and authentication selection'];
   const storage = new Map();
@@ -54,6 +66,12 @@ export async function routeProbe(flow, { transport, path }) {
         storage.set(name, b),
       );
       adapter = ssh.exchange(null);
+      if (reply) {
+        await adapter.publishOutbound(key, remittance, '835');
+        await ssh.pickup(id);
+        adapter = ssh.exchange(null, paths.response);
+        results.push('Read back the 835 as the pickup partner and deposited a separate reply');
+      }
       results.push('Verified temporary SSH keys and restricted partner access on loopback');
     } else if (transport === 'S3') {
       storage.set(paths.inbound + key, bytes);
@@ -73,7 +91,8 @@ export async function routeProbe(flow, { transport, path }) {
               };
             if (constructor.name === 'PutObjectCommand') {
               assert.equal(input.IfNoneMatch, '*');
-              if (storage.has(input.Key)) throw Object.assign(Error(), { $metadata: { httpStatusCode: 412 } });
+              if (storage.has(input.Key))
+                throw Object.assign(Error(), { $metadata: { httpStatusCode: 412 } });
               storage.set(input.Key, Buffer.from(input.Body));
               return { ChecksumSHA256: createHash('sha256').update(input.Body).digest('base64') };
             }
@@ -112,10 +131,26 @@ export async function routeProbe(flow, { transport, path }) {
     if (flow === 'archive') {
       const stored = await adapter.archive(hash(bytes) + '.bin', bytes);
       assert.equal(stored.sha256, hash(bytes));
-      results.push('Verified archive checksum after readback');
+      assert.deepEqual(await adapter.archive(hash(bytes) + '.bin', bytes), stored);
+      assert.equal(hash(storage.get(path + stored.key)), stored.sha256);
+      results.push('Verified archive checksum after readback and repeat storage');
     } else if (inbound) {
-      assert.equal((await adapter.listInbound())[0].key, key);
-      assert.equal(hash(await adapter.readInbound(key)), hash(bytes));
+      const listed = await adapter.listInbound();
+      assert.equal(listed.length, 1);
+      const [item] = listed;
+      assert.equal(item.key, key);
+      assert.ok(item.revision);
+      await assert.rejects(
+        adapter.readInbound(key, 'stale-' + item.revision),
+        /SOURCE_CHANGED|EXCHANGE_READ_FAILED/,
+      );
+      const retrieved = await adapter.readInbound(key, item.revision);
+      assert.equal(hash(retrieved), hash(bytes));
+      results.push('Rejected a stale file revision and verified the listed version');
+      if (reply) {
+        assert.deepEqual(JSON.parse(retrieved.toString()), acknowledgment);
+        results.push('Matched the 835 document, trace and checksum to the test acknowledgment');
+      }
       results.push('Listed and verified a generated inbound file');
     } else {
       const publish = () => adapter.publishOutbound(key, bytes, remit ? '835' : 'probe');
