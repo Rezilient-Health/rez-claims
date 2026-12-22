@@ -196,11 +196,28 @@ await browserSandbox(async ({ url, root, db }) => {
           await checkPhonePanel(page, panel);
           for (const width of [1440, 768, 320]) {
             await page.setViewportSize({ width, height: 900 });
+            // Wait for the responsive layout to paint before interacting with it.
+            // Screenshot capture used to be the only synchronization between resizes.
+            await proof.evaluate(async (el, width) => {
+              await document.fonts.ready;
+              await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+              const box = el.getBoundingClientRect();
+              if (innerWidth !== width || !box.height || box.left < -1 || box.right > width + 1)
+                throw Error('Provider evidence does not fit the ' + width + 'px viewport');
+            }, width);
             if (process.env.PROVIDER_SHOTS)
               await proof.screenshot({
                 path: process.env.PROVIDER_SHOTS + stage + '-' + width + '.png',
               });
           }
+        }
+        async function submitEvidence(button) {
+          const attestation = proof.getByRole('checkbox');
+          await attestation.check();
+          assert.ok(await attestation.isChecked());
+          assert.ok(await button.isEnabled());
+          await button.scrollIntoViewIfNeeded();
+          await button.click();
         }
         await visit();
         await proof.getByText('Request dated participation').waitFor();
@@ -210,8 +227,7 @@ await browserSandbox(async ({ url, root, db }) => {
         await inspect('missing');
         const request = proof.getByRole('button', { name: 'Record evidence request' });
         assert.ok(await request.isDisabled());
-        await proof.getByRole('checkbox').check();
-        await request.click();
+        await submitEvidence(request);
         await panel.getByText(/Await a revised roster/).waitFor();
         await activate(1);
         await tick();
@@ -234,8 +250,7 @@ await browserSandbox(async ({ url, root, db }) => {
         await proof.getByRole('button', { name: 'Back to confirmation' }).click();
         assert.ok(await send.isDisabled());
         await inspect('matched');
-        await proof.getByRole('checkbox').check();
-        await send.click();
+        await submitEvidence(send);
         await panel.getByText(/Sent to Pricing/).waitFor();
       },
       local,
