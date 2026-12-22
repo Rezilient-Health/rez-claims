@@ -237,6 +237,7 @@ export function scheduleWorkspace(
                   participation?: unknown;
                   confirmedRoster?: string;
                   rateEvidence?: { basis: string };
+                  handoffTeam?: string;
                   assignmentHash?: string;
                   replacement?: unknown;
                   settlement?: unknown;
@@ -427,6 +428,7 @@ export function scheduleWorkspace(
                     matches: data.amendment.matches,
                   }
                 : null,
+              ...(data.handoffTeam && { handoffTeam: data.handoffTeam }),
               lines: data.lines ?? [],
               form: data.form,
               reason: data.followup ?? data.gate.reason,

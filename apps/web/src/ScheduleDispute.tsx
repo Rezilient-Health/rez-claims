@@ -1,3 +1,4 @@
+import { teamNames } from './claimTasks.js';
 import { needsIndependentReviewer } from './scheduleQueue.js';
 import { CorrectionReview } from './CorrectionReview.js';
 import { useState } from 'react';
@@ -132,7 +133,7 @@ export function ScheduleDispute({
         {reasons[record.reason]} · ${(record.amount / 100).toFixed(2)}
       </b>
       <span>
-        Owner · {record.owner} · Contract {record.contract}
+        Owner · {teamNames[record.owner as keyof typeof teamNames] ?? record.owner} · Contract {record.contract}
       </span>
       <span>Response due {record.deadline}</span>
       {record.events.map((e) => (

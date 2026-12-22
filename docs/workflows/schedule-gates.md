@@ -24,7 +24,12 @@ HUMAN --> AA
 VIEW -->|Assigned team| QUEUE{Current task state}
 QUEUE -->|Review| NA
 NA -->|Dispute| CASE[Record reason, amount, deadline, evidence and original contract]
-CASE --> OWNER[Responsible internal team verifies new response evidence]
+CASE --> SHIFT{Does new evidence change the claim team?}
+SHIFT -->|No| OWNER[Responsible internal team verifies new response evidence]
+SHIFT -->|Yes| RETAIN[Opening team keeps the dispute, original contract and deadline. Hide new team evidence]
+RETAIN -->|Escalate or decline stale proposal| RETAIN
+RETAIN -->|Independent review when required, confirm no change| ROUTE[Close case and route held claim under current evidence in one transaction]
+RETAIN -->|Already authorized| FH
 OWNER -->|Paid replacement| AMTS{Signed lines and verified trace, 835 and posting?}
 AMTS -->|No| FH
 AMTS -->|Yes| GAP{Which amounts differ?}
