@@ -183,6 +183,29 @@ for (const form of ['837I', '837P'] as const)
         inspect({ ...reverse, rows: [{ ...reverse.rows[0], event: rows[2]!.event }] }),
         /INVALID_REVERSAL_SOURCE/,
       );
+      // Unchanged observations can carry forward. A correction needs a new event,
+      // even on a different service from the one being reversed.
+      for (const patch of [
+        { posted: 6999 },
+        { co45: 2499, pr3: 501 },
+        { workqueue: 'SYN-W' },
+        { event: rows[3]!.event },
+        { line: 'SYN-OTHER' },
+      ])
+        await assert.rejects(
+          inspect({
+            ...reverse,
+            source: 'SYN-MUTATED',
+            rows: [reverse.rows[0], { ...rows[1], ...patch }],
+          }),
+          /INVALID_REVERSAL_SOURCE/,
+        );
+      const corrected = await inspect({
+        ...reverse,
+        source: 'SYN-CORRECTED',
+        rows: [reverse.rows[0], { ...rows[1], posted: 6999, event: 'SYN-NEW' }],
+      });
+      assert.equal(corrected.lines[1]?.outcome, 'PARTIAL');
       const reversed = await inspect(reverse);
       assert.equal(reversed.matched, false);
       assert.equal(reversed.lines[0]!.outcome, 'REVERSED');

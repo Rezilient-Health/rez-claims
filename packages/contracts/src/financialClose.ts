@@ -82,6 +82,9 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
   if (!evidence.success) throw Error('INVALID_POSTING');
   const data = evidence.data;
   const sent = Date.parse(doc.sentAt);
+  const upstream = new Set(
+    [run.id, doc.id, claim.id, row.reference].map((id) => id.toLowerCase()),
+  );
   if (
     data.batch !== run.id ||
     data.trace !== claim.id ||
@@ -93,12 +96,13 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
     !Number.isFinite(sent) ||
     Date.parse(data.observedAt) < sent ||
     Date.parse(data.observedAt) > Date.parse(auth.reviewedAt) ||
-    [doc.id, claim.id, row.reference].some((id) => id.toLowerCase() === data.source.toLowerCase())
+    upstream.has(data.source.toLowerCase())
   )
     throw Error('POSTING_MISMATCH');
   const observations = new Map(data.lines.map((l) => [l.line, l]));
   const events = data.lines.flatMap((l) => (l.reversalOf ? [l.event, l.reversalOf] : [l.event]));
   if (
+    events.some((id) => upstream.has(id.toLowerCase())) ||
     new Set(events.map((id) => id.toLowerCase())).size !== events.length ||
     observations.size !== data.lines.length ||
     data.lines.some((l) => l.reversalOf && (!l.workqueue || l.posted !== 0))
