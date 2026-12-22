@@ -367,3 +367,16 @@ test('managed restart isolates quarantine, work and retry records from both exch
   for(const area of ['inbound','outbound'])assert.deepEqual(await readdir(join(root,area)),[]);
   assert.deepEqual(await files.readVerifiedArchive(sha256),bytes);
 });
+
+test('a rendering override before the service cannot establish line participation', async () => {
+  const party = 'NM1*82*1*EXAMPLE*TEST****XX*' + rendering;
+  for (const name of ['office', 'outpatient']) {
+    const bytes = providerFile(name, party);
+    const misplaced = Buffer.from(bytes.toString().replace(party + '~LX*1~', 'LX*1~' + party + '~'));
+    assert.ok(parse(misplaced.toString())[0].issues.includes('PROVIDER_SCOPE'));
+    const result = await compareProviders(misplaced, providers);
+    assert.equal(result.reason, 'Verify submission');
+    assert.equal(result.owner, 'Benefits');
+    assert.equal(result.findings, undefined);
+  }
+});

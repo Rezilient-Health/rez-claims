@@ -6,7 +6,9 @@ A[Provider missing on service date] --> B[Refer to Benefits]
 B --> C[Obtain dated roster response]
 C --> CA{Verified roster covers group and service date?}
 CA -->|No| F
-CA -->|Yes| CB[Compare billing and each required clinician separately]
+CA -->|Yes| ROLE{Provider roles in the correct claim or service scope?}
+ROLE -->|No| STOP[Verify submission and request source correction before comparing roles]
+ROLE -->|Yes| CB[Compare billing and each required clinician separately]
 CB --> CC[Use line rendering override only for that line. Check attending for facility]
 CC --> D[Compare role and effective participation]
 D --> E{Active entries?}

@@ -203,7 +203,9 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
     if (tag === 'NM1' && (a === '82' || a === '71')) {
       const scope = line ?? claim;
       const key = a === '82' ? 'rendering' : 'attending';
-      if ((key === 'attending' && (form !== '837I' || line)) ||
+      // LX opens a line, but an override needs its corresponding service.
+      if ((line && !serviceSeen.has(line)) ||
+          (key === 'attending' && (form !== '837I' || line)) ||
           (!line && claim.otherCoverage) || scope[key] !== undefined ||
           s[8] !== 'XX' || !/^\d{10}$/.test(s[9] ?? '')) {
         claim.issues.push('PROVIDER_SCOPE');
