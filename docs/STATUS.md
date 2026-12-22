@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 8.7 UI and accessibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1757 · 8.8 Demo and regression · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 8.7 Interrupted decisions
+
+RP-1743 · E2. Reproduced lost keyboard focus after a failed request and after retrying history. Refreshing unchanged history now returns to the draft evidence reference and requires confirmation again. Recorded actions advance without another POST. Retrying history returns to the case heading. All 477 tests, the service browser drill and the 22-diagram library passed. Inspected the draft and service diagram on desktop, tablet and phone. Service clock revision 2ea68e66 awaits approval. Confluence child version 336 includes ce8bf31. Daily Jira updates await approval.
 
 ## December 22 · 8.6 Employee isolation
 
@@ -260,15 +264,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.6 Performance and isolation · local, pending acceptance |
-| Current item | 8.7 UI and accessibility · RP-1743 |
+| Previous item | 8.7 UI and accessibility · local, pending acceptance |
+| Current item | 8.8 Demo and regression · RP-1757 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-recovery-proof / c291ddc |
-| Scope / paths | Employee session checks for alert actions and Finance exports |
-| Next concrete step | Check keyboard recovery, focus and mobile actions after interrupted saves. |
-| Next item in phase | 8.8 Demo and regression |
-| Next queued package | 8.8 Demo and regression |
+| Branch / base | work/rp-1743-retry-focus / ce8bf31 |
+| Scope / paths | Keyboard and touch recovery for interrupted service decisions |
+| Next concrete step | Verify isolated Demo handoffs, manual and assisted runs, returns and recovery. |
+| Next item in phase | 8.9 Launch evidence |
+| Next queued package | 8.9 Launch evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

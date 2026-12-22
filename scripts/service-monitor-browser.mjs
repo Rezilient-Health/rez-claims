@@ -204,9 +204,16 @@ await browserSandbox(async ({ url, root }) => {
         assert.equal((await jobSource())[0].history.length, 0);
         currentMonitor = monitor;
         assert.equal(await post({ ...decision, confirmed: false }), 400);
+        const unavailable = route => route.fulfill({ status: 503, body: '{}' });
+        await page.route('**/api/service-monitor', unavailable);
         await page.goto(origin + '/operations');
         const panel = page.getByRole('region', { name: 'Service follow-up' });
+        const retryRead = panel.getByRole('button', { name: 'Retry', exact: true });
+        await retryRead.waitFor();
+        await page.unroute('**/api/service-monitor', unavailable);
+        await retryRead.press('Enter');
         await panel.getByText('Missing feed', { exact: true }).waitFor();
+        assert.ok(await panel.locator('h3').first().evaluate(el => document.activeElement === el), 'Retry needs context');
         const act = async (name, count) => {
           const button = panel.getByRole('button', { name, exact: true });
           const input = panel.getByLabel('Evidence reference');
@@ -273,6 +280,36 @@ await browserSandbox(async ({ url, root }) => {
         }
         await picker.selectOption(key);
         await page.setViewportSize({ width: 320, height: 850 });
+        // A lost request needs fresh confirmation, never an automatic retry.
+        const evidence = panel.getByLabel('Evidence reference');
+        const sign = panel.getByRole('checkbox');
+        const acknowledge = panel.getByRole('button', { name: 'Acknowledge', exact: true });
+        let attempts = 0;
+        const drop = async route => {
+          if (route.request().method() !== 'POST') return route.continue();
+          attempts++;
+          await route.abort('failed');
+        };
+        await page.route('**/api/service-monitor', drop);
+        await evidence.fill('SYN-UNSENT');
+        await sign.check();
+        await acknowledge.press('Enter');
+        const refresh = panel.getByRole('button', { name: 'Refresh history' });
+        await refresh.waitFor();
+        await refresh.press('Enter');
+        await evidence.waitFor();
+        assert.equal(await evidence.inputValue(), 'SYN-UNSENT');
+        assert.ok(await evidence.evaluate(el => document.activeElement === el), 'Unsent evidence needs focus');
+        await panel.getByText(/No new action recorded/).waitFor();
+        assert.ok(!(await sign.isChecked()));
+        if (process.env.MONITOR_SHOTS)
+          for (const width of [1440, 768, 320]) {
+            await page.setViewportSize({ width, height: 850 });
+            await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'draft-' + width + '.png' });
+          }
+        assert.ok(await acknowledge.isDisabled());
+        assert.equal(attempts, 1);
+        await page.unroute('**/api/service-monitor', drop);
         await act('Acknowledge', 1);
         await panel.locator('form select:focus').waitFor();
         assert.equal(await post(decision), 409);
