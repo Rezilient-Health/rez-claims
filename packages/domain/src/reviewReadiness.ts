@@ -95,6 +95,7 @@ function check(c: Claim) {
             !source ||
             !line.entryId ||
             line.hold ||
+            line.paid === 0 ||
             line.rate == null ||
             line.rate < 0 ||
             line.billed !== source.billedCents ||

@@ -76,3 +76,12 @@ test('reject a foreign code system or extra identity data in the service project
   assert.throws(() => make([{ ...line, memberId: 'SYN-M' }]));
   assert.throws(() => make([line, line]));
 });
+
+test('a positive sibling cannot clear a zero service or count it as savings', () => {
+  const input = make([line, { ...line, units: '1', lineNo: 2, modifiers: ['SYNM'] }]);
+  const result = comparePricing(base, draft({ rateCents: 0 }), input);
+  assert.equal(result.rows[0]?.after.total, 15000);
+  assert.ok(result.rows[0]?.after.holds.has('ZERO_PAY_REVIEW'));
+  assert.equal(result.totals.count, 0);
+  assert.equal(result.rows[0]?.delta, null);
+});
