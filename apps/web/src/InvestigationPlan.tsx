@@ -205,13 +205,15 @@ export function InvestigationPlan({
       : null;
   const review = context.kind === 'demo' && !demoEscalation ? context.review : undefined;
   const actionable = !!confirm || !!review;
+  const [reviewId, signed] = useState('');
   const command: Update | undefined =
-    context.kind === 'local' && authorized && canSend && draft && local?.submission && local.review
+    reviewId && context.kind === 'local' && authorized && canSend && draft && local?.submission && local.review
       ? {
           id: local.id,
           version: local.version,
           action: 'review_update',
           ...draft,
+          reviewId,
           investigation: {
             source: local.submission.source.sha256,
             roster: local.review.roster,
@@ -276,7 +278,6 @@ export function InvestigationPlan({
     </div>
   );
   const guided = authorized && !blocked && (actionable || (context.kind === 'local' && !!context.resolution));
-  const [reviewId, signed] = useState('');
   const [checked, check] = useState(false);
   const [inspected, inspect] = useState(false);
   const [lookingBack, goBack] = useState(false);

@@ -4,7 +4,9 @@
 
 The most valuable result of an investigation may be a precise explanation of why the claim cannot proceed. The reviewer needs the evidence checked, the missing fact, the responsible team and a way to resume when the fact arrives. A recorded checklist is useful for instructions. It cannot establish a contractual fact.
 
-**Follow-up on this branch** — The affected-line selector now includes failed engagement, location, employer and invalid balance checks. Unsupported line proposals return to manual review. The [scenario guide](GUIDED_ASSISTANCE.md) and synthetic adapter exercise the proposed instructions offline. Signed-action linkage remains open.
+**Follow-up on this branch** — The affected-line selector now includes failed engagement, location, employer and invalid balance checks. Unsupported line proposals return to manual review. The [scenario guide](GUIDED_ASSISTANCE.md) and synthetic adapter exercise the proposed instructions offline. The original findings below describe revision 8c4a5ca.
+
+**December 21 · RP-1721 / RP-1790** — New assisted referrals and specialist notes require the signed investigation ID. Under the batch lock, the server checks the employee or simulation, team, claim revision and exact source, roster and schedule. It recalculates the hold and validates the submitted action, destination and note against the current proposal. A decline invalidates that review. The final save consumes the ID and records the link in the review history CSV. Older actions remain unlinked. A manual decision can proceed separately. A preview is local UI state. Model-backed execution stays disabled.
 
 ## What ran at the audited revision
 

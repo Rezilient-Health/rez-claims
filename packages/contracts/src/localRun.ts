@@ -177,6 +177,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
        reason:PlanReason.optional(), ruleId:z.uuid().optional(), reference:PlanReference.optional(), confirmed:z.literal(true)}).refine(validPolicyAbsence).optional(),
     prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),
     investigation: InvestigationEvidence.optional(),
+    reviewId: z.uuid().optional(),
     id: z.uuid(),
     version: z.int().nonnegative(),
     operation: z.enum(['ASSIGN', 'NOTE', 'ESCALATE', 'RETURN']),
@@ -242,7 +243,8 @@ export const LocalCommand = z.discriminatedUnion('action', [
     version: z.int().nonnegative(),
   }),
 ]).refine(c => c.action !== 'review_update' ||
-  (c.operation === 'RETURN') === (c.confirmedReview !== undefined));
+  ((c.operation === 'RETURN') === (c.confirmedReview !== undefined) &&
+    !!c.investigation === !!c.reviewId));
 export type LocalCommand = z.infer<typeof LocalCommand>;
 export const LocalReview = z.object({
   roster: z.uuid(),

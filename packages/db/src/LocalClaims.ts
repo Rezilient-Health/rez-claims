@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { reviewTimeline } from './reviewTimeline.js';
 import { localFundingExample, type TimelineRequest } from '@rez-claims/contracts';
 import { clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
@@ -895,16 +896,25 @@ export function createLocalClaims(
       } else if (Object.values(rosterNotes).includes(note) || note.startsWith(investigationPrefix)) throw Error('INVALID_REVIEW_UPDATE');
       const revision = c.version + 1;
       const actingRole = specialist ? c.owner! : 'REVIEWER';
-      if (step) {
+      const reviewId = step?.reviewId ?? command.reviewId;
+      if (!step && !!command.investigation !== !!reviewId) throw Error('INVALID_REVIEW_UPDATE');
+      if (reviewId) {
         const prior = await tx.local_investigation_steps.findMany({
-          where: { review_id: step.reviewId }, include: { event: true },
+          where: { review_id: reviewId }, include: { event: true },
         });
         const signed = prior[0];
-        if (step.step === 'REVIEWED' ? prior.length !== 0 :
+        if (step?.step === 'REVIEWED' ? prior.length !== 0 :
           prior.length !== 1 || !signed || signed.step !== 'REVIEWED' ||
           signed.claim_id !== id || signed.revision !== c.version || signed.team !== actingRole ||
-          signed.event.employee_id !== (employee?.employeeId ?? null))
+          signed.event.employee_id !== (employee?.employeeId ?? null) ||
+          signed.event.employee_role !== (employee?.role ?? null) ||
+          signed.event.entity !== 'local_claim' || signed.event.entity_id !== id ||
+          signed.event.action !== 'INVESTIGATION_REVIEWED' ||
+          signed.event.actor !== 'simulated ' + actingRole.toLowerCase() ||
+          !command.investigation || !isDeepStrictEqual(signed.evidence, command.investigation))
           throw Error('INVALID_REVIEW_UPDATE');
+      }
+      if (step) {
         const event = await tx.audit_events.create({ data: {
           ...attribution(employee), entity: 'local_claim', entity_id: id,
           actor: 'simulated ' + actingRole.toLowerCase(), action: 'INVESTIGATION_' + step.step,
@@ -934,7 +944,7 @@ export function createLocalClaims(
           ...(planRecord && { plan_record: planRecord }),
           ...(supportRecord && { support_record: supportRecord }),
           ...(rosterRecord && { roster_record: rosterRecord }),
-          ...(command.investigation && { investigation: command.investigation }),
+          ...(command.investigation && { investigation: command.investigation, review_id: reviewId! }),
           ...(comparison && { comparison }),
           owner,
           action: operation,

@@ -223,6 +223,7 @@ model local_review_confirmations {
  @@unique([claim_id,revision])
 }
 model local_review_actions {
+ review_id String? @unique @db.Uuid
  audit_expected Boolean @default(false)
  roster_record Json?
  plan_record Json?
