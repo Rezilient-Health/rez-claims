@@ -133,7 +133,11 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
   const homeTeam = Object.hasOwn(teamNames, data.role) ? data.role : '';
   const team = params.get('team') ?? (params.size === 0 ? homeTeam : '');
   const stage = params.get('stage') ?? '';
-  const tasks = new Map(all.map((r) => [r.id, claimTasks(r)]));
+  const preferredTeam = team || homeTeam;
+  const tasks = new Map(all.map((r) => [
+    r.id,
+    claimTasks(r).sort((a, b) => Number(b.team === preferredTeam) - Number(a.team === preferredTeam)),
+  ]));
   const { age, matches } = receiptAge(params.get('age'), now);
   const cohort = all.filter((r) => matches(r.at) && (!employer || r.coverageLabel === employer));
   const matchesRole = (r: CaseRow, role: string) =>

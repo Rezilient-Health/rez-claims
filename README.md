@@ -18,7 +18,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| 1.7 Revenue Integrity · local | RP-1743 · 1.8 Role-specific review · in_progress | Verify the queue, assigned role and next action when evidence or responsibility changes. | 1.9 Coding ownership |
+| 1.7 Revenue Integrity · local | RP-1743 · 1.8 Role-specific review · in_progress | Verify that a stale command keeps the correct team guidance visible after the claim refreshes. | 1.9 Coding ownership |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

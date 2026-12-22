@@ -3,6 +3,11 @@
 ```mermaid
 flowchart TD
 A[Check role and claim revision] --> B[Select question and affected lines]
+A --> Prior[Check for independent evidence tasks]
+Prior -->|Prior claim changed while held| Reassess[Claims reviewer reassesses the prior finding]
+Reassess --> B
+Prior -->|Original 837 or comparison disputed| Integrity[Keep independent Operations checks visible alongside reassessment]
+Integrity --> N
 A --> Session{Same employee, role and workspace before each review write commits?}
 Session -->|No| Rollback[Roll back decision, claim changes and audit together. Reload current evidence]
 Rollback --> A

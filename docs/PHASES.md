@@ -12,6 +12,8 @@
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
 
+Lane 1.8 continues from local Revenue Integrity checks. A held claim can require both Operations evidence verification and reviewer reassessment. Verify stale-command guidance next, then address 1.9 coding ownership. Human acceptance remains open.
+
 ## Additional acceptance checks · Scope review
 
 Apply the [detailed criteria and ticket map](SCOPE_REVIEW.md#five-additions-to-the-current-build) to the existing packages. [Open risks](RISK_REGISTER.md) remain separate from technical completion.

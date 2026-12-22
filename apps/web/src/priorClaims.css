@@ -56,7 +56,7 @@
 }
 .prior-change .prior-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .prior-change .run-button { margin-top: 12px; }
-.claim-button.reassess-link {
+.claim-list tbody td a.claim-button.reassess-link {
   display: flex;
   width: fit-content;
   margin-top: 8px;
