@@ -1,4 +1,4 @@
-import { planReasons } from '@rez-claims/contracts';
+import { planReasons, timelineHeader } from '@rez-claims/contracts';
 import { writtenSummary, absenceSummary, planPrefix, planSummary, supportSummary, supportStatus } from '@rez-claims/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CsvDownload } from './CsvDownload.js';
@@ -360,7 +360,7 @@ function Timeline(props: Source) {
             <>
               <ReviewExport batch={props.batch} id={props.local.id} />
               {!props.batch.s3Demo && props.local.events.length>0 &&
-                <TimelineDownload key={[props.local.id,props.local.version,props.local.investigationSteps?.length,props.local.serviceReviews?.length].join('/')} batch={props.batch.id} claim={props.local}/>}
+                <TimelineDownload key={[props.local.id,props.local.version,props.local.events.length,props.local.updates.length,props.local.investigationSteps?.length,props.local.serviceReviews?.length].join('/')} batch={props.batch.id} claim={props.local}/>}
             </>
           )}
           {props.batch.replayOf && (
@@ -440,6 +440,34 @@ function Timeline(props: Source) {
   );
 }
 
+// The server quotes every cell and rejects embedded line breaks.
+function matchesTimeline(text: string, claim: Batch['claims'][number], full: boolean) {
+  const rows = text.split('\r\n');
+  const header = timelineHeader(full);
+  if (rows.shift() !== header || rows.pop() !== '') return false;
+  const expected = claim.updates.length + (claim.investigationSteps?.length ?? 0) +
+    (full ? 1 + claim.events.length + (claim.serviceReviews?.length ?? 0) : 0);
+  if (!expected || rows.length !== expected) return false;
+  const columns = header.split(',').length;
+  const events = new Set<string>();
+  let digest: string | undefined;
+  for (const row of rows) {
+    const cells = row.match(/"(?:[^"\r\n]|"")*"/g);
+    if (!cells || cells.length !== columns || cells.join(',') !== row) return false;
+    const values = cells.map(cell => cell.slice(1, -1));
+    const [id, receipt, source, revision] = values;
+    if (id !== claim.id || receipt !== claim.receipt || !source || !/^[a-f0-9]{64}$/.test(source) ||
+        (digest && source !== digest) || !revision || !/^\d+$/.test(revision) ||
+        Number(revision) > claim.version) return false;
+    digest = source;
+    const event = values[12];
+    if (event && events.has(event)) return false;
+    if (event) events.add(event);
+  }
+  return (claim.investigationSteps ?? []).every(step => events.has(step.event_id)) &&
+    claim.updates.every(update => !update.confirmation || events.has(update.confirmation.event_id));
+}
+
 function TimelineDownload({batch,claim}:{batch:string;claim:Batch['claims'][number]}) {
   const client=useQueryClient();
   const [checked,setChecked]=useState(false);
@@ -458,7 +486,7 @@ function TimelineDownload({batch,claim}:{batch:string;claim:Batch['claims'][numb
     <p>{full?'Includes receipt, decisions and recorded payment and remittance events.':'Includes team changes and recorded decisions.'} Verified employee IDs are included. Notes and bank details are excluded.</p>
     <label><input type="checkbox" checked={checked} onChange={e=>{setChecked(e.target.checked);notify('')}}/>
       <span>I confirm this internal export for the selected claim.</span></label>
-    <CsvDownload key={String(full)} path="/api/review-history.csv" filename={(full?'claim-history-':'review-history-')+claim.id+'.csv'}
+    <CsvDownload key={[full,checked].join("/")} validate={text=>matchesTimeline(text,claim,full)} path="/api/review-history.csv" filename={(full?'claim-history-':'review-history-')+claim.id+'.csv'}
       label={full?"Download claim history":"Download review history"} className="claim-button"
       confirmation={{checked,body:JSON.stringify({action:'EXPORT_REVIEW_HISTORY',confirmed:checked,batch,claim:claim.id,version:claim.version,updates,investigations,lifecycle}),
         onComplete:()=>{setChecked(false);notify(full?'Claim history download started.':'Review history download started.')}}}

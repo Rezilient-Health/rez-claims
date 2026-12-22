@@ -180,6 +180,22 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       for(const label of ['FILE_ARCHIVED','ACCEPTED_AND_QUEUED','ZERO_PAY_REVIEW','REVIEW_HELD','INVESTIGATION_DECLINED','REVIEW_RETURN'])assert.ok(csvText.includes(label));
       assert.ok(!csvText.includes(note));
       await timeline.getByText('Claim history download started.').waitFor();
+      if (width===320) {
+        const extra=[];
+        const track=file=>extra.push(file);
+        page.on('download',track);
+        for(const body of [csvText.replaceAll(id,batch),csvText.slice(csvText.indexOf('\r\n')+2),csvText.replace(/[^\r\n]+\r\n$/, '')]){
+          await page.route('**/api/review-history.csv',route=>route.fulfill({
+            status:200,contentType:'text/csv',headers:{'content-disposition':'attachment; filename="claim-history-'+id+'.csv"'},body,
+          }),{times:1});
+          await timeline.getByRole('checkbox').check();
+          await download.click();
+          await timeline.getByText(/History changed/).waitFor();
+          assert.ok(await download.isDisabled());
+        }
+        page.off('download',track);
+        assert.equal(extra.length,0);
+      }
       await scope.selectOption('review');
     }
     await page.setViewportSize({width:1440,height:950});

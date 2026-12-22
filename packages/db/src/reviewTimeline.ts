@@ -2,8 +2,12 @@ import { resolutionAuditValid } from './duplicateEvidence.js';
 import { createHash } from 'node:crypto';
 import { fixture } from './fixture.js';
 import {
+  PlanRecord,
+  RosterRecord,
+  SupportRecord,
   scenarios,
   TimelineRequest,
+  timelineHeader,
   type EmployeeAudit,
   type Operator,
 } from '@rez-claims/contracts';
@@ -16,6 +20,9 @@ import { responseIssues, validServiceAudit } from './responseEvidence.js';
 import { identityEvidence, verifyRemittance } from './remittanceEvidence.js';
 
 type Item = {
+  plan_record?: unknown;
+  roster_record?: unknown;
+  support_record?: unknown;
   amount?: number | null;
   posting?: string | null;
   document?: string | null;
@@ -196,6 +203,45 @@ async function lifecycleRows(
   }
   return rows;
 }
+// Only digest-bound records can supply findings. Keep the same CSV columns
+// for review-only and lifecycle readers and never copy a specialist's text.
+function projectFinding(row: Item) {
+  const { plan_record: plan, roster_record: roster, support_record: support } = row;
+  if ([plan, roster, support].filter((value) => value != null).length > 1)
+    throw Error('INVALID_HISTORY');
+  function verify(record: PlanRecord | RosterRecord | SupportRecord, action: string) {
+    if (!row.fingerprint || record.event !== row.event || record.employee !== row.employee ||
+        row.action !== action) throw Error('INVALID_HISTORY');
+  }
+  if (roster != null) {
+    const record = RosterRecord.parse(roster);
+    verify(record, 'ROSTER_' + record.step);
+    row.source = record.source;
+    row.roster = record.roster;
+    row.reason = record.result;
+    row.result = 'Roster ' + record.result + ' / ' + record.version;
+  } else if (plan != null) {
+    const record = PlanRecord.parse(plan);
+    verify(record, 'PLAN_EVIDENCE_' + record.step);
+    row.reason = record.reason ?? null;
+    row.result = ['Plan ' + record.step, record.reference?.kind, record.reason, record.ruleId]
+      .filter(Boolean).join(' / ');
+  } else if (support != null) {
+    const record = SupportRecord.parse(support);
+    const returned = record.step === 'SOURCE_DISPUTE';
+    verify(record, returned ? 'REVIEW_RETURN' : 'PLAN_SUPPORT_' + record.step);
+    if (returned && row.result !== 'Return confirmed') throw Error('INVALID_HISTORY');
+    row.reason = record.step;
+    row.schedule = record.pricing?.schedule ?? row.schedule;
+    row.result = [
+      returned && row.result, 'Evidence ' + record.step, 'plan ' + record.planEvent,
+      'request ' + record.request, record.response && 'response ' + record.response,
+    ].filter(Boolean).join(' / ');
+  } else if (/^(ROSTER_|PLAN_EVIDENCE_|PLAN_SUPPORT_)/.test(row.action)) {
+    throw Error('INVALID_HISTORY');
+  }
+}
+
 function cell(value: unknown) {
   const text = String(value ?? '');
   if (/^\s*[=+@-]|[\r\n]/.test(text)) throw Error('INVALID_REVIEW_FIELD');
@@ -237,6 +283,9 @@ export async function reviewTimeline(
         ELSE 'Assigned' END AS result,
       r.review_id AS review,r.investigation->>'source' AS source,
       r.investigation->>'roster' AS roster,r.investigation->>'schedule' AS schedule,
+      CASE WHEN r.audit_expected THEN r.plan_record END AS plan_record,
+      CASE WHEN r.audit_expected THEN r.roster_record END AS roster_record,
+      CASE WHEN r.audit_expected THEN r.support_record END AS support_record,
       e.review_digest AS fingerprint,
       CASE WHEN r.audit_expected THEN e.id IS NOT NULL AND e.review_digest=review_fingerprint(r,e)
         AND e.at=r.at AND e.entity='local_claim' AND (f.event_id IS NULL OR f.event_id=e.id)
@@ -269,13 +318,9 @@ export async function reviewTimeline(
   const rows = [...events, ...actions, ...steps].sort(
     (a, b) => a.revision - b.revision || a.at.getTime() - b.at.getTime(),
   );
-  const csv = [
-    'claim,receipt,source_837_sha256,revision,at_utc,action,role,assigned_to,result,identity,employee,employee_role,event,review,evidence_source,roster,schedule,review_digest' +
-      (q.lifecycle
-        ? ',record_type,reason_code,amount_cents,ledger_entry,source_835_sha256,audit_at_utc'
-        : ''),
-  ];
+  const csv = [timelineHeader(!!q.lifecycle)];
   for (const r of rows) {
+    if (!r.origin) projectFinding(r);
     if (
       !r.valid ||
       r.revision > q.version ||

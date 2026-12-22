@@ -222,6 +222,19 @@ await browserSandbox((lab) =>
     assert.equal(trail[2].audit,'REVIEW_RETURN');
     assert.equal((await query('SELECT event_id FROM local_review_confirmations WHERE claim_id=$1 AND revision=$2',[a.id,a.version]))[0].event_id,trail[2].record.event);
     assert.ok(trail.every(r=>r.record.response===supported.event && r.record.pricing.entry && r.record.pricing.priced===0));
+    const audited = (await store.list(undefined,ids[0]))[0].claims.find(c=>c.id===a.id);
+    for(const full of [false,true]){
+      const timeline = await store.reviewTimeline({
+        action:'EXPORT_REVIEW_HISTORY',confirmed:true,batch:ids[0],claim:audited.id,
+        version:audited.version,updates:audited.updates.length,
+        investigations:audited.investigationSteps?.length??0,
+        ...(full && {lifecycle:{events:audited.events.length,serviceReviews:audited.serviceReviews?.length??0}}),
+      },'sandbox');
+      assert.ok(timeline.includes('Return confirmed / Evidence SOURCE_DISPUTE'));
+      assert.ok(timeline.includes('response '+supported.event));
+      assert.ok(timeline.includes(trail[2].record.pricing.schedule));
+      for(const secret of ['SYN-BALANCES','SYN-CORRECTED',b.id]) assert.ok(!timeline.includes(secret));
+    }
     assert.deepEqual(await financials(),before);
     await reject(corrected);
     await save(a,{...corrected,reply:{...corrected.reply,source:'SYN-REVISED'}});
