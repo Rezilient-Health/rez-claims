@@ -298,7 +298,7 @@ await browserSandbox((lab) =>
         ]);
       // Keep interception active until the browser receives the rejection. Removing
       // the last route while its POST is paused can let the write race the fault.
-      const verifyConflict = async (button, change, reason, path = '/api/local-runs') => {
+      const verifyConflict = async (button, change, reason, path = '/api/local-runs', activate = () => button.click()) => {
         const url = root + path;
         let writes = 0;
         const intercept = async (route) => {
@@ -312,11 +312,12 @@ await browserSandbox((lab) =>
         try {
           const [response] = await Promise.all([
             page.waitForResponse((res) => res.url() === url && res.request().method() === 'POST'),
-            button.click(),
+            activate(),
           ]);
           assert.equal(writes, 1);
           assert.equal(response.status(), 409);
           assert.equal((await response.json()).reason, reason);
+          return response.request();
         } finally {
           await page.unroute(url, intercept);
         }
@@ -459,9 +460,27 @@ await browserSandbox((lab) =>
       await groupHash(groupAck.sha256);
       assert.equal((await store.alerts({ batch })).total, 0);
       await page.reload();
-      await reserve.waitFor();
-      page.once('dialog', (dialog) => dialog.accept());
-      await verifyConflict(reserve, () => setRate(2501), 'schedule', '/api/operations');
+      // The payment panel loads separately from the overview. Activate the enabled
+      // control by keyboard so layout changes cannot redirect the confirmation.
+      await page.getByText(/Employer-funded claims · 2 awaiting reservation/).waitFor();
+      await page.getByRole('button', { name: 'Approve and reserve batch', disabled: false }).waitFor();
+      await reserve.focus();
+      assert.ok(await reserve.evaluate(el => el === document.activeElement));
+      const request = await verifyConflict(reserve, () => setRate(2501), 'schedule', '/api/operations', async () => {
+        const confirmation = page.waitForEvent('dialog', { timeout: 6000 }).then(async dialog => {
+          const expected = dialog.type() === 'confirm' &&
+            /^Reserve .* for all 2 approved claims in this local run[?]$/.test(dialog.message());
+          if (expected) await dialog.accept();
+          else await dialog.dismiss();
+          assert.ok(expected, 'Expected confirmation for the two approved claims');
+        });
+        await Promise.all([confirmation, reserve.press('Enter')]);
+      });
+      const reservationBody = request.postDataJSON();
+      assert.equal(reservationBody.action, 'group');
+      assert.equal(reservationBody.batch, batch);
+      assert.deepEqual(reservationBody.items.map(item => item.id).sort(),
+        [sample('facility').id, sample('multi-line').id].sort());
       await page.getByText(/Batch stopped · No funds reserved/).waitFor();
       await page.getByText(/Ask Pricing to verify the schedule/).waitFor();
       await setRate(2500);

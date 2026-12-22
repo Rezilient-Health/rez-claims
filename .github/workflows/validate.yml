@@ -101,7 +101,16 @@ jobs:
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/schedule-drill.mjs
       - if: steps.scope.outputs.browser == 'true'
-        run: npx playwright install --with-deps --only-shell chromium
+        name: Install Chromium for browser checks
+        timeout-minutes: 12
+        run: |
+          install_chromium() {
+            timeout --kill-after=20s 5m npx playwright install --with-deps --only-shell chromium
+          }
+          if ! install_chromium; then
+            echo "::warning::Chromium setup failed or timed out. Retrying setup once."
+            install_chromium
+          fi
       - if: steps.scope.outputs.posting == 'true'
         run: node scripts/ledger-drill.mjs --posting-browser
       - if: steps.scope.outputs.routes == 'true'
