@@ -92,7 +92,8 @@ export function testDeliveryStatus(
     Number.isSafeInteger(e.at) &&
     sent <= e.at &&
     e.at <= now;
-  const late = (reply?.at ?? now) > due;
+  // Only a correlated, recognized response can stop the clock.
+  const late = now > due;
   if (
     (pickup && !matches(pickup)) ||
     (reply && (!matches(reply) || !pickup || reply.at < pickup.at))
@@ -100,8 +101,8 @@ export function testDeliveryStatus(
     return { status: 'Verify exchange evidence', late };
   if (!pickup) return { status: 'Awaiting pickup', late };
   if (!reply) return { status: 'Awaiting acknowledgment', late };
-  if (reply.response === '999_ACCEPTED') return { status: 'Acknowledged', late };
+  if (reply.response === '999_ACCEPTED') return { status: 'Acknowledged', late: reply.at > due };
   if (['TA1_REJECTED', '999_REJECTED'].includes(reply.response))
-    return { status: 'Rejected', late };
+    return { status: 'Rejected', late: reply.at > due };
   return { status: 'Verify exchange evidence', late };
 }

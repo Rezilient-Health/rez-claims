@@ -5,7 +5,9 @@ flowchart TD
 A[Agreed payment milestone] --> B{Trace, payee, claims and services balance?}
 B -->|No| I[Finance checks source evidence and liability revision]
 I --> B
-B -->|Yes| J{Release authorized for this route?}
+B -->|Yes| P{Every service matches the approved payment allocation and revision?}
+P -->|No| I
+P -->|Yes| J{Release authorized for this route?}
 J -->|No| K[Retain test evidence without delivery]
 J -->|Yes| N{Payment trace and interchange control}
 N -->|New pair| C[Rezilient places 835 in outbound S3]
@@ -18,7 +20,9 @@ D -->|Yes| E{Response matches?}
 E -->|Missing| M[Track reply deadline and follow up]
 M --> E
 E -->|Accepted| F[Record acknowledgment]
-E -->|Unmatched or rejected| G[Review TA1 or 999 and preserve original]
+E -->|Unmatched| U[Verify exchange evidence and keep the response clock running]
+U --> E
+E -->|Rejected| G[Review TA1 or 999 and preserve original]
 G --> H[Verify corrected response before reconciliation]
 H --> F
 ```

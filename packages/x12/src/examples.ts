@@ -149,14 +149,6 @@ export function generatedBatch(scenario: CommonScenario | 'duplicate' | 'missing
 export function exampleRemittance(form: '837I' | '837P') {
   const payee = 'SYN-PROVIDER';
   const revision = 'SYN-V1';
-  const profile = {
-    enabled: true as const,
-    form,
-    revision,
-    payee,
-    payment: { trace: 'SYN-T1', cents: 17500, control: '000000145' },
-    approvedCopay: [{ revision, claim: 'SYN-A', line: 'SYN-L1', cents: 1000 }],
-  };
   const line = {
     reference: 'SYN-L1',
     procedure: '99283',
@@ -201,9 +193,23 @@ export function exampleRemittance(form: '837I' | '837P') {
         billed: 7000,
         paid: 5500,
         responsibility: 0,
-        lines: [other],
+        lines: [{ ...other }],
       },
     ],
+  };
+  const profile = {
+    enabled: true as const,
+    form,
+    revision,
+    payee,
+    payment: {
+      revision,
+      claims: structuredClone(batch.claims),
+      trace: 'SYN-T1',
+      cents: 17500,
+      control: '000000145',
+    },
+    approvedCopay: [{ revision, claim: 'SYN-A', line: 'SYN-L1', cents: 1000 }],
   };
   return { batch, profile };
 }

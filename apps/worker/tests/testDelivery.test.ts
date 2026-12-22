@@ -18,13 +18,6 @@ for (const form of ['837P', '837I'] as const)
         trace = 'SYN-T1',
         revision = 'SYN-V1';
       const amounts = { billed: 10000, paid: 7500, responsibility: 0 };
-      const profile = {
-        enabled: true as const,
-        revision,
-        payee,
-        form,
-        payment: { trace, control, cents: 7500 },
-      };
       const batch = {
         payee,
         control,
@@ -51,7 +44,18 @@ for (const form of ['837P', '837I'] as const)
           },
         ],
       };
+      const profile = {
+        enabled: true as const,
+        revision,
+        payee,
+        form,
+        payment: { revision, claims: structuredClone(batch.claims), trace, control, cents: 7500 },
+      };
       const bytes = buildTestRemittance(batch, profile);
+      const changed = structuredClone(batch);
+      changed.claims[0]!.lines[0]!.units = 2;
+      await assert.rejects(publishTest835(files, changed, profile), /ALLOCATION_MISMATCH/);
+      assert.deepEqual(await readdir(join(root, 'archive')), []);
       const digest = createHash('sha256').update(bytes).digest('hex');
       const release = {
         role: 'finance',
@@ -145,6 +149,19 @@ for (const form of ['837P', '837I'] as const)
       assert.deepEqual(check(), { status: 'Acknowledged', late: true });
       for (const response of ['999_REJECTED', 'TA1_REJECTED'])
         assert.equal(check({ ...reply, response }).status, 'Rejected');
+      assert.deepEqual(check({ ...reply, at: 6 }), { status: 'Acknowledged', late: false });
+      assert.deepEqual(check({ ...reply, at: 4, response: '999_REJECTED' }),
+        { status: 'Rejected', late: false });
+      for (const invalid of [
+        { ...reply, at: 4, trace: 'wrong' },
+        { ...reply, at: 4, response: 'unknown' },
+        { ...reply, at: 2 },
+        { ...reply, at: Number.NaN },
+      ]) {
+        assert.deepEqual(check(invalid), { status: 'Verify exchange evidence', late: true });
+      }
+      assert.deepEqual(testDeliveryStatus(receipt, 1, 6, 5, pickup, reply),
+        { status: 'Verify exchange evidence', late: false });
       for (const patch of [
         { digest: 'wrong' },
         { trace: 'wrong' },
