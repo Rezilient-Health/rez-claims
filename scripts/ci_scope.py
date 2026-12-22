@@ -120,11 +120,14 @@ def select(event, paths):
                 runtime = True
     # Exercise both isolated groups when changing their launch conditions.
     launch = bool(paths & {".github/workflows/validate.yml", "scripts/ci_scope.py"})
+    ledger = "packages/db/src/localLedger.ts" in paths or any(
+        re.search(r"^packages/db/prisma/migrations/[^/]*(ledger|funding)[^/]*/migration.sql$", p)
+        for p in paths)
     reports = runtime and (full or not paths or any(REPORT.search(p) for p in paths))
     return dict(
         workbook=launch or not paths or event not in ("push", "pull_request") or bool(paths & WORKBOOK),
         runtime=runtime, full=runtime and full, reports=reports,
-        batch_funding=(runtime and (full or launch or not paths or bool(paths & {
+        batch_funding=(runtime and (full or launch or ledger or not paths or bool(paths & {
             "apps/web/src/Operations.tsx", "apps/web/src/operations.css",
             "packages/contracts/src/operations.ts", "packages/db/src/LocalClaims.ts",
             "packages/db/src/reservationGroups.ts", "packages/domain/src/funding.ts",
@@ -133,7 +136,7 @@ def select(event, paths):
         build=runtime or bool(flags),
         postgres=runtime or bool(flags - {"core", "demo"}),
         browser=runtime or bool(flags - {"core"}),
-        posting=(runtime and (full or not paths or bool(paths & POSTING))) or "posting" in flags,
+        posting=(runtime and (full or ledger or not paths or bool(paths & POSTING))) or "posting" in flags,
         provider_audit=runtime and (full or not paths or bool(paths & PROVIDER_AUDIT)),
         routes=(runtime and full) or "routes" in flags,
         schedule=runtime or "schedule" in flags,

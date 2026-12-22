@@ -236,6 +236,8 @@ After building, run `node scripts/ledger-drill.mjs` with the local PostgreSQL se
 
 Migration `20261218000200_local_ledger` captures funded openings and replenishment, reservation, initiation, settlement and return in the source transaction. The posting key combines the event kind with the claim ID, or with the run ID for funding. This matches the simulator’s single payment per claim and single funding per run. Existing source rows become reconstructed entries. They are useful for comparison but cannot independently substantiate an earlier balance. The migration leaves the original history intact. Updates, deletes and truncation of the posting table are rejected.
 
+Migration `20261222000100_funding_evidence` verifies the empty account, earlier shortfall, replenishment posting and Finance audit together. Funded openings need no replenishment. The application withholds balances when the migration is missing. A discrepancy affecting the funding source holds every claim on that account. Verify the original evidence before retrying. Never add a second deposit to correct an audit mismatch. Exercise both conflicts in `node scripts/batch-shortfall.mjs`.
+
 The database view `local_ledger_balances` derives integer cents from postings. `local_ledger_discrepancies` identifies source differences including amounts, actor, reservation and bank references. When those records disagree, the balance view returns null amounts. These comparisons supplement the existing approval audit, reservation group and bank checks.
 
 | Synthetic checkpoint | Available | Reserved | In flight within reserved | Net paid | Returned |

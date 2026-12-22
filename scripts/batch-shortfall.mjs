@@ -73,6 +73,32 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       assert.equal(funded.ledger.balances.available, 500000);
       await assert.rejects(store.operate(request(funded)), /STALE/);
       assert.equal((await read()).ledger.balances.reserved, 0);
+      // The posting amount alone cannot establish an authorized replenishment.
+      const audit = await lab.db.query("SELECT id, actor FROM audit_events WHERE action='REPLENISH'");
+      assert.equal(audit.rowCount, 1);
+      const checkHold = async () => {
+        const run = await read();
+        assert.equal(run.ledger.balances, null);
+        assert.deepEqual(run.ledger.issues, [{ kind: 'FUNDING_RECEIVED', claim: null }]);
+        const { reportShortfall, ...reserveBatch } = request(run);
+        await assert.rejects(store.operate(reserveBatch), /LEDGER_CONFLICT/);
+        assert.equal((await lab.db.query("SELECT id FROM local_events WHERE action='RESERVE'")).rowCount, 0);
+      };
+      const [{ id, actor }] = audit.rows;
+      await lab.db.query("UPDATE audit_events SET actor='worker' WHERE id=$1", [id]);
+      try {
+        await checkHold();
+      } finally {
+        await lab.db.query('UPDATE audit_events SET actor=$1 WHERE id=$2', [actor, id]);
+      }
+      const { rows: [source] } = await lab.db.query('SELECT replenished_at FROM local_batches WHERE id=$1', [batch]);
+      await lab.db.query('UPDATE local_batches SET replenished_at=null WHERE id=$1', [batch]);
+      try {
+        await checkHold();
+      } finally {
+        await lab.db.query('UPDATE local_batches SET replenished_at=$1 WHERE id=$2', [source.replenished_at, batch]);
+      }
+      await page.reload();
       await click(reserve);
       await panel.getByText(/No approved claims/).waitFor();
       const final = await read();
