@@ -134,7 +134,9 @@ MAP -->|No revision| MAP
 MAP -->|Verified revision activated| AD
 G --> R[Compare 835 and bank evidence separately]
 F -->|Conflicting history| FH[Finance requests consistent original evidence]
-R -->|Pending or returned| FH
+R -->|Pending or returned| TRACE{Verified 835, positive amount and matching bank trace?}
+TRACE -->|No| FH
+TRACE -->|Yes| BANKHOLD[Finance checks pending payment or reconciles return. Keep payout blocked]
 R -->|Paid replacement| HOLDPAY[Keep payment blocked pending independent adjustment review]
 R --> S{Original settlement matched and acknowledged?}
 S -->|No| T[Hold for reconciliation]

@@ -88,10 +88,10 @@ export function financeReview(
     e.payment !== expected
   )
     return result('REVIEW_835');
-  if (bank?.state === 'RETURNED') return result('RECONCILE_RETURN');
   if (expected === 0) return result(bank ? 'CHECK_UNEXPECTED_PAYMENT' : 'VERIFY_ZERO_POLICY');
   if (!bank || bank.trace !== e.trace || bank.amount !== expected)
     return result('MATCH_BANK_TRACE');
+  if (bank.state === 'RETURNED') return result('RECONCILE_RETURN');
   if (bank.state !== 'SETTLED') return result('AWAIT_SETTLEMENT');
   return result(acknowledged ? 'CONFIRM_RECONCILIATION' : 'AWAIT_ACKNOWLEDGMENT');
 }
@@ -120,7 +120,7 @@ export function followupRoute(
   if (!route || !('original' in route)) return route;
   const hold = (step: string) => ({ step, role: 'finance', paymentAllowed: false as const });
   if (!entry)
-    return route.step === 'REVIEW_REVERSAL_AND_835' ? hold('VERIFY_PRIOR_FINANCES') : route;
+    return route.role === 'finance' ? hold('VERIFY_PRIOR_FINANCES') : route;
   if (entry.original !== route.original || route.role !== 'finance')
     return hold('VERIFY_PRIOR_FINANCES');
   const original = source.history.find(
@@ -137,8 +137,10 @@ export function followupRoute(
     (original.remit === 'NONE' && entry.report.evidence)
   )
     return hold('VERIFY_PRIOR_FINANCES');
-  if (route.step !== 'REVIEW_REVERSAL_AND_835') return route;
   const next = financeReview(entry.report, entry.bank, entry.expected, entry.acknowledged);
+  // A bank status alone cannot establish which payment is pending or returned.
+  if (route.step === 'CHECK_PENDING_PAYMENT' && next.step === 'AWAIT_SETTLEMENT') return route;
+  if (route.step === 'RECONCILE_RETURN' && next.step === 'RECONCILE_RETURN') return route;
   if (next.step !== 'CONFIRM_RECONCILIATION') return next;
   return item.frequency === '7' ? hold('REVIEW_PAID_REPLACEMENT') : route;
 }
