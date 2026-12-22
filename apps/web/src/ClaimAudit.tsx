@@ -357,7 +357,11 @@ function Timeline(props: Source) {
             Claim {props.local.id} · Receipt {props.local.receipt}
           </p>
           {props.role && ['admin', 'observer', 'sandbox'].includes(props.role) && (
-            <ReviewExport batch={props.batch} id={props.local.id} />
+            <>
+              <ReviewExport batch={props.batch} id={props.local.id} />
+              {!props.batch.s3Demo && (props.local.updates.length>0 || !!props.local.investigationSteps?.length) &&
+                <TimelineDownload key={[props.local.id,props.local.version,props.local.investigationSteps?.length].join('/')} batch={props.batch.id} claim={props.local}/>}
+            </>
           )}
           {props.batch.replayOf && (
             <Link
@@ -434,6 +438,26 @@ function Timeline(props: Source) {
       </ol>
     </>
   );
+}
+
+function TimelineDownload({batch,claim}:{batch:string;claim:Batch['claims'][number]}) {
+  const client=useQueryClient();
+  const [checked,setChecked]=useState(false);
+  const [message,notify]=useState('');
+  const updates=claim.updates.length;
+  const investigations=claim.investigationSteps?.length??0;
+  return <details className="review-timeline" onToggle={e=>{if(!e.currentTarget.open)setChecked(false)}}>
+    <summary>Review history · {updates+investigations} actions</summary>
+    <p>Includes team changes, recorded decisions and employee IDs where verified. Note text is excluded.</p>
+    <label><input type="checkbox" checked={checked} onChange={e=>{setChecked(e.target.checked);notify('')}}/>
+      <span>I confirm this internal export for the selected claim.</span></label>
+    <CsvDownload path="/api/review-history.csv" filename={'review-history-'+claim.id+'.csv'}
+      label="Download review history" className="claim-button"
+      confirmation={{checked,body:JSON.stringify({action:'EXPORT_REVIEW_HISTORY',confirmed:checked,batch,claim:claim.id,version:claim.version,updates,investigations}),
+        onComplete:()=>{setChecked(false);notify('Review history download started.')}}}
+      notify={notify} refresh={()=>{setChecked(false);void client.invalidateQueries({queryKey:['local-runs']})}}/>
+    {message&&<p role="status">{message}</p>}
+  </details>
 }
 
 function ReviewExport({ batch, id }: { batch: Batch; id: string }) {

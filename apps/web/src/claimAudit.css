@@ -89,3 +89,33 @@
   width: 100%;
   text-align: center;
 }
+.claim-trail details.review-timeline {
+  margin: 12px 0;
+  padding: 0 12px;
+  background: #f2f6fd;
+  border-radius: 10px;
+}
+.claim-trail .review-timeline summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 600;
+  color: #174dcc;
+}
+.claim-trail .review-timeline label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 44px;
+}
+.claim-trail .review-timeline input[type='checkbox'] {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #2059e8;
+}
+.claim-trail .review-timeline button {
+  margin: 12px 0;
+  width: 100%;
+}

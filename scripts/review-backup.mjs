@@ -149,3 +149,22 @@ export async function verifyFollowUp(db, store, manifest) {
   await assert.rejects(store.command(command, 'benefits'), /INVALID_REVIEW_UPDATE/);
   assert.equal(await followUpDigest(db, store, batch), expected);
 }
+
+// Version 12 seals the whole drill, including links outside the sampled holds.
+// This fresh drill contains no legacy reviews. Missing either side fails verification.
+export async function reviewLinksDigest(db) {
+  const { rows } = await db.query(`
+    SELECT coalesce(r.audit_expected AND r.at=e.at
+      AND e.entity='local_claim' AND e.actor='simulated '||lower(r.acting_role)
+      AND (e.employee_id IS NULL)=(e.employee_role IS NULL)
+      AND e.review_digest=review_fingerprint(r,e)
+      AND (r.action<>'RETURN' OR f.event_id=e.id),false) AS valid,
+      r.claim_id, r.revision, e.id, e.review_digest, f.event_id
+    FROM local_review_actions r
+    FULL JOIN audit_events e ON e.entity_id=r.claim_id AND e.review_revision=r.revision
+    LEFT JOIN local_review_confirmations f ON f.claim_id=r.claim_id AND f.revision=r.revision
+    WHERE r.claim_id IS NOT NULL OR e.review_revision IS NOT NULL OR e.review_digest IS NOT NULL
+    ORDER BY r.claim_id,r.revision`);
+  assert.ok(rows.length >= 2 && rows.every(row => row.valid), 'Incomplete review links');
+  return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+}

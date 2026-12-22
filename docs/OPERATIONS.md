@@ -2,6 +2,14 @@
 
 This runbook covers synthetic local development. Pilot operators, retention, thresholds, access and escalation channels need approval before use with partner traffic. The Demo has independent history. Completing a Demo step cannot resolve an operational alert.
 
+## Review history and recovery
+
+On a local claim with review activity, open Audit trail → Review history as Admin, Observer or the local sandbox operator. Confirm the selected claim and download the CSV. Compare revisions, transfers, decisions and the signed return against the timeline. A note records follow-up. Only a confirmed return closes the escalation. The original hold can remain open.
+
+The export excludes free text and raw transactions. Treat employee IDs as internal. Unverified rows lack a direct event link. Keep those gaps visible during audit. Refresh before retrying a stale selection. Stop and investigate a mismatched link. Each preparation records PREPARE_REVIEW_HISTORY.
+
+Run `npm run test:handoff` against the disposable database. Manifest 12 adds an independent digest of all review links in the fresh exercise. Operations → Tests shows “Review history verified” after a matching restore and restart. Earlier manifests report only the evidence they contain.
+
 ## Managed intake recovery
 
 Use one isolated local test root. Only inbound and outbound are exchange paths. The worker retains the original bytes in the private archive. Three additional private directories contain content-addressed milestone records with receipt ID, ordinal, configuration revision, digest and stage. They contain no source filenames, error text or claim payload. These records supplement the database audit. Never use the presence of a file as payment authority.

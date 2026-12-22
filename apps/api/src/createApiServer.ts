@@ -1,4 +1,4 @@
-import { PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
+import { TimelineRequest, PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
 import { refreshReads } from './refreshReads.js';
@@ -137,6 +137,7 @@ export function createApiServer(
     saveCertification?(input: Certification, role: 'admin' | 'sandbox', employee?: EmployeeAudit): Promise<CertificationLog>;
     ediVersions?(): Promise<EdiVersion[]>;
     saveEdi?(input: EdiChange, role: 'admin' | 'sandbox', employee?: EmployeeAudit): Promise<EdiVersion>;
+    reviewTimeline?(input:TimelineRequest,role:Operator,employee?:EmployeeAudit): Promise<string>;
     audit?(input: AuditFilter): Promise<AuditPage>;
     scheduleLines?(batch: string): Promise<ScheduleLines | null>;
     scheduleCoverage?(batch: string): Promise<ScheduleCoverage | null>;
@@ -870,6 +871,27 @@ export function createApiServer(
           if (result) return send(200,result.data);
           return;
         } catch { return send(503,{error:'workflows_unavailable'}); }
+      }
+      if (request.url === '/api/review-history.csv') {
+        if (request.method !== 'POST') return send(405,{error:'confirmation_required'});
+        if (!local?.reviewTimeline || !['admin','observer','sandbox'].includes(role) ||
+            (!employee && role!=='sandbox') || (!displayed && !employee) ||
+            request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1') return send(403,{error:'permission_denied'});
+        let body = '';
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 2048) return send(413,{error:'too_large'});
+        }
+        let target: TimelineRequest;
+        try { target = TimelineRequest.parse(JSON.parse(body)); }
+        catch { return send(400,{error:'invalid_scope'}); }
+        if (!(await maySubmit())) return;
+        try {
+          const result = await readForSession(local.reviewTimeline(target,role,attribution));
+          if (result) return csv('review-history-'+target.claim,result.data);
+        } catch { return send(412,{error:'unverified_history'}); }
+        return;
       }
       if (request.url === '/api/posting-audit.csv') {
         if (request.method !== 'POST') return send(405,{error:'confirmation_required'});

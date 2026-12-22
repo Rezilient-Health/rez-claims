@@ -195,6 +195,7 @@
     "coverage": [
       "local/investigation_step",
       "local/review_update",
+      "review/EXPORT_REVIEW_HISTORY",
       "review/ASSIGN",
       "review/NOTE",
       "review/ESCALATE",

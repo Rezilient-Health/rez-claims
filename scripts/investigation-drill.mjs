@@ -219,6 +219,46 @@ await browserSandbox((lab) =>
       const reportSteps = await (await api.request(observer.jwt, undefined, runRoute)).text();
       for (const value of [signer.employeeId, step.reviewId, step.evidence.source, 'DECLINED', 'REVIEWED'])
         assert.ok(reportSteps.includes(value));
+      const history = (c, patch = {}, user = observer) => api.request(user.jwt, {
+        action: 'EXPORT_REVIEW_HISTORY', confirmed: true, batch, claim: c.id, version: c.version,
+        updates: c.updates.length, investigations: c.investigationSteps?.length ?? 0, ...patch,
+      }, 'review-history.csv');
+      assert.equal((await history(reopened, {}, pricing)).status, 403);
+      assert.equal((await history(reopened, { confirmed: false })).status, 400);
+      assert.equal((await history(reopened, { batch: randomUUID() })).status, 412);
+      assert.equal((await history(returned)).status, 412);
+      const timeline = await history(reopened);
+      assert.equal(timeline.status, 200);
+      const text = await timeline.text();
+      assert.equal(text.trim().split('\n').length, reopened.updates.length + 1);
+      assert.equal(text.split('ESCALATION_TRANSFERRED').length - 1, 2);
+      assert.equal(text.split('REVIEW_ESCALATE').length - 1, 2);
+      assert.ok(text.includes(record.event_id) && text.includes(pricing.employeeId));
+      assert.ok(!text.includes(returning.note) && !text.includes('Manual pricing check.'));
+      const declined = await history(await find('zero-pay'));
+      assert.equal(declined.status, 200);
+      const decisions = await declined.text();
+      assert.ok(decisions.indexOf('INVESTIGATION_REVIEWED') >= 0);
+      assert.ok(decisions.indexOf('INVESTIGATION_DECLINED') > decisions.indexOf('INVESTIGATION_REVIEWED'));
+      assert.ok(decisions.includes(signer.employeeId));
+      // Older writers never supplied an event link. A coincident actor and timestamp
+      // must not cause an unverified note to inherit the current signer's identity.
+      await lab.db.query(`WITH prior AS (
+        UPDATE local_claims SET version=version+1 WHERE id=$1 RETURNING id,version
+      ) INSERT INTO local_review_actions(claim_id,revision,actor_id,acting_role,owner,action,note)
+        SELECT id,version,$2,'REVIEWER','REVIEWER','NOTE','Earlier note.' FROM prior`,[zero.id,randomUUID()]);
+      const legacy = await history(await find('zero-pay'));
+      assert.equal(legacy.status,200);
+      const priorRow=(await legacy.text()).split('\n').find(line=>line.includes('LEGACY_NOTE'));
+      assert.ok(priorRow.includes('Unverified') && !priorRow.includes('Earlier note.') && !priorRow.includes(signer.employeeId));
+      const revoked=await api.issue('observer');
+      revoked.revoke();
+      assert.equal((await history(reopened,{},revoked)).status,401);
+      await assert.rejects(lab.db.query("UPDATE local_review_actions SET audit_expected=false WHERE claim_id=$1 AND action='NOTE'",[reopened.id]),/immutable/);
+      const exported = await lab.db.query("SELECT employee_id FROM audit_events WHERE entity='review_export' AND entity_id=$1",[reopened.id]);
+      assert.deepEqual(exported.rows,[{employee_id:observer.employeeId}]);
+      await lab.db.query("UPDATE local_review_actions SET note='Changed.' WHERE claim_id=$1 AND action='NOTE' AND investigation IS NULL",[reopened.id]);
+      assert.equal((await history(reopened)).status, 412);
       console.log(
         'Assisted review gates passed for Pricing and Benefits, changed evidence, permissions and competing confirmations.',
       );
