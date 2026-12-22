@@ -1,8 +1,8 @@
-# Local readiness review · December 21, 2026
+# Local readiness review · December 22, 2026
 
 [Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
 
-## Launch decision · RP-1755 · December 21, 2026
+## Launch decision · RP-1755 · December 22, 2026
 
 **Hold deployment.** Every gate below is open. Review the [77 scope items](SCOPE_LANES.md), [original acceptance packages](PHASES.md) and [15 risks](RISK_REGISTER.md) against the exact candidate commit. The coordinators are proposed internal roles. They retain written external replies without granting partner access.
 
@@ -19,10 +19,17 @@
 
 Record the decision, owner, timestamp, evidence location, applicable environment, expiry and revision in the controlled release record. Reopen the affected gate when an input changes. Keep secrets and patient records out of repository evidence.
 
+### Prepare a release review
+
+From the root of a clean checkout with dependencies installed, run `node scripts/release-review.mjs`. To save the JSON locally, redirect it to an ignored file under `.local/`. Keep the original output with the controlled review record. Regenerate after merging because the commit changes.
+
+The report lists the commit, eight gate decisions awaiting evidence, 15 risks and 24 acceptance packages with their 77 scope references. It compares each diagram revision with its recorded decision. A missing or changed revision needs review. A matching record still requires independent confirmation of the decision and authority. Record the actual owner, environment, configuration revision, evidence location, timestamp and expiry in the controlled system. Verify hosted CI for both the PR head and the resulting main commit separately. The report cannot read external approvals, change a gate or enable deployment.
+
 ### Rehearsal and rollback
 
 - Run `node scripts/pilot-evidence.mjs` against disposable local data. Both initiation and settlement passed 14 baseline comparisons each, 11 fault challenges each, rejected facility responses and independent grouped replies.
 - Run `npm run test:restore` and `npm run test:handoff`. An interruption after two claims recovered the original receipts. The restored pilot verified 14 receipts, 11 jobs, one settlement and one resumed 835. A separate correction drill retained two reconciliations, one return and $125 net. A changed service history blocked recovery even with a matching dump checksum.
+- For manifest 14 also verify **Worker recovery verified**. Compare failed job state, service clocks and transaction control counters before and after two starts. A rollback rehearsal using worker `685b483` on an isolated compatible schema retained one simulated $125 settlement and one 835. Repeat with the selected rollback build before release. Recovery targets remain open.
 - For manifest 13 verify **Pilot records matched** in the sandbox recovery panel. The independent fingerprint covers the 14 submissions and 12 mixed-file claims, including unpaid work. Confirm the first restart publishes only the pending 835, with the expected claim revision and worker audit events. The second restart must preserve the first result exactly. Treat reassignment of a held claim as a discrepancy even if payment totals match. An older manifest cannot attest to this check.
 - Repeat `npm run test:exchange -- --browser --restore` with and without `--return-first`. Loopback HTTP and SFTP recovered accepted and rejected 999s and rejected TA1s. Return-first cases retained the outstanding balance after acknowledgment. No external partner participated.
 - Stop new intake and outbound work on scope leakage, missing evidence, duplicate delivery, stale approvals or unexplained totals. Preserve the original archive and audit log. Keep uncertain bank requests blocked pending trace lookup. Restore into isolation and compare each receipt, hold, job, remittance and ledger entry. Roll back only to a schema-compatible build. Reconcile externally observed effects before replay. Require independent Finance and release approval before resuming.
