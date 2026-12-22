@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.5 Disaster recovery · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1720 · 8.6 Performance and isolation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.3–8.4 Retained delivery recovery · local, pending acceptance |
-| Current item | 8.5 Disaster recovery · RP-1755 |
+| Previous item | 8.5 Restored delivery cases · local, pending acceptance |
+| Current item | 8.6 Performance and isolation · RP-1720 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-delivery-recovery / 99e7268 |
-| Scope / paths | Recovery evidence and rollback drills |
-| Next concrete step | Restore open and closed delivery cases and verify claim, publication and signed ownership evidence after restart. |
-| Next item in phase | 8.6 Performance and isolation · RP-1720 |
-| Next queued package | 8.6 Performance and isolation · RP-1720 |
+| Branch / base | work/rp-1755-delivery-restore / a391955 |
+| Scope / paths | Service monitor concurrency and evidence reads |
+| Next concrete step | Check concurrent delivery source reads and revoked access during slow recovery verification across employers. |
+| Next item in phase | 8.7 UI and accessibility · RP-1743 |
+| Next queued package | 8.7 UI and accessibility · RP-1743 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 8.5 Restored delivery cases
+
+Restored the pending and closed publication cases from separate PostgreSQL dumps and matching file snapshots. Both retained signed history, alert evidence, backup owner, deadline and original receipt. Published bytes matched the closed case only. Removing the first worker failure in either disposable target blocked reconstruction despite matching service history. All 425 checks and the 52 and 104 document recovery drills passed. Production recovery targets remain open.
 
 ## December 21 · 8.3–8.4 Retained delivery recovery
 

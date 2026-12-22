@@ -364,7 +364,7 @@ Run `node scripts/service-monitor-browser.mjs` against disposable PostgreSQL aft
 ### Pilot incident and rollback · RP-1755
 
 1. Operations records the affected scope, last known good release, open assignments, oldest wait, archive and database fingerprints and outstanding bank and file instructions. Stop new dispatch and processing for the affected scope. Keep original receipts and audit events intact.
-2. Engineering restores a consistent database and file snapshot to an isolated target. Compare the original manifest, payment register, reference versions and service assignments. Stop on any gap. Finance independently checks payment exposure before retrying a bank lookup. Never resend an instruction to discover its status.
+2. Engineering restores a consistent database and file snapshot to an isolated target. Compare the original manifest, payment register, reference versions and service assignments. For outbound failures, compare the original worker failure event, signed owner history and deadline with the restored receipt and file hashes. Pending publications must still be pending. Closed cases require the corresponding published bytes. Run `node scripts/delivery-backlog.mjs` against the disposable Compose lab to rehearse both states. Stop on any gap. Finance independently checks payment exposure before retrying a bank lookup. Never resend an instruction to discover its status.
 3. Rehearse an application rollback only with a reviewed build compatible with the restored schema. Run the following from the repository root with the separate prior build in the indicated location. This exercises generated records only.
 
 ```sh
