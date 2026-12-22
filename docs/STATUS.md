@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1788 · 3.8 Historical correction · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1730 · 3.9 Contract decisions · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.7 Held line reassessment integrity · local, pending acceptance |
-| Current item | 3.8 Historical correction · RP-1788 |
+| Previous item | 3.8 Historical comparison sources · local, pending acceptance |
+| Current item | 3.9 Contract decisions · RP-1730 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-recheck-evidence / 0b21028 |
-| Scope / paths | Retrospective plan versions and evidence |
-| Next concrete step | Compare amendments and rollback history with the written source and original reviewed version |
-| Next item in phase | 3.9 Contract decisions · RP-1730 |
-| Next queued package | 3.9 Contract decisions · RP-1730 |
+| Branch / base | work/rp-1788-history-source / 92a8715 |
+| Scope / paths | Contract authority and test evidence |
+| Next concrete step | Reconcile contract evidence with the open risks and release gates |
+| Next item in phase | 4.1 Patient registry · RP-1732 |
+| Next queued package | 4.1 Patient registry · RP-1732 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 432 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 3.8 Historical comparison sources
+
+Claim history displays the prior version and dated proposal source saved for each comparison. The amendment and rollback drill verified versions four, three and one against separate claim correspondence at 320 and 1440 pixels. All 432 checks and the approval drill passed. No financial change or production approval.
 
 ## December 21 · 3.7 Held line reassessment integrity
 

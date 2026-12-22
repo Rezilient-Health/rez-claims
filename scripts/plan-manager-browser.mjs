@@ -384,6 +384,8 @@ await browserSandbox((lab) =>
           assert.deepEqual(history.comparisons.map(r=>r.reference.version),['A','B','A']);
           assert.equal(history.comparisons[2].digest,recorded.impact.digest);
           assert.equal(history.verified[0].written.source,'SYN-TERM');
+          assert.deepEqual(history.comparisons.map(r=>r.priorVersion),[3,1,undefined]);
+          assert.deepEqual(history.comparisons.map(r=>r.proposalSource?.source),['SYN-AMEND','SYN-AMEND','SYN-TERM']);
           assert.ok(history.comparisons.every(r=>r.recordedCents===0));
           await assert.rejects(store.planHistory(claim.id,'finance'),/FORBIDDEN/);
           for(const width of [1440,320]){
@@ -401,9 +403,14 @@ await browserSandbox((lab) =>
             if(process.env.PLAN_SHOTS)await entries.screenshot({path:process.env.PLAN_SHOTS+'requests-'+width+'.png'});
             await requests.click();
             await past.getByText('View decision v4').waitFor();
+            await past.getByText(/^Before v3/).waitFor();
+            await past.getByText(/^Proposal source .*SYN-AMEND/).waitFor();
+            if(process.env.PLAN_SHOTS)await past.screenshot({path:process.env.PLAN_SHOTS+'restore-'+width+'.png'});
             assert.equal(await past.locator('option').count(),3);
             await past.getByLabel('Compared version').selectOption({index:2});
             await past.getByText('View decision v1').waitFor();
+            await past.getByText(/^Proposal source .*SYN-TERM/).waitFor();
+            assert.equal(await past.getByText(/^Before v/).count(),0);
             assert.ok(await past.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
             await past.getByLabel('Compared version').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
             if(process.env.PLAN_SHOTS)await page.screenshot({path:process.env.PLAN_SHOTS+'past-'+width+'.png'});

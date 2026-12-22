@@ -1089,8 +1089,15 @@ function HistoryRows({ id }: { id: string }) {
           <span>
             Line {r.lineNo} · {r.service} · {r.date}
           </span>
-          {r.prior && <small>Before · {planSummary(r.prior)}</small>}
-          <span>{planSummary(r.reference)}</span>
+          {r.prior && (
+            <small>
+              Before{r.priorVersion && ` v${r.priorVersion}`} · {planSummary(r.prior)}
+            </small>
+          )}
+          <span>Compared v{r.version} · {planSummary(r.reference)}</span>
+          <small>
+            Proposal source · {r.proposalSource ? writtenSummary(r.proposalSource) : 'Unavailable'}
+          </small>
           <small>Recorded payable · {lineAmount(r.recordedCents)}</small>
           <Link
             className="claim-button"
