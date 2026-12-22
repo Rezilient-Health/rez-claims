@@ -88,7 +88,7 @@ for (const [path, role, value, next] of [
   ],
   ['operations', 'admin', { action: 'configure', version: 1, settings: defaults }, 'logout'],
   ['local-references', 'admin', referenceTemplate, 'reviewer'],
-  ['route-check', 'admin', { flow: 'inbound', profiles: defaults.connections }, 'logout'],
+  ['route-check', 'admin', { requestId: id, revision: 0, flow: 'inbound', profiles: defaults.connections }, 'logout'],
 ] as const) {
   test(
     'interrupts ' + path + ' when ' + role + ' switches to ' + next + ' during upload',

@@ -1862,6 +1862,7 @@ function Profile({
       <ConnectionsEditor
         active={routes}
         disabled={disabled}
+        revision={data.version}
         profiles={draft.connections}
         update={(connections) => set({ ...draft, connections })}
       />

@@ -44,12 +44,26 @@ await browserSandbox(async ({ url, root, db }) => {
       await editor.getByRole('button',{name:'Test synthetic route'}).click();
       const result=editor.getByRole('status');
       await result.getByText(/Matched the 835 document/).waitFor();
+      await result.getByText(/Draft based on v0/).waitFor();
       const initialSize=page.viewportSize();
       for(const width of [1440,768,320]){
         await page.setViewportSize({width,height:860});
         assert.ok(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth));
         if(process.env.CERT_SHOTS)await editor.screenshot({path:process.env.CERT_SHOTS+'proof-'+width+'.png'});
       }
+      // A previous response or another route cannot qualify the current draft.
+      const endpoint = '**/api/route-check';
+      for (const mismatch of [{ revision: 9 }, { flow: 'inbound' }, { requestId: '00000000-0000-0000-0000-000000000000' }]) {
+        await page.route(endpoint, async route => {
+          const response = await route.fetch();
+          await route.fulfill({ response, json: { ...await response.json(), ...mismatch } });
+        }, { times: 1 });
+        await editor.getByRole('button',{name:'Test synthetic route'}).click();
+        await editor.getByText('Unable to verify the test result.').waitFor();
+        assert.equal(await result.count(), 0);
+      }
+      await editor.getByRole('button',{name:'Test synthetic route'}).click();
+      await result.getByText(/Matched the 835 document/).waitFor();
       const compact=editor.getByRole('combobox',{name:'Integration route',exact:true});
       await checkPhonePanel(page,editor);
       assert.equal(await compact.inputValue(),'response');
