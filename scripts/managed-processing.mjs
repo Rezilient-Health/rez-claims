@@ -473,6 +473,40 @@ await browserSandbox(async ({ url, db, root }) => {
       step,
       confirmed: true,
     });
+    // Reopening the same archive with another original must not offer a new
+    // comparison or void, even after the conflicting revision becomes latest.
+    const swapped = structuredClone(settings);
+    const changed = swapped.receipts.filter(r => r.unpaidOriginal || r.prior);
+    assert.equal(changed.length, 3);
+    for (const row of changed) (row.unpaidOriginal ?? row.prior).original += '-OTHER';
+    const alternateSource = managedRuntime(url, swapped, readVerifiedArchive);
+    try {
+      const other = alternateSource.workspace;
+      const priorReplacement = (await w.inbox(pricing)).rows.find(r => r.replacement);
+      const priorVoid = (await w.inbox(reviewer)).rows.find(r => r.unpaidVoid);
+      await assert.rejects(other.command(pricing, step(priorReplacement, 'INSPECT')), /STALE_REVIEW/);
+      await assert.rejects(other.command(reviewer, step(priorVoid, 'VOID_UNPAID')), /STALE_REVIEW/);
+      for (const { id, ordinal } of changed) {
+        const held = await other.process(id, ordinal);
+        assert.equal(held.evidence.followup, 'VERIFY_ORIGINAL');
+        assert.equal(held.evidence.owner, 'reviewer');
+        assert.deepEqual(held.evidence.gate.matches, []);
+        assert.equal((await other.process(id, ordinal)).taskId, held.taskId);
+      }
+      const holds = (await other.inbox(reviewer)).rows.filter(r => r.reason === 'VERIFY_ORIGINAL');
+      assert.equal(holds.length, 3);
+      for (const hold of holds) {
+        assert.ok(!hold.comparable && !hold.unpaidVoid && !hold.replacement && !hold.settlement);
+        await assert.rejects(other.command(reviewer, step(hold, 'VOID_UNPAID')));
+        await assert.rejects(other.command(finance, step(hold, 'REVERSE')));
+        await assert.rejects(other.command(finance, step(hold, 'STAGE_835')));
+      }
+      for (const { id, ordinal } of changed) await w.process(id, ordinal);
+      await assert.rejects(w.command(pricing, step(priorReplacement, 'INSPECT')), /STALE_REVIEW/);
+      await assert.rejects(w.command(reviewer, step(priorVoid, 'VOID_UNPAID')), /STALE_REVIEW/);
+    } finally {
+      await alternateSource.close();
+    }
     const rows = (await w.inbox(pricing)).rows;
     const pr = rows.find((r) => r.amendment?.matches);
     const absent = rows.find((r) => r.rateEvidence?.basis === 'MISSING');

@@ -59,7 +59,10 @@ B -->|No| C[Hold for scope review]
 B -->|Yes| D{Original bill?}
 D -->|Replacement or void| E[Match one claim F8 by employer, group and form]
 E -->|Missing, conflicting or reused| ER[Hold for original claim evidence]
-E -->|Verified| F{Prior payment or 835?}
+E -->|Verified| Link{Same original across recorded revisions of this receipt and claim?}
+Link -->|Changed| ReviewLink[Claims Review verifies the original before any comparison, void or reversal]
+ReviewLink --> ER
+Link -->|First link or consistent| F{Prior payment or 835?}
 F -->|Yes| G[Finance reviews reversal and return exposure]
 F -->|No| H{Replacement with verified unpaid original?}
 H -->|Void| HV{Verified unpaid original without an 835?}

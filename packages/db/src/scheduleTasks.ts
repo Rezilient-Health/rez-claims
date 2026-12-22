@@ -161,7 +161,7 @@ export function createScheduleTasks(
             gate.reason === 'NON_ORIGINAL' && readHistory
               ? await readHistory(receiptId, ordinal, structuredClone(policy))
               : undefined;
-          const followup =
+          let followup =
             gate.reason === 'NON_ORIGINAL'
               ? followupRoute(item, policy, history ?? { history: [] })
               : undefined;
@@ -182,6 +182,24 @@ export function createScheduleTasks(
               (latest.evidence as { organization: string }).organization !== policy.organization)
           )
             throw Error('STALE_POLICY');
+          // Receipt bytes and ordinal fix the F8 reference. A later configuration
+          // cannot point it at another claim. Check all revisions under the receipt
+          // lock, including evidence written before the explicit link was stored.
+          const candidate = assignment?.unpaidOriginal ?? assignment?.prior;
+          const linkedOriginal = followup && candidate && !item.issues.length &&
+            item.form === candidate.form && item.prior.length === 1 &&
+            item.prior[0] === candidate.payerControl ? candidate.original : undefined;
+          if (latest && linkedOriginal) {
+            const conflict = await tx.$queryRaw<Array<{ revision: number }>>`
+              SELECT revision FROM local_schedule_tasks
+              WHERE receipt_id = ${receiptId}::uuid AND ordinal = ${ordinal}
+              AND COALESCE(evidence->>'linkedOriginal', evidence#>>'{replacement,original}',
+                evidence#>>'{unpaidVoid,original}', evidence#>>'{settlement,original}',
+                evidence#>>'{exposure,adjustment,original}') <> ${linkedOriginal}
+              LIMIT 1`;
+            if (conflict.length)
+              followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
+          }
           // A provider finding belongs to this archived ordinal and this provisioned
           // policy only. Never carry a confirmation to a different roster revision.
           const roster = policy.providerRoster;
@@ -432,6 +450,10 @@ export function createScheduleTasks(
                   assignmentHash: digest(assignment),
                 }
               : {}),
+            // Keep existing fingerprints stable when the original is already in evidence.
+            ...(linkedOriginal && followup?.step !== 'VERIFY_ORIGINAL' &&
+              !replacement && !unpaidVoid && !settlement && !adjustment
+              ? { linkedOriginal } : {}),
             group: policy.group,
             organization: policy.organization,
             archive: receipt.sha256,
