@@ -11,6 +11,11 @@ import { human } from './ReviewReason.js';
 
 type Claim = LocalRuns[number]['claims'][number];
 type Update = Extract<LocalCommand, { action: 'review_update' }>;
+function validateNote(field: HTMLTextAreaElement) {
+  field.setCustomValidity(/^[a-zA-Z .,!?'-]{3,240}$/.test(field.value.trim())
+    ? '' : 'Use at least three characters, letters and basic punctuation only.');
+}
+
 export function Escalation({
   claim,
   manualZero,
@@ -40,6 +45,8 @@ export function Escalation({
 }) {
   const now = useReviewTime();
   const [openPlan, showPlan] = useState(false);
+  const [manualNote, setManualNote] = useState('');
+  const [leaving, setLeaving] = useState(false);
   const plan = planProgress(claim.updates);
   const absence = latestPlan(claim.updates)?.plan_record?.absence;
   const supporting = [...claim.updates].reverse().find(u=>u.support_record)?.support_record;
@@ -135,11 +142,30 @@ export function Escalation({
       </div>}
       {canResolve && benefitCheck && plan!=='NO_RULE' && !planPending(plan) && (
         plan === 'VERIFY' ? <VerifiedPlan claim={claim} />
-          : <button className="claim-button" type="button" onClick={() => showPlan(!openPlan)}>
+          : leaving ? <section className="zero-finding" aria-label="Unsaved specialist note">
+            <strong>Keep this note?</strong>
+            <p>The plan request won’t include your draft. Go back to save it as a note or discard it to continue.</p>
+            <div className="run-actions">
+              <button type="button" className="run-button" onClick={() => setLeaving(false)}>
+                Back to specialist note
+              </button>
+              <button type="button" className="claim-button" disabled={disabled} onClick={() => {
+                setManualNote('');
+                setLeaving(false);
+                edit(false);
+                selectOutcome('RETURN');
+                showPlan(true);
+              }}>Discard draft and check plan</button>
+            </div>
+          </section> : <button className="claim-button" type="button" disabled={disabled} onClick={() => {
+            confirm(false);
+            if (!openPlan && manualNote.trim()) setLeaving(true);
+            else showPlan(!openPlan);
+          }}>
             {openPlan ? 'Back to specialist review' : 'Check with plan administrator'}
           </button>
       )}
-      {canResolve && benefitCheck && ((openPlan && plan!=='NO_RULE') || planPending(plan)) ?
+      {leaving ? null : canResolve && benefitCheck && ((openPlan && plan!=='NO_RULE') || planPending(plan)) ?
         <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} /> :
         !canResolve ? (
         <p>
@@ -209,8 +235,11 @@ export function Escalation({
                   if (guided && operation !== outcome) return;
                   if (operation !== 'ASSIGN' && operation !== 'NOTE' && operation !== 'RETURN')
                     return;
-                  const note = String(new FormData(event.currentTarget).get('note')).trim();
-                  if (note.length < 3 || (operation === 'RETURN' && !confirmed)) return;
+                  const field = event.currentTarget.elements.namedItem('note');
+                  if (!(field instanceof HTMLTextAreaElement)) return;
+                  validateNote(field);
+                  if (!field.reportValidity() || (operation === 'RETURN' && !confirmed)) return;
+                  const note = field.value.trim();
                   submit({
                     action: 'review_update',
                     operation,
@@ -238,7 +267,7 @@ export function Escalation({
                       ? 'Benefits confirmed no governing provision. Keep payment held for manual policy review.'
                     : benefitCheck && plan === 'VERIFY'
                       ? 'Benefits verified the dated plan provision. Check the supporting evidence before disposition. Keep payment on hold.'
-                      : undefined}
+                      : manualNote}
                   autoComplete="off"
                   required
                   minLength={3}
@@ -246,13 +275,9 @@ export function Escalation({
                   placeholder="What did you verify and what should the reviewer do?"
                   onChange={(e) => {
                     confirm(false);
+                    if (benefitCheck) setManualNote(e.currentTarget.value);
                     edit(!!e.currentTarget.value);
-                    const value = e.currentTarget.value.trim();
-                    e.currentTarget.setCustomValidity(
-                      /^[a-zA-Z .,!?'-]{3,240}$/.test(value)
-                        ? ''
-                        : 'Use at least three characters, letters and basic punctuation only.',
-                    );
+                    validateNote(e.currentTarget);
                   }}
                 />
                 <small>
