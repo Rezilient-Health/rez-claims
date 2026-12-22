@@ -65,7 +65,9 @@ function interval(format: string | undefined, value = '') {
   return parts;
 }
 
-export function inspectTestSubmissions(bytes: Uint8Array) {
+export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string) {
+  // Optional isolated profile check. Never copy the payer identifier to a submission.
+  let payerMatched = false;
   const { segments, component } = inspectEnvelope(bytes, {
     usage: 'T',
     versions: Object.keys(guides),
@@ -104,6 +106,8 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       billingParty = false;
       provider = subscriber = patient = false;
     }
+    if (expectedPayer !== undefined && insured && !payerMatched && (tag === 'HL' || tag === 'SE'))
+      throw Error('PAYER_UNVERIFIED');
     if (tag === 'SE') {
       if (start === results.length) throw Error('EMPTY_837');
       form = claim = line = undefined;
@@ -123,10 +127,20 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
         group = order = '';
       } else if (c === '22' && billing && b === billing) {
         insured = a;
+        payerMatched = false;
         subscriber = patient = false;
         group = order = '';
       } else if (c === '23' && insured && b === insured) patient = false;
       else throw Error('INVALID_HIERARCHY');
+    }
+    if (expectedPayer !== undefined && tag === 'NM1' && a === 'IL' && level === '22' && subscriber)
+      throw Error('PAYER_UNVERIFIED');
+    if (expectedPayer !== undefined && tag === 'NM1' && a === 'PR') {
+      // Only the subscriber payer before a claim or dependent can identify this route.
+      if (claim || level !== '22' || !subscriber || payerMatched || s[8] !== 'PI' ||
+          !expectedPayer || s[9] !== expectedPayer)
+        throw Error('PAYER_UNVERIFIED');
+      payerMatched = true;
     }
     if (!claim && level === '20' && tag === 'REF' && a === 'EI' && billingParty) {
       taxId = taxId === undefined && /^\d{9}$/.test(b) ? b : '';
@@ -146,6 +160,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       group = c;
     }
     if (tag === 'CLM') {
+      if (expectedPayer !== undefined && !payerMatched) throw Error('PAYER_UNVERIFIED');
       if (!['22', '23'].includes(level)) throw Error('INVALID_HIERARCHY');
       const [facility = '', qualifier, frequency = ''] = e.split(component);
       line = undefined;

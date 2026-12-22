@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Connections, EdiVersion, ediKey, wakeMedDraft } from '@rez-claims/contracts';
-import { indexClaimArchive, tokenize } from '@rez-claims/x12';
+import { indexClaimArchive, inspectTestSubmissions, tokenize } from '@rez-claims/x12';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import type { createLocalClaims } from '@rez-claims/db';
 
@@ -86,15 +86,27 @@ export async function inspectProfileArchive(
       guides: [{ group: outbound ? 'HP' : 'HC', format, version: p.guides[format] }],
     },
   );
-  const { segments } = tokenize(bytes);
-  for (const entry of index.entries) {
-    const payer = segments
-      .slice(entry.firstSegment, entry.lastSegment - 1)
-      .filter((s) =>
-        outbound ? s[0] === 'REF' && s[1] === '2U' : s[0] === 'NM1' && s[1] === 'PR',
+  if (!outbound) {
+    inspectTestSubmissions(bytes, p.payerId);
+  } else {
+    const { segments } = tokenize(bytes);
+    for (const entry of index.entries) {
+      // Only a single payer header can supply the ID. A payee or service
+      // reference with the same value cannot stand in for the payer.
+      const body = segments.slice(entry.firstSegment, entry.lastSegment - 1);
+      const payer = body.findIndex((s) => s[0] === 'N1' && s[1] === 'PR');
+      const end = body.findIndex((s) =>
+        (s[0] === 'N1' && s[1] !== 'PR') || ['LX', 'CLP', 'SVC', 'PLB'].includes(s[0]!),
       );
-    if (payer.length !== 1 || payer[0]?.[outbound ? 2 : 9] !== p.payerId)
-      throw Error('PAYER_UNVERIFIED');
+      const isId = (s: string[]) => s[0] === 'REF' && s[1] === '2U';
+      const id = body.findIndex(isId);
+      if (
+        payer < 0 || id <= payer || id >= end || body[id]?.[2] !== p.payerId ||
+        body.filter(isId).length !== 1 ||
+        body.filter((s) => s[0] === 'N1' && s[1] === 'PR').length !== 1
+      )
+        throw Error('PAYER_UNVERIFIED');
+    }
   }
   const snapshot = JSON.stringify(before);
   if (JSON.stringify(await load()) !== snapshot) throw Error('PROFILE_CHANGED');
