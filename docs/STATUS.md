@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1730 · 3.9 Contract decisions · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 · 4.2 Mixed batches · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,26 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.8 Historical comparison sources · local, pending acceptance |
-| Current item | 3.9 Contract decisions · RP-1730 |
+| Previous item | 4.1 Patient history integrity · local, pending acceptance |
+| Current item | 4.2 Mixed batches · RP-1733 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-history-source / 92a8715 |
-| Scope / paths | Contract authority and test evidence |
-| Next concrete step | Reconcile contract evidence with the open risks and release gates |
-| Next item in phase | 4.1 Patient registry · RP-1732 |
-| Next queued package | 4.1 Patient registry · RP-1732 |
+| Branch / base | work/rp-1732-identity-review / becc10a |
+| Scope / paths | Mixed receipt holds and role queues |
+| Next concrete step | Check whether an inconsistent follow-up audit blocks unrelated sibling claims |
+| Next item in phase | 4.3 Eligibility · RP-1735 |
+| Next queued package | 4.3 Eligibility · RP-1735 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 432 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 4.1 Patient history integrity
+
+Registry reads and search reject missing or misassigned encounters even from another claim on the same patient. Individual links remain unchanged. Disposable tests verified unrelated access, restored links, missing mixed encounters, pagination and subscriber separation. Patient and mixed browser drills and 432 checks passed.
+
+## December 21 · 3.9 Contract evidence review
+
+R06, R07 and R09 remain open. The contract evidence matrix matches the pricing and dispute release gates. Await signed service scope, precedence, reimbursement examples and authority. No changes to production flags.
 
 ## December 21 · 3.8 Historical comparison sources
 

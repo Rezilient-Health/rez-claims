@@ -117,12 +117,20 @@ async function resolvePatient(tx: Prisma.TransactionClient, claimId?: string) {
 function encounters(personId?: string) {
   const family=familyExample();
   const expected=family.companions.map(c=>({segment:c.claimSegment,member:c.companion.memberId,parties:c.companion.syntheticParties}));
-  return Prisma.sql` WITH encounters AS (
- SELECT c.id,c.person_id AS person,c.receipt_id AS receipt,c.canonical,c.batch_id AS batch,c.claim_state AS state,NULL::int AS segment, (${matchesPatient}) AS expected
- FROM local_claims c ${expectedPatientJoin} WHERE c.person_id IS NOT NULL
+  // Include a failing row for the expected patient when an encounter was
+  // lost or attached elsewhere. Never infer or save a replacement link.
+  return Prisma.sql` WITH indexed AS (
+ SELECT c.id,c.person_id AS person,c.receipt_id AS receipt,c.canonical,c.batch_id AS batch,c.claim_state AS state,NULL::int AS segment, (${matchesPatient}) AS expected,x.member AS token
+ FROM local_claims c ${expectedPatientJoin} WHERE c.person_id IS NOT NULL OR c.canonical IS NOT NULL OR c.review IS NOT NULL
  UNION ALL
- SELECT c.id,l.person_id,c.receipt_id,c.canonical,NULL::uuid,'INDEXED',c.segment,TRUE
+ SELECT c.id,l.person_id,c.receipt_id,c.canonical,NULL::uuid,'INDEXED',c.segment,TRUE,c.canonical->>'memberId'
  FROM local_mixed_claims c LEFT JOIN local_mixed_people l ON c.id=l.claim_id
+ ), encounters AS (
+ SELECT * FROM indexed
+ UNION ALL
+ SELECT i.id,p.id,i.receipt,i.canonical,i.batch,i.state,i.segment,FALSE,i.token
+ FROM indexed i JOIN local_claim_people p ON p.namespace='synthetic-v1' AND p.person_token=i.token
+ WHERE i.person IS DISTINCT FROM p.id
  )
  SELECT e.id,e.person,e.receipt,f.received_at AS received,e.canonical->>'payerId' AS payer,
  e.canonical #>> '{lines,0,serviceDate}' AS service,e.canonical->>'type' AS type,e.batch,e.state,e.segment,

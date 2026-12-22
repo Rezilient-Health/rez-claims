@@ -85,10 +85,29 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
     assert.deepEqual(changedDaily.evidence[0].reasons, ['Original 837']);
     assert.equal((await store.alerts({ team: 'Operations', batch })).rows.filter(
       a => a.kind === '837 source unverified' && a.claim === id).length, 1);
+    const sibling = (await run()).claims.find(c => c.personId === personId && c.id !== id);
+    assert.ok(sibling);
+    await change(personId);
+    const intact = await store.patients(sibling.id);
+    const checkHistory = async () => {
+      await assert.rejects(store.patients(sibling.id), /PATIENT_LINK_MISMATCH/);
+      await assert.rejects(store.registryPage({
+        mode: 'claim', claim: sibling.id, historyPage: 0,
+      }), /PATIENT_LINK_MISMATCH/);
+      await assert.rejects(store.registryPage({
+        mode: 'browse', search: personId, directoryPage: 0, selected: null, historyPage: 0,
+      }), /PATIENT_LINK_MISMATCH/);
+    };
     await change(null);
     await verify('MISSING_LINK');
+    await checkHistory();
+    assert.equal((await store.patients(other.id))[0].id, other.personId);
     await change(other.personId);
     await verify('REGISTRY');
+    await checkHistory();
+    await assert.rejects(store.patients(other.id), /PATIENT_LINK_MISMATCH/);
+    await change(personId);
+    assert.deepEqual(await store.patients(sibling.id), intact);
     await change(personId, { ...canonical, memberId: 'SYN-INVALID' });
     await verify('MEMBER');
     await change(personId, { ...canonical, payerId: 'SYN-INVALID' });
