@@ -19,7 +19,11 @@ export function compareAdjustment(
     !remit ||
     !remit.trace ||
     report.issues.length ||
-    !acknowledged ||
+    acknowledged !== true ||
+    !Number.isSafeInteger(financial.expected) ||
+    financial.expected < 0 ||
+    // A disagreement alone cannot establish that the 835 is wrong.
+    (bank.amount !== remit.paid && bank.amount !== financial.expected) ||
     post.trace !== bank.trace ||
     bank.trace !== remit.trace ||
     remit.paid !== remit.payment ||

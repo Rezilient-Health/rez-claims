@@ -20,7 +20,9 @@ CASE --> OWNER[Responsible internal team verifies new response evidence]
 OWNER -->|Paid replacement| AMTS{Signed lines and verified trace, 835 and posting?}
 AMTS -->|No| FH
 AMTS -->|Yes| GAP{Which amounts differ?}
-GAP -->|Bank versus 835| FIX[Propose 835 correction]
+GAP -->|Bank versus 835| BANKCHECK{Bank matches original expected amount?}
+BANKCHECK -->|No| FH
+BANKCHECK -->|Yes| FIX[Propose 835 correction]
 GAP -->|Posting versus 835| FIXP[Propose posting correction]
 GAP -->|Rate versus confirmed payment| MONEY[Propose supplement or recovery]
 GAP -->|Balanced| CLOSE

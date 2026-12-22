@@ -485,6 +485,8 @@ test('signed replacement amounts separate true differences from posting and 835 
   }
   for (const patch of [
     { posting: undefined },
+    { expected: -1 },
+    { expected: undefined },
     { original: 'OTHER' },
     { acknowledged: false },
     { bank: { state: 'RETURNED', trace: 'TRACE', amount: 500 } },
@@ -492,6 +494,9 @@ test('signed replacement amounts separate true differences from posting and 835 
     { bank: { state: 'SETTLED', trace: 'OTHER', amount: 500 } },
   ])
     assert.equal(run(500, 500, 500, patch), undefined);
+  for (const expected of [100, 500])
+    assert.equal(run(900, 100, 100, { expected }), undefined);
+  assert.equal(run(900, 100, 100, { expected: 900 }).kind, 'CORRECT_835');
   assert.equal(ProcessingPolicy.parse(policy).adjustmentReview, undefined);
 });
 
