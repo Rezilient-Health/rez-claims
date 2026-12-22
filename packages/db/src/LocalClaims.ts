@@ -644,6 +644,24 @@ export function createLocalClaims(
     await verifyGroup(tx, claim.batch_id, claim.id);
     await requireRemittanceLedger(tx, claim.batch_id, claim.id);
   }
+  async function verifiedZeroPrice(
+    tx: Tx,
+    batch: string,
+    canonical: ReturnType<typeof parseCanonicalClaim>,
+    review: ReturnType<typeof LocalReview.parse>,
+  ) {
+    const { schedule, reference } = await verifiedSchedule(tx, batch, review.schedule);
+    const roster = await verifiedRoster(tx, reference, review.roster);
+    const fresh = priceLocal(canonical, [], roster, schedule);
+    const line = review.lines[0];
+    if (!review.eligible || review.total !== 0 ||
+        JSON.stringify(LocalReview.parse(fresh.review)) !== JSON.stringify(review) ||
+        fresh.holds.length !== 1 || fresh.holds[0] !== 'ZERO_PAY_REVIEW' ||
+        review.lines.length !== 1 || !line?.entryId || line.paid !== 0)
+      throw Error('REPRICE_REQUIRED');
+    return { schedule: review.schedule, entry: line.entryId, code: line.code, priced: line.paid };
+  }
+
   async function applyClaim(
     tx: Tx,
     command: Exclude<LocalCommand, { action: 'retry' | 'start' }>,
@@ -746,15 +764,8 @@ export function createLocalClaims(
         const canonical = parseCanonicalClaim(c.canonical);
         let pricing: SupportRecord['pricing'];
         if (pricingCase || stage === 'CONFIRM') {
-          const { schedule, reference } = await verifiedSchedule(tx,batch_id,review.schedule);
-          const roster = await verifiedRoster(tx,reference,review.roster);
-          const fresh = priceLocal(canonical, [], roster, schedule);
-          const line = review.lines[0];
-          if (JSON.stringify(LocalReview.parse(fresh.review)) !== JSON.stringify(review) ||
-              fresh.holds.length !== 1 || fresh.holds[0] !== 'ZERO_PAY_REVIEW' ||
-              review.lines.length !== 1 || !line?.entryId || line.paid !== 0)
-            throw Error('REPRICE_REQUIRED');
-          if (pricingCase) pricing = {schedule:review.schedule, entry:line.entryId, code:line.code, priced:line.paid};
+          const current = await verifiedZeroPrice(tx, batch_id, canonical, review);
+          if (pricingCase) pricing = current;
         }
         supportRecord=await recordPlanSupport(tx,id,c.version,canonical.lines,
           command.supportCheck,note,employee?.employeeId ?? null,pricing);
@@ -1507,7 +1518,14 @@ export function createLocalClaims(
             original.owner !== 'PRICING' || original.payment_state !== 'NONE' || original.remit_state !== 'NONE')
           throw Error('STALE');
         await requireOriginalSubmission(tx,original);
+        await verifyAcknowledgments(tx, original.id, original.batch.s3_demo ? original.batch_id : undefined);
+        await verifyBank(tx, original.id);
         const claim = parseCanonicalClaim(original.canonical);
+        const verified = await verifiedZeroPrice(tx, original.batch_id, claim, LocalReview.parse(original.review));
+        if (original.reasons.length !== 1 || original.reasons[0] !== 'ZERO_PAY_REVIEW' ||
+            record.pricing?.schedule !== verified.schedule || record.pricing.entry !== verified.entry ||
+            record.pricing.code !== verified.code || record.pricing.priced !== verified.priced)
+          throw Error('REPRICE_REQUIRED');
         const line = claim.lines[0];
         const reference = await tx.local_references.findUniqueOrThrow({where:{version:command.referenceVersion}});
         const candidate = savedReference({reference_version:reference.version,reference});

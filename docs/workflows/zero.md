@@ -83,7 +83,9 @@ BG -->|Schedule| BH[Keep held for linked schedule comparison by Operations]
 BG -->|Written allowance| BI[Return to Claims Review for corrected response]
 BH --> BR{Current dispute and matching written allowance?}
 BR -->|No| BS[Keep original on hold and clarify discrepancy]
-BR -->|Yes| BT[Start linked comparison only. Preserve original hold]
+BR -->|Yes| RECHECK{Original schedule, eligibility, zero price and dispute entry still match?}
+RECHECK -->|No| PRICING
+RECHECK -->|Yes| BT[Start linked comparison only. Preserve original hold]
 BH -->|Revised finding| BI
 BI --> R
 BD -->|No| L
