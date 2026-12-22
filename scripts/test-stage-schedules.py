@@ -27,6 +27,34 @@ with TemporaryDirectory() as directory:
     assert rows[2]["flags"] == ["Excel error"]
     assert rows[3]["flags"] == ["Check percentage format"]
     assert rows[4]["section"] == "Notes"
+    # A fractional identifier must never be truncated into a valid match.
+    for sheet, coord, value in [
+        (a.active, "A2", 123.9), (a.active, "B2", 26.9),
+        (a.active, "A2", -1), (a.active, "B2", 100),
+        (a.active, "A2", 100000), (a.active, "A2", "１２３４５"),
+        (asp, "A8", 123.75),
+    ]:
+        previous = sheet[coord].value
+        sheet[coord] = value
+        a.save(paths[0])
+        try:
+            stage(paths)
+        except ValueError as err:
+            assert f"row {sheet[coord].row}" in str(err)
+        else:
+            raise AssertionError(f"Invalid identifier accepted at {coord}")
+        sheet[coord] = previous
+    a.active.append(["a0123", "tc", "Synthetic", 1, 2])
+    a.active.append(["A0123", "TC", "Synthetic", 1, 2])
+    a.active.append([5, 1, "Example", -1, 2])
+    a.active.append(["A9999", "XYZ", "Example", 1, 2])
+    a.save(paths[0])
+    rows = stage(paths)["rows"]
+    assert rows[1]["flags"] == rows[2]["flags"] == ["Repeated key"]
+    assert rows[1]["fields"][:2] == ["a0123", "tc"]
+    assert rows[3]["fields"][:2] == ["00005", "01"]
+    assert rows[3]["flags"] == ["Negative rate"]
+    assert rows[4]["flags"] == ["Check modifier"]
     a.active["D2"] = "=2+2"
     a.save(paths[0])
     try:
