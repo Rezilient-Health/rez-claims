@@ -78,7 +78,7 @@ For a missing rate, inspect the service, modifiers, setting and dates. Confirm i
 
 ### Finance
 
-Only a verified void with a unique original, matched settlement and acknowledged remittance qualifies. Confirm the settlement first. An independently approved correction must match the supplied source hash, original reference, provider, billed and paid amounts and payer control before Finance can record a local offset. Confirm staging separately. The immutable step record stores the negative amount once per scoped original and quarantines the supplied test 835. Replacement pricing, actual bank recovery, partner-format certification, publication and acknowledgment of the correction remain separate work. The abbreviated test envelope cannot establish production acceptance.
+Only a verified void with a unique original, matched settlement and acknowledged remittance qualifies. Confirm the settlement first. An independently approved correction must match the supplied source hash, original reference, provider, billed and paid amounts and payer control before Finance can record a local offset. Confirm staging separately. Both void and replacement corrections require the same fixed test sender and destination qualifiers, empty authorization and security fields, 00501 version, nine-digit interchange control and nonpayment instruction. A new digest cannot override a profile mismatch. The immutable step record stores the negative amount once per scoped original and quarantines the supplied test 835. Replacement pricing, actual bank recovery, partner-format certification, publication and acknowledgment of the correction remain separate work. The abbreviated test envelope cannot establish production acceptance.
 
 ## Unpaid voids and reversal retries
 

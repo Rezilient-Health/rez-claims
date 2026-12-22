@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { ManagedSettings, ProcessingPolicy } from '@rez-claims/contracts';
-import { inspectEnvelope, type Submission } from '@rez-claims/x12';
+import type { Submission } from '@rez-claims/x12';
+import { testCorrectionEnvelope } from './testCorrectionEnvelope.js';
 import { financeReview } from '@rez-claims/domain';
 type Assignment = ManagedSettings['receipts'][number];
 type Prior = NonNullable<Assignment['prior']>;
@@ -57,21 +58,10 @@ function authorizedVoid(p: Prior) {
   )
     return false;
   try {
-    const { segments: s } = inspectEnvelope(Buffer.from(c.document), {
-      usage: 'T',
-      versions: ['005010X221A1'],
-    });
+    const s = testCorrectionEnvelope(c.document);
     const money = (amount: number) =>
       '-' + Math.floor(amount / 100) + '.' + String(amount % 100).padStart(2, '0');
-    if (s.map((r) => r[0]).join('/') !== 'ISA/GS/ST/BPR/TRN/N1/CLP/SE/GE/IEA') return false;
     return (
-      s[0]?.[6]?.trim() === 'SYN-REZ' &&
-      s[0]?.[8]?.trim() === 'SYN-PARTNER' &&
-      s[1]?.[1] === 'HP' &&
-      s[1]?.[2] === 'SYN-CLAIMS' &&
-      s[1]?.[3] === 'SYN-INBOX' &&
-      s[2]?.[1] === '835' &&
-      s[3]?.join('*') === 'BPR*I*0*C*NON' &&
       s[4]?.join('*') === 'TRN*1*' + c.trace &&
       s[5]?.join('*') === 'N1*PE*SAMPLE PROVIDER*XX*' + c.payee &&
       s[6]?.join('*') ===
