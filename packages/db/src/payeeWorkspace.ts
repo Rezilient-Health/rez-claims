@@ -1,0 +1,206 @@
+import { createHash } from 'node:crypto';
+import {
+  PayeeReviews,
+  PayeeReviewCommand,
+  VerifiedEmployee,
+  type FinanceHost,
+  type ProcessingPolicy,
+} from '@rez-claims/contracts';
+import { compareEnrollment, reviewPayee } from '@rez-claims/domain';
+import { indexClaimArchive, inspectTestSubmissions } from '@rez-claims/x12';
+import type { PrismaClient } from './generated/prisma/client.js';
+import { controlScope } from './controlExamples.js';
+import { reviewEnrollment } from './enrollmentHistory.js';
+import { currentPolicy, digest, type ScheduleHost } from './scheduleWorkspace.js';
+
+// This preflight is not an approval queue. Only a confirmed original pricing
+// comparison can open it. Never infer employer, scope or destination from an 837.
+export function payeeWorkspace(
+  db: PrismaClient,
+  host: ScheduleHost,
+  profiles: ProcessingPolicy[],
+  config: FinanceHost,
+) {
+  const scope = profiles[0]!;
+  const keys = config.assignments
+    .slice()
+    .sort((a, b) => a.receipt.localeCompare(b.receipt) || a.ordinal - b.ordinal);
+  for (const a of keys) {
+    if (
+      a.scope.group !== scope.group ||
+      a.scope.organization !== scope.organization ||
+      !host.assignments?.has(a.receipt + '/' + a.ordinal)
+    )
+      throw Error('UNKNOWN_FINANCE_ASSIGNMENT');
+  }
+  return async (
+    viewer: VerifiedEmployee,
+    authorized: () => Promise<boolean>,
+    input?: PayeeReviewCommand,
+  ) => {
+    const employee = VerifiedEmployee.parse(viewer);
+    if (employee.role !== 'finance' || employee.expiresAt <= Date.now())
+      throw Error('FINANCE_REQUIRED');
+    const request = input === undefined ? undefined : PayeeReviewCommand.parse(input);
+    const rows = [];
+    for (const binding of keys) {
+      const row = await db.$transaction(async (tx) => {
+        const { receipt: receipt_id, ordinal } = binding;
+        await tx.$executeRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${receipt_id}, 3))`;
+        const active = await currentPolicy(tx, scope);
+        if (!active) return;
+        const policy = profiles.find(
+          (p) => p.revision === active.revision && digest(p) === active.policy_hash,
+        );
+        if (!policy) throw Error('STALE_POLICY');
+        const task = await tx.local_schedule_tasks.findFirst({
+          where: { receipt_id, ordinal },
+          orderBy: { revision: 'desc' },
+          include: {
+            review: { include: { event: true } },
+            receipt: { include: { test_control: true } },
+          },
+        });
+        if (
+          !task ||
+          (request && request.task !== task.id) ||
+          task.policy_hash !== active.policy_hash
+        )
+          return;
+        const review = task.review;
+        if (!review?.confirmed || review.outcome !== 'CONFIRM_COMPARISON') return;
+        const data = task.evidence as {
+          owner: string;
+          assignmentHash: string;
+          archive: string;
+          gate: { reason: string; status: string };
+          confirmedRoster?: string;
+          providerEvent?: string;
+          form: string;
+        };
+        const receipt = task.receipt,
+          control = receipt.test_control;
+        const assigned = host.assignments!.get(receipt_id + '/' + ordinal)!;
+        if (
+          data.owner !== 'pricing' ||
+          data.gate.reason !== 'VERIFY_SCHEDULE' ||
+          data.gate.status !== 'REVIEW_REQUIRED' ||
+          review.event.employee_role !== 'pricing' ||
+          !review.event.employee_id ||
+          review.event.entity !== 'schedule_task' ||
+          review.event.entity_id !== task.id ||
+          review.event.action !== review.outcome ||
+          data.assignmentHash !== digest(assigned) ||
+          (policy.providerRoster && !data.providerEvent)
+        )
+          return;
+        if (policy.providerRoster) {
+          const approval = await tx.local_schedule_reviews.findUnique({
+            where: { event_id: data.providerEvent! },
+            include: { task: true, event: true },
+          });
+          if (
+            !approval?.confirmed ||
+            approval.outcome !== 'CONFIRM_PROVIDER' ||
+            approval.task.receipt_id !== receipt_id ||
+            approval.task.ordinal !== ordinal ||
+            approval.task.policy_hash !== task.policy_hash ||
+            approval.task.revision >= task.revision ||
+            approval.event.entity !== 'schedule_task' ||
+            approval.event.entity_id !== approval.task_id ||
+            approval.event.action !== approval.outcome ||
+            !approval.event.employee_id ||
+            approval.event.employee_role !== 'benefits' ||
+            data.confirmedRoster !== policy.providerRoster.version
+          )
+            throw Error('UNVERIFIED_PROVIDER_REVIEW');
+        }
+        if (
+          receipt.duplicate_of ||
+          !control ||
+          control.conflict_with ||
+          control.sha256 !== receipt.sha256 ||
+          assigned.sha256 !== receipt.sha256 ||
+          data.archive !== receipt.sha256 ||
+          receipt.archive_ref !== receipt.sha256 + '.bin'
+        )
+          throw Error('STALE_RECEIPT');
+        const bytes = await host.readVerifiedArchive(receipt.sha256);
+        if (!bytes || createHash('sha256').update(bytes).digest('hex') !== receipt.sha256)
+          throw Error('INVALID_ARCHIVE');
+        const index = indexClaimArchive(
+          bytes,
+          { size: Number(receipt.size), sha256: receipt.sha256 },
+          host.route,
+        );
+        if (controlScope(host.route, index.interchange) !== control.scope_hash)
+          throw Error('CONTROL_MISMATCH');
+        const item = inspectTestSubmissions(bytes)[ordinal - 1];
+        if (!item || item.ordinal !== ordinal || item.frequency !== '1' || item.form !== data.form)
+          return;
+        const { directory } = config;
+        const result = reviewPayee(item, binding.scope, directory);
+        const dates = item.lines
+          .flatMap((l) => l.dates)
+          .sort()
+          .map((d) => d.replace(/^(....)(..)(..)$/, '$1-$2-$3'));
+        const date = new Date().toISOString().slice(0, 10);
+        const fingerprint = digest([task.fingerprint, review.event_id, binding, directory, date]);
+        const base = {
+          fingerprint,
+          scope: binding.scope,
+          task: task.id,
+          form: item.form,
+          ordinal,
+          from: dates[0] ?? null,
+          through: dates.at(-1) ?? null,
+          paymentAllowed: false,
+        };
+        if (!('mapping' in result)) {
+          if (request) throw Error('MAPPING_REQUIRED');
+          return { ...base, reason: result.reason, base: 0 };
+        }
+        if (request && request.fingerprint !== fingerprint) throw Error('STALE_DIRECTORY');
+        const row = directory.rows.find((r) => r.mapping === result.mapping)!;
+        const state = await reviewEnrollment(
+          tx,
+          { employee, scope: directory.scope, row },
+          authorized,
+          request?.command,
+          { task: task.id, fingerprint },
+        );
+        const record = state.current;
+        const comparison = compareEnrollment(
+          item,
+          binding.scope,
+          directory,
+          { date, revision: record?.revision ?? '' },
+          record,
+        );
+        return {
+          ...base,
+          mapping: row.mapping,
+          payee: row.payee,
+          reason: comparison.reason,
+          base: state.history.length,
+          ...(record && {
+            enrollment: {
+              revision: record.revision,
+              status: record.status,
+              start: record.start,
+              end: record.end,
+              mine: record.preparedBy.toLowerCase() === employee.employeeId.toLowerCase(),
+              reference: state.reference,
+            },
+          }),
+        };
+      });
+      if (row) {
+        rows.push(row);
+        if (request) break;
+      }
+    }
+    if (request && !rows.length) throw Error('STALE_REVIEW');
+    return PayeeReviews.parse(rows);
+  };
+}

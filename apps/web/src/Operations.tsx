@@ -1,3 +1,4 @@
+import { PayeePanel } from './PayeePanel.js';
 import { ServiceMonitor } from './ServiceMonitor.js';
 import { SchedulePanel } from './SchedulePanel.js';
 import { WorkflowLibrary } from './WorkflowLibrary.js';
@@ -1316,6 +1317,7 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
+          {role === 'finance' && <PayeePanel />}
           {simulation && allowed(role, 'group') && (
             <PaymentRehearsal finance={role === 'finance'} />
           )}

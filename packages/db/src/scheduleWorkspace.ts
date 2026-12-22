@@ -1,3 +1,4 @@
+import { payeeWorkspace } from './payeeWorkspace.js';
 import { correctionAudit } from './correctionAudit.js';
 import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
@@ -25,6 +26,7 @@ export async function currentPolicy(tx: Tx, p: ProcessingPolicy) {
 }
 export type ScheduleHost = {
   profiles: readonly unknown[];
+  finance?: ManagedSettings['finance'];
   assignments?: ReadonlyMap<string, { sha256: string }>;
   route: ClaimRoute;
   readVerifiedArchive: (hash: string) => Promise<Uint8Array | null | undefined>;
@@ -103,6 +105,7 @@ export function scheduleWorkspace(
  ORDER BY t.receipt_id,t.ordinal`;
   }
   return {
+    ...(host.finance && {payees:payeeWorkspace(db,host,profiles,host.finance)}),
     async correctionExport(employee: EmployeeAudit, requestId: string) {
       return db.$transaction(
         async (tx) => {

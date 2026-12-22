@@ -1,3 +1,4 @@
+import { PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
 import { TimelineRequest, PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
@@ -170,6 +171,7 @@ export function createApiServer(
   recoveryFolder?: string,
   comparisonReviewers: ReadonlySet<string> = new Set(),
   scheduleAccess?:(employee:VerifiedEmployee)=>{
+    payees?(viewer:VerifiedEmployee,authorized:()=>Promise<boolean>,input?:PayeeReviewCommand):Promise<PayeeReviews>;
     correctionExport?(actor:EmployeeAudit,requestId:string):Promise<string>;
     inbox(actor:EmployeeAudit):Promise<ScheduleInbox>;
     command(actor:EmployeeAudit,command:ScheduleCommand):Promise<void>;
@@ -361,6 +363,31 @@ export function createApiServer(
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
+      if (path === '/api/schedule-payees') {
+        response.setHeader('Cache-Control', 'no-store');
+        const workspace = employee && scheduleAccess?.(employee);
+        if (!employee || !workspace || role !== 'finance' || !displayed)
+          return send(403, { error: 'permission_denied' });
+        let command: PayeeReviewCommand | undefined;
+        if (request.method === 'POST') {
+          if (!workspace.payees || request.headers['content-type'] !== 'application/json' ||
+              request.headers['x-synthetic-run'] !== '1')
+            return send(403, { error: 'permission_denied' });
+          let body = '';
+          for await (const chunk of request) {
+            body += chunk;
+            if (body.length > 1024) return send(413, { error: 'too_large' });
+          }
+          try { command = PayeeReviewCommand.parse(JSON.parse(body)); }
+          catch { return send(400, { error: 'invalid_request' }); }
+          if (!(await maySubmit())) return;
+        } else if (request.method !== 'GET') return send(405, { error: 'invalid_method' });
+        try {
+          const result = await readForSession(workspace.payees?.(employee, currentAccess, command) ?? Promise.resolve([]));
+          if (result) return send(200, PayeeReviews.parse(result.data));
+          return;
+        } catch { return send(409, { error: 'evidence_changed' }); }
+      }
       if(path==='/api/schedule-inbox'){
         response.setHeader('Cache-Control','no-store');
         const workspace=employee && scheduleAccess?.(employee);
