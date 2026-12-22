@@ -203,3 +203,4 @@ export const RouteComparison = z.strictObject({
   roster: code,
   network: code,
 });
+export type RouteComparison = z.infer<typeof RouteComparison>;

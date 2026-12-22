@@ -69,3 +69,59 @@ export function planRouteGap(
   }
   return furthest;
 }
+
+// Compare a trusted site assignment against the complete, audited group history.
+// A match is evidence only. It never authorizes adjudication or a transfer.
+export function verifyEmployerRoute(
+  history: EmployerChange[],
+  scope: import('@rez-claims/contracts').RouteComparison,
+  item: {
+    group: string;
+    form: string;
+    facility?: string;
+    lines: readonly { dates: readonly string[] }[];
+  },
+) {
+  const form =
+    item.form === '837P'
+      ? 'PB'
+      : item.form === '837I' && item.facility === '13'
+        ? 'HB_OUTPATIENT'
+        : null;
+  const events = history.filter((e) => e.group === scope.group);
+  if (
+    !form ||
+    !item.lines.length ||
+    item.group !== scope.group ||
+    events.length !== scope.revision ||
+    events[0]?.action !== 'register_employer' ||
+    events[0].roster !== scope.roster ||
+    events.some((e, i) => e.revision !== i)
+  )
+    return 'Verify dated setup';
+  const routes = events.filter((e) => e.action === 'add_route');
+  for (const line of item.lines) {
+    const date = line.dates[0]?.replace(/^(....)(..)(..)$/, '$1-$2-$3');
+    if (!date || line.dates.length !== 1) return 'Verify service date';
+    const matched = routes.filter(
+      (r) =>
+        r.plan === scope.plan &&
+        r.system === scope.system &&
+        r.location === scope.location &&
+        r.start <= date &&
+        date <= r.end,
+    );
+    const route = matched[0];
+    if (
+      matched.length !== 1 ||
+      !route?.comparison?.confirmed ||
+      ![form, 'BOTH'].includes(route.comparison.forms) ||
+      route.comparison.network !== scope.network ||
+      route.schedule !== scope.schedule ||
+      route.funding !== scope.funding ||
+      route.contract !== scope.contract
+    )
+      return 'Verify dated setup';
+  }
+  return null;
+}

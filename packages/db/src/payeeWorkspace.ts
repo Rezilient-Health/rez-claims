@@ -1,3 +1,4 @@
+import { enrollmentEvidence } from './employerEvidence.js';
 import { createHash } from 'node:crypto';
 import {
   PayeeReviews,
@@ -6,7 +7,7 @@ import {
   type FinanceHost,
   type ProcessingPolicy,
 } from '@rez-claims/contracts';
-import { compareEnrollment, reviewPayee } from '@rez-claims/domain';
+import { compareEnrollment, reviewPayee, verifyEmployerRoute } from '@rez-claims/domain';
 import { indexClaimArchive, inspectTestSubmissions } from '@rez-claims/x12';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { controlScope } from './controlExamples.js';
@@ -177,8 +178,38 @@ export function payeeWorkspace(
           { date, revision: record?.revision ?? '' },
           record,
         );
+        // Enrollment remains independently revocable even if Admin must repair the route.
+        const route = binding.route;
+        let fundingRoute;
+        if (
+          comparison.reason === 'Review funding group' &&
+          route &&
+          route.receipt === receipt_id &&
+          route.ordinal === ordinal &&
+          route.organization === binding.scope.organization &&
+          route.group === binding.scope.group &&
+          route.location === binding.scope.location &&
+          route.contract === binding.scope.contract &&
+          route.plan === binding.scope.plan &&
+          route.network === policy.providerRoster?.version &&
+          route.schedule === policy.scheduleVersion
+        ) {
+          const history = await enrollmentEvidence(tx);
+          if (
+            history &&
+            !verifyEmployerRoute(
+              history.map((e) => e.change),
+              route,
+              item,
+            )
+          ) {
+            const { system, schedule, network, funding, revision } = route;
+            fundingRoute = { system, schedule, network, funding, revision };
+          }
+        }
         return {
           ...base,
+          ...(fundingRoute && { fundingRoute }),
           mapping: row.mapping,
           payee: row.payee,
           reason: comparison.reason,
