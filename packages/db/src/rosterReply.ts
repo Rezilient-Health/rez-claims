@@ -1,17 +1,18 @@
 import { createHash } from 'node:crypto';
-import { comparisonVersion, planComparison, reviewDecision, rosterOutcome,
+import { activeRosterUpdate, comparisonVersion, planComparison, reviewDecision, rosterOutcome,
   RosterRecord, RosterStep, type CanonicalClaim, type LocalReview } from '@rez-claims/contracts';
 
 // Called inside the locked local claim transaction, after rechecking the original
 // submission, eligibility and assignment. This comparison never calls a model.
-export function checkRosterReply(step: RosterStep, history: unknown[], review: LocalReview,
+export function checkRosterReply(step: RosterStep, history: { revision: number; action: string; roster_record: unknown }[], review: LocalReview,
   canonical: CanonicalClaim, claim: string, revision: number, actor: string, event: string, employee: string | null) {
   step = RosterStep.parse(step);
   const line = canonical.lines[0];
   if (canonical.lines.length !== 1 || !line)
     throw Error('INVALID_REVIEW_UPDATE');
-  const prior = history.map(r => RosterRecord.parse(r));
-  const last = prior.at(-1);
+  const prior = history.flatMap(u => u.roster_record ? [RosterRecord.parse(u.roster_record)] : []);
+  const active = activeRosterUpdate(history);
+  const last = active && RosterRecord.parse(active.roster_record);
   if (step.step === 'RECEIVED') {
     if (step.provider !== canonical.billingNpi || last?.step === 'RECEIVED' ||
         last?.result === 'RECHECK_PROVIDER' ||

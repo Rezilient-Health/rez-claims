@@ -34,3 +34,37 @@ export function rosterOutcome(periods: RosterRecord['periods'], date: string) {
   const active = periods.filter(p => p.start <= date && date <= p.end).length;
   return active > 1 ? 'CONFLICT' : active === 1 ? 'RECHECK_PROVIDER' : 'REQUEST_ROSTER';
 }
+
+// Transfers stay within one referral. Returned findings remain available for
+// audit and duplicate detection but cannot satisfy a later request.
+type RoutingUpdate = { revision: number; action: string };
+export function activeRosterUpdate<T extends RoutingUpdate & { roster_record?: unknown }>(
+  updates: readonly T[],
+) {
+  const boundary = updates.reduce((n, u) =>
+    u.action === 'ESCALATE' || u.action === 'RETURN' ? Math.max(n, u.revision) : n, -1);
+  return updates.reduce<T | undefined>((latest, u) =>
+    u.roster_record && u.revision > (latest?.revision ?? boundary) ? u : latest, undefined);
+}
+
+export const RosterWork = z.enum([
+  'PENDING', 'RECHECK_PROVIDER', 'REQUEST_ROSTER', 'CONFLICT', 'NEW_RESPONSE', 'RETURNED',
+]);
+export function rosterWork(
+  updates: readonly (RoutingUpdate & { roster_record?: { result: RosterRecord['result'] } | null })[],
+  owner: string | null,
+  escalated: boolean,
+): z.infer<typeof RosterWork> | undefined {
+  const active = activeRosterUpdate(updates);
+  if (escalated && owner === 'BENEFITS') {
+    return active?.roster_record?.result ??
+      (updates.some(u => u.roster_record) ? 'NEW_RESPONSE' : undefined);
+  }
+  if (escalated || owner !== 'REVIEWER') return;
+  const routing = updates.filter(u => ['RETURN', 'ASSIGN', 'ESCALATE'].includes(u.action))
+    .sort((a,b) => b.revision - a.revision);
+  const returned = routing[0];
+  if (returned?.action !== 'RETURN') return;
+  const prior = activeRosterUpdate(updates.filter(u => u.revision < returned.revision));
+  if (prior?.roster_record?.result === 'RECHECK_PROVIDER') return 'RETURNED';
+}

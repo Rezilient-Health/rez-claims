@@ -6,7 +6,7 @@ import { verifiedRule } from './PlanRuleReview.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   nextPlanEvidence, ownsEscalation, reviewStatements, planProgress, planPending,
-  savedSpecialistFinding, canReviewPricingReturn,
+  savedSpecialistFinding, canReviewPricingReturn, activeRosterUpdate,
   type LocalCommand,
   type LocalRuns,
   type Operator,
@@ -85,7 +85,8 @@ export function LocalGuidance({
   const rosterCase = !!billingNpi && claim.submission?.lines.length === 1 && claim.escalated &&
     claim.owner === 'BENEFITS' && canResolve && claim.claim === 'HELD' &&
     claim.reasons.length === 1 && claim.reasons[0] === 'PROVIDER_NOT_ON_LIST';
-  const reply = rosterCase && claim.updates.flatMap(u => u.roster_record ?? []).at(-1);
+  const reply = rosterCase && activeRosterUpdate(claim.updates)?.roster_record;
+  const reopened = rosterCase && !reply && claim.updates.some(u => u.roster_record);
   const blocked = rosterCase && investigationBlocker(claim);
   // Keep an optional draft only for this claim revision. A saved Benefits
   // finding needs a response, not another investigation of the same evidence.
@@ -125,7 +126,7 @@ export function LocalGuidance({
     ? localReviewTask(claim,role,!!(editing || saved)).route : undefined;
   const manualCheck=route?.kind==='PROPOSE' && reasons.length===1 && decisions.keys.includes(holdKey)
     ? decisions.instruction(holdKey) : undefined;
-  const continueRoster = optionalNote && (providerFinding || !!followUp.trim() || !enabled);
+  const continueRoster = optionalNote && (reopened || providerFinding || !!followUp.trim() || !enabled);
   return (
     <>
       {!enabled && manualCheck && <section className="zero-finding" aria-label="Manual evidence check">
