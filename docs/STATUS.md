@@ -8,7 +8,7 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1744 · 9.1 Internal access foundation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1718 · Acceptance review across nine lanes · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 21, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -16,18 +16,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Pilot record reconciliation · local, pending acceptance |
-| Current item | 9.1 Internal access foundation · RP-1744 |
+| Previous item | 9.1 Internal grants during session refresh · local, pending acceptance |
+| Current item | Acceptance review across nine lanes · RP-1718 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-pilot-reconciliation / bc52b1f |
-| Scope / paths | Internal directory and signed employee access |
-| Next concrete step | Verify employee session lookup during reassignment, expiry and delayed sign-out checks without a live issuer. |
-| Next item in phase | Acceptance review · RP-1718 · Live Okta last |
-| Next queued package | Acceptance review · RP-1718 · Live Okta last |
+| Branch / base | work/rp-1744-refresh-grants / 36c1e54 |
+| Scope / paths | Scope and acceptance evidence, live Okta deferred |
+| Next concrete step | Compare the declared outcomes with current operator paths, persisted evidence and negative tests, starting with claim-specific investigations. |
+| Next item in phase | First uncovered assisted or manual outcome · RP-1790 |
+| Next queued package | First uncovered assisted or manual outcome · RP-1790 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 422 local checks passed, 21 diagrams cover 213 actions. The certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 21 · 9.1 Internal grants during session refresh
+
+During the persistent sign-out lookup an employee directory change could leave a stale grant usable for that request. The synthetic managed verifier now compares the entire session binding after lookup and rechecks expiry. Nine denial cases and all 426 checks passed. Disposable managed processing and three employee browser drills verified revocation, sign-out, Demo isolation, mobile expiry, concurrent decisions and independent Finance approval. No live issuer or partner login was enabled. Tenant administrator prerequisites and 9.2–9.5 remain deferred until all independent work is complete.
 
 ## December 21 · 8.9 Pilot record reconciliation
 

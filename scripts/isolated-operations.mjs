@@ -36,6 +36,12 @@ await browserSandbox(async ({ url, root, db }) => {
       },
     });
     process.env.CLAIMS_DRILL_PORT = String(web.httpServer.address().port);
+    if (process.argv.includes('--employees-only')) {
+      await import('./employee-browser.mjs');
+      await import('./signed-employee-browser.mjs');
+      await import('./employee-audit.mjs');
+      return;
+    }
     if (process.argv.includes('--reports-only')) {
       await import('./report-browser.mjs');
       return;

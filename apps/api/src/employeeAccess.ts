@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
 import { EmployeeGrants, ManagedSessions, type EmployeeAudit } from '@rez-claims/contracts';
 import { jwtVerify, type CryptoKey } from 'jose';
@@ -55,6 +56,10 @@ function verifier(
         )
           return null;
         if (await managed.ledger.revoked(sessionDigest(payload.jti))) return null;
+        // The directory and grant can change while the ledger is pending.
+        // Compare the full session binding, including the grant and workspace IDs.
+        if (!isDeepStrictEqual(current, lookup(payload.jti)) || payload.exp * 1000 <= Date.now())
+          return null;
       } else if (mapLabEmployee(payload.kind, payload.groups).role !== role) return null;
       const actor = Object.freeze({
         role,
@@ -87,6 +92,7 @@ export function scopedEmployeeAccess(
 ) {
   // A directory refresh can replace the token between verification and logout.
   // Bind only the authenticated request to its original revocation record.
+  const { organization, group } = scope;
   const digests = new WeakMap<VerifiedEmployee, string>();
   const verify = verifier(
     publicKey,
@@ -96,8 +102,8 @@ export function scopedEmployeeAccess(
       const grant = EmployeeGrants.parse(grants()).find((g) => g.grantId === row.grantId);
       if (
         !grant ||
-        grant.organization !== scope.organization ||
-        grant.group !== scope.group ||
+        grant.organization !== organization ||
+        grant.group !== group ||
         grant.role !== row.expectedRole ||
         grant.employeeId !== row.employeeId ||
         grant.sub !== row.sub

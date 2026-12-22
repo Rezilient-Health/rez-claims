@@ -145,7 +145,7 @@ await browserSandbox((lab) =>
           body: await response.text(),
         });
       });
-      await page.goto('http://127.0.0.1:4311/operations?tab=Audit');
+      await page.goto('http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311) + '/operations?tab=Audit');
       await page.getByLabel('Search audit history').fill(finance.employeeId);
       await page.getByRole('button', { name: 'Search events' }).tap();
       const panel = page
@@ -186,7 +186,7 @@ await browserSandbox((lab) =>
       assert.deepEqual(await readMixed(), before);
       assert.deepEqual(await search(reviewer.employeeId), beforeEvents);
       session = switched;
-      await page.goto('http://127.0.0.1:4311/operations?tab=Payments&run=' + mixed);
+      await page.goto('http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311) + '/operations?tab=Payments&run=' + mixed);
       page.once('dialog', (d) => d.accept());
       await page.getByRole('button', { name: 'Approve and reserve batch' }).tap();
       const warning = page.locator('.command-alert');

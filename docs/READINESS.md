@@ -99,10 +99,10 @@ Local report checks include synthetic enrollment by service date, site totals, e
 
 | Step | Current evidence and remaining work |
 | --- | --- |
-| 9.1 Internal grants | Disposable signed employees only. Check assignment, organization, group and role on each request. Logout binds to the authenticated session across directory refresh. Replaying the old session after restoring its directory entry still fails. |
+| 9.1 Internal grants | Disposable signed employees only. Check assignment, organization, group and role on each request. Verify the original employer, grant, workspace, role and expiration again after the sign-out ledger responds. Logout binds to the authenticated session across directory refresh. Replaying the old session after restoring its directory entry still fails. |
 | 9.2 Registration | Await tenant administrator confirmation of employee-only assignments, issuer, audience, exact callback and sign-out URLs by environment, credential provisioning path and rotation owner. Record references only. |
 | 9.3 Login | Live login remains disabled. Before release test the approved callback, failed and cancelled sign-in, session renewal, expiration and sign-out on the assigned test tenant. An identity alone grants no application role. Never fall back to sandbox access. |
-| 9.4 Authorization | Run scripts/managed-processing.mjs, employee-browser.mjs, signed-employee-browser.mjs and employee-audit.mjs with Node from the scripts directory or repository-relative paths. Repeat against approved test identities before cutover. Verify unassigned, conflicting, expired, revoked, external and wrong-employer cases cannot read or act. |
+| 9.4 Authorization | Run `node scripts/managed-processing.mjs` and `node scripts/isolated-operations.mjs --employees-only` from the repository root after building. The latter runs the three employee browser drills on a disposable local server. Repeat against approved test identities before cutover. Verify unassigned, conflicting, expired, revoked, external and wrong-employer cases cannot read or act. |
 | 9.5 Cutover | Rehearse directory outage, key rotation, session recovery and rollback with Security. Stop admission, revoke affected sessions, retain audit data and verify denials after restart before restoring access. Require separate approval for the reviewed revision. |
 
 External trading partners have no employee login. Complete remaining independent work before any live identity integration.
