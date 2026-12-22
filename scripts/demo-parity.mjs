@@ -32,7 +32,7 @@ async function walkthrough(assisted) {
     });
     const url = 'http://127.0.0.1:' + web.httpServer.address().port + '/demo/flow?claim=WM-10481';
     browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1440, height: 940 } });
+    const page = await browser.newPage({ hasTouch: true, viewport: { width: 1440, height: 940 } });
     page.setDefaultTimeout(5000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -71,9 +71,42 @@ async function walkthrough(assisted) {
     await button('Simulate bank return').click();
     await button('Record return review').click();
     await button('Resolve bank return').waitFor();
+    const beforeRecovery = structuredClone(demo.list());
+    const drawer = page.getByRole('dialog', { name: 'Claim actions' });
+    const resume = async () => {
+      await toggle.waitFor();
+      assert.equal(await toggle.getAttribute('aria-checked'), String(assisted));
+      await button('Claim actions').tap();
+      await button('Resolve bank return', drawer).waitFor();
+      await page.waitForFunction(
+        () => {
+          const el = document.querySelector('.workflow-panel[role="dialog"]');
+          if (!el) return false;
+          const box = el.getBoundingClientRect();
+          return (
+            box.left >= -1 && box.right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1
+          );
+        },
+        null,
+        { timeout: 5000 },
+      );
+      assert.deepEqual(demo.list(), beforeRecovery);
+    };
+    await page.setViewportSize({ width: 320, height: 740 });
+    await resume();
+    await button('Close claim actions', drawer).tap();
+    await drawer.waitFor({ state: 'detached' });
+    await resume();
+    // Interrupt the open decision without submitting it. Rebuild from disk.
     demo = createPreview(dir);
     await page.reload();
-    await button('Resolve bank return').click();
+    await resume();
+    if (process.env.PARITY_SHOTS)
+      await page.screenshot({
+        path: process.env.PARITY_SHOTS + (assisted ? 'assisted' : 'manual') + '.png',
+      });
+    await button('Resolve bank return', drawer).tap();
+    await drawer.waitFor({ state: 'detached' });
     await page.getByText('Resolved · Unpaid').waitFor();
     await balances.getByText('$5,000.00').waitFor();
     assert.equal(await balances.getByText('$0.00').count(), 2);
@@ -89,7 +122,12 @@ async function walkthrough(assisted) {
     const final = { actions, balances: await balances.innerText(), lines: claim.pricedLines };
     page.once('dialog', (d) => d.accept());
     await button('Restart demo').click();
-    await button('Archive file').waitFor();
+    await button('Restart demo').waitFor({ state: 'detached' });
+    await button('Claim actions').tap();
+    await button('Archive file', drawer).waitFor();
+    await button('Close claim actions', drawer).tap();
+    await drawer.waitFor({ state: 'detached' });
+    assert.equal(await toggle.getAttribute('aria-checked'), String(assisted));
     const restarted = createPreview(dir)
       .list()
       .find((c) => c.id === claim.id);
