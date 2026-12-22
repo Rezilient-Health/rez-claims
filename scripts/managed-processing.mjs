@@ -177,7 +177,13 @@ await browserSandbox(async ({ url, db, root }) => {
                   .replace('SYN-ORIGINAL', 'SYN-VOID'),
               )
             : name === 'P-replace'
-              ? Buffer.from(file(name).toString().replace('SYN-ORIGINAL', 'SYN-UNPAID'))
+              ? Buffer.from(
+                  file(name)
+                    .toString()
+                    .replace('SYN-ORIGINAL', 'SYN-UNPAID')
+                    .replace('100.25***11:B:7', '150.25***11:B:7')
+                    .replace('SE*25*', 'LX*2~SV1*HC:99213*50*UN*2***1~DTP*472*D8*20261208~REF*6R*NEW-B~SE*29*'),
+                )
               : ['absent', 'mismatch'].includes(name)
                 ? Buffer.from(
                     file('multiple')
@@ -217,7 +223,7 @@ await browserSandbox(async ({ url, db, root }) => {
                   original: 'SYN-OLD',
                   payerControl: 'SYN-UNPAID',
                   form: '837P',
-                  billed: 9000,
+                  billed: 14000,
                   comparison: {
                     stableControls: true,
                     lines: [
@@ -230,6 +236,16 @@ await browserSandbox(async ({ url, db, root }) => {
                         revenue: null,
                         units: 1,
                         billed: 9000,
+                      },
+                      {
+                        control: 'OLD-C',
+                        service: '71046',
+                        modifiers: [],
+                        date: '2026-12-08',
+                        location: '11',
+                        revenue: null,
+                        units: 1,
+                        billed: 5000,
                       },
                     ],
                   },
@@ -461,6 +477,11 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.equal(replacement.replacement.original, 'SYN-OLD');
     assert.equal(replacement.replacement.changes[0].kind, 'Changed');
     assert.equal(replacement.replacement.changes[0].allowed, 1000);
+    assert.deepEqual(
+      replacement.replacement.changes.map((c) => [c.kind, c.allowed]),
+      [['Changed', 1000], ['Added', 2000], ['Removed', null]],
+    );
+    assert.equal(replacement.replacement.billed, 14000);
     assert.deepEqual(pr.amendment.differences, []);
     assert.equal(pr.amendment.matches, true);
     assert.deepEqual(pr.guidance, { provider: 'Test adapter', action: null });
@@ -485,6 +506,10 @@ await browserSandbox(async ({ url, db, root }) => {
               .filter({ hasText: 'Compare the replacement' })
               .click();
             await panel.getByText('Original claim · SYN-OLD').waitFor();
+            const totals = panel.getByRole('region', { name: 'Replacement comparison' });
+            for (const text of ['$140.00 billed', '$150.25 billed', '$10.25 increase', '$30.00 allowed by schedule'])
+              await totals.getByText(text, { exact: true }).waitFor();
+            assert.equal(await panel.locator('.replacement-change').count(), 3);
             for (const width of [320, 768, 1440]) {
               await page.setViewportSize({ width, height: 900 });
               assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
@@ -806,6 +831,15 @@ await browserSandbox(async ({ url, db, root }) => {
     await assert.rejects(w.command(finance, step(fin, 'MATCH_SETTLEMENT')));
     await activate(2);
     await tick();
+    const disabledReplacement = (await w.inbox(pricing)).rows.find((r) => r.replacement);
+    assert.equal(disabledReplacement.replacement.reason, 'PROCESSING_DISABLED');
+    assert.equal(disabledReplacement.comparable, false);
+    assert.deepEqual(disabledReplacement.matches, []);
+    assert.equal(disabledReplacement.outcome, null);
+    await assert.rejects(
+      w.command(pricing, { ...request(replacement), outcome: 'CONFIRM_COMPARISON' }),
+      /STALE_REVIEW/,
+    );
     const repeated = (await w.inbox(finance)).rows.find((r) => r.settlement);
     assert.deepEqual(repeated.steps.sort(), ['REVERSE', 'STAGE_835']);
     for (const action of ['MATCH_SETTLEMENT', 'REVERSE', 'STAGE_835'])

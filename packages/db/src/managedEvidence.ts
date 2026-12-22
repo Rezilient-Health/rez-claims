@@ -122,7 +122,12 @@ export function compareReplacementLines(
 ) {
   const source = prior.comparison;
   if (
-    !source?.stableControls ||
+    source?.stableControls !== true ||
+    prior.payment !== 'NONE' ||
+    prior.remit !== 'NONE' ||
+    !source.lines.length ||
+    !Number.isSafeInteger(item.cents) ||
+    item.lines.reduce((sum, l) => sum + l.cents, 0) !== item.cents ||
     prior.form !== item.form ||
     item.frequency !== '7' ||
     item.issues.length ||
@@ -137,6 +142,8 @@ export function compareReplacementLines(
   type Service = (typeof source.lines)[number];
   const original = new Map(source.lines.map((l) => [l.control, l]));
   if (original.size !== source.lines.length) return null;
+  const byLine = new Map(matches.map((match) => [match.line, match]));
+  if (byLine.size !== matches.length) return null;
   const seen = new Set<string>();
   const changes: {
     kind: 'Added' | 'Removed' | 'Changed' | 'Unchanged';
@@ -146,12 +153,16 @@ export function compareReplacementLines(
   }[] = [];
   for (const l of item.lines) {
     const control = l.control;
-    const match = matches.find((m) => m.line === l.number);
+    const match = byLine.get(l.number);
+    byLine.delete(l.number);
     if (
       !control ||
       !/^[A-Za-z0-9_.:-]{1,80}$/.test(control) ||
       seen.has(control) ||
       !match ||
+      !Number.isSafeInteger(match.allowedCents) ||
+      match.allowedCents <= 0 ||
+      match.allowedCents > l.cents ||
       !/^[A-Za-z0-9_.:-]{1,80}$/.test(l.code) ||
       l.modifiers.some((m) => !/^[A-Za-z0-9_.:-]{1,80}$/.test(m))
     )

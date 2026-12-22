@@ -46,6 +46,40 @@ const guidance: Record<string, string> = {
 function title(reason: string) {
   return guidance[reason] ?? reason.charAt(0) + reason.slice(1).replaceAll('_', ' ').toLowerCase();
 }
+function ReplacementSummary({ row }: { row: ScheduleInbox['rows'][number] }) {
+  const prior = row.replacement;
+  if (!prior) return null;
+  const billed = row.lines.reduce((sum, line) => sum + line.billedCents, 0);
+  const delta = billed - prior.billed;
+  const allowed = row.matches.reduce((sum, match) => sum + match.allowedCents, 0);
+  return (
+    <section className="replacement-summary" aria-label="Replacement comparison">
+      <div className="replacement-pair">
+        <div>
+          <b>Original claim · {prior.original}</b>
+          <span>{currency.format(prior.billed / 100)} billed</span>
+          <span>Payer control {prior.payerControl}</span>
+          <small>No payment or 835 recorded</small>
+        </div>
+        <div>
+          <b>Replacement</b>
+          <span>{currency.format(billed / 100)} billed</span>
+          <span>{delta === 0 ? 'No change in billed charges' :
+            currency.format(Math.abs(delta) / 100) + (delta > 0 ? ' increase' : ' decrease')}</span>
+          {row.comparable && prior.changes && (
+            <b>{currency.format(allowed / 100)} allowed by schedule</b>
+          )}
+        </div>
+      </div>
+      <span>
+        {prior.reason === 'PROCESSING_DISABLED'
+          ? 'Replacement comparison is disabled for this revision.'
+          : title(prior.reason)}
+      </span>
+      <small>Comparison only. The original stays on file and payment remains on hold.</small>
+    </section>
+  );
+}
 function describe(p: ScheduleInbox['choices'][number]) {
   return [
     p.scheduleVersion,
@@ -374,31 +408,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       save={(cmd) => save.mutate(cmd)}
                     />
                   ))}
-                  {row.replacement && (
-                    <div>
-                      <b>Original claim · {row.replacement.original}</b>
-                      <span>
-                        Payer control {row.replacement.payerControl} ·{' '}
-                        {currency.format(row.replacement.billed / 100)} billed
-                      </span>
-                      <span>No payment or 835 recorded</span>
-                      <b>
-                        Replacement ·{' '}
-                        {currency.format(
-                          row.lines.reduce((sum, line) => sum + line.billedCents, 0) / 100,
-                        )}{' '}
-                        billed
-                      </b>
-                      <span>
-                        {row.replacement.reason === 'PROCESSING_DISABLED'
-                          ? 'Replacement comparison is disabled for this revision.'
-                          : title(row.replacement.reason)}
-                      </span>
-                      <small>
-                        Comparison only. The original stays on file and payment remains on hold.
-                      </small>
-                    </div>
-                  )}
+                  <ReplacementSummary row={row} />
                   {row.replacement?.reason === 'LINE_REVIEW' && (
                     <p>
                       Request the original service lines and verify dates, units and unique line
@@ -434,7 +444,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       </div>
                       {allowed !== null && (
                         <b>
-                          Entry {row.matches[i]?.entry} · {currency.format(allowed / 100)} allowed
+                          Entry {row.matches.find((m) => m.line === row.lines[i]?.line)?.entry} · {currency.format(allowed / 100)} allowed
                         </b>
                       )}
                     </div>
