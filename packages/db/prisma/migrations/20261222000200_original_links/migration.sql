@@ -12,15 +12,16 @@ CREATE TABLE local_original_links (
 CREATE INDEX local_original_links_control ON local_original_links(organization, employer_group, form, payer_control);
 CREATE INDEX local_original_links_original ON local_original_links(organization, employer_group, original);
 
--- Older replacement comparisons explicitly saved both identifiers. Do not
+-- Older replacements and unpaid voids explicitly saved both identifiers. Do not
 -- infer missing controls from amounts, names or similar service dates.
 INSERT INTO local_original_links
 SELECT DISTINCT ON (org, grp, form, control, original) id, org, grp, form, control, original
 FROM (
   SELECT id, revision, evidence->>'organization' org, evidence->>'group' grp,
-    evidence->>'form' form, evidence#>>'{replacement,payerControl}' control,
-    evidence#>>'{replacement,original}' original
+    evidence->>'form' form, pair->>'payerControl' control,
+    pair->>'original' original
   FROM local_schedule_tasks
+  CROSS JOIN LATERAL (VALUES (evidence->'replacement'), (evidence->'unpaidVoid')) AS links(pair)
 ) history
 WHERE org IS NOT NULL AND grp IS NOT NULL AND form IN ('837P','837I')
   AND control IS NOT NULL AND original IS NOT NULL

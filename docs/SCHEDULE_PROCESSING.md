@@ -90,7 +90,7 @@ Claims Review confirms an unpaid frequency 8 request against a verified unpaid o
 
 For managed corrections, match the verified 837 reference to the assigned original. Within the employer and group, a payer control for one claim form can identify only one original. The original must also keep the same form and control. The first verified pairing links to its immutable task. Processing under the employer and group lock prevents two concurrent files from establishing contradictory pairs.
 
-A conflict routes to Claims Review for source confirmation. Retain the original, hold the incoming correction and obtain the verified original ID and payer reference before reprocessing. No comparison, void, reversal or payment is authorized by this check. Historical replacement evidence with both identifiers is carried forward. Older records missing the control still require verification against the archive. There is no automatic correction of an erroneous existing link.
+A conflict routes to Claims Review for source confirmation. Retain the original, hold the incoming correction and obtain the verified original ID and payer reference before reprocessing. No comparison, void, reversal or payment is authorized by this check. Historical replacement and unpaid void evidence with both identifiers is carried forward. Older records missing the control still require verification against the archive. There is no automatic correction of an erroneous existing link.
 
 ## Unpaid replacements
 
