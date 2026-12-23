@@ -69,7 +69,7 @@ import {
   ownsEscalation,
   investigationDraft, reviewEvidenceText, reviewStatements, ReviewConfirmation,
   investigationPrefix,
-  savedSpecialistFinding,
+  savedSpecialistFinding, canReviewPricingReturn, pricingReturnEvidenceText,
   returnedReferral,
   allowed,
   type Operator,
@@ -698,7 +698,8 @@ export function createLocalClaims(
     const step = command.action === 'investigation_step' ? command : undefined;
     if (command.action === 'investigation_step') {
       const plan = investigationDraft(c.reasons, c.escalated, c.owner, LocalReview.parse(c.review).evidence);
-      if (!plan) throw Error('INVALID_REVIEW_UPDATE');
+      if (!plan || (step?.purpose && (step.step !== 'REVIEWED' || plan.operation !== 'NOTE')))
+        throw Error('INVALID_REVIEW_UPDATE');
       command = { id, version: command.version, action: 'review_update', ...plan, investigation: command.evidence };
     }
     if (command.action === 'review_update') {
@@ -871,12 +872,13 @@ export function createLocalClaims(
         if (command.investigation && operation === 'ESCALATE' &&
             returnedReferral(c.reasons, historyChecks)) throw Error('INVALID_REVIEW_UPDATE');
         if (command.investigation && operation === 'NOTE') {
-          const history = await tx.local_review_actions.findMany({
-            where: { claim_id: id, action: { in: ['ESCALATE', 'RETURN', 'NOTE'] } },
-            select: { action: true, owner: true, investigation: true },
-            orderBy: { revision: 'asc' },
-          });
-          if (!step && savedSpecialistFinding(history, owner, command.investigation))
+          // A transfer or manual note may advance the revision without changing
+          // evidence. Only the latest zero-pay finding has a separate return check.
+          const saved = savedSpecialistFinding(historyChecks, owner, command.investigation);
+          if (step?.purpose === 'PRICING_RETURN'
+            ? !saved || saved !== historyChecks.at(-1) ||
+              !canReviewPricingReturn(owner, c.reasons, LocalReview.parse(c.review))
+            : !!saved)
             throw Error('INVALID_REVIEW_UPDATE');
         }
       } else if (Object.values(rosterNotes).includes(note) || note.startsWith(investigationPrefix)) {
@@ -954,7 +956,8 @@ export function createLocalClaims(
         await tx.local_investigation_steps.create({ data: {
           event_id: event.id, claim_id: id, revision: c.version, review_id: step.reviewId,
           team: actingRole, step: step.step, evidence: step.evidence,
-          summary: step.step === 'REVIEWED' ? reviewEvidenceText : note.slice(investigationPrefix.length),
+          summary: step.purpose === 'PRICING_RETURN' ? pricingReturnEvidenceText :
+            step.step === 'REVIEWED' ? reviewEvidenceText : note.slice(investigationPrefix.length),
         } });
         return;
       }

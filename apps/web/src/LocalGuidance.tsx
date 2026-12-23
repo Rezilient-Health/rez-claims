@@ -6,7 +6,7 @@ import { verifiedRule } from './PlanRuleReview.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   nextPlanEvidence, ownsEscalation, reviewStatements, planProgress, planPending,
-  savedSpecialistFinding,
+  savedSpecialistFinding, canReviewPricingReturn,
   type LocalCommand,
   type LocalRuns,
   type Operator,
@@ -72,10 +72,9 @@ export function LocalGuidance({
     if (!enabled) acceptNote(undefined);
   }, [enabled]);
   const pending = enabled && !manual ? accepted : undefined;
-  const resolution = enabled && saved && !editing && canResolve && claim.owner === 'PRICING' &&
-    saved === claim.updates.at(-1) && claim.reasons.length === 1 &&
-    claim.reasons[0] === 'ZERO_PAY_REVIEW' && claim.review?.eligible &&
-    claim.review.total === 0 && !investigationBlocker(claim) ? (onWrite: () => void) => (
+  const resolution = enabled && saved && !editing && canResolve &&
+    saved === claim.updates.at(-1) && canReviewPricingReturn(claim.owner, claim.reasons, claim.review) &&
+    !investigationBlocker(claim) ? (onWrite: () => void) => (
       <PricingReturn onWrite={onWrite}
         disabled={disabled} onReturn={(note) => submit({
         action: 'review_update', operation: 'RETURN', owner: 'REVIEWER', confirmedReview: 'SERVICE_RATE',

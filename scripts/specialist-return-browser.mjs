@@ -1,5 +1,5 @@
 import { manualContinuation } from './manual-continuation.mjs';
-import { referenceTemplate } from '@rez-claims/contracts';
+import { referenceTemplate, pricingReturnEvidenceText } from '@rez-claims/contracts';
 import { confirmEvidence } from './investigation-steps.mjs';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -107,6 +107,21 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     await field.fill('');
     await button('Investigate with AI').click();
     await panel.getByText(finding, { exact: true }).waitFor();
+    await panel.getByLabel(pricingReturnEvidenceText).waitFor();
+    const statement = panel.locator('.review-confirmation');
+    for (const width of [1440, 768, 320]) {
+      await page.setViewportSize({ width, height: 850 });
+      await statement.scrollIntoViewIfNeeded();
+      const box = await statement.locator('input').boundingBox();
+      const text = await statement.locator('span').boundingBox();
+      assert.ok(Math.abs(box.y - text.y) <= 2 && text.x >= box.x + box.width + 8,
+        'Return verification checkbox aligns with the first line');
+      assert.ok(await statement.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      if (process.env.CLAIMS_ROLE_SHOTS) await statement.screenshot({
+        path: process.env.CLAIMS_ROLE_SHOTS + 'verification-' + width + '.png',
+      });
+    }
+    await page.setViewportSize({ width: 1440, height: 950 });
     await confirmEvidence(panel);
     await panel.getByRole('button', { name: /Review confirmed/ }).click();
     await panel.getByRole('button', { name: 'Back to decision' }).click();
@@ -126,6 +141,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     assert.ok(await resolve.isEnabled());
     const afterReview = await current();
     assert.equal(afterReview.investigationSteps.length, saved.investigationSteps.length + 1);
+    assert.equal(afterReview.investigationSteps.at(-1).summary, pricingReturnEvidenceText);
     assert.deepEqual({ ...afterReview, investigationSteps: saved.investigationSteps }, saved);
     const note = await panel.locator('.pricing-return p').innerText();
     await resolve.click();
@@ -154,6 +170,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     const csv = await readFile(await (await download).path(), 'utf8');
     assert.ok(csv.includes('Simulation'));
     assert.ok(csv.includes('DECLINED'));
+    assert.equal(csv.split(pricingReturnEvidenceText).length - 1, 2);
     assert.equal(csv.split('REVIEWED').length - 1, 5);
     await history.getByText('AI suggestion declined', { exact: true }).waitFor();
     const timeline=history.locator('details.review-timeline');

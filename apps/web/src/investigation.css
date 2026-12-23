@@ -257,6 +257,7 @@
 .specialist-finding.pricing-return {
   margin-bottom: 8px;
 }
+.investigation .investigation-plan label.review-confirmation,
 .escalation-case label.review-confirmation,
 .specialist-finding.pricing-return label {
   display: grid;
@@ -270,6 +271,7 @@
   padding: 12px 0;
   cursor: pointer;
 }
+.investigation .investigation-plan .review-confirmation input[type="checkbox"],
 .escalation-case .review-confirmation input[type="checkbox"],
 .pricing-return label input[type="checkbox"] {
   accent-color: #174bd1;
@@ -297,23 +299,6 @@
   color: #4b6278;
 }
 
-.investigation .review-confirmation {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 12px 0;
-  line-height: 20px;
-  min-height: 44px;
-  padding: 12px 0;
-  cursor: pointer;
-}
-.investigation .review-confirmation input {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  flex-shrink: 0;
-  accent-color: #174bd1;
-}
 .investigation .investigation-plan .review-receipt {
   display: flex;
   width: 100%;

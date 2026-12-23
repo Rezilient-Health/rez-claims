@@ -147,11 +147,21 @@ export const priorNotes = {
 };
 
 export const reviewEvidenceText = 'I reviewed the evidence for this claim.';
+export const pricingReturnEvidenceText = 'I reviewed the evidence for the saved zero-payment finding before returning it to Claims.';
+export function canReviewPricingReturn(
+  owner: string | null,
+  reasons: readonly string[],
+  review: Pick<LocalReview, 'eligible' | 'total'> | null | undefined,
+) {
+  return owner === 'PRICING' && reasons.length === 1 && reasons[0] === 'ZERO_PAY_REVIEW' &&
+    review?.eligible === true && review.total === 0;
+}
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('investigation_step'),
     id: z.uuid(), version: z.int().nonnegative(), reviewId: z.uuid(),
     step: z.enum(['REVIEWED', 'DECLINED']), evidence: InvestigationEvidence,
+    purpose: z.literal('PRICING_RETURN').optional(),
   }),
   z.strictObject({
     action: z.literal('propose_line'),
