@@ -96,6 +96,8 @@ Use `node scripts/bank-dispatch-drill.mjs` to verify lost replies, restart and c
 
 ### Recover a receipt after interrupted intake
 
+A managed receipt passes quarantine for one schedule revision only. If that revision changes before evaluation, retain the retry record and check quarantine under the new revision before creating a task. A hold on the new revision takes precedence.
+
 For the [intake retry](workflows/intake.md), use the recorded receipt and its private archive digest. The isolated S3 adapter can now retrieve the original without listing the exchange or relying on the inbound file still being present. It validates length and digest before the worker checks route and control history. If the copy is absent or damaged, keep processing stopped for that receipt and investigate the archive. Never substitute a current drop with the same name.
 
 Run `node scripts/claim-archive-drill.mjs --browser --restore` with disposable PostgreSQL. The S3 portion uses an in-memory client. It exercises a lost response after receipt commit, removal of the drop, blocked reads, restoration of the original and repeated registration of one mixed 837P and 837I interchange. This does not enable cloud intake or establish retention guarantees.

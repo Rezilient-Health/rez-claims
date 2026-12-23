@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1725 · 6.4 File lifecycle · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 6.6 EDI inspection · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 6.4–6.5 Intake across schedule changes
+
+RP-1725 and RP-1726 · If Admin activates a new schedule after quarantine verification, intake now records a retry for the earlier revision. The worker checks quarantine for the new revision before processing. The regression reproduced an unchecked schedule change and verified no task was created on retry when the new revision had a hold.
+
+488 local checks passed. The PostgreSQL rehearsal rejected 63 acknowledgment faults and recovered 26 confirmations once. Mixed-file checks preserved six claim IDs and two patient IDs, isolated conflicting receipts and verified mobile evidence. The intake diagram awaits approval. Partner acknowledgment rules remain open.
 
 ## December 22 · 6.2–6.3 Partner profile and route preparation
 
@@ -462,15 +468,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.3 Connector administration · local, pending acceptance |
-| Current item | 6.4 File lifecycle · RP-1725 |
+| Previous item | 6.5 Intake and acknowledgments · local, pending acceptance |
+| Current item | 6.6 EDI inspection · RP-1724 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1723-profile-preparation / 0d47e95 |
-| Scope / paths | Managed file intake, quarantine and acknowledgment evidence |
-| Next concrete step | Check that quarantine and processing use the same active revision across an in-flight schedule change. |
-| Next item in phase | 6.5 Intake and acknowledgments |
-| Next queued package | 6.5 Intake and acknowledgments |
+| Branch / base | work/rp-1725-intake-revision / 06bc884 |
+| Scope / paths | EDI analysis, certification evidence and direction-specific sign-off |
+| Next concrete step | Verify field translation and claim-line navigation across Settings, intake and evidence. |
+| Next item in phase | 6.7 Certification preparation |
+| Next queued package | 6.7 Certification preparation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 488 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

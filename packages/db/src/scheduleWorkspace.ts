@@ -188,9 +188,12 @@ export function scheduleWorkspace(
       }
       return { checked: rows.length - failed, failed };
     },
-    async process(receiptId: string, ordinal: number) {
+    async process(receiptId: string, ordinal: number, intakeRevision?: number) {
       const p = await db.$transaction(active);
       if (!p) throw Error('NO_POLICY');
+      // Intake checked quarantine for this revision. Evaluation rechecks the
+      // selected policy under the employer lock before writing a task.
+      if (intakeRevision !== undefined && p.revision !== intakeRevision) throw Error('STALE_POLICY');
       return evaluate(receiptId, ordinal, await load(receiptId), route, p);
     },
     async inbox(employee: EmployeeAudit, selected?: string, authorized?: () => Promise<boolean>) {
