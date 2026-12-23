@@ -107,6 +107,8 @@ Use a sandbox or claims reviewer session. Run two local batches to create an ear
 3. Choose **Possibly related**, **Appears separate** or **More evidence needed**. Select **Confirm comparison**. An unassigned claim moves to the reviewer team. Existing reviewer ownership stays in place.
 4. Open **Saved comparison** in the history to see both records as they appeared at confirmation. The same pair drops out of the picker. A future submission can still reference either claim.
 
+Intake responses are checked on both submissions. If one earlier record fails verification, the picker can still show other verified matches. If the current claim or all returned matches fail, refresh after Operations checks the receipt and response history. A saved comparison with a discrepancy appears under **Comparison unverified**. It stays out of assisted review until the evidence is restored. The original decision remains in the audit trail.
+
 This action records evidence only. It cannot authorize payment, resolve a hold, change the intake duplicate link or send an 835. A zero-payment disposition still requires policy confirmation. If the underlying claim or reviewer role changes before submission, refresh and review the latest evidence.
 
 ### Verify a saved comparison

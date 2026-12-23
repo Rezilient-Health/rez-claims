@@ -88,15 +88,21 @@ export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string
   const prior = await tx.local_claims.findMany({
     where: { id: { in: matches.slice(0, 10).map((m) => m.id) } }, include,
   });
+  // The prior may belong to another run. Never trust either half of the
+  // comparison solely because the archived 837 is unchanged.
+  const issues = await acknowledgmentIssues(tx, undefined, [current.id, ...prior.map(row => row.id)]);
+  if (issues.has(current.id) || (issues.size && prior.every(row => issues.has(row.id))))
+    throw Error('STALE');
   const checks = await replayChecks(tx, [...new Set(prior.map(r => r.batch_id))]);
-  const candidates = matches.slice(0, 10).map(({ id }) => {
+  const candidates = matches.slice(0, 10).filter(m => !issues.has(m.id)).map(({ id }) => {
     const row = prior.find((entry) => entry.id === id);
     if (!row || row.person_id !== current.person_id) throw Error('STALE');
     const item = snapshot(row, checks);
     if (item.payer !== source.payer) throw Error('STALE');
     return item;
   });
-  return PriorResults.parse({ current: source, candidates, more: matches.length > 10 });
+  return PriorResults.parse({ current: source, candidates, more: matches.length > 10,
+    ...(issues.size && { withheld: true }) });
 }
 
 const proof = {
@@ -155,9 +161,12 @@ export async function checkedComparisons(tx: Tx, where: Prisma.local_comparison_
   const links = await tx.local_comparison_audit.findMany({ where, include: proof });
   const batches = new Set(links.flatMap(l => [l.review.claim.batch_id, l.prior.batch_id]));
   const checks = batches.size ? await replayChecks(tx, [...batches]) : new Map<string, ReplayCheck>();
+  const ids = new Set(links.flatMap(link => [link.claim_id, link.prior_id]));
+  const issues = await acknowledgmentIssues(tx, undefined, [...ids]);
   return links.map((link) => ({
     event: link.event_id, claim: link.claim_id, revision: link.revision,
-    result: checkComparison(link, checks),
+    result: issues.has(link.claim_id) || issues.has(link.prior_id)
+      ? unverified : checkComparison(link, checks),
   }));
 }
 
