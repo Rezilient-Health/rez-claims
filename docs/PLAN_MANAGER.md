@@ -65,15 +65,18 @@ flowchart TD
     H -->|Response recorded| I[Benefits drafts a version]
     G -->|Yes| I
     I --> J[Compare versions and preview affected claims]
-    J --> P{Impact group}
+    J --> BALANCE{All service lines agree with billed and payable totals?}
+    BALANCE -->|Yes| P{Impact group}
+    BALANCE -->|No| UNKNOWN[Withhold amounts and keep historical and excluded cases separate]
+    UNKNOWN --> P
     P -->|Approved or paid| Q[Separate correction review]
     P -->|Bank return| QR[Finance compares original settlement and 835 without reissuing funds]
     P -->|Missing evidence or unbalanced pricing| R[Withhold unknown payable and resolve missing input before recheck]
     P -->|Excluded| S[Show reason and retain original]
     P -->|Linked and additional holds| T[Review proposed and current provision]
-    T --> U{Confirmed snapshot still current?}
+    T --> U{All pricing lines and confirmed snapshot still current?}
     N -->|Complete| V[Inspect saved findings and original linked revision]
-    V --> LIVE{Current held revision and matching service evidence?}
+    V --> LIVE{Current held revision and matching line and claim totals?}
     LIVE -->|No| OLD[Retain history and omit stale queue entry]
     LIVE -->|Yes| W{Additional evidence needed?}
     W -->|Yes| X[Benefits verifies related visit, exceptions or accumulators]

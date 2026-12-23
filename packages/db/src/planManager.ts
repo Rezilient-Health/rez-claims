@@ -17,7 +17,7 @@ import {
 } from '@rez-claims/contracts';
 import { claimForm, planRoute, resolvePlan, scheduleHold } from '@rez-claims/domain';
 import type { PrismaClient, Prisma } from './generated/prisma/client.js';
-import { impact, serviceDigest } from './planImpact.js';
+import { balancedReview, impact, pricingDigest, serviceDigest } from './planImpact.js';
 import { recheckHeldLines } from './planRecheck.js';
 import { verifiedEmployerHistory } from './employerEvidence.js';
 
@@ -426,6 +426,7 @@ export function planManager(db: PrismaClient) {
               person_id: string | null;
               submitted_group: string | null;
               lines: unknown;
+              billed: unknown;
               review: unknown;
               batch_id: string;
               owner: string | null;
@@ -435,7 +436,7 @@ export function planManager(db: PrismaClient) {
           >`
           SELECT r.claim,r.decision,r.revision,r.line_no,r.finding,
             c.person_id,c.batch_id,c.owner,c.escalated,c.reasons,
-            c.canonical -> 'lines' AS lines,c.review,
+            c.canonical -> 'lines' AS lines,c.canonical -> 'billedCents' AS billed,c.review,
             c.canonical #>> '{syntheticParties,groupNumber}' AS submitted_group
           FROM local_plan_rechecks r JOIN local_claims c ON c.id=r.claim
           WHERE c.claim_state='HELD' AND c.version=r.revision
@@ -489,10 +490,12 @@ export function planManager(db: PrismaClient) {
             const index = lines?.findIndex(line => line.lineNo === check.line_no) ?? -1;
             const service = lines?.[index];
             if (!service || service.code !== row.service || service.serviceDate !== row.date) continue;
-            if (row.serviceDigest) {
-              const review = LocalReview.safeParse(check.review).data;
-              if (!review || serviceDigest(service, review, index) !== row.serviceDigest) continue;
-            }
+            const review = LocalReview.safeParse(check.review).data;
+            const billed = CanonicalClaim.shape.billedCents.safeParse(check.billed).data;
+            if (!lines || !review || billed === undefined || !balancedReview({ lines, billedCents: billed }, review))
+              continue;
+            if (row.pricingDigest && pricingDigest({ lines, billedCents: billed }, review) !== row.pricingDigest) continue;
+            if (row.serviceDigest && serviceDigest(service, review, index) !== row.serviceDigest) continue;
             const match = resolvePlan(lib.events, lib.coverage, {
               personId: check.person_id,
               submittedGroup: check.submitted_group ?? undefined,
