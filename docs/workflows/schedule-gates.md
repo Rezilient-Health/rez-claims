@@ -66,7 +66,9 @@ BASIS835 -->|Remittance only| PAID835[Report verified bank amount and retain sep
 BASIS835 -->|Supplement or recovery| PRICE835[Use corrected schedule total]
 PRICE835 --> STAGE
 PAID835 --> STAGE[Finance confirms original, reversal and replacement 835]
-STAGE --> ONCE[Store one linked chain with no delivery or ledger movement]
+STAGE --> UNIQUE835{All traces and interchange controls unused across voids and replacements for this group?}
+UNIQUE835 -->|No| FH
+UNIQUE835 -->|Yes| ONCE[Store one linked chain with no delivery or ledger movement]
 ONCE --> EXPORT{Finance scope and complete history verified?}
 EXPORT -->|No| BLOCKCSV[Withhold export and check original records]
 EXPORT -->|Yes| AUDITHISTORY{Historical employer policies and independent decisions match?}
@@ -194,10 +196,12 @@ S -->|No| T[Hold for reconciliation]
 S -->|Yes| U[Finance confirms settlement]
 U --> V{Verified void and exact fields in the approved test 835?}
 V -->|No| T
-V -->|Yes| W[Finance confirms one local reversal]
+V -->|Yes| RESERVE835{Original trace, correction trace and ISA13 available in shared register?}
+RESERVE835 -->|No| T
+RESERVE835 -->|Yes| W[Finance records one local reversal and reserves controls together]
 W -->|Failed| T
 W -->|Recorded once| AUDIT{Settlement approval, reversal amount and task audit agree?}
-AUDIT -->|Yes| X[Finance confirms staging in quarantine]
+AUDIT -->|Yes| X[Verify ownership of all three controls before staging in quarantine]
 AUDIT -->|No| REPAIR[Block actions. Operations verifies void history]
 REPAIR -->|Recheck| AUDIT
 X --> DONE

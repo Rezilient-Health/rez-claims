@@ -1,3 +1,4 @@
+import { reserveVoidControls } from './voidControls.js';
 import { postingCandidate } from './postingConfirmation.js';
 import { invalidVoidHistory } from './voidHistory.js';
 import { lockedSchedule } from './lockedSchedule.js';
@@ -900,6 +901,11 @@ export function createScheduleTasks(
                   document: step === 'STAGE_835' ? assignment!.prior!.correction!.document : null,
                 },
               });
+              if (step === 'REVERSE' || step === 'STAGE_835') {
+                const reversal = step === 'REVERSE' ? event.id : prior.find(r => r.step === 'REVERSE')?.event_id;
+                if (!assignment?.prior || !reversal) throw Error('UNVERIFIED_VOID_HISTORY');
+                await reserveVoidControls(tx, policy, assignment.prior, reversal, step === 'STAGE_835');
+              }
             } else {
               if (has('REVERSE') || has('STAGE_835')) throw Error('REVIEW_NOT_ALLOWED');
               const opening = review.dispute && DisputeOpening.parse(review.dispute);

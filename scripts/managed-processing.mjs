@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { scheduleInterruption } from './schedule-access.mjs';
 import { checkReferenceAccess } from './reference-access.mjs';
 import { verifyManualParity, verifiedComparison } from './schedule-parity.mjs';
@@ -1030,6 +1031,22 @@ await browserSandbox(async ({ url, db, root }) => {
         } finally {
           await db.query('ALTER TABLE local_schedule_steps DROP CONSTRAINT test_offset_failure');
         }
+        // Force a competing reservation in this disposable database. Each
+        // collision must roll back both the Finance signature and the offset.
+        const keys = [['trace',prior.trace],['trace',prior.correction.trace],['control',document.split('*')[13]]]
+          .map(pair=>hash(JSON.stringify([policy.organization,policy.group,...pair]))).sort();
+        const match=(await db.query("SELECT event_id FROM local_schedule_steps WHERE task_id=$1 AND step='MATCH_SETTLEMENT'",[fin.taskId])).rows[0];
+        for(const key of keys){
+          await db.query('INSERT INTO local_correction_controls(reversal_id,scope_key) VALUES ($1,$2)',[match.event_id,key]);
+          try {
+            await assert.rejects(w.command(finance, step(fin,'REVERSE')), /REVIEW_NOT_ALLOWED/);
+            assert.equal((await db.query("SELECT 1 FROM audit_events WHERE action='REVERSE' AND entity_id=$1",[fin.taskId])).rowCount,0);
+          } finally {
+            await db.query('ALTER TABLE local_correction_controls DISABLE TRIGGER preserve_correction_controls');
+            try { await db.query('DELETE FROM local_correction_controls WHERE reversal_id=$1',[match.event_id]); }
+            finally { await db.query('ALTER TABLE local_correction_controls ENABLE TRIGGER preserve_correction_controls'); }
+          }
+        }
         await confirm('Record local reversal');
         await panel.getByText('Verify the reversal and stage the corrected 835').waitFor();
         // Simulate damaged restored history in this disposable database.
@@ -1085,6 +1102,32 @@ await browserSandbox(async ({ url, db, root }) => {
         await damaged('audit_events', 'preserve_schedule_audit', 'entity_id', randomUUID(), 'REVERSE');
         await confirm('Stage corrected 835');
         await panel.getByText(/Corrected 835 staged/).waitFor();
+        // A restored reversal missing a trace must not look complete.
+        const traceKey = hash(JSON.stringify([policy.organization,policy.group,'trace',prior.trace]));
+        await db.query('ALTER TABLE local_correction_controls DISABLE TRIGGER preserve_correction_controls');
+        try {
+          await db.query('UPDATE local_correction_controls SET scope_key=$1 WHERE scope_key=$2',[hash('damaged'),traceKey]);
+          const held=(await w.inbox(finance)).rows.find(row=>row.taskId===fin.taskId);
+          assert.equal(held.reason,'VERIFY_VOID_HISTORY');
+          await db.query('UPDATE local_correction_controls SET scope_key=$1 WHERE scope_key=$2',[traceKey,hash('damaged')]);
+        } finally {
+          await db.query('ALTER TABLE local_correction_controls ENABLE TRIGGER preserve_correction_controls');
+        }
+        const reserved=async()=> (await db.query('SELECT scope_key FROM local_correction_controls WHERE reversal_id IS NOT NULL ORDER BY scope_key')).rows.map(r=>r.scope_key);
+        assert.deepEqual(await reserved(),keys);
+        // Run the actual upgrade against pre-upgrade table shapes, using the
+        // recorded reversal and staged document in this isolated test database.
+        const migration=readFileSync(new URL('../packages/db/prisma/migrations/20261223000200_shared_835_controls/migration.sql',import.meta.url),'utf8');
+        await db.query('CREATE TEMP TABLE local_schedule_steps AS SELECT * FROM local_schedule_steps');
+        await db.query('ALTER TABLE pg_temp.local_schedule_steps ADD PRIMARY KEY(event_id)');
+        await db.query('CREATE TEMP TABLE local_correction_controls(event_id uuid NOT NULL,scope_key char(64) PRIMARY KEY)');
+        try {
+          await db.query(migration);
+          assert.deepEqual(await reserved(),keys);
+        } finally {
+          await db.query('ROLLBACK');
+          await db.query('DROP TABLE pg_temp.local_correction_controls,pg_temp.local_schedule_steps');
+        }
         await panel.getByText('0 to review · 0 waiting · 1 recorded').waitFor();
         await logout();
         const exits = await db.query(

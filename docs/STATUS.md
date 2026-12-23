@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1746 · 2.8 Corrected remittance · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1802 · 2.9 Authority · pending decision** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · 2.8 Corrected remittance and 2.9 authority
+
+RP-1746 · Reviewed a two-line replacement before and after settlement. The signed comparison retains both lines and the original reference. A $1 settlement against a $30 corrected total requires independent review of $29. Concurrent staging and retries produced one linked 835 chain. Voids reserve both traces and the correction interchange control in the same register as replacements. Verified collision rollback, prior reversal migration and a damaged control record in a disposable database. No funds moved or files left quarantine. Diagram approval remains open.
+
+RP-1802 · [R09](DECISIONS.md#financial-authority-and-deadlines--rp-1802--r09) remains open. A local posting confirmation cannot authorize a second transaction, collect a balance or establish a response deadline. Continue independent review with Lane 3.1.
 
 ## December 23 · 2.7 Underpayment and overpayment
 
@@ -577,15 +583,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.7 Underpayment and overpayment · local, pending acceptance |
-| Current item | 2.8 Corrected remittance · RP-1746 |
-| Current status | `in_progress` |
+| Previous item | 2.8 Corrected remittance · local, pending acceptance |
+| Current item | 2.9 Authority · RP-1802 |
+| Current status | Pending decision · R09 |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1802-posting-confirmation / da5e26f |
-| Scope / paths | Linked 835, correction staging and audit export |
-| Next concrete step | Check reversal and subsequent 835 linkage, concurrency and replay across correction types. |
-| Next item in phase | 2.9 Authority |
-| Next queued package | 2.9 Authority |
+| Branch / base | work/rp-1746-shared-remittance-controls / a8d7737 |
+| Scope / paths | Financial authority and deadlines · R09 |
+| Next concrete step | Obtain written R09 roles, limits and deadlines from Finance and the contract owner. Next independent check is RP-1730 schedule intake. |
+| Next item in phase | 3.1 Schedule intake |
+| Next queued package | 3.1 Schedule intake |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 502 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

@@ -1,3 +1,4 @@
+import { voidKeys } from './voidControls.js';
 import { createHash } from 'node:crypto';
 import type { ManagedSettings, ProcessingPolicy } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
@@ -19,7 +20,7 @@ export async function invalidVoidHistory(
   const records = await tx.$queryRaw<Array<{
     claim: string; task: string; assignment: string; original: string;
     step: string | null; signed: boolean; key: string; delta: bigint | null;
-    document: string | null; at: Date;
+    document: string | null; at: Date; controls: string[];
   }>>`
     WITH tasks AS (
       SELECT id, receipt_id::text || '/' || ordinal AS claim,
@@ -34,18 +35,20 @@ export async function invalidVoidHistory(
       a.entity='schedule_task' AND a.entity_id=t.id AND a.action=s.step
       AND a.employee_id IS NOT NULL AND a.employee_role=a.actor
       AND a.actor=CASE WHEN s.step='VOID_UNPAID' THEN 'reviewer' ELSE 'finance' END AS signed,
-      s.original_key AS key, s.delta_cents AS delta, s.document, a.at
+      s.original_key AS key, s.delta_cents AS delta, s.document, a.at,
+      ARRAY(SELECT scope_key::text FROM local_correction_controls WHERE reversal_id=s.event_id) AS controls
     FROM tasks t JOIN local_schedule_steps s ON s.task_id=t.id
     LEFT JOIN audit_events a ON a.id=s.event_id
     WHERE s.step IN ('MATCH_SETTLEMENT','REVERSE','STAGE_835','VOID_UNPAID')
     UNION ALL
-    SELECT t.claim, t.id, t.assignment, t.original, NULL, false, NULL, NULL, NULL, a.at
+    SELECT t.claim, t.id, t.assignment, t.original, NULL, false, NULL, NULL, NULL, a.at, ARRAY[]::text[]
     FROM tasks t JOIN audit_events a ON a.entity_id=t.id
     WHERE a.entity='schedule_task' AND a.action IN ('MATCH_SETTLEMENT','REVERSE','STAGE_835','VOID_UNPAID')
       AND NOT EXISTS (SELECT 1 FROM local_schedule_steps s WHERE s.event_id=a.id AND s.task_id=t.id)
     ORDER BY at, step`;
   const matched = new Set<string>();
   const reversed = new Set<string>();
+  const staged = new Set(records.filter(row => row.step === 'STAGE_835').map(row => row.claim));
   const finished = new Set<string>();
   for (const row of records) {
     const a = indexed.get(row.claim);
@@ -64,6 +67,15 @@ export async function invalidVoidHistory(
     } else if (row.step === 'REVERSE') {
       if (!a.prior || !matched.has(row.task) || reversed.has(row.claim) ||
           row.delta !== -BigInt(a.prior.expected)) invalid.add(row.claim);
+      try {
+        const keys = voidKeys(policy, a.prior!);
+        const legacy = !staged.has(row.claim) && row.controls.length === 2;
+        const expected = legacy ? keys.slice(0, 2) : keys;
+        if (row.controls.length !== expected.length || expected.some(k => !row.controls.includes(k)))
+          invalid.add(row.claim);
+      } catch {
+        invalid.add(row.claim);
+      }
       reversed.add(row.claim);
     } else {
       if (row.step === 'VOID_UNPAID' ? !a.unpaidOriginal || reversed.has(row.claim)

@@ -174,6 +174,10 @@ Finance compares the two postings, checks the confirmation box and selects **Con
 
 ## Corrected 835 history · RP-1746
 
+The original settlement trace, correction trace and corrected interchange number (ISA13) are reserved together with a void reversal. Staging checks the same reservations. Replacement 835 chains use the same register within the organization and employer group. A collision rolls back the new action, including its audit event and any local offset. Finance should compare the original files and traces before requesting corrected evidence. A restored reversal with inconsistent reservations requires Operations review.
+
+The upgrade reserves both traces for prior reversals and reads ISA13 from previously staged files. Earlier offsets without a staged file reserve ISA13 on staging. Conflicting historical ownership stops the upgrade for investigation. Preserve the source records and reconcile them before retrying.
+
 The optional correctionStaging control requires replacementComparison and adjustmentReview. Supply the original, reversal and subsequent test files with approved digests in the server-side prior snapshot before proposing the adjustment. A changed file or changed settlement invalidates the old review. Retain the hold and refer stale authorizations to Finance. Posting-only differences do not require an 835. For both voids and replacements, read the element separator from ISA. Compare each payment, trace, payee and claim field in place, including empty fields. The test profile rejects merged fields and composite or repeated values even with a matching approved digest. Keep invalid files on hold.
 
 For a remittance-only correction the subsequent 835 and its audit export report the verified bank payment. For a supplement or recovery they report the corrected schedule total. For example, if the first 835 reports $1, the bank settled $9 and the corrected schedule totals $30, Finance reverses the $1 remittance and reports $9. The remaining $21 pricing difference requires separate review. Staging does not move money.
