@@ -3,7 +3,7 @@
 ```mermaid
 flowchart TD
 A[Provider missing on service date] --> B[Refer to Benefits]
-B --> C[Obtain dated roster response]
+B --> C[Obtain dated roster response. For a local claim, enter or import up to three distinct periods]
 C --> CA{Verified roster covers group and service date?}
 CA -->|No| F
 CA -->|Yes| ROLE{Provider roles in the correct claim or service scope?}
