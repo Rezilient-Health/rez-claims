@@ -461,12 +461,39 @@ await browserSandbox(async ({ url, db, root }) => {
     delete incomplete.receipts[2].unpaidOriginal.comparison;
     const repeatedModifier = structuredClone(settings);
     repeatedModifier.receipts[2].unpaidOriginal.comparison.lines[1].modifiers = ['25', '25'];
-    for (const source of [incomplete, repeatedModifier]) {
+    const duplicate = structuredClone(settings);
+    const originalLines = duplicate.receipts[2].unpaidOriginal.comparison.lines;
+    originalLines[1].control = originalLines[0].control;
+    const imbalance = structuredClone(settings);
+    imbalance.receipts[2].unpaidOriginal.billed++;
+    const revenue = structuredClone(settings);
+    revenue.receipts[2].unpaidOriginal.comparison.lines[1].revenue = '0450';
+    for (const [source, reason] of [
+      [incomplete, 'MISSING_LINES'], [repeatedModifier, undefined],
+      [duplicate, 'DUPLICATE_CONTROL'], [imbalance, 'TOTAL'], [revenue, 'REVENUE'],
+    ]) {
       const held = managedRuntime(url, source, readVerifiedArchive);
       try {
         await managedTick(held, receipts, { readVerifiedArchive })();
         const row = (await held.workspace.inbox(pricing)).rows.find((r) => r.replacement);
         assert.equal(row.replacement.reason, 'LINE_REVIEW');
+        assert.equal(row.replacement.comparisonHold, reason);
+        if (source === duplicate) {
+          await withControlBrowser(root, receipts, async (page, origin) => {
+            await page.goto(origin + '/');
+            const panel = page.getByRole('region', { name: 'Schedule review' });
+            await panel.locator('.schedule-row').filter({ hasText: row.taskId.slice(0, 8) }).click();
+            const detail = panel.locator('article').filter({ hasText: 'Check the original claim' });
+            await detail.getByText(/Multiple original lines share a reference/).waitFor();
+            assert.equal(await detail.locator('option[value="CONFIRM_COMPARISON"]').count(), 0);
+            for (const width of [1440, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              assert.ok(await detail.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+              if (process.env.SCOPE_SHOTS)
+                await detail.screenshot({path:process.env.SCOPE_SHOTS+'controls-'+width+'.png'});
+            }
+          }, local, 'dist', { access: () => verify(pricingToken), schedule: () => held.workspace });
+        }
         if (source === repeatedModifier) {
           assert.deepEqual(row.replacement.originalIssues, [{ control: 'OLD-C', issue: 'REPEATED_MODIFIER' }]);
           await withControlBrowser(root, receipts, async (page, origin) => {

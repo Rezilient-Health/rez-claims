@@ -516,10 +516,23 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   ))}
                   {row.replacement?.originalIssues?.length ? (
                     <p>Request the original coding record. Verify the service and modifiers before comparing rates.</p>
-                  ) : row.replacement?.reason === 'LINE_REVIEW' && (
+                  ) : null}
+                  {row.replacement?.comparisonHold ? (
+                    <div className="replacement-change">
+                      <b>{row.replacement.comparisonHold.startsWith('REPLACEMENT_')
+                        ? 'Check the replacement 837' : 'Check the original claim'}</b>
+                      <span>{{
+                        MISSING_LINES: 'Request the original service lines with stable line references.',
+                        DUPLICATE_CONTROL: 'Multiple original lines share a reference. Request unique references before matching services.',
+                        REVENUE: 'Verify the original revenue codes against the claim type.',
+                        TOTAL: 'Original service lines do not add up to the billed amount. Verify the original charges.',
+                        REPLACEMENT_CONTROL: 'Verify the replacement total and a unique reference for each replacement service.',
+                        REPLACEMENT_LINE: 'Verify service dates, codes, modifiers, units and billing location on the replacement.',
+                      }[row.replacement.comparisonHold]}</span>
+                    </div>
+                  ) : !row.replacement?.originalIssues?.length && row.replacement?.reason === 'LINE_REVIEW' && (
                     <p>
-                      Request the original service lines and verify dates, units and unique line
-                      references before confirming this comparison.
+                      Verify both sets of service lines and their references before confirming this comparison.
                     </p>
                   )}
                   {row.replacement?.changes?.map((change, i) => {

@@ -357,6 +357,12 @@ test('unpaid corrections compare only signed rates with stable line evidence and
       remit: 'NONE',
       comparison: { stableControls: true, lines },
     });
+    const fractional = { ...item, lines: [{ ...l, units: '1.5' }] };
+    const held = replacementGate(fractional, submissionTasks(fractional, library), enabled, schedule);
+    assert.equal(held.reason, 'LINE_REVIEW');
+    assert.equal(held.line, l.number);
+    assert.deepEqual(held.matches, []);
+    assert.equal(held.paymentAllowed, false);
     const original = snapshot([before]);
     const compare = (p, i = item) => compareReplacementLines(i, p, gate.matches);
     assert.equal(compare(original)[0].kind, 'Unchanged');
