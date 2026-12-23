@@ -120,6 +120,8 @@ export function nextComparison(
   if (decision.evidence.expired) return;
   const { source, reference } = decision.evidence;
   const [read, question, match, unresolved] = comparisons[source];
+  if (reference.trim() !== reference || [...available, ...inspected].some(item =>
+      item.read === read && item.version.trim() !== item.version)) return;
   const versions = new Set(available
     .filter(item => item.read === read && item.version.trim() && item.version !== reference)
     .map(item => item.version));
