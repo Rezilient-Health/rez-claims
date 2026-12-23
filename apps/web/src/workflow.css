@@ -95,6 +95,16 @@
 .plan-library .zero-decision label {
   margin-bottom: 10px;
 }
+.pending-provision {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid #c7d9f6;
+  border-radius: 10px;
+  background: #f6f9ff;
+}
 .plan-shadow {
   border-top: 1px solid #c7d9f6;
   padding-top: 12px;

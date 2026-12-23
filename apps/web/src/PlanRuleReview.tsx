@@ -1,4 +1,4 @@
-import { ClaimPlan, useClaimPlan } from './PlanManager.js';
+import { ClaimPlan, PendingProvision, useClaimPlan } from './PlanManager.js';
 import { decisions } from './decisionLibrary.js';
 import { useState } from 'react';
 import {
@@ -36,7 +36,7 @@ export function VerifiedPlan({claim}:{claim:Claim}) {
     <strong>{claim.escalated ? 'Ready to return to Claims Review' : 'Plan reference verified'}</strong>
     <span>{rule ? planSummary(rule) : 'No dated provision on file'}</span>
     <p>{rule ? ruleTypes[rule.kind][1] : 'Confirm the governing provision with Benefits before disposition.'}</p>
-    <ClaimPlan id={claim.id} revision={claim.version} plan={rule?.plan} />
+    <ClaimPlan id={claim.id} revision={claim.version} recorded={rule} />
     <small>{claim.escalated ? 'Return the finding to Claims Review.' :
       'Record missing evidence or refer a rate mismatch to Pricing.'} Payment stays held.</small>
   </div>;
@@ -165,10 +165,10 @@ export function PlanRuleReview({claim,disabled,submit}: {
           <button type="button" className="claim-button" disabled={disabled}
             onClick={()=>{confirm(false);void lookup.refetch();}}>Recheck linked rule</button>
         </div>)}
-      {saved?.written && previous !== 'MATCH' && (proposal ? <>
+      {saved?.written && previous !== 'MATCH' && (row?.pending ?
+        <PendingProvision pending={row.pending} recorded={reference} /> : proposal ? <>
         <strong>Plan Manager · {row?.group} · {row?.plan}</strong>
-        <span>{proposal.target ? 'A matching request is pending. Link this claim to it.' :
-          'Submit this service rule for independent Admin review, or limit verification to this claim.'}</span>
+        <span>Submit this service rule for independent Admin review, or limit verification to this claim.</span>
       </> : <small>{lookup.isLoading ? 'Checking dated enrollment…' : !row ? 'Shared rule lookup unavailable. Refresh before submitting a plan change.' :
         row.status === 'Group conflict' ? 'Benefits must reconcile the submitted group with enrollment before linking a shared rule.' :
         !row.group ? row.status + '. Ask an internal Admin to confirm dated coverage in Operations → Employers. Only this claim can use the finding until enrollment is resolved.' :

@@ -133,6 +133,11 @@ export const PlanFinding = z.object({
   service: z.string(),
   date: z.iso.date(),
   asOf: z.iso.datetime(),
+  pending: z.object({
+    version: z.int().positive(),
+    reference: PlanReference,
+    matches: z.boolean(),
+  }).optional(),
   candidate: id.optional(),
   linked: id.optional(),
   canLink: z.boolean(),

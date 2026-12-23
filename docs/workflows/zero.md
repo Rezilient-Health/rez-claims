@@ -41,12 +41,20 @@ G -->|Claim only| H
 G -->|Submit shared rule| GA{One dated plan and eligible service?}
 GA -->|Missing or ambiguous| GB[Confirm enrollment in Employers or verify for this claim only]
 GB --> G
-GA -->|Yes| GC[Save verification and create or link matching change request together]
+GA -->|Yes| PEND{Pending request for this group, plan and service?}
+PEND -->|None| GC[Save verification and create shared request]
+PEND -->|Exact provision| JOIN[Compare the version and confirm the link to the pending request]
+JOIN --> H
+JOIN --> SOURCE
+PEND -->|Different provision| DIFFER[Keep separate. Benefits reconciles the terms before shared submission]
+DIFFER -->|Clarify| D
+DIFFER -->|Confirm for this claim only| H
 GC --> H
 BEN[Benefits confirms a shared proposal and its written source] --> SOURCE
 GC --> SOURCE{Dated evidence for proposal and every claim link?}
 SOURCE -->|Missing| REJECT[Block publication and request a sourced revision]
-SOURCE -->|Present| GD[Independent Admin reviews sources and impact and approves for comparison or rejects]
+SOURCE -->|Present| PREVIEW[Compare proposal with verified provisions on unlinked held claims]
+PREVIEW -->|Flag differences for Benefits and retain holds| GD[Independent Admin reviews sources and impact and approves for comparison or rejects]
 GD -->|Request changes| RETURN[Save reason and close this version without activation]
 RETURN --> NEW[Benefits submits corrected evidence as a new revision]
 NEW --> SOURCE

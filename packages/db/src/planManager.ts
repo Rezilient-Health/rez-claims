@@ -1,4 +1,5 @@
 import { planHistory } from './planHistory.js';
+import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import {
   CanonicalClaim, LocalReview, PlanEvent, PlanReassessments, PlanImpact,
@@ -99,7 +100,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   const previous = requests.filter(r => proposal && samePlan(r.line, proposal));
   const base = Math.max(0, ...previous.map(r => r.version));
   const correction = pendingCorrection(previous,proposal,evidence?.written);
-  const canSubmit = !correction &&
+  const reviewable = !correction &&
     !!proposal && !!evidence?.written &&
     !linked &&
     !previous.some(r => {
@@ -107,8 +108,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
       const a = r.line.reference, b = proposal.reference;
       return a.start <= b.end && b.start <= a.end && (a.start !== b.start || a.end !== b.end);
     }) &&
-    (!open || JSON.stringify(open.line) === JSON.stringify(proposal)) &&
-    (!result.reference || JSON.stringify(result.reference) !== JSON.stringify(proposal.reference)) &&
+    (!result.reference || !isDeepStrictEqual(result.reference, proposal.reference)) &&
     c.claim_state === 'HELD' &&
     c.payment_state === 'NONE' &&
     c.remit_state === 'NONE' &&
@@ -117,6 +117,12 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
     (role === 'sandbox' ||
       (role === 'benefits' && c.owner === 'BENEFITS') ||
       (role === 'reviewer' && c.owner === 'REVIEWER'));
+  const pending = reviewable && open ? {
+    version: open.version,
+    reference: open.line.reference,
+    matches: isDeepStrictEqual(open.line, proposal),
+  } : undefined;
+  const canSubmit = reviewable && (!pending || pending.matches);
   return {
     written: evidence?.written,
     proposal: evidence?.step === 'VERIFY' ? proposal : undefined,
@@ -131,7 +137,8 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
       service: line.code,
       date: line.serviceDate,
       asOf,
-      candidate: open?.id,
+      pending,
+      candidate: pending?.matches ? open?.id : undefined,
       linked: linked?.id,
       canLink: canSubmit && evidence?.step === 'VERIFY',
       draftBase: canSubmit && evidence?.step !== 'VERIFY' ? base : undefined,
