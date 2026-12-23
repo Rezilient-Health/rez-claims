@@ -83,6 +83,7 @@ import {
   alertTeams,
   remittanceTeam,
   Reference,
+  ReferenceDraft,
   referenceTemplate,
   LocalRuns,
   exchangeScenarios,
@@ -2691,7 +2692,7 @@ export function createLocalClaims(
     },
     async importReference(value: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>) {
       if (employee && !allowed(employee.role, 'reference')) throw Error('ROLE_DENIED');
-      const content = Reference.parse(value);
+      const content = ReferenceDraft.parse(value);
       const digest = createHash('sha256').update(JSON.stringify(content)).digest('hex');
       return db.$transaction(async (tx) => {
         const [row] = await tx.local_references.createManyAndReturn({

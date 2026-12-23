@@ -70,8 +70,8 @@ Both trigger modes exercise 14 synthetic cases. The tests check calculated total
 
 ## Tune a synthetic run
 
-1. Open **Reference data** and download the template. The JSON contains draft rates, effective dates, and three CSV strings for members, employers and providers. Use only synthetic identifiers. Amounts are integer cents or basis points. Keep the synthetic provider number from the template. Choose a new version beginning with `SYN-LAB-`.
-2. Import the edited JSON or use the inline editor. Pick a previous version under **Compare against**. Review changed, added and removed records. The version list shows the latest 50 imports. A saved version is immutable. Switching back to **Built-in fixtures** restores the standard choices for subsequent runs.
+1. In **Reference data**, select a source version and download the CSV for each file you plan to change. Use synthetic data and the template provider number. Rate amounts use integer cents or basis points. Use an exact service code or an ascending range with the same prefix and digit count, such as `T01` through `T09`. The managed claim path still holds range pricing for review.
+2. Import the edited files under a new `SYN-LAB-` version. For each failed import, correct and upload that file or explicitly keep its prior draft data. Editing dates, changing the version or importing another file cannot clear a failure. Review the date impact, pricing and changed records before saving. The library lists the latest 50 immutable imports. Choose **Built-in fixtures** to restore the standard choices.
 3. Select **Start local run**. Check the version above the claims. Approval repeats pricing from that run's pinned schedule and roster. Reference imports have no effect on S3 tests, previously created runs or approved fee schedules.
 
 ## Review and payment controls

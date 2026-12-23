@@ -1,3 +1,4 @@
+import { syntheticRangeWidth } from '@rez-claims/contracts';
 import { percentageCents } from './percentage.js';
 import type { CanonicalClaim, LocalReview } from '@rez-claims/contracts';
 import { reviewGate } from './reviewGate.js';
@@ -18,17 +19,6 @@ type Schedule = {
     rate_cents: number | null;
   }[];
 };
-
-// Only equal-width numeric suffixes with a shared prefix have a defined range in the fixture profile.
-function width(code: string, start: string, end: string) {
-  if (start === code && end === code) return 0n;
-  if (start.length !== code.length || end.length !== code.length || code < start || code > end)
-    return null;
-  const parts = [start, end, code].map((x) => /^([A-Z]*)([0-9]+)$/.exec(x));
-  const [a, b, c] = parts;
-  if (!a || !b || !c || a[1] !== b[1] || a[1] !== c[1]) return null;
-  return BigInt(b[2]!) - BigInt(a[2]!);
-}
 
 type Service = Pick<
   CanonicalClaim['lines'][number],
@@ -58,7 +48,7 @@ export function localLine<T extends Service>(
         JSON.stringify(e.modifiers) !== JSON.stringify(line.modifiers)
       )
         return [];
-      const span = width(code, e.code_start, e.code_end);
+      const span = syntheticRangeWidth(code, e.code_start, e.code_end);
       return span === null ? [] : [{ span, e }];
     })
     .sort((a, b) => (a.span === b.span ? 0 : a.span < b.span ? -1 : 1));

@@ -1,4 +1,4 @@
-import { Reference, referenceTemplate } from './reference.js';
+import { Reference, ReferenceDraft, referenceTemplate } from './reference.js';
 const header = 'id,setting,codeStart,codeEnd,modifiers,basis,rateCents,percentBps';
 export function rateCsv(input: Reference) {
   return [
@@ -42,8 +42,13 @@ export function parseRateCsv(text: string) {
       percentBps: percent === '' ? null : Number(percent),
     };
   });
-  const checked = Reference.safeParse({ ...referenceTemplate, entries });
-  if (!checked.success)
+  const checked = ReferenceDraft.safeParse({ ...referenceTemplate, entries });
+  if (!checked.success) {
+    const issue = checked.error.issues[0];
+    const index = issue?.path[1];
+    if (typeof index === 'number' && issue?.code === 'custom' && issue.path[2] === 'codeEnd')
+      throw Error('Check rate row ' + (index + 2) + '. ' + issue.message);
     throw Error('Check rate IDs, code ranges, modifiers and amounts. Use SYN identifiers only.');
+  }
   return checked.data.entries;
 }

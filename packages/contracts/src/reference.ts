@@ -68,6 +68,29 @@ export const Reference = z
     }
   });
 export type Reference = z.infer<typeof Reference>;
+// Only equal-width numeric suffixes with a shared prefix have a defined range in the fixture profile.
+export function syntheticRangeWidth(code: string, start: string, end: string) {
+  if (start === code && end === code) return 0n;
+  if (start.length !== code.length || end.length !== code.length || code < start || code > end)
+    return null;
+  const parts = [start, end, code].map((x) => /^([A-Z]*)([0-9]+)$/.exec(x));
+  const [a, b, c] = parts;
+  if (!a || !b || !c || a[1] !== b[1] || a[1] !== c[1]) return null;
+  return BigInt(b[2]!) - BigInt(a[2]!);
+}
+
+// Keep historical snapshots readable. Apply current admission rules to new drafts only.
+export const ReferenceDraft = Reference.superRefine(({ entries }, ctx) => {
+  entries.forEach(({ codeStart, codeEnd }, i) => {
+    if (syntheticRangeWidth(codeStart, codeStart, codeEnd) === null)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['entries', i, 'codeEnd'],
+        message: 'Use an exact code or an ascending range with the same prefix and digit count.',
+      });
+  });
+});
+
 export function referenceRows(input: Reference) {
   const r = parseRoster(input.roster);
   return Object.fromEntries([

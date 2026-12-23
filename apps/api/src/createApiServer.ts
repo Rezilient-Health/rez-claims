@@ -58,6 +58,7 @@ import {
   AlertSettings,
   Alerts,
   Reference,
+  ReferenceDraft,
   LocalRuns,
   WorkFilter,
   WorkPage,
@@ -1220,7 +1221,7 @@ export function createApiServer(
           }
           let value;
           try {
-            value = Reference.parse(JSON.parse(Buffer.concat(chunks).toString()));
+            value = ReferenceDraft.parse(JSON.parse(Buffer.concat(chunks).toString()));
           } catch {
             return send(400, { error: 'invalid_reference' });
           }

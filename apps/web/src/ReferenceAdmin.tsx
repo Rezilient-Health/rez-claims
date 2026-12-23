@@ -7,6 +7,7 @@ import {
   parseRateCsv,
   rateCsv,
   Reference,
+  ReferenceDraft,
   referenceRows,
   referenceTemplate,
   parseRoster,
@@ -38,7 +39,11 @@ export function ReferenceAdmin({
   const [base, select] = useState(original);
   const [draft, set] = useState(original);
   const [kind, view] = useState<Kind>('rates');
-  const [error, fail] = useState('');
+  const [errors, setErrors] = useState<Partial<Record<Kind, string>>>({});
+  const failed = kinds.filter((k) => errors[k]);
+  function clearFailure(k: Kind) {
+    setErrors((prev) => ({ ...prev, [k]: undefined }));
+  }
   const [search, find] = useState('');
   const [date, asOf] = useState('2026-12-01');
   const [selected, choose] = useState('');
@@ -61,7 +66,6 @@ export function ReferenceAdmin({
   });
   function update(patch: Partial<Reference>) {
     save.reset();
-    fail('');
     set({ ...draft, ...patch });
   }
   function load(input: Reference, value: string) {
@@ -69,9 +73,9 @@ export function ReferenceAdmin({
     choose(value);
     set(input);
     find('');
-    fail('');
+    setErrors({});
   }
-  const parsed = Reference.safeParse(draft);
+  const parsed = ReferenceDraft.safeParse(draft);
   const before = referenceRows(base);
   const records = parseRoster(draft.roster);
   const after = referenceRows(draft);
@@ -283,8 +287,10 @@ export function ReferenceAdmin({
                         );
                       update({ roster });
                     }
+                    clearFailure(kind);
                   } catch (e) {
-                    fail(e instanceof Error ? e.message : 'Invalid file.');
+                    const message = e instanceof Error ? e.message : 'Invalid file.';
+                    setErrors((prev) => ({ ...prev, [kind]: message }));
                   } finally {
                     busy(false);
                   }
@@ -318,24 +324,39 @@ export function ReferenceAdmin({
                 }} />
             </label>
           </fieldset>
-          {parsed.success && !error && !uploading && (
+          {parsed.success && !failed.length && !uploading && (
             <DraftDates batch={batch} source={base} draft={parsed.data} />
           )}
-          {batch && parsed.success && !error && !uploading && (
+          {batch && parsed.success && !failed.length && !uploading && (
             <DraftPricing key={batch} batch={batch} source={base} draft={parsed.data} />
           )}
-          {error && <p role="alert">{error} The draft was not changed.</p>}
-          {!parsed.success && <p role="alert">Check version ID and effective dates.</p>}
+          {failed.map((k) => (
+            <div key={k} className="op-line reference-import-error">
+              <div role="alert">
+                <strong>{titles[k]} import failed</strong>
+                <p>{errors[k]} The draft was not changed. Upload a corrected file or keep the prior data.</p>
+              </div>
+              <button type="button" className="run-button" disabled={locked}
+                onClick={() => clearFailure(k)}>
+                Keep previous {titles[k].toLowerCase()}
+              </button>
+            </div>
+          ))}
+          {!parsed.success && (
+            <p role="alert">{parsed.error.issues.some((issue) => issue.path[0] === 'entries')
+              ? 'Import a corrected fee schedule with exact codes or matching numeric ranges.'
+              : 'Check version ID and effective dates.'}</p>
+          )}
           <div className="op-line">
             <strong>
-              {changed.length} changes from {base.version}
+              {changed.length} {changed.length === 1 ? 'change' : 'changes'} from {base.version}
             </strong>
             <button
               className="run-button"
               disabled={
                 locked ||
                 !parsed.success ||
-                !!error ||
+                failed.length > 0 ||
                 draft.version === base.version ||
                 catalog.some((v) => v.version === draft.version)
               }
