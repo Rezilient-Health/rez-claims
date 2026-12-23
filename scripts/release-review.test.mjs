@@ -78,3 +78,16 @@ test('inconsistent revision evidence never appears as a matching decision', () =
   changed[0].approval = { revision: 'b'.repeat(64), date: '2026-12-22', decision: 'RP-1' };
   assert.throws(() => packet(candidate, checklist, scope, risks, changed, readApprovals()));
 });
+
+test('retain scope review links and reject missing, duplicate or misdirected references', () => {
+  const build = (source) => packet(candidate, checklist, source, risks, diagrams, readApprovals());
+  const items = build(scope).packages.flatMap(p => p.references);
+  assert.ok(items.every(item => item.reviewLinks?.length));
+  const link = 'https://github.com/Rezilient-Health/rez-claims/pull/52';
+  assert.ok(items.find(item => item.id === '1.1').reviewLinks.includes(link));
+  const entry = '[#52](' + link + ')';
+  for (const change of ['', entry + ', ' + entry, entry.replace('#52', '#53'),
+    entry.replace('rez-claims/', 'other/'), entry + ' | extra']) {
+    assert.throws(() => build(scope.replace(entry, change)), /review link/i);
+  }
+});
