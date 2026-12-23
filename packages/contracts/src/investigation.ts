@@ -86,6 +86,10 @@ export function investigationDraft(
         : 'Obtain an updated eligibility roster covering the service dates and verify coverage with Benefits.';
       return { operation, owner: item[0], note: investigationPrefix + text } as const;
     }
+    if (primary[0] === 'ZERO_PAY_REVIEW' && escalated && evidence && evidence.length > 1) {
+      const note = investigationPrefix + 'At least one service priced at zero. Verify each affected rate against the dated schedule. Keep the full claim on hold.';
+      return { operation, owner: item[0], note } as const;
+    }
     const text = escalated ? findings.get(primary[0]!) : item[1];
     if (text) return { operation, owner: item[0], note: investigationPrefix + text } as const;
   }

@@ -130,6 +130,15 @@ export function LocalGuidance({
   const continueRoster = optionalNote && (reopened || providerFinding || !!followUp.trim() || !enabled);
   return (
     <>
+      {claim.claim === 'HELD' && claim.reasons.includes('ZERO_PAY_REVIEW') &&
+        claim.review && claim.review.lines.length > 1 && (
+        <section className="zero-finding" aria-label="Zero-pay services">
+          <strong>Review each zero-pay service</strong>
+          {claim.review.lines.map((line, i) => line.paid === 0 &&
+            <span key={i}>Line {claim.submission?.lines[i]?.lineNo ?? i + 1} · {line.code} · {line.serviceDate} · {line.entryId ?? 'Verify rate'}</span>)}
+          <small>Pricing must check each rate against the effective schedule. Document the findings and reprice any corrections. The whole claim stays on hold.</small>
+        </section>
+      )}
       {rosterReview && <section className="zero-finding" aria-label="Roster and provider review">
         <strong>Benefits · Updated roster needed</strong>
         <RosterCutoff evidence={rosterReview.coverage} />

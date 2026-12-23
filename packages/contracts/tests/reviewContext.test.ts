@@ -1,4 +1,4 @@
-import { comparisonSession, planComparison, verifyComparison } from '@rez-claims/contracts';
+import { canReviewPricingReturn, comparisonSession, planComparison, verifyComparison } from '@rez-claims/contracts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { allowanceDecision, type SupportRecord, nextComparison, reviewDecision } from '@rez-claims/contracts';
@@ -29,7 +29,7 @@ test('provider gap cites only the failed 837 line and roster, then changes from 
 test('prior work, permissions and incomplete evidence prevent repeated suggestions', () => {
   assert.equal(reviewDecision({...input, authorized: false}).kind, 'WAIT_FOR_OWNER');
   assert.equal(reviewDecision({...input, hasWork: true}).kind, 'CONTINUE_WORK');
-  assert.equal(reviewDecision({...input, pricingReturned: true, reasons: ['ZERO_PAY_REVIEW']}).kind, 'PLAN_RULE');
+  assert.equal(reviewDecision({...input, pricingReturned: true, reasons: ['ZERO_PAY_REVIEW']}).kind, 'MANUAL');
   for (const override of [{blocked:true}, {review:null}, {submitted:[]},
       {reasons:['PROVIDER_NOT_ON_LIST','ZERO_PAY_REVIEW']},
       {submitted:[{lineNo:17, serviceDate:'2025-04-10'}]}]) {
@@ -239,4 +239,25 @@ test('combined roster and provider issues retain distinct lines without a sugges
     { reasons:[...claim.reasons, 'BALANCE_ERROR'] }])
     assert.deepEqual(reviewDecision({...claim,...patch}), {kind:'MANUAL'});
   assert.deepEqual(reviewDecision({...claim,authorized:false}), {kind:'WAIT_FOR_OWNER'});
+});
+
+test('mixed and all-zero siblings require line review without a claim-wide policy shortcut', () => {
+  const reasons = ['ZERO_PAY_REVIEW'];
+  const line = input.review.lines[0]!;
+  const zero = {...line, entryId:'SYN-Z', paid:0, adjustment:line.billed};
+  const check = {...input.review.evidence[0]!, providerListed:true};
+  const review = {...input.review, eligible:true, lines:[zero], evidence:[check], total:0};
+  assert.equal(reviewDecision({...input, reasons, review, pricingReturned:true}).kind,'PLAN_RULE');
+  assert.equal(canReviewPricingReturn('PRICING',reasons,review),true);
+  for (const sibling of [line,zero]) {
+    const data = {...input, reasons, escalated:true, owner:'PRICING',
+      submitted:[...input.submitted,{lineNo:23,serviceDate:date}],
+      review:{...review, lines:[sibling,zero], total:sibling.paid, evidence:[check,check]}};
+    const decision = reviewDecision(data);
+    assert.equal(decision.kind,'PROPOSE');
+    assert.deepEqual(decision.evidence?.lines,sibling.paid ? [23] : [17,23]);
+    assert.match(decision.draft.note,/each affected rate/);
+    assert.equal(canReviewPricingReturn('PRICING',reasons,data.review),false);
+    assert.equal(reviewDecision({...data,escalated:false,pricingReturned:true}).kind,'MANUAL');
+  }
 });

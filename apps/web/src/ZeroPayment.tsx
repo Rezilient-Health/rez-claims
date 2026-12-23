@@ -1,7 +1,7 @@
 import { PlanRuleReview, VerifiedPlan, verifiedRule } from './PlanRuleReview.js';
 import { SupportReview } from './SupportReview.js';
 import { decisions } from './decisionLibrary.js';
-import { activeEvidenceUpdate, absenceSummary, latestPlan, planProgress, planPending, nextPlanEvidence } from '@rez-claims/contracts';
+import { singleZeroService, activeEvidenceUpdate, absenceSummary, latestPlan, planProgress, planPending, nextPlanEvidence } from '@rez-claims/contracts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { allowed, type LocalCommand, type LocalRuns, type Operator } from '@rez-claims/contracts';
@@ -15,7 +15,7 @@ type Claim = Run['claims'][number];
 
 export function needsZeroDecision(c: Claim) {
   return c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'ZERO_PAY_REVIEW' &&
-    c.review?.total === 0 && c.payment === 'NONE' && c.remit === 'NONE' &&
+    singleZeroService(c.review) && c.payment === 'NONE' && c.remit === 'NONE' &&
     !investigationBlocker(c);
 }
 

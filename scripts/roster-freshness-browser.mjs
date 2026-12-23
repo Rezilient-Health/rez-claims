@@ -1,3 +1,4 @@
+import { referenceTemplate } from '@rez-claims/contracts';
 import { confirmEvidence } from './investigation-steps.mjs';
 import { browserSandbox } from './lab-db.mjs';
 import { createReceiptStore, createLocalClaims } from '@rez-claims/db';
@@ -121,6 +122,35 @@ await browserSandbox(async ({ url, root }) => {
       assert.equal(saved.updates.at(-1).action,'NOTE');
       assert.equal(saved.claim,'HELD');
       assert.equal(saved.payment,'NONE');
+      const mixedId = randomUUID();
+      const mixedVersion = 'SYN-LAB-ZEROLINE';
+      await store.importReference({...referenceTemplate,version:mixedVersion,
+        entries:referenceTemplate.entries.map(row=>row.codeStart==='LAB'?{...row,rateCents:0}:row)});
+      await store.command({action:'start',id:mixedId,trigger:'SETTLEMENT',referenceVersion:mixedVersion});
+      for(let i=0;i<60 && (await store.pending()).length;i++) {
+        await worker.tick();
+        await delay(100);
+      }
+      const [mixedRun] = await store.list(undefined,mixedId);
+      const mixed = mixedRun.claims.find(row=>row.scenario==='multi-line');
+      assert.deepEqual(mixed.reasons,['ZERO_PAY_REVIEW']);
+      assert.deepEqual(mixed.review.lines.map(line=>line.paid),[12500,0]);
+      assert.equal(mixed.review.total,12500);
+      assert.equal(mixed.claim,'HELD');
+      assert.equal(mixed.payment,'NONE');
+      for (const width of [320,1440]) {
+        await page.setViewportSize({width,height:900});
+        await page.goto(origin+'/runs?batch='+mixedId+'&claim='+mixed.id);
+        const toggle = page.getByRole('switch',{name:'Show AI investigation guidance'});
+        await toggle.waitFor();
+        if ((await toggle.getAttribute('aria-checked')==='true') !== (width===1440)) await toggle.click();
+        if (width===320) await button('Claim actions').click();
+        const card=page.getByRole('region',{name:'Zero-pay services'});
+        await card.getByText(/Line 2 · LAB/).waitFor();
+        assert.equal(await card.getByText(/VISIT/).count(),0);
+        assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if (process.env.PLAN_SHOTS) await card.screenshot({path:process.env.PLAN_SHOTS+'mixed-'+width+'.png'});
+      }
       console.log('Versioned roster cutoff held an otherwise eligible service without payment.');
     },store);
   } finally {

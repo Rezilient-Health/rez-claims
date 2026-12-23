@@ -2,7 +2,11 @@
 
 ```mermaid
 flowchart TD
-A[Calculated payment is zero] --> B{Is the rate correct?}
+A[Service priced at zero] --> ONE{Single eligible service with a matched zero rate?}
+ONE -->|Yes| B{Is the rate correct?}
+ONE -->|Multiple services| LINES[Pricing checks every affected service against dated rates with optional guided evidence]
+LINES --> HOLD[Record findings and retain full hold pending corrected repricing or individual policy review]
+ONE -->|Missing evidence| HOLD
 B --> ROUTE{Unique dated employer, plan and site route?}
 ROUTE -->|Competing| SITES[Compare dated sites and schedule references]
 SITES --> CLARIFY
