@@ -211,6 +211,10 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
     latest = { ...correction, lines: original.lines };
     await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
+    latest = { ...correction, source: reversal.lines[0].workqueue };
+    await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
+    latest = { ...correction, lines: [{ ...correction.lines[0], event: reversal.lines[0].workqueue }] };
+    await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
     latest = correction;
     const [updated] = await monitor();
     assert.deepEqual(updated.posting.reversals, [{ line: 1, originalCents: 12499 }]);

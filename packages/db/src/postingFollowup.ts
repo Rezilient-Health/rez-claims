@@ -93,14 +93,23 @@ export function postingFollowup(
     const history = earlier ? [earlier, ...reports] : reports;
     // Check in both directions, including a later source reusing a past event.
     const sources = new Set(history.map((report) => report.source.toLowerCase()));
+    const reserved = new Set(sources);
+    for (const report of history) {
+      for (const line of report.lines) {
+        if (!line.workqueue) continue;
+        const queue = line.workqueue.toLowerCase();
+        if (sources.has(queue)) throw Error('REUSED_POSTING_EVENT');
+        reserved.add(queue);
+      }
+    }
     for (const report of history) {
       const incoming = new Map<string, Line>();
       for (const line of report.lines) {
         const id = line.event.toLowerCase();
         const existing = events.get(id);
         if (
-          sources.has(id) ||
-          (line.reversalOf && sources.has(line.reversalOf.toLowerCase())) ||
+          reserved.has(id) ||
+          (line.reversalOf && reserved.has(line.reversalOf.toLowerCase())) ||
           incoming.has(id) ||
           reversed.has(id) ||
           (existing && (active.get(line.line) !== id || !isDeepStrictEqual(existing, line)))
