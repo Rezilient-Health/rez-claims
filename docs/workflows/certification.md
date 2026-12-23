@@ -3,7 +3,10 @@
 ```mermaid
 flowchart TD
 A[Admin checks each direction on the saved Test version and selects one] --> P[Check IDs, routes, acknowledgment issuers, windows and release timing]
-P --> X[Inspect test segments and compare draft identifiers and required fields]
+P --> SOURCE{Selected test file readable and within limits?}
+SOURCE -->|Pending or invalid| WAIT[Withhold example results. Wait or choose another file]
+WAIT --> SOURCE
+SOURCE -->|Yes| X[Inspect test segments and compare draft identifiers and required fields]
 X --> Envelope{Envelope counts and controls match?}
 Envelope -->|No| Raw[Review original segments without inferred links. Request corrected test file]
 Raw --> X

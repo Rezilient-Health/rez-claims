@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1726 · 6.5 Intake and acknowledgments · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 6.6 EDI inspection · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · EDI inspection · RP-1724
+
+Settings clears the prior example while a local file loads. An unsupported file leaves only the file selection and recovery controls. Selecting an example cancels the pending result. Readable test files with envelope discrepancies retain their segment details and warning.
 
 ## December 23 · Intake and acknowledgments · RP-1726
 
@@ -691,15 +695,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.4 File lifecycle · awaiting review |
-| Current item | 6.5 Intake and acknowledgments · RP-1726 |
+| Previous item | 6.5 Intake and acknowledgments · awaiting review |
+| Current item | 6.6 EDI inspection · RP-1724 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1726-acknowledgment-retry / 9e968a4 |
-| Scope / paths | Repeated confirmation of receipt acknowledgments · B4 |
-| Next concrete step | Verify original EDI fields, claim and service navigation and malformed file handling. |
-| Next item in phase | 6.6 EDI inspection · RP-1724 |
-| Next queued package | 6.6 EDI inspection · RP-1724 |
+| Branch / base | work/rp-1724-edi-file-context / 7d6494e |
+| Scope / paths | Local file selection and comparison state · B2 |
+| Next concrete step | Verify certification evidence and test coverage by direction and revision. |
+| Next item in phase | 6.7 Certification preparation · RP-1805 |
+| Next queued package | 6.7 Certification preparation · RP-1805 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 511 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
