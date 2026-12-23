@@ -90,12 +90,17 @@ export function postingFollowup(
     const active = new Map<number, string>();
     const reversed = new Map<string, string>();
     const reversals: { line: number; originalCents: number | null }[] = [];
-    for (const report of earlier ? [earlier, ...reports] : reports) {
+    const history = earlier ? [earlier, ...reports] : reports;
+    // Check in both directions, including a later source reusing a past event.
+    const sources = new Set(history.map((report) => report.source.toLowerCase()));
+    for (const report of history) {
       const incoming = new Map<string, Line>();
       for (const line of report.lines) {
         const id = line.event.toLowerCase();
         const existing = events.get(id);
         if (
+          sources.has(id) ||
+          (line.reversalOf && sources.has(line.reversalOf.toLowerCase())) ||
           incoming.has(id) ||
           reversed.has(id) ||
           (existing && (active.get(line.line) !== id || !isDeepStrictEqual(existing, line)))

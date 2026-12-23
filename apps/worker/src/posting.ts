@@ -9,6 +9,36 @@ type Outcome = (typeof postingOutcomes)[number];
 type Report = ReturnType<typeof TestPostingReport.parse>;
 const key = (claim: string, control: string, line: string) => [claim, control, line].join('/');
 
+// A report may carry forward an unchanged event, but a source or event
+// cannot be the upstream reference it is meant to corroborate.
+function requireIndependentPosting(batch: TestRemittance, ...reports: Report[]) {
+  const reserved = new Set([batch.trace, batch.payee]);
+  for (const claim of batch.claims) {
+    reserved.add(claim.reference);
+    reserved.add(claim.control);
+    for (const line of claim.lines) reserved.add(line.reference);
+  }
+  for (const report of reports) {
+    reserved.add(report.employer);
+    reserved.add(report.revision);
+    for (const row of report.rows) {
+      reserved.add(row.claim);
+      reserved.add(row.control);
+      reserved.add(row.line);
+    }
+  }
+  for (const report of reports) {
+    if (reserved.has(report.source)) throw Error('POSTING_IDENTITY');
+    reserved.add(report.source);
+  }
+  for (const report of reports) {
+    for (const row of report.rows) {
+      if (reserved.has(row.event) || (row.reversedEvent && reserved.has(row.reversedEvent)))
+        throw Error('POSTING_IDENTITY');
+    }
+  }
+}
+
 // Single test employer per isolated host. Bind expected posting to the preserved
 // remittance, never to a pickup event, acknowledgment or reconstructed payment.
 export async function inspectTestPosting(
@@ -100,6 +130,7 @@ export async function inspectTestPosting(
       prior.interchange !== data.interchange
     )
       throw Error('INVALID_REVERSAL_SOURCE');
+    requireIndependentPosting(batch, prior, data);
     const services = new Map(expected.map((e) => [key(e.claim, e.control, e.line), e.service]));
     const originals = new Map(prior.rows.map((p) => [p.event, p]));
     const uniqueLines = new Set(prior.rows.map((p) => key(p.claim, p.control, p.line)));
@@ -130,7 +161,7 @@ export async function inspectTestPosting(
         throw Error('INVALID_REVERSAL_SOURCE');
       linked.set(service, previous.posted);
     }
-  }
+  } else if (data) requireIndependentPosting(batch, data);
   const lines = expected.map((e) => {
     const id = key(e.claim, e.control, e.line);
     const row = rows.get(id);

@@ -113,6 +113,12 @@ One report can cover multiple claims. Keep its source identifier separate from e
 
 If service evidence is missing or disputed, Finance retains the observation and workqueue reference but leaves posted and outstanding amounts unassigned for that line. Pricing compares the submitted modifiers against the approved service before any correction. Confirm the available report fields and normalization rules with WakeMed before accepting an Epic result.
 
+### Independent posting references · RP-1803
+
+For both HB and PB, Finance compares the archived 835 with a separately confirmed posting report. In the synthetic worker, report IDs and service events must be distinct from each other and from employer, revision, payee, trace, claim, control and line references. Check both reports on a linked reversal, including the original event. An unchanged service observation may keep its event. A correction needs a new event.
+
+On a conflict, request independent evidence and keep the original archive. Do not infer posting from pickup or acknowledgment. Confirm the actual Epic ID namespaces and crosswalk with the posting owner before enabling partner data.
+
 ### Reversal evidence for Epic posting · RP-1803
 
 Finance may supply a trusted `originalReport` reference containing the earlier source ID and SHA-256 of its complete archived posting record. The current report supplies the reversing event, original event, workqueue and service identifiers. Compare the two reports separately from the bank and the 835 acknowledgment.
