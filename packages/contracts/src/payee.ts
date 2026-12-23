@@ -123,6 +123,8 @@ export const PayeeReviews = z.array(
       'Verify directory scope',
       'Verify submission',
       'Verify Benefits review',
+      'Verify Pricing review',
+      'Verify enrollment history',
       'Recheck signed schedule',
       'Verify billing identifiers',
       'Verify pay-to address',

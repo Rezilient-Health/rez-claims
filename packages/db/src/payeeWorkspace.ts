@@ -102,11 +102,6 @@ export function payeeWorkspace(
           data.owner !== 'pricing' ||
           data.gate.reason !== 'VERIFY_SCHEDULE' ||
           data.gate.status !== 'REVIEW_REQUIRED' ||
-          review.event.employee_role !== 'pricing' ||
-          !review.event.employee_id ||
-          review.event.entity !== 'schedule_task' ||
-          review.event.entity_id !== task.id ||
-          review.event.action !== review.outcome ||
           data.assignmentHash !== digest(assigned)
         )
           return;
@@ -151,6 +146,20 @@ export function payeeWorkspace(
           through: dates.at(-1) ?? null,
           paymentAllowed: false,
         };
+        const uniqueSignoff = async (id: string) =>
+          (await tx.audit_events.count({ where: { entity: 'schedule_task', entity_id: id } })) === 1;
+        if (
+          review.event.actor !== 'pricing' ||
+          review.event.employee_role !== 'pricing' ||
+          !review.event.employee_id ||
+          review.event.entity !== 'schedule_task' ||
+          review.event.entity_id !== task.id ||
+          review.event.action !== review.outcome ||
+          !(await uniqueSignoff(task.id))
+        ) {
+          if (request) throw Error('UNVERIFIED_PRICING_REVIEW');
+          return { ...base, reason: 'Verify Pricing review', base: 0 };
+        }
         if (policy.providerRoster) {
           const evidence = providerEvidence(item, policy, receipt.sha256, digest(assigned));
           const approval =
@@ -182,6 +191,7 @@ export function payeeWorkspace(
             approval.event.action !== approval.outcome ||
             !approval.event.employee_id ||
             approval.event.employee_role !== 'benefits' ||
+            !(await uniqueSignoff(approval.task_id)) ||
             data.confirmedRoster !== policy.providerRoster.version
           ) {
             if (request) throw Error('UNVERIFIED_PROVIDER_REVIEW');
@@ -219,13 +229,21 @@ export function payeeWorkspace(
         }
         if (request && request.fingerprint !== fingerprint) throw Error('STALE_DIRECTORY');
         const row = directory.rows.find((r) => r.mapping === result.mapping)!;
-        const state = await reviewEnrollment(
-          tx,
-          { employee, scope: directory.scope, row },
-          authorized,
-          request?.command,
-          { task: task.id, fingerprint },
-        );
+        let state;
+        try {
+          state = await reviewEnrollment(
+            tx,
+            { employee, scope: directory.scope, row },
+            authorized,
+            request?.command,
+            { task: task.id, fingerprint },
+          );
+        } catch (error) {
+          if (request || !(error instanceof Error) ||
+              !['INVALID_ENROLLMENT_HISTORY', 'INVALID_DIRECTORY_HISTORY'].includes(error.message))
+            throw error;
+          return { ...base, reason: 'Verify enrollment history', base: 0 };
+        }
         const record = state.current;
         const comparison = compareEnrollment(
           item,

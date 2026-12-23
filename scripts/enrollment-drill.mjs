@@ -143,6 +143,12 @@ export async function checkEnrollment({ url, db }) {
       shortfallCents: 0,
       paymentAllowed: false,
     });
+    const approval = (await db.query(
+      "SELECT id FROM local_payee_history WHERE sequence=2 AND entry->'record'->>'mapping'=$1", [mapping],
+    )).rows[0].id;
+    await assert.rejects(db.query("UPDATE audit_events SET actor='unknown' WHERE id=$1", [approval]), /append only/);
+    await assert.rejects(db.query('DELETE FROM audit_events WHERE id=$1', [approval]), /append only/);
+    assert.equal((await funding()).result, 'FUNDS_AVAILABLE');
     scope.group = 'SYN-B';
     assert.equal((await review()).current, null);
     scope.group = 'SYN-A';

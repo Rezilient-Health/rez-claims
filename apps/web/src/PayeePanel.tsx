@@ -128,6 +128,15 @@ function Enrollment({
         and supported.
       </div>
     );
+  if (row.reason === 'Verify Pricing review' || row.reason === 'Verify enrollment history')
+    return (
+      <div className="schedule-proof">
+        {row.reason === 'Verify Pricing review'
+          ? 'Ask Pricing to verify the original comparison sign-off.'
+          : 'Ask Finance to reconcile the enrollment history with the original approvals.'}{' '}
+        Keep payment on hold until each decision has one verified audit record.
+      </div>
+    );
   if (row.reason === 'Verify Benefits review')
     return (
       <div className="schedule-proof">

@@ -212,6 +212,8 @@ Run node scripts/mixed-receipt-drill.mjs --browser against the built workspace f
 
 ## Finance payee verification · RP-1735 and RP-1750
 
+A confirmed comparison requires a single attributable Pricing decision, a single Benefits finding when required and one Finance event for each enrollment change. If a sign-off is disputed, the affected row identifies which team should reconcile the original evidence. Recipient details, enrollment controls and funding routes stay hidden. Neither manual nor assisted review may treat a duplicate as a second approval. Preserve the audit history and investigate through the controlled recovery process.
+
 For a verified archived 837P or 837I, `inspectPayee` checks the billing NPI and TIN against the scoped directory. If the first date has one approved mapping, check for a competing entry during that period or the first uncovered day. Switching mapping IDs within the service range is a conflict even for the same payee. Return only the first affected line, date and effective entry count. Keep fully matched ranges on hold. The Finance queue still requires confirmed pricing.
 
 A managed test host may supply `finance.directory` and up to 50 `finance.assignments`. Each assignment independently binds a receipt and ordinal to organization, employer group, contract, plan, location and directory revision. Leave this setting absent until test evidence is available. The trusted host supplies scope and test mappings. The browser cannot register identities, submit a destination or choose an alternate directory.

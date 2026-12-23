@@ -450,14 +450,16 @@ await browserSandbox(async ({ url, root, db }) => {
             }
             return;
           }
-          if (step === 'held') {
-            await panel.getByText(/Ask Benefits to recheck/).waitFor();
+          if (['held', 'signoff', 'history'].includes(step)) {
+            const prompt = step === 'held' ? /Ask Benefits to recheck/ :
+              step === 'signoff' ? /Ask Pricing to verify/ : /Ask Finance to reconcile/;
+            await panel.getByText(prompt).waitFor();
             assert.equal(await panel.locator('form').count(), 0);
             await checkPhonePanel(page, panel);
             for (const width of [1440, 320]) {
               await page.setViewportSize({ width, height: 900 });
               if (process.env.PROVIDER_SHOTS)
-                await panel.screenshot({path: process.env.PROVIDER_SHOTS + 'held-' + width + '.png'});
+                await panel.screenshot({path: process.env.PROVIDER_SHOTS + step + '-' + width + '.png'});
             }
             return;
           }
@@ -582,6 +584,33 @@ await browserSandbox(async ({ url, root, db }) => {
       ['REQUEST_EVIDENCE', 'CONFIRM_PROVIDER', 'CONFIRM_PROVIDER'],
     );
     await changeRate('P2', 1000);
+    // Append faults after normal revocation. Each successive check fails earlier in the chain.
+    const signatures = await db.query(
+      `SELECT a.id, a.actor FROM audit_events a
+       JOIN local_schedule_tasks t ON t.id=$1
+       WHERE a.id=(t.evidence->>'providerEvent')::uuid
+          OR (a.entity='schedule_task' AND a.entity_id=t.id)
+          OR (a.entity='payee_history' AND a.action='ENROLLMENT_approve')`, [task]);
+    assert.deepEqual(signatures.rows.map(r => r.actor).sort(), ['Finance','benefits','pricing']);
+    for (const actor of ['Finance', 'benefits', 'pricing']) {
+      const { id } = signatures.rows.find(r => r.actor === actor);
+      await db.query(
+        `INSERT INTO audit_events(actor,action,entity,entity_id,employee_id,employee_role)
+         SELECT actor,action,entity,entity_id,employee_id,employee_role FROM audit_events WHERE id=$1`, [id]);
+      const [reason, failure, step] = {
+        Finance: ['Verify enrollment history', /INVALID_ENROLLMENT_HISTORY/, 'history'],
+        benefits: ['Verify Benefits review', /UNVERIFIED_PROVIDER_REVIEW/, 'held'],
+        pricing: ['Verify Pricing review', /UNVERIFIED_PRICING_REVIEW/, 'signoff'],
+      }[actor];
+      const list = await w.payees(first, authorized);
+      assert.deepEqual(list.find(r => r.form === '837I'), facilityReview);
+      const held = list.find(r => r.task === task);
+      assert.equal(held.reason, reason);
+      assert.equal(held.paymentAllowed, false);
+      for (const key of ['payee','mapping','enrollment','fundingRoute']) assert.ok(!(key in held));
+      await assert.rejects(submit(first, {base: 3, step: 'prepare', revision: 'SYN-R3', start: '2026-01-01', end: '2099-01-01'}), failure);
+      if (step !== 'held') await financeVisit(first, step);
+    }
     // A restored record can retain a valid employee event and the original
     // fingerprint while the dated finding itself belongs to a different line.
     // Append a disposable pair without changing the original audit history.

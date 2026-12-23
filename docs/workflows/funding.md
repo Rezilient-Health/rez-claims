@@ -2,7 +2,10 @@
 
 ```mermaid
 flowchart TD
-A[Pricing confirms original service comparison. Payment stays blocked] --> BR{Required Benefits findings match archived lines and active roster?}
+A[Pricing confirms original service comparison. Payment stays blocked] --> SIGN{One verified audit record for each required decision?}
+SIGN -->|No| AUDIT[Pricing or Benefits verifies its findings. Finance reconciles enrollment history. Withhold recipient and funding details]
+AUDIT --> K
+SIGN -->|Yes| BR{Required Benefits findings match archived lines and active roster?}
 BR -->|No| BH[Hold this claim and ask Benefits to verify the dated evidence]
 BR -->|Yes or roster gate disabled| PR{Signed version and line amounts still match?}
 PR -->|No| PH[Return to Pricing for recheck. Only existing enrollment revocation remains available]

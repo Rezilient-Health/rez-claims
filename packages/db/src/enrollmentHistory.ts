@@ -106,6 +106,11 @@ export async function reviewEnrollment(
     orderBy: { sequence: 'asc' },
     include: { audit: true },
   });
+  // The FK identifies the linked event, but a restore may also contain
+  // another decision claiming the same history row. Check the whole stream.
+  if (events.length && await tx.audit_events.count({
+    where: { entity: 'payee_history', entity_id: { in: events.map(e => e.id) } },
+  }) !== events.length) throw Error('INVALID_ENROLLMENT_HISTORY');
   const history: PayeeEnrollment[] = [];
   const fingerprint = createHash('sha256').update(JSON.stringify({ scope, row })).digest('hex');
   let currentDigest = '';
@@ -116,6 +121,7 @@ export async function reviewEnrollment(
     const { revision, ...oldScope } = record.scope;
     if (
       sequence !== history.length + 1 ||
+      audit.actor !== 'Finance' ||
       audit.entity !== 'payee_history' ||
       audit.entity_id !== id ||
       audit.employee_role !== 'finance' ||
