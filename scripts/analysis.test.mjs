@@ -235,3 +235,48 @@ test('partial roster coverage keeps both dated lines in manual review without a 
     {line:2, date:'2026-04-11', citation:'roster-v2-line-2', next:'REQUEST_ROSTER'},
   ]});
 });
+
+test('pending single-line roster replies survive changes to multi-line analysis', async () => {
+  const {checkRosterReply} = await import('../packages/db/dist/rosterReply.js');
+  const id = '4a950eb8-6148-4c11-94b3-8761f08d0363';
+  const date = '2026-04-10';
+  const line = {lineNo:1, serviceDate:date};
+  const claim = {billingNpi:'0000000000', source:{sha256:'a'.repeat(64)}, lines:[line]};
+  const review = {roster:id, lines:[line], evidence:[{date,providerListed:false}]};
+  const received = checkRosterReply({step:'RECEIVED', confirmed:true, provider:claim.billingNpi,
+    method:'MANUAL', periods:[{start:date,end:date}]}, [], review, claim, id, 1, 'benefits', id, null);
+  const inspect = instruction => checkRosterReply({step:'CHECKED',confirmed:true,version:received.version},
+    [{revision:2,action:'ROSTER',roster_record:{...received,instruction}}], review, claim, id, 2, 'benefits', id, null);
+  assert.equal(inspect('claims-comparison-v1').result,'RECHECK_PROVIDER');
+  assert.throws(() => inspect('unknown'), /STALE/);
+});
+
+test('ambiguous provider responses cannot hide uncertainty or change a citation', async () => {
+  const {compareAllowance} = await import('./analysis/compare-allowance.mjs');
+  const answer = JSON.stringify({finding:'SCHEDULE',action:'CHECK_RATE',citations:['TERMS-A','RATE-B','REPLY-C']});
+  for (const extra of ['"finding":"UNSURE"', '"act\\u0069on":"MANUAL"', '"citations":["other"]']) {
+    const provider = {complete:async () => '{' + extra + ',' + answer.slice(1)};
+    assert.deepEqual(await compareAllowance('schedule-gap',provider), {kind:'MANUAL'});
+  }
+  const response = '{"finding":"MATCH","action":"RECHECK_PROVIDER","citations":["roster-v2-line-1"]}';
+  const bad = '{"action":"MANUAL",' + response.slice(1);
+  assert.equal((await compareRoster('active',{complete:async () => bad})).kind,'MANUAL');
+});
+
+test('signed rate comparisons require exact integer source slots across adapters', async () => {
+  const {investigateRate} = await import('./analysis/rate-lab.mjs');
+  for (const token of ['1.00000000000000001','1e0','1.0','1']) {
+    const data = '{"finding":"SUPPORTS","citations":[' + token + ',2,3],"gaps":[]}';
+    const adapters = [
+      {complete:async () => data},
+      {complete:request => complete(request, async (_cmd,args) => {
+        await writeFile(args[args.indexOf('--output-last-message') + 1],data);
+      })},
+    ];
+    for (const provider of adapters) {
+      const actual = await investigateRate('signed',provider);
+      assert.equal(actual.kind, token === '1' ? 'HUMAN_REVIEW' : 'MANUAL');
+      if (token !== '1') assert.deepEqual(actual.citations, []);
+    }
+  }
+});

@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.4 AI instructions and adapters · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1739 · 1.5 Manual parity · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 1.4 Provider validation review
+
+RP-1790 · Reproduced a conflicting provider response that hid uncertainty behind a repeated field. The common adapter rejects repeated fields, including escaped names, and imprecise numeric citations. The signed-rate fixture now checks the same response through the in-memory provider and CLI test double.
+
+A separate compatibility test reproduced a pending roster inspection blocked by the lab version change. The single-line Operations review retains its stored instruction version and rejects unknown versions. No live model or claim data was used.
 
 ## December 22 · 1.3 Dated evidence review
 
@@ -530,17 +536,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.3 Evidence retrieval · local, pending acceptance |
-| Current item | 1.4 AI instructions and adapters · RP-1790 |
+| Previous item | 1.4 AI instructions and adapters · local, pending acceptance |
+| Current item | 1.5 Manual parity · RP-1739 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-line-comparison / 1b4f586 |
-| Scope / paths | Shared comparison policy, dated evidence and fictional roster exercise |
-| Next concrete step | Verify provider outputs against source citations, missing inputs and allowed actions. |
-| Next item in phase | 1.5 Manual parity |
-| Next queued package | 1.5 Manual parity |
+| Branch / base | work/rp-1790-line-comparison / 92b0244 |
+| Scope / paths | Provider response validation and pending roster review |
+| Next concrete step | Verify assistance interruption, decline and explicit save against the manual review path. |
+| Next item in phase | 1.6 Specialist handoff |
+| Next queued package | 1.6 Specialist handoff |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 499 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 502 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.7 Revenue Integrity

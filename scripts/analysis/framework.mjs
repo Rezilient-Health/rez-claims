@@ -26,6 +26,22 @@ export async function analyze(topic, provider, timeout = 65000) {
     response => validate(topic, response));
 }
 
+// All current adapters return a flat decision with scalar fields or arrays of
+// citation IDs. JSON.parse alone collapses duplicate keys and rounds numbers.
+function parseDecision(text) {
+  const value = JSON.parse(text, (_key, item, context) => {
+    if (typeof item === 'number' &&
+        (!Number.isSafeInteger(item) || context.source !== String(item))) throw Error();
+    return item;
+  });
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error();
+  // Count field separators outside JSON strings. A nested object or repeated
+  // key (including escaped spellings) adds a separator without a top-level key.
+  const separators = text.replace(/"(?:[^"\\]|\\.)*"/g, '').split(':').length - 1;
+  if (separators !== Object.keys(value).length) throw Error();
+  return value;
+}
+
 export async function runAnalysis(provider, task, timeout, verify) {
   const controller = new AbortController();
   let timer;
@@ -36,7 +52,7 @@ export async function runAnalysis(provider, task, timeout, verify) {
     });
     const text = await Promise.race([provider.complete(request), deadline]);
     if (typeof text !== 'string' || Buffer.byteLength(text) > 512) throw Error();
-    return verify(JSON.parse(text));
+    return verify(parseDecision(text));
   } catch {
     throw Error('analysis_unavailable');
   } finally {

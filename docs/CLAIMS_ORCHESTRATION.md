@@ -63,6 +63,12 @@ The [server](../packages/db/src/rosterReply.ts) checks role and evidence under t
 
 This path covers one held service line with only a missing provider. It leaves the shared roster and payment hold intact. Eligibility reprocessing and partner file approval remain open. Demo uses separate walkthrough records.
 
+## Provider response checks
+
+Every lab adapter returns one JSON object with scalar fields and optional lists of source IDs. A repeated field can hide a conflicting decision. Reject that response even when the second value looks correct. Numeric evidence slots must use exact integer tokens. The scenario validator then checks the finding, permitted action and source coverage. If validation fails, keep the evidence available for manual review.
+
+The single-line Benefits roster inspection uses its own stored instruction version. A lab protocol change must leave pending inspections usable while preserving the original source, revision, provider and role checks.
+
 ## Running a second comparison in the lab
 
 The [comparison session](../packages/contracts/src/comparison.ts) takes a trusted snapshot and a read-only inspection function. It checks the current decision before inspection and again before releasing a result. Concurrent requests for the same decision share one inspection. The key includes organization, workspace, claim revision, role, session, policy, instruction version, operation, owner, question, affected lines and both source versions. Keep this key inside the service. Each session remembers only its most recent decision in memory. Discard the session on sign-out. Rebuild inspected history from authorized records when integrating a persistent source.

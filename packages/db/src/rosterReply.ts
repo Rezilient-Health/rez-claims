@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
-import { activeRosterUpdate, comparisonVersion, planComparison, reviewDecision, rosterOutcome,
+import { activeRosterUpdate, planComparison, reviewDecision, rosterOutcome,
   RosterRecord, RosterStep, type CanonicalClaim, type LocalReview } from '@rez-claims/contracts';
+
+// Persisted single-line instructions are independent of the multi-line lab protocol.
+const rosterInstruction = 'claims-comparison-v1';
 
 // Called inside the locked local claim transaction, after rechecking the original
 // submission, eligibility and assignment. This comparison never calls a model.
@@ -19,7 +22,7 @@ export function checkRosterReply(step: RosterStep, history: { revision: number; 
         prior.some(r => JSON.stringify(r.periods) === JSON.stringify(step.periods))) throw Error('STALE');
   } else if (last?.step !== 'RECEIVED' || last.version !== step.version ||
       last.provider !== canonical.billingNpi || last.source !== canonical.source.sha256 || last.roster !== review.roster ||
-      last.instruction !== comparisonVersion) throw Error('STALE');
+      last.instruction !== rosterInstruction) throw Error('STALE');
   const periods = step.step === 'RECEIVED' ? step.periods : last!.periods;
   const method = step.step === 'RECEIVED' ? step.method : last!.method;
   const version = step.step === 'RECEIVED' ? 'SYN-ROSTER-' +
@@ -33,6 +36,6 @@ export function checkRosterReply(step: RosterStep, history: { revision: number; 
     inspected:prior.filter(r=>r.step==='CHECKED').map(r=>({read:'UPDATED_ROSTER',version:r.version}))});
   if (!plan || plan.lines.length !== 1 || plan.lines[0] !== line.lineNo) throw Error('STALE');
   return RosterRecord.parse({...step, version, method, source:canonical.source.sha256, roster:review.roster,
-    event, employee, provider:canonical.billingNpi, instruction:comparisonVersion, line:line.lineNo, date:line.serviceDate, periods,
+    event, employee, provider:canonical.billingNpi, instruction:rosterInstruction, line:line.lineNo, date:line.serviceDate, periods,
     result: step.step === 'CHECKED' ? rosterOutcome(periods,line.serviceDate) : 'PENDING'});
 }
