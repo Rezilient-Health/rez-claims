@@ -5,7 +5,8 @@ from io import BytesIO
 from zipfile import ZipFile
 from openpyxl import Workbook
 
-stage = runpy.run_path(str(Path(__file__).with_name("stage-schedules.py")))["stage"]
+module = runpy.run_path(str(Path(__file__).with_name("stage-schedules.py")))
+stage, save_review = module["stage"], module["save_review"]
 with TemporaryDirectory() as directory:
     paths = [Path(directory) / name for name in ("a.xlsx", "b.xlsx")]
     a = Workbook()
@@ -51,6 +52,58 @@ with TemporaryDirectory() as directory:
         for cell, value in zip(sheet[number], original):
             cell.value = value
         path.write_bytes(saved)
+
+    # A title, notes or a correct header cannot stand in for rate rows.
+    for book, sheet, number, section, path in [
+        (a, a.active, 2, "Professional", paths[0]),
+        (a, asp, 8, "ASP", paths[0]),
+        (b, b.active, 2, "Facility", paths[1]),
+    ]:
+        original = [c.value for c in sheet[number]]
+        for cell in sheet[number]:
+            cell.value = None
+        if section == "Facility":
+            sheet["B2"] = "Service group"
+        book.save(path)
+        rejects(f"Missing {section} rate rows")
+        if section == "Facility":
+            sheet["C2"] = "Misplaced service"
+            book.save(path)
+            rejects("Unknown service group at row 2")
+        for cell, value in zip(sheet[number], original):
+            cell.value = value
+        book.save(path)
+
+    from concurrent.futures import ThreadPoolExecutor
+    folder = Path(directory) / "private"
+    report = stage(paths)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: save_review(report, folder, "v1"), range(4)))
+    assert results.count(True) == 1
+    target = folder / "v1.schedule-review.json"
+    original = target.read_bytes()
+    assert target.stat().st_mode & 0o777 == 0o600
+    for label in ("v1", "../outside"):
+        try:
+            save_review(dict(report, rows=rows[:-1]), folder, label)
+        except ValueError as error:
+            assert ("already used" if label == "v1" else "without paths") in str(error)
+        else:
+            raise AssertionError("Unsafe review label accepted")
+    assert target.read_bytes() == original and list(folder.iterdir()) == [target]
+    assert save_review(report, folder, "v2")
+
+    def competing_import(candidate):
+        try:
+            assert save_review(candidate, folder, "v3")
+            return candidate
+        except ValueError as error:
+            assert "already used" in str(error)
+            return None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        winners = list(filter(None, pool.map(competing_import, [report, dict(report, rows=rows[:-1])])))
+    import json
+    assert winners == [json.loads((folder / "v3.schedule-review.json").read_text())]
 
     # Modify the actual XML so a float round trip cannot erase the test case.
     saved = paths[0].read_bytes()

@@ -113,9 +113,9 @@ The event shows the reference versions selected for the two runs. **Baseline** m
 
 ### Proposed schedule review
 
-With Python 3 and openpyxl 3.1.5, run `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx` on the two trusted local exports in that order. The command replaces the private file `.local/proposed.schedule-review.json` (mode 0600). It contains confidential text, source hashes and unrounded values. Keep it outside Git, tickets and logs. Run `python3 scripts/test-stage-schedules.py` for synthetic regression checks.
+With Python 3 and openpyxl 3.1.5, run `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx` on the two trusted local exports in that order. The command creates the private file `.local/proposed.schedule-review.json` (mode 0600). It contains confidential text, source hashes and unrounded values. Keep it outside Git, tickets and logs. Run `python3 scripts/test-stage-schedules.py` for synthetic regression checks.
 
-Staging rejects fractional, negative or oversized numeric identifiers and reports the source row. Valid numeric codes and modifiers retain their five- and two-character widths. Review every occurrence of a repeated code and modifier, including case differences. Negative rates and unsupported text modifiers require source review.
+Professional, ASP and Facility must each include rate rows. A facility divider cannot hide a service with a missing setting. The private report supports at most 30,000 rows, including notes. Correct incomplete inputs before restaging. Staging rejects fractional, negative or oversized numeric identifiers and reports the source row. Valid numeric codes and modifiers retain their five- and two-character widths. Review every occurrence of a repeated code and modifier, including case differences. Negative rates and unsupported text modifiers require source review.
 
 In Operations → Reference data, open **Proposed fee schedules** with reference access. Select the private file locally (Cmd+Shift+G in the macOS picker to enter the path). Filter by section or issue. Clear the schedule when finished. This viewer has no upload, activation or pricing connection. Verify notes and overlaps against the original sheets. Header dates are not coverage dates. See DECISIONS.md.
 
@@ -171,7 +171,7 @@ The selected row and inputs stay in browser memory. **Clear schedule** removes t
 
 ### Private proposal comparison
 
-Stage each trusted pair with a different label, for example `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx earlier`. The optional third argument selects `.local/earlier.schedule-review.json`. Reusing a label replaces that local copy. The default is still `proposed`. Keep the resulting files private.
+Stage each trusted pair with a different label, for example `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx earlier`. The optional third argument selects `.local/earlier.schedule-review.json`. An identical rerun leaves the existing copy untouched. If the contents change, use a new label. Concurrent imports cannot overwrite an earlier copy. The default is still `proposed`. Keep the resulting files private.
 
 Open the proposed version first, then expand **Compare with an earlier proposal** and select the other staged file. Matching uses professional code and modifier, ASP code, facility section and service name, or note sheet and row. A renamed service appears as a removal and addition. Moved notes and formatting differences may need manual review. Duplicate keys are marked ambiguous. Hash prefixes identify source workbooks as reported by the staging file. They do not certify the JSON or contract.
 

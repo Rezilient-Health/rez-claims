@@ -86,6 +86,7 @@ def stage(paths):
                 raise ValueError("Unexpected workbook layout")
             for sheet, section in zip(book.worksheets, sections):
                 header_seen = section == "Notes"
+                has_terms = False
                 for i, fields, row in cells(sheet, raw):
                     if len(fields) > 6:
                         raise ValueError(f"Unexpected columns in {section} at row {i}")
@@ -106,7 +107,7 @@ def stage(paths):
                         raise ValueError(f"Unexpected columns in {section} at row {i}")
                     elif section == "Facility":
                         if fields[1] not in ("IP", "OP"):
-                            if i in (2, 17) and not fields[5]:
+                            if i in (2, 17) and fields[1] and not any(fields[:1] + fields[2:]):
                                 continue
                             raise ValueError(f"Unknown service group at row {i}")
                         kind = fields[1]
@@ -135,6 +136,10 @@ def stage(paths):
                         # Match the case-insensitive preview without rewriting source text.
                         key = (section, fields[0].upper(), modifier)
                         rates = [3, 4] if section == "Professional" else [2]
+                    if rates:
+                        has_terms = True
+                    if len(result) >= 30000:
+                        raise ValueError(f"Review exceeds 30000 rows in {section} at row {i}")
                     for j in rates:
                         if row[j].data_type == "e":
                             flags.append("Excel error")
@@ -152,6 +157,8 @@ def stage(paths):
                         keys.setdefault(key, []).append(result[-1])
                 if not header_seen:
                     raise ValueError(f"Missing {section} header")
+                if section != "Notes" and not has_terms:
+                    raise ValueError(f"Missing {section} rate rows")
     for matches in keys.values():
         if len(matches) > 1:
             for match in matches:
@@ -159,16 +166,32 @@ def stage(paths):
     return dict(format="schedule-review-v1", sources=sources, rows=result)
 
 
+def save_review(report, folder, label):
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}", label):
+        raise ValueError("Use a simple version label without paths")
+    folder.mkdir(mode=0o700, exist_ok=True)
+    target = folder / f"{label}.schedule-review.json"
+    # Publish finished bytes atomically. Two simultaneous imports must never
+    # overwrite each other or expose a partially written review.
+    with tempfile.NamedTemporaryFile(mode="w", dir=folder) as f:
+        json.dump(report, f)
+        f.flush()
+        try:
+            os.link(f.name, target)
+        except FileExistsError:
+            if target.is_symlink() or not target.is_file() or target.read_bytes() != Path(f.name).read_bytes():
+                raise ValueError("Review label already used. Choose a new version label.") from None
+            return False
+    return True
+
+
 if __name__ == "__main__":
     if len(sys.argv) not in (3, 4):
         sys.exit("Expected professional.xlsx facility.xlsx [version-label]")
     label = sys.argv[3] if len(sys.argv) == 4 else "proposed"
-    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}", label):
-        sys.exit("Use a simple version label without paths")
-    report = stage(list(map(Path, sys.argv[1:3])))
-    folder = Path(__file__).resolve().parents[1] / ".local"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", dir=folder, delete=False) as f:
-        json.dump(report, f)
-    os.replace(f.name, folder / f"{label}.schedule-review.json")
-    print(len(report["rows"]), "review rows staged privately")
+    try:
+        report = stage(list(map(Path, sys.argv[1:3])))
+        created = save_review(report, Path(__file__).resolve().parents[1] / ".local", label)
+    except ValueError as error:
+        sys.exit(str(error))
+    print(len(report["rows"]), "review rows staged privately" if created else "review rows already staged")
