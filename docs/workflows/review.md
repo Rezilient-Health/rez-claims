@@ -2,6 +2,10 @@
 
 ```mermaid
 flowchart TD
+TeamView[Choose Integration, Operations, Benefits, Claims Review or Finance] --> WorkList[Count each assigned claim once per view and filter alerts before paging]
+WorkList --> SharedClaim[Open the same claim review as Recent activity]
+SharedClaim --> A
+WorkList --> EvidenceRoute[Open specialist alerts at the relevant exception or payment evidence]
 A[Check role and claim revision] --> B[Select question and affected lines]
 A --> Scope{Specialist viewing their own mixed-file holds?}
 Scope -->|Yes| Read{Current hold list available?}

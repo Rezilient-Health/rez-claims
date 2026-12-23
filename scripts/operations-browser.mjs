@@ -50,13 +50,14 @@ operations: try {
     await route.fulfill({ json: demo.list() });
   });
   const button = (name) => p.getByRole('button', { name, exact: true });
-  const tab = (name) =>
-    p.viewportSize().width <= 740
-      ? p.getByLabel('Operations section').selectOption(name)
-      : p
-          .getByRole('navigation', { name: 'Operations' })
-          .getByRole('link', { name, exact: true })
-          .click();
+  const tab = async (name) => {
+    const nav = p.getByRole('navigation', { name: 'Operations' });
+    const link = nav.getByRole('link', { name, exact: true });
+    await nav.waitFor();
+    if (p.viewportSize().width <= 740) return p.getByLabel('Operations section').selectOption(name);
+    if (await link.count()) return link.click();
+    return nav.getByLabel('More sections').selectOption(name);
+  };
   const check = async () =>
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p.url());
   await p.goto(root + '/demo');
@@ -659,7 +660,7 @@ operations: try {
   await p.setViewportSize({ width: 1280, height: 800 });
   assert.deepEqual(await snapshotRun(), original);
   await evidence.getByRole('link', { name: 'Professional', exact: true }).click();
-  await button('View 837').click();
+  await p.locator('.op-detail').getByRole('button', { name: 'View 837', exact: true }).click();
   await p.getByText('Service lines', { exact: true }).waitFor();
   await p
     .getByRole('dialog')
@@ -668,7 +669,7 @@ operations: try {
   await p.getByText('Selected claim', { exact: true }).waitFor();
   assert.equal(await p.getByRole('dialog').count(), 0);
   await p.goBack();
-  await button('View 837').waitFor();
+  await p.locator('.op-detail').getByRole('button', { name: 'View 837', exact: true }).waitFor();
   await p.getByRole('link', { name: 'Open claim', exact: true }).click();
   const claimId = new URL(p.url()).searchParams.get('claim');
   const brokenLink = await newPage();

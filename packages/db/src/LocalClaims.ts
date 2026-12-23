@@ -81,6 +81,7 @@ import {
   Alerts,
   AlertSettings,
   alertTeams,
+  integrationAlerts,
   remittanceTeam,
   Reference,
   ReferenceDraft,
@@ -1707,7 +1708,13 @@ export function createLocalClaims(
  SELECT requested, result.* FROM unnest(${requested}::text[]) AS filters(requested)
  CROSS JOIN LATERAL (
  WITH issues AS (
- SELECT * FROM routed WHERE filters.requested='' OR team=filters.requested
+ SELECT * FROM routed WHERE (filters.requested='' OR team=filters.requested)
+ AND (${settings.view ?? null}::text IS NULL OR CASE
+   WHEN team IN ('Pricing','Finance') THEN 'Finance'
+   WHEN team='Benefits' THEN 'Benefits'
+   WHEN team='Reviewer' THEN 'Claims Review'
+   WHEN kind=ANY(${integrationAlerts}::text[]) THEN 'Integration'
+   ELSE 'Operations' END = ${settings.view ?? null}::text)
  ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
  SELECT (SELECT count(*)::int FROM issues) total,COALESCE(jsonb_agg(
  jsonb_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))

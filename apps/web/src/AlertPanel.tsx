@@ -26,9 +26,11 @@ export function savedAlertSettings() {
 export function AlertPanel({
   open,
   remember = false,
+  view,
   batch,
 }: {
   remember?: boolean;
+  view?: AlertSettings['view'];
   batch: string | undefined;
   open: (id: string, claim: string | null) => void;
 }) {
@@ -36,12 +38,15 @@ export function AlertPanel({
   function openAlert(row: Alerts['rows'][number]) {
     if (row.kind === 'Replay evidence conflict') {
       const target = new URLSearchParams({ tab: 'Claims', run: row.batch });
+      if (view) target.set('view', view);
       goTo('/operations?' + target, { state: { replayAlert: remember ? 'alerts' : 'run' } });
-    } else if (row.claim && (row.kind === 'Dead letter' || row.kind === 'Remittance mismatch') && remember) {
+    } else if (row.claim && (row.kind === 'Dead letter' || row.kind === 'Remittance mismatch' || row.kind === 'Reservation mismatch') && remember) {
       const target = new URLSearchParams({ tab: 'Exceptions', run: row.batch, claim: row.claim });
+      if (view) target.set('view', view);
       goTo('/operations?' + target, { state: { fromAlerts: true } });
     } else if (row.claim && missingIdentity(row)) {
       const target = new URLSearchParams({ tab: 'Payments', run: row.batch, claim: row.claim });
+      if (view) target.set('view', view);
       goTo('/operations?' + target, { state: { paymentAlert: remember ? 'alerts' : 'run' } });
     } else {
       open(row.batch, row.claim);
@@ -55,7 +60,18 @@ export function AlertPanel({
     page: params.get('alerts') ?? '0',
     team: params.get('alertTeam') ?? undefined,
   });
-  const team = expanded && route.success ? (route.data.team ?? '') : localTeam;
+  const owners = AlertTeam.options.filter(owner => {
+    switch (view) {
+      case 'Finance': return owner === 'Pricing' || owner === 'Finance';
+      case 'Benefits': return owner === 'Benefits';
+      case 'Claims Review': return owner === 'Reviewer';
+      case 'Operations':
+      case 'Integration': return owner === 'Operations' || owner === 'Engineering';
+      default: return true;
+    }
+  });
+  const requested = expanded && route.success ? route.data.team : localTeam;
+  const team = owners.find(owner => owner === requested) ?? '';
   const settings = expanded && route.success ? { ...local, page: route.data.page } : local;
   function update(next: AlertSettings, selectedTeam = team, isOpen = true) {
     setLocal(next);
@@ -72,11 +88,12 @@ export function AlertPanel({
   const selected = selectedOnly ? batch : undefined;
   const { read: readEvidence } = useWorkspaceEvidence();
   const alerts = useQuery({
-    queryKey: ['local-runs', 'alerts', settings, selected, team],
+    queryKey: ['local-runs', 'alerts', settings, selected, team, view],
     refetchInterval: 15000,
     retry: 1,
     queryFn: async () => {
       const params = new URLSearchParams(settings);
+      if (view) params.set('view', view);
       if (team) params.set('team', team);
       if (selected) params.set('batch', selected);
       const r = await readEvidence('/api/local-alerts?' + params);
@@ -94,7 +111,7 @@ export function AlertPanel({
       }}
     >
       <summary aria-live="polite">
-        Operational alerts · {alerts.isError ? 'Unavailable' : (alerts.data?.total ?? 'Checking')}
+        {view ? view + ' alerts' : 'Operational alerts'} · {alerts.isError ? 'Unavailable' : (alerts.data?.total ?? 'Checking')}
       </summary>
       <p>
         {selected ? 'Run ' + selected.slice(0, 6) : 'All synthetic runs'} · Thresholds in minutes
@@ -109,8 +126,8 @@ export function AlertPanel({
               update({ ...settings, page: '0' }, e.target.value);
             }}
           >
-            <option value="">All teams</option>
-            {AlertTeam.options.map((t) => (
+            <option value="">{view ? "All owners in this view" : "All teams"}</option>
+            {owners.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>

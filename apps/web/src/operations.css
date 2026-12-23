@@ -904,3 +904,77 @@
     flex-basis: 100%;
   }
 }
+
+.ops .operations-nav {
+  height: auto;
+  min-height: 58px;
+  gap: 18px;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.ops .operations-nav .team-view {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  color: #52677a;
+  font-weight: 600;
+}
+.ops .operations-nav select {
+  padding: 0 12px;
+  height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--rez-primary);
+}
+.ops .operations-nav a { min-height: 52px; }
+.ops .operations-more { margin-left: auto; }
+.claim-event {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid #e1ebef;
+  position: relative;
+}
+.claim-event:hover, .claim-event:focus-within { background: #f4f8ff; }
+.claim-event .event {
+  border: none;
+  flex: 1;
+  min-width: 0;
+  color: var(--rez-primary);
+  text-decoration: none;
+  padding: 17px 22px;
+  gap: 18px;
+}
+.claim-event .event:focus-visible { outline-offset: -3px; }
+.claim-event .event strong {
+  color: var(--rez-action-blue);
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 86px;
+}
+.claim-event .event > span { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.claim-event .event svg { flex-shrink: 0; color: var(--rez-action-blue); }
+.claim-event .event small { color: #52677a; flex-shrink: 0; }
+.claim-event-title { display: block; font-weight: 650; }
+.claim-event-work, .claim-event-meta { display: block; font-size: 13px; }
+.claim-event-meta { color: #52677a; }
+.operations-claims .event { padding-right: 240px; }
+.operations-claims .event svg { position: absolute; right: 20px; }
+.operations-claims .review-badge { position: absolute; right: 54px; max-width: 170px; }
+@media (max-width: 1040px) {
+  .ops .operations-nav { gap: 10px; padding-bottom: 8px; }
+  .ops .operations-nav a { min-height: 44px; }
+  .operations-claims .event { padding-right: 200px; }
+  .operations-claims .review-badge { max-width: 145px; right: 44px; }
+}
+@media (max-width: 740px) {
+  .ops .operations-nav { display: grid; grid-template-columns: 1fr 1fr; align-items: end; }
+  .ops .operations-nav .team-view { display: grid; gap: 5px; min-width: 0; }
+  .ops .operations-nav select { font-size: 14px; padding-inline: 6px; width: 100%; }
+  .ops .operations-more { display: none; }
+  .claim-event { flex-direction: column; align-items: stretch; }
+  .claim-event .event { display: grid; grid-template-columns: 1fr auto; padding: 14px 38px 14px 14px; gap: 6px; }
+  .claim-event .event > span { grid-column: 1 / -1; }
+  .claim-event .event small { grid-area: 1 / 2; font-size: 12px; }
+  .claim-event .event svg { position: absolute; right: 12px; }
+  .operations-claims .review-badge { position: static; align-self: start; max-width: 90%; margin: 0 14px 12px; min-height: 36px; }
+}

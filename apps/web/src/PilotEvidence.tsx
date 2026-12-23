@@ -225,7 +225,7 @@ export function PilotEvidence({
             <article key={scenario}>
               <div>
                 {c ? (
-                  <Link to={'/operations?tab=Claims&run=' + batch.id + '&claim=' + c.id}>
+                  <Link to={'/operations?tab=Files&run=' + batch.id + '&claim=' + c.id}>
                     {title}
                   </Link>
                 ) : (

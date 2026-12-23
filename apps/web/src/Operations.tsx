@@ -1,3 +1,7 @@
+import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
+import { QueueNavigation } from './queueNavigation.js';
+import { OperationsTeams, teamView, teamCounts, taskView } from './OperationsTeams.js';
+import { useContext, useEffect, useMemo, type MutableRefObject } from 'react';
 import { PayeePanel } from './PayeePanel.js';
 import { ServiceMonitor } from './ServiceMonitor.js';
 import { SchedulePanel } from './SchedulePanel.js';
@@ -47,7 +51,7 @@ import { ReferenceAdmin } from './ReferenceAdmin.js';
 import { ConnectionsEditor } from './Connections.js';
 import { ReviewBadge, ReviewNote, human, label, reasons, notes } from './ReviewReason.js';
 import { useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   bankReferences,
@@ -87,7 +91,7 @@ const tabs = [
 const stamp = (at: string) =>
   new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 const short = (id: string) => id.slice(0, 8);
-const path = (tab: string, run = '', claim = '') =>
+const operationsPath = (tab: string, run = '', claim = '') =>
   '/operations?' + new URLSearchParams({ tab, run, claim });
 function ReturnReview({
   claim,
@@ -203,9 +207,15 @@ function EvidenceSection({
   );
 }
 
-const review = (c: CaseRow) => '/runs?batch=' + c.batch + '&claim=' + c.id;
+export type ClaimsPosition = {
+  key: string;
+  workspace: string | undefined;
+  page: number;
+  query: string;
+  status: string;
+};
 type Action = OpsCommand | LocalCommand;
-export function Operations({ simulation,monitor }: { simulation: boolean; monitor?:boolean }) {
+export function Operations({ simulation, monitor, position }: { simulation: boolean; monitor?:boolean; position: MutableRefObject<ClaimsPosition | null> }) {
   const { read: readEvidence } = useWorkspaceEvidence();
   async function read(url: string, signal: AbortSignal) {
     const r = await readEvidence('/api/' + url, { signal });
@@ -214,11 +224,28 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
   }
   const goTo = useNavigate();
   const location = useLocation();
-  const [params, navigate] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const requestedView = params.get('view');
+  const destination = (target: Record<string, string> | URLSearchParams) => {
+    const next = new URLSearchParams(target);
+    if (requestedView && !next.has('view')) next.set('view', requestedView);
+    return next;
+  };
+  const navigate = (target: Record<string, string> | URLSearchParams) => setParams(destination(target));
+  const path = (tab: string, run = '', claim = '') =>
+    '/operations?' + destination({ tab, run, claim });
   const tab = params.get('tab') || 'Overview';
-  const [query, setQuery] = useState('');
-  const [status, filter] = useState('');
-  const [page, turn] = useState(0);
+  const { workspace } = useContext(QueueNavigation);
+  // Only a return to the same history entry in the same session restores filters.
+  const [saved] = useState(() => position.current?.key === location.key &&
+    position.current.workspace === workspace ? position.current : null);
+  const [query, setQuery] = useState(saved?.query ?? '');
+  const [status, filter] = useState(saved?.status ?? '');
+  const [page, turn] = useState(saved?.page ?? 0);
+  useEffect(() => {
+    if (tab === 'Claims' && !params.get('claim'))
+      position.current = { key: location.key, workspace, page, query, status };
+  }, [tab, params, location.key, workspace, position, page, query, status]);
   const [file, inspect] = useState<IntakeResponse['receipts'][number]>();
   const [note, showNote] = useState<CaseRow>();
   const submitAction = useWorkspaceSubmit();
@@ -235,6 +262,7 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
   });
   const data = index.data;
   const rows = data?.rows ?? [];
+  const counts = useMemo(() => teamCounts(data?.rows ?? []), [data]);
   const focus = rows.find((c) => c.id === params.get('claim'));
   const paymentFocus =
     tab === 'Payments' && (!!params.get('claim') || params.getAll('claim').length > 1);
@@ -334,6 +362,15 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
       </main>
     );
   const { settings, role, runs } = data;
+  const view = teamView(role, params.get('view'));
+  const scoped = tab === 'Claims' && !requestedRun && view !== 'All teams';
+  if (tab === 'Claims' && (params.get('claim') || params.getAll('claim').length > 1)) {
+    if (!focus || params.getAll('claim').length !== 1 || params.getAll('run').length > 1 ||
+        (requestedRun && requestedRun !== focus.batch) || index.isError)
+      return <main><p role="alert">Unable to verify this claim and run.</p>
+        <Link className="claim-button" to="/operations?tab=Claims">Back to Claims</Link></main>;
+    return <Navigate replace to={review(focus)} />;
+  }
   const can = (action: string) => !stale && !mutation.isPending && allowed(role, action);
   const send = (input: Action) => mutation.mutate(input);
 
@@ -408,6 +445,7 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
   const financeAction = action?.team === 'finance';
   const list = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
+      (!scoped || claimTasks(r).some(t => taskView(t) === view)) &&
       (tab !== 'Exceptions' || !owner || exceptionTeams(r).includes(owner)) &&
       (!params.get('run') || focus || r.batch === params.get('run')) &&
       (!status ||
@@ -508,6 +546,19 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
       (t !== 'Audit' || mayAudit) &&
       (!['Patients', 'Employers'].includes(t) || allowed(role, 'register_employer')),
   );
+  const teamAlerts = (
+    <AlertPanel
+      key={view}
+      view={view === 'All teams' ? undefined : view}
+      batch={undefined}
+      remember
+      open={(id, claim) =>
+        goTo(claim ? review({ batch: id, id: claim }) : '/runs?batch=' + id, {
+          state: { workspace, source: 'alerts', fromAlerts: true },
+        })
+      }
+    />
+  );
   function resetTab() {
     turn(0);
     filter('');
@@ -523,40 +574,18 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
           Local claims <Icon name="next" />
         </Link>
       </div>
-      <nav className="demo-tabs" aria-label="Operations">
-        <select
-          className="operation-picker"
-          aria-label="Operations section"
-          value={visibleTabs.includes(tab) ? tab : ''}
-          onChange={(e) => {
-            resetTab();
-            navigate({ tab: e.target.value });
-          }}
-        >
-          {!visibleTabs.includes(tab) && (
-            <option value="" disabled>
-              Choose section
-            </option>
-          )}
-          {visibleTabs.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-        {visibleTabs.map((t) => (
-          <Link key={t} to={path(t)} className={t === tab ? 'active' : ''} onClick={resetTab}>
-            {t}
-          </Link>
-        ))}
-      </nav>
+      <OperationsTeams tab={tab} view={view} visible={visibleTabs} reset={resetTab}
+        navigate={navigate} counts={counts} stale={index.isError} />
       <div className="op-line">
         <span>
           {settings.partner} · {role} · {runs.length} runs · {rows.length} claims
         </span>
         <button
           className="link"
-          onClick={() => client.invalidateQueries({ queryKey: ['operations'] })}
+          onClick={() => {
+            void client.invalidateQueries({ queryKey: ['operations'] });
+            void client.invalidateQueries({ queryKey: ['local-runs', 'alerts'] });
+          }}
         >
           Refresh
         </button>
@@ -597,15 +626,7 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
             ))}
           </div>
           {monitor && <ServiceMonitor />}
-          <AlertPanel
-            batch={undefined}
-            remember
-            open={(id, claim) =>
-              goTo(claim ? path('Claims', id, claim) : '/runs?batch=' + id, {
-                state: { fromAlerts: true },
-              })
-            }
-          />
+          {teamAlerts}
           {data.processing && <Processing data={data} send={send} disabled={!can('schedule')} />}
           <div className="op-grid">
             <section className="panel">
@@ -660,6 +681,7 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
           </section>
         </>
       )}
+      {scoped && teamAlerts}
       {tab === 'Files' && simulation && !focus && <MixedReceipt />}
       {['Claims', 'Files', 'Exceptions'].includes(tab) && (
         <>
@@ -1067,7 +1089,7 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
               <section className="panel">
                 <div className="tools">
                   <h2>
-                    {tab} <em>{list.length}</em>
+                    {scoped ? view + ' claims' : tab} <em>{list.length}</em>
                   </h2>
                   <input
                     type="search"
@@ -1108,6 +1130,30 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
                       ))}
                   </select>
                 </div>
+                {tab === 'Claims' ? (
+                  <div className="operations-claims">
+                    {list.slice(page * 12, page * 12 + 12).map(r => {
+                      const tasks = claimTasks(r);
+                      const relevant = scoped ? tasks.filter(t => taskView(t) === view) : tasks;
+                      const state = r.escalated ? 'Escalated' : r.claim === 'HELD' ? 'On hold'
+                        : r.claim === 'REVIEW' ? 'Ready for review' : human(r.claim);
+                      return (
+                        <ClaimEvent key={r.id} row={r} at={r.at}
+                          reason={reasons(r).length && !r.escalated
+                            ? <ReviewBadge row={r} open={() => showNote(r)} /> : null}>
+                          <span className="claim-event-title">{state} · {r.type === '837I' ? 'Institutional' : r.type === '837P' ? 'Professional' : 'Invalid file'}</span>
+                          <span className="claim-event-work">{relevant.map(t => taskView(t) === 'Integration'
+                            ? 'Integration · ' + t.title : taskLabel(t)).join(' · ')}</span>
+                          <span className="claim-event-meta">
+                            {r.patientLinkProblems ? patientLinkSummary(r) : r.member || 'Member unavailable'}
+                            {' · Run '}{short(r.batch)}
+                            {r.payment !== 'NONE' && ' · Payment ' + (r.returned ? 'returned' : human(r.payment).toLowerCase())}
+                          </span>
+                        </ClaimEvent>
+                      );
+                    })}
+                  </div>
+                ) : (
                 <div className="scroll">
                   <table>
                     <thead>
@@ -1125,11 +1171,6 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
                       {list.slice(page * 12, page * 12 + 12).map((r) => (
                         <tr key={r.id}>
                           <td data-field="Claim / Run">
-                            {tab === 'Claims' ? (
-                              <Link className="link" to={review(r)}>
-                                {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
-                              </Link>
-                            ) : (
                               <button
                                 className="link"
                                 onClick={() => {
@@ -1142,7 +1183,6 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
                               >
                                 {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
                               </button>
-                            )}
                             <small>
                               {!inExceptions && short(r.batch) + ' · '}
                               {r.patientLinkProblems ? patientLinkSummary(r) : r.member}
@@ -1151,8 +1191,6 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
                           <td data-field="Received">{stamp(r.at)}</td>
                           <td data-field={tab === 'Files' ? 'Inbound / archive' : 'Claim'}>
                             {tab === 'Files' ? preview(r) : human(r.claim)}
-                            {tab === 'Claims' &&
-                              claimTasks(r).map((t) => <small key={t.stage + t.title}>{taskLabel(t)}</small>)}
                           </td>
                           <td
                             data-field={
@@ -1186,8 +1224,10 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
                     </tbody>
                   </table>
                 </div>
-                {!list.length && <p className="empty">No matching claims.</p>}
-                <div className="op-line">
+                )}
+                {!list.length && <p className="empty">{scoped && !query && !status
+                  ? 'No claims currently need ' + view + ' review.' : 'No matching claims.'}</p>}
+                {(tab !== 'Claims' || list.length > 12 || page > 0) && <div className="op-line">
                   <button className="link" disabled={!page} onClick={() => turn(page - 1)}>
                     Previous
                   </button>
@@ -1199,7 +1239,7 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
                   >
                     Next
                   </button>
-                </div>
+                </div>}
               </section>
             </>
           )}
@@ -1771,7 +1811,12 @@ function SettingsMenu({ data, save, editable, disabled }: {
       {sections.map(({ id, name }) => (
         <button key={id} className="claim-button" aria-pressed={active.id === id}
           onClick={() => {
-            if (active.id !== id) navigate({ tab: 'Settings', section: id });
+            if (active.id !== id) {
+              const next = new URLSearchParams({ tab: 'Settings', section: id });
+              const view = params.get('view');
+              if (view) next.set('view', view);
+              navigate(next);
+            }
           }}>{name}</button>
       ))}
     </nav>
@@ -1918,7 +1963,7 @@ function Processing({
           {waiting.length} processing · {stopped.length} stopped
         </span>
         {p.last && (
-          <Link className="link" to={path('Tests', p.last)}>
+          <Link className="link" to={operationsPath('Tests', p.last)}>
             Last scheduled run
           </Link>
         )}

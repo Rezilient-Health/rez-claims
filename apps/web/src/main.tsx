@@ -4,7 +4,7 @@ import { WorkspaceEvidence, WorkspaceSubmit } from './commandAccess.js';
 import { allowed, commandWorkspace, type Operator } from '@rez-claims/contracts';
 import { EmployeeSession, employeeSession, useEmployeeSession } from './EmployeeSession.js';
 import { Queue } from './Queue.js';
-import { Operations } from './Operations.js';
+import { Operations, type ClaimsPosition } from './Operations.js';
 import { LocalRunPage } from './LocalRunPage.js';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -158,6 +158,8 @@ function Workspace() {
         session.data?.workspaceKey,
       ]);
   const queue = queueNavigation(workspace, location);
+  const claimsPosition = useRef<ClaimsPosition | null>(null);
+  useLayoutEffect(() => { claimsPosition.current = null; }, [workspace]);
   const role = session.data?.role;
   const scope = role && !publicDemo ? commandWorkspace(role, session.data?.workspaceKey) : undefined;
   useLayoutEffect(() => interrupt(null), [location.pathname]);
@@ -229,7 +231,7 @@ function Workspace() {
             <Route path="/" element={<ReviewHome role={session.data?.role} />} />
             <Route
               path="/operations"
-              element={<Operations monitor={session.data?.mode==='managed' && !!session.data.serviceMonitor} simulation={session.data?.mode === 'simulation'} />}
+              element={<Operations position={claimsPosition} monitor={session.data?.mode==='managed' && !!session.data.serviceMonitor} simulation={session.data?.mode === 'simulation'} />}
             />
             <Route path="/operations/intake" element={
               <main>

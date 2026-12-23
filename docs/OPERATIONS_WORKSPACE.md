@@ -2,6 +2,22 @@
 
 Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake shows only the walkthrough submissions.
 
+## Team views
+
+Choose **Team view** to open assigned claims. The number beside a team counts distinct claims with work for that team before search and status filters. A claim can have separate tasks for two teams. Operational alerts have their own count and owner filter. The schedule inbox is separate. A direct link to a run shows that run across teams.
+
+| View | Work shown | Default session |
+| --- | --- | --- |
+| Integration | Intake and remittance work assigned to the administrator, including file delivery | Select explicitly |
+| Operations | Other administrator tasks, exceptions and audit | Administrator |
+| Benefits | Eligibility, roster and plan evidence | Benefits |
+| Claims Review | Review, holds and specialist findings | Reviewer |
+| Finance | Pricing, payments and reconciliation | Pricing or Finance |
+
+Sandbox and observer sessions start with **All teams**. Integration uses existing permissions. Pricing and Finance retain separate action permissions. Switching views changes the list and navigation only. More sections keeps other permitted tools available. The mobile section picker groups these same tools.
+
+Open a claim by selecting its row or pressing Enter. Recent activity opens the same review. Back to Claims restores the last search, status and page in that session. Specialist alerts can open exception, replay or payment evidence directly. Return to alerts to resume the same page.
+
 ## Verify an original 837
 
 From the Review queue, open **Verify original 837** for the reason, then open the claim and select **Analyze 837**. Select a segment and field to inspect its meaning and submitted value. Compare the service lines with the stored claim. From File intake, select a receipt and use **Analyze 837** to inspect the same source. From an 835, use **Open original 837**.
