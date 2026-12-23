@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
-import { generatedPair, reviewEnvelope, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
+import { generatedPair, reviewEnvelope, segmentLinks, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
 import { explain, fieldUsage, segmentName, position } from './ediFields.js';
 
 const formats = ['837P','837I','835'] as const;
@@ -33,6 +33,7 @@ export function EdiInspector({ profile, identify, evidence }: {
     point: Pick<ExamplePosition, 'segment' | 'element' | 'tag'> & { format?: string };
     sourceLabel?: string;
     control?: number;
+    projection?: true;
   };
 }) {
   const [format, select] = useState<Format>(profile?.professional ? '837P' : profile?.institutional ? '837I' : '835');
@@ -54,7 +55,8 @@ export function EdiInspector({ profile, identify, evidence }: {
   const slots = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef(false);
   function focusField() {
-    const target = slots.current?.querySelector<HTMLButtonElement>('button[aria-pressed=true]');
+    const target = slots.current?.querySelector<HTMLButtonElement>('button[aria-pressed=true]') ??
+      slots.current?.parentElement?.querySelector<HTMLButtonElement>('.x12-fields button[aria-pressed=true]');
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'center', inline: 'nearest' });
   }
@@ -77,7 +79,18 @@ export function EdiInspector({ profile, identify, evidence }: {
   const picker = useRef<HTMLInputElement>(null);
   const { segments, element, component, repetition, terminator } = evidence?.source ?? file ?? example(format);
   const outbound = segments.find(s => s[0] === 'ST')?.[1] === '835';
-  const context = reviewEnvelope(segments, index);
+  const projection = evidence?.projection;
+  const envelope = projection ? undefined : reviewEnvelope(segments, index);
+  const context = envelope ?? segmentLinks(segments, index, outbound);
+  // Include omitted trailing positions only in the field index. Never pad
+  // or rewrite the received segment, its separators or the raw file view.
+  function positions(r: string[]) {
+    const fields = r.slice(1).map((_, i) => i + 1);
+    if (!projection) {
+      for (const n of fieldUsage(r, 0, outbound).missing) if (n >= r.length) fields.push(n);
+    }
+    return fields;
+  }
   const row = segments[index]!;
   const value = row[field] ?? '';
   const detail = explain(row,field,outbound,profile);
@@ -89,9 +102,10 @@ export function EdiInspector({ profile, identify, evidence }: {
   }
   const matches = segments.flatMap((r,i) => {
     const needle = query.trim().toLowerCase();
-    const at = !needle || label(r).toLowerCase().includes(needle) ? 1 : r.findIndex((v,n) =>
-      v.toLowerCase().includes(needle) || (n && (position(r[0],n) + ' ' + explain(r,n,outbound,profile).title).toLowerCase().includes(needle)));
-    return at < 0 ? [] : [{ i, at: Math.max(1,at) }];
+    const at = !needle || label(r).toLowerCase().includes(needle) || r[0].toLowerCase().includes(needle)
+      ? 1 : positions(r).find(n => r[n]?.toLowerCase().includes(needle) ||
+        (position(r[0],n) + ' ' + explain(r,n,outbound,profile).title).toLowerCase().includes(needle));
+    return at === undefined ? [] : [{ i, at }];
   });
   const [cursor, setCursor] = useState<number>();
   const tabStop = matches.find(match => match.i === (cursor ?? index))?.i ?? matches[0]?.i;
@@ -120,9 +134,9 @@ export function EdiInspector({ profile, identify, evidence }: {
       {file && <button className="claim-button" onClick={reset}>Clear file</button>}
     </div>}
     <p>{evidence?.sourceLabel ?? <>{evidence ? evidence.point.format + ' · Generated evidence' : file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile?.partner || 'partner') : (profile?.partner || 'Partner') + ' → Rezilient'}</>} · {segments.length} segments</p>
-    {context.message
-      ? <p role="alert">Envelope needs review · {context.message}</p>
-      : <p>Envelope counts and controls match · {context.transactions} {context.transactions === 1 ? 'transaction' : 'transactions'}</p>}
+    {!envelope ? <p>Demo fields only · Envelope checks apply to complete test files.</p> : envelope.message
+      ? <p role="alert">Envelope needs review · {envelope.message}</p>
+      : <p>Envelope counts and controls match · {envelope.transactions} {envelope.transactions === 1 ? 'transaction' : 'transactions'}</p>}
     {evidence ? <div className="x12-shortcuts">
       {evidence.control !== undefined && <button type="button" className="claim-button"
         disabled={!query && index === evidence.control && field === 2}
@@ -176,7 +190,7 @@ export function EdiInspector({ profile, identify, evidence }: {
         {context.transaction !== undefined && <div role="group" className="x12-context" aria-label="Selected segment context">
           {([['Transaction', context.transaction], ['Claim', context.claim], ['Service', context.service]] as const)
             .map(([name, at]) => at === undefined ? null : <button type="button" key={name}
-              disabled={at === index && !query} onClick={() => { navigate(at, at === context.transaction ? 2 : 1); }}>
+              disabled={at === index && !query} onClick={() => { navigate(at, at === context.transaction && !projection ? 2 : 1); }}>
               {name} · {segments[at]![0]} {at + 1}
             </button>)}
         </div>}
@@ -189,9 +203,9 @@ export function EdiInspector({ profile, identify, evidence }: {
         </div>
         <div className="x12-detail" aria-live="polite">
           <strong>{detail.id} · {detail.title}</strong>
-          <p>{value.trim() || (value ? 'Blank padding' : 'Empty position')}{detail.decoded && ' · ' + detail.decoded}</p>
-          <small>{usage}</small>
-          {!!missing.length && <b className="x12-missing">Missing from this segment · {missing.join(', ')}</b>}
+          <p>{field >= row.length ? 'Not present in this segment' : value.trim() || (value ? 'Blank padding' : 'Empty position')}{detail.decoded && ' · ' + detail.decoded}</p>
+          {!projection && <small>{usage}</small>}
+          {!projection && !!missing.length && <b className="x12-missing">Missing from this segment · {missing.map(n => position(row[0], n)).join(', ')}</b>}
           {detail.hint && <p>{detail.hint}</p>}
           {composite && value.split(component).map((v,i) =>
             <p key={i}>{detail.id}-{i+1} · {['SV101','SV202','SVC01'].includes(detail.id)
@@ -205,9 +219,9 @@ export function EdiInspector({ profile, identify, evidence }: {
           </>}
         </div>
         <div className="x12-fields">
-          {row.slice(1).map((v,k) => <button key={k} aria-pressed={field === k+1}
-            onClick={() => inspect(k+1)}><b>{position(row[0],k+1)}</b>
-            <span>{explain(row,k+1,outbound,profile).title}</span><code>{v.trim() || '∅'}</code></button>)}
+          {positions(row).map(n => <button key={n} aria-pressed={field === n}
+            onClick={() => inspect(n)}><b>{position(row[0],n)}</b>
+            <span>{explain(row,n,outbound,profile).title}</span><code>{n >= row.length ? 'Not present' : row[n].trim() || '∅'}</code></button>)}
         </div>
       </div>
     </div>

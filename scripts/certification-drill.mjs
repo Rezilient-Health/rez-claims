@@ -132,8 +132,20 @@ export async function checkCertification(page, panel, local, origin, headers, db
   assert.deepEqual(await labels.allTextContents(), ['Reply accepted', '0 / 7 passed', 'Reply declined']);
   assert.equal(await scenario.inputValue(), '');
   await scenario.selectOption('Replay');
+  await region.locator('[name=result]').selectOption('Pass');
+  await region.locator('[name=reference]').fill('SYN-REPLAY');
+  await region.locator('[name=date]').fill(plan.date);
   await region.getByRole('checkbox').check();
   await scenario.selectOption('Correction');
+  for (const field of ['result', 'reference', 'date'])
+    assert.equal(await region.locator('[name=' + field + ']').inputValue(), '', field);
+  await region.getByText(/Link the corrected 835/).waitFor();
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (process.env.CERT_SHOTS)
+      await region.screenshot({ path: process.env.CERT_SHOTS + 'case-' + width + '.png' });
+  }
+  await page.setViewportSize(original);
   assert.equal(await region.getByRole('checkbox').isChecked(), false);
   assert.equal(await post({...outbound, base:3, reference:'SYN-OUT-RETEST'}),200);
   assert.equal(await post({...response, format:'835', base:4, reference:'SYN-OUT-REPLY'}),400);

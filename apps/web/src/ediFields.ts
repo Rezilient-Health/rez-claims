@@ -137,6 +137,6 @@ export function fieldUsage(row: string[], field: number, outbound: boolean) {
   const scope = envelope ? 'the test envelope' : 'the local 837 and 835 comparison';
   const usage = required.includes(field) ? 'Required for ' + scope :
     optional ? 'Optional for ' + scope : 'Check the partner guide for field requirements';
-  const missing = required.filter(n => !row[n]?.trim()).map(n => position(tag, n));
+  const missing = required.filter(n => !row[n]?.trim());
   return { usage, missing };
 }

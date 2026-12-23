@@ -161,6 +161,12 @@ try {
         await page.locator('.review-checks > summary').click();
         await button('Analyze 837').click();
         const received = page.getByRole('dialog', { name: 'Demo 837' });
+        await received.getByText(/Demo fields only/).waitFor();
+        assert.equal(await received.getByRole('alert').count(), 0);
+        await received.getByRole('searchbox').fill('DTP03');
+        await received.locator('.x12-list button').last().click();
+        await received.getByRole('button', { name: /Service · LX/ }).click();
+        await received.locator('.x12-detail').getByText(String(c.lines.length), { exact: true }).waitFor();
         for (const [query, expected] of [
           ['SV102', '185.00'], ['DTP03', '20261208'], ['CLM02', '267.50'], [c.member, c.member],
         ]) {
@@ -428,6 +434,14 @@ try {
           await drawer.getByText('Demo · Run 2').waitFor();
           await drawer.getByRole('button', { name: 'Analyze 835' }).click();
           const advice = page.getByRole('dialog', { name: 'Demo 835' });
+          await advice.getByText(/Demo fields only/).waitFor();
+          assert.equal(await advice.getByRole('alert').count(), 0);
+          await advice.getByRole('searchbox').fill('DTM02');
+          await advice.locator('.x12-list button').first().click();
+          await advice.getByRole('button', { name: /Service · SVC/ }).click();
+          await advice.getByRole('button', { name: /Claim · CLP/ }).click();
+          assert.equal(await advice.locator('.x12-missing').count(), 0);
+          if (process.env.EDI_SHOTS) await advice.screenshot({path:process.env.EDI_SHOTS+'demo-'+width+'.png'});
           await advice.getByRole('searchbox').fill('TRN02');
           if (width === 390) await advice.locator('.x12-list button').click();
           else {

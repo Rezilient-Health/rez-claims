@@ -215,6 +215,29 @@ export function exampleRemittance(form: '837I' | '837P') {
 }
 
 
+// Position links only. Call directly for the in-memory Demo projection, which
+// has no interchange. Received files must pass reviewEnvelope first.
+export function segmentLinks(segments: string[][], selected: number, outbound: boolean) {
+  let transaction: number | undefined;
+  let claim: number | undefined;
+  let service: number | undefined;
+  for (let i = 0; i <= selected; i++) {
+    const tag = segments[i]?.[0];
+    if (tag === 'ST' || tag === 'SE') {
+      transaction = tag === 'ST' ? i : undefined;
+      claim = service = undefined;
+    } else if (tag === 'HL' || tag === 'PLB' || (outbound && tag === 'LX')) {
+      claim = service = undefined;
+    } else if (tag === (outbound ? 'CLP' : 'CLM')) {
+      claim = i;
+      service = undefined;
+    } else if (claim !== undefined && tag === (outbound ? 'SVC' : 'LX')) {
+      service = i;
+    }
+  }
+  return { transaction, claim, service };
+}
+
 // Read-only structural evidence. Keep malformed test files inspectable without
 // treating a segment from a neighboring transaction as a claim or service.
 export function reviewEnvelope(segments: string[][], selected: number) {
@@ -224,23 +247,7 @@ export function reviewEnvelope(segments: string[][], selected: number) {
       usage: 'T',
       versions: outbound ? [guides['835']] : [guides['837P'], guides['837I'], 'FIXTURE'],
     });
-    let transaction: number | undefined;
-    let claim: number | undefined;
-    let service: number | undefined;
-    for (let i = 0; i <= selected; i++) {
-      const tag = segments[i]?.[0];
-      if (tag === 'ST' || tag === 'SE') {
-        transaction = tag === 'ST' ? i : undefined;
-        claim = service = undefined;
-      } else if (tag === 'HL' || tag === 'PLB' || (outbound && tag === 'LX')) {
-        claim = service = undefined;
-      } else if (tag === (outbound ? 'CLP' : 'CLM')) {
-        claim = i;
-        service = undefined;
-      } else if (claim !== undefined && tag === (outbound ? 'SVC' : 'LX')) {
-        service = i;
-      }
-    }
+    const { transaction, claim, service } = segmentLinks(segments, selected, outbound);
     return { transactions, transaction, claim, service };
   } catch (error) {
     const reason = error instanceof Error ? error.message : '';
