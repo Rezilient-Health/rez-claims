@@ -1,3 +1,4 @@
+import { invalidVoidHistory } from './voidHistory.js';
 import { payeeWorkspace } from './payeeWorkspace.js';
 import { correctionAudit } from './correctionAudit.js';
 import { isDeepStrictEqual } from 'node:util';
@@ -74,7 +75,7 @@ export async function currentPolicy(tx: Tx, p: ProcessingPolicy) {
 export type ScheduleHost = {
   profiles: readonly unknown[];
   finance?: ManagedSettings['finance'];
-  assignments?: ReadonlyMap<string, { sha256: string }>;
+  assignments?: ReadonlyMap<string, ManagedSettings['receipts'][number]>;
   route: ClaimRoute;
   readVerifiedArchive: (hash: string) => Promise<Uint8Array | null | undefined>;
 };
@@ -404,6 +405,21 @@ export function scheduleWorkspace(
  AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id AND n.ordinal=t.ordinal AND n.revision>t.revision)
  ORDER BY r.outcome IS NOT NULL,t.id`
           : [];
+        const voids = rows.flatMap(row => {
+          const a = host.assignments?.get(row.receipt + '/' + row.ordinal);
+          return a && (row.data.unpaidVoid || row.data.settlement) && digest(a) === row.data.assignmentHash
+            ? [a] : [];
+        });
+        if (p && voids.length) {
+          const invalid = await invalidVoidHistory(tx, p, voids);
+          for (const row of rows) {
+            if (!invalid.has(row.receipt + '/' + row.ordinal)) continue;
+            row.steps = [];
+            delete row.data.unpaidVoid;
+            row.data.settlement = null;
+            row.data.followup = 'VERIFY_VOID_HISTORY';
+          }
+        }
         return ScheduleInbox.parse({
           outstanding: p && employee.role === 'admin' ? (await stale(tx, p)).length : 0,
           active: p ? summary(p) : null,
