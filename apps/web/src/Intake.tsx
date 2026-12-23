@@ -12,7 +12,7 @@ import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { IntakeResponse, mixedResponsePreview } from '@rez-claims/contracts';
+import { IntakeResponse, intakeRoute, mixedResponsePreview } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
 const filters = ['All receipts', 'Unique files', 'Duplicates', 'Control conflicts'] as const;
@@ -438,7 +438,9 @@ export function FileDetail({
                 {canBrowse && <PatientHistoryLink onNavigate={dismiss} claimId={claim.claimId} />}
                 {claim.intake.reasons.map((reason) => (
                   <p key={reason}>
-                    {notes[reason]?.[1] ?? reasonLabel(reason)} <strong>Next step</strong> ·{' '}
+                    <strong>{intakeRoute(reason).owner} · {reasonLabel(reason)}</strong>
+                    <br />
+                    {notes[reason]?.[1] ?? reasonLabel(reason)}{' '}
                     {notes[reason]?.[2] ?? 'Review the original claim.'}
                   </p>
                 ))}

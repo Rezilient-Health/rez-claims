@@ -23,7 +23,12 @@ P1 --> P2{Claim intake on hold?}
 P2 -->|Yes| P3[Claims Review checks evidence. No response sent]
 P2 -->|No| P4[Preview 277CA per claim. No response sent]
 P4 --> J{Claim passed intake?}
-J -->|No| K[Keep intake hold or rejection and skip eligibility]
+J -->|No| REJECT{Which intake edits failed?}
+REJECT -->|Duplicate| DUP[Claims Review compares the earlier segment and preserves both submissions]
+REJECT -->|Other edits| EDIT[Operations checks each failed field against the source and assigned requirements]
+EDIT --> FIX[Request corrections from the submitter when needed. Preserve original controls]
+DUP --> K[Keep rejection and skip eligibility]
+FIX --> K
 J -->|Yes| L[Verify patient link and compare each service date]
 L --> LA{Site history matches audit?}
 LA -->|No| LB[Admin reconciles site records. Hold only this claim and hide all quotes]

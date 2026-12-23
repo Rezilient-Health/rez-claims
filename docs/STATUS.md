@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.2 Scenario inventory · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.3 Evidence retrieval · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 1.2 Intake coverage review
+
+RP-1790 and RP-1727 · Added 18 parsed 837P and 837I examples across the seven mixed intake findings, including combined edits. The receipt and inventory now share role routing. Operations checks the affected fields. Claims Review compares duplicates. A possible match remains on hold. These checks do not authorize payment or send acknowledgments.
+
+496 local checks passed. Verified mobile and desktop receipt findings, exact and possible duplicate outcomes, invalid billing identifiers, mixed-file isolation and all diagrams. The revised intake diagram still requires approval. Partner-specific edits and coding ownership remain open under R08 and R10.
 
 ## December 22 · 8.9 and 9.1 Release evidence and employee grants
 
@@ -518,17 +524,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 9.1 Internal access foundation · local, pending acceptance |
-| Current item | 1.2 Scenario inventory · RP-1790 |
+| Previous item | 1.2 Scenario inventory · local, pending acceptance |
+| Current item | 1.3 Evidence retrieval · RP-1790 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-release-references / ff13160 |
-| Scope / paths | Release checklist, scope references, managed employee and revocation drills |
-| Next concrete step | Compare the executable scenario inventory to the supported claim and remittance paths for remaining coverage gaps. |
-| Next item in phase | 1.3 Evidence retrieval |
-| Next queued package | 1.3 Evidence retrieval |
+| Branch / base | work/rp-1790-intake-guidance / caf364b |
+| Scope / paths | Intake decision routing, mixed-file evidence and generated 837 examples |
+| Next concrete step | Verify that each assisted and manual comparison uses only the current claim, source revision and authorized evidence. |
+| Next item in phase | 1.4 AI instructions and adapters |
+| Next queued package | 1.4 AI instructions and adapters |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 495 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 496 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.7 Revenue Integrity

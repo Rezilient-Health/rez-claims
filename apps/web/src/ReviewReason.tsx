@@ -202,7 +202,7 @@ export const notes: Record<string, Note> = {
   ],
   EXACT_DUPLICATE: [
     'Duplicate',
-    'This is an exact duplicate. The claim reference, member, billing provider and service dates match an earlier accepted submission.',
+    'This is an exact duplicate. The claim reference, member, billing provider, dated services and charges match a prior submission.',
     'Compare the original receipt. A confirmed duplicate stays rejected with no payment or resubmission.',
   ],
   POTENTIAL_DUPLICATE: [
@@ -228,7 +228,7 @@ export const notes: Record<string, Note> = {
   INVALID_NPI_CHECKSUM: [
     'Invalid NPI',
     'The billing provider identifier failed its check digit validation.',
-    'Verify the billing NPI.',
+    'Verify the submitted digits and request a corrected identifier before checking the provider roster.',
   ],
   PROVIDER_NOT_ON_LIST: [
     'Provider missing',
