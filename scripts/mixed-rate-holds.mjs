@@ -120,7 +120,20 @@ export async function checkMixedRates(root, url, db, receipts, first) {
     assert.equal((await read()).eligibility.outcome,outcome);
   };
 
+  const unconfirmed = (await read()).eligibility.lines[1];
+  const pending = {
+    action: 'confirm_site', receipt: original, claim: claim.claimId,
+    lineNo: 2, date: unconfirmed.date, system: 'SYN-X', location: 'SYN-SOUTH',
+    source: 'SYN-DOC-2', context: unconfirmed.site.context, revision: 0, confirmed: true,
+  };
   await save(1,'SYN-NORTH');
+  // The first line now affects funding. A confirmation opened before that
+  // selection must be reviewed again, even though line two itself is unchanged.
+  await assert.rejects(receipts.confirmSite(pending, 'benefits'), /STALE/);
+  assert.deepEqual((await read()).eligibility.lines[1].site.history, []);
+  assert.equal((await db.query(
+    "SELECT count(*)::int n FROM audit_events WHERE entity='service_site' AND entity_id=$1",
+    [claim.claimId])).rows[0].n, 1);
   assert.equal((await read()).eligibility.lines[0].site.comparison,undefined);
   await save(2,'SYN-SOUTH');
   await check('finance','Funding conflict');

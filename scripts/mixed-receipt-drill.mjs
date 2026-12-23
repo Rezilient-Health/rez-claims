@@ -303,6 +303,21 @@ await browserSandbox(async ({ url, root: base, db }) => {
       await assert.rejects(receipts.confirmSite({...command,...patch},'reviewer'));
     for (const role of ['pricing','finance','admin','observer'])
       await assert.rejects(receipts.confirmSite(command,role),/FORBIDDEN/);
+    // A changed schedule on a candidate route invalidates a pending site
+    // confirmation. Its sibling claims retain their own evidence.
+    const scheduleSiblings = async () => (await receipts.detail(original.id,true,'reviewer')).claims.slice(1);
+    const untouched = await scheduleSiblings();
+    const scheduleQuery = "UPDATE local_references SET digest=$1 WHERE version='SYN-LAB-SOUTH'";
+    const scheduleDigest = (await db.query("SELECT digest FROM local_references WHERE version='SYN-LAB-SOUTH'")).rows[0].digest;
+    await db.query(scheduleQuery,['a'.repeat(64)]);
+    try {
+      await assert.rejects(receipts.confirmSite(command,'reviewer'), /STALE/);
+      assert.deepEqual((await readSite()).history,currentSite.history);
+      assert.deepEqual(await scheduleSiblings(), untouched);
+    } finally {
+      await db.query(scheduleQuery,[scheduleDigest]);
+    }
+    assert.deepEqual(await readSite(), currentSite);
     const writes = await Promise.allSettled([receipts.confirmSite(command,'reviewer'), receipts.confirmSite(command,'benefits')]);
     assert.equal(writes.filter(r => r.status === 'fulfilled').length,1);
     await assert.rejects(receipts.confirmSite(command,'reviewer'));
