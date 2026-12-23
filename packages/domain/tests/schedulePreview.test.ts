@@ -79,6 +79,12 @@ test('outpatient fixed cases are single events, inpatient and benchmark rules re
   const example = simulateSchedule([op], input);
   assert.equal(example.kind, 'example');
   assert.equal(example.perLineCents, 2999);
+  const duplicate = { ...op, row: op.row + 1, fields: ['', 'OP', ' EXAMPLE ', 'Per Case', '', '42'] };
+  const conflict = simulateSchedule([op, duplicate], input);
+  assert.equal(conflict.kind, 'review');
+  assert.deepEqual(conflict.sources, [op, duplicate]);
+  assert.equal(simulateSchedule([op, { ...duplicate, section: 'IP' }], input).kind, 'example');
+  assert.equal(simulateSchedule([{ ...op, fields: ['', 'OP', ' ', 'Per Visit', '', '42'] }], input).kind, 'review');
   assert.equal(simulateSchedule([op], { ...input, units: '2' }).kind, 'review');
   for (const method of ['', 'Per Diem', 'POC', '% of Medicare', 'POC Per Case']) {
     assert.equal(

@@ -18,7 +18,9 @@ await browserSandbox(async ({ url, root }) => {
             section,
             sheet: 'Test',
             row: j + 1,
-            fields: ['TEST1', '', section],
+            fields: section === 'OP'
+              ? ['', 'OP', j === 1 ? 'Visit' : j === 2 ? ' VISIT ' : 'Service ' + j, 'Per Visit', '', '42']
+              : ['TEST1', '', section],
             flags: j % 4 === 0 ? ['Check'] : [],
           })),
         );
@@ -49,6 +51,18 @@ await browserSandbox(async ({ url, root }) => {
         assert.equal(await page.getByLabel('Filter schedule').inputValue(), 'OP');
         await scope.getByRole('button', { name: /Outpatient/ }).click();
         assert.equal(await page.getByLabel('Filter schedule').inputValue(), '');
+        // A review copy created before facility duplicate detection has no flags here.
+        const simulator = page.getByRole('region', { name: 'Private rate simulator' });
+        await simulator.getByLabel('Schedule section').selectOption('OP');
+        await simulator.getByLabel('Facility service').selectOption('2');
+        await simulator.getByText(/Resolve the conflicting source rows/).waitFor();
+        await simulator.getByText(/2 source rows/).waitFor();
+        for (const width of [1440, 768, 320]) {
+          await page.setViewportSize({width, height: 900});
+          assert.ok(await simulator.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.SCOPE_SHOTS)
+            await simulator.screenshot({path: process.env.SCOPE_SHOTS + 'conflict-' + width + '.png'});
+        }
         await page.getByRole('button', { name: 'Clear schedule' }).click();
         assert.equal(await scope.count(), 0);
         console.log('Schedule coverage filters and layout verified at 320, 768 and 1440 pixels.');

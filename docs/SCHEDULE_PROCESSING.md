@@ -176,6 +176,8 @@ Run node scripts/schedule-inbox-browser.mjs against the built workspace to exerc
 
 ## Verified proposal intake · RP-1730
 
+Private workbook intake checks the professional, ASP and facility headers and rejects omitted cells, formulas and fractional numeric identifiers. It preserves the workbook decimal text for precision review. Outpatient and inpatient services are grouped separately. A missing service name or repeated name within a setting requires review, even for older preview files. Compare the conflicting source rows with the contract owner before preparing an inactive proposal.
+
 The host constructs the store with an independently provisioned Ed25519 public key. Only isolated fixture callers explicitly select synthetic-fixtures. No browser upload, partner key or production importer is configured.
 
 For the internal test format, supply source bytes plus a detached signature over the UTF-8 prefix `rez-claims/proposal/v1\n` followed by JSON.stringify of the parsed Schedule. This binds the source SHA-256, dates, version, reference, settings, modifiers and integer terms. The test format needs independent approval before any partner use.

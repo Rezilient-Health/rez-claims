@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1730 · 3.1 Schedule intake · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1787 · 3.2 Plan resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.1 Fee schedule intake
+
+RP-1730 · Reproduced a missing header that bypassed review and a numeric field that lost precision during staging. Check all three required headers and the worksheet bounds, preserve the original decimal token, and flag repeated facility service names within each setting. Older previews also show the conflicting rows and withhold the example amount.
+
+Passed 480 local tests, synthetic workbook cases, signed proposal intake in disposable PostgreSQL, schedule preview and workflow rendering. Reviewed phone, tablet and desktop layouts. No private workbook was imported or activated. R06, R07 and R09, workflow sign-off and production provisioning remain open.
 
 ## December 22 · 2.8 Corrected remittance and 2.9 financial authority
 
@@ -336,15 +342,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.8 Corrected remittance · local, pending acceptance |
-| Current item | 3.1 Schedule intake · RP-1730 |
+| Previous item | 3.1 Schedule intake · local, pending acceptance |
+| Current item | 3.2 Plan resolution · RP-1787 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1746-correction-fields / d929fa0 |
-| Scope / paths | Void and replacement test 835 field validation, schedule workflow and Finance drills |
-| Next concrete step | Verify signed source and workbook intake against dates, precision, settings, duplicate and overlapping entries. |
-| Next item in phase | 3.2 Plan resolution |
-| Next queued package | 3.2 Plan resolution |
+| Branch / base | work/rp-1730-intake-structure / f05e8a6 |
+| Scope / paths | Private staging, proposal preview, workbook and schedule source checks |
+| Next concrete step | Trace dated employer, enrollment, plan and fee schedule selection. Verify missing and conflicting versions. |
+| Next item in phase | 3.3 Written clarification |
+| Next queued package | 3.3 Written clarification |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
