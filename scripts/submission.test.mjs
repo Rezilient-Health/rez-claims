@@ -510,3 +510,42 @@ test('pay-to presence follows the billing hierarchy and excludes address text', 
   assert.deepEqual(claims.map(c => !!c.payToAddressPresent), [true, false]);
   assert.doesNotMatch(JSON.stringify(claims), /TEST ADDRESS/);
 });
+
+for (const form of ['office', 'outpatient']) for (const change of ['archive', 'link', 'size', 'identity', 'missing']) {
+  test(form + ' changed ' + change + ' cannot claim an interchange control during managed intake', async () => {
+    const id = crypto.randomUUID();
+    const original = Buffer.from(source(form));
+    const replacement = Buffer.from(source(form === 'office' ? 'outpatient' : 'office'));
+    const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+    const receipts = [{id, ordinal:1, sha256:digest(original)}];
+    const stages = [];
+    let reads = 0, registrations = 0, processed = 0;
+    const workspace = {
+      activeRevision: async () => 1,
+      process: async () => { processed++; },
+    };
+    const tick = managedTick({workspace, receipts}, {
+      archiveMetadata: async () => {
+        const changed = ++reads > 1;
+        if (changed && change === 'missing') return null;
+        const bytes = changed && change === 'archive' ? replacement : original;
+        const sha256 = digest(bytes);
+        return {
+          receipt_id: changed && change === 'identity' ? crypto.randomUUID() : id,
+          archive_ref: sha256 + '.bin', sha256,
+          size: BigInt(bytes.length + (changed && change === 'size' ? 1 : 0)),
+          duplicate_of: changed && change === 'link' ? crypto.randomUUID() : null,
+        };
+      },
+      registerTestControl: async () => { registrations++; return null; },
+    }, {
+      intakeQuarantined: async () => false,
+      readVerifiedArchive: async sha => sha === digest(original) ? original : replacement,
+      recordIntakeStage: async (...args) => { stages.push(args[4]); },
+    });
+    await assert.rejects(tick(), /SCHEDULE_RECHECK_PENDING/);
+    assert.equal(registrations, 0);
+    assert.equal(processed, 0);
+    assert.deepEqual(stages, ['STARTED','SOURCE_CHANGED']);
+  });
+}

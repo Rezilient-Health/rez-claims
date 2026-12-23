@@ -98,7 +98,7 @@
       [
         "Integrations",
         "Preserve the original",
-        "Record the receipt and verify the archive, sender and control numbers."
+        "Recheck the receipt and archive before registering controls. Quarantine any changed source."
       ],
       [
         "Claims Operations",

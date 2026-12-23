@@ -41,12 +41,32 @@ export function managedTick(
         }
         await mark('STARTED');
         const metadata = await receipts.archiveMetadata(row.id);
-        if (metadata?.sha256 !== row.sha256) {
+        if (metadata?.sha256 !== row.sha256 || metadata.receipt_id !== row.id ||
+            metadata.archive_ref !== row.sha256 + '.bin') {
           await mark('SOURCE_CHANGED');
           quarantine = true;
           throw Error('SOURCE_CHANGED');
         }
-        const registered = await register837(receipts, archive, row.id, managedTestRoute);
+        // Registration reopens the receipt. Pin that read to the managed source
+        // before it can reserve a control number for a different interchange.
+        const registered = await register837({
+          archiveMetadata: async id => {
+            const currentReceipt = await receipts.archiveMetadata(id);
+            if (id === row.id && (
+              !currentReceipt || currentReceipt.receipt_id !== id ||
+              currentReceipt.sha256 !== row.sha256 ||
+              currentReceipt.archive_ref !== metadata.archive_ref ||
+              currentReceipt.size !== metadata.size ||
+              currentReceipt.duplicate_of !== metadata.duplicate_of
+            )) {
+              await mark('SOURCE_CHANGED');
+              quarantine = true;
+              throw Error('SOURCE_CHANGED');
+            }
+            return currentReceipt;
+          },
+          registerTestControl: (...args) => receipts.registerTestControl(...args),
+        }, archive, row.id, managedTestRoute);
         if (registered.status !== 'indexed' || registered.index.sha256 !== row.sha256) {
           await mark(
             registered.status === 'duplicate'
