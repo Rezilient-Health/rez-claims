@@ -12,6 +12,9 @@ A --> Session{Same employee, role and workspace before each review write commits
 Session -->|No| Rollback[Roll back decision, claim changes and audit together. Reload current evidence]
 Rollback --> A
 Session -->|Yes| Save[Retain only the confirmed action and its audit history]
+Save --> History{Authorized claim history matches findings, reasons, signed reviews and ledger postings?}
+History -->|Yes| Export[Allow scoped audit CSV without notes or patient details]
+History -->|No| Stop[Withhold download and refresh the claim]
 B --> Existing{Same specialist team and signed finding on unchanged evidence in this escalation?}
 Existing -->|Yes, including after transfer back| Resume[Resume the finding without a duplicate investigation or signature]
 Resume -->|Assisted zero-pay return on latest Pricing finding| ReturnCheck[Record separate evidence check for return to Claims]

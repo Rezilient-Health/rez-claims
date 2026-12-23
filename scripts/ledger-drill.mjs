@@ -166,6 +166,10 @@ await sandbox(async (lab) => {
     }
     const paidHistory = await history();
     assert.ok(matchesTimeline(paidHistory, paidClaim, true));
+    for (const kind of ['PAYMENT_RESERVED', 'PAYMENT_INITIATED', 'PAYMENT_SETTLED']) {
+      assert.ok(paidHistory.includes(kind));
+      assert.equal(matchesTimeline(paidHistory.replace(kind, 'PAYMENT_RETURNED'), paidClaim, true), false);
+    }
     assert.equal(matchesTimeline(paidHistory.replace('"12500"', '"12501"'), paidClaim, true), false);
     assert.equal(matchesTimeline(paidHistory.replaceAll(remit.sha256, 'b'.repeat(64)), paidClaim, true), false);
     for(const term of ['FILE_ARCHIVED','APPROVE','RESERVE','INITIATE','SETTLE','REMITTANCE_SENT',
@@ -285,6 +289,10 @@ await sandbox(async (lab) => {
     await assert.rejects(history(),/REFRESH_CLAIM/);
     const returnedHistory = await store.reviewTimeline(exportRequest(await claim(a)),'sandbox');
     assert.ok(matchesTimeline(returnedHistory, await claim(a), true));
+    const returnedClaim = await claim(a);
+    const changed = returnedHistory.replace(',"PAYMENT_RETURNED","","', ',"PAYMENT_SETTLED","","');
+    assert.notEqual(changed, returnedHistory);
+    assert.equal(matchesTimeline(changed, returnedClaim, true), false);
     assert.ok(returnedHistory.indexOf('PAYMENT_RETURNED')>returnedHistory.indexOf('RECONCILE'));
     const afterReturn = await snapshot();
     assert.throws(() => compareLocalClose(afterReturn, grant, posting), /REFRESH_CLAIM/);

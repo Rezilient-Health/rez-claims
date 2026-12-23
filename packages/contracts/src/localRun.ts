@@ -426,6 +426,7 @@ export const LocalRuns = z.array(
             }).nullable().optional(),
             acting_role: z.enum(reviewTeams).nullable().optional(),
             note: z.string(),
+            audit_expected: z.boolean().optional(),
             comparisonStatus: ComparisonStatus.optional(),
             reassessedBy: z.int().positive().optional(),
             latestPrior: PriorSnapshot.pick({ state: true, payment: true, version: true }).optional(),

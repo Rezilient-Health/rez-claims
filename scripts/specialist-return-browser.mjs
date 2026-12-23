@@ -241,6 +241,9 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
         page.on('download',track);
         const changed = [
           csvText.replaceAll(id, batch),
+          csvText.replace('ZERO_PAY_REVIEW', 'UNKNOWN_REASON'),
+          csvText.replace('"Return confirmed"', '"Confirmation unavailable"'),
+          csvText.replace(/,"[a-f0-9]{64}","Review",/, ',"","Review",'),
           ...[sent[0].reviewId, sent[0].investigation.schedule, sent[0].investigation.roster].map(value =>
             csvText.split('\r\n').map(row => row.includes('"REVIEW_ESCALATE"')
               ? row.replace(value,batch) : row).join('\r\n')),

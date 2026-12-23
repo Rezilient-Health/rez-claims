@@ -325,6 +325,11 @@ await browserSandbox((lab) =>
         assert.match(report.headers.get('content-disposition'),new RegExp('claim-history-'+item.id));
         const record = await report.text();
         assert.ok(matchesTimeline(record, item, true), item.scenario);
+        if (item.events.some(e => e.action === 'REVIEW_HELD') && item.reasons.length) {
+          const changed = record.replace('"' + item.reasons.join('|') + '"', '"OTHER_REASON"');
+          assert.notEqual(changed, record);
+          assert.equal(matchesTimeline(changed, item, true), false);
+        }
         assert.ok(record.includes(item.receipt) && record.includes(item.events[0].action));
         if(item.id===reopened.id)assert.ok(record.includes(pricing.employeeId)&&!record.includes(returning.note));
       }
@@ -332,6 +337,13 @@ await browserSandbox((lab) =>
       assert.equal(timeline.status, 200);
       const text = await timeline.text();
       assert.ok(matchesTimeline(text, reopened, false));
+      for (const value of ['Return confirmed', 'Transferred', 'Escalated']) {
+        assert.ok(text.includes(value));
+        assert.equal(matchesTimeline(text.replace(value, 'Assigned'), reopened, false), false);
+      }
+      const stripped = text.replace(/,"[a-f0-9]{64}"\r\n/, ',""\r\n');
+      assert.notEqual(stripped, text);
+      assert.equal(matchesTimeline(stripped, reopened, false), false);
       assert.equal(text.trim().split('\n').length, reopened.updates.length + reopened.investigationSteps.length + 1);
       for (const signed of reopened.investigationSteps) assert.equal(text.split(signed.review_id).length - 1, 2);
       assert.equal(text.split('ESCALATION_TRANSFERRED').length - 1, 2);

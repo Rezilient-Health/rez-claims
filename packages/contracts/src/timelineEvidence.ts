@@ -21,6 +21,32 @@ export function confirmedReviewWrite(claim: Claim, command: LocalCommand) {
       item.roster === evidence.roster && item.schedule === evidence.schedule);
 }
 
+const postings = new Map([
+  ['REPLENISH', 'FUNDING_RECEIVED'], ['RESERVE', 'PAYMENT_RESERVED'],
+  ['INITIATE', 'PAYMENT_INITIATED'], ['SETTLE', 'PAYMENT_SETTLED'],
+  ['PAYMENT_RETURNED', 'PAYMENT_RETURNED'],
+]);
+
+function reviewOutcome(update: Claim['updates'][number], action: string) {
+  const { roster_record: roster, plan_record: plan, support_record: support } = update;
+  if (roster) return ['Roster ' + roster.result + ' / ' + roster.version, roster.result];
+  if (plan) return [
+    ['Plan ' + plan.step, plan.reference?.kind, plan.reason, plan.ruleId].filter(Boolean).join(' / '),
+    plan.reason ?? '',
+  ];
+  if (support) return [
+    [support.step === 'SOURCE_DISPUTE' && 'Return confirmed', 'Evidence ' + support.step,
+      'plan ' + support.planEvent, 'request ' + support.request,
+      support.response && 'response ' + support.response].filter(Boolean).join(' / '),
+    support.step,
+  ];
+  if (update.confirmation) return ['Return confirmed', ''];
+  if (update.action === 'RETURN') return ['Confirmation unavailable', ''];
+  if (update.action === 'NOTE') return ['Note recorded', ''];
+  if (action === 'ESCALATION_TRANSFERRED') return ['Transferred', ''];
+  return [update.action === 'ESCALATE' ? 'Escalated' : 'Assigned', ''];
+}
+
 // The server quotes every cell and rejects embedded line breaks.
 export function matchesTimeline(text: string, claim: LocalRuns[number]['claims'][number], full: boolean) {
   const rows = text.split('\r\n');
@@ -46,11 +72,14 @@ export function matchesTimeline(text: string, claim: LocalRuns[number]['claims']
     const values = cells.map(cell => cell.slice(1, -1));
     const [id, receipt, source, revision, at, action, role, owner, result,
       identity, employee, employeeRole, event, review, linked, roster, schedule,
-      fingerprint, origin, , amount] = values;
+      fingerprint, origin, reason, amount, posting] = values;
     if (id !== claim.id || receipt !== claim.receipt || source !== evidence.digest ||
         !revision || !/^(0|[1-9]\d*)$/.test(revision) || !action || !result ||
         !at || !Number.isFinite(Date.parse(at)) || (linked && linked !== source)) return false;
+    if (fingerprint && !/^[a-f0-9]{64}$/.test(fingerprint)) return false;
     if (full) {
+      if (origin !== 'Claim' && (amount || posting || values[23] !== at)) return false;
+      if (origin !== 'Review' && (fingerprint || owner || review || roster || schedule)) return false;
       const remittance = origin === 'Claim' &&
         ['REMITTANCE_SENT', '999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'].includes(action);
       if (values[22] !== (remittance ? remit : '') || !values[23] ||
@@ -63,7 +92,7 @@ export function matchesTimeline(text: string, claim: LocalRuns[number]['claims']
     if (event && events.has(event)) return false;
     if (event) events.add(event);
     if (origin === 'Receipt') {
-      if (receiptSeen || rev !== 0 || action !== evidence.action || role !== 'system' ||
+      if (reason || employee || receiptSeen || rev !== 0 || action !== evidence.action || role !== 'system' ||
           !event || linked !== source || result !== 'Receipt recorded') return false;
       receiptSeen = true;
     } else if (origin === 'Claim') {
@@ -71,17 +100,23 @@ export function matchesTimeline(text: string, claim: LocalRuns[number]['claims']
       if (!entry || !event || entry.action !== action || entry.actor !== role || entry.at !== at ||
           linked !== source || amount !== String(entry.amount ?? '') ||
           result !== (action === '999_ACCEPTED' ? 'Acknowledged by gateway' : action.replaceAll('_', ' '))) return false;
+      const distinct = 'DISTINCT_SYNTHETIC_ENCOUNTER';
+      const expectedReason = ['INTAKE_REJECTED', 'PRICING_EXHAUSTED', 'REVIEW_HELD'].includes(action)
+        ? claim.reasons.join('|') || (claim.events.some(e => e.resolution === distinct) ? 'POTENTIAL_DUPLICATE' : '')
+        : entry.resolution === distinct ? distinct : '';
+      if (reason !== expectedReason || posting !== (postings.get(action) ?? '')) return false;
       actions.delete(rev);
     } else if (origin === 'Service review') {
       const service = event && services.get(event);
       if (!service || service.revision !== rev || service.at !== at || linked !== source ||
           action !== 'SERVICE_CORRECTION_NEEDED' || role !== 'simulated operations') return false;
+      if (reason || result !== 'Service correction requested') return false;
       services.delete(event);
     } else {
       if (full && origin !== 'Review') return false;
       const step = event && steps.get(event);
       if (step) {
-        if (rev !== step.revision || at !== step.at || role !== step.team || owner !== step.team ||
+        if (reason || fingerprint || rev !== step.revision || at !== step.at || role !== step.team || owner !== step.team ||
             review !== step.review_id || result !== step.step || action !== 'INVESTIGATION_' + step.step ||
             employee !== (step.employee_id ?? '') || employeeRole !== (step.employee_role ?? '') ||
             linked !== step.evidence.source || roster !== step.evidence.roster ||
@@ -96,7 +131,11 @@ export function matchesTimeline(text: string, claim: LocalRuns[number]['claims']
           roster !== (sourceRecord?.roster ?? '') ||
           schedule !== (update.support_record?.pricing?.schedule ?? update.investigation?.schedule ?? '')) return false;
       const record = update.plan_record ?? update.roster_record ?? update.support_record;
-      if (record && event !== record.event) return false;
+      if (record && (event !== record.event || employee !== (record.employee ?? ''))) return false;
+      if (update.audit_expected && (!event || !fingerprint)) return false;
+      if (update.audit_expected === false && fingerprint) return false;
+      const [outcome, expectedReason] = reviewOutcome(update, action);
+      if (result !== outcome || (full && reason !== expectedReason)) return false;
       const confirmation = update.confirmation;
       if (confirmation && (event !== confirmation.event_id ||
           employee !== (confirmation.event.employee_id ?? '') ||
