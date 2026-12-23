@@ -372,6 +372,7 @@ export const ClaimPlanHistory = z.object({
       at: z.iso.datetime(),
       team: z.enum(['BENEFITS', 'REVIEWER']),
       step: PlanStep,
+      ruleId: id.optional(),
       reason: PlanReason.optional(),
       reference: PlanReference.optional(),
       written: WrittenReply.optional(),

@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1738 · 3.3 Written clarification · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1787 · 3.4 Rule authoring · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.3 Linked plan evidence
+
+RP-1738 · Claims Review and Benefits can compare a saved plan provision with its current revision. Verification requires the exact dated link. A missing lookup offers a retry. A changed rule requires clarification. Confirmation follows the evidence and decision, and the history preserves the original rule ID and written reply after a rejection. Equivalent reference fields may arrive in a different order. Payment and remittance stay on hold.
+
+The local browser exercise covers both teams, clarification and withdrawal, the stale verification guard, a replacement provision, the retained correspondence and a previously verified claim. Checked the changed-rule view at 320, 768 and 1440 pixels. The zero-payment workflow revision still needs approval. [PR #271](https://github.com/Rezilient-Health/rez-claims/pull/271) passed on 1da36ac. The [main failure](https://github.com/Rezilient-Health/rez-claims/actions/runs/51175066145) on 4f6538a awaits the [validated funding assertion fix](https://github.com/Rezilient-Health/rez-claims/actions/runs/51182217286) in PR #246. No business acceptance inferred.
 
 ## December 22 · 3.2 Dated plan routes
 
@@ -348,15 +354,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.2 Plan resolution · local, pending acceptance |
-| Current item | 3.3 Written clarification · RP-1738 |
+| Previous item | 3.3 Written clarification · local, pending acceptance |
+| Current item | 3.4 Rule authoring · RP-1787 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1787-dated-routing / 9097b1f |
-| Scope / paths | Dated employer route comparison, plan lookup and zero-payment diagrams |
-| Next concrete step | Exercise the written reply, clarification and withdrawal paths as Claims and Benefits. Verify dates and audit preservation. |
-| Next item in phase | 3.4 Rule authoring |
-| Next queued package | 3.4 Rule authoring |
+| Branch / base | work/rp-1738-confirm-reply / 1da36ac |
+| Scope / paths | Written replies, linked plan evidence, clarification and zero-payment holds |
+| Next concrete step | Compare claim-only verification with shared rule submission, correction and pending request linkage. |
+| Next item in phase | 3.5 Impact preview |
+| Next queued package | 3.5 Impact preview |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

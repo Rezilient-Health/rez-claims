@@ -55,7 +55,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const [authority,setAuthority]=useState('');
   const [source,setSource]=useState('');
   const [received,setReceived]=useState('');
-  const [checked, confirm] = useState(false);
+  const [confirmation, confirm] = useState<string | false>(false);
   const empty = {plan:'',section:'',version:'',kind:'',start:'',end:''};
   const [fields, setFields] = useState(empty);
   const handling = Object.entries(ruleTypes).find(([kind]) => kind === fields.kind)?.[1];
@@ -102,12 +102,23 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const reference = comparing ? latestPlan(claim.updates)?.plan_record?.reference
     : picking ? match?.reference : PlanReference.safeParse(fields).data;
   const applies = reference && planReferenceApplies(reference,lines);
+  const linked = comparing && previous === 'MATCH';
+  const currentLink = !linked || (status === 'Matched' && !lookup.isFetching && !!match?.reference &&
+    !!saved?.ruleId && saved.ruleId === match.request && !!reference &&
+    planSummary(match.reference) === planSummary(reference));
+  // A lookup may change without a claim revision or an input event.
+  const confirmationKey = JSON.stringify([
+    claim.id, claim.version, choice, submission, reason, reference, written, absence,
+    picking || linked ? match?.request : undefined,
+    noRule ? status : undefined,
+  ]);
   const original = prior ?? match?.reference;
   const unchanged = choice === 'CORRECT' && !!original && !!reference &&
     planSummary(original) === planSummary(reference);
-  const eligible = choice && (!entering || written) && (choice !== 'VERIFY' || saved?.written) && (!noRule || !!absence) && (!submission || (!!proposal && !lookup.isFetching &&
-    submission === JSON.stringify(proposal))) && (!reasons || !!reason) && !unchanged && (!picking || !lookup.isFetching) &&
+  const eligible = choice && (!entering || written) && (choice !== 'VERIFY' || (saved?.written && currentLink)) && (!noRule || !!absence) && (!submission || (!!proposal && !lookup.isFetching &&
+    submission === JSON.stringify(proposal))) && (!reasons || !!reason) && !unchanged && (!picking || (status === 'Matched' && !lookup.isFetching)) &&
     (!(entering || choice === 'VERIFY') || applies);
+  const checked = !!eligible && confirmation === confirmationKey;
   const change = (field:keyof typeof fields,value:string) => {
     setFields({...fields,[field]:value.toUpperCase()});
     confirm(false);
@@ -145,6 +156,15 @@ export function PlanRuleReview({claim,disabled,submit}: {
       <p>{ruleTypes[reference.kind][1]}</p>
       {saved?.written ? <small>{writtenSummary(saved.written)}</small> :
         <small role="alert">This earlier entry has no dated response. Return for clarification to record the source.</small>}
+      {linked && !currentLink && (lookup.isFetching ? <small>Checking the linked revision…</small> :
+        <div role="alert">
+          <strong>{!row ? 'Plan lookup unavailable' : 'Linked rule no longer matches'}</strong>
+          {match?.reference && <p>Current revision {match.version} · {planSummary(match.reference)}</p>}
+          {row && !match && <p>{row.status}</p>}
+          <p>Keep payment on hold. Check the current rule or return for clarification to record a new response.</p>
+          <button type="button" className="claim-button" disabled={disabled}
+            onClick={()=>{confirm(false);void lookup.refetch();}}>Recheck linked rule</button>
+        </div>)}
       {saved?.written && previous !== 'MATCH' && (proposal ? <>
         <strong>Plan Manager · {row?.group} · {row?.plan}</strong>
         <span>{proposal.target ? 'A matching request is pending. Link this claim to it.' :
@@ -165,7 +185,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
       }}>
         <option value="">Choose an outcome</option>
         {comparing && saved?.written && proposal && <option value="SUBMIT">{submitLabel}</option>}
-        {options.map(step => <option key={step} value={step} disabled={(step==='VERIFY' && (!applies || !saved?.written)) || (step==='NO_RULE' && !canRecordAbsence)}>
+        {options.map(step => <option key={step} value={step} disabled={(step==='VERIFY' && (!applies || !saved?.written || !currentLink)) || (step==='NO_RULE' && !canRecordAbsence)}>
           {step === 'VERIFY' && previous !== 'MATCH' ? 'Verify for this claim only' : labels[step]}
         </option>)}
       </select>
@@ -252,7 +272,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
       </small>}
     </div>}
     {submission && submission !== JSON.stringify(proposal) && <p role="alert">The plan changed. Choose a new outcome before confirming.</p>}
-    {choice && (!picking || match) && <>
+    {choice && (!picking || match) && (choice !== 'VERIFY' || currentLink) && <>
       <details><summary>Preview audit note</summary><p>{planNotes[choice]}</p>
         {reason && <p>{planReasons[reason]}</p>}
         {written && <p>{writtenSummary(written)}</p>}
@@ -260,7 +280,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
       </details>
       <label className="zero-confirm">
         <input type="checkbox" disabled={disabled || !eligible} checked={checked}
-          onChange={e => confirm(e.target.checked)} />
+          onChange={e => confirm(e.target.checked ? confirmationKey : false)} />
         <span>{requesting ? 'I made this request outside the platform.' :
           noRule ? 'I verified the written confirmation for this service and date.' :
           clarifying ? 'I sent this clarification request outside the platform.' :
