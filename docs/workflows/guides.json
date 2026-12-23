@@ -567,7 +567,7 @@
       [
         "Authorized reviewer",
         "Check disclosure",
-        "Verify the permitted level of detail before preparing an internal export."
+        "Match the sample recipient, employer and purpose before viewing detail or exporting. Keep delivery disabled."
       ]
     ],
     "question": "Is access appropriate for this report?",

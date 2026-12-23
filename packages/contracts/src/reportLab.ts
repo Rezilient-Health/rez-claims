@@ -14,18 +14,35 @@ export const ReportRequest = z
   .refine((q) => q.from <= q.through);
 export type ReportRequest = z.infer<typeof ReportRequest>;
 
-// Test grants only. No organization accounts or partner authentication.
-export function mayPreviewReport(role: Operator, q: Pick<ReportRequest, 'audience' | 'group'>) {
-  // Separate recipient-purpose grant. Only the fictional A plan has a stop-loss review.
-  if (q.audience === 'stop-loss')
-    return q.group === 'SYN-A' && ['sandbox', 'admin', 'finance'].includes(role);
-  return (
-    role === 'sandbox' ||
-    role === 'admin' ||
-    (q.group === 'SYN-A' &&
-      ((role === 'observer' && q.audience === 'employer') ||
-        (role === 'finance' && q.audience === 'carrier')))
-  );
+// These fictional recipients describe internal previews only. The caller cannot
+// supply a recipient, change the purpose or grant a role access to another group.
+type Scope = Pick<ReportRequest, 'audience' | 'group'>;
+const previewGrants: ReadonlyArray<Scope & {
+  recipient: string;
+  purpose: string;
+  roles: readonly Operator[];
+}> = [
+  { group: 'SYN-A', audience: 'employer', recipient: 'SYN-EMPLOYER-A',
+    purpose: 'Utilization and funding', roles: ['sandbox', 'admin', 'observer'] },
+  { group: 'SYN-B', audience: 'employer', recipient: 'SYN-EMPLOYER-B',
+    purpose: 'Utilization and funding', roles: ['sandbox', 'admin'] },
+  { group: 'SYN-A', audience: 'carrier', recipient: 'SYN-CARRIER-A',
+    purpose: 'Claim reconciliation', roles: ['sandbox', 'admin', 'finance'] },
+  { group: 'SYN-B', audience: 'carrier', recipient: 'SYN-CARRIER-B',
+    purpose: 'Claim reconciliation', roles: ['sandbox', 'admin'] },
+  { group: 'SYN-A', audience: 'stop-loss', recipient: 'SYN-STOP-LOSS-A',
+    purpose: 'Member liability review', roles: ['sandbox', 'admin', 'finance'] },
+];
+function previewGrant(q: Scope) {
+  return previewGrants.find((g) => g.group === q.group && g.audience === q.audience);
+}
+export function mayPreviewReport(role: Operator, q: Scope) {
+  return previewGrant(q)?.roles.includes(role) ?? false;
+}
+export function sampleDisclosure(q: Scope) {
+  const grant = previewGrant(q);
+  if (!grant) throw Error('UNSUPPORTED_REPORT_SCOPE');
+  return { recipient: grant.recipient, purpose: grant.purpose };
 }
 const value = z.int().nonnegative();
 const key = z.string().regex(/^SYN-[A-Z0-9-]+$/);
@@ -103,6 +120,7 @@ export function consistentEncounterOwners(rows: readonly Pick<ReportLine, 'encou
 }
 
 const summary = {
+  disclosure: z.strictObject({ recipient: key, purpose: z.string() }),
   benchmarkSource: z.literal('SYN-REFERENCE-2026'),
   basis: ReportRequest.shape.basis,
   site: ReportRequest.shape.site,
@@ -138,6 +156,9 @@ export const ReportResult = z
     z.strictObject({ ...summary, audience: z.literal('carrier'), detail: z.array(ReportLine) }),
   ])
   .refine((r) => {
+    const grant = previewGrant(r);
+    if (!grant || r.disclosure.recipient !== grant.recipient || r.disclosure.purpose !== grant.purpose)
+      return false;
     const { bySite, totals: all } = r;
     const amounts = [
       'lines',
@@ -213,7 +234,8 @@ export const ReportResult = z
   }, 'Report rows do not reconcile to the selected scope');
 export type ReportResult = z.infer<typeof ReportResult>;
 
-export function reportCsv(report: ReportResult) {
+export function reportCsv(input: ReportResult) {
+  const report = ReportResult.parse(input);
   const header = ['group', 'basis', 'from', 'through', 'siteFilter', 'site', 'system'];
   const identity = ['person', 'encounter', 'claim', 'service', 'payment', 'returnDate'] as const;
   const financial = [

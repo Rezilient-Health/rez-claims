@@ -174,6 +174,10 @@ export function ReportLab({ role }: { role: Operator }) {
         <p>No sample claims in this period.</p>
       ) : (
         <>
+          <div className="op-line" aria-label="Internal preview scope">
+            <strong>{data.disclosure.recipient}</strong>
+            <span>{data.disclosure.purpose} · Internal preview only</span>
+          </div>
           <div className="op-line">
             <strong>
               {count(t.people, 'person', 'people')} · {count(t.encounters, 'encounter')} ·{' '}

@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { ReportResult } from '@rez-claims/contracts';
+import { ReportResult, reportCsv } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { sampleReport, projectReport } from '@rez-claims/domain';
 
@@ -251,4 +251,22 @@ test('a shared encounter needs one patient across sites before any audience is p
   // Distinct counts, site totals and ledger still match after this edit.
   const detail = report.detail.map((r, i) => i === 1 ? { ...r, person: 'SYN-P2' } : r);
   assert.equal(ReportResult.safeParse({ ...report, detail }).success, false);
+});
+
+test('recipient and purpose follow the selected employer and audience on preview and export', () => {
+  const carrier = sampleReport({ ...q, audience: 'carrier' });
+  const other = sampleReport({ ...q, audience: 'carrier', group: 'SYN-B' });
+  const stop = sampleReport({ ...q, audience: 'stop-loss' });
+  for (const disclosure of [
+    other.disclosure,
+    { ...carrier.disclosure, recipient: 'SYN-YUZU' },
+    { ...carrier.disclosure, purpose: stop.disclosure.purpose },
+    { ...carrier.disclosure, roles: ['admin'] },
+  ]) {
+    const changed = { ...carrier, disclosure };
+    assert.equal(ReportResult.safeParse(changed).success, false);
+    assert.throws(() => reportCsv(changed));
+  }
+  assert.doesNotMatch(reportCsv(stop), /SYN-STOP-LOSS|SYN-C1|SYN-E1/);
+  assert.doesNotMatch(reportCsv(sampleReport(q)), /SYN-P1|SYN-C1/);
 });

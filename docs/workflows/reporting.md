@@ -27,7 +27,9 @@ G1 -->|No| G2[Withhold posting differences until matched]
 G1 -->|Yes| G3[Show shortfalls and excesses separately for payments and adjustments]
 D -->|Registered payments| U[Verify full ledger, group, plan, site and first service period]
 D -->|Audience preview| H[Hide prior detail while verifying recipient, group, period and site]
-H --> H1{Group sources have valid dates, lines, unique posting evidence and consistent encounter ownership?}
+H --> SCOPE{Internal role, recipient, purpose and employer match a preview grant?}
+SCOPE -->|No| C
+SCOPE -->|Yes| H1{Group sources have valid dates, lines, unique posting evidence and consistent encounter ownership?}
 H1 -->|No| C
 H1 -->|Yes| H2[Apply site and period filters. Include returns through the cutoff]
 H2 --> I{Recipient purpose}

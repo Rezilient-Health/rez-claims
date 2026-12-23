@@ -95,6 +95,18 @@ try {
   assert.equal(await lab.getByRole('button', {name:/Download/}).count(), 0);
   await pending.continue();
   await lab.getByText('SYN-P1 · SYN-C1').waitFor();
+  await lab.getByText('SYN-CARRIER-A', { exact: true }).waitFor();
+  await p.route('**/api/sample-report?*', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.disclosure.recipient = 'SYN-CARRIER-B';
+    await route.fulfill({ response, json: data });
+  }, { times: 1 });
+  await lab.getByLabel('Report location').selectOption('south');
+  await lab.getByText(/Report evidence does not match/).waitFor();
+  assert.doesNotMatch(await lab.innerText(), /SYN-P[123]|SYN-CARRIER|Download carrier/);
+  await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText('SYN-P1 · SYN-C1').waitFor();
   // Keep all monetary and distinct counts balanced while attributing one
   // shared encounter to two different people.
   await p.route('**/api/sample-report?*', async route => {
