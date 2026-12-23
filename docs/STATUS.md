@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1723 · 6.2 Partner profiles · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1725 · 6.4 File lifecycle · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 6.2–6.3 Partner profile and route preparation
+
+RP-1723 and RP-1728 · Archived file inspection returns the same preparation gaps as the saved certification view. A matching 835 still flagged a settlement requirement against an initiation route. After a new matching revision, the gap cleared, the configuration fingerprint changed and the file digest stayed the same. Both versions kept delivery disabled.
+
+488 local checks passed. The disposable profile and route drill covered professional and institutional 837s, 835s, stale settings, mismatched draft evidence, role denial and mobile behavior. Isolated 837P and 837I round trips passed over HTTP and SFTP, including delayed and rejected replies, restart, bank timeout and return. Exchange workflow approval and partner certification remain open.
 
 ## December 22 · 6.1 Employer setup across renewals
 
@@ -456,15 +462,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.1 Employer setup · local, pending acceptance |
-| Current item | 6.2 Partner profiles · RP-1723 |
+| Previous item | 6.3 Connector administration · local, pending acceptance |
+| Current item | 6.4 File lifecycle · RP-1725 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-claim-period / 92042c8 |
-| Scope / paths | Partner profile inspection and connector settings |
-| Next concrete step | Check partner identity, guide versions and route settings against archived 837 and 835 examples. |
-| Next item in phase | 6.3 Connector administration |
-| Next queued package | 6.3 Connector administration |
+| Branch / base | work/rp-1723-profile-preparation / 0d47e95 |
+| Scope / paths | Managed file intake, quarantine and acknowledgment evidence |
+| Next concrete step | Check that quarantine and processing use the same active revision across an in-flight schedule change. |
+| Next item in phase | 6.5 Intake and acknowledgments |
+| Next queued package | 6.5 Intake and acknowledgments |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 488 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

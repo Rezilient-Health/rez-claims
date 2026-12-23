@@ -456,6 +456,16 @@ await browserSandbox(async ({ url, root, db }) => {
       for(const [text,format] of [[claim,form],[remit,'835']]){
         const result=await inspect(text,format);
         assert.equal(result.transactions,1);
+        const issues = Object.fromEntries(result.preparation.gaps);
+        assert.equal(result.preparation.liveAllowed, false);
+        assert.equal(result.preparation.route, before.connections[format === '835' ? 'remit' : 'inbound'].path);
+        assert.ok(issues.Responses.includes(format === '835' ? '835 acknowledgment' : '999'));
+        if (format === '835') {
+          assert.ok(issues.Delivery.includes('Match the saved 835 release timing'));
+          assert.ok(issues.Delivery.includes('835 grouping'));
+        } else {
+          assert.equal(issues.Delivery, undefined);
+        }
         assert.equal(result.direction, format === '835' ? 'outbound' : 'inbound');
         assert.equal(result.guide, draft.guides[format]);
         assert.equal((await inspect(text, format)).fingerprint, result.fingerprint);
@@ -491,6 +501,20 @@ await browserSandbox(async ({ url, root, db }) => {
     await local.saveEdi({profile:{...draft,professional:false},base:1},'admin');
     await assert.rejects(inspect(pair.claim,'837P'),/PROFILE_CHANGED/);
     await assert.rejects(inspect(pair.claim,'837P',{revision:2,settingsRevision:4}),/ROUTE_UNVERIFIED/);
+    // Prove an archived file can match while the route timing conflicts.
+    const agreed = { ...draft, release: 'Settlement', batching: 'By payee',
+      duplicate: 'Link and suppress', reused: 'Manual review', remitReply: 'Required', deadline: '60' };
+    await local.saveEdi({profile:agreed,base:2},'admin');
+    const mismatched = await inspect(pair.remit, '835', { revision:3, settingsRevision:4 });
+    assert.deepEqual(mismatched.preparation.gaps, [['Delivery', ['Match the saved 835 release timing']]]);
+    assert.equal(mismatched.deliveryAllowed, false);
+    await local.operate({action:'configure',version:4,settings:{...before,environment:'test-preview',trigger:'SETTLEMENT'}});
+    const aligned = await inspect(pair.remit, '835', { revision:3, settingsRevision:5 });
+    assert.deepEqual(aligned.preparation.gaps, []);
+    assert.equal(aligned.digest, mismatched.digest);
+    assert.notEqual(aligned.fingerprint, mismatched.fingerprint);
+    assert.equal(aligned.deliveryAllowed, false);
+    assert.equal(aligned.preparation.liveAllowed, false);
     console.log('Partner draft creation, mobile, download, restore, copy, role denial, stale saves and isolated settings passed.');
   } finally {
     await Promise.all([local.close(), receipts.close()]);
