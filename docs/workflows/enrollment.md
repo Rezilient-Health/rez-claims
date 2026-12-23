@@ -19,7 +19,10 @@ C[Identify the patient from the 837] --> CHECK{Encounter and individual evidence
 CHECK -->|No| STOP[Withhold the identity link and verify original receipt]
 CHECK -->|Yes| D{Unique enrollment on service date?}
 IDENTITY --> CHECK
-D -->|Yes| M{One dated check per submitted service line?}
+D -->|Yes| AUDIT{Mixed receipt employer history verified?}
+AUDIT -->|Group audit conflict| WITHHOLD[Admin checks all patients linked to that group. Continue unrelated claims]
+AUDIT -->|Unattributed event or invalid history| ALL[Admin checks the directory before any coverage comparison]
+AUDIT -->|Verified| M{One dated check per submitted service line?}
 M -->|No| N[Review original evidence manually and withhold assisted referral]
 M -->|Yes| J{Roster evidence covers the service date?}
 J -->|Outdated| R[Hold affected claim and show cutoff by service line]

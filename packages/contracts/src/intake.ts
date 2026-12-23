@@ -162,7 +162,7 @@ export const MixedQueue = z.strictObject({
   role: mixedRole,
   rows: z.array(z.strictObject({
     claim:z.uuid(), receipt:z.uuid(), reference:z.string(), received:z.iso.datetime(),
-    outcome:SpecialistHold.shape.outcome.or(z.enum(['Site history unavailable', 'Follow-up history unavailable'])), action:FollowupAction.optional(), stage:MixedStage.optional(),
+    outcome:SpecialistHold.shape.outcome.or(z.enum(['History unavailable', 'Site history unavailable', 'Follow-up history unavailable'])), action:FollowupAction.optional(), stage:MixedStage.optional(),
   })),
 });
 export type MixedQueue = z.infer<typeof MixedQueue>;
