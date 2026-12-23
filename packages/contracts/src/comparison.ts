@@ -8,7 +8,7 @@ type Scope = {
   employee: string; role: string; session: string; policy: string; enabled: boolean;
   decision: Decision; available: readonly Source[]; inspected: readonly Source[];
 };
-export const comparisonVersion = 'claims-comparison-v2';
+export const comparisonVersion = 'claims-comparison-v3';
 
 // Trusted, server-side snapshot. Never include this key or any identifiers in a prompt.
 export function planComparison(scope: Scope) {
@@ -82,34 +82,42 @@ export function comparisonSession(current: () => Scope) {
   }
   return async (
     read: (request: Pick<Plan, 'lines' | 'dates' | 'next'>) => Promise<readonly Fact[]>,
-    analyze: (task: Pick<Plan['next'], 'question' | 'outcomes'>) => Promise<unknown>,
+    analyze?: (task: Pick<Plan['next'], 'question' | 'outcomes'>) => Promise<unknown>,
   ) => {
     const plan = snapshot();
     if (!plan) {
       work.clear();
       return { kind: 'SKIP' } as const;
     }
-    let pending = work.get(plan.key);
+    // Changing mode drops any pending proposal, even for identical evidence.
+    const key = (analyze ? 'assisted/' : 'manual/') + plan.key;
+    let pending = work.get(key);
     if (!pending) {
       work.clear();
       pending = Promise.resolve().then(async () => {
-        const valid = () => work.get(plan.key) === pending && snapshot()?.key === plan.key;
+        const valid = () => work.get(key) === pending && snapshot()?.key === plan.key;
         if (!valid()) return;
         const { lines, dates, next } = plan;
         const facts = structuredClone(await read(structuredClone({ lines, dates, next })));
         if (!valid()) return;
         const evidence = comparisonEvidence(plan, facts);
         if (!evidence) return;
-        if (evidence.mixed) return {kind:'MANUAL', owner:plan.owner, lines:evidence.lines} as const;
-        const response = await analyze(structuredClone({ question: next.question, outcomes: next.outcomes }));
-        const proposal = verifyComparison(plan, facts, response);
-        if (proposal) return {kind:'PROPOSAL', proposal} as const;
+        const manual = {kind:'MANUAL', owner:plan.owner, lines:evidence.lines} as const;
+        if (evidence.mixed || !analyze) return manual;
+        try {
+          const response = await analyze(structuredClone({ question: next.question, outcomes: next.outcomes }));
+          const proposal = verifyComparison(plan, facts, response);
+          if (proposal) return {kind:'PROPOSAL', proposal} as const;
+        } catch {
+          // The reader already verified these facts. Discard adapter errors and output.
+        }
+        return manual;
       }).catch(() => undefined);
-      work.set(plan.key, pending);
+      work.set(key, pending);
     }
     const proposal = await pending;
-    if (work.get(plan.key) !== pending || snapshot()?.key !== plan.key) {
-      if (work.get(plan.key) === pending) work.delete(plan.key);
+    if (work.get(key) !== pending || snapshot()?.key !== plan.key) {
+      if (work.get(key) === pending) work.delete(key);
       return { kind: 'STALE' } as const;
     }
     if (!proposal) return { kind: 'MANUAL', owner: plan.owner } as const;

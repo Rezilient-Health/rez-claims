@@ -295,3 +295,61 @@ test('whitespace cannot manufacture a new comparison or a trusted citation', () 
   assert.equal(verifyComparison(planComparison(state)!, [{...facts[0]!,citation}],
     {...response,citations:[citation]}), undefined);
 });
+
+test('switching to manual drops a late suggestion and retains only reauthorized evidence', async () => {
+  const state = snapshot();
+  const compare = comparisonSession(() => state);
+  const read = async () => facts;
+  const manual = {kind:'MANUAL',owner:'BENEFITS',
+    lines:[{line:17,date,citation:'entry-a',next:'RECHECK_PROVIDER'}]};
+  assert.equal((await compare(read,async () => response)).kind,'PROPOSAL');
+  assert.deepEqual(await compare(read),manual);
+  const pending = compare(read, async () => {
+    assert.deepEqual(await compare(read),manual);
+    return response;
+  });
+  assert.deepEqual(await pending,{kind:'STALE'});
+  assert.deepEqual(await compare(read),manual);
+  state.enabled = false;
+  assert.deepEqual(await compare(read),{kind:'SKIP'});
+  state.enabled = true;
+  assert.deepEqual(await compare(async () => []),{kind:'MANUAL',owner:'BENEFITS'});
+  assert.deepEqual(await compare(read, async () => {
+    state.session = 'changed';
+    throw Error('offline');
+  }),{kind:'STALE'});
+});
+
+for (const [reason, source, owner, matched, missing] of [
+  ['CODE_NOT_ON_SCHEDULE','CORRECTED_SCHEDULE','PRICING','REPRICE','REQUEST_RATE'],
+  ['NOT_ELIGIBLE_ON_DOS','DATED_ENROLLMENT','BENEFITS','RECHECK_COVERAGE','REQUEST_COVERAGE'],
+  ['BALANCE_ERROR','LINE_LEDGER','PRICING','RECHECK_TOTALS','REQUEST_RECONCILIATION'],
+] as const) {
+  test(source + ' preserves dated manual steps and rejects a partial citation set', async () => {
+    const dates = [date,'2026-04-11'];
+    const covered = source !== 'DATED_ENROLLMENT';
+    const submitted = dates.map((serviceDate,i) => ({lineNo:17+i,serviceDate}));
+    const decision = reviewDecision({...input,submitted,reasons:[reason],escalated:true,owner,
+      review:{...input.review, eligible:covered, total:covered ? null : 25000,
+        evidence:dates.map(date=>({...input.review.evidence[0]!,date,providerListed:true,covered})),
+        lines:dates.map(serviceDate=>({...input.review.lines[0]!,serviceDate,
+          ...(covered ? {hold:reason, paid:null, adjustment:null} : {})}))}});
+    const state = {...snapshot(), decision, role:owner, available:[{read:source, version:'corrected'}]};
+    for (const counts of [[1,1],[0,0],[1,0]]) {
+      const rows = submitted.map(({lineNo,serviceDate},i)=>({line:lineNo,date:serviceDate,
+        matches:counts[i]!,version:'corrected',citation:'evidence-'+i}));
+      const read = async () => [...rows].reverse();
+      const manual = {kind:'MANUAL',owner,lines:rows.map(({line,date,citation,matches}) =>
+        ({line,date,citation,next:matches ? matched : missing}))};
+      assert.deepEqual(await comparisonSession(()=>state)(read),manual);
+      const answer = {finding:counts[0] ? 'MATCH' : 'MISSING', action:counts[0] ? matched : missing,
+        citations:rows.map(r=>r.citation)};
+      assert.deepEqual(await comparisonSession(()=>state)(read,async()=>({...answer,citations:['evidence-0']})),manual);
+      let calls = 0;
+      const complete = await comparisonSession(()=>state)(read,async()=>{calls++; return answer;});
+      const mixed = counts[0] !== counts[1];
+      assert.equal(calls,mixed ? 0 : 1);
+      assert.deepEqual(complete,mixed ? manual : {kind:'PROPOSAL', proposal:{...answer,owner,requiresReview:true}});
+    }
+  });
+}

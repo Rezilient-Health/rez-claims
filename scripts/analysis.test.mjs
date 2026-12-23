@@ -93,7 +93,8 @@ test('roster orchestration uses only scoped fictional facts and skips unhelpful 
   assert.equal(calls,2);
   for (const complete of [async () => '{}', async () => new Promise(() => {}),
       async () => JSON.stringify({finding:'MATCH', action:'RECHECK_PROVIDER', citations:['invented']})]) {
-    assert.deepEqual(await compareRoster('active',{complete},10),{kind:'MANUAL',owner:'BENEFITS'});
+    assert.deepEqual(await compareRoster('active',{complete},10),{kind:'MANUAL',owner:'BENEFITS',
+      lines:[{line:1,date:'2026-04-10',citation:'roster-v2-line-1',next:'RECHECK_PROVIDER'}]});
   }
 });
 
@@ -278,5 +279,28 @@ test('signed rate comparisons require exact integer source slots across adapters
       assert.equal(actual.kind, token === '1' ? 'HUMAN_REVIEW' : 'MANUAL');
       if (token !== '1') assert.deepEqual(actual.citations, []);
     }
+  }
+});
+
+test('multi-date roster keeps the same evidence for manual review, timeouts and incomplete proposals', async () => {
+  for (const [example, finding, action] of [
+    ['both-active','MATCH','RECHECK_PROVIDER'], ['both-expired','MISSING','REQUEST_ROSTER'],
+  ]) {
+    const citations = ['roster-v2-line-1','roster-v2-line-2'];
+    const manual = {kind:'MANUAL', owner:'BENEFITS', lines:citations.map((citation,i) =>
+      ({line:i+1,date:['2026-04-10','2026-04-11'][i],citation,next:action}))};
+    assert.deepEqual(await compareRoster(example,null),manual);
+    const provider = {complete:async ({evidence,schema}) => {
+      assert.deepEqual(Object.keys(evidence).sort(),['entries','question','services']);
+      assert.deepEqual(evidence.services,manual.lines.map(({date,citation})=>({serviceDate:date,citation})));
+      assert.deepEqual(schema.properties.citations.items.enum,citations);
+      return JSON.stringify({finding,action,citations});
+    }};
+    assert.deepEqual(await compareRoster(example,provider),{kind:'PROPOSAL',
+      proposal:{finding,action,citations,owner:'BENEFITS',requiresReview:true}});
+    for (const complete of [async ()=>new Promise(()=>{}), async ()=>{throw Error('offline');},
+      async ()=>JSON.stringify({finding,action,citations:citations.slice(0,1)}),
+      async ()=>JSON.stringify({finding:'UNSURE',action:'MANUAL',citations})])
+      assert.deepEqual(await compareRoster(example,{complete},10),manual);
   }
 });
