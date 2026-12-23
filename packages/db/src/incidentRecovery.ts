@@ -1,0 +1,199 @@
+import { createHash } from 'node:crypto';
+import { LocalReview, parseCanonicalClaim, RecoveryCase } from '@rez-claims/contracts';
+import type { Prisma } from './generated/prisma/client.js';
+import { priceLocal } from '@rez-claims/domain';
+import { verifiedRoster, verifiedSchedule } from './localReference.js';
+import { bankFindings } from './bankEvidence.js';
+import { jobKey } from './JobStore.js';
+import { requireRunLedger } from './localLedger.js';
+import { requireOriginalSubmission } from './originalSubmission.js';
+import { identityEvidence } from './remittanceEvidence.js';
+import { monitorAlert } from './serviceMonitor.js';
+
+type Tx = Prisma.TransactionClient;
+const digest = (facts: unknown[]) =>
+  createHash('sha256').update(JSON.stringify(facts)).digest('hex');
+
+async function verifiedClaim(tx: Tx, batch: string, claim: string) {
+  const row = await tx.local_claims.findFirstOrThrow({
+    where: { id: claim, batch_id: batch, batch: { ready: true, s3_demo: false } },
+    include: {
+      ...identityEvidence,
+      batch: { select: { replay_of: true, s3_demo: true, replenished_at: true } },
+      job: { include: { dead_letter: true } },
+      events: true,
+    },
+  });
+  await requireOriginalSubmission(tx, row);
+  const input = parseCanonicalClaim(row.canonical);
+  if (
+    !row.job ||
+    row.job.idempotency_key !==
+      jobKey(row.receipt_id, input.source.transaction, input.claimReference)
+  )
+    throw Error('INCIDENT_JOB_CHANGED');
+  return { ...row, job: row.job };
+}
+
+// A restored job can still say DONE when its stored pricing evidence has changed.
+async function verifyPricing(tx: Tx, row: Awaited<ReturnType<typeof verifiedClaim>>) {
+  const review = LocalReview.parse(row.review);
+  const { schedule, reference } = await verifiedSchedule(tx, row.batch_id, review.schedule);
+  const roster = await verifiedRoster(tx, reference, review.roster);
+  const fresh = priceLocal(parseCanonicalClaim(row.canonical), [], roster, schedule);
+  if (JSON.stringify(LocalReview.parse(fresh.review)) !== JSON.stringify(review))
+    throw Error('INCIDENT_PRICING_CHANGED');
+  return review;
+}
+
+async function verifyEvent(tx: Tx, row: Awaited<ReturnType<typeof verifiedClaim>>, action: string) {
+  const event = row.events.find((e) => e.action === action);
+  const audit = await tx.audit_events.findMany({
+    where: { entity: 'local_claim', entity_id: row.id, action },
+  });
+  if (!event || audit.length !== 1 || audit[0]!.actor !== event.actor)
+    throw Error('INCIDENT_HISTORY_CHANGED');
+  return event;
+}
+
+// Preserve the original alert key after it disappears from the live alert list.
+// No monetary amounts, patient data or raw evidence leave the host.
+export async function incidentRecovery(tx: Tx, input: RecoveryCase) {
+  const scope = RecoveryCase.parse(input);
+  const { employer, batch, claim, failure } = scope;
+  const row = await verifiedClaim(tx, batch, claim);
+  if (scope.reason === 'Funding wait') {
+    const short = await verifyEvent(tx, row, 'FUNDING_SHORTFALL');
+    const approved = await verifyEvent(tx, row, 'APPROVE');
+    if (
+      short.id !== failure ||
+      approved.revision >= short.revision ||
+      !approved.amount ||
+      row.claim_state !== 'APPROVED' ||
+      row.job.status !== 'DONE'
+    )
+      throw Error('INVALID_SHORTFALL');
+    const pricing = await verifyPricing(tx, row);
+    if (pricing.total !== approved.amount) throw Error('INVALID_SHORTFALL');
+    await requireRunLedger(tx, batch);
+    const signal = monitorAlert(employer, {
+      batch,
+      claim,
+      kind: scope.reason,
+      team: 'Finance',
+      since: short.at.toISOString(),
+    });
+    const resolved = row.payment_state !== 'AWAITING_FUNDS';
+    const reserve = resolved ? await verifyEvent(tx, row, 'RESERVE') : null;
+    if (reserve) {
+      const bank = await bankFindings(tx, { claim });
+      if (
+        !approved.consumed_at ||
+        reserve.revision <= short.revision ||
+        reserve.amount !== approved.amount ||
+        bank.approvalAudit.has(claim) ||
+        bank.issues.has(claim)
+      )
+        throw Error('INVALID_RESERVATION');
+      await tx.local_ledger_entries.findFirstOrThrow({
+        where: {
+          batch_id: batch,
+          claim_id: claim,
+          source_event: reserve.id,
+          kind: 'PAYMENT_RESERVED',
+          amount_cents: approved.amount,
+        },
+      });
+    } else if (approved.consumed_at || row.events.some((e) => e.action === 'RESERVE')) {
+      throw Error('INVALID_SHORTFALL');
+    }
+    const recovery = reserve ? 'RESERVED' : row.batch.replenished_at ? 'REPLENISHED' : 'SHORTFALL';
+    const proof = digest([
+      signal.alert!.digest,
+      failure,
+      approved.id,
+      approved.amount,
+      reserve?.id,
+      recovery,
+    ]);
+    return { ...signal, resolved, alert: { ...signal.alert!, digest: proof, recovery } } as const;
+  }
+  const job = row.job;
+  const dead = job.dead_letter;
+  const stop = await verifyEvent(tx, row, 'PRICING_EXHAUSTED');
+  if (
+    job.id !== failure ||
+    !dead ||
+    job.status !== 'DEAD' ||
+    job.attempts !== job.max_attempts ||
+    !row.reasons.includes('JOB_EXHAUSTED') ||
+    row.claim_state !== 'HELD' ||
+    row.payment_state !== 'NONE'
+  )
+    throw Error('INVALID_DEAD_LETTER');
+  const audit = await tx.audit_events.findMany({
+    where: { entity: 'claim_job', entity_id: failure, action: 'JOB_DEAD' },
+  });
+  if (audit.length !== 1 || audit[0]!.actor !== 'system') throw Error('INCIDENT_HISTORY_CHANGED');
+  const lastFailure = job.last_error;
+  if (lastFailure !== 'TRANSIENT' && lastFailure !== 'LEASE_EXPIRED')
+    throw Error('INVALID_DEAD_LETTER');
+  const signal = monitorAlert(employer, {
+    batch,
+    claim,
+    kind: scope.reason,
+    team: 'Engineering',
+    since: dead.created_at.toISOString(),
+    job: {
+      status: 'DEAD',
+      attempts: job.attempts,
+      limit: job.max_attempts,
+      lastFailure,
+      deadLetterRecorded: true,
+    },
+  });
+  const facts = [signal.alert!.digest, failure, stop.id, audit[0]!.id];
+  if (scope.replay) {
+    const start = await tx.local_replay_starts.findFirstOrThrow({
+      where: {
+        batch_id: scope.replay,
+        original_id: claim,
+        original_batch: batch,
+        receipt_id: row.receipt_id,
+        sha256: row.receipt.sha256,
+        scenario: row.scenario,
+      },
+    });
+    const target = await tx.local_claims.findFirstOrThrow({
+      where: { batch_id: start.batch_id, scenario: row.scenario },
+    });
+    const replay = await verifiedClaim(tx, start.batch_id, target.id);
+    if (
+      replay.batch.replay_of !== claim ||
+      replay.job.status !== 'DONE' ||
+      replay.receipt_id === row.receipt_id ||
+      replay.reasons.includes('JOB_EXHAUSTED')
+    )
+      throw Error('UNVERIFIED_REPLAY');
+    await verifyPricing(tx, replay);
+    const result = await verifyEvent(
+      tx,
+      replay,
+      replay.events.some((e) => e.action === 'REVIEW_HELD') ? 'REVIEW_HELD' : 'REVIEW_REQUIRED',
+    );
+    const done = await tx.audit_events.findMany({
+      where: { entity: 'claim_job', entity_id: replay.job.id, action: 'JOB_DONE' },
+    });
+    if (done.length !== 1 || done[0]!.actor !== 'system') throw Error('UNVERIFIED_REPLAY');
+    facts.push(start.event_id, replay.receipt.sha256, result.id, done[0]!.id);
+  }
+  return {
+    ...signal,
+    resolved: !!scope.replay,
+    alert: {
+      ...signal.alert!,
+      digest: digest(facts),
+      recovery: scope.replay ? 'REPLAYED' : 'EXHAUSTED',
+    },
+  } as const;
+}

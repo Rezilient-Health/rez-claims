@@ -1,3 +1,4 @@
+import { followup } from './incident-followup.mjs';
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -9,7 +10,7 @@ import { localRuns } from "../apps/worker/dist/localRuns.js";
 import { browserSandbox } from "./lab-db.mjs";
 import { checkPhonePanel } from "./phone-layout.mjs";
 
-await browserSandbox(async ({ db, url, root }) => {
+await browserSandbox(async ({ db, url, root, name }) => {
   const batch = randomUUID();
   const store = createLocalClaims(url);
   const jobs = createJobStore(url, {
@@ -20,7 +21,7 @@ await browserSandbox(async ({ db, url, root }) => {
   });
   let worker = await localRuns(url, root);
   const api = createApiServer(undefined, undefined, store);
-  let browser, web;
+  let browser, web, incident;
   try {
     // Pause only newly enqueued jobs in this disposable database. Leave the
     // application responsible for intake, all job transitions and final holds.
@@ -113,6 +114,10 @@ await browserSandbox(async ({ db, url, root }) => {
       lastFailure: "LEASE_EXPIRED",
       deadLetterRecorded: true,
     });
+    incident = followup({url,root,db,name}, store, {batch,claim:exhausted.id,failure:last.id,reason:'Dead letter'});
+    const signed = await incident.start();
+    await assert.rejects(store.incidentRecovery({...incident.scope,replay:batch}));
+    await assert.rejects(store.incidentRecovery({...incident.scope,claim:recovered.id}));
     const pending = await jobs.pendingAlerts();
     assert.equal(pending.length, 1);
     assert.equal(pending[0].job_id, last.id);
@@ -251,6 +256,11 @@ await browserSandbox(async ({ db, url, root }) => {
     await page.waitForURL(
       (u) => u.searchParams.get("claim") === replacement.id,
     );
+    incident.scope.replay = replay;
+    await incident.finish(signed);
+    delete incident.scope.replay;
+    await assert.rejects(incident.current(), /RECOVERY_DISPUTED/);
+    incident.scope.replay = replay;
     const [original] = await store.list(undefined, batch);
     assert.deepEqual(
       original.claims.find((c) => c.id === exhausted.id),
@@ -370,6 +380,7 @@ await browserSandbox(async ({ db, url, root }) => {
       "Stalls, lease recovery, exhausted pricing, restart, alert timestamp, mobile navigation and claim audit passed.",
     );
   } finally {
+    await incident?.close();
     await browser?.close();
     await web?.close();
     api.close();

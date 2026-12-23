@@ -187,7 +187,7 @@ export function postingFollowup(
   };
   const monitor = serviceMonitor(desk, access, rules, async () => [(await observe()).signal]);
 
-  async function prepareAudit(input: PostingAuditRequest, viewer: Monitor[1]['employee']) {
+  async function prepareAudit(input: PostingAuditRequest, viewer: Monitor[1]['employee'], sessionActive?: () => Promise<boolean>) {
     if (!isDeepStrictEqual(viewer, access.employee)) throw Error('SERVICE_DENIED');
     const request = PostingAuditRequest.parse(input);
     if (request.employer !== access.employer || request.revision !== rules.revision)
@@ -232,12 +232,12 @@ export function postingFollowup(
         version,
         document,
       },
+      sessionActive,
     );
     if (!('csv' in result)) throw Error('SERVICE_DENIED');
     return { request: result.request, csv: result.csv };
   }
   return Object.assign(monitor, {
     prepareAudit,
-    acceptsViewer: (viewer: Monitor[1]['employee']) => isDeepStrictEqual(viewer, access.employee),
   });
 }

@@ -165,6 +165,7 @@ await browserSandbox(async ({ url, root }) => {
     assert.equal(latest.history.length, 0);
     assert.equal(latest.alert.job.attempts, 2);
     let currentMonitor = monitor;
+    let otherViewer;
     await withControlBrowser(
       root,
       receipts,
@@ -182,6 +183,26 @@ await browserSandbox(async ({ url, root }) => {
             })
             .then((r) => r.status());
         assert.equal((await page.request.get(api)).status(), 403);
+        otherViewer = { ...employee, employeeId: randomUUID() };
+        const wrong = await page.request.get(api, {
+          headers: { 'x-claims-workspace': 'admin:' + employee.workspaceKey },
+        });
+        assert.equal(wrong.status(), 403);
+        assert.equal(await post(decision), 403);
+        assert.equal((await (await page.request.get(origin + '/api/session')).json()).serviceMonitor, undefined);
+        otherViewer = undefined;
+        // The trusted desk grant remains valid while the browser switches employees.
+        // Change it during the second source read, after the POST has entered the transaction.
+        let sources = 0;
+        currentMonitor = serviceMonitor(desk, grant, policy, async () => {
+          if (++sources === 2) otherViewer = { ...employee, employeeId: randomUUID() };
+          return [monitorAlert(employer, stalled)];
+        });
+        assert.equal(await post({ ...command, key: latest.key, alertDigest: latest.alert.digest }), 401);
+        otherViewer = undefined;
+        assert.equal(sources, 2);
+        assert.equal((await jobSource())[0].history.length, 0);
+        currentMonitor = monitor;
         assert.equal(await post({ ...decision, confirmed: false }), 400);
         await page.goto(origin + '/operations');
         const panel = page.getByRole('region', { name: 'Service follow-up' });
@@ -362,7 +383,7 @@ await browserSandbox(async ({ url, root }) => {
       },
       local,
       'dist',
-      { access: async () => active?.employee ?? employee, monitor: () => currentMonitor },
+      { access: async () => otherViewer ?? active?.employee ?? employee, monitor: () => currentMonitor },
     );
     console.log(
       'Service alerts, recovery proof, signed closure, revocation and Demo isolation passed.',

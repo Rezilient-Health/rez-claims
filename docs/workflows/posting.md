@@ -32,5 +32,8 @@ U -->|Yes| O[Resume and confirm service closure only. No payout or correction]
 O --> P[Finance reviews closed history and confirms audit export]
 P --> Q{Same employee, case, 837 and 835 sources and posting evidence?}
 Q -->|No| R[Withhold file and refresh access and history]
-Q -->|Yes| S[Record export preparation and verify session before CSV download]
+Q -->|Yes| TQ{Session still valid at commit?}
+TQ -->|No| TR[Roll back export preparation]
+TR --> R
+TQ -->|Yes| S[Record preparation and check session again before download]
 ```

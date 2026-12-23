@@ -24,6 +24,13 @@ function assignmentGroup(row: ServiceBoard[number]) {
 function alertTitle(row: ServiceBoard[number]) {
   return row.alert?.documents ? 'Outbound publication failure' : row.reason;
 }
+const recoverySummary = {
+  SHORTFALL: 'Funding is short. Finance needs to verify the deposit and reserve the approved amount.',
+  REPLENISHED: 'Funding received. The approved amount still needs a reservation.',
+  RESERVED: 'Reservation verified against the approval and ledger. Closing this alert does not initiate payment.',
+  EXHAUSTED: 'Pricing attempts exhausted. Operations must verify a linked replay before closure.',
+  REPLAYED: 'Pricing completed in a verified replay. The original claim stays on hold.',
+};
 function guidance(row: ServiceBoard[number]) {
   if (row.alert?.documents)
     return 'Check the delivery log and archived source. The worker handles retries. Do not resend manually.';
@@ -459,7 +466,13 @@ export function ServiceMonitor() {
                   {!!row.posting.unlinked && <p>Unmatched entries · {row.posting.unlinked}</p>}
                 </div>
               )}
-              {row.alert?.job && <p>{jobEvidence(row.alert.job)}</p>}
+              {row.alert?.recovery && <p>{recoverySummary[row.alert.recovery]}</p>}
+              {row.alert?.job && (
+                <p>
+                  {row.alert.recovery === 'REPLAYED' && 'Original job · '}
+                  {jobEvidence(row.alert.job)}
+                </p>
+              )}
               <p>
                 {row.reason === 'Dead letter' && !row.alert?.job?.deadLetterRecorded
                   ? 'Failure time unavailable · Claim received '
@@ -487,11 +500,11 @@ export function ServiceMonitor() {
                         : 'The service clock keeps running.'}
                     </p>
                   )}
-                  <p>
+                  {!row.alert?.recovery && <p>
                     {row.resolved
                       ? row.clock.waiting ? 'Review the recovery evidence.' : 'Recovery verified. Review the evidence before closure.'
                       : guidance(row) + ' Closure requires verified recovery.'}
-                  </p>
+                  </p>}
                   {!row.posting && row.clock.notify && (
                     <strong>Follow-up due · {row.clock.notify}</strong>
                   )}

@@ -69,7 +69,7 @@ await browserSandbox(async ({ root, url }) => {
           assert.ok((await jump.locator('option').count()) > 1, id);
           const title = steps.getByRole('heading');
           if (id === 'service-clock') {
-            const first = 'Current employee and employer grant?';
+            const first = 'Session employee matches monitor and employer grant?';
             assert.equal(await title.innerText(), first);
             await steps.getByRole('button', { name: /No.*Deny access/ }).press('Enter');
             await steps.getByText('End of this path').waitFor();

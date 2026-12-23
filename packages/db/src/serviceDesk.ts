@@ -87,6 +87,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
       version: number;
       document: string;
     },
+    sessionActive?: () => Promise<boolean>,
   ) {
     const pinned = structuredClone(expected);
     const item = structuredClone(record);
@@ -198,6 +199,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
               ].join(','),
             ),
           ].join('\r\n') + '\r\n';
+        if (sessionActive && !(await sessionActive())) throw Error('SERVICE_DENIED');
         return { clock: before, history, csv, request };
       }
       if (!command) return { clock: before, history };
@@ -246,6 +248,9 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
           entry: event.sequence === 1 ? { event, item, policy } : { event },
         },
       });
+      // A pilot grant may outlive the browser session while source checks or writes wait.
+      // Reject inside the transaction so the signed entry and its audit roll back together.
+      if (sessionActive && !(await sessionActive())) throw Error('SERVICE_DENIED');
       return { clock, history };
     });
   }

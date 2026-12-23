@@ -183,13 +183,18 @@ export function createApiServer(
     command(actor:EmployeeAudit,command:ScheduleCommand,authorized:()=>Promise<boolean>):Promise<void>;
   }|undefined,
   serviceAccess?: (employee: VerifiedEmployee) => (
-    ((command?: ServiceCommand) => Promise<ServiceBoard>) & {
-      acceptsViewer?: (viewer: VerifiedEmployee) => boolean;
-      prepareAudit?: (input: PostingAuditRequest, viewer: VerifiedEmployee) =>
+    ((command?: ServiceCommand, sessionActive?: () => Promise<boolean>) => Promise<ServiceBoard>) & {
+      acceptsViewer: (viewer: VerifiedEmployee) => boolean;
+      prepareAudit?: (input: PostingAuditRequest, viewer: VerifiedEmployee, sessionActive?: () => Promise<boolean>) =>
         Promise<{ request: string; csv: string }>;
     }
   ) | undefined,
 ) {
+  function assignedMonitor(viewer: VerifiedEmployee) {
+    if (viewer.role === 'observer') return;
+    const monitor = serviceAccess?.(viewer);
+    return monitor?.acceptsViewer?.(viewer) ? monitor : undefined;
+  }
   const overviews = refreshReads<Overview>();
   const registers = refreshReads<LocalRuns>();
   const runs = refreshReads<LocalRuns>();
@@ -317,7 +322,7 @@ export function createApiServer(
           role,
           expiresAt: employee?.expiresAt ?? null,
           workspaceKey: employee?.workspaceKey,
-          ...(employee && serviceAccess?.(employee) && role!=='observer'?{serviceMonitor:true}:{}),
+          ...(employee && assignedMonitor(employee)?{serviceMonitor:true}:{}),
           ...(employee && scheduleAccess?.(employee) && role!=='observer'?{scheduleReview:true}:{}),
         });
       if (local && request.method === 'GET' && request.url === '/api/hold-checks') {
@@ -960,7 +965,7 @@ export function createApiServer(
         if (!employee || role !== 'finance' || !displayed ||
             request.headers['content-type'] !== 'application/json' ||
             request.headers['x-synthetic-run'] !== '1') return send(403,{error:'permission_denied'});
-        const monitor = serviceAccess?.(employee);
+        const monitor = assignedMonitor(employee);
         if (!monitor?.prepareAudit) return send(403,{error:'permission_denied'});
         let body = '';
         for await (const chunk of request) {
@@ -972,7 +977,7 @@ export function createApiServer(
         catch { return send(400,{error:'invalid_scope'}); }
         if (!(await maySubmit())) return;
         try {
-          const result = await readForSession(monitor.prepareAudit(scope,employee));
+          const result = await readForSession(monitor.prepareAudit(scope,employee,currentAccess));
           if (result) return csv('posting-audit-'+scope.key,result.data.csv);
         } catch (error) {
           if (error instanceof Error && error.message === 'SERVICE_DENIED')
@@ -982,8 +987,8 @@ export function createApiServer(
         return;
       }
       if (request.url === '/api/service-monitor') {
-        const monitor = employee && role !== 'observer' && serviceAccess?.(employee);
-        if (!monitor || !displayed || !employee || (monitor.acceptsViewer && !monitor.acceptsViewer(employee))) return send(403, {error:'permission_denied'});
+        const monitor = employee && assignedMonitor(employee);
+        if (!monitor || !displayed || !employee) return send(403, {error:'permission_denied'});
         response.setHeader('Cache-Control','no-store');
         let command: ServiceCommand | undefined;
         if (request.method === 'POST') {
@@ -999,7 +1004,7 @@ export function createApiServer(
           if (!(await maySubmit())) return;
         } else if (request.method !== 'GET') return send(405,{error:'invalid_method'});
         try {
-          const result=await readForSession(monitor(command));
+          const result=await readForSession(monitor(command,currentAccess));
           if (result) return send(200, ServiceBoard.parse(result.data));
         } catch (error) {
           if(error instanceof Error && error.message==='SERVICE_CHANGED')return send(409,{error:'stale'});

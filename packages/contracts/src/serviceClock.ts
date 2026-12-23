@@ -216,6 +216,12 @@ export const DeliveryCase = z.strictObject({
   failure: z.uuid(),
 });
 export type DeliveryCase = z.infer<typeof DeliveryCase>;
+// Only the trusted host selects the original incident and any linked replay.
+export const RecoveryCase = z.discriminatedUnion('reason', [
+  DeliveryCase.extend({ reason: z.literal('Funding wait') }),
+  DeliveryCase.extend({ reason: z.literal('Dead letter'), replay: z.uuid().optional() }),
+]);
+export type RecoveryCase = z.infer<typeof RecoveryCase>;
 export const ServiceBoard = z.array(
   z.strictObject({
     ...Case.shape,
@@ -225,6 +231,7 @@ export const ServiceBoard = z.array(
       .strictObject({
         team: roles,
         documents: DeliveryDocuments.optional(),
+        recovery: z.enum(['SHORTFALL', 'REPLENISHED', 'RESERVED', 'EXHAUSTED', 'REPLAYED']).optional(),
         job: Alerts.shape.rows.element.shape.job,
         digest,
         responseProblem: ResponseProblem.optional(),

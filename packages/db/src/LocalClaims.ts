@@ -1,3 +1,5 @@
+import { incidentRecovery } from './incidentRecovery.js';
+import type { RecoveryCase } from '@rez-claims/contracts';
 import { deliveryRecovery } from './deliveryRecovery.js';
 import { isDeepStrictEqual } from 'node:util';
 import { reviewTimeline } from './reviewTimeline.js';
@@ -1769,6 +1771,11 @@ export function createLocalClaims(
         });
         return id;
       });
+    },
+    async incidentRecovery(scope: RecoveryCase) {
+      if (exchangeId) throw Error('LOCAL_ONLY');
+      const pinned = structuredClone(scope);
+      return db.$transaction((tx) => incidentRecovery(tx, pinned), { isolationLevel: 'RepeatableRead' });
     },
     async deliveryRecovery(scope: DeliveryCase) {
       if(exchangeId)throw Error('LOCAL_ONLY');
