@@ -246,3 +246,26 @@ test('blocked payments retain concurrent return and 835 reasons without counting
     '835 delivery or response failed': 1, '835 rejected': 1,
   });
 });
+
+test('daily means require complete approval timing and preserve genuine zero-minute reviews', () => {
+  const valid = { ...current, approvedAt: '2026-04-11T00:09:59.999Z' };
+  const sample = (approvedAt: string | null) =>
+    dailyReport({ runs: [local], rows: [valid, { ...current, id: randomUUID(), bank: [randomUUID()], approvedAt }] }, {});
+  for (const stamp of [null, '2026-04-10T23:59:59.998Z', 'bad']) {
+    const report = sample(stamp);
+    assert.equal(report.totals.averageMinutes, null);
+    assert.equal(report.daily[0]?.averageMinutes, null);
+    assert.equal(report.csv!.split('\r\n')[1]!.split(',')[11], '');
+    assert.equal(report.totals.paid, 25000);
+  }
+  assert.equal(sample(current.at).totals.averageMinutes, 5);
+});
+
+test('a specialist clock cannot predate review or rely on an estimated review start', () => {
+  const held = { ...current, claim: 'HELD', escalated: true, reviewStartedAt: current.at };
+  const now = Date.parse(current.at) + 120000;
+  const earlier = queueTiming({ ...held, teamSince: new Date(now - 121000).toISOString() }, now, 1);
+  assert.equal(earlier.team, null);
+  assert.equal(earlier.overdue, true);
+  assert.equal(queueTiming({ ...held, teamSince: current.at, estimatedReviewStart: true }, now, 1).team, null);
+});

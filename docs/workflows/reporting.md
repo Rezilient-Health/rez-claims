@@ -9,8 +9,13 @@ D -->|Queue| E[Count claims by team and stage]
 E --> O1[Keep the review deadline with the assigned team during separate evidence checks]
 O1 --> O2{Initial review event present?}
 O2 -->|No| O3[Flag missing timing and label the run start estimate]
-O3 --> O
-O2 -->|Yes| O[Preserve overall review age. Show team wait from assignment or return to reviewer]
+O3 --> O5
+O2 -->|Yes| O{Escalation and handoffs in order since review began?}
+O -->|Yes| O4[Show verified team wait. Keep the original review deadline]
+O -->|No| O5[Show unknown team wait and flag incomplete timing]
+D -->|Approval timing| T1{Every approved claim has a receipt and subsequent or simultaneous approval?}
+T1 -->|Yes| T2[Show mean time to approval]
+T1 -->|No| T3[Withhold the affected mean in the report and daily CSV]
 D -->|Finance| F[Count blocked claims once and show concurrent bank and 835 issues separately]
 F --> G[Require independent posting evidence]
 G --> G1{All service lines linked?}

@@ -121,11 +121,14 @@ export function queueTiming(row: CaseRow, now: number, reviewMinutes: number) {
     return Number.isFinite(start) && start <= now ? now - start : null;
   };
   const review = ['REVIEW', 'HELD'].includes(row.claim) ? elapsed(row.reviewStartedAt) : null;
+  const team = row.escalated ? elapsed(row.teamSince)
+    : row.owner === 'REVIEWER' ? elapsed(row.reviewerReturnedAt) : null;
+  const escalation = row.escalated && row.escalatedAt ? elapsed(row.escalatedAt) : team;
   return {
     age: elapsed(row.at),
     review,
-    team: row.escalated ? elapsed(row.teamSince)
-      : review !== null && row.owner === 'REVIEWER' ? elapsed(row.reviewerReturnedAt) : null,
+    team: !row.estimatedReviewStart && review !== null && escalation !== null &&
+      team !== null && team <= escalation && escalation <= review ? team : null,
     overdue: review === null ? null : review > reviewMinutes * 60000,
   };
 }

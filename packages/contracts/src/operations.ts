@@ -483,9 +483,7 @@ export function claimTotals(rows: CaseRow[]) {
     items.reduce((n, r) => n + (r[key] ?? 0), 0);
   const paid = approved.filter((r) => ['SETTLED', 'RECONCILED'].includes(r.payment) && !r.returned);
   const priced = approved.filter((r) => r.billed !== null && r.amount !== null);
-  const durations = approved.flatMap((r) =>
-    r.approvedAt ? [Math.max(0, Date.parse(r.approvedAt) - Date.parse(r.at))] : [],
-  );
+  const durations = approved.map(r => Date.parse(r.approvedAt ?? '') - Date.parse(r.at));
   return {
     received: rows.length,
     approved: approved.length,
@@ -497,7 +495,7 @@ export function claimTotals(rows: CaseRow[]) {
     outstanding: sum(approved) - sum(paid),
     returned: sum(approved.filter((r) => r.returned)),
     adjustment: sum(priced, 'billed') - sum(priced),
-    averageMinutes: durations.length
+    averageMinutes: durations.length && durations.every(ms => Number.isFinite(ms) && ms >= 0)
       ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length / 60000)
       : null,
     repliesToConfirm: rows.filter((r) => r.remit === 'SENT' && r.pendingReply && !r.responseIssue).length,
