@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1739 · 1.5 Signed review recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.9 Release scope coverage · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Release scope coverage · RP-1755
+
+The [release packet](READINESS.md#prepare-a-release-review) separates linked PRs from unlinked candidate history and reports whether the GitHub history limits were reached. The scope map links 296 distinct PRs through #353 across the original 77 outcomes and 24 packages. Review additional history separately. A branch can contain the source of a change without its main integration or acceptance. All eight launch gates remain open.
 
 ## December 23 · Signed review recovery · RP-1739 and RP-1721
 
@@ -781,15 +785,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.5 Comparison fallback · verified locally |
-| Current item | 1.5 Signed review recovery · RP-1739 |
-| Current status | Browser and database checks passed · awaiting review |
+| Previous item | 1.5 Signed review recovery · verified locally |
+| Current item | 8.9 Release scope coverage · RP-1755 |
+| Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1739-signed-step-recovery / cedf8a2 |
-| Scope / paths | Investigation recovery and audit · D4, A2 |
-| Next concrete step | Recheck current PR heads and trace outstanding sign-offs to release evidence. |
-| Next item in phase | 8.9 Release evidence · RP-1755 |
-| Next queued package | 8.9 Release evidence · RP-1755 |
+| Branch / base | work/rp-1755-release-coverage / 06c0285 |
+| Scope / paths | Release packet and CI history · H2, A1 |
+| Next concrete step | Review candidate ancestry and check each resulting main integration after merge. |
+| Next item in phase | 8.9 Partner and business evidence · RP-1755 |
+| Next queued package | 8.9 Partner and business evidence · RP-1755 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 526 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
