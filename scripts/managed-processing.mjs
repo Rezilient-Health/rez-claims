@@ -1,6 +1,6 @@
 import { scheduleInterruption } from './schedule-access.mjs';
 import { checkReferenceAccess } from './reference-access.mjs';
-import { verifyManualParity } from './schedule-parity.mjs';
+import { verifyManualParity, verifiedComparison } from './schedule-parity.mjs';
 import { prepareGuidance } from './analysis/prepare-guidance.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -1191,7 +1191,7 @@ await browserSandbox(async ({ url, db, root }) => {
     await w.command(pricing, { ...request(assisted), outcome: 'CONFIRM_COMPARISON' });
     const signed = (await w.inbox(pricing)).rows.find((r) => r.taskId === correctedTask.taskId);
     assert.deepEqual(
-      { matches: signed.matches, outcome: signed.outcome, lines: signed.lines },
+      await verifiedComparison(db, signed, pricing),
       manual,
     );
     await activate(3);

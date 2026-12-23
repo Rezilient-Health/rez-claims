@@ -701,6 +701,13 @@ dialog::backdrop { background: rgb(0 26 58 / 44%); }
 .employee-session select { padding:8px; margin: 8px; border:1px solid #b6cadd; border-radius:6px; }
 .employee-session .run-actions { margin-top:14px; }
 
+.panel.review-saved {
+  background: #edf5ff;
+  color: #143c74;
+  font-weight: 600;
+  padding: 12px 16px;
+  margin-block: 12px;
+}
 .command-alert[role='alert'] {
   background: #fff6ef;
   color: #802e1d;

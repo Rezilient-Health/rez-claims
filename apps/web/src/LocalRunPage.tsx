@@ -1,4 +1,4 @@
-import { localFundingExample } from '@rez-claims/contracts';
+import { confirmedReviewWrite, localFundingExample } from '@rez-claims/contracts';
 import { initialZeroReview, needsZeroDecision, ZeroPayment } from './ZeroPayment.js';
 import { ClaimAnalysis } from './ReceiptExplorer.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
@@ -26,7 +26,7 @@ import { IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert, useCommandFailure } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
-import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, postCommand } from './commandAccess.js';
+import { UnconfirmedCommand, immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, postCommand } from './commandAccess.js';
 import { useAssistance } from './Investigation.js';
 import { useContext, useRef, useEffect } from 'react';
 import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
@@ -276,6 +276,13 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
   // The drawer traps focus. Mount the command alert in one place, including during its exit.
   const alertInDrawer = !!batch?.ready && !!c && drawerClaim === c.id;
+  const attempted = mutation.variables;
+  const reviewNotice = commandError instanceof UnconfirmedCommand && !query.isError && !session.isError &&
+    c && attempted?.action === 'review_update' && confirmedReviewWrite(c, attempted)
+    ? <p className="panel review-saved" role="status">{attempted.operation === 'ESCALATE'
+        ? 'Escalation saved. ' + readable(attempted.owner) + ' now owns this review.'
+        : 'Specialist note saved. The escalation remains open.'}</p>
+    : commandError && <CommandAlert error={commandError} grouped={false} />;
   const assistance = useAssistance(false, c && [c.id, c.version, role].join('/'));
   const linesMatch = c && remittanceLinesAgree(c);
   const unmatchedBank = c?.events.find((e) => e.action === 'BANK_AUTHORIZATION_MISSING');
@@ -692,7 +699,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
           </button>
         </p>
       )}
-      {commandError && !alertInDrawer && <CommandAlert error={commandError} grouped={false} />}
+      {!alertInDrawer && reviewNotice}
       {batch?.replayIssue && <ReplayWarning issue={batch.replayIssue} />}
       {tools && batch?.referenceVersion && !batch.replayIssue && (
         <p>
@@ -946,8 +953,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                   role={readable(role)}
                   revision={c.version}
                   notice={
-                    commandError && alertInDrawer ? (
-                      <CommandAlert error={commandError} grouped={false} />
+                    reviewNotice && alertInDrawer ? (
+                      reviewNotice
                     ) : query.isError || session.isError ? (
                       <p role="alert">Refresh the claim and role before continuing.</p>
                     ) : null

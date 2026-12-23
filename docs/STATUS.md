@@ -8,11 +8,28 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1739 · 1.5 Manual parity · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 2.1 Original claim linkage · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Lane 1 exit checks
+
+[PR #303](https://github.com/Rezilient-Health/rez-claims/pull/303) · The same missing-rate example ran through separate manual and assisted databases. Compared the initial request and the final comparison, including one confirmed Pricing decision with the correct employee on each path. Accepting guidance is a distinct assisted audit event. Neither route authorizes a payout.
+
+- 1.6 · RP-1742 · Verified dated professional and facility provider checks, concurrent sign-off, handoff to Pricing, evidence follow-up and recovery after restart. The original receipt and holds remain in place.
+- 1.7 · RP-1801 · Revalidated separate Revenue Integrity and internal mapping requests, including partial replies, stale entries and response history. External communication remains disabled.
+- 1.8 · RP-1743 · Verified role controls, queue cancellation, recovery of filters and aging alerts. Reviewed the interrupted-save message at phone and desktop sizes.
+- 1.9 · RP-1801 · R08 and R13 remain open. Claims Operations needs partner agreement on edit ownership, correction channel, escalation deadlines and denial authority. Retain holds and require human review until approved.
+
+Local evidence is ready for review. The release and workflow approval gates remain open.
+
+## December 23 · 1.5 Interrupted review confirmation
+
+RP-1739 · Reproduced a saved escalation with a lost response. The refreshed claim now confirms an assisted referral or note only when the exact review, decision, evidence, revision and role agree. The browser sends no second command. An ambiguous result still requires manual verification. The audit export also checks the review ID, source, roster and schedule for each action.
+
+All 502 local checks passed. Exercised competing submissions, changed evidence and interrupted writes against the disposable database. The review diagram requires approval. No production data or external action was involved.
 
 ## December 22 · 1.4 Provider validation review
 
@@ -536,15 +553,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.4 AI instructions and adapters · local, pending acceptance |
-| Current item | 1.5 Manual parity · RP-1739 |
+| Previous item | 1.8 Role-specific review · local, pending acceptance |
+| Current item | 2.1 Original claim linkage · RP-1724 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-line-comparison / 92b0244 |
-| Scope / paths | Provider response validation and pending roster review |
-| Next concrete step | Verify assistance interruption, decline and explicit save against the manual review path. |
-| Next item in phase | 1.6 Specialist handoff |
-| Next queued package | 1.6 Specialist handoff |
+| Branch / base | work/rp-1739-review-readback / e9a2219 |
+| Scope / paths | Original references and replacement claim comparison |
+| Next concrete step | Verify original claim matching across employers, groups and forms, including reused control numbers and restarts. |
+| Next item in phase | 2.2 Unpaid replacement comparison |
+| Next queued package | 2.2 Unpaid replacement comparison |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 502 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

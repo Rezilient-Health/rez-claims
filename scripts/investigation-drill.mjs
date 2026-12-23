@@ -1,7 +1,7 @@
 import { interruptInsert } from './interrupt-insert.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { investigationDraft, matchesTimeline } from '@rez-claims/contracts';
+import { confirmedReviewWrite, investigationDraft, matchesTimeline } from '@rez-claims/contracts';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { operatorLab } from './operator-lab.mjs';
@@ -93,6 +93,16 @@ await browserSandbox((lab) =>
       ]);
       assert.equal(attempts.filter((a) => a.status === 'fulfilled').length, 1);
       const pending = await find('unlisted');
+      assert.equal(confirmedReviewWrite(pending,cmd),true);
+      for (const change of [{id:randomUUID()}, {reviewId:randomUUID()}, {version:pending.version},
+          {owner:'BENEFITS'}, {note:'Different finding.'}, {operation:'NOTE'},
+          {investigation:{...cmd.investigation,schedule:randomUUID()}}]) {
+        assert.equal(confirmedReviewWrite(pending,{...cmd,...change}),false);
+      }
+      for (const change of [{investigationSteps:[]}, {updates:[]}, {updates:[...pending.updates,...pending.updates]},
+          {investigationSteps:[...pending.investigationSteps,...pending.investigationSteps]}]) {
+        assert.equal(confirmedReviewWrite({...pending,...change},cmd),false);
+      }
       const note = plan(pending);
       assert.equal(note.operation, 'NOTE');
       assert.notEqual(note.note, cmd.note);
@@ -111,6 +121,8 @@ await browserSandbox((lab) =>
       await api.run('pricing', note);
       await assert.rejects(api.run('pricing', note), /command_conflict/);
       const after = await find('unlisted');
+      assert.equal(confirmedReviewWrite(after,note),true);
+      assert.equal(confirmedReviewWrite(after,cmd),false);
       assert.deepEqual(
         after.updates.map((u) => u.investigation),
         [cmd.investigation, note.investigation],

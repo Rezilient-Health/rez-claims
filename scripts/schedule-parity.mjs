@@ -6,6 +6,23 @@ import { managedTick } from '@rez-claims/worker';
 import { browserSandbox } from './lab-db.mjs';
 import { schedule } from './schedule-task-fixtures.mjs';
 
+// Compare the final signed decision independently of its displayed outcome.
+// The two databases allocate different task and event IDs.
+export async function verifiedComparison(db, row, pricing) {
+  const { rows } = await db.query(
+    `SELECT a.action, a.employee_id, a.employee_role, r.confirmed, r.outcome
+       FROM audit_events a
+       LEFT JOIN local_schedule_reviews r ON r.event_id=a.id AND r.task_id=a.entity_id
+      WHERE a.entity='schedule_task' AND a.entity_id=$1 AND a.action='CONFIRM_COMPARISON'`,
+    [row.taskId],
+  );
+  assert.deepEqual(rows, [{
+    action:'CONFIRM_COMPARISON', employee_id:pricing.employeeId, employee_role:'pricing',
+    confirmed:true, outcome:'CONFIRM_COMPARISON',
+  }]);
+  return { matches:row.matches, outcome:row.outcome, lines:row.lines, audit:rows };
+}
+
 export async function verifyManualParity({
   settings,
   readVerifiedArchive,
@@ -105,7 +122,7 @@ export async function verifyManualParity({
       });
       const closed = await row();
       assert.equal(closed.outcome, 'CONFIRM_COMPARISON');
-      return { matches: closed.matches, outcome: closed.outcome, lines: closed.lines };
+      return await verifiedComparison(db, closed, pricing);
     } finally {
       await Promise.all([runtime?.close(), receipts.close(), schedules.close()]);
     }

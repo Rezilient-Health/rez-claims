@@ -432,6 +432,7 @@ export const LocalRuns = z.array(
             support_record: SupportRecord.nullable().optional(),
             plan_record: PlanRecord.nullable().optional(),
             roster_record: RosterRecord.nullable().optional(),
+            review_id: z.uuid().nullable().optional(),
             investigation: InvestigationEvidence.nullable().optional(),
             proposal: LineProposal.nullable().optional(),
             actor_id: z.uuid(),

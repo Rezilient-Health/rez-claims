@@ -1,4 +1,25 @@
-import { timelineHeader, type LocalRuns } from './localRun.js';
+import { timelineHeader, type LocalCommand, type LocalRuns } from './localRun.js';
+
+type Claim = LocalRuns[number]['claims'][number];
+
+// A lost POST response is ambiguous. Match the exact signed review and its
+// resulting write in a refreshed snapshot. Never infer success from owner alone.
+export function confirmedReviewWrite(claim: Claim, command: LocalCommand) {
+  if (command.action !== 'review_update' || !command.reviewId || !command.investigation ||
+      !['NOTE', 'ESCALATE'].includes(command.operation) || claim.id !== command.id ||
+      claim.version !== command.version + 1 || !claim.escalated || claim.owner !== command.owner) return false;
+  const steps = claim.investigationSteps?.filter(s => s.review_id === command.reviewId);
+  const step = steps?.[0];
+  if (!step || steps.length !== 1 || step.step !== 'REVIEWED' || step.revision !== command.version) return false;
+  const writes = claim.updates.filter(u => u.review_id === command.reviewId);
+  const write = writes[0];
+  const evidence = command.investigation;
+  return !!write && writes.length === 1 && write.revision === claim.version &&
+    write.action === command.operation && write.acting_role === step.team &&
+    write.owner === command.owner && write.note === command.note &&
+    [step.evidence, write.investigation].every(item => item?.source === evidence.source &&
+      item.roster === evidence.roster && item.schedule === evidence.schedule);
+}
 
 // The server quotes every cell and rejects embedded line breaks.
 export function matchesTimeline(text: string, claim: LocalRuns[number]['claims'][number], full: boolean) {
@@ -70,6 +91,10 @@ export function matchesTimeline(text: string, claim: LocalRuns[number]['claims']
       }
       const update = updates.get(rev);
       if (!update || update.at !== at || update.owner !== owner || role !== (update.acting_role ?? '')) return false;
+      const sourceRecord = update.roster_record ?? update.investigation;
+      if (review !== (update.review_id ?? '') || linked !== (sourceRecord?.source ?? '') ||
+          roster !== (sourceRecord?.roster ?? '') ||
+          schedule !== (update.support_record?.pricing?.schedule ?? update.investigation?.schedule ?? '')) return false;
       const record = update.plan_record ?? update.roster_record ?? update.support_record;
       if (record && event !== record.event) return false;
       const confirmation = update.confirmation;
