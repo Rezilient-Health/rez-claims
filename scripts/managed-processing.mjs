@@ -564,6 +564,26 @@ await browserSandbox(async ({ url, db, root }) => {
         await assert.rejects(other.command(finance, step(hold, 'REVERSE')));
         await assert.rejects(other.command(finance, step(hold, 'STAGE_835')));
       }
+      // An intervening source hold must not hide a settlement even when no
+      // offset or financial authorization has been recorded yet.
+      const downgrade = structuredClone(settings);
+      const paidReceipt = downgrade.receipts.find(r => r.prior);
+      const { original, form, payerControl, billed } = paidReceipt.prior;
+      delete paidReceipt.prior;
+      paidReceipt.unpaidOriginal = { original, form, payerControl, billed, payment: 'NONE', remit: 'NONE' };
+      const erased = managedRuntime(url, downgrade, readVerifiedArchive);
+      try {
+        const review = await erased.workspace.process(paidReceipt.id, paidReceipt.ordinal);
+        assert.equal(review.evidence.followup, 'VERIFY_PRIOR_FINANCES');
+        assert.equal(review.evidence.owner, 'finance');
+        assert.ok(!review.evidence.unpaidVoid && !review.evidence.settlement);
+        assert.deepEqual(review.evidence.gate.matches, []);
+        assert.equal((await erased.workspace.process(paidReceipt.id, paidReceipt.ordinal)).taskId, review.taskId);
+        await assert.rejects(erased.workspace.command(reviewer, step(review, 'VOID_UNPAID')));
+        await assert.rejects(erased.workspace.command(finance, step(review, 'REVERSE')));
+      } finally {
+        await erased.close();
+      }
       for (const { id, ordinal } of changed) await w.process(id, ordinal);
       await assert.rejects(w.command(pricing, step(priorReplacement, 'INSPECT')), /STALE_REVIEW/);
       await assert.rejects(w.command(reviewer, step(priorVoid, 'VOID_UNPAID')), /STALE_REVIEW/);

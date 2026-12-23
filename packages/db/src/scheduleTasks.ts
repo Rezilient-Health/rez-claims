@@ -198,16 +198,25 @@ export function createScheduleTasks(
           const linkedOriginal = followup && candidate && !item.issues.length &&
             item.form === candidate.form && item.prior.length === 1 &&
             item.prior[0] === candidate.payerControl ? candidate.original : undefined;
-          if (latest && linkedOriginal) {
-            const conflict = await tx.$queryRaw<Array<{ revision: number }>>`
-              SELECT revision FROM local_schedule_tasks
-              WHERE receipt_id = ${receiptId}::uuid AND ordinal = ${ordinal}
-              AND COALESCE(evidence->>'linkedOriginal', evidence#>>'{replacement,original}',
+          const unpaidRoute = followup?.step === 'COMPARE_REPLACEMENT' || followup?.step === 'CONFIRM_VOID';
+          // History-only workspaces can also return an unpaid route without
+          // a managed receipt assignment. Check the same archived claim there.
+          if (latest && (linkedOriginal || unpaidRoute)) {
+            // A later "unpaid" snapshot cannot erase a prior bank or 835
+            // record, even before any offset, authorization or reviewer action.
+            const [saved] = await tx.$queryRaw<Array<{ conflict: boolean | null; financial: boolean | null }>>`
+              SELECT bool_or(COALESCE(evidence->>'linkedOriginal', evidence#>>'{replacement,original}',
                 evidence#>>'{unpaidVoid,original}', evidence#>>'{settlement,original}',
-                evidence#>>'{exposure,adjustment,original}') <> ${linkedOriginal}
-              LIMIT 1`;
-            if (conflict.length)
+                evidence#>>'{exposure,adjustment,original}') <> ${linkedOriginal ?? null}::text) AS conflict,
+                bool_or(jsonb_typeof(evidence->'settlement') = 'object' OR
+                  jsonb_typeof(evidence->'exposure') = 'object' OR
+                  evidence->>'handoffTeam' = 'finance') AS financial
+              FROM local_schedule_tasks
+              WHERE receipt_id = ${receiptId}::uuid AND ordinal = ${ordinal}`;
+            if (saved?.conflict)
               followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
+            else if (saved?.financial && unpaidRoute)
+              followup = { step: 'VERIFY_PRIOR_FINANCES', role: 'finance', paymentAllowed: false };
           }
           // currentPolicy holds the employer/group lock through commit. Check
           // both directions even when a restarted worker only has one receipt.
