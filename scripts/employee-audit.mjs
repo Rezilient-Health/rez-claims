@@ -11,14 +11,17 @@ await browserSandbox((lab) =>
     const browser = await chromium.launch();
     let page;
     try {
-      const reviewer = await api.issue('reviewer');
+      const reviewer = await api.issue('reviewer', {}, 'aa000000-0000-4000-8000-000000000001');
       const finance = await api.issue('finance');
       const observer = await api.issue('observer');
       const switched = await api.issue('finance', {}, reviewer.employeeId);
+      const sameEmployee = await api.issue('finance', {}, reviewer.employeeId.toUpperCase());
       const denied = async (command, route = 'local-runs') => {
-        const response = await api.request(switched.jwt, command, route);
-        assert.equal(response.status, 409);
-        assert.equal((await response.json()).reason, 'independent_finance');
+        for (const session of [switched, sameEmployee]) {
+          const response = await api.request(session.jwt, command, route);
+          assert.equal(response.status, 409);
+          assert.equal((await response.json()).reason, 'independent_finance');
+        }
       };
       const approve = { action: 'approve', id: claim.id, version: claim.version };
       const search = async (id) => {

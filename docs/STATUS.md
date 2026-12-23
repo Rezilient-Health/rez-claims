@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.1 Funding and payees · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.3 Bank connector · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 5.1–5.2 Funding, payees and payment runs
+
+RP-1750 · Finance sees the employer group, administrator, mapped recipient and verified funding account separately. Compare the server UTC check date with enrollment dates before preparing a change. Future and expired periods retain the funding hold. A malformed preparer ID cannot establish independence. Changing employee ID capitalization cannot authorize a reservation or initiation.
+
+487 local checks passed. Reviewed desktop and phone layouts, all diagrams, enrollment revocation, signed employee audit and batch shortfall recovery. The managed directory remains read-only for funding. Reservation exercises use the isolated local bank. R01–R05 and R12 remain open for external confirmation. The revised funding workflow awaits approval.
 
 ## December 22 · 4.9–4.11 Benefit design and finalization
 
@@ -422,17 +428,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.10 Finalization · local, pending acceptance |
-| Current item | 5.1 Funding and payees · RP-1750 |
+| Previous item | 5.2 Payment runs · local, pending acceptance |
+| Current item | 5.3 Bank connector · RP-1750 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1740-service-allocation / 70b400a |
-| Scope / paths | Funding, payee verification and enrollment history |
-| Next concrete step | Check funding ownership, administrator and verified payee against enrollment changes. |
-| Next item in phase | 5.2 Payment runs |
-| Next queued package | 5.2 Payment runs |
+| Branch / base | work/rp-1750-payee-dates / caee15b |
+| Scope / paths | Bank connector, dispatch and recovery evidence |
+| Next concrete step | Exercise the isolated bank connector through authorization, timeout recovery and duplicate checks. |
+| Next item in phase | 5.4 Ledger and settlement |
+| Next queued package | 5.4 Ledger and settlement |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 486 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 487 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

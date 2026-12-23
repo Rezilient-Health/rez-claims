@@ -77,8 +77,8 @@ export function PayeePanel() {
                   {row.form} · {row.task.slice(0, 8)}
                 </strong>
                 <small>
-                  {row.scope.group} · {row.scope.location} · {row.from}
-                  {row.through !== row.from && ' – ' + row.through}
+                  {row.scope.group} · {row.scope.location} · Service <time>{row.from ?? 'date unavailable'}</time>
+                  {row.through !== row.from && <> – <time>{row.through}</time></>}
                 </small>
               </span>
               <b>
@@ -116,6 +116,10 @@ function Enrollment({
   const [step, choose] = useState<Step>();
   const [confirmed, check] = useState(false);
   const [error, setError] = useState(false);
+  const [dates, setDates] = useState({start: '', end: ''});
+  const period = step === 'prepare' ? dates : e;
+  const outside = period?.start && period.end && period.start <= period.end &&
+    (period.start > row.enrollmentAsOf || period.end < row.enrollmentAsOf);
   if (row.reason === 'Verify pay-to address')
     return (
       <div className="schedule-proof">
@@ -180,11 +184,15 @@ function Enrollment({
   return (
     <div className="schedule-proof">
       {warning}
-      <strong>
-        {row.payee} · {row.mapping}
-      </strong>
+      <dl className="payee-parties">
+        <div><dt>Employer group</dt><dd>{scope.group}</dd></div>
+        <div><dt>Administrator</dt><dd>Rezilient</dd></div>
+        <div><dt>Mapped recipient</dt><dd>{row.payee}</dd></div>
+        <div><dt>Funding account</dt><dd>{row.fundingRoute?.funding ?? 'Verification pending'}</dd></div>
+      </dl>
+      <strong>Enrollment check · {row.enrollmentAsOf} UTC</strong>
       <p>
-        Billing NPI and tax ID matched · {scope.plan} · {scope.contract} · Directory{' '}
+        Billing NPI and tax ID matched · {row.mapping} · {scope.plan} · {scope.contract} · Directory{' '}
         {scope.revision}
       </p>
       {e && (
@@ -195,13 +203,19 @@ function Enrollment({
           </span>
         </p>
       )}
+      {outside && !stale && (step === 'prepare' || e?.status !== 'revoked') && (
+        <p role="status">
+          {period.start > row.enrollmentAsOf ? 'Enrollment starts after' : 'Enrollment ended before'} the
+          funding check date. Verify the effective dates with Finance. Payment stays on hold.
+        </p>
+      )}
       {!stale && e?.status === 'pending' && e.mine && (
         <p>Another Finance employee must approve this revision.</p>
       )}
       {row.reason === 'Review funding group' &&
         (row.fundingRoute ? (
           <div>
-            <strong>Funding group · {row.fundingRoute.funding}</strong>
+            <strong>Verified employer route</strong>
             <p>
               {row.fundingRoute.system} · Employer revision {row.fundingRoute.revision}
             </p>
@@ -260,11 +274,11 @@ function Enrollment({
               </label>
               <label>
                 Effective from
-                <input name="start" type="date" required />
+                <input name="start" type="date" required onChange={ev => setDates({...dates,start:ev.target.value})} />
               </label>
               <label>
                 Through
-                <input name="end" type="date" required />
+                <input name="end" type="date" required onChange={ev => setDates({...dates,end:ev.target.value})} />
               </label>
             </>
           )}
@@ -295,6 +309,7 @@ function Enrollment({
             disabled={busy}
             onClick={() => {
               choose(undefined);
+              setDates({start:'',end:''});
               check(false);
               setError(false);
             }}

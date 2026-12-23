@@ -272,3 +272,13 @@
 .pricing-history > small {
   margin-bottom: 12px;
 }
+
+.schedule-proof .payee-parties {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.schedule-inbox .schedule-row time { white-space: nowrap; }
+.payee-parties dt { color: #425f7c; font-size: 13px; }
+.payee-parties dd { margin: 3px 0 0; font-weight: 600; }

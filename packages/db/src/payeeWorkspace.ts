@@ -146,6 +146,7 @@ export function payeeWorkspace(
           task: task.id,
           form: item.form,
           ordinal,
+          enrollmentAsOf: date,
           from: dates[0] ?? null,
           through: dates.at(-1) ?? null,
           paymentAllowed: false,

@@ -1,4 +1,4 @@
-import { PayeeEnrollment, PayeeScope } from '@rez-claims/contracts';
+import { PayeeEnrollment, PayeeScope, RoleGrant } from '@rez-claims/contracts';
 import { requireGrant } from './reviewPolicy.js';
 type Run = {
   preparedBy: string;
@@ -33,7 +33,7 @@ export async function checkFunding(
 }
 
 function assess(run: Run, account: Balance, actorId: string) {
-  if (!run.preparedBy.trim() || run.preparedBy.trim().toLowerCase() === actorId.toLowerCase())
+  if (!RoleGrant.shape.actorId.safeParse(run.preparedBy).success || run.preparedBy.toLowerCase() === actorId.toLowerCase())
     throw new Error('SEPARATE_APPROVER_REQUIRED');
   if (
     account.employerId !== run.employerId ||

@@ -464,7 +464,14 @@ await browserSandbox(async ({ url, root, db }) => {
           await button(step === 'prepare' ? 'Prepare enrollment' : 'Approve enrollment').click();
           if (step === 'prepare') {
             await panel.getByLabel('New revision').fill('SYN-R2');
+            await panel.getByLabel('Effective from').fill('2000-01-01');
+            await panel.getByLabel('Through').fill('2001-01-01');
+            await panel.getByText(/Enrollment ended before/).waitFor();
+            await panel.getByLabel('Through').fill('2099-01-01');
+            await panel.getByLabel('Effective from').fill('2098-01-01');
+            await panel.getByText(/Enrollment starts after/).waitFor();
             await panel.getByLabel('Effective from').fill('2025-01-01');
+            assert.equal(await panel.getByRole('status').count(), 0);
             await panel.getByLabel('Through').fill('2099-01-01');
           }
           const save = button('Confirm and ' + step);
@@ -488,7 +495,10 @@ await browserSandbox(async ({ url, root, db }) => {
             )
             .waitFor();
           if (step === 'approve') {
-            await panel.getByText('Funding group · SYN-FBO').waitFor();
+            await panel.getByText('Verified employer route').waitFor();
+            const parties = panel.locator('.payee-parties dd');
+            assert.deepEqual(await parties.allTextContents(), [scope.group,'Rezilient','SYN-PAYEE','SYN-FBO']);
+            await panel.getByText('Enrollment check · ' + reviews.find(r=>r.task===task).enrollmentAsOf + ' UTC').waitFor();
             for (const width of [1440, 768, 320]) {
               await page.setViewportSize({ width, height: 900 });
               assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
@@ -510,7 +520,7 @@ await browserSandbox(async ({ url, root, db }) => {
             await page.reload();
             await button(/837P/).click();
             await panel.getByText(/Ask Admin to verify/).waitFor();
-            assert.equal(await panel.getByText(/Funding group · SYN-FBO/).count(), 0);
+            assert.equal(await panel.getByText(/SYN-FBO/).count(), 0);
             await checkPhonePanel(page, panel);
             if (process.env.PROVIDER_SHOTS)
               await panel.screenshot({ path: process.env.PROVIDER_SHOTS + 'stale-320.png' });
