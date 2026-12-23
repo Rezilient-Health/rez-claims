@@ -40,6 +40,21 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.equal(await panel.isVisible(), false);
       const editor=page.locator('.connection-editor');
       await editor.getByRole('button',{name:/835 acknowledgments/}).click();
+      await editor.getByLabel('Connection type').selectOption('HTTPS');
+      await editor.getByLabel('Authentication').selectOption('Signed webhook');
+      await editor.getByRole('button',{name:'Test synthetic route'}).click();
+      const callback = editor.getByRole('status');
+      await callback.getByText(/Verified one signed test event/).waitFor();
+      await callback.getByText(/Matched the 835 document/).waitFor();
+      const beforeCallback = page.viewportSize();
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({width, height:860});
+        assert.ok(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth));
+        if(process.env.CERT_SHOTS) await editor.screenshot({path:process.env.CERT_SHOTS+'callback-'+width+'.png'});
+      }
+      await page.setViewportSize(beforeCallback);
+      await editor.getByLabel('Authentication').selectOption('Mutual TLS');
+      await callback.waitFor({state:'hidden'});
       await editor.getByLabel('Connection type').selectOption('SFTP');
       await editor.getByRole('button',{name:'Test synthetic route'}).click();
       const result=editor.getByRole('status');

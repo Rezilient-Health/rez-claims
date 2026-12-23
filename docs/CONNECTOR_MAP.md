@@ -7,7 +7,12 @@ flowchart TD
   A[Admin verifies test profile and route revisions] --> B{History and environment match?}
   B -->|No| C[Hold and review settings with Admin]
   B -->|Yes| R[Run isolated test for the chosen direction]
-  R --> S{Same profile and settings revisions, format, primary route, reply and archive?}
+  R -->|Signed webhook| W{Valid test signature, path, time and unique event?}
+  W -->|Invalid or conflicting| C
+  W -->|Identical retry| X[Keep one receipt]
+  W -->|Verified| S
+  X --> S
+  R -->|Other methods| S{Same profile and settings revisions, format, primary route, reply and archive?}
   S -->|No or edited| C
   S -->|Yes| D[Verify addresses, guide and each subscriber or 835 payer]
   D --> P{Any open checks in the saved certification plan?}
@@ -23,6 +28,8 @@ flowchart TD
   L --> M[FinThrive picks up from outbound S3]
   M --> N[Verify acknowledgment and Epic posting separately]
 ```
+
+For optional signed callbacks, Admin tests inbound receipts, 835 acknowledgments or settlement notices with a disposable key and a five-minute test window. The check rejects changed bytes, incorrect paths, missing signatures and stale or future events outside that window. Matching retries keep one receipt. Conflicting content for the same event ID cannot replace it. No bank instructions or file polling occur during this check. Partner signing conventions, durable replay storage and live access still require separate validation.
 
 Offline route checks compare the saved settings revision before and after the probe. Admin must refresh after a conflicting save. Results apply only to the selected route, request and exact draft. The browser verifies the checksum of all ten routes because changing a sibling path can invalidate directory separation. They do not certify a partner or establish live credential access.
 

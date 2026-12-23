@@ -34,6 +34,25 @@ test('only admins can exercise isolated adapters and all test routes verify thei
       continue;
     }
     assert.equal((await check('unknown', {})).status, 400);
+    for (const flow of ['inbound', 'response', 'status', 'payout', 'remit'] as const) {
+      const transport = flow === 'status' || flow === 'payout' ? 'Bank API' : 'HTTPS';
+      const response = await check(flow, {
+        ...defaults.connections,
+        [flow]: { ...template(flow, transport), authentication: 'Signed webhook' },
+      });
+      if (flow === 'remit' || flow === 'payout') {
+        assert.equal(response.status, 400);
+        continue;
+      }
+      assert.equal(response.status, 200);
+      const { steps, offline } = await response.json();
+      assert.equal(offline, true);
+      assert.match(steps.join(' '), /signed test event/);
+      assert.match(steps.join(' '), /blocked conflicting reuse/);
+      assert.doesNotMatch(steps.join(' '), /Listed|USD balance|instruction by reference/);
+      assert.match(steps.at(-1), flow === 'response' ? /835 document/ :
+        flow === 'status' ? /settlement notice/ : /inbound test receipt/);
+    }
     changeAfterRead = true;
     assert.equal((await check('inbound', defaults.connections)).status, 409);
     changeAfterRead = false;
