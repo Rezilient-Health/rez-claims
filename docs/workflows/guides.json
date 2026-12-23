@@ -528,7 +528,7 @@
       [
         "Claims Operations",
         "Identify the case",
-        "Check the expected feed or operational alert and assign the responsible team."
+        "Assign the alert owner. Match the feed by employer, source and due time. Check receipt identity and file hash."
       ],
       [
         "Team owner",

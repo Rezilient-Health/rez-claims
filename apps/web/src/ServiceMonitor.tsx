@@ -473,11 +473,10 @@ export function ServiceMonitor() {
               )}
               {row.feed && (
                 <p>
-                  {row.clock.status === 'Closed' && !row.history.at(-1)?.alertDigest &&
-                    <>Historical closure · Original receipt counts unavailable.<br /></>}
                   <strong>{row.feed.matches === 0 ? 'No matching receipt'
                     : row.feed.matches > 1 ? row.feed.matches + ' matching receipts · ' + row.feed.verified + ' verified'
                     : row.resolved ? 'One verified receipt' : 'One receipt needs verification'}</strong>
+                  {row.feed.matches > 0 && <><br />Evidence ID · {row.feed.digest.slice(0, 12)}</>}
                 </p>
               )}
               {row.alert?.documents && (

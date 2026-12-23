@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createServiceDesk, missedFeed, serviceMonitor } from '@rez-claims/db';
 import { serviceFixture } from './service-clock-drill.mjs';
 import assert from 'node:assert/strict';
@@ -12,7 +13,8 @@ export async function checkServiceIsolation({ db, url }) {
     const desk = createServiceDesk(url, async () => active);
     desks.push(desk);
     const expected = { employer, source: 'SYN-DAILY', due: item.opened };
-    const feed = resolved => missedFeed(expected, resolved ? [{ ...expected, verified: true }] : [], Date.now());
+    const receipt = { ...expected, receipt: randomUUID(), digest: 'a'.repeat(64), verified: true };
+    const feed = resolved => missedFeed(expected, resolved ? [receipt] : [], Date.now());
     const signal = feed(false);
     const bind = (read) => serviceMonitor(desk, grant, { ...policy, employer }, read);
     const review = bind(async () => [signal]);

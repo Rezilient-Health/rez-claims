@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 8.3 Worker reliability · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.4 Monitoring · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Monitoring · RP-1755
+
+A prior delivery could clear a missing feed. The host must supply employer, source, exact manifest due time in UTC, receipt UUID, file SHA-256 and verification result. Arrival time cannot identify the delivery. The board shows a short evidence ID. Replacing a receipt or changing the file invalidates confirmation even when counts match. Duplicate receipts block closure.
+
+Before enabling a host, verify its manifest and preserve old closure records. A historical closure without matching receipt proof raises RECOVERY_DISPUTED. Reconcile it against archived evidence in isolation before connecting that source. Do not rewrite earlier approvals. Live schedules and routing remain open.
+
+Reproduced the prior delivery failure before the fix. Verified stale closure rejection, changed evidence after closure, wait and resume, tenant isolation and role checks. Reviewed desktop and mobile layouts. All 525 tests, Operations drill and five workflow export modes passed.
 
 ## December 23 · Worker reliability · RP-1721
 
@@ -735,15 +743,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.1–8.2 Ownership and service clocks · awaiting review |
-| Current item | 8.3 Worker reliability · RP-1721 |
+| Previous item | 8.3 Worker reliability · awaiting review |
+| Current item | 8.4 Monitoring · RP-1755 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-expired-job-recovery / 5d5a8af |
-| Scope / paths | Expired pricing lease and restart · A2 |
-| Next concrete step | Verify monitoring, alert routing, acknowledgment and recovery against independent source evidence. |
-| Next item in phase | 8.4 Monitoring · RP-1755 |
-| Next queued package | 8.4 Monitoring · RP-1755 |
+| Branch / base | work/rp-1755-verify-feed-receipts / 93fa19a |
+| Scope / paths | Receipt verification and monitoring · H2 |
+| Next concrete step | Verify restore integrity, controlled replay, rollback and incident procedures. |
+| Next item in phase | 8.5 Disaster recovery · RP-1755 |
+| Next queued package | 8.5 Disaster recovery · RP-1755 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 525 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
