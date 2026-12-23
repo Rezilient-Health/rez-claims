@@ -39,11 +39,10 @@ export function reviewPayee(item: Source, configuration: unknown, source: unknow
   const rows = directory.data.rows.filter(
     (r) => r.form === item.form && r.billingNpi === item.billingNpi && r.tin === item.billingTaxId,
   );
-  if (!rows.length) return hold('Missing payee mapping');
   let selected: (typeof rows)[number] | undefined;
-  for (const line of item.lines) {
+  for (const [index, line] of item.lines.entries()) {
     const date =
-      line.dates.length === 1
+      line.dates.length === 1 && /^\d{8}$/.test(line.dates[0] ?? "")
         ? line.dates[0]?.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')
         : undefined;
     if (
@@ -52,13 +51,20 @@ export function reviewPayee(item: Source, configuration: unknown, source: unknow
       new Date(date).toISOString().slice(0, 10) !== date
     )
       return hold('Verify service dates');
+    // A validated 837 has consecutive LX numbers. Return only the first
+    // blocking line and scoped counts, never candidate identities.
+    const blocked = (reason: string, matches: number) => ({
+      ...hold(reason),
+      mappingCheck: { line: index + 1, date, matches },
+    });
+    if (!rows.length) return blocked('Missing payee mapping', 0);
     const effective = rows.filter((r) => r.start <= date && date <= r.end);
     const match = effective[0];
-    if (!match) return hold('No effective payee mapping');
+    if (!match) return blocked('No effective payee mapping', 0);
     if (effective.length !== 1 || (selected && selected.mapping !== match.mapping))
-      return hold('Conflicting payee mappings');
+      return blocked('Conflicting payee mappings', effective.length);
     if (match.status !== 'approved' || match.approvalRevision !== scope.data.revision)
-      return hold('Current mapping approval required');
+      return blocked('Current mapping approval required', 1);
     selected = match;
   }
   if (!selected) return hold('Verify service dates');

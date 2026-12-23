@@ -140,6 +140,27 @@ function Enrollment({
   );
   if (stale && (!e || e.status === 'revoked'))
     return <div className="schedule-proof">{warning}</div>;
+  if (!row.mapping && row.mappingCheck) {
+    const { line, date, matches } = row.mappingCheck;
+    const next = row.reason === 'Missing payee mapping'
+      ? 'Ask the directory owner to verify the billing NPI and TIN for this claim type and site.'
+      : row.reason === 'No effective payee mapping'
+        ? 'Request a directory entry effective on this service date.'
+        : row.reason === 'Current mapping approval required'
+          ? 'Request confirmation of approval for this directory revision.'
+          : matches > 1
+            ? 'Ask the directory owner to resolve overlapping entries for this service date.'
+            : 'Different service lines point to different mappings. Confirm one mapping for the entire claim.';
+    return (
+      <div className="schedule-proof">
+        <div>
+          <b>Line {line} · {date}</b>
+          <span>Directory {scope.revision} · {matches} effective {matches === 1 ? 'entry' : 'entries'}</span>
+        </div>
+        <p>{next} Recheck every line before enrollment.</p>
+      </div>
+    );
+  }
   if (!row.mapping)
     return (
       <div className="schedule-proof">

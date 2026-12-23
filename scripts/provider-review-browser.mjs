@@ -352,6 +352,7 @@ await browserSandbox(async ({ url, root, db }) => {
         assert.equal(item.reason, 'Recheck signed schedule');
         assert.equal(item.paymentAllowed, false);
         assert.ok(!item.fundingRoute);
+        assert.ok(!item.mappingCheck);
       }
     };
     await changeRate('P1', 1001);
@@ -368,6 +369,21 @@ await browserSandbox(async ({ url, root, db }) => {
           await page.goto(origin + '/operations?tab=Payments');
           const panel = page.getByRole('region', { name: 'Payee verification' });
           const button = (name) => panel.getByRole('button', { name });
+          if (!alternate && step === 'prepare') {
+            await button(/837I/).click();
+            await panel.getByText('Line 1 · 2026-12-08').waitFor();
+            await panel.getByText('Directory SYN-D1 · 0 effective entries').waitFor();
+            await panel.getByText(/verify the billing NPI and TIN/).waitFor();
+            assert.equal(await panel.getByRole('button').count(), 2);
+            assert.doesNotMatch(await panel.innerText(), /00000000|SYN-MAP|SYN-PAYEE/);
+            await checkPhonePanel(page, panel);
+            if (process.env.PROVIDER_SHOTS) {
+              for (const width of [1440, 320]) {
+                await page.setViewportSize({ width, height: 900 });
+                await panel.screenshot({ path: process.env.PROVIDER_SHOTS + 'mapping-' + width + '.png' });
+              }
+            }
+          }
           if (alternate && step === 'prepare') {
             await button(/837I/).click();
             await panel.getByText(/Finance must confirm the intended recipient/).waitFor();
