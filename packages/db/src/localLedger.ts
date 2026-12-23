@@ -8,7 +8,8 @@ export async function localLedgers(tx: Prisma.TransactionClient, ids: string[]) 
   if (!ids.length) return result;
   const [schema] = await tx.$queryRaw<{ ready: boolean }[]>`
     SELECT to_regclass('local_ledger_balances') IS NOT NULL
-      AND to_regclass('local_funding_discrepancies') IS NOT NULL AS ready`;
+      AND to_regclass('local_funding_discrepancies') IS NOT NULL
+      AND to_regclass('local_shortfall_discrepancies') IS NOT NULL AS ready`;
   if (!schema?.ready) return result;
   const rows = await tx.$queryRaw<{ batch_id: string; ledger: unknown }[]>`
     SELECT b.batch_id, jsonb_build_object(

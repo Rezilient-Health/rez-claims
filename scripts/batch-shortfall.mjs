@@ -31,7 +31,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     try {
       await assert.rejects(store.operate(pending), /SUBMISSION_MISMATCH/);
       assert.equal((await lab.db.query("SELECT id FROM local_events WHERE action='FUNDING_SHORTFALL'")).rowCount, 0);
-      assert.equal((await lab.db.query("SELECT id FROM audit_events WHERE action='FUNDING_SHORTFALL'")).rowCount, 0);
+      assert.equal((await lab.db.query("SELECT id FROM audit_events WHERE action IN ('FUNDING_SHORTFALL','GROUP_SHORTFALL')")).rowCount, 0);
     } finally {
       await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1', [last, source.canonical]);
     }
@@ -73,6 +73,19 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       incident = followup(lab, store, {batch,claim:last,failure:failure.id,reason:'Funding wait'});
       const signed = await incident.start();
       await assert.rejects(store.incidentRecovery({...incident.scope,claim:pending.items[0].id}));
+      const trace = history.rows[0].evidence_ref;
+      await assert.rejects(lab.db.query(
+        'UPDATE local_events SET evidence_ref=NULL WHERE id=$1', [failure.id]), /append only/);
+      const beforeDeposit = approved(held)[0];
+      const replenish = { action: 'replenish', id: beforeDeposit.id, version: beforeDeposit.version };
+      await lab.db.query("UPDATE audit_events SET actor='worker' WHERE entity_id=$1", [trace]);
+      try {
+        assert.equal((await read()).ledger.balances, null);
+        await assert.rejects(store.command(replenish), /LEDGER_CONFLICT/);
+        await assert.rejects(incident.current(), /LEDGER_CONFLICT/);
+      } finally {
+        await lab.db.query("UPDATE audit_events SET actor='simulated approver' WHERE entity_id=$1", [trace]);
+      }
       await click(add);
       const reserve = 'Approve and reserve batch';
       await button(reserve).waitFor();
@@ -96,6 +109,24 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
         await assert.rejects(store.operate(reserveBatch), /LEDGER_CONFLICT/);
         assert.equal((await lab.db.query("SELECT id FROM local_events WHERE action='RESERVE'")).rowCount, 0);
       };
+      // The deposit validates one claim. The other member still needs its own matching audit.
+      const other = (await lab.db.query(
+        "SELECT id FROM audit_events WHERE action='FUNDING_SHORTFALL' AND entity_id NOT IN (SELECT claim_id FROM local_events WHERE action='REPLENISH')"
+      )).rows;
+      assert.equal(other.length, 1);
+      await lab.db.query("UPDATE audit_events SET employee_id=gen_random_uuid(), employee_role='finance' WHERE id=$1", [other[0].id]);
+      try {
+        await checkHold();
+      } finally {
+        await lab.db.query('UPDATE audit_events SET employee_id=NULL, employee_role=NULL WHERE id=$1', [other[0].id]);
+      }
+      const duplicate = await lab.db.query(
+        "INSERT INTO audit_events(entity,entity_id,action,actor) SELECT entity,entity_id,action,actor FROM audit_events WHERE entity_id=$1 RETURNING id", [trace]);
+      try {
+        await checkHold();
+      } finally {
+        await lab.db.query('DELETE FROM audit_events WHERE id=$1', [duplicate.rows[0].id]);
+      }
       const [{ id, actor }] = audit.rows;
       await lab.db.query("UPDATE audit_events SET actor='worker' WHERE id=$1", [id]);
       try {

@@ -127,3 +127,7 @@ Rates use integer cents for per-unit amounts or basis points for percentages. Th
 Open **Operations → Payments** and select a local batch. Initiate an approved and reserved test payment in the claim view. Generate a sample statement or upload a synthetic CSV using the exact header `trace,bankReference,amountCents`. Both references must be UUIDs. The trace is the claim ID. Enter positive integer cents. The preview rejects repeated, unknown, mismatched and previously posted instructions. Confirm an exact match to record settlement. Reconcile only after the 835 acknowledgment and settlement are present.
 
 Use **Operations → Exceptions** to filter by responsible team, inspect the evidence or open linked replay runs. Returned funds require review. No reissue is automated.
+
+### Verify a batch funding hold
+
+Run `node scripts/batch-shortfall.mjs` in the isolated test environment. Two approved claims require $525. Recording the shortfall reserves nothing. Each hold keeps its original trace. Finance verifies both member decisions and the shared confirmation before relying on any balance. A missing, conflicting or repeated decision pauses the account. Investigate the original records before retrying. A deposit alone cannot clear the discrepancy. With verified evidence, a $5,000 test deposit and a separate reservation leave $4,475 available.
