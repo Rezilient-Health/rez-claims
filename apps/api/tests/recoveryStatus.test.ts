@@ -31,13 +31,13 @@ test('local status serves only the closed synthetic summary and rejects changes'
   const result = await fetch(url);
   assert.equal(result.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await result.json(), valid);
-  const latest = { ...valid, version: 14 };
+  const latest = { ...valid, version: 15 };
   await writeFile(file, JSON.stringify(latest));
   assert.deepEqual(await (await fetch(url)).json(),latest);
   assert.equal((await fetch(await endpoint('admin'))).status, 404);
   for (const bad of [
     { ...valid, path: 'private' },
-    { ...valid, version: 15 },
+    { ...valid, version: 16 },
     { state: 'failed', checkedAt, claim: 'SYN-ID' },
     'x'.repeat(600),
   ]) {

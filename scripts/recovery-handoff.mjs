@@ -1,3 +1,4 @@
+import { stageSignouts, verifySignouts } from './signout-backup.mjs';
 import { stageQueue, queueDigest, verifyQueue } from './queue-backup.mjs';
 import { checkEnrollment, enrollmentDigest } from './enrollment-drill.mjs';
 import { pilotSnapshot, pilotDigest, beforePublication } from './pilot-backup.mjs';
@@ -112,6 +113,7 @@ async function resumeRemittance(target, store, manifest) {
       [settlement.document],
     );
     assert.deepEqual(audit.rows, [{ actor: 'worker' }]);
+    if (manifest.version >= 15) await verifySignouts(target, manifest.signouts);
     if (manifest.version >= 14) await verifyQueue(target, manifest.queue);
     if (manifest.version >= 13) {
       const snapshot = await pilotSnapshot(target.db);
@@ -204,6 +206,7 @@ async function prepare() {
       const members = await employerDigest(source.db);
       const files = await inventory(source.root);
       assert.equal(files.filter(([path]) => path.includes('/archive/')).length, 17);
+      const signouts = await stageSignouts(source);
       await stageQueue(source);
       const queue = await queueDigest(source.db);
       const pilot = pilotDigest(await pilotSnapshot(source.db));
@@ -213,7 +216,8 @@ async function prepare() {
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
       return {
-        version: 14,
+        version: 15,
+        signouts,
         queue,
         pilot,
         reviewLinks: await reviewLinksDigest(source.db),
@@ -254,7 +258,9 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].includes(manifest.version));
+  assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].includes(manifest.version));
+  assert.equal(Object.hasOwn(manifest, 'signouts'), manifest.version >= 15);
+  if (manifest.version >= 15) assert.match(manifest.signouts, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'queue'), manifest.version >= 14);
   if (manifest.version >= 14) assert.match(manifest.queue, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'pilot'), manifest.version >= 13);
@@ -309,6 +315,7 @@ async function verify(fingerprint) {
       // An older handoff can predate optional employee audit fields. Upgrade only
       // the restored disposable database, leaving the original backup untouched.
       target.migrate();
+      if (manifest.version >= 15) await verifySignouts(target, manifest.signouts);
       if (manifest.version >= 14) await verifyQueue(target, manifest.queue);
       const store = createLocalClaims(target.url);
       try {
@@ -343,6 +350,7 @@ async function verify(fingerprint) {
     { migrate: false },
   );
   await publish({ state: 'verified', version: manifest.version });
+  if (manifest.version >= 15) console.log('Employee sign-outs matched across worker restart.');
   if (manifest.version >= 14) console.log('Failed jobs and control counters verified across restart and rollback.');
   if (manifest.version >= 13) console.log('Pilot claim and payment records matched before and after publication.');
   if (manifest.version >= 12) console.log('Review event links verified after restart.');

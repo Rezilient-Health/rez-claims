@@ -75,6 +75,13 @@ export function RecoveryStatusPanel() {
                   <span>Referral, specialist note, evidence and audit history matched</span>
                 </div>
               )}
+              {data.version >= 15 && (
+                <div className="op-line">
+                  <strong>Employee sign-outs verified</strong>
+                  <span>Sign-out records matched the backup.</span>
+                  <span>Signed-out test sessions stayed blocked after restart.</span>
+                </div>
+              )}
               {data.version >= 14 && (
                 <div className="op-line">
                   <strong>Worker recovery verified</strong>

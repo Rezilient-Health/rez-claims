@@ -11,7 +11,11 @@ C -->|Yes| D[Restore to a new isolated database and directory]
 D --> E{All evidence required by this version present?}
 E -->|No| H
 E -->|Yes| F[Apply migrations only to the disposable copy]
-F --> G{Version fourteen or later?}
+F --> V{Version fifteen or later?}
+V -->|Yes| W{Sign-out records match and revoked sessions blocked?}
+W -->|No| H
+W -->|Yes| G
+V -->|Earlier drill| G{Version fourteen or later?}
 G -->|Yes| J{Failed jobs linked and control allocation rolls back?}
 J -->|No| H
 J -->|Yes| K
