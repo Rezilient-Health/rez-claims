@@ -305,6 +305,39 @@ export const ServiceBoard = z.array(
       notify: roles.nullable(),
     }),
   }).refine(row => {
+    if (row.reason === 'Posting discrepancy') {
+      const p = row.posting;
+      if (!p || row.team !== 'Finance' || row.feed || row.alert) return false;
+      // A posting comparison is only available after verified settlement.
+      // Rebuild its projection independently before showing totals or closure.
+      const b = p.balances;
+      if (b.returned || b.outstanding || b.paid !== b.allowed || p.remitted !== b.paid)
+        return false;
+      let billed = 0n, allowed = 0n, adjusted = 0n, posted = 0n;
+      let complete = p.unlinked === 0;
+      const differences: number[] = [];
+      for (const [index, line] of p.services.entries()) {
+        if (line.line !== index + 1 || line.billed - line.adjusted !== line.allowed ||
+            (line.posted === null) !== (line.postedAdjustment === null) ||
+            (line.reversed && (!line.workqueue || line.posted !== 0 ||
+              !p.reversals?.some(r => r.line === line.line)))) return false;
+        billed += BigInt(line.billed);
+        allowed += BigInt(line.allowed);
+        adjusted += BigInt(line.adjusted);
+        if (line.posted === null) complete = false;
+        else posted += BigInt(line.posted);
+        if (line.workqueue || line.posted !== line.allowed || line.postedAdjustment !== line.adjusted)
+          differences.push(line.line);
+      }
+      if (billed !== BigInt(b.billed) || allowed !== BigInt(b.allowed) ||
+          adjusted !== BigInt(b.adjusted) ||
+          (complete ? p.posted === null || posted !== BigInt(p.posted) : p.posted !== null) ||
+          differences.length !== p.lines.length || differences.some((n, i) => p.lines[i] !== n))
+        return false;
+      const verified = complete && !differences.length && !p.reversals?.some(r => r.originalCents === null);
+      return row.resolved === verified && (row.clock.status !== 'Closed' || verified);
+    }
+    if (row.posting) return false;
     if (row.reason !== 'Missing feed') return !row.feed;
     return !!row.feed && !row.alert && !row.posting &&
       row.feed.verified <= row.feed.matches &&

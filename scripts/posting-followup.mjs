@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServiceDesk, postingFollowup, createReceiptStore } from '@rez-claims/db';
-import { commandWorkspace, serviceChoices } from '@rez-claims/contracts';
+import { commandWorkspace, serviceChoices, ServiceBoard } from '@rez-claims/contracts';
 import { serviceFixture } from './service-clock-drill.mjs';
 
 export async function verifyPostingCase({ url, db, root }, store, snapshot, grant, posting) {
@@ -74,6 +74,20 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     assert.deepEqual(row.posting.balances, {
       billed: 30000, allowed: 12500, adjusted: 17500, paid: 12500, returned: 0, outstanding: 0,
     });
+    // Do not let a changed projection silently turn a discrepancy into
+    // a verified posting or move detailed evidence out of Finance.
+    for (const patch of [
+      { team: 'Operations' }, { resolved: true }, { posting: undefined },
+      { posting: { ...row.posting, posted: 12500 } },
+      { posting: { ...row.posting, remitted: 12499 } },
+      { posting: { ...row.posting, lines: [] } },
+      { posting: { ...row.posting, balances: { ...row.posting.balances, outstanding: 1 } } },
+      { posting: { ...row.posting, balances: { ...row.posting.balances, billed: 30001 } } },
+      { posting: { ...row.posting, services: [...row.posting.services, ...row.posting.services] } },
+      { posting: { ...row.posting, services: [{...row.posting.services[0], postedAdjustment: null}] } },
+    ]) assert.equal(ServiceBoard.safeParse([{...row, ...patch}]).success, false);
+    assert.equal(ServiceBoard.safeParse([{...missing, posting:{...missing.posting, posted:0}}]).success, false);
+    assert.equal(ServiceBoard.safeParse([{...variance, resolved:true}]).success, false);
     assert.ok(!JSON.stringify(row).includes(posting.bankReference));
     assert.ok(!JSON.stringify(row).includes(posting.lines[0].event));
     assert.deepEqual(row.posting.lines, [1]);
@@ -115,6 +129,7 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
             firstReport = { ...posting, lines: [{ ...posting.lines[0], line: 2 }] };
             await page.reload();
             await expand.click();
+            await panel.getByText(/Match the missing or unlinked services/).waitFor();
             await panel.getByText('Match all service lines before comparing totals.').waitFor();
             assert.equal(await panel.getByText('Payments below allowance').count(), 0);
             firstReport = original;
@@ -129,7 +144,14 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
             firstReport = adjustmentOnly;
             await page.reload();
             await expand.click();
+            await panel.getByText(/Posted adjustments differ from the 835/).waitFor();
             await panel.getByText('Adjustment differs from the 835.').waitFor();
+            for (const width of [320, 1440]) {
+              await page.setViewportSize({ width, height: 900 });
+              await checkPhonePanel(page, panel);
+              if (process.env.POSTING_SHOTS)
+                await panel.screenshot({path:process.env.POSTING_SHOTS+'adjustment-'+width+'.png'});
+            }
             assert.equal(await variance('Adjustments above 835'), '$0.01');
             assert.equal(await variance('Payments below allowance'), '$0.00');
             assert.equal(await panel.getByText(/Payment differs by/).count(), 0);

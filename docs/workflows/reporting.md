@@ -20,7 +20,9 @@ T1 -->|Yes| T2[Show mean time to approval]
 T1 -->|No| T3[Withhold the affected mean in the report and daily CSV]
 D -->|Finance| F[Count blocked claims once and show concurrent bank and 835 issues separately]
 F --> G[Require independent posting evidence]
-G --> G1{All service lines linked?}
+G --> VALID{Finance scope, bank, 835 and service totals consistent with the reported status?}
+VALID -->|No| STOP[Withhold inconsistent report and close action. Recheck the source]
+VALID -->|Yes| G1{All service lines linked?}
 G1 -->|No| G2[Withhold posting differences until matched]
 G1 -->|Yes| G3[Show shortfalls and excesses separately for payments and adjustments]
 D -->|Registered payments| U[Verify run, group, plan, site and service period]
