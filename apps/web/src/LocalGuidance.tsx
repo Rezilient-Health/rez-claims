@@ -124,11 +124,20 @@ export function LocalGuidance({
   const holdKey='hold/'+reasons[0];
   const route = !manualZero && !reply && !providerFinding && claim.claim==='HELD'
     ? localReviewTask(claim,role,!!(editing || saved)).route : undefined;
+  const rosterReview = route?.kind === 'MANUAL' ? route.rosterReview : undefined;
   const manualCheck=route?.kind==='PROPOSE' && reasons.length===1 && decisions.keys.includes(holdKey)
     ? decisions.instruction(holdKey) : undefined;
   const continueRoster = optionalNote && (reopened || providerFinding || !!followUp.trim() || !enabled);
   return (
     <>
+      {rosterReview && <section className="zero-finding" aria-label="Roster and provider review">
+        <strong>Benefits · Updated roster needed</strong>
+        <RosterCutoff evidence={rosterReview.coverage} />
+        <span>Provider check · {rosterReview.providerLines.length === 1 ? 'Line' : 'Lines'} {rosterReview.providerLines.join(', ')}</span>
+        <small>Keep the claim on hold. Obtain a roster covering the service dates, then recheck coverage and provider participation.</small>
+        {enabled && !claim.escalated && <button type="button" className="claim-button" disabled={disabled}
+          onClick={continueManually}>Continue manual review</button>}
+      </section>}
       {!enabled && manualCheck && <section className="zero-finding" aria-label="Manual evidence check">
         <strong>{route?.evidence?.question ?? manualCheck.question}</strong>
         {route?.evidence?.expired ? <>
@@ -153,7 +162,7 @@ export function LocalGuidance({
         {evidence && <small>Source · {evidence.citation}</small>}
         <small>Recorded guidance</small>
       </section>}
-      {reply || continueRoster ? null : enabled ? (
+      {reply || continueRoster || rosterReview ? null : enabled ? (
         <Investigation
           key={disabled ? 'disabled' : 'active'}
           context={{

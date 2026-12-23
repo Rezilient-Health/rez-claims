@@ -23,7 +23,10 @@ D -->|Yes| M{One dated check per submitted service line?}
 M -->|No| N[Review original evidence manually and withhold assisted referral]
 M -->|Yes| J{Roster evidence covers the service date?}
 J -->|Outdated| R[Hold affected claim and show cutoff by service line]
-R --> S[Benefits obtains an updated eligibility roster]
+R --> COMPOUND{Provider also unmatched?}
+COMPOUND -->|Yes| MANUAL[Show dated coverage and provider lines. Require manual review and preserve holds]
+COMPOUND -->|No| S[Benefits obtains an updated eligibility roster]
+MANUAL --> S
 S -->|Dated evidence available| G
 S -->|Still missing| I
 J -->|Yes| E[Resolve plan and provider route]

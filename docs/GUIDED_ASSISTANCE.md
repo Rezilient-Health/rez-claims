@@ -220,3 +220,7 @@ The three distinct zero cases are a missing rate, a matched zero rate and a zero
 For a balanced 835 with an allocation mismatch, Finance compares the approved revision, payee, trace, claim controls and service references with the proposed file. Identify the first changed amount, date, procedure, revenue code or unit count. A reviewer can do the same comparison manually. Hold generation and request the original approved allocation if missing. Never infer the approved split from the batch total or approve a new allocation from the file being checked.
 
 Keep [partner validation](EDI_EXCHANGE_DRAFT.md) separate. The corresponding expected institutional 835, confirmed identifier mapping, production envelope and acknowledgment rules, adjustment conventions and release trigger still require external confirmation. Use generated examples for internal coverage. Do not fabricate a partner interpretation.
+
+### Expired roster with a missing provider
+
+When the roster cutoff predates a service and the provider check also fails, both review paths show the affected lines and dates. Benefits obtains a roster covering those dates and rechecks coverage and provider participation. Keep the claim held. The assistant offers a manual handoff without proposing a denial, changing ownership or submitting a referral.
