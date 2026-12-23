@@ -211,18 +211,23 @@ export function createScheduleTasks(
           // currentPolicy holds the employer/group lock through commit. Check
           // both directions even when a restarted worker only has one receipt.
           let pendingLink;
+          let reusedOriginal = false;
           if (linkedOriginal && candidate && followup && followup.step !== 'VERIFY_ORIGINAL') {
             const scope = { organization: policy.organization, employer_group: policy.group };
             const control = { form: item.form, payer_control: candidate.payerControl };
             const links = await tx.local_original_links.findMany({
               where: { ...scope, OR: [control, { original: linkedOriginal }] },
-              select: { form: true, payer_control: true, original: true },
+              select: { form: true, payer_control: true, original: true,
+                task: { select: { receipt_id: true, ordinal: true } } },
             });
             if (links.some(link => link.original !== linkedOriginal || link.form !== control.form ||
                 link.payer_control !== control.payer_control)) {
               followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
             } else if (!links.length) {
               pendingLink = { ...scope, ...control, original: linkedOriginal };
+            } else {
+              reusedOriginal = links.some(({ task }) =>
+                task.receipt_id !== receiptId || task.ordinal !== ordinal);
             }
           }
           // Different receipts can refer to the same original. Serialize the
@@ -258,6 +263,10 @@ export function createScheduleTasks(
                 followup = { step: 'VERIFY_PRIOR_FINANCES', role: 'finance', paymentAllowed: false };
             }
           }
+          // A retry belongs to the same receipt and claim. A second submission
+          // needs review even before the first has any financial history.
+          if (reusedOriginal && followup && followup.step !== 'VERIFY_PRIOR_FINANCES')
+            followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
           // The opening team owns a dispute even when the latest evidence
           // changes claim routing. Expose only the case, never the next team's
           // financial or clinical fields. Re-evaluate atomically on closure.

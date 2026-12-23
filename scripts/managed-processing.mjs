@@ -1651,12 +1651,23 @@ await browserSandbox(async ({ url, db, root }) => {
     for (const result of [
       await freshVoid('000009941', 'SYN-CHANGED', 'SYN-UNPAID'),
       await freshVoid('000009942', 'SYN-OLD', 'SYN-CHANGED'),
+      // A separate receipt cannot turn the replacement's original into a new void.
+      await freshVoid('000009945', 'SYN-OLD', 'SYN-UNPAID'),
     ]) {
       assert.equal(result.evidence.followup, 'VERIFY_ORIGINAL');
       assert.equal(result.evidence.owner, 'reviewer');
       assert.ok(!result.evidence.unpaidVoid && !result.evidence.settlement);
       assert.deepEqual(result.evidence.gate.matches, []);
     }
+    const afterOffset = await freshVoid('000009946', 'SYN-VOID-OLD', 'SYN-VOID');
+    assert.equal(afterOffset.evidence.followup, 'VERIFY_PRIOR_FINANCES');
+    assert.equal(afterOffset.evidence.owner, 'finance');
+    assert.ok(!afterOffset.evidence.unpaidVoid && !afterOffset.evidence.settlement);
+    const repeatedPair = await Promise.all([
+      freshVoid('000009947', 'SYN-REPEAT', 'SYN-PAIR'),
+      freshVoid('000009948', 'SYN-REPEAT', 'SYN-PAIR'),
+    ]);
+    assert.deepEqual(repeatedPair.map(r => r.evidence.followup).sort(), ['CONFIRM_VOID', 'VERIFY_ORIGINAL']);
     const competingFiles = await Promise.all([
       freshVoid('000009943', 'SYN-FIRST', 'SYN-SHARED'),
       freshVoid('000009944', 'SYN-SECOND', 'SYN-SHARED'),
