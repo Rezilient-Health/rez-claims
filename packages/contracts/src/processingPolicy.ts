@@ -332,6 +332,7 @@ export const ScheduleInbox = z.strictObject({
             .optional(),
         })
         .optional(),
+      archiveCheck: z.enum(['VERIFIED', 'UNAVAILABLE']).optional(),
       guidance: z.union([
         z.strictObject({ provider: PricingGuide.shape.provider, action: z.null() }),
         ...[PricingGuide.shape.signed, PricingGuide.shape.missing].map((result) =>

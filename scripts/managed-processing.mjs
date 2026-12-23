@@ -541,7 +541,10 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.equal(replacement.replacement.billed, 14000);
     assert.deepEqual(pr.amendment.differences, []);
     assert.equal(pr.amendment.matches, true);
-    assert.deepEqual(pr.guidance, { provider: 'Test adapter', action: null });
+    assert.equal(pr.guidance, null);
+    const selected = (await w.inbox(pricing, pr.fingerprint)).rows.find(r => r.taskId === pr.taskId);
+    assert.equal(selected.archiveCheck, 'VERIFIED');
+    assert.deepEqual(selected.guidance, { provider: 'Test adapter', action: null });
     await assert.rejects(w.command(pricing, { ...step(pr, 'INSPECT'), confirmed: false }));
     const fin = (await w.inbox(finance)).rows[0];
     assert.equal(fin.settlement.authorized, true);
@@ -636,7 +639,46 @@ await browserSandbox(async ({ url, db, root }) => {
           }
         };
         await checkComparison(pr, true);
-        const second = (await w.inbox({ ...pricing, employeeId: randomUUID() })).rows.find(
+        const archived = (await db.query(
+          "SELECT evidence->>'archive' AS sha FROM local_schedule_tasks WHERE id=$1", [pr.taskId],
+        )).rows[0].sha;
+        const originalBytes = files.get(archived);
+        assert.ok(originalBytes);
+        let reads = 0;
+        const guarded = managedRuntime(url, settings, async hash => {
+          reads++;
+          assert.equal(hash, archived);
+          return readVerifiedArchive(hash);
+        });
+        try {
+          const inbox = guarded.workspace.inbox;
+          await inbox(pricing);
+          await inbox(reviewer, pr.fingerprint);
+          await inbox(pricing, '0'.repeat(64));
+          await assert.rejects(inbox(pricing, pr.fingerprint, async () => false), /SERVICE_DENIED/);
+          assert.equal(reads, 0);
+          let checks = 0;
+          await assert.rejects(inbox(pricing, pr.fingerprint, async () => ++checks === 1), /SERVICE_DENIED/);
+          assert.equal(reads, 1);
+          const result = await inbox(pricing, pr.fingerprint, async () => true);
+          assert.deepEqual(result.rows.filter(r => r.archiveCheck === 'VERIFIED').map(r => r.taskId), [pr.taskId]);
+          assert.equal(reads, 2);
+        } finally {
+          await guarded.close();
+        }
+        try {
+          files.delete(archived);
+          const readSelected = async () =>
+            (await w.inbox(pricing, pr.fingerprint)).rows.find(r => r.taskId === pr.taskId);
+          const missing = await readSelected();
+          assert.equal(missing.guidance, null, 'Missing archive must withhold the suggestion');
+          assert.equal(missing.archiveCheck, 'UNAVAILABLE');
+          files.set(archived, Buffer.from('changed'));
+          assert.equal((await readSelected()).archiveCheck, 'UNAVAILABLE');
+        } finally {
+          files.set(archived, originalBytes);
+        }
+        const second = (await w.inbox({ ...pricing, employeeId: randomUUID() }, pr.fingerprint)).rows.find(
           (r) => r.taskId === pr.taskId);
         assert.deepEqual(second.guidance, { provider: 'Test adapter', action: null });
         await assert.rejects(
@@ -651,7 +693,7 @@ await browserSandbox(async ({ url, db, root }) => {
         invalid.guidance.signed.citations = [];
         const offline = managedRuntime(url, invalid, readVerifiedArchive);
         try {
-          const manual = (await offline.workspace.inbox(pricing)).rows.find(
+          const manual = (await offline.workspace.inbox(pricing, pr.fingerprint)).rows.find(
             (r) => r.taskId === pr.taskId,
           );
           assert.equal(manual.guidance, null);
@@ -664,7 +706,33 @@ await browserSandbox(async ({ url, db, root }) => {
             await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
             await refreshed;
           };
-          await refresh(offline.workspace);
+          const retryArchive = panel.getByRole('button', { name: 'Check original 837 again' });
+          for (const host of [w, offline.workspace]) {
+            try {
+              files.delete(archived);
+              await refresh(host);
+              await retryArchive.waitFor();
+              assert.equal(await comparison.count(), 0);
+              assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
+              assert.equal(await panel.getByLabel('Guided review').count(), 0);
+              await assert.rejects(host.command(pricing, request(pr)), /ARCHIVE_READ_FAILED/);
+              if (host === w && process.env.SCOPE_SHOTS) {
+                for (const width of [320, 768, 1440]) {
+                  await page.setViewportSize({ width, height: 900 });
+                  assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+                  await retryArchive.locator('..').screenshot({
+                    path: process.env.SCOPE_SHOTS + 'archive-' + width + '.png',
+                  });
+                }
+              }
+            } finally {
+              files.set(archived, originalBytes);
+            }
+            await retryArchive.press('Enter');
+            await retryArchive.waitFor({ state: 'detached' });
+            await panel.getByLabel('Finding', { exact: true }).waitFor();
+            assert.equal(await comparison.count(), 0);
+          }
           const finding = panel.getByLabel('Finding', { exact: true });
           await finding.waitFor();
           assert.equal(await finding.inputValue(), '');
@@ -723,7 +791,7 @@ await browserSandbox(async ({ url, db, root }) => {
             await checkComparison(row, false);
             await panel.getByRole('button', { name: 'Continue manually' }).click();
             await panel.getByText(/Suggestion declined/).waitFor();
-            const otherView = async () => (await w.inbox(alternate)).rows.find(
+            const otherView = async () => (await w.inbox(alternate, row.fingerprint)).rows.find(
               (item) => item.taskId === row.taskId);
             const pending = await otherView();
             assert.deepEqual(pending.steps, []);
@@ -878,7 +946,7 @@ await browserSandbox(async ({ url, db, root }) => {
       ]);
     }
     const reviewed = (await w.inbox(pricing)).rows.find((r) => r.taskId === pr.taskId);
-    const afterAccept = (await w.inbox(alternate)).rows.find((r) => r.taskId === pr.taskId);
+    const afterAccept = (await w.inbox(alternate, pr.fingerprint)).rows.find((r) => r.taskId === pr.taskId);
     assert.equal(afterAccept.guidance, null);
     assert.deepEqual(afterAccept.steps, []);
     assert.equal(afterAccept.outcome, 'REQUEST_EVIDENCE');

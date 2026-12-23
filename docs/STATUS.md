@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.3 Evidence retrieval · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.4 AI instructions and adapters · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 1.3 Pricing archive verification
+
+RP-1790 · Opening a managed Pricing task verifies the original 837 against the current assignment and task. Missing or changed files block both review paths until retry. No automatic disposition. Checked access loss around the read, manual parity, recovery, inbox and workflow diagram at 1440, 768 and 320 pixels. All 479 local tests passed. Updated schedule gates diagram awaits revision approval. Partner acceptance remains open.
 
 ## December 22 · 9.1 Employee recovery
 
@@ -278,15 +282,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 9.1 Internal access foundation · local, pending acceptance |
-| Current item | 1.3 Evidence retrieval · RP-1790 |
+| Previous item | 1.3 Evidence retrieval · local, pending acceptance |
+| Current item | 1.4 AI instructions and adapters · RP-1790 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1744-restore-signouts / a4232d4 |
-| Scope / paths | Employee revocation on recovery and scope exit review |
-| Next concrete step | Audit evidence retrieval by claim and employee against the scenario inventory. Distinguish rehearsal coverage from reachable Operations actions. |
-| Next item in phase | 1.4 AI instructions and adapters |
-| Next queued package | 1.4 AI instructions and adapters |
+| Branch / base | work/rp-1790-archive-check / 00c6859 |
+| Scope / paths | Selected 837 retrieval for managed Pricing tasks |
+| Next concrete step | Trace verified facts into the provider-neutral decision and check evidence changes suppress repeated or stale advice. |
+| Next item in phase | 1.5 Manual parity |
+| Next queued package | 1.5 Manual parity |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 479 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

@@ -72,6 +72,8 @@ The worker registers assigned archives on its first active poll, on restart and 
 
 ### Pricing
 
+Opening a rate review in Operations checks the selected task against its current assignment and the original 837 digest. Listing tasks does not fetch archived files. If verification fails, Operations must restore the matching original before Pricing can retry. A successful retry restores review access and leaves the disposition unchanged.
+
 Optionally run `node scripts/analysis/prepare-guidance.mjs` to evaluate fixed lab questions. The optional guidance field requires a validated pair of results with exact source citations and gaps. Regenerate older uncited test guides before use. An unavailable or invalid guide leaves manual review enabled. The model receives fictional questions independently of any receipt. The application compares the selected line against the approved amendment locally. A missing guide or disabled policy leaves the manual review available.
 
 For a missing rate, inspect the service, modifiers, setting and dates. Confirm inspection to see the prepared suggestion. Accepting it selects a draft request. Declining leaves the manual finding available. Recording the finding requires a separate confirmation. Both decisions retain the hold. A matching amendment cannot create a payable rate.
