@@ -105,7 +105,7 @@ export function localReviewTask(local:Local, role:Operator, hasWork:boolean) {
     review: local.review, authorized, blocked: !!issue || (!!blocker && !combinedRosterHolds(local.reasons)),
     pricingReturned: !!returned, hasWork: hasWork || (!local.escalated && !!returnedReferral(local.reasons, local.updates)),
   });
-  return {route, blocker, returned, authorized};
+  return {route, blocker, returned: route.kind === 'PLAN_RULE', authorized};
 }
 
 function planState(context: InvestigationContext) {

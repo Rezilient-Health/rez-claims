@@ -69,7 +69,7 @@ import {
   ownsEscalation,
   investigationDraft, reviewEvidenceText, reviewStatements, ReviewConfirmation,
   investigationPrefix,
-  savedSpecialistFinding, canReviewPricingReturn, pricingReturnEvidenceText,
+  savedSpecialistFinding, singleZeroService, canReviewPricingReturn, pricingReturnEvidenceText,
   returnedReferral,
   allowed,
   type Operator,
@@ -763,7 +763,7 @@ export function createLocalClaims(
         await requireOriginalSubmission(tx,c);
         await verifyAcknowledgments(tx,id,c.batch.s3_demo ? batch_id : undefined);
         const review=LocalReview.parse(c.review);
-        if (review.total!==0 || !review.eligible) throw Error('REPRICE_REQUIRED');
+        if (!singleZeroService(review)) throw Error('REPRICE_REQUIRED');
         const canonical = parseCanonicalClaim(c.canonical);
         let pricing: SupportRecord['pricing'];
         if (pricingCase || stage === 'CONFIRM') {
@@ -794,7 +794,7 @@ export function createLocalClaims(
         const latest = latestPlan(history);
         const reference = proposing ? command.planCheck.reference :
           planStep === 'VERIFY' ? PlanRecord.safeParse(latest?.plan_record).data?.reference : undefined;
-        if (review.total !== 0 || !review.eligible ||
+        if (!singleZeroService(review) || canonical.lines.length !== 1 ||
             (planStep === 'VERIFY' && !reference) ||
             (reference && !planReferenceApplies(reference,canonical.lines))) throw Error('REPRICE_REQUIRED');
         const { reason, ruleId, submitRule, absence } = command.planCheck;

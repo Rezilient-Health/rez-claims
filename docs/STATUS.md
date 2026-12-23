@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1738 · 4.8 Zero-pay resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1737 · 4.9 Benefit design · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.8 Zero-pay resolution
+
+RP-1738 · A zero-priced service can sit beside a payable service. Manual and assisted reviews identify the affected services, retain the whole hold and reserve the single-service policy path for one eligible matched zero. Pricing documents the findings and any corrected schedule requires repricing. Multi-service policy adjudication remains disabled pending authority.
+
+All 485 local checks passed. Verified a mixed claim at 320 and 1440 pixels, the single-service specialist return and the 22 workflow diagrams. The revised zero-payment map awaits approval. No payment release.
 
 ## December 22 · 4.7 Duplicate prevention
 
@@ -410,17 +416,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.7 Duplicate prevention · local, pending acceptance |
-| Current item | 4.8 Zero-pay resolution · RP-1738 |
+| Previous item | 4.8 Zero-pay resolution · local, pending acceptance |
+| Current item | 4.9 Benefit design · RP-1737 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1727-reference-dates / 8756530 |
-| Scope / paths | Reference reuse, duplicate pairing and intake evidence |
-| Next concrete step | Recheck zero-pay decisions against dated pricing, benefit evidence and confirmed member responsibility. |
-| Next item in phase | 4.9 Benefit design |
-| Next queued package | 4.9 Benefit design |
+| Branch / base | work/rp-1738-zero-line-review / 71598c0 |
+| Scope / paths | Benefit design, accumulator isolation and reversals |
+| Next concrete step | Verify cost sharing, late claims, reversals and rollover against isolated benefit balances. |
+| Next item in phase | 4.10 Finalization |
+| Next queued package | 4.10 Finalization |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 484 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 485 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

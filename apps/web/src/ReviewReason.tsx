@@ -267,7 +267,7 @@ export const notes: Record<string, Note> = {
   ],
   ZERO_PAY_REVIEW: [
     'Zero payment',
-    'The calculated payment is zero.',
+    'At least one service priced at zero.',
     'Confirm the zero-payment policy before proceeding.',
   ],
   JOB_EXHAUSTED: [

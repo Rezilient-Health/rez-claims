@@ -1,5 +1,5 @@
 import { accumulatorIssue } from './accumulatorEvidence.js';
-import type { LocalReview } from './localRun.js';
+import { singleZeroService, type LocalReview } from './localRun.js';
 import { beyondRoster, investigationDraft } from './investigation.js';
 
 // A decision reads only the relevant slice of the already authorized claim.
@@ -70,7 +70,11 @@ export function reviewDecision(input: ReviewInput) {
       submitted.some((line, i) => line.serviceDate !== review.evidence?.[i]?.date ||
         line.serviceDate !== review.lines[i]?.serviceDate))
     return { kind: 'MANUAL' } as const;
-  if (input.pricingReturned) return { kind: 'PLAN_RULE' } as const;
+  if (input.pricingReturned) {
+    if (input.reasons.length !== 1 || input.reasons[0] !== 'ZERO_PAY_REVIEW' || !singleZeroService(review))
+      return { kind: 'MANUAL' } as const;
+    return { kind: 'PLAN_RULE' } as const;
+  }
   if (input.hasWork) return { kind: 'CONTINUE_WORK' } as const;
   const draft = investigationDraft(input.reasons, input.escalated, input.owner, review.evidence);
   // An expired roster cannot establish a provider mismatch. Show both sets

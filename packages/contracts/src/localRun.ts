@@ -148,13 +148,20 @@ export const priorNotes = {
 
 export const reviewEvidenceText = 'I reviewed the evidence for this claim.';
 export const pricingReturnEvidenceText = 'I reviewed the evidence for the saved zero-payment finding before returning it to Claims.';
+type ZeroReview = Pick<LocalReview, 'eligible' | 'total' | 'lines'> | null | undefined;
+
+// Plan evidence binds one service to one dated provision.
+export function singleZeroService(review: ZeroReview) {
+  return review?.eligible === true && review.total === 0 && review.lines.length === 1 &&
+    review.lines[0]?.paid === 0 && !!review.lines[0].entryId;
+}
 export function canReviewPricingReturn(
   owner: string | null,
   reasons: readonly string[],
-  review: Pick<LocalReview, 'eligible' | 'total'> | null | undefined,
+  review: ZeroReview,
 ) {
   return owner === 'PRICING' && reasons.length === 1 && reasons[0] === 'ZERO_PAY_REVIEW' &&
-    review?.eligible === true && review.total === 0;
+    singleZeroService(review);
 }
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
