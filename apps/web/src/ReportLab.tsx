@@ -14,6 +14,7 @@ import { money } from './demoModel.js';
 const signed = (n: number) => (n < 0 ? '−' : '') + money(Math.abs(n));
 const count = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 function Benchmark({ totals }: { totals: ReportResult['totals'] }) {
+  if (!totals.claims) return <span>No claims in this period</span>;
   return (
     <div>
       <span>
@@ -192,7 +193,7 @@ export function ReportLab({ role }: { role: Operator }) {
           </div>
           <p>
             Savings compare the fictional reference amount with allowed charges for the same claims.
-            Each total requires a benchmark for every claim. Returns affect net paid only.
+            A missing benchmark withholds savings for the affected totals. Returns affect net paid only.
           </p>
           <div className="op-line">
             <Benchmark totals={t} />
@@ -212,6 +213,12 @@ export function ReportLab({ role }: { role: Operator }) {
             <span>Plan liability less net paid</span>
             <strong>{signed(t.liability - t.net)}</strong>
           </div>
+          {data.audience === 'employer' && t.claims > 0 && (
+            <p>
+              {money(t.liability - t.gross)} without a recorded payment · {money(t.returned)} returned.
+              These amounts exclude member cost share and do not authorize payment.
+            </p>
+          )}
           {data.audience === 'stop-loss' && (
             <>
               <p>

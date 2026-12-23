@@ -15,6 +15,13 @@ try {
   const lab = p.getByRole('region', { name: 'Audience preview' });
   await lab.getByText('Net paid $30.00', { exact: true }).waitFor();
   await checkPhonePanel(p, lab);
+  await lab.getByText(/100.00 without a recorded payment · .100.00 returned/).waitFor();
+  if (process.env.REPORT_SHOTS) {
+    for (const width of [1440, 320]) {
+      await p.setViewportSize({ width, height: 740 });
+      await lab.screenshot({ path: '/private/tmp/report-' + width + '.png' });
+    }
+  }
   let path;
   const exportText = async (name) => {
     const [download, request] = await Promise.all([
@@ -40,6 +47,9 @@ try {
   const employer = await exportText('Download employer sample CSV');
   assert.doesNotMatch(employer, /SYN-P1|person,|encounter,/);
   const [header, north, south] = employer.trim().split('\r\n').map((row) => row.split(','));
+  assert.deepEqual(header.slice(-6, -3), ['withoutPaymentCents', 'liabilityLessNetCents', 'missingBenchmarkClaims']);
+  assert.deepEqual(north.slice(-6, -3), ['0', '10000', '0']);
+  assert.deepEqual(south.slice(-6, -3), ['10000', '10000', '1']);
   assert.deepEqual(header.slice(-3), ['benchmarkSource', 'benchmarkClaims', 'benchmarkCents']);
   assert.deepEqual(north.slice(-3), ['SYN-REFERENCE-2026', '2', '19500']);
   assert.equal(north[header.indexOf('savings')], '4500');

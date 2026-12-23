@@ -77,6 +77,14 @@ test('unbalanced claims, orphan payments and duplicate conflicts stop the report
     liability: 250,
     benchmark: null,
   };
+  for (const audience of ['carrier', 'employer', 'stop-loss'] as const) {
+    assert.throws(() => projectReport({ ...q, audience }, [
+      { ...claim, lines: 0 }, { ...claim, claim: 'SYN-OTHER', lines: 2 },
+    ], []));
+    assert.throws(() => projectReport({ ...q, audience }, [
+      { ...claim, benchmark: NaN }, claim,
+    ], []), /INVALID_BENCHMARK/);
+  }
   const post = {
     id: 'SYN-1',
     group: q.group,
