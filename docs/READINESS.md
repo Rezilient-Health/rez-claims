@@ -1,8 +1,16 @@
-# Local readiness review · December 22, 2026
+# Local readiness review · December 23, 2026
 
 [Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
 
-## Launch decision · RP-1755 · December 22, 2026
+## Candidate verification
+
+Rebuild the review packet with `node scripts/release-review.mjs` in a clean checkout of the proposed commit. Confirm each referenced change is present, check the exact commit in CI and resolve the gates below with dated evidence. A link to an open review is insufficient.
+
+The December 23 isolated pilot exercised 14 baselines under each settlement order, interrupted replies, grouped remittances, rejected facility responses and returns. Restore preserved one simulated settlement and one pending 835 through restart. Rollback to worker `685b483` and redeployment preserved the exchange. The extra-file test stopped recovery. Repeat the exercise on the proposed release and obtain independent bank, partner and posting evidence before a live restart.
+
+Signed local employee tests covered revoked and expired sessions, same-role workspace changes, independent Finance approval and persistent sign-out. Security still needs to confirm identity registration, grants, external-user exclusion and cutover evidence. Keep live Okta last.
+
+## Launch decision · RP-1755 · December 23, 2026
 
 **Hold deployment.** Every gate below is open. Review the [77 scope items](SCOPE_LANES.md), [original acceptance packages](PHASES.md) and [15 risks](RISK_REGISTER.md) against the exact candidate commit. The coordinators are proposed internal roles. They retain written external replies without granting partner access.
 
