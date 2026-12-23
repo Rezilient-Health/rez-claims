@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1735 · 4.5 Payee matching · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1736 · 4.6 Professional and facility pricing · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Professional and facility pricing · RP-1736
+
+A service date or control before the corresponding SV1 or SV2 could be assigned to the next service. The synthetic medical parser now routes misplaced evidence and line-level statement periods to Operations for correction. Original and replacement comparisons withhold all rates. No assisted path can infer the intended line.
 
 ## December 23 · Provider and payee checks · RP-1731 and RP-1735
 
@@ -623,17 +627,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.4 Provider participation · verified locally |
-| Current item | 4.5 Payee matching · RP-1735 |
+| Previous item | 4.5 Payee matching · awaiting review |
+| Current item | 4.6 Professional and facility pricing · RP-1736 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1735-payee-period-check / 7013465 |
-| Scope / paths | Payee directory date checks · D1 |
-| Next concrete step | Verify PB and HB pricing gates against signed schedules. |
-| Next item in phase | 4.6 Professional and facility pricing · RP-1736 |
-| Next queued package | 4.6 Professional and facility pricing · RP-1736 |
+| Branch / base | work/rp-1736-service-evidence-scope / 52065e1 |
+| Scope / paths | 837 service evidence and pricing · D2 |
+| Next concrete step | Verify duplicate decisions against the original pair and correction history. |
+| Next item in phase | 4.7 Duplicate prevention · RP-1727 |
+| Next queued package | 4.7 Duplicate prevention · RP-1727 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 503 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 504 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

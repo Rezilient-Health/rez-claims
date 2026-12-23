@@ -608,3 +608,35 @@ test('a code range cannot be silently outranked by one exact price on an origina
     }
   }
 });
+
+test('misplaced service dates and controls block pricing and correction linkage', async () => {
+  const { replacementGate } = await import('@rez-claims/domain');
+  for (const name of ['office', 'outpatient', 'multiple', 'P-replace', 'I-replace']) {
+    const source = file(name).toString();
+    const service = source.match(/SV[12]\*[^~]+~/)[0];
+    const date = 'DTP*472*D8*20261208~';
+    const control = source.match(/REF\*6R\*[^~]+~/)[0];
+    const extra = (segment, before) => source.replace(before, segment + before)
+      .replace(/SE\*(\d+)\*/, (_, n) => 'SE*' + (+n + 1) + '*');
+    const cases = [
+      source.replace(service + date, date + service),
+      source.replace(control, '').replace(service, control + service),
+      extra(date, 'LX*1~'),
+      extra(control, 'LX*1~'),
+      extra('DTP*434*RD8*20261207-20261207~', control),
+    ];
+    for (const changed of cases) {
+      assert.notEqual(changed, source);
+      const [item] = inspectTestSubmissions(Buffer.from(changed));
+      assert.ok(item.issues.includes("MISPLACED_SERVICE_EVIDENCE"), name);
+      const plan = submissionTasks(item, library);
+      assert.equal(plan.primary.key, 'submission/repair', name);
+      const result = (item.frequency === '7' ? replacementGate : submissionGate)(item, plan, policy, schedule);
+      assert.equal(result.status, 'HELD');
+      assert.deepEqual(result.matches, []);
+      assert.equal(result.paymentAllowed, false);
+      if (item.frequency === '7')
+        assert.equal(correctionReview(item, policy, []).step, 'VERIFY_SOURCE');
+    }
+  }
+});

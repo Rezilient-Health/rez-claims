@@ -235,6 +235,16 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
       if (line || claim.otherCoverage) claim.issues.push('MISPLACED_ORIGINAL_CONTROL');
       else claim.prior.push(b.trim());
     }
+    // The medical profile binds 472 and 6R to an existing service, never
+    // to a later SV1/SV2. A statement period belongs to the claim header.
+    if (form !== '837D' && (
+      (((tag === 'DTP' && a === '472') || (tag === 'REF' && a === '6R')) &&
+        (!line || !serviceSeen.has(line))) ||
+      (tag === 'DTP' && a === '434' && line)
+    )) {
+      claim.issues.push('MISPLACED_SERVICE_EVIDENCE');
+      continue;
+    }
     if (tag === 'DTP' && a === '434' && !line) {
       if (claim.statement.length) claim.issues.push('MULTIPLE_STATEMENTS');
       claim.statement = interval(b, c);
