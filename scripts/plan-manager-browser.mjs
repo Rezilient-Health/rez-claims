@@ -16,7 +16,7 @@ await browserSandbox((lab) =>
         (await store.list(undefined, id))[0].claims.find((c) => c.scenario === 'zero-pay'),
       ),
     );
-    const [claim, second] = claims;
+    const [claim, second, conflict] = claims;
     const group = 'SYN-A',
       plan = 'SYN-P',
       start = '2026-01-01',
@@ -57,7 +57,7 @@ await browserSandbox((lab) =>
     const reference = { plan, start, end, kind: 'BUNDLE', section: 'B5', version: 'A' };
     for (const c of claims) {
       for (const step of ['REQUEST', 'DRAFT', 'VERIFY']) {
-        if (c === claim && step === 'VERIFY') break;
+        if (c !== second && step === 'VERIFY') break;
         await store.command(
           {
             action: 'review_update',
@@ -66,7 +66,7 @@ await browserSandbox((lab) =>
             version: c.version++,
             owner: 'REVIEWER',
             note: planNote(step),
-            planCheck: { step, confirmed: true, ...(step === 'DRAFT' && { reference, written:{authority:'SYN-PLAN',source:'SYN-TERM',received:'2026-04-11'} }) },
+            planCheck: { step, confirmed: true, ...(step === 'DRAFT' && { reference: c===conflict ? {...reference, section:'B6'} : reference, written:{authority:'SYN-PLAN',source:'SYN-TERM',received:'2026-04-11'} }) },
           },
           'reviewer',
         );
@@ -109,6 +109,41 @@ await browserSandbox((lab) =>
           assert.equal(proposal.claim, claim.id);
           assert.equal(proposal.revision, claim.version);
           assert.deepEqual(proposal.line.reference, reference);
+          // A pending change for the same service can still describe a different provision.
+          const finding = await store.planFinding(conflict.id, 'reviewer');
+          assert.deepEqual(finding.pending, { version:1, reference, matches:false });
+          assert.equal(finding.candidate, undefined);
+          assert.equal(finding.draftBase, undefined);
+          assert.equal((await store.planFinding(conflict.id, 'benefits')).pending, undefined);
+          await assert.rejects(store.command({ ...verify, id:conflict.id, version:conflict.version,
+            planCheck:{step:'VERIFY', confirmed:true, submitRule:{group, base:1, target:proposal.id}},
+          },'reviewer'), /STALE/);
+          assert.equal((await store.planFinding(conflict.id,'reviewer')).revision, conflict.version);
+          for (const width of [320,768,1440]) {
+            await page.setViewportSize({width,height:900});
+            await open(2);
+            if(width!==1440) await button('Claim actions').click();
+            await panel.getByText(/Pending rule differs/).waitFor();
+            await panel.getByText(/Section B6/).first().waitFor();
+            await panel.locator('.pending-provision').getByText(/Claim B6 · Pending B5/).waitFor();
+            assert.equal(await panel.locator('option[value=SUBMIT]').count(),0);
+            assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(process.env.PLAN_SHOTS) await panel.screenshot({path:process.env.PLAN_SHOTS+'pending-'+width+'.png'});
+          }
+          await panel.getByLabel('Verification outcome').selectOption('VERIFY');
+          await panel.getByRole('checkbox').check();
+          await button('Use rule for this claim').click();
+          await page.getByText('Plan reference verified',{exact:true}).waitFor();
+          conflict.version++;
+          const retained=await store.planFinding(conflict.id,'reviewer');
+          assert.equal(retained.revision,conflict.version);
+          assert.equal(retained.canLink,false);
+          await assert.rejects(store.planChange({action:'link',claim:conflict.id,
+            revision:conflict.version,target:proposal.id},'reviewer'),/STALE/);
+          assert.equal((await store.planLibrary()).events.length,1);
+          const linkedFinding=await store.planFinding(second.id,'reviewer');
+          assert.deepEqual(linkedFinding.pending,{version:1,reference,matches:true});
+          assert.equal(linkedFinding.candidate,proposal.id);
           const link = {
             action: 'link',
             claim: second.id,
@@ -118,6 +153,11 @@ await browserSandbox((lab) =>
           await assert.rejects(store.planChange({ ...link, revision: 0 }, 'reviewer'));
           await assert.rejects(store.planChange(link, 'finance'));
           const firstPreview = await store.planImpact(proposal.id, 'sandbox');
+          const different = firstPreview.rows.find(row=>row.claim===conflict.id);
+          assert.equal(different.linked,false);
+          assert.equal(different.reason,'Verified claim provision differs from the proposal');
+          assert.match(different.comparison.nextCheck,/Benefits.*Section B6/);
+          assert.equal(different.comparison.afterCents,0);
           assert.equal(firstPreview.rows.filter((r) => !r.linked && r.status === 'held').length, 2);
           await assert.rejects(store.planImpact(proposal.id, 'finance'), /FORBIDDEN/);
           // An inconsistent adjustment cannot be treated as a verified zero or enter a recheck.
@@ -141,6 +181,7 @@ await browserSandbox((lab) =>
           }
           assert.equal((await store.planImpact(proposal.id,'sandbox')).digest,firstPreview.digest);
           await open(1);
+          await page.getByText(/Matching change request/).waitFor();
           await button('Link existing change request').click();
           await page.getByText('View linked request').click();
           await page.getByText('Linked claims · 2').waitFor();
@@ -182,6 +223,8 @@ await browserSandbox((lab) =>
           assert.equal(await preview.getByText(/Reference SYN-TERM/).count(),2);
           await preview.getByText('Held for review · 3').click();
           await preview.getByText(new RegExp('Claim ' + claim.id.slice(0, 8) + ' · Linked ·')).waitFor();
+          const mismatchLine=preview.locator('.impact-line').filter({hasText:'Verified claim provision differs'});
+          await mismatchLine.getByText(/Benefits.*Section B6/).waitFor();
           assert.equal(await preview.getByText('Before $0.00',{exact:true}).count(),3);
           assert.equal(await preview.getByText('After comparison $0.00',{exact:true}).count(),3);
           const { digest } = await store.planImpact(proposal.id, 'sandbox');
@@ -192,6 +235,7 @@ await browserSandbox((lab) =>
           for (const width of [1440, 320]) {
             await page.setViewportSize({ width, height: 850 });
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+            if (process.env.PLAN_SHOTS) await mismatchLine.screenshot({path:process.env.PLAN_SHOTS+'difference-'+width+'.png'});
             if (process.env.PLAN_SHOTS) await preview.locator('.impact-amounts').first().locator('..').screenshot({path: process.env.PLAN_SHOTS+'amounts-'+width+'.png'});
             if (process.env.PLAN_MANAGER_SHOTS)
               await page
@@ -219,6 +263,7 @@ await browserSandbox((lab) =>
             button('Export plan review').click(),
           ]);
           const report = await readFile(await download.path(), 'utf8');
+          assert.match(report,/Verified claim provision differs.*Benefits.*Section B6/);
           assert.ok(report.includes('after_comparison_cents') && report.includes('next_check'));
           assert.ok(report.includes(digest) && report.includes('unsigned sandbox'));
           assert.equal(report.trim().split('\r\n').length, 4);

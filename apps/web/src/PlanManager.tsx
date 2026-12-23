@@ -6,6 +6,7 @@ import {
   absenceSummary,
   planReasons,
   type PlanStep,
+  type PlanReference,
   PlanCorrection,
   correctionLabels,
   WrittenReply,
@@ -80,7 +81,30 @@ export function useClaimPlan(id: string, revision: number) {
   return usePlanData('?claim=' + id, PlanFinding, revision);
 }
 
-export function ClaimPlan({ id, revision, plan }: { id: string; revision: number; plan?: string }) {
+export function PendingProvision({ pending, recorded }: {
+  pending: NonNullable<PlanFinding['pending']>;
+  recorded?: PlanReference;
+}) {
+  const fields = [
+    ['kind', 'Rule type'], ['section', 'Section'], ['version', 'Document version'],
+    ['start', 'Effective from'], ['end', 'Through'],
+  ] as const;
+  const differences = fields.filter(([key]) => recorded && recorded[key] !== pending.reference[key]);
+  const display = (key: typeof fields[number][0], rule: PlanReference) =>
+    key === 'kind' ? ruleTypes[rule.kind][0] : rule[key];
+  return <div className="pending-provision" role="status">
+    <strong>{pending.matches ? 'Matching change request' : 'Pending rule differs'} · v{pending.version}</strong>
+    {recorded && differences.length ? differences.map(([key, label]) =>
+      <span key={key}><b>{label}</b> · Claim {display(key, recorded)} · Pending {display(key, pending.reference)}</span>
+    ) : <span>{planSummary(pending.reference)}</span>}
+    <small>{pending.matches
+      ? 'Link this claim to the existing request. Independent approval is still required.'
+      : 'Benefits must reconcile the terms before a shared change. Payment stays on hold.'}</small>
+  </div>;
+}
+
+export function ClaimPlan({ id, revision, recorded }: { id: string; revision: number; recorded?: PlanReference }) {
+  const plan = recorded?.plan;
   const q = useClaimPlan(id, revision);
   const change = usePlanChange();
   const row = q.data;
@@ -163,6 +187,7 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
           for the returned version.
         </small>
       )}
+      {row.pending && <PendingProvision pending={row.pending} recorded={recorded} />}
       {row.canLink && (
         <button
           type="button"

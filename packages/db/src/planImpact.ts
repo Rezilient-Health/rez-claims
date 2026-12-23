@@ -3,6 +3,8 @@ import {
   CanonicalClaim,
   LocalReview,
   PlanImpact,
+  PlanRecord,
+  planSummary,
   planRequests,
   ruleTypes,
   samePlan,
@@ -10,7 +12,8 @@ import {
   type PlanEvent,
 } from '@rez-claims/contracts';
 import { resolvePlan, type Enrollment } from '@rez-claims/domain';
-import type { Prisma } from './generated/prisma/client.js';
+import { isDeepStrictEqual } from 'node:util';
+import { Prisma } from './generated/prisma/client.js';
 
 type Library = { events: PlanEvent[]; coverage: Enrollment[] };
 
@@ -86,6 +89,12 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
       claim_state: true,
       payment_state: true,
       remit_state: true,
+      updates: {
+        where: { plan_record: { not: Prisma.DbNull } },
+        orderBy: { revision: 'desc' },
+        take: 1,
+        select: { plan_record: true },
+      },
       events: {
         where: { action: 'PAYMENT_RETURNED' },
         select: { id: true, revision: true, amount: true, evidence_ref: true },
@@ -225,6 +234,18 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
                 : (row.payableCents === null ? 'Verify the dated line and rate first. ' : '') +
                   ruleTypes[rule.kind][1],
       };
+      // Claim-specific evidence never replaces the published provision. Only compare
+      // a verified response on its own in-scope single-line hold.
+      if (!linked && row.status === 'held' && canonical.lines.length === 1) {
+        const record = PlanRecord.safeParse(c.updates[0]?.plan_record).data;
+        const prior = record?.reference;
+        if (record?.step === 'VERIFY' && record.written && prior && prior.plan === rule.plan &&
+            prior.start <= date && date <= prior.end && !isDeepStrictEqual(prior, rule)) {
+          row.reason = 'Verified claim provision differs from the proposal';
+          row.comparison.nextCheck = 'Benefits must reconcile the verified provision before disposition. ' +
+            'Keep the hold. Verified on claim · ' + planSummary(prior);
+        }
+      }
       rows.push(row);
       if (linked || row.status !== 'excluded')
         evidence.push([

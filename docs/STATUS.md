@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1787 · 3.4 Rule authoring · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1788 · 3.6 Independent approval · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.4–3.5 Pending rule and claim comparison
+
+RP-1787 and RP-1788 · Assigned Claims Review and Benefits staff see the fields that differ between the written provision and an open change for the same group, plan and service. Only an exact match can be linked. A claim-only finding can still be verified independently. Preview and decision CSV identify a differing verified provision on an unlinked, held single-line claim and direct Benefits to reconcile it. The held amount and payment history remain intact.
+
+Local checks passed for conflicting and matching provisions, denial of a forged link, ownership, stale impact review, claim-only verification, attributed approval, financial invariants and decision export. Reviewed 320, 768 and 1440 pixel claim layouts, narrow and desktop impact rows, and all 22 workflow diagrams. Approval for the revised diagram remains open. [Written response PR](https://github.com/Rezilient-Health/rez-claims/pull/273) and [participant reference PR](https://github.com/Rezilient-Health/rez-claims/pull/272) are distinct reviews. Track head and main checks separately.
 
 ## December 22 · 3.3 Linked plan evidence
 
@@ -354,15 +360,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.3 Written clarification · local, pending acceptance |
-| Current item | 3.4 Rule authoring · RP-1787 |
+| Previous item | 3.5 Impact preview · local, pending acceptance |
+| Current item | 3.6 Independent approval · RP-1788 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1738-confirm-reply / 1da36ac |
-| Scope / paths | Written replies, linked plan evidence, clarification and zero-payment holds |
-| Next concrete step | Compare claim-only verification with shared rule submission, correction and pending request linkage. |
-| Next item in phase | 3.5 Impact preview |
-| Next queued package | 3.5 Impact preview |
+| Branch / base | work/rp-1787-pending-rule-comparison / 8287bac |
+| Scope / paths | Pending rule comparison and unlinked holds in the impact preview and export |
+| Next concrete step | Check concurrent approval, rejection and change requests against the same reviewed revision. |
+| Next item in phase | 3.7 Activation and reassessment |
+| Next queued package | 3.7 Activation and reassessment |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
