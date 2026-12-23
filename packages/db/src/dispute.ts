@@ -13,24 +13,73 @@ type Scope = {
   group: string;
   archive: string;
 };
-// The schedule task transaction locks the receipt and revalidates the active
-// revision. Retain the opening contract even when a newer schedule is active.
-export async function activeDispute(tx: Prisma.TransactionClient, scope: Scope) {
-  return tx.local_schedule_reviews.findFirst({
-    where: {
-      outcome: 'DISPUTE',
-      task: {
-        receipt_id: scope.receipt,
-        ordinal: scope.ordinal,
-        AND: ['organization', 'group', 'archive'].map((key) => ({
-          evidence: { path: [key], equals: scope[key as keyof Scope] },
-        })),
-      },
-      dispute_events: { some: { decision: 'OPEN' }, none: { decision: 'NO_CHANGE' } },
-    },
+// A case can escalate once, either before proposing an adjustment or
+// after a decline. An authorization or no-change closure ends the decision path.
+const successors: Record<string, string[]> = {
+  OPEN: ['ESCALATE', 'PROPOSE', 'NO_CHANGE'],
+  ESCALATE: ['PROPOSE', 'NO_CHANGE'],
+  PROPOSE: ['DECLINE', 'AUTHORIZE'],
+  DECLINE: ['ESCALATE', 'NO_CHANGE'],
+};
+const taskFields = { receipt_id: true, ordinal: true, evidence: true, revision: true } as const;
+
+// Verify closed cases too. A no-change event must have the same ownership
+// and evidence checks as an open dispute before the claim can move on.
+export async function disputeHistory(tx: Prisma.TransactionClient, scopes: Scope[]) {
+  const index = new Map(scopes.map(s => [s.receipt + '/' + s.ordinal, s]));
+  const reviews = await tx.local_schedule_reviews.findMany({
+    where: { outcome: 'DISPUTE', task: { receipt_id: { in: [...new Set(scopes.map(s => s.receipt))] } } },
     orderBy: { task: { revision: 'asc' } },
-    include: { task: { select: { evidence: true } }, dispute_events: { orderBy: { sequence: 'asc' }, include: { event: true } } },
+    include: {
+      task: { select: taskFields },
+      dispute_events: {
+        orderBy: { sequence: 'asc' },
+        include: { event: true, task: { select: taskFields } },
+      },
+    },
   });
+  const active = new Map<string, (typeof reviews)[number]>();
+  const invalid = new Set<string>();
+  for (const review of reviews) {
+    const key = review.task.receipt_id + '/' + review.task.ordinal;
+    const scope = index.get(key);
+    if (!scope) continue;
+    const owner = (review.task.evidence as { owner?: string }).owner;
+    const events = review.dispute_events;
+    const first = events[0];
+    let escalator: string | null = null;
+    if (!owner || !review.confirmed || active.has(key) || !first?.deadline || !first.reason ||
+        first.amount === null || first.task_id !== review.task_id || first.event_id !== review.event_id ||
+        first.decision !== 'OPEN') invalid.add(key);
+    for (const [i, e] of events.entries()) {
+      const { task, event } = e;
+      const evidence = task.evidence as Partial<Record<'owner'|'archive'|'organization'|'group'|'schedule', string>>;
+      const prev = events[i - 1];
+      if ((prev && !successors[prev.decision]?.includes(e.decision)) ||
+          e.sequence !== i + 1 || task.receipt_id !== scope.receipt || task.ordinal !== scope.ordinal ||
+          task.revision < (prev?.task.revision ?? review.task.revision) || !evidence.schedule ||
+          evidence.archive !== scope.archive || evidence.organization !== scope.organization ||
+          evidence.group !== scope.group || evidence.owner !== owner ||
+          event.entity !== 'schedule_task' || event.entity_id !== e.task_id ||
+          event.actor !== owner || event.employee_role !== owner || !event.employee_id ||
+          event.action !== (i ? 'DISPUTE_' + e.decision : 'DISPUTE') ||
+          event.employee_id === escalator ||
+          (e.decision === 'PROPOSE' && owner !== 'finance') ||
+          (['AUTHORIZE','DECLINE'].includes(e.decision) &&
+            (prev?.event.employee_id === event.employee_id || !isDeepStrictEqual(prev?.adjustment, e.adjustment))) ||
+          (e.decision === 'AUTHORIZE' && prev?.task_id !== e.task_id))
+        invalid.add(key);
+      if (e.decision === 'ESCALATE') escalator = event.employee_id;
+    }
+    if (events.at(-1)?.decision !== 'NO_CHANGE') active.set(key, review);
+  }
+  return { active, invalid };
+}
+
+export async function activeDispute(tx: Prisma.TransactionClient, scope: Scope) {
+  const { active, invalid } = await disputeHistory(tx, [scope]);
+  if (invalid.size) throw Error('UNVERIFIED_DISPUTE');
+  return active.get(scope.receipt + '/' + scope.ordinal) ?? null;
 }
 export async function decideDispute(
   tx: Prisma.TransactionClient,
@@ -46,6 +95,7 @@ export async function decideDispute(
     !current ||
     current.task_id !== cmd.requestId ||
     current.dispute_events.length !== cmd.sequence ||
+    !successors[current.dispute_events.at(-1)?.decision ?? '']?.includes(cmd.decision) ||
     current.dispute_events.some((e) => e.reference === cmd.reference || e.decision === cmd.decision)
   )
     throw Error('STALE_REVIEW');

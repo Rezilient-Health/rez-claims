@@ -158,6 +158,8 @@ When reprocessing changes the team during an open dispute, the opening team keep
 
 A fresh response reference and confirmation are required to escalate or close without adjustment. After escalation, a different employee on the same team must review the response. This is a local safeguard pending R09. The team coordinates externally. No partner account or outbound message is created. Closure records the dispute decision only. The claim and any financial holds remain in place. Financial adjustments require separate authorization.
 
+Before reprocessing, the service checks open and closed disputes against the archived claim, owning team, task revisions and employee audit events. A no-change closure signed by the escalator cannot clear the dispute. If the history fails verification, the queue hides its decisions and keeps the claim on hold. Operations verifies the source records before the assigned team selects **Recheck dispute history**. The recheck reads existing records without submitting another decision.
+
 ## Payment differences on paid replacements
 
 The controlled profile requires both `replacementComparison` and `adjustmentReview` explicitly enabled. The host supplies separately verified posting evidence for the original claim with the bank trace, a synthetic source reference and posted cents. An acknowledgment alone never proves posting. The replacement must have a complete dated comparison against the active signed schedule. Holds continue if evidence is missing, out of scope, pending, returned or inconsistent.

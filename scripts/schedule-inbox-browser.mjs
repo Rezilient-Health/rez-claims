@@ -249,7 +249,8 @@ await browserSandbox(async ({ url, root, db }) => {
         assert.equal((await workspace.inbox(finance)).rows[0].reason, 'AWAIT_ACKNOWLEDGMENT');
         current = finance;
         await page.goto(origin + '/');
-        await panel.locator('.schedule-row').first().click();
+        const replacementTask = await workspace.process(ids[1], 1);
+        await panel.locator('.schedule-row').filter({hasText: replacementTask.taskId.slice(0,8)}).click();
         await panel.getByText(/Prior financial activity/).waitFor();
         await panel.getByText(/Bank · Settled/).waitFor();
         for (const width of [320, 1440]) {
@@ -357,6 +358,7 @@ await browserSandbox(async ({ url, root, db }) => {
             .first()
             .waitFor();
         }
+        await panel.getByText('Original deadline · 2099-01-01').waitFor();
         const closed = (await workspace.inbox(finance)).rows.find(
           (r) => r.taskId === updated.taskId,
         );
@@ -374,6 +376,48 @@ await browserSandbox(async ({ url, root, db }) => {
           }),
         );
         await assert.rejects(db.query('DELETE FROM local_dispute_events'), /immutable/);
+        // Disposable restore drill. An invalid closure cannot release this claim,
+        // and another receipt remains available to the same reviewer.
+        const corruptClosure = async (field, value) => {
+          const event = (await db.query(
+            `SELECT a.* FROM audit_events a JOIN local_dispute_events e ON e.event_id=a.id
+             WHERE e.request_id=$1 AND e.decision='NO_CHANGE'`, [dispute.requestId],
+          )).rows[0];
+          const change = v => db.query(`UPDATE audit_events SET ${field}=$1 WHERE id=$2`, [v, event.id]);
+          await db.query('ALTER TABLE audit_events DISABLE TRIGGER preserve_schedule_audit');
+          try {
+            await change(value);
+            await assert.rejects(workspace.process(ids[1], 1), /UNVERIFIED_DISPUTE/);
+            const cases = (await workspace.inbox(current)).rows;
+            const blocked = cases.find(r => r.taskId === updated.taskId);
+            assert.equal(blocked.reason, 'VERIFY_DISPUTE_HISTORY');
+            assert.deepEqual(blocked.disputes, []);
+            if (field === 'employee_id') {
+              await page.reload();
+              await panel.locator('.schedule-row').filter({hasText:'Verify the dispute history'}).click();
+              await panel.getByText('Dispute history could not be verified').waitFor();
+              assert.equal(await panel.getByLabel('Dispute decision').count(), 0);
+              assert.equal(await panel.getByText(/SYN-DONE/).count(), 0);
+              for (const width of [320,1440]) {
+                await page.setViewportSize({width,height:900});
+                assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+                if (process.env.SCOPE_SHOTS)
+                  await panel.screenshot({path:process.env.SCOPE_SHOTS+'hold-'+width+'.png'});
+              }
+              await change(event[field]);
+              await panel.getByRole('button', {name:'Recheck dispute history'}).click();
+              await panel.getByText('Original deadline · 2099-01-01').waitFor();
+            }
+            assert.equal(cases.find(r => r.taskId !== updated.taskId).reason, 'REVIEW_REVERSAL_AND_835');
+          } finally {
+            await change(event[field]);
+            await db.query('ALTER TABLE audit_events ENABLE TRIGGER preserve_schedule_audit');
+          }
+        };
+        await corruptClosure('employee_id', finance.employeeId);
+        await corruptClosure('employee_role', 'reviewer');
+        await corruptClosure('entity_id', original.taskId);
+        assert.equal((await workspace.process(ids[1], 1)).taskId, updated.taskId);
         const alternate = tasks.workspace({
           ...host, profiles: [{...host.profiles[0],group:'SYN-OTHER'}],
         });

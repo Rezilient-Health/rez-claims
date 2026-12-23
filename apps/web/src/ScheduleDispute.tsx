@@ -137,7 +137,11 @@ export function ScheduleDispute({
       <span>
         Owner · {teamNames[record.owner as keyof typeof teamNames] ?? record.owner} · Contract {record.contract}
       </span>
-      <span>Response due {record.deadline}</span>
+      <span>{closed || last.decision === 'AUTHORIZE'
+        ? 'Original deadline · '
+        : record.deadline < new Date().toISOString().slice(0, 10)
+          ? 'Response overdue since '
+          : 'Response due '}{record.deadline}</span>
       {record.events.map((e) => (
         <small key={e.reference}>
           {decisions[e.decision]} · {e.reference} · {new Date(e.recordedAt).toLocaleString()}
