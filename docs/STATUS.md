@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.3 Bank connector · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1746 · 5.5 Remittance generation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 5.3–5.4 Bank authorization and ledger recovery
+
+RP-1750 and RP-1751 · A Finance session may end during the bank lookup. Recheck employee, role and workspace before committing authorization or local ledger changes. Retain responses to already authorized submissions even after session loss. Finance must sign in again and review the original reference before continuing.
+
+487 checks and loopback bank tests passed. Revocation during balance retrieval produced no instruction. After acceptance and a lost response, recovery recorded one payout and one remittance per claim. Verified group and return rollback, ledger restore, signed employee audit, mobile bank review and workflow rendering. Revised funding and settlement diagrams await approval. No live bank or partner activation.
 
 ## December 22 · 5.1–5.2 Funding, payees and payment runs
 
@@ -428,15 +434,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.2 Payment runs · local, pending acceptance |
-| Current item | 5.3 Bank connector · RP-1750 |
+| Previous item | 5.4 Ledger and settlement · local, pending acceptance |
+| Current item | 5.5 Remittance generation · RP-1746 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-payee-dates / caee15b |
-| Scope / paths | Bank connector, dispatch and recovery evidence |
-| Next concrete step | Exercise the isolated bank connector through authorization, timeout recovery and duplicate checks. |
-| Next item in phase | 5.4 Ledger and settlement |
-| Next queued package | 5.4 Ledger and settlement |
+| Branch / base | work/rp-1750-bank-recovery-checks / 1496780 |
+| Scope / paths | 835 test generation, payment evidence and release controls |
+| Next concrete step | Verify the signed professional and institutional 835 allocation and adjustment boundaries. |
+| Next item in phase | 5.6 Release and delivery |
+| Next queued package | 5.6 Release and delivery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 487 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

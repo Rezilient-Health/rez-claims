@@ -253,6 +253,7 @@ await sandbox(async (lab) => {
     assert.deepEqual(await snapshot(), reconciled);
     const before = await postings(db, batch);
     const ret = await command(a, 'return_payment', { reference: randomUUID() });
+    await assert.rejects(store.operate(ret, undefined, async () => false), /SERVICE_DENIED/);
     await disputed(() => store.operate(ret));
     await Promise.all([store.operate(ret), store.operate(ret)]);
     await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));
