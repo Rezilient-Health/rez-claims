@@ -11,7 +11,7 @@ import { recordPlanSupport } from './planSupport.js';
 import { currentPlanFinding, planManager, savePlanChange } from './planManager.js';
 import { activeRosterUpdate, rosterWork, rosterNotes, type RosterRecord } from '@rez-claims/contracts';
 import { checkRosterReply } from './rosterReply.js';
-import { PolicyAbsence, canRecordPolicyAbsence, planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
+import { previousPlanReference, PolicyAbsence, canRecordPolicyAbsence, planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
 import { ediDrafts } from './ediDrafts.js';
 import { priorClaims, eligibleForComparison, comparisonQueue, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
@@ -797,6 +797,14 @@ export function createLocalClaims(
         if (!singleZeroService(review) || canonical.lines.length !== 1 ||
             (planStep === 'VERIFY' && !reference) ||
             (reference && !planReferenceApplies(reference,canonical.lines))) throw Error('REPRICE_REQUIRED');
+        if (planStep === 'CORRECT' || planStep === 'DRAFT' ||
+            (planStep === 'VERIFY' && !PlanRecord.safeParse(latest?.plan_record).data?.ruleId)) {
+          const published = (await currentPlanFinding(tx, id, role)).reference;
+          if (published && isDeepStrictEqual(published, reference)) throw Error('STALE');
+          const prior = previousPlanReference(history);
+          if (planStep === 'CORRECT' && prior && isDeepStrictEqual(prior, reference))
+            throw Error('INVALID_REVIEW_UPDATE');
+        }
         const { reason, ruleId, submitRule, absence } = command.planCheck;
         if (proposing !== !!command.planCheck.written) throw Error('INVALID_REVIEW_UPDATE');
         const written = planStep === 'VERIFY' ? PlanRecord.safeParse(latest?.plan_record).data?.written

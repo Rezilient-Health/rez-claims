@@ -36,8 +36,13 @@ LINKED -->|Changed| REJECTLINK[Compare the original and current provisions. Conf
 REJECTLINK --> D
 EC -->|No| E
 EC -->|Written source available| F
+D -->|Correction| DIFF{Provision differs from prior reference or dated match?}
+DIFF -->|No| E
+DIFF -->|Yes| F
 D -->|Written response| F[Record written authority, reference and receipt date with draft or correction]
-F --> G{Verified by internal owner?}
+F --> EXIST{Same provision already published at entry or verification?}
+EXIST -->|Yes| EC
+EXIST -->|No| G{Verified by internal owner?}
 G -->|Rejected or missing written source| D
 G -->|Existing rule| PIN[Keep the original claim reference after amendments]
 PIN --> H{Provision type}

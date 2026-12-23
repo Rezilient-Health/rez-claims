@@ -164,7 +164,16 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     await box.getByRole('checkbox').check();
     await box.getByRole('combobox').selectOption('REJECT');
     await click(ids[0],'Return for clarification','REJECT');
+    const rejected = await current(ids[0]);
+    const unchanged = {
+      ...draft, version:rejected.version, note:planNote('CORRECT'),
+      planCheck:{step:'CORRECT', confirmed:true, reference:trail[0].reference, written},
+    };
+    await assert.rejects(store.command(unchanged,'reviewer'), /INVALID_REVIEW_UPDATE/);
+    assert.deepEqual(await current(ids[0]), rejected);
     await box.getByRole('combobox').selectOption('CORRECT');
+    await fillSource();
+    assert.ok(await box.getByRole('checkbox').isDisabled());
     assert.equal(await box.getByLabel('Section',{exact:true}).inputValue(),'B-5');
     await enter('COST_SHARE');
     await click(ids[0],'Correct rule reference','CORRECT');
@@ -415,7 +424,33 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     const {digest}=await store.planImpact(proposal.id,'sandbox');
     await store.planChange({action:'publish',confirmed:true,target:proposal.id,digest},'sandbox');
     await open(ids[1]);
-    await box.getByRole('combobox').selectOption('MATCH');
+    const waitingToLink = await current(ids[1]);
+    for (const step of ['DRAFT','CORRECT']) {
+      await assert.rejects(store.command({id:waitingToLink.id,version:waitingToLink.version,
+        action:'review_update',operation:'NOTE',owner:'BENEFITS',note:planNote(step),
+        planCheck:{step,confirmed:true,reference,written}},'benefits'), /STALE/);
+    }
+    assert.deepEqual(await current(ids[1]),waitingToLink);
+    await box.getByRole('combobox').selectOption('DRAFT');
+    await fillSource();
+    await box.getByLabel('Rule type').selectOption(reference.kind);
+    for (const [label,value] of Object.entries({'Plan ID':plan,Section:reference.section,
+      'Document version':reference.version,'Effective from':start,Through:end}))
+      await box.getByLabel(label,{exact:true}).fill(value);
+    const existing = box.getByRole('button',{name:'Review existing rule'});
+    await existing.waitFor();
+    assert.equal(await box.getByRole('checkbox').count(),0);
+    for (const width of [320,1440]) {
+      await page.setViewportSize({width,height:900});
+      if(width===320) await button('Claim actions').click();
+      await existing.waitFor();
+      const notice = box.getByRole('status').filter({hasText:'Existing rule · v1'});
+      assert.ok(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS) await notice.screenshot({path:process.env.PLAN_SHOTS+'existing-'+width+'.png'});
+    }
+    await existing.click();
+    assert.equal(await box.getByRole('checkbox').isChecked(),false);
+    assert.equal(await box.getByLabel('Response reference').inputValue(),written.source);
     await box.getByText(/Plan manager revision 1/).waitFor();
     if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'link.png'});
     const latest=await current(ids[1]);
