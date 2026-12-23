@@ -61,7 +61,11 @@ NEW --> SOURCE
 GD -->|Rejected| GE[Keep payment held and preserve decision history]
 GD -->|Published for comparison| RC{Current unpaid held line and matching revision?}
 RC -->|Yes| RQ[Show the current comparison to the review team and preserve all holds]
-RQ --> H
+RQ --> SAVED{Verified terms differ on this claim?}
+SAVED -->|Yes| VERIFYTERMS[Benefits reconciles the recorded difference before disposition]
+VERIFYTERMS --> H
+SAVED -->|No| H
+RQ --> PAST[Preserve each revision and its original review instruction in claim history]
 RC -->|No| HIST[Preserve history and require separate correction review for paid claims]
 H --> I[Bundled service — verify related visit]
 H --> J[Exclusion — verify applicability]

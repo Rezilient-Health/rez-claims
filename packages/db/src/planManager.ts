@@ -509,6 +509,7 @@ export function planManager(db: PrismaClient) {
               service: row.service,
               current: match.reference,
               previous: row.current,
+              nextCheck: row.comparison?.nextCheck,
               team,
               otherHolds: check.reasons.some((r) => r !== 'ZERO_PAY_REVIEW'),
             });

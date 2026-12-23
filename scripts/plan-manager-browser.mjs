@@ -430,6 +430,11 @@ await browserSandbox((lab) =>
           assert.equal(await page.getByText('Prepare corrected version').count(),0);
           const heldRows=await store.planReassessments('reviewer');
           assert.equal(heldRows.length,3);
+          assert.match(heldRows.find(r=>r.claim===conflict.id).nextCheck,/Benefits.*Section B6/);
+          const priorChecks=(await store.planHistory(conflict.id,'reviewer')).comparisons;
+          assert.equal(priorChecks.length,3);
+          assert.equal(priorChecks[2].nextCheck,different.comparison.nextCheck);
+          assert.ok(priorChecks.every(r=>!r.linked && r.recordedCents===0));
           assert.ok(heldRows.every(r=>r.version===4 && r.previous.version==='B' && r.current.version==='A'));
           assert.deepEqual(await store.planReassessments('benefits'),[]);
           await assert.rejects(store.planReassessments('finance'),/FORBIDDEN/);
@@ -437,10 +442,12 @@ await browserSandbox((lab) =>
           const rechecks = page.getByRole('region',{name:'Held claim comparisons'});
           await rechecks.getByText(/Current v4/).first().waitFor();
           assert.equal(await rechecks.getByRole('link').count(),3);
+          const heldDifference = rechecks.locator('article').filter({hasText:/Benefits.*Section B6/});
+          assert.equal(await heldDifference.count(),1);
           for(const width of [320,1440]){
             await page.setViewportSize({width,height:900});
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-            if(process.env.PLAN_SHOTS) await rechecks.locator('article').first().screenshot({path:process.env.PLAN_SHOTS+'held-'+width+'.png'});
+            if(process.env.PLAN_SHOTS) await heldDifference.screenshot({path:process.env.PLAN_SHOTS+'held-'+width+'.png'});
           }
           await rechecks.getByRole('link').first().click();
           await page.waitForURL(/runs.*claim=/);
@@ -468,6 +475,7 @@ await browserSandbox((lab) =>
             if(process.env.PLAN_SHOTS)await entries.screenshot({path:process.env.PLAN_SHOTS+'requests-'+width+'.png'});
             await requests.click();
             await past.getByText('View decision v4').waitFor();
+            await past.getByText(/^At publication ·/).waitFor();
             await past.getByText(/^Before v3/).waitFor();
             await past.getByText(/^Proposal source .*SYN-AMEND/).waitFor();
             if(process.env.PLAN_SHOTS)await past.screenshot({path:process.env.PLAN_SHOTS+'restore-'+width+'.png'});

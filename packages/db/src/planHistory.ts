@@ -93,6 +93,7 @@ export async function planHistory(tx: Prisma.TransactionClient, claim: string, r
       service: row.service,
       reference: impact.line.reference,
       prior: row.current,
+      nextCheck: row.comparison?.nextCheck,
       priorVersion: row.currentVersion,
       // Linked claims may cite different replies. Only expose the governing proposal.
       proposalSource: impact.sources?.find((s) => s.event === impact.target)?.written,

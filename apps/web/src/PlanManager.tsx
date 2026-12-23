@@ -1028,7 +1028,7 @@ function Reassessments() {
             <span>
               Current v{row.version} · {planSummary(row.current)}
             </span>
-            <strong>{ruleTypes[row.current.kind][1]}</strong>
+            <strong>{row.nextCheck ?? ruleTypes[row.current.kind][1]}</strong>
             <small>
               {row.otherHolds ? 'Other holds remain. Review them separately. ' : ''}Payment stays on
               hold.
@@ -1146,6 +1146,7 @@ function HistoryRows({ id }: { id: string }) {
           <small>
             Proposal source · {r.proposalSource ? writtenSummary(r.proposalSource) : 'Unavailable'}
           </small>
+          {r.nextCheck && <small>At publication · {r.nextCheck}</small>}
           <small>Recorded payable · {lineAmount(r.recordedCents)}</small>
           <Link
             className="claim-button"

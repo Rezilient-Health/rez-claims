@@ -364,6 +364,7 @@ export const PlanReassessments = z.array(
     previous: PlanReference.optional(),
     team: z.enum(['Claims Review', 'Benefits', 'Pricing']),
     otherHolds: z.boolean(),
+    nextCheck: z.string().optional(),
   }),
 );
 export type PlanReassessments = z.infer<typeof PlanReassessments>;
@@ -413,6 +414,7 @@ export const ClaimPlanHistory = z.object({
       prior: PlanReference.optional(),
       priorVersion: z.int().positive().optional(),
       proposalSource: WrittenReply.optional(),
+      nextCheck: z.string().optional(),
       recordedCents: z.int().nullable(),
       linked: z.boolean(),
       digest: z.string(),
