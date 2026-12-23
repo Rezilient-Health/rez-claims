@@ -206,6 +206,14 @@ export async function verifyAdjustment({
     history.settlement.correctionFiles = { ...docs, [part]: { document, approvedDigest } };
     assert.equal((await review()).exposure.chain, undefined);
   }
+  for (const part of ['original', 'reversal', 'subsequent']) {
+    const alternate = docs[part].document.replaceAll('*', '|');
+    for (const document of [alternate, alternate.replace('0||SYN-ORIGINAL', '0|*SYN-ORIGINAL')]) {
+      const approvedDigest = createHash('sha256').update(document).digest('hex');
+      history.settlement.correctionFiles = { ...docs, [part]: { document, approvedDigest } };
+      assert.equal(Boolean((await review()).exposure.chain), document === alternate);
+    }
+  }
   for (const reversal of [
     remit('000000702', 'SYN-REV', 'SYN-P*22*-100.00*-2.00'),
     remit('000000702', 'X', 'SYN-P*22*-100.00*-1.00'),

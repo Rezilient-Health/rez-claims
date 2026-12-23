@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
 import type { ManagedSettings, ProcessingPolicy } from '@rez-claims/contracts';
 import type { Submission } from '@rez-claims/x12';
@@ -62,19 +63,18 @@ function authorizedVoid(p: Prior) {
     const money = (amount: number) =>
       '-' + Math.floor(amount / 100) + '.' + String(amount % 100).padStart(2, '0');
     return (
-      s[4]?.join('*') === 'TRN*1*' + c.trace &&
-      s[5]?.join('*') === 'N1*PE*SAMPLE PROVIDER*XX*' + c.payee &&
-      s[6]?.join('*') ===
-        [
-          'CLP',
-          c.reference,
-          '22',
-          money(c.billed),
-          money(p.expected),
-          '0',
-          '',
-          p.payerControl,
-        ].join('*')
+      isDeepStrictEqual(s[4], ['TRN', '1', c.trace]) &&
+      isDeepStrictEqual(s[5], ['N1', 'PE', 'SAMPLE PROVIDER', 'XX', c.payee]) &&
+      isDeepStrictEqual(s[6], [
+        'CLP',
+        c.reference,
+        '22',
+        money(c.billed),
+        money(p.expected),
+        '0',
+        '',
+        p.payerControl,
+      ])
     );
   } catch {
     return false;
