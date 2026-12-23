@@ -29,6 +29,13 @@ N --> O{Exactly one publication and all protected evidence unchanged?}
 O -->|No| H
 O -->|Yes| P
 H --> Q[Investigate discrepancies before starting a fresh restore]
+H --> R[Refresh the result on pilot export]
+P --> R
+R --> S{Sandbox access and run still current?}
+S -->|No| T[Stop the download]
+S -->|Yes| U{Latest recorded result verified?}
+U -->|Yes| X[Include only checks covered by that version]
+U -->|No| Y[Report failed, empty or unavailable without earlier checks]
 ```
 
 If a release fails, stop writers and retain the prior release, database and files together. Verify schema compatibility and reconcile any outbound side effects before requesting a rollback decision. Never rerun a payment from a backup.

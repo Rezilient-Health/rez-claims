@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createApiServer } from '@rez-claims/api';
@@ -139,6 +139,37 @@ try {
   assert.equal(await review.count(), 0);
   assert.equal(await payment.count(), 0);
   assert.equal(await set(success), 200);
+  await payment.waitFor();
+  await page.getByRole('button', { name: 'Run 14 scenarios' }).tap();
+  await page.getByText('14 of 14 passed', { exact: true }).waitFor({ timeout: 65000 });
+  const evidence = page.getByRole('region', { name: 'Scenario evidence' });
+  const download = evidence.getByRole('button', { name: 'Download all scenarios (JSON)' });
+  async function exportDrill() {
+    const [file] = await Promise.all([page.waitForEvent('download'), download.tap()]);
+    return JSON.parse(await readFile(await file.path(), 'utf8')).independentRecoveryDrill;
+  }
+  await payment.waitFor();
+  const failed = { state: 'failed', checkedAt: new Date().toISOString() };
+  await write(failed);
+  assert.deepEqual((await exportDrill()).result, failed);
+  await panel.getByText('Verification failed').waitFor();
+  await write({ ...success, unexpected: 'SYN-HIDDEN' });
+  assert.deepEqual((await exportDrill()).result, { state: 'unavailable' });
+  await write({ ...success, version: 15 });
+  const latest = await exportDrill();
+  assert.equal(latest.result.version, 15);
+  assert.match(latest.scope, /sign-outs/);
+  await write({ ...success, version: 1 });
+  assert.doesNotMatch((await exportDrill()).scope, /sign-outs|settlement/);
+  assert.equal(await set(success), 200);
+  await payment.waitFor();
+  let deniedDownload = false;
+  page.once('download', () => { deniedDownload = true; });
+  await page.route('**/api/recovery-status', route => route.fulfill({ status: 403 }), { times: 1 });
+  await download.tap();
+  await download.waitFor({ state: 'detached' });
+  assert.equal(deniedDownload, false);
+  await page.reload();
   await payment.waitFor();
   const session = page.getByRole('button', { name: 'Employee session' });
   await session.tap();

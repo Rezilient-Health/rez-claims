@@ -11,6 +11,14 @@ import {
 import { human, label } from './ReviewReason.js';
 import { money } from './demoModel.js';
 
+const recoveryChecks = [
+  'archive recovery', 'simulated settlement and 835 publication', 'family history',
+  'open escalation', 'bank instructions', 'specialist follow-up', 'prior claim comparison',
+  'linked reassessment', '835 service review', 'queue ownership and service clocks',
+  'payee enrollment history', 'review audit links', 'pilot records', 'failed jobs and controls',
+  'employee sign-outs',
+];
+
 function PilotHandoff({
   run, claim, disputed,
 }: {
@@ -73,7 +81,11 @@ export function PilotEvidence({
   const grouped = rows.filter((r) => r.reservation);
   const reconciled = approved.filter((r) => r.next === 'Reconciled');
   const drill = useRecoveryStatus();
-  function download() {
+  async function download(button: HTMLButtonElement) {
+    // A different run, lost access or a stale selection removes this keyed control.
+    const fresh = await drill.refetch();
+    if (!button.isConnected || fresh.data === null) return;
+    const result = fresh.isError || !fresh.data ? { state: 'unavailable' } as const : fresh.data;
     const report = {
       format: 'synthetic-pilot-v1',
       scope: 'Local simulation only. Partner validation and release approval remain open.',
@@ -100,9 +112,10 @@ export function PilotEvidence({
         issues,
       })),
       independentRecoveryDrill: {
-        scope:
-          'Separate synthetic backup. Version 1 covers archives only. Versions 2 and 3 include simulated settlement and 835 publication. Version 3 also checks family identities.',
-        result: drill.isError || !drill.data ? { state: 'unavailable' } : drill.data,
+        scope: result.state === 'verified'
+          ? 'Separate synthetic backup. Verified ' + recoveryChecks.slice(0, result.version).join(', ') + '.'
+          : 'Separate synthetic backup. No verified recovery evidence available.',
+        result,
       },
     };
     const link = document.createElement('a');
@@ -195,7 +208,7 @@ export function PilotEvidence({
             <option value="open">Open payments ({approved.length - reconciled.length})</option>
           </select>
           {current && drill.data !== null && (
-            <button type="button" className="link" disabled={drill.isFetching} onClick={download}>
+            <button type="button" className="link" disabled={drill.isFetching} onClick={(event) => download(event.currentTarget)}>
               Download all scenarios (JSON)
             </button>
           )}

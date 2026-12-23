@@ -8,7 +8,7 @@ export function useRecoveryStatus(poll = false) {
     refetchInterval: poll ? 30000 : false,
     queryFn: async ({ signal }) => {
       const response = await fetch('/api/recovery-status', { signal, cache: 'no-store' });
-      if (response.status === 404) return null;
+      if ([401, 403, 404].includes(response.status)) return null;
       if (!response.ok) throw Error('Unavailable');
       return RecoveryStatus.parse(await response.json());
     },

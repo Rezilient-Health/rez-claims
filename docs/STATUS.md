@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.5 Disaster recovery · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 8.7 UI and accessibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 8.5–8.6 Recovery evidence and isolation
+
+RP-1755 and RP-1720 · Reproduced an export reporting a cached version two success after a newer failure. Scenario downloads now refresh the result, describe only the verified version and stop on lost access. Unreadable records show unavailable. Verified failure, invalid record, archive-only, version fifteen and revoked access in Chromium.
+
+494 checks passed locally. Restore and handoff challenged altered evidence, replay and incomplete archives. Rolling back to worker 4bc391b and redeploying preserved one simulated settlement and one 835. The load drill processed 210 claims with 240 competing attempts, 180 stale actions and no dead jobs. Employee revocation, mixed-file review and workflow rendering passed. Production recovery targets, release acceptance and diagram approval remain open.
 
 ## December 22 · 8.1–8.4 Service follow-up and worker recovery
 
@@ -498,15 +504,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.4 Monitoring · local, pending acceptance |
-| Current item | 8.5 Disaster recovery · RP-1755 |
+| Previous item | 8.6 Performance and isolation · local, pending acceptance |
+| Current item | 8.7 UI and accessibility · RP-1743 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1804-feed-verification / c2ec170 |
-| Scope / paths | Service queue, receipt checks, worker recovery and service clock diagram |
-| Next concrete step | Verify restoration, rollback and replay against changed or incomplete backup evidence. |
-| Next item in phase | 8.6 Performance and isolation |
-| Next queued package | 8.6 Performance and isolation |
+| Branch / base | work/rp-1755-recovery-export / 0e0153a |
+| Scope / paths | Pilot export, recovery status, isolated browser and restore diagram |
+| Next concrete step | Verify keyboard, touch and interrupted review on narrow and desktop claim panels. |
+| Next item in phase | 8.8 Demo and regression |
+| Next queued package | 8.8 Demo and regression |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 494 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
