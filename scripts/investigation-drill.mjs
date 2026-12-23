@@ -1,7 +1,7 @@
 import { interruptInsert } from './interrupt-insert.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { confirmedReviewWrite, investigationDraft, matchesTimeline } from '@rez-claims/contracts';
+import { investigationReadback, confirmedReviewWrite, investigationDraft, matchesTimeline } from '@rez-claims/contracts';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { operatorLab } from './operator-lab.mjs';
@@ -306,6 +306,19 @@ await browserSandbox((lab) =>
       const { investigationSteps, ...unchanged } = await find('zero-pay');
       assert.deepEqual(unchanged, zero);
       assert.deepEqual(investigationSteps.map(s => s.step), ['REVIEWED', 'DECLINED']);
+      const reviewed = investigationSteps.find(s=>s.step==='REVIEWED');
+      const declinedStep = investigationSteps.find(s=>s.step==='DECLINED');
+      const readback = steps => investigationReadback(zero,{...zero,investigationSteps:steps},
+        step.reviewId,'DECLINED',declinedStep.summary);
+      assert.equal(readback(investigationSteps),'SAVED');
+      assert.equal(readback([reviewed]),'MISSING');
+      for (const change of [{employee_id:randomUUID()},{team:'PRICING'},{summary:'Other decision.'},
+        {event_id:reviewed.event_id},{revision:zero.version+1},
+        {evidence:{...declinedStep.evidence,roster:randomUUID()}},
+        {evidence:{...declinedStep.evidence,schedule:randomUUID()}}])
+        assert.equal(readback([reviewed,{...declinedStep,...change}]),'CONFLICT');
+      assert.equal(readback([declinedStep]),'CONFLICT');
+      assert.equal(readback([...investigationSteps,reviewed]),'CONFLICT');
       const reportSteps = await (await api.request(observer.jwt, undefined, runRoute)).text();
       for (const value of [signer.employeeId, step.reviewId, step.evidence.source, 'DECLINED', 'REVIEWED'])
         assert.ok(reportSteps.includes(value));

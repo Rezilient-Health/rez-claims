@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1739 · 1.5 Comparison fallback · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1739 · 1.5 Signed review recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Signed review recovery · RP-1739 and RP-1721
+
+After a lost response, [claim review](workflows/review.md) checks the current claim and signed evidence before displaying a saved confirmation or decline. A changed source or contradictory sign-off requires audit review. There is no automatic retry. The isolated browser exercise checked lost, declined, refused and conflicting results. A saved finding still requires a separate confirmed handoff.
 
 ## December 23 · Comparison fallback · RP-1739 and RP-1790
 
@@ -777,15 +781,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.5 Provider roster entry · verified locally |
-| Current item | 1.5 Comparison fallback · RP-1739 |
-| Current status | Comparison contract and fictional lab checked · awaiting review |
+| Previous item | 1.5 Comparison fallback · verified locally |
+| Current item | 1.5 Signed review recovery · RP-1739 |
+| Current status | Browser and database checks passed · awaiting review |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1739-comparison-fallback / 00d71e9 |
-| Scope / paths | Comparison session and provider lab · D4 |
-| Next concrete step | Check how the assigned reviewer resumes after a decline or interrupted handoff. |
-| Next item in phase | 1.5 Review continuity · RP-1739 |
-| Next queued package | 1.5 Review continuity · RP-1739 |
+| Branch / base | work/rp-1739-signed-step-recovery / cedf8a2 |
+| Scope / paths | Investigation recovery and audit · D4, A2 |
+| Next concrete step | Recheck current PR heads and trace outstanding sign-offs to release evidence. |
+| Next item in phase | 8.9 Release evidence · RP-1755 |
+| Next queued package | 8.9 Release evidence · RP-1755 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 526 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

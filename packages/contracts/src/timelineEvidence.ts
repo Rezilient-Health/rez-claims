@@ -1,6 +1,38 @@
-import { timelineHeader, type LocalCommand, type LocalRuns } from './localRun.js';
+import { pricingReturnEvidenceText, reviewEvidenceText, timelineHeader, type LocalCommand, type LocalRuns } from './localRun.js';
 
 type Claim = LocalRuns[number]['claims'][number];
+
+type SignedStep = NonNullable<Claim['investigationSteps']>[number];
+
+function currentEvidence(claim: Claim, evidence: SignedStep['evidence']) {
+  return claim.submission?.source.sha256 === evidence.source &&
+    claim.review?.roster === evidence.roster && claim.review.schedule === evidence.schedule;
+}
+
+// A step records an inspection or decline without advancing the claim revision.
+// Never infer a successful decision from a review ID alone.
+export function investigationReadback(before: Claim, current: Claim, id: string,
+  action: SignedStep['step'], summary: string) {
+  const team = before.escalated ? before.owner : 'REVIEWER';
+  if (before.id !== current.id || before.version !== current.version || before.owner !== current.owner ||
+      before.escalated !== current.escalated || !team || current.updates.some(u => u.review_id === id))
+    return 'CONFLICT';
+  const steps = current.investigationSteps?.filter(s => s.review_id === id) ?? [];
+  if (!steps.length) return action === 'REVIEWED' ? 'MISSING' : 'CONFLICT';
+  const signed = steps.find(s => s.step === 'REVIEWED');
+  if (!signed || steps.some(s => s.revision !== before.version || s.team !== team ||
+      s.employee_id !== signed.employee_id || s.employee_role !== signed.employee_role ||
+      (s.employee_id === null) !== (s.employee_role === null) ||
+      !currentEvidence(before,s.evidence) || !currentEvidence(current,s.evidence))) return 'CONFLICT';
+  if (action === 'REVIEWED')
+    return steps.length === 1 && signed.summary === summary &&
+      (summary === reviewEvidenceText || summary === pricingReturnEvidenceText) ? 'SAVED' : 'CONFLICT';
+  if (signed.summary !== reviewEvidenceText) return 'CONFLICT';
+  if (steps.length === 1) return 'MISSING';
+  const decline = steps.find(s => s.step === 'DECLINED');
+  return steps.length === 2 && decline && decline.event_id !== signed.event_id &&
+    Date.parse(decline.at) >= Date.parse(signed.at) && decline.summary === summary ? 'SAVED' : 'CONFLICT';
+}
 
 // A lost POST response is ambiguous. Match the exact signed review and its
 // resulting write in a refreshed snapshot. Never infer success from owner alone.
@@ -10,7 +42,9 @@ export function confirmedReviewWrite(claim: Claim, command: LocalCommand) {
       claim.version !== command.version + 1 || !claim.escalated || claim.owner !== command.owner) return false;
   const steps = claim.investigationSteps?.filter(s => s.review_id === command.reviewId);
   const step = steps?.[0];
-  if (!step || steps.length !== 1 || step.step !== 'REVIEWED' || step.revision !== command.version) return false;
+  if (!step || steps.length !== 1 || step.step !== 'REVIEWED' || step.revision !== command.version ||
+      step.summary !== reviewEvidenceText || !currentEvidence(claim, step.evidence) ||
+      step.team !== (command.operation === 'NOTE' ? command.owner : 'REVIEWER')) return false;
   const writes = claim.updates.filter(u => u.review_id === command.reviewId);
   const write = writes[0];
   const evidence = command.investigation;
