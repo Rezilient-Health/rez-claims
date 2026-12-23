@@ -28,6 +28,8 @@ Once Pricing accepts or declines a suggestion, that revision stops offering it t
 
 For a specialist escalation, resume an existing team finding when the original 837, roster and schedule are unchanged. A transfer back or a manual note does not justify another investigation. For a verified zero amount, Pricing may explicitly review its latest saved finding before returning it to Claims. Record that review separately from the final service and rate confirmation. Neither step releases the hold.
 
+For a missing provider, show Benefits the next action for the current referral. Compare the dated response, request corrected dates for a gap or clarify overlaps. Return a verified match to Claims for a provider recheck. A new referral requires fresh dated evidence. Keep prior findings in the audit history and reject duplicate responses. These steps apply equally with assistance off.
+
 ## Decision table
 
 The first field contains exact catalog keys or additional hold and plan outcomes. Keys grouped together share a question. The last field is the evidence or decision required to resume. A Demo action describes a fictional step only. The platform overview has no executable routes.

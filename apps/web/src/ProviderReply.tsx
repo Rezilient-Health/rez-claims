@@ -2,7 +2,7 @@ import { human } from './ReviewReason.js';
 import { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QueueNavigation } from './queueNavigation.js';
-import { RosterPeriods, providerPeriodsCsv, rosterNotes, rosterOutcome, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
+import { activeRosterUpdate, RosterPeriods, providerPeriodsCsv, rosterNotes, rosterOutcome, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
 
 export function ProviderReply({billingNpi, claim, disabled, submit, hasDraft, savedFinding, write}: {
   billingNpi: string;
@@ -15,7 +15,7 @@ export function ProviderReply({billingNpi, claim, disabled, submit, hasDraft, sa
 }) {
   const { back } = useContext(QueueNavigation);
   const records = claim.updates.flatMap(u => u.roster_record ?? []);
-  const last = records.at(-1);
+  const last = activeRosterUpdate(claim.updates)?.roster_record;
   const received = last && claim.updates.find(u => u.roster_record?.version === last.version &&
     u.roster_record.step === 'RECEIVED');
   const stamp = (at:string) => new Date(at).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
@@ -54,6 +54,7 @@ export function ProviderReply({billingNpi, claim, disabled, submit, hasDraft, sa
       : {step:'RECEIVED',provider:billingNpi,periods:periods!,method:extract?'CSV':'MANUAL',confirmed:true}, note:rosterNotes[pending ? result : 'PENDING'],
   });
   return <section className="zero-decision provider-reply" aria-label="Provider roster response">
+    {!last && records.length > 0 && <p>New referral · Prior findings are in Escalation and notes. Obtain a new dated roster before returning this claim.</p>}
     <strong>{pending ? 'Compare provider evidence' : last ? 'Roster reviewed' : 'Benefits · Provider roster'}</strong>
     {!last && <span>{savedFinding ? 'Specialist finding saved. ' : ''}
       Enter the provider’s effective dates or load a roster CSV.</span>}
@@ -79,7 +80,7 @@ export function ProviderReply({billingNpi, claim, disabled, submit, hasDraft, sa
         </>}
     </>}
     {!pending && last?.result !== 'RECHECK_PROVIDER' && (
-    <details className="roster-section" open={savedFinding || !!last || hasDraft}>
+    <details className="roster-section" open={savedFinding || records.length > 0 || hasDraft}>
       <summary>Updated provider roster</summary>
       <div className="roster-body">
         <span>Billing NPI · {billingNpi}<br />Service date · {claim.submission?.lines[0]?.serviceDate}</span>

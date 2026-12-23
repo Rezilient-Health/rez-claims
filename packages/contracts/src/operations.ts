@@ -1,3 +1,4 @@
+import { RosterWork } from './rosterReply.js';
 import { beyondRoster } from './investigation.js';
 import { PlanStep, SupportStep } from './planRule.js';
 import { employerChanges } from './employers.js';
@@ -227,6 +228,7 @@ export const Overview = z.object({
       allowanceMismatch: z.boolean().optional(),
       supportStep: SupportStep.optional(),
       planStep: PlanStep.optional(),
+      rosterWork: RosterWork.optional(),
       reassessmentPending: z.boolean().optional(),
       comparisonIssue: z.boolean().optional(),
       approvalAuditIssue: z.boolean().optional(),

@@ -25,7 +25,10 @@ SIGN -->|Confirmed| AUDIT[Link employee decision to roster and claim revision]
 AUDIT --> PRICE[Queue Pricing separately with payment held]
 E -->|Local claim match| G[Confirm finding and sign return]
 G --> H[Claims Review receives finding with payment held]
-H --> I[Provider recheck required]
+H --> I[Claims reviewer rechecks provider against dated evidence]
+I -->|New question and explicit referral| NEW[Benefits obtains new dates. Prior match stays in history]
+NEW -->|Already reviewed periods| NEW
+NEW -->|Distinct response| C
 DEMO[Demo only, manual or assisted] --> SNAP[Compare sample roster with submitted provider roles and service date]
 SNAP -->|Reject or stale| RETAIN[Keep sample hold and request a new response]
 SNAP -->|Confirm matching response| RESUME[Resume Demo pricing only]

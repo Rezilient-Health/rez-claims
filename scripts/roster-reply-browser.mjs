@@ -23,6 +23,27 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
       await page.goto(origin+'/runs?batch='+batch+'&claim='+first.id);
       await page.locator('.claim-id-tools').waitFor();
     };
+    async function queue(work, title) {
+      const snapshot = (await store.overview()).rows.find(r => r.id === first.id);
+      assert.equal(snapshot.rosterWork, work);
+      assert.ok(!JSON.stringify(snapshot).includes('1234567893'));
+      assert.ok(!JSON.stringify(snapshot).includes('SYN-ROSTER-'));
+      const team = work === 'RETURNED' ? 'reviewer' : 'benefits';
+      await page.goto(origin + '/?team=' + team + '&search=' + first.id);
+      const label = (team === 'reviewer' ? 'Claims reviewer' : 'Benefits') + ' · ' + title;
+      await page.getByText(label, {exact:true}).waitFor();
+      if (work === 'NEW_RESPONSE') {
+        for (const width of [1440,768,320]) {
+          await page.setViewportSize({width,height:900});
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+          if (process.env.ROSTER_SHOTS) await page.locator('tbody tr').first().screenshot({
+            path:process.env.ROSTER_SHOTS+'queue-'+width+'.png'});
+        }
+        await page.setViewportSize({width:1440,height:900});
+      }
+      await page.getByRole('link',{name:first.id.slice(0,8).toUpperCase()}).click();
+      await page.getByRole('region',{name:'Claim responsibilities'}).getByText(title,{exact:true}).waitFor();
+    }
     const box = page.getByRole('region',{name:'Provider roster response'});
     const button = name => page.getByRole('button',{name,exact:true});
     await page.setViewportSize({width:1440,height:900});
@@ -71,6 +92,7 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     await button('Record roster response').click();
     await button('Confirm and save finding').waitFor();
     const waiting = await current();
+    await queue('PENDING','Compare the dated roster');
     await assert.rejects(store.command({...base,version:waiting.version, operation:'RETURN',
       confirmedReview:'CLAIM_EVIDENCE',owner:'REVIEWER',note:'Done.'},'benefits'));
     await assert.rejects(store.command({...receive,version:waiting.version,
@@ -104,6 +126,7 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     assert.equal(checked.updates.at(-1).roster_record.result,'REQUEST_ROSTER');
     await assert.rejects(store.command({...receive,version:checked.version},'benefits'));
     await page.keyboard.press('Escape');
+    await queue('REQUEST_ROSTER','Await corrected provider dates');
     const upload = box.locator('input[type=file]');
     await upload.setInputFiles({name:'provider.csv',mimeType:'text/csv',
       buffer:Buffer.from('provider,npi,start,end\nSYN-P,0000000006,2026-01-01,2026-12-31')});
@@ -125,6 +148,7 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
       const results = await Promise.allSettled([store.command(check,'benefits'),store.command(check,'benefits')]);
       assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
       assert.equal((await current()).updates.at(-1).roster_record.result,outcome);
+      await queue(outcome,outcome==='CONFLICT' ? 'Clarify overlapping provider entries' : 'Return verified match to Claims');
       await open();
     }
     await open();
@@ -158,6 +182,8 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     assert.equal(csv.match(/ROSTER_RECEIVED/g)?.length,3);
     assert.ok(!csv.includes('Benefits verified one active'));
     const returned = await current();
+    await page.setViewportSize({width:1440,height:900});
+    await queue('RETURNED','Recheck provider after Benefits review');
     const audited = returned;
     for(const full of [false,true]){
       const timeline = await store.reviewTimeline({
@@ -173,6 +199,30 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     assert.deepEqual([returned.owner,returned.escalated,returned.claim,returned.payment,returned.remit],
       ['REVIEWER',false,'HELD','NONE','NONE']);
     assert.equal(returned.updates.filter(u=>u.roster_record).length,6);
+    // A separate manual referral can require a new dated source. The prior
+    // match remains historical and must never be presented as a new finding.
+    await store.command({...base,version:returned.version,operation:'ESCALATE',
+      note:'New dated roster requested after review.'},'reviewer');
+    const reopened = await current();
+    await page.setViewportSize({width:1440,height:900});
+    await queue('NEW_RESPONSE','Obtain a new dated roster');
+    await box.getByText(/New referral/).waitFor();
+    assert.equal(await button('Investigate with AI').count(),0);
+    assert.equal(await button('Resolve and return to review').count(),0);
+    await assert.rejects(store.command({...base,version:reopened.version,operation:'RETURN',
+      confirmedReview:'CLAIM_EVIDENCE',owner:'REVIEWER',note:'Reuse the old match.'},'benefits'));
+    for (const width of [1440,768,320]) {
+      await page.setViewportSize({width,height:900});
+      if(width===768) await button('Claim actions').click();
+      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if (process.env.ROSTER_SHOTS) await box.screenshot({
+        path:process.env.ROSTER_SHOTS+'new-'+width+'.png'});
+    }
+    const fresh = {...receive,version:reopened.version,rosterStep:{...receive.rosterStep,
+      periods:[{start:'2026-04-01',end:'2026-06-30'}]}};
+    await assert.rejects(store.command({...receive,version:reopened.version},'benefits'));
+    await store.command(fresh,'benefits');
+    assert.equal((await current()).updates.at(-1).roster_record.result,'PENDING');
     console.log('Roster inspection, reload, dated outcomes, role gates, concurrent submission and held return passed.');
   },store).finally(()=>receipts.close());
 }));

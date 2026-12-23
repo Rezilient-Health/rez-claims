@@ -1,4 +1,4 @@
-import { activeEvidenceUpdate, claimLedgerIssue, ledgerMatches, payoutReview, remittanceTeam } from '@rez-claims/contracts';
+import { rosterWork, activeEvidenceUpdate, claimLedgerIssue, ledgerMatches, payoutReview, remittanceTeam } from '@rez-claims/contracts';
 import { rejectionReview, serviceWork, type ServiceWork } from '@rez-claims/contracts';
 import type { CaseRow, LocalRuns, Operator } from '@rez-claims/contracts';
 
@@ -136,6 +136,19 @@ function workflowTasks(
   if (c.claim === 'REJECTED') return [task('Intake', 'admin', 'Review rejection')];
   if (docs.some((d) => d.kind !== '835' && d.state === 'Queued'))
     return [task('Intake', 'automation', 'Publish acknowledgments')];
+  if (c.claim === 'HELD' && c.reasons?.length === 1 && c.reasons[0] === 'PROVIDER_NOT_ON_LIST') {
+    const work = local ? rosterWork(c.updates, c.owner, c.escalated) : c.rosterWork;
+    if (work === 'RETURNED' && !c.escalated && c.owner === 'REVIEWER')
+      return [task('Review', 'reviewer', 'Recheck provider after Benefits review')];
+    if (work && work !== 'RETURNED' && c.escalated && c.owner === 'BENEFITS')
+      return [task('Escalation', 'benefits', {
+        PENDING: 'Compare the dated roster',
+        CONFLICT: 'Clarify overlapping provider entries',
+        REQUEST_ROSTER: 'Await corrected provider dates',
+        RECHECK_PROVIDER: 'Return verified match to Claims',
+        NEW_RESPONSE: 'Obtain a new dated roster',
+      }[work])];
+  }
   const last = local ? c.updates.at(-1) : undefined;
   const current = local ? activeEvidenceUpdate(c.updates, c.version) ??
     (last?.revision === c.version ? last : undefined) : undefined;

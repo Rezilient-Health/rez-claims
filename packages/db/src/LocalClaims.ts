@@ -9,7 +9,7 @@ import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
 import { SupportRecord as SavedSupport } from '@rez-claims/contracts';
 import { recordPlanSupport } from './planSupport.js';
 import { currentPlanFinding, planManager, savePlanChange } from './planManager.js';
-import { rosterNotes, type RosterRecord } from '@rez-claims/contracts';
+import { activeRosterUpdate, rosterWork, rosterNotes, type RosterRecord } from '@rez-claims/contracts';
 import { checkRosterReply } from './rosterReply.js';
 import { PolicyAbsence, canRecordPolicyAbsence, planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
 import { ediDrafts } from './ediDrafts.js';
@@ -847,14 +847,16 @@ export function createLocalClaims(
       } else if (Object.values(priorNotes).includes(note)) throw Error('INVALID_REVIEW_UPDATE');
       if (c.reasons.includes('PROVIDER_NOT_ON_LIST') && c.escalated && c.owner === 'BENEFITS' && !command.rosterStep) {
         const history = await tx.local_review_actions.findMany({where:{claim_id:id},orderBy:{revision:'desc'}});
-        const latest = history.find(u=>u.roster_record);
+        const latest = activeRosterUpdate(history);
+        if (!latest && history.some(u => u.roster_record) &&
+            (operation === 'RETURN' || command.investigation)) throw Error('INVALID_REVIEW_UPDATE');
         const record = latest?.roster_record as RosterRecord | undefined;
         if (record && (record.step === 'RECEIVED' || transfer || command.investigation ||
             (operation === 'RETURN' && record.result !== 'RECHECK_PROVIDER')))
           throw Error('INVALID_REVIEW_UPDATE');
       }
       let rosterRecord: RosterRecord | undefined;
-      let rosterHistory: unknown[] = [];
+      let rosterHistory: { revision: number; action: string; roster_record: unknown }[] = [];
       if (command.rosterStep || command.investigation) {
         if (command.rosterStep && (command.investigation || command.planCheck || command.prior ||
             operation !== 'NOTE' || owner !== 'BENEFITS' || !c.escalated || c.owner !== owner ||
@@ -865,7 +867,7 @@ export function createLocalClaims(
         if (historyChecks.some((u) => u.comparisonStatus === 'UNVERIFIED' || (u.comparisonStatus === 'HISTORICAL' && !u.reassessedBy)))
           throw Error('INVALID_REVIEW_UPDATE');
         if (command.rosterStep)
-          rosterHistory = historyChecks.flatMap(u => u.roster_record ? [u.roster_record] : []);
+          rosterHistory = historyChecks;
         const plan = investigationDraft(c.reasons, c.escalated, c.owner, LocalReview.parse(c.review).evidence);
         if (!plan || plan.operation !== operation || plan.owner !== owner || (!command.rosterStep && plan.note !== note))
           throw Error('INVALID_REVIEW_UPDATE');
@@ -1879,10 +1881,18 @@ export function createLocalClaims(
               where: { revoked: true },
               select: { batch_id: true, role: true },
             }),
-            await tx.local_review_actions.findMany({
-              where: { action: { in: ['ESCALATE', 'ASSIGN', 'RETURN'] } },
-              select: { claim_id: true, revision: true, action: true, owner: true, at: true },
-            }),
+            // Only the outcome is needed for routing. Never copy the roster,
+            // provider identifiers or notes into the queue snapshot.
+            await tx.$queryRaw<Array<{
+              claim_id: string; revision: number; action: string; owner: string; at: Date;
+              roster_record: Pick<RosterRecord, 'result'> | null;
+            }>>`
+              SELECT claim_id, revision, action, owner, at,
+                CASE WHEN roster_record IS NOT NULL THEN
+                  jsonb_build_object('result',roster_record->>'result') END AS roster_record
+              FROM local_review_actions
+              WHERE action IN ('ESCALATE','ASSIGN','RETURN') OR roster_record IS NOT NULL
+            `,
             // Project only the current task. Notes and source references stay in claim review.
             await tx.$queryRaw<{ id: string; step: string | null; plan: string | null; pricing: boolean }[]>`
               SELECT c.id, a.support_record->>'step' AS step, COALESCE(a.plan_record->>'step', prior.plan_record->>'step') AS plan,
@@ -2099,6 +2109,10 @@ export function createLocalClaims(
                 : {}),
               ...escalationTiming(c.escalated, c.owner, routingByClaim.get(c.id) ?? []),
               ...supportByClaim.get(c.id),
+              ...(c.claim_state === 'HELD' && c.reasons.length === 1 &&
+                c.reasons[0] === 'PROVIDER_NOT_ON_LIST' ? {
+                  rosterWork: rosterWork(routingByClaim.get(c.id) ?? [], c.owner, c.escalated),
+                } : {}),
               claim: c.claim_state,
               payment: c.payment_state,
               remit: c.remit_state,
