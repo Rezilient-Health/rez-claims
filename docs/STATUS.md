@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 6.1 Employer setup · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1723 · 6.2 Partner profiles · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Partner profiles · RP-1723
+
+Compare the draft grouping separately from the 835 balance across all test transactions. Archived inspection rejects missing or repeated payment evidence and mismatches with a selected rule. Confirm leaves grouping open. Verified 511 tests, test profiles, mobile and desktop checks, workflow and original walkthrough exports. Partner grouping boundaries and approval remain open.
 
 ## December 23 · Employer setup · RP-1733
 
@@ -675,17 +679,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.9 Financial close · 5.10 decisions open |
-| Current item | 6.1 Employer setup · RP-1733 |
+| Previous item | 6.1 Employer setup · awaiting review |
+| Current item | 6.2 Partner profiles · RP-1723 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-service-period-consistency / 3a837cd |
-| Scope / paths | Dated employer site comparison · C2 |
-| Next concrete step | Verify versioned partner settings, environment and routing for both 837 forms and the 835. |
-| Next item in phase | 6.2 Partner profiles · RP-1723 |
-| Next queued package | 6.2 Partner profiles · RP-1723 |
+| Branch / base | work/rp-1723-remittance-grouping / 340d3f0 |
+| Scope / paths | Test profile grouping and archived 835 comparison · B1 |
+| Next concrete step | Verify connector settings, test isolation, route permissions and recovery behavior. |
+| Next item in phase | 6.3 Connector administration · RP-1728 |
+| Next queued package | 6.3 Connector administration · RP-1728 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 510 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 511 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743
