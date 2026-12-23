@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1735 · 4.5 Payee matching · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1736 · 4.6 Professional and facility pricing · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.5 Payee matching
+
+RP-1735 · Finance sees the first blocked service line, date, directory revision and effective entry count. Correct the billing pair, coverage dates, overlapping records or approval with the directory owner. Different mappings across services remain held even when they identify the same recipient. Recheck pricing before showing directory findings if the signed schedule changes.
+
+All 483 local checks passed, including multi-line mapping, conflicting dates, alternate pay-to and stale pricing coverage. Verified managed Finance review on phone and desktop, independent enrollment and workflow rendering. The funding diagram awaits approval. Production payee and bank authority remain open.
 
 ## December 22 · 4.4 Provider participation
 
@@ -392,15 +398,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.4 Provider participation · local, pending acceptance |
-| Current item | 4.5 Payee matching · RP-1735 |
+| Previous item | 4.5 Payee matching · local, pending acceptance |
+| Current item | 4.6 Professional and facility pricing · RP-1736 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1731-provider-periods / 24f4d18 |
-| Scope / paths | Managed provider roster review, dated participation and schedule handoff |
-| Next concrete step | Check effective payee mappings and conflicting identifiers across service lines. |
-| Next item in phase | 4.6 Professional and facility pricing |
-| Next queued package | 4.6 Professional and facility pricing |
+| Branch / base | work/rp-1735-payee-line-holds / 88b78f1 |
+| Scope / paths | Payee directory, Finance evidence and funding workflow |
+| Next concrete step | Verify professional and facility line coding and dated fee entries before comparison. |
+| Next item in phase | 4.7 Duplicate prevention |
+| Next queued package | 4.7 Duplicate prevention |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 483 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

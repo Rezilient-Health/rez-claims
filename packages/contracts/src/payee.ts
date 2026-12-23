@@ -134,6 +134,11 @@ export const PayeeReviews = z.array(
       'Independent enrollment confirmation required',
       'Review funding group',
     ]),
+    mappingCheck: z.strictObject({
+      line: z.int().positive(),
+      date: z.iso.date(),
+      matches: z.int().nonnegative(),
+    }).optional(),
     fundingRoute: z
       .strictObject({
         system: id,

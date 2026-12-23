@@ -264,6 +264,26 @@ test('verified billing pair requires one effective approved mapping and cannot s
     return result;
   }
   assert.equal((await compare([row])).payee,row.payee);
+  const multiple = source('multiple').replace('XX*SYN-PROVIDER', 'XX*' + billing)
+    .replace('EI*000000000', 'EI*' + row.tin)
+    .replace('472*D8*20261208', '472*D8*20261207');
+  const earlier = { ...row, mapping: 'SYN-M2', start: '2026-12-07', end: '2026-12-07' };
+  const entire = { ...earlier, end: row.end };
+  assert.equal((await compare([entire], scope, multiple)).mapping, entire.mapping);
+  for (const [records, reason, matches] of [
+    [[earlier], 'No effective payee mapping', 0],
+    [[earlier, row], 'Conflicting payee mappings', 1],
+    [[entire, row], 'Conflicting payee mappings', 2],
+    [[earlier, { ...row, payee: 'SYN-P2' }], 'Conflicting payee mappings', 1],
+  ]) {
+    const result = await compare(records, scope, multiple);
+    assert.equal(result.reason, reason);
+    assert.deepEqual(result.mappingCheck, { line: 2, date: row.end, matches });
+    assert.doesNotMatch(JSON.stringify(result), /SYN-M[12]|SYN-P[12]/);
+  }
+  assert.equal((await compare([row], { ...scope, plan: 'SYN-B' })).mappingCheck, undefined);
+  assert.deepEqual((await compare([{ ...row, status: 'pending' }])).mappingCheck,
+    { line: 1, date: row.start, matches: 1 });
   for (const change of [
     {status:'pending'}, {status:'revoked'}, {approvalRevision:'SYN-V0'}, {form:'837I'},
     {start:'2026-12-07',end:'2026-12-07'}, {billingNpi:rendering}, {tin:'000000002'},

@@ -11,7 +11,9 @@ J -->|No| K[Finance holds and verifies directory]
 J -->|Yes| ADDRESS{Pay-to address present in billing hierarchy?}
 ADDRESS -->|Yes| HOLD[Finance verifies recipient externally. Hold enrollment and funding]
 ADDRESS -->|No| L{One approved billing NPI and TIN mapping for all service dates?}
-L -->|Missing expired conflicting or revoked| K
+L -->|Missing expired conflicting or revoked| DETAIL[Finance sees first affected line, date, directory revision and effective entry count]
+DETAIL --> VERIFY[Directory owner verifies scope, dates, overlaps or approval outside the app]
+VERIFY --> K
 L -->|Yes| M[Finance independently verifies payee and separate bank enrollment]
 M -->|New or changed| V[Finance records pending revision and blocks earlier enrollment]
 V --> W{Different Finance employee confirms unchanged directory and revision?}

@@ -212,6 +212,7 @@ export function payeeWorkspace(
           return {
             ...base,
             reason: stalePricing ? 'Recheck signed schedule' : result.reason,
+            ...(!stalePricing && 'mappingCheck' in result && { mappingCheck: result.mappingCheck }),
             base: 0,
           };
         }
