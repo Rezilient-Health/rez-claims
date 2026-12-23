@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Connections, EdiVersion, ediKey, wakeMedDraft } from '@rez-claims/contracts';
+import { Connections, EdiVersion, certificationPreparation, ediKey, wakeMedDraft } from '@rez-claims/contracts';
 import { indexClaimArchive, inspectTestSubmissions, tokenize } from '@rez-claims/x12';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import type { createLocalClaims } from '@rez-claims/db';
@@ -65,7 +65,7 @@ export async function inspectProfileArchive(
       throw Error('ROUTE_UNVERIFIED');
     // Include both sides of this exchange and its archive. Neither profile values
     // nor unchanged paths identify a particular approved test revision.
-    return {
+    const snapshot = {
       profile, revision, settingsRevision, format,
       direction: outbound ? 'outbound' : 'inbound',
       environment: settings.environment,
@@ -74,8 +74,9 @@ export async function inspectProfileArchive(
       archive: connections.archive,
       ...(outbound && { trigger: settings.trigger }),
     };
+    return { settings, snapshot };
   };
-  const before = await load();
+  const { snapshot: before, settings } = await load();
   const bytes = await files.readVerifiedArchive(digest);
   if (!bytes) throw Error('MISSING_ARCHIVE');
   const p = before.profile;
@@ -120,7 +121,7 @@ export async function inspectProfileArchive(
     }
   }
   const snapshot = JSON.stringify(before);
-  if (JSON.stringify(await load()) !== snapshot) throw Error('PROFILE_CHANGED');
+  if (JSON.stringify((await load()).snapshot) !== snapshot) throw Error('PROFILE_CHANGED');
   return {
     revision,
     settingsRevision,
@@ -129,6 +130,8 @@ export async function inspectProfileArchive(
     transactions: index.entries.length,
     fingerprint: createHash('sha256').update(snapshot).digest('hex'),
     direction: before.direction,
+    // A valid file can still have unresolved test-plan checks.
+    preparation: certificationPreparation(p, format, settings),
     guide: p.guides[format],
     deliveryAllowed: false as const,
   };
