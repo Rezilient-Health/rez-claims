@@ -4,6 +4,8 @@ import {
   createContext,
   isValidElement,
   useState,
+  useLayoutEffect,
+  useRef,
   type ReactNode,
   type PointerEvent,
 } from 'react';
@@ -29,7 +31,7 @@ type Controls = {
   move: (e: PointerEvent<HTMLElement>) => void;
   end: (e: PointerEvent<HTMLElement>) => boolean;
   cancel: () => void;
-  shift: (kind: Kind, delta: number) => void;
+  shift: (kind: Kind, delta: number, header: HTMLElement) => void;
   target?: Kind;
 };
 export const GridControls = createContext<Controls | null>(null);
@@ -37,6 +39,16 @@ export const GridControls = createContext<Controls | null>(null);
 export function EvidenceGrid({ children, demo = false }: { children: ReactNode; demo?: boolean }) {
   const key = demo ? 'claims.demo-evidence-order.v1' : 'claims.evidence-order.v1';
   const [order, setOrder] = useState(() => preference(key));
+  const movedHeader = useRef<HTMLElement | null>(null);
+  const [announcement, announce] = useState('');
+  useLayoutEffect(() => {
+    const header = movedHeader.current;
+    movedHeader.current = null;
+    if (header?.isConnected) {
+      header.focus({ preventScroll: true });
+      header.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [order]);
   const [drag, setDrag] = useState<{
     from: Kind;
     target?: Kind;
@@ -56,6 +68,7 @@ export function EvidenceGrid({ children, demo = false }: { children: ReactNode; 
     next.splice(order.indexOf(from), 1);
     next.splice(order.indexOf(to), 0, from);
     setOrder(next);
+    announce('');
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
@@ -94,9 +107,14 @@ export function EvidenceGrid({ children, demo = false }: { children: ReactNode; 
       return !!to && to !== drag.from;
     },
     cancel: () => setDrag(undefined),
-    shift(kind, delta) {
+    shift(kind, delta, header) {
       const to = visible[visible.indexOf(kind) + delta];
-      if (to) place(kind, to);
+      if (!to) return;
+      const open = header.closest('.evidence-grid')?.querySelector<HTMLDetailsElement>('.evidence-card[open]');
+      if (open) open.open = false;
+      movedHeader.current = header;
+      place(kind, to);
+      announce(`${header.querySelector('b')?.textContent} moved to position ${visible.indexOf(to) + 1} of ${visible.length}.`);
     },
     target: drag?.target !== drag?.from ? drag?.target : undefined,
   };
@@ -107,6 +125,7 @@ export function EvidenceGrid({ children, demo = false }: { children: ReactNode; 
           <Fragment key={kind}>{cards.get(kind)}</Fragment>
         ))}
       </div>
+      <span className="evidence-position" role="status">{announcement}</span>
     </GridControls.Provider>
   );
 }

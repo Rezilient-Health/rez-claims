@@ -199,3 +199,15 @@
     width: 100%;
   }
 }
+
+.evidence-position {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.evidence-grid > details > summary {
+  scroll-margin-block: 8px;
+}

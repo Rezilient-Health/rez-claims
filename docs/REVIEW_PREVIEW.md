@@ -18,7 +18,7 @@ These are partial field examples built from walkthrough values. Empty positions 
 
 Expand **Review checks** in the main column. Select an intake, pricing, exception or approval row to see its supporting records in a separate card below the AI or manual workflow. Closing that evidence card leaves the workflow open. On smaller screens the row opens the drawer. Close it to return to the expanded card. Inspecting a row never updates a claim.
 
-Drag a card header onto another card to move it to that position. On touchscreens, use the blue icon to drag without scrolling. With a keyboard, focus the card header and press an arrow key. An expanded card temporarily uses the full first row. Collapsing it restores the chosen order.
+Drag a card header onto another card to move it to that position. On touchscreens, use the blue icon to drag without scrolling. With a keyboard, focus the card header and press an arrow key. Focus follows the card and its new position is announced. At either end, an arrow beyond the list leaves the card open. An expanded card temporarily uses the full first row. Collapsing it restores the chosen order.
 
 Demo and Local Claims share this browser preference. The saved order contains only card names. Until authenticated profiles are available, anyone using the same browser profile sees the same arrangement.
 

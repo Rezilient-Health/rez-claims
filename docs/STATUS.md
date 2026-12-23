@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 8.7 UI and accessibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.9 Launch evidence · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 8.7–8.8 Evidence navigation and Demo regression
+
+RP-1743 and RP-1757 · At 320 by 440, keyboard focus moved below the visible claim. Reordering now keeps the header in view and announces its position. An arrow at the end preserves expansion. Demo and Operations still use separate preferences.
+
+494 local checks and all 24 Demo scenarios passed. Compared manual and assisted returns and rejections in both settlement orders, retained prior audits and verified interrupted Operations requests. Inspected phone and desktop layouts. Chromium touch emulation verified reordering across reload. Physical device and assistive technology acceptance remain open.
 
 ## December 22 · 8.5–8.6 Recovery evidence and isolation
 
@@ -504,15 +510,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.6 Performance and isolation · local, pending acceptance |
-| Current item | 8.7 UI and accessibility · RP-1743 |
+| Previous item | 8.8 Demo and regression · local, pending acceptance |
+| Current item | 8.9 Launch evidence · RP-1755 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-recovery-export / 0e0153a |
-| Scope / paths | Pilot export, recovery status, isolated browser and restore diagram |
-| Next concrete step | Verify keyboard, touch and interrupted review on narrow and desktop claim panels. |
-| Next item in phase | 8.8 Demo and regression |
-| Next queued package | 8.8 Demo and regression |
+| Branch / base | work/rp-1743-evidence-focus / a29259e |
+| Scope / paths | Claim evidence keyboard navigation, Demo regression and reviewer instructions |
+| Next concrete step | Generate the exact candidate review and verify gate, risk, workflow and package coverage. |
+| Next item in phase | 9.1 Internal access foundation |
+| Next queued package | 9.1 Internal access foundation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 494 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
