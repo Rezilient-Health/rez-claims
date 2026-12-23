@@ -615,7 +615,7 @@ export function createLocalClaims(
       throw Error('PUBLICATION_AUDIT_MISMATCH');
     if (doc.kind !== '835') {
       if (doc.sha256 !== null) throw Error('INVALID_ACKNOWLEDGMENT');
-      return verifyAcknowledgments(tx, doc.claim_id, exchangeId, doc, confirming);
+      return verifyAcknowledgments(tx, doc.claim_id, exchangeId, doc, confirming ? 'confirming' : 'pending');
     }
     const claim = await tx.local_claims.findFirstOrThrow({
       where: {
@@ -3397,7 +3397,11 @@ export function createLocalClaims(
           where: { id, sent_at: null },
           data: { sent_at: new Date(), sha256, failed_at: null },
         });
-        if (!changed.count) return;
+        if (!changed.count) {
+          if (doc.kind !== '835')
+            await verifyAcknowledgments(tx, doc.claim_id, exchangeId, doc, 'replay');
+          return;
+        }
         // Revalidate on the committing transaction. If evidence changed after
         // preflight, roll back the sent flag and retain the original document ID.
         await checkOutbound(tx, doc, true);

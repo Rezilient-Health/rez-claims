@@ -103,7 +103,7 @@
       [
         "Claims Operations",
         "Check acceptance",
-        "Review envelope, transaction and claim results. Separate accepted claims from rejects."
+        "Review envelope, transaction and claim results. Verify the original delivery and audit before accepting a retry."
       ]
     ],
     "question": "Can the claim enter processing?",
