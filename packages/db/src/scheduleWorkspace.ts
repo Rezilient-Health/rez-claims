@@ -12,8 +12,29 @@ import {
   type ManagedSettings,
 } from '@rez-claims/contracts';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
-import type { ClaimRoute } from '@rez-claims/x12';
+import { inspectTestSubmissions, type ClaimRoute } from '@rez-claims/x12';
 import type { createScheduleTasks } from './scheduleTasks.js';
+import { serviceCodingIssue } from '@rez-claims/domain';
+
+// Read-only projection. Never change a historical task fingerprint to add display fields.
+type Submission = ReturnType<typeof inspectTestSubmissions>[number];
+function submittedCoding(item: Submission | undefined, form: string, lines: unknown[] | undefined) {
+  if (!item || item.form !== form || item.frequency !== '1' || item.issues.length || item.drugDetail ||
+      !(form === '837P' || (form === '837I' && item.facility === '13')) ||
+      !isDeepStrictEqual(lines, item.lines.map(l => ({
+        line: l.number, billedCents: l.cents, units: l.units, dates: l.dates,
+      })))) return;
+  const fields = [];
+  for (const l of item.lines) {
+    if (serviceCodingIssue(l.code, l.modifiers) || l.unitBasis !== 'UN' ||
+        (form === '837P' ? !/^\d{2}$/.test(l.pos) : !/^\d{4}$/.test(l.revenue))) return;
+    fields.push({
+      service: l.code, modifiers: l.modifiers, location: form === '837P' ? l.pos : item.facility,
+      revenue: l.revenue || null,
+    });
+  }
+  return fields;
+}
 
 // Suppress unsupported proposals on older snapshots until the worker rechecks
 // them. Preserve any recorded decision and separately staged audit evidence.
@@ -176,7 +197,7 @@ export function scheduleWorkspace(
       // Never read a whole queue of files or accept a browser-supplied archive key.
       // Release the policy lock before reading storage. The query below resolves the
       // current policy, revision and assignment again after the read.
-      let verified: { task: string; hash: string } | undefined;
+      let verified: { task: string; hash: string; item: Submission } | undefined;
       if (employee.role === 'pricing' && selected) {
         const source = await db.$transaction(async tx => {
           const profile = await active(tx);
@@ -199,7 +220,7 @@ export function scheduleWorkspace(
           const assignment = host.assignments?.get(match.receipt + '/' + match.ordinal);
           if (host.assignments && (!assignment || assignment.sha256 !== match.hash ||
             digest(assignment) !== match.assignment)) return;
-          return match;
+          return { ...match, group: profile.group };
         });
         if (source) {
           if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
@@ -211,8 +232,16 @@ export function scheduleWorkspace(
             bytes = null;
           }
           if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
-          if (bytes && createHash('sha256').update(bytes).digest('hex') === source.hash)
-            verified = source;
+          if (bytes && createHash('sha256').update(bytes).digest('hex') === source.hash) {
+            try {
+              const item = inspectTestSubmissions(bytes)[source.ordinal - 1];
+              if (item?.ordinal === source.ordinal && item.group === source.group)
+                verified = { ...source, item };
+            } catch {
+              // An unreadable submission must not expose a suggestion or enable a decision.
+              verified = undefined;
+            }
+          }
         }
       }
       return db.$transaction(async (tx) => {
@@ -401,8 +430,9 @@ export function scheduleWorkspace(
               ...(data.confirmedRoster ? { confirmedRoster: data.confirmedRoster } : {}),
               ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),
               ...(employee.role === 'pricing' && selected === row.fingerprint
-                ? { archiveCheck: verified?.task === row.taskId && verified.hash === data.archive
-                  ? 'VERIFIED' : 'UNAVAILABLE' }
+                ? verified?.task === row.taskId && verified.hash === data.archive
+                  ? { archiveCheck: 'VERIFIED', submittedCoding: submittedCoding(verified.item, data.form, data.lines) }
+                  : { archiveCheck: 'UNAVAILABLE' }
                 : {}),
               guidance:
                 p?.assistance && employee.role === 'pricing' && !guidanceDecided && !row.outcome &&

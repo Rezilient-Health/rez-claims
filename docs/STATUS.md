@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1736 · 4.6 Professional and facility pricing · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1727 · 4.7 Duplicate prevention · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.6 Professional and facility pricing
+
+RP-1736 · Pricing sees submitted service codes, modifiers, professional place of service or outpatient facility type and revenue code on a selected original comparison. Read the verified archive for that assigned task and match the stored lines before displaying the fields. No new pricing method or automatic approval. Manual and assisted review share the evidence.
+
+All 483 local checks, managed processing, provider review and workflow rendering passed. Verified desktop and phone evidence. The pricing diagram awaits approval. Contract methods outside the verified per-unit subset stay disabled.
 
 ## December 22 · 4.5 Payee matching
 
@@ -398,15 +404,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.5 Payee matching · local, pending acceptance |
-| Current item | 4.6 Professional and facility pricing · RP-1736 |
+| Previous item | 4.6 Professional and facility pricing · local, pending acceptance |
+| Current item | 4.7 Duplicate prevention · RP-1727 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1735-payee-line-holds / 88b78f1 |
-| Scope / paths | Payee directory, Finance evidence and funding workflow |
-| Next concrete step | Verify professional and facility line coding and dated fee entries before comparison. |
-| Next item in phase | 4.7 Duplicate prevention |
-| Next queued package | 4.7 Duplicate prevention |
+| Branch / base | work/rp-1736-pricing-line-evidence / 948a6fa |
+| Scope / paths | Pricing service detail, archive verification and schedule review |
+| Next concrete step | Verify duplicate pair evidence and ensure corrections cannot be mistaken for a separate encounter. |
+| Next item in phase | 4.8 Zero-pay resolution |
+| Next queued package | 4.8 Zero-pay resolution |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 483 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

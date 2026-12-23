@@ -27,6 +27,10 @@ const guidance: Record<string, string> = {
   DISPUTE_HANDOFF: 'Resolve the open dispute before handoff',
   PROVIDER_REVIEW: 'Verify provider participation',
   VERIFY_SCHEDULE: 'Compare each service with its signed rate',
+  SETTING_NOT_AUTHORIZED: 'Verify the service location and revenue mapping',
+  SCHEDULE_NOT_EFFECTIVE: 'Request the signed schedule covering the service date',
+  METHOD_UNCONFIRMED: 'Verify the contract method before pricing',
+  AMOUNT_REVIEW: 'Check the submitted charge against the calculated amount',
   RATE_MISSING: 'Obtain a dated rate for the missing service',
   AMBIGUOUS_RATE: 'Resolve competing rates with Pricing',
   ZERO_PAY_REVIEW: 'Confirm the written zero-payment rule',
@@ -575,6 +579,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                             Line {line.line} ·{' '}
                             <ServiceDates dates={line.dates} />
                           </b>
+                          {row.submittedCoding?.[i] && <SubmittedCoding coding={row.submittedCoding[i]} />}
                           <span>
                             {line.units} {line.units === '1' ? 'unit' : 'units'} ·{' '}
                             {currency.format(line.billedCents / 100)} billed
@@ -782,10 +787,25 @@ function CodingRequest({ route, at }: { route: string; at?: string }) {
   );
 }
 
+function SubmittedCoding({ coding }: {
+  coding: NonNullable<ScheduleInbox['rows'][number]['submittedCoding']>[number];
+}) {
+  return (
+    <>
+      <span>837 · {coding.service} · {coding.modifiers.length
+        ? 'Modifiers ' + coding.modifiers.join(', ') : 'No modifier'}</span>
+      <span>{coding.revenue
+        ? 'Facility type ' + coding.location + ' · Revenue code ' + coding.revenue
+        : 'Place of service ' + coding.location}</span>
+    </>
+  );
+}
+
 function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
   const source = row.rateEvidence!;
   const line = row.lines.find((l) => l.line === source.line);
   const amendment = row.amendment;
+  const coding = line && row.submittedCoding?.[row.lines.indexOf(line)];
   return (
     <div className="rate-review">
       <div>
@@ -797,6 +817,7 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
           {source.location}
         </span>
         <span>
+          {coding?.revenue && 'Revenue code ' + coding.revenue + ' · '}
           {source.modifiers.join(', ') || 'No modifier'} · {line?.units}{' '}
           {line?.units === '1' ? 'unit' : 'units'}
           {line && ' · ' + currency.format(line.billedCents / 100) + ' billed'}

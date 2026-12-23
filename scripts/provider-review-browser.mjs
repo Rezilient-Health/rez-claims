@@ -310,6 +310,45 @@ await browserSandbox(async ({ url, root, db }) => {
       priced.every((r) => r.confirmedRoster === 'SYN-R2' && r.comparable && !r.participation && !r.providerHistory),
     );
     assert.equal((await rows(benefits)).length, 0);
+    assert.ok(priced.every(r => !r.submittedCoding));
+    const selected = await w.inbox(pricing, priced[0].fingerprint);
+    assert.equal(selected.rows.filter(r => r.submittedCoding).length, 1);
+    assert.doesNotMatch(JSON.stringify(selected), /00000000|EXAMPLE/);
+    const withheld = await w.inbox(benefits, priced[0].fingerprint);
+    assert.ok(withheld.rows.every(r => !r.submittedCoding));
+    const stored = new Map(files);
+    files.clear();
+    try {
+      const unavailable = await w.inbox(pricing, priced[0].fingerprint);
+      assert.equal(unavailable.rows.find(r => r.taskId === priced[0].taskId).archiveCheck, 'UNAVAILABLE');
+      assert.ok(unavailable.rows.every(r => !r.submittedCoding && !r.guidance));
+    } finally {
+      for (const [hash, bytes] of stored) files.set(hash, bytes);
+    }
+    if (!alternate) {
+      await withControlBrowser(root, receipts, async (page, origin) => {
+        await page.goto(origin + '/operations?tab=Claims');
+        const panel = page.getByRole('region', { name: 'Schedule review' });
+        for (const [form, code, details] of [
+          ['837P', '99213', 'Place of service 11'],
+          ['837I', '99283', 'Facility type 13 · Revenue code 0450'],
+        ]) {
+          await panel.getByRole('button', { name: new RegExp(form) }).click();
+          const proof = panel.locator('.schedule-proof');
+          await proof.getByText('837 · ' + code + ' · No modifier').waitFor();
+          await proof.getByText(details).waitFor();
+          assert.doesNotMatch(await proof.innerText(), /00000000|EXAMPLE/);
+          await checkPhonePanel(page, panel);
+          if (process.env.PROVIDER_SHOTS) {
+            for (const width of [1440, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              await proof.screenshot({ path: process.env.PROVIDER_SHOTS + form + '-' + width + '.png' });
+            }
+          }
+        }
+      }, local, 'dist', { access: async () => pricing,
+        schedule: e => e.workspaceKey === pricing.workspaceKey ? w : undefined });
+    }
     await assert.rejects(w.command(pricing, confirm(priced[0])), /REVIEW_NOT_ALLOWED/);
     await assert.rejects(activate(2), /ROSTER_REQUIRED/);
     const first = person('finance'),
