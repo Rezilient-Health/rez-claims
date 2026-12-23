@@ -199,6 +199,11 @@ function Decision({
     },
   });
   const retry = useRef<HTMLButtonElement>(null);
+  const draft = useRef<HTMLInputElement>(null);
+  const [reviewDraft, setReviewDraft] = useState(false);
+  useLayoutEffect(() => {
+    if (reviewDraft && save.isIdle) draft.current?.focus();
+  }, [reviewDraft, save.isIdle]);
   useEffect(() => {
     if (save.isError || save.isSuccess) retry.current?.focus();
   }, [save.isError, save.isSuccess]);
@@ -226,6 +231,8 @@ function Decision({
           onClick={async () => {
             confirm(false);
             await refresh();
+            // Only the unchanged case retains this form after a refresh.
+            setReviewDraft(true);
             save.reset();
           }}
         >
@@ -247,6 +254,7 @@ function Decision({
             disabled={save.isPending}
             value={step}
             onChange={(e) => {
+              setReviewDraft(false);
               choose(actions.find((x) => x === e.target.value) ?? step);
               confirm(false);
               set('');
@@ -275,9 +283,13 @@ function Decision({
             : 'The service clock keeps running while you wait.'}
         </p>
       )}
+      {reviewDraft && !confirmed && (
+        <p role="status">No new action recorded. Check the reference and confirm again.</p>
+      )}
       <label>
         Evidence reference
         <input
+          ref={draft}
           maxLength={44}
           disabled={save.isPending}
           placeholder="SYN-…"
@@ -342,6 +354,15 @@ export function ServiceMonitor() {
     if (row && selected !== row.key) pick(row.key);
   }, [selected, row?.key]);
   // Refetch can finish before React commits the replacement form.
+  const retryRead = useRef(false);
+  useLayoutEffect(() => {
+    if (!retryRead.current || query.isFetching) return;
+    retryRead.current = false;
+    if (query.isSuccess && document.activeElement === document.body) {
+      panel.current?.querySelector<HTMLElement>(row ? 'h3' : 'h2')?.focus();
+    }
+  }, [query.isFetching, query.isSuccess, row]);
+
   // Restore focus once for this action only, never on background polling.
   useLayoutEffect(() => {
     if (!focus) return;
@@ -358,7 +379,7 @@ export function ServiceMonitor() {
   }, [focus, row, query.isError]);
   return (
     <section ref={panel} className="panel service-monitor" aria-label="Service follow-up">
-      <h2>
+      <h2 tabIndex={-1}>
         Service follow-up
         {query.isSuccess &&
           ' · ' + rows.filter((x) => x.clock.status !== 'Closed').length + ' open'}
@@ -366,7 +387,14 @@ export function ServiceMonitor() {
       {query.isError ? (
         <p role="alert">
           Service history unavailable.{' '}
-          <button className="claim-button" onClick={() => void query.refetch()}>
+          <button
+            className="claim-button"
+            onClick={() => {
+              if (query.isFetching) return;
+              retryRead.current = true;
+              void query.refetch();
+            }}
+          >
             Retry
           </button>
         </p>

@@ -66,7 +66,13 @@ QA -->|No| QB[Roll back action and audit together]
 QA -->|Yes| Q[Record employee, source digest and evidence]
 Q -->|Save response received| D
 Q -->|Response lost| S[Refresh history before another decision]
-S --> D
+K -->|Request interrupted| S
+S --> SA{History refreshed?}
+SA -->|No| SB[Retry history without resending the action]
+SB --> S
+SA -->|Updated| D
+SA -->|Same case and evidence unchanged| SC[Review the draft reference and confirm again]
+SC --> J
 ```
 
 Internal pilot only. The primary role confirms each change manually. A backup can inspect the case but needs a recorded transfer and fresh acknowledgment before handling it. Closing the service item cannot resolve the underlying claim or move funds. Notification targets are read-only. Production roles, calendars, deadlines, suspension rules and escalation contacts require approval.
