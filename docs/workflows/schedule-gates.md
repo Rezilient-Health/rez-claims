@@ -88,7 +88,9 @@ Link -->|First link or consistent| Identity{Payer control and original agree acr
 Identity -->|Conflict in either direction| ReviewLink
 Identity -->|First verified pair or consistent| F{Prior payment or 835?}
 F -->|Yes| G[Finance reviews reversal and return exposure]
-F -->|No| H{Replacement with verified unpaid original?}
+F -->|No| OLD{Earlier revision has bank or remittance evidence?}
+OLD -->|Yes| CONFLICT[Finance verifies conflicting records. Block comparison and void]
+OLD -->|No| H{Replacement with verified unpaid original?}
 H -->|Void| HV{Verified unpaid original without an 835?}
 HV -->|No| ER
 HV -->|Yes| UV[Claims reviewer confirms unpaid void with no ledger entry]

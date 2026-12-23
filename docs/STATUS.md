@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 2.4 Prior financial exposure · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1751 · 2.5 Voids and reversals · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · 2.4 Prior financial exposure
+
+RP-1752 · Reproduced an unpaid void after a prior settlement and a replacement comparison after the bank record disappeared. The same archived claim now retains Finance review across intervening revisions, including pending, returned and 835-only records. An open dispute stays with the original team until closure. Verified stable retries, audit revisions and restored financial evidence in the local browser and database. The updated schedule diagram awaits approval.
 
 ## December 23 · 2.2 and 2.3 Replacement evidence
 
@@ -561,15 +565,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.3 Corrected line disposition · local, pending acceptance |
-| Current item | 2.4 Prior financial exposure · RP-1752 |
+| Previous item | 2.4 Prior financial exposure · local, pending acceptance |
+| Current item | 2.5 Voids and reversals · RP-1751 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1736-compare-holds / de8ac7f |
-| Scope / paths | Financial exposure and settlement routing |
-| Next concrete step | Verify prior payments, returns and remittances against the original before any correction or offset. |
-| Next item in phase | 2.5 Voids and reversals |
-| Next queued package | 2.5 Voids and reversals |
+| Branch / base | work/rp-1752-retain-exposure / 6b3fe98 |
+| Scope / paths | Void and reversal controls |
+| Next concrete step | Verify unremitted voids, failed offsets, repeat requests and previously reversed claims against immutable history. |
+| Next item in phase | 2.6 Dispute case |
+| Next queued package | 2.6 Dispute case |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 502 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

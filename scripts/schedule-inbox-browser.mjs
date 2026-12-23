@@ -133,9 +133,20 @@ await browserSandbox(async ({ url, root, db }) => {
               amount: 100, deadline: '2099-02-01', reason: 'RATE', reference: 'SYN-RATE1',
             },
           });
-          const handoff = await workspace.process(ids[1], 1);
+          let handoff = await workspace.process(ids[1], 1);
           assert.equal(handoff.evidence.owner, 'pricing');
           assert.equal(handoff.evidence.followup, 'DISPUTE_HANDOFF');
+          // Losing the bank record mid-dispute cannot restore the unpaid path.
+          const stale = await pending.process(ids[1], 1);
+          assert.equal(stale.evidence.followup, 'DISPUTE_HANDOFF');
+          assert.equal(stale.evidence.owner, 'pricing');
+          assert.equal(stale.evidence.handoffTeam, 'finance');
+          assert.deepEqual(stale.evidence.lines, []);
+          assert.notEqual(stale.taskId, handoff.taskId);
+          assert.equal(stale.revision, handoff.revision + 1);
+          assert.equal((await pending.process(ids[1], 1)).taskId, stale.taskId);
+          handoff = await workspace.process(ids[1], 1);
+          assert.equal(handoff.revision, stale.revision + 1);
           assert.equal((await workspace.process(ids[1], 1)).taskId, handoff.taskId);
           assert.equal((await workspace.inbox(finance)).rows.length, 0);
           const held = (await workspace.inbox(pricing)).rows.find(r => r.taskId === handoff.taskId);
@@ -213,6 +224,21 @@ await browserSandbox(async ({ url, root, db }) => {
             if (process.env.SCOPE_SHOTS) await panel.screenshot({
               path: process.env.SCOPE_SHOTS + state + '-' + width + '.png',
             });
+          }
+          // A subsequent history-only read must not silently discard the
+          // pending, returned or remittance-only evidence from this revision.
+          const lost = createScheduleTasks(url, library, async () => unpaid);
+          try {
+            const again = lost.workspace(host);
+            const blocked = await again.process(ids[1], 1);
+            assert.equal(blocked.evidence.followup, 'VERIFY_PRIOR_FINANCES');
+            assert.equal(blocked.evidence.owner, 'finance');
+            assert.ok(!blocked.evidence.replacement && !blocked.evidence.exposure);
+            assert.deepEqual(blocked.evidence.gate.matches, []);
+            assert.equal((await again.process(ids[1], 1)).taskId, blocked.taskId);
+            assert.equal((await workspace.process(ids[1], 1)).evidence.followup, reason);
+          } finally {
+            await lost.close();
           }
         }
         prior.payment = originalHistory.history[0].payment;
