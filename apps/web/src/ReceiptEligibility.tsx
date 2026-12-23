@@ -8,7 +8,7 @@ import { SiteConfirmation, type SiteReview, type MixedEligibility, type Speciali
 const next: Record<MixedEligibility['outcome'], string> = {
   'Follow-up history unavailable': 'Admin must reconcile specialist requests and replies with the audit trail. This claim stays on hold until the records match.',
   'Site history unavailable': 'Admin must reconcile the site records with the audit trail before review can resume. This claim remains on hold.',
-  'History unavailable': 'Check the employer history and audit records before using enrollment.',
+  'History unavailable': 'Admin must reconcile employer changes with the audit trail before coverage can be checked. This claim remains on hold.',
   'Missing identity': 'Verify the patient link before checking enrollment.',
   'Overlapping coverage': 'Confirm which enrollment applied on the service date.',
   'No coverage': 'Obtain dated enrollment for this patient and confirm it in Employers.',

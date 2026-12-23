@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { parseRoster, type Reference, type Roster } from '@rez-claims/contracts';
 import { mixedEligibility } from '@rez-claims/domain';
-import { enrollmentEvidence } from './employerEvidence.js';
+import { mixedEmployerHistory } from './employerEvidence.js';
 import { savedReference } from './localReference.js';
 import type { Prisma } from './generated/prisma/client.js';
 
 export async function receiptEligibility(tx: Prisma.TransactionClient, people: Set<string>) {
-  const history = await enrollmentEvidence(tx);
-  const changes = history?.map(row => row.change) ?? null;
+  const history = await mixedEmployerHistory(tx);
+  const changes = history?.changes ?? null;
   const snapshots = new Map<string, { id: string; sourceHash: string; records: Roster }>();
   const referenceDigests = new Map<string, string>();
   const references = new Map<string, Reference>();
@@ -41,6 +41,10 @@ export async function receiptEligibility(tx: Prisma.TransactionClient, people: S
       }
     }
   }
-  return { assess: mixedEligibility(changes, snapshots), references, referenceDigests,
+  const compare = mixedEligibility(changes, snapshots);
+  const unavailable = mixedEligibility(null, snapshots);
+  const assess: typeof compare = (claim, personId) =>
+    history?.withheld.has(personId) ? unavailable(claim, personId) : compare(claim, personId);
+  return { assess, references, referenceDigests,
     routes: changes?.filter(c => c.action === 'add_route') ?? [] };
 }

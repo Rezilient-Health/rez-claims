@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1732 · 4.1 Patient registry · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 · 4.2 Mixed batches · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Mixed receipt routing · RP-1733
+
+A duplicate route event for one employer hid other employers’ coverage. Mixed receipt review now directs affected patients to Admin. A missing group link or invalid directory still prevents comparison across the receipt. Setup and reporting retain strict history verification. Lane 3 publication still requires written terms under R06, R07 and R09.
 
 ## December 23 · Patient registry · RP-1732
 
@@ -609,15 +613,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.9 Contract decisions · R06, R07 and R09 pending |
-| Current item | 4.1 Patient registry · RP-1732 |
+| Previous item | 4.1 Patient registry · awaiting review |
+| Current item | 4.2 Mixed batches · RP-1733 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-impact-totals / 7962d3b |
-| Scope / paths | Contract evidence · C1 |
-| Next concrete step | Verify independent routing across employer groups in one batch. |
-| Next item in phase | 4.2 Mixed batches · RP-1733 |
-| Next queued package | 4.2 Mixed batches · RP-1733 |
+| Branch / base | work/rp-1733-mixed-employer-audit / 5c66149 |
+| Scope / paths | Mixed receipt employer audit isolation · B2 |
+| Next concrete step | Verify service-date eligibility and roster freshness. |
+| Next item in phase | 4.3 Eligibility · RP-1735 |
+| Next queued package | 4.3 Eligibility · RP-1735 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 503 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

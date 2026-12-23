@@ -279,6 +279,29 @@ await browserSandbox(async ({ url, root: base, db }) => {
       await directory.importReference(south);
       const comparisons = await compare();
       assert.deepEqual(comparisons.map(c => c.outcome), ['Site required','Eligibility check failed','No coverage']);
+      const duplicateAudit = await db.query(`
+        INSERT INTO audit_events(actor,entity,entity_id,action)
+        SELECT 'simulated admin','local_operations',id,'ADD_ROUTE' FROM local_employer_history
+        WHERE group_code='SYN-B' AND revision=1 RETURNING id`);
+      assert.equal(duplicateAudit.rowCount, 1);
+      const damaged = await compare();
+      assert.deepEqual(damaged[0], comparisons[0]);
+      assert.deepEqual(damaged[2], comparisons[2]);
+      assert.equal(damaged[1].outcome, 'History unavailable');
+      assert.equal(damaged[1].owner, 'Admin');
+      assert.ok(damaged[1].lines.every(l => !l.group && !l.plan && !l.evidence));
+      assert.deepEqual((await receipts.mixedQueue('admin')).rows.map(r => r.claim), [detail.claims[1].claimId]);
+      if (process.argv.includes('--browser')) {
+        const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
+        await reviewMixedFiles(base,receipts,original,duplicate,null,directory,{specialist:'admin',isolated:'employer'});
+      }
+      await db.query('DELETE FROM audit_events WHERE id=$1', [duplicateAudit.rows[0].id]);
+      const orphanAudit = await db.query(`
+        INSERT INTO audit_events(actor,entity,entity_id,action)
+        VALUES ('simulated admin','local_operations',gen_random_uuid(),'ADD_COVERAGE') RETURNING id`);
+      assert.deepEqual((await compare()).map(c => c.outcome), Array(3).fill('History unavailable'));
+      await db.query('DELETE FROM audit_events WHERE id=$1', [orphanAudit.rows[0].id]);
+      assert.deepEqual(await compare(), comparisons);
       assert.deepEqual(comparisons[1].lines.map(l => l.evidence.providerListed), [false,false]);
       assert.deepEqual(comparisons.map(c => c.owner), ['Claims Review','Benefits','Benefits']);
       assert.deepEqual(await receipts.detail(original.id, true), await receipts.detail(duplicate.id, true));
