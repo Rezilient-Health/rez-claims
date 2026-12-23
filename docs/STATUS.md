@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1727 · 4.7 Duplicate prevention · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 · 4.8 Zero-pay resolution · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Zero-payment schedule evidence · RP-1738
+
+A matching rate could be selected without a unique import record. Check each named reference against its content, version and import history before offering it, starting a comparison or loading it for processing. Admin investigates discrepancies while the original claim stays on hold. Verified alternatives remain available.
 
 ## December 23 · Prior comparison evidence · RP-1727
 
@@ -631,15 +635,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.6 Professional and facility pricing · awaiting review |
-| Current item | 4.7 Duplicate prevention · RP-1727 |
+| Previous item | 4.7 Duplicate prevention · awaiting review |
+| Current item | 4.8 Zero-pay resolution · RP-1738 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1727-prior-acknowledgments / 2642681 |
-| Scope / paths | Prior comparison evidence · B5 |
-| Next concrete step | Verify zero-payment holds and policy decisions against current evidence. |
-| Next item in phase | 4.8 Zero-pay resolution · RP-1738 |
-| Next queued package | 4.8 Zero-pay resolution · RP-1738 |
+| Branch / base | work/rp-1738-schedule-import-evidence / fedd026 |
+| Scope / paths | Zero-payment schedule evidence · D3 |
+| Next concrete step | Verify benefit calculations and deductible history after reversals. |
+| Next item in phase | 4.9 Benefit design · RP-1737 |
+| Next queued package | 4.9 Benefit design · RP-1737 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 504 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

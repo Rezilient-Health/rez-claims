@@ -34,7 +34,8 @@ import { bankFindings, bankIssues, verifyBank, bankPosting, lockBankReference, p
 import { type PendingReply, expectedReply, labReplyReceipts, responseIssues, serviceAction, validServiceAudit } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
-  savedReference,
+  verifiedReference,
+  verifiedImports,
   localProposal,
   matchesProposal,
   verifiedSchedule,
@@ -1517,6 +1518,10 @@ export function createLocalClaims(
           },
         })
       : null;
+    const candidate = command.referenceVersion == null ? null : await verifiedReference(tx, {
+      reference_version: command.referenceVersion,
+      reference: await tx.local_references.findUnique({ where: { version: command.referenceVersion } }),
+    });
     if (source?.scenario === 'zero-pay') {
       await lock(tx, source.batch_id);
       const original = await tx.local_claims.findUniqueOrThrow({
@@ -1542,8 +1547,6 @@ export function createLocalClaims(
             record.pricing.code !== verified.code || record.pricing.priced !== verified.priced)
           throw Error('REPRICE_REQUIRED');
         const line = claim.lines[0];
-        const reference = await tx.local_references.findUniqueOrThrow({where:{version:command.referenceVersion}});
-        const candidate = savedReference({reference_version:reference.version,reference});
         if (!candidate || !line?.code || claim.lines.length !== 1 || claim.type !== '837P' ||
             line.units !== '1' || line.modifiers.length || line.code !== record.pricing?.code ||
             line.serviceDate !== record.serviceDate || record.reply.balances.allowed > line.billedCents ||
@@ -2187,7 +2190,7 @@ export function createLocalClaims(
             where: { id: batch, ready: true, s3_demo: false },
             select: {
               reference_version: true,
-              reference: { select: { digest: true, content: true } },
+              reference: { select: { id: true, version: true, digest: true, content: true } },
               claims: {
                 where: { claim_state: { not: 'REJECTED' } },
                 select: { id: true, scenario: true, canonical: true, review: true },
@@ -2196,7 +2199,7 @@ export function createLocalClaims(
             },
           });
           if (!run) return null;
-          const saved = savedReference(run);
+          const saved = await verifiedReference(tx, run);
           const reference = saved ?? Reference.parse(referenceTemplate);
           const expected = localProposal(saved);
           const version = expected.version;
@@ -2666,9 +2669,8 @@ export function createLocalClaims(
       );
     },
     async references() {
-      return (
-        await db.local_references.findMany({ orderBy: { created_at: 'desc' }, take: 50 })
-      ).map((r) => Reference.parse(r.content));
+      const refs = await db.local_references.findMany({ orderBy: { created_at: 'desc' }, take: 50 });
+      return [...(await verifiedImports(db, refs)).values()];
     },
     async importReference(value: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>) {
       if (employee && !allowed(employee.role, 'reference')) throw Error('ROLE_DENIED');
@@ -2689,11 +2691,11 @@ export function createLocalClaims(
               action: 'DRAFT_IMPORTED',
             },
           });
-        else if (
-          (await tx.local_references.findUniqueOrThrow({ where: { version: content.version } }))
-            .digest !== digest
-        )
-          throw Error('VERSION_CONFLICT');
+        else {
+          const reference = await tx.local_references.findUniqueOrThrow({ where: { version: content.version } });
+          if (reference.digest !== digest) throw Error('VERSION_CONFLICT');
+          await verifiedReference(tx, { reference_version: content.version, reference });
+        }
         if ((employee || authorized) && !(await authorized?.())) throw Error('SERVICE_DENIED');
       });
     },
@@ -2702,7 +2704,7 @@ export function createLocalClaims(
         where: { id },
         include: { reference: true },
       });
-      return savedReference(batch);
+      return verifiedReference(db, batch);
     },
     async requested() {
       if (!exchangeId) throw Error('EXCHANGE_DISABLED');
