@@ -187,9 +187,12 @@ U --> V{Verified void and exact fields in the approved test 835?}
 V -->|No| T
 V -->|Yes| W[Finance confirms one local reversal]
 W -->|Failed| T
-W -->|Recorded once| X[Finance confirms staging in quarantine]
+W -->|Recorded once| AUDIT{Settlement approval, reversal amount and task audit agree?}
+AUDIT -->|Yes| X[Finance confirms staging in quarantine]
+AUDIT -->|No| REPAIR[Block actions. Operations verifies void history]
+REPAIR -->|Recheck| AUDIT
 X --> DONE
-R -->|Prior reversal on identical evidence| X
+R -->|Prior reversal on identical evidence| AUDIT
 ```
 
 No step releases a claim, transfers money, overwrites a prior adjudication or sends a file.

@@ -38,6 +38,7 @@ const guidance: Record<string, string> = {
   PROCESSING_DISABLED: 'Check whether this service is in scope',
   REVIEW_REVERSAL_AND_835: 'Review the prior settlement and 835 before reversal',
   CHECK_PENDING_PAYMENT: 'Check the original payment with the bank',
+  VERIFY_VOID_HISTORY: 'Verify the void history',
   VERIFY_PRIOR_FINANCES: 'Obtain consistent original payment and 835 records',
   REVIEW_PAID_REPLACEMENT: 'Review the paid original before any adjustment',
   AWAIT_ACKNOWLEDGMENT: 'Verify receipt of the original 835',
@@ -409,6 +410,17 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
               </button>
               {selected === row.fingerprint && (query.isPlaceholderData ? (
                 <p role="status">Loading task…</p>
+              ) : row.reason === 'VERIFY_VOID_HISTORY' ? (
+                <div className="schedule-proof" role="alert">
+                  <strong>Void history could not be verified</strong>
+                  <p>Ask Operations to reconcile this task with the original audit records.
+                    Keep the claim on hold until the recorded actions and amounts match.</p>
+                  <button className="claim-button" type="button" disabled={disabled}
+                    onClick={event => {
+                      event.currentTarget.closest('article')?.querySelector<HTMLButtonElement>('.schedule-row')?.focus();
+                      void query.refetch();
+                    }}>Recheck void history</button>
+                </div>
               ) : role === 'pricing' && row.archiveCheck !== 'VERIFIED' ? (
                 <div className="schedule-proof" role="alert">
                   <strong>Original 837 unavailable</strong>

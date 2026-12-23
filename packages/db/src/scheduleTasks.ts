@@ -1,3 +1,4 @@
+import { invalidVoidHistory } from './voidHistory.js';
 import { lockedSchedule } from './lockedSchedule.js';
 import { providerEvidence } from './providerEvidence.js';
 import { verifyCorrectionChain, stageCorrection, type StageCorrection } from './correctionChain.js';
@@ -693,6 +694,9 @@ export function createScheduleTasks(
                   (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')))
             )
               throw Error('REVIEW_NOT_ALLOWED');
+            if ((unpaidVoid || settlement) && assignment &&
+                (await invalidVoidHistory(tx, policy, [assignment])).size)
+              throw Error('UNVERIFIED_VOID_HISTORY');
             if ('action' in review && review.action === 'STAGE_CORRECTION') {
               await stageCorrection(
                 tx,

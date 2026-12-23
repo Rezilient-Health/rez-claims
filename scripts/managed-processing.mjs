@@ -1032,6 +1032,57 @@ await browserSandbox(async ({ url, db, root }) => {
         }
         await confirm('Record local reversal');
         await panel.getByText('Verify the reversal and stage the corrected 835').waitFor();
+        // Simulate damaged restored history in this disposable database.
+        // A step name alone must never authorize the corrected remittance.
+        const damaged = async (table, trigger, field, value, stepName) => {
+          const id = (await db.query(
+            'SELECT event_id FROM local_schedule_steps WHERE task_id=$1 AND step=$2',
+            [fin.taskId, stepName],
+          )).rows[0].event_id;
+          const key = table === 'audit_events' ? 'id' : 'event_id';
+          const original = (await db.query(
+            `SELECT ${field} AS value FROM ${table} WHERE ${key}=$1`, [id],
+          )).rows[0].value;
+          const change = v => db.query(`UPDATE ${table} SET ${field}=$2 WHERE ${key}=$1`, [id, v]);
+          await db.query(`ALTER TABLE ${table} DISABLE TRIGGER ${trigger}`);
+          try {
+            await change(value);
+            const held = (await w.inbox(finance)).rows.find(r => r.taskId === fin.taskId);
+            assert.equal(held.reason, 'VERIFY_VOID_HISTORY');
+            assert.equal(held.settlement, null);
+            assert.deepEqual(held.steps, []);
+            if (field === 'delta_cents') {
+              const recovery = await page.context().browser().newPage();
+              recovery.setDefaultTimeout(6000);
+              await recovery.goto(origin + '/');
+              const view = recovery.getByRole('region', { name: 'Schedule review' });
+              await view.locator('.schedule-row').filter({ hasText: 'Verify the void history' }).click();
+              await view.getByText('Void history could not be verified').waitFor();
+              assert.equal(await view.getByRole('checkbox').count(), 0);
+              for (const width of [320, 1440]) {
+                await recovery.setViewportSize({ width, height: 900 });
+                assert.ok(await view.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+                if (process.env.SCOPE_SHOTS)
+                  await view.screenshot({ path: process.env.SCOPE_SHOTS + 'recovery-' + width + '.png' });
+              }
+              await change(original);
+              await view.getByRole('button', { name: 'Recheck void history' }).click();
+              await view.getByRole('button', { name: 'Stage corrected 835' }).waitFor();
+              await recovery.close();
+              await change(value);
+            }
+            await assert.rejects(w.command(finance, step(fin, 'STAGE_835')), /UNVERIFIED_VOID_HISTORY/);
+            const staged = await db.query(
+              "SELECT 1 FROM local_schedule_steps WHERE task_id=$1 AND step='STAGE_835'", [fin.taskId]);
+            assert.equal(staged.rowCount, 0);
+          } finally {
+            await change(original);
+            await db.query(`ALTER TABLE ${table} ENABLE TRIGGER ${trigger}`);
+          }
+        };
+        await damaged('local_schedule_steps', 'preserve_schedule_steps', 'delta_cents', -1, 'REVERSE');
+        await damaged('audit_events', 'preserve_schedule_audit', 'employee_role', 'pricing', 'MATCH_SETTLEMENT');
+        await damaged('audit_events', 'preserve_schedule_audit', 'entity_id', randomUUID(), 'REVERSE');
         await confirm('Stage corrected 835');
         await panel.getByText(/Corrected 835 staged/).waitFor();
         await panel.getByText('0 to review · 0 waiting · 1 recorded').waitFor();
