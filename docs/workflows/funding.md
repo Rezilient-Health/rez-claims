@@ -72,4 +72,10 @@ T -->|Missing, repeated fields or conflicting amount| U[Finance holds funds and 
 U --> T
 T -->|Rejected| H
 T -->|Accepted or settled| I[Track bank trace and remittance]
+A -.->|Separate connector check only| TEST[Separate test transfer rehearsal. No claims] --> LOOK{Unique test lookup for the same reference and amount?}
+LOOK -->|Missing proof or conflicting receipt| UNKNOWN[Keep outcome unknown. Check the original reference without resubmitting]
+LOOK -->|Exact acceptance| RECEIPT[Show verified test receipt only]
+LOOK -->|Explicit absence before any attempt| READY[Check test recipient and balance. Require Finance confirmation]
+READY --> ONCE[Submit one test transfer and retain its reference]
+ONCE --> LOOK
 ```

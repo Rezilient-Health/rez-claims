@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.2 Payment runs · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.3 Bank connector · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Bank connector · RP-1750
+
+Recheck the fixed test amount, client reference and original receipt before displaying acceptance. Reject ambiguous absence, duplicate recipient or transfer fields and fractional cent tokens. Keep an uncertain attempt on lookup only. Three interrupted or concurrent claim payouts produced three submissions and three simulated remittances. The separate mobile rehearsal used a local bank and mocked Stripe responses only. No live connector enabled.
 
 ## December 23 · Payment runs · RP-1750
 
@@ -647,15 +651,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.1 Funding and payees · awaiting review |
-| Current item | 5.2 Payment runs · RP-1750 |
+| Previous item | 5.2 Payment runs · awaiting review |
+| Current item | 5.3 Bank connector · RP-1750 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-funding-hold-audit / be510cc |
-| Scope / paths | Batch shortfall evidence · G1 |
-| Next concrete step | Verify bank status recovery and duplicate protection after interrupted submission. |
-| Next item in phase | 5.3 Bank connector · RP-1750 |
-| Next queued package | 5.3 Bank connector · RP-1750 |
+| Branch / base | work/rp-1750-sandbox-confirmation / 567b319 |
+| Scope / paths | Sandbox transfer evidence · G1 |
+| Next concrete step | Check ledger posting references and returns against settlement evidence. |
+| Next item in phase | 5.4 Ledger and settlement · RP-1751 |
+| Next queued package | 5.4 Ledger and settlement · RP-1751 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 504 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

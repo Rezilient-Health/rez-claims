@@ -98,6 +98,7 @@ test('Stripe sandbox rejects live keys, recipient drift, low funds and incorrect
     await assert.rejects(submitReserved(f.bank, request));
     assert.equal(f.posts(), 0);
   }
+  assert.equal(await fixture({ amount: -100 }).bank.availableCents(), 0);
   const f = fixture();
   await assert.rejects(f.bank.submit({ ...request, amountCents: 101 }));
   await assert.rejects(f.bank.submit({ ...request, clientReference: crypto.randomUUID() }));
@@ -122,4 +123,28 @@ test('Stripe test transfer checks exact destination and recovers lost replies by
     await assert.rejects(fixture({ record: { ...transfer, ...change } }).bank.lookup(request));
   }
   await assert.rejects(fixture({ record: transfer, duplicate: true }).bank.lookup(request));
+});
+
+test('ambiguous Stripe test replies cannot establish absence, recipient, balance or acceptance', async () => {
+  for (const [path, json] of [
+    ['transfers', '{"object":"list","has_more":true,"has_more":false,"data":[]}'],
+    ['transfers', '{"object":"list","has_more":false,"data":[{}],"d\\u0061ta":[]}'],
+    ['accounts', JSON.stringify({ object: 'account', id: config.account, email: config.email,
+      capabilities: { transfers: 'active' } }).replace('"active"', '"inactive","transfers":"active"')],
+    ['balance', '{"object":"balance","livemode":false,"available":[{"currency":"usd","amount":99.999999999999999999}]}'],
+    ['transfers', JSON.stringify({object:'list',has_more:false,data:[transfer]}).replace('"amount":100','"amount":0,"amount":100')],
+  ] as const) {
+    let posts = 0;
+    const client = stripeSandbox(config, async (input, init) => {
+      if (init?.method === 'POST') { posts++; return Response.json(transfer); }
+      const endpoint = new URL(String(input)).pathname.split('/')[2];
+      if (endpoint === path) return new Response(json);
+      if (endpoint === 'transfers') return Response.json({ object:'list', has_more:false, data:[] });
+      if (endpoint === 'accounts') return Response.json({object:'account', id:config.account,
+        email:config.email, capabilities:{transfers:'active'}});
+      return Response.json({object:'balance',livemode:false,available:[{currency:'usd',amount:100}]});
+    });
+    await assert.rejects(submitReserved(client.bank, request));
+    assert.equal(posts, 0);
+  }
 });

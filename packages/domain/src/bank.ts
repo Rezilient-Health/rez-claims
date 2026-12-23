@@ -91,6 +91,7 @@ export async function dispatchReserved(
     }
   }
   if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
-  await run(verifiedBankRecord(payment, result));
-  if (result.state === 'REJECTED') throw Error('BANK_REJECTED');
+  const verified = verifiedBankRecord(payment, result);
+  await run(verified);
+  if (verified.state === 'REJECTED') throw Error('BANK_REJECTED');
 }

@@ -184,3 +184,43 @@ test('replaced sandbox storage cannot enable or submit a test transfer', async (
   assert.equal((await a.run('finance', 'confirm', proof?.confirmation ?? ''))?.state, 'unknown');
   assert.equal(posts, 0);
 });
+
+test('a rehearsal verifies each lookup and retains the first matched receipt across outages', async () => {
+  const reference = crypto.randomUUID();
+  const accepted = {
+    state: 'ACCEPTED' as const, clientReference: reference, amountCents: 100, bankReference: 'tr_first',
+  };
+  let reply: BankRecord | null = null;
+  let posts = 0;
+  const lab = paymentRehearsal({
+    reference, recipient: 'Rezilient demo',
+    bank: {
+      availableCents: async () => 100,
+      lookup: async () => reply,
+      submit: async () => {
+        posts++;
+        reply = { ...accepted, amountCents: 101 };
+        return accepted;
+      },
+    },
+  });
+  const check = () => lab.run('finance', 'check');
+  const ready = await check();
+  assert.equal((await lab.run('finance', 'confirm', ready!.confirmation!))?.state, 'unknown');
+  for (reply of [null, { ...accepted, clientReference: crypto.randomUUID() },
+    { ...accepted, bankReference: 'tr_other' }, { ...accepted, amountCents: 99 }]) {
+    const result = await check();
+    assert.equal(result?.state, 'unknown');
+    assert.equal(result?.receipt, null);
+    assert.equal(result?.confirmation, null);
+  }
+  reply = accepted;
+  assert.equal((await check())?.receipt, 'tr_first');
+  reply = null;
+  assert.equal((await check())?.state, 'unknown');
+  reply = { ...accepted, bankReference: 'tr_later' };
+  assert.equal((await check())?.state, 'unknown');
+  reply = accepted;
+  assert.equal((await check())?.state, 'accepted');
+  assert.equal(posts, 1);
+});
