@@ -36,9 +36,11 @@ async function walkthrough(assisted) {
     const page = await browser.newPage({ hasTouch: true, viewport: { width: 1440, height: 940 } });
     page.setDefaultTimeout(5000);
     const errors = [];
+    let submissions = 0;
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('request', (r) => {
       const path = new URL(r.url()).pathname;
+      if (path === '/api/preview' && r.method() === 'POST') submissions++;
       if (path.startsWith('/api/') && path != '/api/preview') errors.push(path);
     });
     const button = (name, root = page) => root.getByRole('button', { name, exact: true });
@@ -49,16 +51,31 @@ async function walkthrough(assisted) {
     for (const action of presentationActions) {
       if (assisted && ['Escalate review', 'Resolve hold'].includes(action)) {
         const refer = action === 'Escalate review';
+        // A click can finish before the preceding price or escalation request commits.
+        // Snapshot the actual decision point, then require zero writes until confirmation.
+        const investigate = button(refer ? 'Escalate with AI' : 'Investigate with AI');
+        await investigate.waitFor();
         const before = structuredClone(demo.list());
-        await button(refer ? 'Escalate with AI' : 'Investigate with AI').click();
+        const current = before.find((row) => row.id === 'WM-10481');
+        assert.equal(current.stage, refer ? 'review' : 'held');
+        assert.ok(current.flowActions.includes(action));
+        const submitted = submissions;
+        await investigate.click();
         const dialog = page.getByRole('dialog', { name: 'AI investigation' });
         await confirmEvidence(dialog);
         await button('Approve suggestion', dialog).click();
         const next = button(refer ? 'Send demo escalation' : action, dialog);
         await next.waitFor();
+        assert.equal(submissions, submitted);
         assert.deepEqual(demo.list(), before);
         await next.click();
         await dialog.waitFor({ state: 'detached' });
+        await button(refer ? 'Investigate with AI' : 'Approve claim').waitFor();
+        assert.equal(submissions, submitted + 1);
+        const after = demo.list().find((row) => row.id === current.id);
+        assert.equal(after.stage, refer ? 'held' : 'review');
+        assert.equal(after.history.length, current.history.length + 1);
+        assert.equal(after.history.at(-1).action, action);
       } else {
         if (!assisted) {
           await button('Review manually').or(button(action)).first().waitFor();

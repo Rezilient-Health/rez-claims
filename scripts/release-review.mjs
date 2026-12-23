@@ -1,7 +1,7 @@
 // Build an offline review packet. This command cannot approve a deployment.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { workflows } from '../apps/api/src/workflows.ts';
+import { matchingApproval, workflows } from '../apps/api/src/workflows.ts';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const rows = (text) =>
@@ -19,16 +19,41 @@ function unique(items, expected) {
   assert.equal(new Set(items).size, expected, 'Duplicate release checklist row');
 }
 
+// Preserve the documented gate order and risk assignments even if row counts match.
+const gates = [
+  ['Covered services and pricing', 'R06–R08, R15'],
+  ['Corrections and disputes', 'R08–R09'],
+  ['Exchange and posting', 'R10–R11'],
+  ['Money movement', 'R01–R05, R12'],
+  ['Support and reporting', 'R13–R14'],
+  ['Privacy and access'],
+  ['Release and recovery'],
+  ['Go-live'],
+];
+
+function riskIds(references) {
+  if (!references) return [];
+  return references.split(', ').flatMap((range) => {
+    const [first, last = first] = range.split('–').map((id) => Number(id.slice(1)));
+    return Array.from(
+      { length: last - first + 1 },
+      (_, i) => 'R' + String(first + i).padStart(2, '0'),
+    );
+  });
+}
+
 export function packet(commit, readiness, scope, register, diagrams, signed) {
   assert.match(commit, /^[0-9a-f]{40}$/);
   const checklist = rows(readiness);
   const start = checklist.findIndex(([name]) => name === 'Gate');
   const end = checklist.findIndex(([name]) => name === 'Capability');
   assert.ok(start >= 0 && end > start && checklist[end - 1][0] === 'Go-live');
-  const decisions = checklist.slice(start + 2, end).map(([name, coordinator, required]) => {
+  const decisions = checklist.slice(start + 2, end).map(([name, coordinator, required], index) => {
     assert.ok(name && coordinator && required);
+    assert.equal(name, gates[index]?.join(' · '), 'Unexpected gate or risk assignment');
     return {
       name,
+      riskIds: riskIds(gates[index][1]),
       proposedCoordinator: coordinator,
       required,
       decision: 'unverified',
@@ -54,12 +79,19 @@ export function packet(commit, readiness, scope, register, diagrams, signed) {
     risks.map((r) => r.id),
     Array.from({ length: 15 }, (_, i) => 'R' + String(i + 1).padStart(2, '0')),
   );
+  assert.deepEqual(
+    [...new Set(decisions.flatMap((g) => g.riskIds))].sort(),
+    risks.map((r) => r.id),
+  );
   const items = rows(scope)
     .filter(([name]) => /^\d+\./.test(name))
-    .map(([name, mapping]) => {
+    .map(([name, mapping, baseline, outcome]) => {
       const [, ticket, pkg] = /^(RP-\d+) · ([A-H]\d)$/.exec(mapping) ?? [];
       assert.ok(ticket && pkg, 'Unmapped scope item');
-      return { id: name.split(' ')[0], ticket, pkg };
+      const [id, ...words] = name.split(' ');
+      const title = words.join(' ').trim();
+      assert.ok(title && baseline && outcome, 'Scope item lacks review criteria');
+      return { id, title, baseline, outcome, ticket, pkg };
     });
   const expected = [9, 9, 9, 11, 10, 8, 7, 9, 5].flatMap((size, lane) =>
     Array.from({ length: size }, (_, i) => lane + 1 + '.' + (i + 1)),
@@ -71,9 +103,7 @@ export function packet(commit, readiness, scope, register, diagrams, signed) {
   const packages = checklist
     .filter(([id]) => /^[A-H]\d$/.test(id))
     .map(([id, local, remaining]) => {
-      const references = items
-        .filter((i) => i.pkg === id)
-        .map(({ id, ticket }) => ({ id, ticket }));
+      const references = items.filter((i) => i.pkg === id).map(({ pkg, ...details }) => details);
       assert.ok(local && remaining && references.length, 'Missing package evidence or references');
       return { id, local, remaining, references };
     });
@@ -83,6 +113,17 @@ export function packet(commit, readiness, scope, register, diagrams, signed) {
   );
   assert.equal(packages.flatMap((p) => p.references).length, 77);
   assert.ok(diagrams.length);
+  const ids = new Set(diagrams.map((d) => d.id));
+  assert.equal(ids.size, diagrams.length);
+  assert.ok(Object.keys(signed).every((id) => ids.has(id)));
+  for (const { id, revision, approval } of diagrams) {
+    assert.match(revision, /^[0-9a-f]{64}$/);
+    assert.deepEqual(
+      approval,
+      matchingApproval(revision, signed[id]),
+      'Inconsistent diagram decision',
+    );
+  }
   const revisions = diagrams.map(({ id, file, revision, approval }) => ({
     id,
     file,

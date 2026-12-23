@@ -23,7 +23,9 @@ Record the decision, owner, timestamp, evidence location, applicable environment
 
 From the root of a clean checkout with dependencies installed, run `node scripts/release-review.mjs`. To save the JSON locally, redirect it to an ignored file under `.local/`. Keep the original output with the controlled review record. Regenerate after merging because the commit changes.
 
-The report lists the commit, eight gate decisions awaiting evidence, 15 risks and 24 acceptance packages with their 77 scope references. It compares each diagram revision with its recorded decision. A missing or changed revision needs review. A matching record still requires independent confirmation of the decision and authority. Record the actual owner, environment, configuration revision, evidence location, timestamp and expiry in the controlled system. Verify hosted CI for both the PR head and the resulting main commit separately. The report cannot read external approvals, change a gate or enable deployment.
+The report lists the commit, eight gate decisions awaiting evidence, 15 risks and 24 acceptance packages with their 77 scope references. Each package includes the item title, ticket, baseline and reviewable outcome. Baselines describe the scope at planning time. Use the dated test record to verify current behavior. Each gate lists its register IDs, including shared risks. If a gate or risk assignment changes, reconcile the register, checklist and release script together before generating another packet.
+
+The report compares each diagram revision with its recorded decision. A missing or changed revision needs review. A matching record still requires independent confirmation of the decision and authority. Record the actual owner, environment, configuration revision, evidence location, timestamp and expiry in the controlled system. Verify hosted CI for both the PR head and the resulting main commit separately. The report cannot read external approvals, change a gate or enable deployment.
 
 ### Rehearsal and rollback
 

@@ -50,3 +50,31 @@ test('missing gates, duplicated risks, stale mappings and incomplete commits sto
   ])
     assert.throws(() => packet(...args, diagrams, {}));
 });
+
+test('release review retains each scope outcome and links named gates to registered risks', () => {
+  const report = packet(candidate, checklist, scope, risks, diagrams, readApprovals());
+  assert.deepEqual(report.decisions[0].riskIds, ['R06', 'R07', 'R08', 'R15']);
+  assert.deepEqual(report.decisions[1].riskIds, ['R08', 'R09']);
+  assert.equal(new Set(report.decisions.flatMap((g) => g.riskIds)).size, 15);
+  const items = report.packages.flatMap((p) => p.references);
+  assert.ok(items.every((item) => item.title && item.outcome && item.baseline));
+  assert.equal(items.find((item) => item.id === '8.8').title, 'Demo and regression');
+  assert.match(items.find((item) => item.id === '8.8').outcome, /assistance both on and off/);
+  for (const altered of [
+    checklist.replace('R06–R08', 'R08–R06'),
+    checklist.replace('R13–R14', 'R13–R16'),
+    checklist.replace('R01–R05, R12', 'R01–R05'),
+    checklist.replace('| Privacy and access |', '| Unrelated gate |'),
+  ])
+    assert.throws(() => packet(candidate, altered, scope, risks, diagrams, readApprovals()));
+});
+
+function readApprovals() {
+  return JSON.parse(readFileSync('docs/workflows/approvals.json', 'utf8'));
+}
+
+test('inconsistent revision evidence never appears as a matching decision', () => {
+  const changed = structuredClone(diagrams);
+  changed[0].approval = { revision: 'b'.repeat(64), date: '2026-12-22', decision: 'RP-1' };
+  assert.throws(() => packet(candidate, checklist, scope, risks, changed, readApprovals()));
+});
