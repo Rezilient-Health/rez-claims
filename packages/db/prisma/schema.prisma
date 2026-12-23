@@ -30,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+ posting_confirmation local_posting_confirmations?
   review_revision Int?
   review_digest String? @db.Char(64)
   enrollment local_payee_history?
@@ -546,6 +547,7 @@ model local_original_links {
 }
 
 model local_schedule_tasks {
+ posting_confirmation local_posting_confirmations?
  original_link local_original_links?
  dispute_events local_dispute_events[]
   coding_events local_coding_events[]
@@ -612,6 +614,7 @@ model local_coding_events {
 }
 
 model local_dispute_events {
+ posting_confirmation local_posting_confirmations?
  correction_chain local_correction_chains?
  adjustment Json?
  authorization_key String? @unique @db.Char(64)
@@ -691,4 +694,14 @@ model local_payee_history {
   sequence Int
   entry Json
   @@unique([stream, sequence])
+}
+
+model local_posting_confirmations {
+ event_id String @id @db.Uuid
+ authorization_id String @unique @db.Uuid
+ task_id String @unique @db.Uuid
+ scope_key String @unique @db.Char(64)
+ event audit_events @relation(fields:[event_id],references:[id],onDelete:Restrict)
+ authorization local_dispute_events @relation(fields:[authorization_id],references:[event_id],onDelete:Restrict)
+ task local_schedule_tasks @relation(fields:[task_id],references:[id],onDelete:Restrict)
 }

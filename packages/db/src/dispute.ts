@@ -21,7 +21,7 @@ const successors: Record<string, string[]> = {
   PROPOSE: ['DECLINE', 'AUTHORIZE'],
   DECLINE: ['ESCALATE', 'NO_CHANGE'],
 };
-const taskFields = { receipt_id: true, ordinal: true, evidence: true, revision: true } as const;
+const taskFields = { policy_hash: true, receipt_id: true, ordinal: true, evidence: true, revision: true } as const;
 
 // Verify closed cases too. A no-change event must have the same ownership
 // and evidence checks as an open dispute before the claim can move on.

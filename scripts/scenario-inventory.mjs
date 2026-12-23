@@ -195,8 +195,8 @@ export function inventory() {
       ...card,
       examples,
       workflow,
-      ticket: key === 'schedule/CONFIRM_PROVIDER' ? 1731 : ['review/EXPORT_REVIEW_HISTORY','posting/EXPORT_AUDIT'].includes(key) ? 1721 : coding ? 1801 : families[family],
-      suite: key === 'schedule/CONFIRM_PROVIDER' ? 'provider-review-browser.mjs' : key === 'review/EXPORT_REVIEW_HISTORY' ? 'investigation-drill.mjs' : key === 'posting/EXPORT_AUDIT' ? 'posting-followup.mjs' : coding ? sources.managed : (sources[family] ?? 'guided.test.mjs'),
+      ticket: key === 'workspace/CONFIRM_POSTING' ? 1802 : key === 'schedule/CONFIRM_PROVIDER' ? 1731 : ['review/EXPORT_REVIEW_HISTORY','posting/EXPORT_AUDIT'].includes(key) ? 1721 : coding ? 1801 : families[family],
+      suite: key === 'workspace/CONFIRM_POSTING' ? 'schedule-inbox-browser.mjs' : key === 'schedule/CONFIRM_PROVIDER' ? 'provider-review-browser.mjs' : key === 'review/EXPORT_REVIEW_HISTORY' ? 'investigation-drill.mjs' : key === 'posting/EXPORT_AUDIT' ? 'posting-followup.mjs' : coding ? sources.managed : (sources[family] ?? 'guided.test.mjs'),
     };
   });
   return { claims, decisions, blockers, intake: intakeInventory(), remittances: remittanceInventory() };

@@ -25,7 +25,11 @@ export async function correctionAudit(
   policy: ProcessingPolicy,
   requestId: string,
 ) {
-  if (actor.role !== 'finance' || !actor.employeeId || !policy.correctionStaging)
+  if (
+    actor.role !== 'finance' ||
+    !actor.employeeId ||
+    (!policy.correctionStaging && !policy.postingConfirmation)
+  )
     throw Error('FORBIDDEN');
   const review = await tx.local_schedule_reviews.findFirst({
     where: {
@@ -45,6 +49,7 @@ export async function correctionAudit(
         include: {
           task: true,
           event: true,
+          posting_confirmation: { include: { event: true, task: true } },
           correction_chain: { include: { event: true, controls: true } },
         },
       },
@@ -56,20 +61,27 @@ export async function correctionAudit(
     auth = events.at(-1),
     proposed = events.at(-2);
   const staged = auth?.correction_chain;
+  const proof = auth?.posting_confirmation;
+  if (proof ? !policy.postingConfirmation : !policy.correctionStaging) throw Error('FORBIDDEN');
   if (
     !review.confirmed ||
     !['OPEN,PROPOSE,AUTHORIZE', 'OPEN,ESCALATE,PROPOSE,AUTHORIZE'].includes(
-      events.map(e => e.decision).join(','),
+      events.map((e) => e.decision).join(','),
     ) ||
-    events.some(e => e.decision === 'ESCALATE' && events.some(later =>
-      later.sequence > e.sequence && later.event.employee_id === e.event.employee_id
-    )) ||
+    events.some(
+      (e) =>
+        e.decision === 'ESCALATE' &&
+        events.some(
+          (later) => later.sequence > e.sequence && later.event.employee_id === e.event.employee_id,
+        ),
+    ) ||
     review.outcome !== 'DISPUTE' ||
     !first?.reason ||
     first.event_id !== review.event_id ||
     first.decision !== 'OPEN' ||
     first.task_id !== requestId ||
-    !staged ||
+    !!proof === !!staged ||
+    !auth ||
     !auth.authorization_key ||
     auth.decision !== 'AUTHORIZE' ||
     proposed?.decision !== 'PROPOSE' ||
@@ -83,48 +95,98 @@ export async function correctionAudit(
     where: {
       organization: policy.organization,
       employer_group: policy.group,
-      revision: { in: events.map(e => e.task.policy_revision) },
+      revision: { in: events.map((e) => e.task.policy_revision) },
     },
   });
-  if (events.some(({ task }) => !policies.some(p =>
-    p.revision === task.policy_revision && p.policy_hash === task.policy_hash
-  ))) throw Error('INVALID_POLICY_HISTORY');
+  if (
+    events.some(
+      ({ task }) =>
+        !policies.some(
+          (p) => p.revision === task.policy_revision && p.policy_hash === task.policy_hash,
+        ),
+    )
+  )
+    throw Error('INVALID_POLICY_HISTORY');
   const adjustment = Adjustment.parse(auth.adjustment);
   const { entries, expected, paid, remitted, posted, kind } = adjustment;
   const corrected = kind === 'CORRECT_835';
   if (
-    new Set(entries.map(e => e.line)).size !== entries.length ||
+    new Set(entries.map((e) => e.line)).size !== entries.length ||
     entries.reduce((sum, e) => sum + e.allowedCents, 0) !== expected ||
-    (corrected
-      ? paid === remitted || Math.abs(paid - remitted) !== adjustment.amount
-      : paid !== remitted || posted !== remitted || paid === expected ||
-        kind !== (paid < expected ? 'SUPPLEMENT' : 'RECOVERY') ||
-        Math.abs(expected - paid) !== adjustment.amount)
-  ) throw Error('INVALID_COMPARISON');
-  const chain = CorrectionChain.parse(staged.chain);
-  const saved = auth.task.evidence as { exposure?: { chain?: unknown; adjustment?: unknown } };
+    (proof
+      ? kind !== 'CORRECT_POSTING' ||
+        paid !== remitted ||
+        posted === paid ||
+        Math.abs(posted - paid) !== adjustment.amount
+      : corrected
+        ? paid === remitted || Math.abs(paid - remitted) !== adjustment.amount
+        : paid !== remitted ||
+          posted !== remitted ||
+          paid === expected ||
+          kind !== (paid < expected ? 'SUPPLEMENT' : 'RECOVERY') ||
+          Math.abs(expected - paid) !== adjustment.amount)
+  )
+    throw Error('INVALID_COMPARISON');
+  const saved = auth.task.evidence as {
+    scheduleHash?: string;
+    exposure?: { chain?: unknown; adjustment?: unknown };
+  };
   if (
-    !isDeepStrictEqual(chain, saved.exposure?.chain) ||
     !isDeepStrictEqual(adjustment, saved.exposure?.adjustment) ||
     first.amount !== BigInt(adjustment.amount) ||
-    auth.authorization_key !== hash(JSON.stringify([policy.organization, policy.group, adjustment.original])) ||
-    chain.original.trace !== adjustment.trace ||
-    chain.original.reference !== chain.reversal.reference ||
-    chain.original.amount !== adjustment.remitted ||
-    chain.reversal.amount !== -chain.original.amount ||
-    chain.subsequent.amount !== subsequentAmount(adjustment)
+    auth.authorization_key !==
+      hash(JSON.stringify([policy.organization, policy.group, adjustment.original]))
   )
     throw Error('INVALID_HISTORY');
-  const keys = Object.values(chain).flatMap((link) =>
-    (['trace', 'control'] as const).map((k) =>
-      hash(JSON.stringify([policy.organization, policy.group, k, link[k]])),
-    ),
-  );
-  if (
-    keys.length !== new Set(keys).size ||
-    !isDeepStrictEqual(keys.sort(), staged.controls.map((c) => c.scope_key).sort())
-  )
-    throw Error('INVALID_CONTROLS');
+  const chain = staged && CorrectionChain.parse(staged.chain);
+  if (chain && staged) {
+    if (
+      !isDeepStrictEqual(chain, saved.exposure?.chain) ||
+      chain.original.trace !== adjustment.trace ||
+      chain.original.reference !== chain.reversal.reference ||
+      chain.original.amount !== adjustment.remitted ||
+      chain.reversal.amount !== -chain.original.amount ||
+      chain.subsequent.amount !== subsequentAmount(adjustment)
+    )
+      throw Error('INVALID_HISTORY');
+    const keys = Object.values(chain).flatMap((link) =>
+      (['trace', 'control'] as const).map((k) =>
+        hash(JSON.stringify([policy.organization, policy.group, k, link[k]])),
+      ),
+    );
+    if (
+      keys.length !== new Set(keys).size ||
+      !isDeepStrictEqual(keys.sort(), staged.controls.map((c) => c.scope_key).sort())
+    )
+      throw Error('INVALID_CONTROLS');
+  }
+  if (proof) {
+    const data = proof.task.evidence as {
+      scheduleHash?: string;
+      exposure?: { postingCandidate?: string; adjustment?: unknown };
+    };
+    const fresh = Adjustment.parse(data.exposure?.adjustment);
+    if (
+      !saved.scheduleHash ||
+      saved.scheduleHash !== data.scheduleHash ||
+      proof.task.policy_hash !== auth.task.policy_hash ||
+      proof.task.policy_revision !== auth.task.policy_revision ||
+      proof.task.revision <= auth.task.revision ||
+      data.exposure?.postingCandidate !== requestId ||
+      fresh.posting === adjustment.posting ||
+      fresh.posted !== paid ||
+      proof.scope_key !==
+        hash(JSON.stringify([policy.organization, policy.group, fresh.posting])) ||
+      !isDeepStrictEqual(fresh, {
+        ...adjustment,
+        posting: fresh.posting,
+        posted: paid,
+        amount: Math.abs(expected - paid),
+        kind: expected === paid ? 'BALANCED' : expected > paid ? 'SUPPLEMENT' : 'RECOVERY',
+      })
+    )
+      throw Error('INVALID_HISTORY');
+  }
   const rows = [
     'request,receipt,ordinal,archive_sha256,task,revision,policy_revision,policy_sha256,schedule,sequence,event,recorded_utc,role,employee,action,reason,evidence,result,amount_cents,adjustment_kind,expected_cents,bank_paid_cents,remitted_cents,posted_cents,authorization_event,original_scope_sha256,posting_scope_sha256,line_count,delivery_status',
   ];
@@ -184,10 +246,16 @@ export async function correctionAudit(
         ...(result === 'OPEN' || result === 'ESCALATE'
           ? Array(9).fill('NA')
           : [
-              kind, expected, paid, remitted, posted,
+              kind,
+              expected,
+              paid,
+              remitted,
+              action === 'CONFIRM_POSTING' ? paid : posted,
               result === 'PROPOSE' ? 'NA' : auth!.event_id,
               auth!.authorization_key!,
-              hash(JSON.stringify([policy.organization, policy.group, adjustment.posting])),
+              action === 'CONFIRM_POSTING'
+                ? proof!.scope_key
+                : hash(JSON.stringify([policy.organization, policy.group, adjustment.posting])),
               entries.length,
             ]),
         action === 'STAGE_CORRECTION' ? 'STAGED_ONLY' : 'NA',
@@ -207,17 +275,20 @@ export async function correctionAudit(
       Number(first.amount),
     );
   }
-  for (const key of ['original', 'reversal', 'subsequent'] as const) {
-    const link = chain[key];
-    append(
-      auth.task,
-      staged.event,
-      'STAGE_CORRECTION',
-      hash(link.document),
-      key.toUpperCase(),
-      link.amount,
-    );
-  }
+  if (proof)
+    append(proof.task, proof.event, 'CONFIRM_POSTING', proof.scope_key, 'POSTING_CONFIRMED', paid);
+  if (chain && staged)
+    for (const key of ['original', 'reversal', 'subsequent'] as const) {
+      const link = chain[key];
+      append(
+        auth.task,
+        staged.event,
+        'STAGE_CORRECTION',
+        hash(link.document),
+        key.toUpperCase(),
+        link.amount,
+      );
+    }
   await tx.audit_events.create({
     data: {
       actor: 'finance',

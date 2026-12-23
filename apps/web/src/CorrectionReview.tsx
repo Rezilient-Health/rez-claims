@@ -21,14 +21,95 @@ export function CorrectionReview({
   const dialog = useRef<HTMLDialogElement>(null);
   const last = record.events.at(-1)!;
   const chain = record.staged?.chain ?? (last.current ? row.exposure?.chain : undefined);
+  if (last.adjustment?.kind === 'CORRECT_POSTING') {
+    const approved = last.adjustment;
+    const current = row.exposure?.adjustment;
+    const proof = record.postingConfirmation;
+    const ready = row.exposure?.postingCandidate === record.requestId && current;
+    const money = (cents: number) =>
+      (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    if (proof && !proof.current)
+      return (
+        <p>
+          Posting {proof.reference} was confirmed on {new Date(proof.recordedAt).toLocaleString()}.
+          Evidence changed. Refer to Finance before proceeding.
+        </p>
+      );
+    if (!ready)
+      return (
+        <p>
+          Await a verified posting of {money(approved.paid)} with a new reference for trace{' '}
+          {approved.trace}. No replacement 835 is needed.
+        </p>
+      );
+    const variance = approved.expected - approved.paid;
+    return (
+      <>
+        <div className="finance-comparison">
+          <b>{proof ? 'Posting confirmed' : 'Verify corrected posting'}</b>
+          <span>
+            Previous · {approved.posting} · {money(approved.posted)}
+          </span>
+          <span>
+            Corrected · {ready.posting} · {money(ready.posted)}
+          </span>
+          <span>
+            Bank and 835 · {approved.trace} · {money(approved.paid)}
+          </span>
+          {proof && <small>{new Date(proof.recordedAt).toLocaleString()}</small>}
+        </div>
+        {variance !== 0 && (
+          <p>
+            Finance must review a separate {money(Math.abs(variance))}{' '}
+            {variance > 0 ? 'shortfall' : 'overpayment'} against the fee schedule. No transfer or
+            new 835 is authorized.
+          </p>
+        )}
+        {!proof && (
+          <>
+            <label className="schedule-check">
+              <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />I
+              verified the corrected posting against the bank trace and 835.
+            </label>
+            <button
+              type="button"
+              className="claim-button"
+              disabled={disabled || !checked}
+              onClick={() =>
+                save({
+                  action: 'CONFIRM_POSTING',
+                  taskId: row.taskId,
+                  fingerprint: row.fingerprint,
+                  requestId: record.requestId,
+                  sequence: record.events.length,
+                  confirmed: true,
+                })
+              }
+            >
+              Confirm corrected posting
+            </button>
+          </>
+        )}
+        {proof && (
+          <CsvDownload
+            className="claim-button"
+            path={'/api/correction-audit.csv?request=' + record.requestId}
+            filename={'correction-audit-' + record.requestId + '.csv'}
+            label="Download correction audit"
+            notify={notify}
+            refresh={() => notify('Refresh the Finance queue before retrying.')}
+          />
+        )}
+        {notice && <p role="alert">{notice}</p>}
+      </>
+    );
+  }
   if (!chain)
     return (
       <p>
         {!last.current
           ? 'The evidence changed. Refer the earlier authorization to Finance.'
-          : last.adjustment?.kind === 'CORRECT_POSTING'
-            ? 'Finance must confirm the posting correction. No replacement 835 is needed.'
-            : 'Await verified original, reversal and replacement files from Finance before staging.'}
+          : 'Await verified original, reversal and replacement files from Finance before staging.'}
       </p>
     );
   return (

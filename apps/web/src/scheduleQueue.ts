@@ -53,6 +53,17 @@ export function scheduleQueueItem(row: Row): {
   }
   const dispute = row.disputes?.at(-1);
   const latest = dispute?.events.at(-1);
+  if (latest?.decision === 'AUTHORIZE' && latest.adjustment?.kind === 'CORRECT_POSTING' && dispute) {
+    const proof = dispute.postingConfirmation;
+    if (proof?.current)
+      return latest.adjustment.expected === latest.adjustment.paid
+        ? { state:'Recorded', next:'Posting confirmed · Payment held' }
+        : { state:'Review', next:'Posting confirmed · Finance review of remaining difference' };
+    if (proof) return { state:'Review', next:'Posting evidence changed · Refer to Finance' };
+    return row.exposure?.postingCandidate === dispute.requestId
+      ? { state:'Review', next:'Verify corrected posting' }
+      : { state:'Waiting', next:'Await verified posting · Payment held' };
+  }
   if (latest?.decision === 'AUTHORIZE')
     return dispute?.staged
       ? { state: 'Recorded', next: 'Linked 835s staged · Payment held' }

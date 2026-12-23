@@ -53,7 +53,13 @@ SECONDHOLD --> CLOSE
 DECLINED -->|No| ESC
 DECLINED -->|Confirmed no change| CLOSE
 APPROVE -->|Approve once| QUAR[Record authorization only and retain payment hold]
-QUAR --> LINK{Current authorization and exact 835 fields for all three files?}
+QUAR -->|Posting only| POSTCHECK{Enabled and new verified posting matches claim, bank, 835 and approved schedule?}
+POSTCHECK -->|No| POSTWAIT[Hold for fresh evidence]
+POSTCHECK -->|Yes| SIGNPOST[Finance confirms posting once without sending another 835]
+SIGNPOST --> POSTGAP{Schedule difference remains?}
+POSTGAP -->|Yes| POSTREVIEW[Separate Finance review with payment held]
+POSTGAP -->|No| POSTDONE[Record confirmation only]
+QUAR -->|Remittance correction| LINK{Current authorization and exact 835 fields for all three files?}
 LINK -->|Missing or inconsistent| FH
 LINK -->|Complete| BASIS835{Authorized adjustment}
 BASIS835 -->|Remittance only| PAID835[Report verified bank amount and retain separate pricing discrepancy]
