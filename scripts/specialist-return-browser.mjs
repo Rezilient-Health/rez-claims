@@ -298,9 +298,21 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     assert.equal(await confirmation.isChecked(),false);
     assert.deepEqual((await current()).updates,original.updates);
     await page.setViewportSize({width:1440,height:950});
+    // Wait for the form to move out of the phone drawer before submitting.
+    await page.locator('.local-workflow-stack').getByLabel('Specialist note', {exact:true}).waitFor();
     await field.fill(draft);
     await page.getByLabel(/I reviewed the claim evidence/).check();
-    await button('Resolve and return to review').click();
+    const [savedReturn] = await Promise.all([
+      page.waitForResponse(res => res.request().method() === 'POST' &&
+        new URL(res.url()).pathname === '/api/local-runs'),
+      button('Resolve and return to review').click(),
+    ]);
+    assert.ok(savedReturn.ok(), 'Benefits return failed with status ' + savedReturn.status());
+    const returnedClaim = await current();
+    assert.equal(returnedClaim.owner, 'REVIEWER');
+    assert.equal(returnedClaim.escalated, false);
+    assert.equal(returnedClaim.updates.at(-1).note, draft);
+    await decision.getByText(draft, {exact:true}).waitFor();
     await route.selectOption('PRICING');
     await store.importReference({ ...referenceTemplate, version: 'SYN-LAB-UNCHANGED' });
     await store.importReference({ ...referenceTemplate, version: 'SYN-LAB-CORRECTED',
