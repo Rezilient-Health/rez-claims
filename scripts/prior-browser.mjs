@@ -35,6 +35,13 @@ export async function verifyPriorClaims(store, db) {
     await adjust(1);
     try { await test(); } finally { await adjust(-1); }
   }
+  async function withWrongAck(row, test) {
+    const { rows: [doc] } = await db.query(
+      "SELECT id,sha256 FROM local_documents WHERE claim_id=$1 AND kind='277CA'", [row.id]);
+    const change = digest => db.query('UPDATE local_documents SET sha256=$2 WHERE id=$1', [doc.id, digest]);
+    await change('a'.repeat(64));
+    try { await test(); } finally { await change(doc.sha256); }
+  }
   const api = await operatorLab(store);
   try {
     const reviewer = await api.issue('reviewer');
@@ -51,6 +58,10 @@ export async function verifyPriorClaims(store, db) {
     assert.equal(match.candidates[0].id, possible.duplicateOf);
     assert.equal((await store.priorClaims({ id: earlier.id, search: current.id })).candidates.length, 0);
     for (const row of [earlier, current]) {
+      await withWrongAck(row, async () => {
+        assert.equal((await api.request(reviewer.jwt, request, 'prior-claims')).status, 409);
+        assert.equal((await api.request(reviewer.jwt, action)).status, 409);
+      });
       await withWrongSize(row, async () => {
         assert.equal((await api.request(reviewer.jwt, request, 'prior-claims')).status, 409);
         assert.equal((await api.request(reviewer.jwt, action)).status, 409);
@@ -155,6 +166,10 @@ export async function verifyPriorClaims(store, db) {
       assert.equal(broken.comparison, undefined);
       await assert.rejects(store.command(assisted, 'reviewer'), /INVALID_REVIEW_UPDATE/);
     };
+    for (const row of [earlier, current]) {
+      await withWrongAck(row, blocked);
+      await verifyRouting(false);
+    }
     await assert.rejects(db.query('DELETE FROM local_comparison_audit WHERE event_id=$1', [event.id]),
       /immutable/);
     await db.query("UPDATE audit_events SET actor='unexpected' WHERE id=$1", [event.id]);
@@ -205,8 +220,22 @@ export async function verifyPriorClaims(store, db) {
     assert.equal(zero((await store.list(undefined, last.id))[0]).escalated, true);
     await page.goto(root + '/runs?batch=' + last.id + '&claim=' + possible.id);
     await page.locator('[data-evidence="identity"] > summary').click();
-    await open.click();
     const original = last.claims.find((item) => item.id === possible.duplicateOf);
+    const beforeSearch = page.viewportSize();
+    const unrelated = first.claims.find(c => c.scenario === 'professional');
+    await withWrongAck(unrelated, async () => {
+      await open.click();
+      await page.getByText(/Some submissions need intake verification/).waitFor();
+      assert.equal(await list.locator('option[value^="' + unrelated.id + '/"]').count(), 0);
+      assert.equal(await list.locator('option[value^="' + original.id + '/"]').count(), 1);
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        const panel = page.locator('.prior-search');
+        assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.PRIOR_SHOTS) await panel.screenshot({ path: process.env.PRIOR_SHOTS + width + '.png' });
+      }
+    });
+    await page.setViewportSize(beforeSearch);
     await list.selectOption(original.id + '/' + original.version);
     await page.getByLabel('Reviewer finding').selectOption('RELATED');
     await checkPhonePanel(page, page.locator('.prior-search'));
@@ -222,7 +251,7 @@ export async function verifyPriorClaims(store, db) {
     const [historyEvent] = await comparisonEvents(original.id);
     assert.equal(historyEvent.comparisonStatus, 'HISTORICAL');
     for (const row of [held, original]) {
-      await withWrongSize(row, async () => {
+      for (const damage of [withWrongAck, withWrongSize]) await damage(row, async () => {
         const [damaged] = await comparisonEvents(original.id);
         assert.equal(damaged.comparisonStatus, 'UNVERIFIED');
         assert.equal(damaged.comparison, undefined);

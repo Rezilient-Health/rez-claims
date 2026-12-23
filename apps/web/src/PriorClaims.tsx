@@ -145,6 +145,7 @@ export function PriorClaims({ claim, disabled, send, focusChanges }: ReviewProps
         {query.isFetching ? <p role="status">Checking prior claims…</p> : query.isError ?
           <p role="alert">Could not verify this history. Refresh the claim and try again.</p> :
           result && (result.candidates.length ? <>
+            {result.withheld && <p role="status">Some submissions need intake verification. Only verified records are available to compare.</p>}
             <label>Earlier submission
               <select value={selected} onChange={(e) => { select(e.target.value); choose(''); }}>
                 <option value="">Select a claim</option>
@@ -155,7 +156,7 @@ export function PriorClaims({ claim, disabled, send, focusChanges }: ReviewProps
                 ))}
               </select>
             </label>
-            {result.more && <p>Showing the ten most recent matches. Refine your search to find older claims.</p>}
+            {result.more && <p>More matches are available. Refine your search to find older claims.</p>}
             {prior && <>
               <PriorPair current={result.current} prior={prior} />
               <label>Reviewer finding

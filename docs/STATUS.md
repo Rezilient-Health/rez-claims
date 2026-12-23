@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1736 · 4.6 Professional and facility pricing · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1727 · 4.7 Duplicate prevention · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Prior comparison evidence · RP-1727
+
+A damaged 277CA could leave a prior claim available for comparison. Verify responses for both submissions during selection, confirmation and history review. A disputed pair goes to Operations and is withheld from assisted decisions. Preserve the original comparison and restore visibility when the evidence is verified.
 
 ## December 23 · Professional and facility pricing · RP-1736
 
@@ -627,15 +631,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.5 Payee matching · awaiting review |
-| Current item | 4.6 Professional and facility pricing · RP-1736 |
+| Previous item | 4.6 Professional and facility pricing · awaiting review |
+| Current item | 4.7 Duplicate prevention · RP-1727 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1736-service-evidence-scope / 52065e1 |
-| Scope / paths | 837 service evidence and pricing · D2 |
-| Next concrete step | Verify duplicate decisions against the original pair and correction history. |
-| Next item in phase | 4.7 Duplicate prevention · RP-1727 |
-| Next queued package | 4.7 Duplicate prevention · RP-1727 |
+| Branch / base | work/rp-1727-prior-acknowledgments / 2642681 |
+| Scope / paths | Prior comparison evidence · B5 |
+| Next concrete step | Verify zero-payment holds and policy decisions against current evidence. |
+| Next item in phase | 4.8 Zero-pay resolution · RP-1738 |
+| Next queued package | 4.8 Zero-pay resolution · RP-1738 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 504 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

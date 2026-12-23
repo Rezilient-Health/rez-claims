@@ -169,9 +169,12 @@ function publicationProblems(
 
 // Scan only the intake acknowledgment fields. Keep the 837, 835 and audit details
 // out of the queue response. An ordinary pending delivery is not a discrepancy.
-export async function acknowledgmentIssues(tx: Prisma.TransactionClient, batches?: string[]) {
+export async function acknowledgmentIssues(
+  tx: Prisma.TransactionClient, batches?: string[], claimIds?: string[],
+) {
   const issues = new Map<string, AcknowledgmentProblem[]>();
-  if (batches?.length === 0) return issues;
+  if (batches?.length === 0 || claimIds?.length === 0) return issues;
+  const selected = claimIds ? Prisma.sql`AND c.id = ANY(${claimIds}::uuid[])` : Prisma.empty;
   const scope = batches
     ? Prisma.sql`AND c.batch_id IN (${Prisma.join(batches.map((id) => Prisma.sql`${id}::uuid`))})`
     : Prisma.empty;
@@ -196,7 +199,7 @@ export async function acknowledgmentIssues(tx: Prisma.TransactionClient, batches
         FROM local_documents d JOIN audit_events a ON a.entity='local_document' AND a.entity_id=d.id
         WHERE d.claim_id=c.id AND d.kind<>'835' AND a.action IN ('LOCAL_PUBLICATION','S3_DEMO_PICKUP')),'[]') audits
       FROM local_claims c JOIN local_batches b ON b.id=c.batch_id
-      WHERE (${after}::uuid IS NULL OR c.id>${after}::uuid) ${scope}
+      WHERE (${after}::uuid IS NULL OR c.id>${after}::uuid) ${scope} ${selected}
       ORDER BY c.id LIMIT 250`;
     for (const row of rows) {
       const problems = intakeProblems(row, row.source);

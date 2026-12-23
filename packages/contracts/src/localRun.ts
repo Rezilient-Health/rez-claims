@@ -132,6 +132,7 @@ const PriorSnapshot = z.strictObject({
 export const PriorResults = z.strictObject({
   current: PriorSnapshot,
   candidates: z.array(PriorSnapshot).max(10),
+  withheld: z.literal(true).optional(),
   more: z.boolean(),
 });
 export type PriorResults = z.infer<typeof PriorResults>;
