@@ -61,6 +61,34 @@ The report compares each diagram revision with its recorded decision. A missing 
 - Repeat `npm run test:exchange -- --browser --restore` with and without `--return-first`. Loopback HTTP and SFTP recovered accepted and rejected 999s and rejected TA1s. Return-first cases retained the outstanding balance after acknowledgment. No external partner participated.
 - Stop new intake and outbound work on scope leakage, missing evidence, duplicate delivery, stale approvals or unexplained totals. Preserve the original archive and audit log. Keep uncertain bank requests blocked pending trace lookup. Restore into isolation and compare each receipt, hold, job, remittance and ledger entry. Roll back only to a schema-compatible build. Reconcile externally observed effects before replay. Require independent Finance and release approval before resuming.
 
+### Check controlled record references
+
+Use a clean candidate checkout. Supply the expected environment and configuration revision independently of the evidence. The release reviewer can compare a partial list against all eight gates offline.
+
+```sh
+node scripts/release-review.mjs --evidence pilot config-4 < /path/to/controlled-references.json
+```
+
+Provide a JSON array with one entry per supplied gate. Use the exact gate name from the packet. This fictional example illustrates the format.
+
+```json
+[{
+  "name": "Exchange and posting · R10–R11",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "environment": "pilot",
+  "configurationRevision": "config-4",
+  "owner": "owner-ref",
+  "evidenceLocation": "record-42",
+  "decision": "pending",
+  "recordedAt": "2026-12-21T00:00:00Z",
+  "expiresAt": "2026-12-24T00:00:00Z"
+}]
+```
+
+Use opaque references of up to 96 characters beginning with a letter or digit and containing only ASCII letters, digits, dots, underscores or hyphens. Keep the records outside Git. Use UTC times with seconds and optional three-digit milliseconds. Decisions are `pending`, `declined` or `approved`. Unknown gates, duplicate entries, extra fields and malformed rows stop the check.
+
+Review `evidenceReview.gates` for missing or stale records. An approved entry that matches the candidate, environment, configuration and time shows **verify source**. Independently check the decision, signer authority, exceptions and supporting material in the controlled system. Owner and record references stay out of the output. A successful command only means the report was generated. Deployment stays on hold.
+
 ## Non-Demo build
 
 **Local integration testing is underway. Partner acceptance and production release are pending.** The Review queue and Operations use a database, API and worker. They run independently of the presentation walkthrough under Demo.
