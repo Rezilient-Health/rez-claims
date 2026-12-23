@@ -202,3 +202,27 @@ test('shared coverage cannot make conflicting patient or subscriber evidence an 
     assert.doesNotMatch(JSON.stringify(rows), /Example|2017|1980/);
   }
 });
+
+test('date edits under a reused reference require review and preserve each original pair', () => {
+  const at = (segment: number, day: string) => parseCanonicalClaim({
+    ...sample,
+    source: { ...sample.source, claimSegment: segment },
+    lines: sample.lines.map(l => ({ ...l, sourceSegment: segment + l.lineNo, serviceDate: day })),
+  });
+  const first = at(6, '2026-01-01');
+  const moved = at(16, '2026-01-02');
+  assert.deepEqual(intakeChecks(moved, 'SYN-P', [first]),
+    { errors: [], holds: ['POTENTIAL_DUPLICATE'] });
+  const partial = at(26, '2026-01-01');
+  partial.lines[1]!.serviceDate = '2026-01-03';
+  assert.deepEqual(intakeChecks(partial, 'SYN-P', [first]).holds, ['POTENTIAL_DUPLICATE']);
+  const other = at(36, '2026-01-04');
+  for (const patch of [{ memberId: 'OTHER' }, { billingNpi: '0000000014' }, { claimReference: 'OTHER' }])
+    assert.deepEqual(intakeChecks({ ...other, ...patch }, 'SYN-P', [first]), { errors: [], holds: [] });
+  const changed = at(46, '2026-01-02');
+  changed.lines[0]!.units = '2';
+  assert.deepEqual(mixedIntake([first, moved, partial, changed, at(56, '2026-01-02'),
+    at(66, '2026-01-01')], 'SYN-P').map(row => [row.status, row.matchedSegment]), [
+    ['passed', null], ['held', 6], ['held', 6], ['held', 16], ['rejected', 16], ['rejected', 6],
+  ]);
+});

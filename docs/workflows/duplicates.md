@@ -11,9 +11,10 @@ U -->|No| B{Same reference, patient, provider, dates and submitted terms?}
 B -->|Yes| PARTY{Patient, subscriber and relationship evidence unchanged?}
 PARTY -->|No| P
 PARTY -->|Yes| C[Reject duplicate and preserve original]
-B -->|No| D{Reference reused or similar encounter?}
+B -->|No| D{Same member and billing provider with a reused reference or matching dated services?}
 D -->|No| E[Continue review]
-D -->|Yes| P{Pricing job outcome}
+D -->|Yes| PAIR[Hold even if dates changed. Prefer a dated reference or matching encounter over a date-only change]
+PAIR --> P{Pricing job outcome}
 P -->|Lease replaced| L[Leave new lease intact and continue other claims]
 L --> P
 P -->|Attempts exhausted| M[Keep duplicate and technical holds. Operations verifies recovery]

@@ -48,13 +48,15 @@ export function intakeChecks(input: unknown, payer: string, prior: readonly Cano
   if (!validNpiChecksum(c.billingNpi)) errors.push('INVALID_NPI_CHECKSUM');
   if (BigInt(c.billedCents) !== c.lines.reduce((sum, l) => sum + BigInt(l.billedCents), 0n))
     errors.push('CHARGE_MISMATCH');
-  const similar = prior.filter(
-    (p) => p.memberId === c.memberId && p.billingNpi === c.billingNpi && dates(p) === dates(c),
+  const candidates = prior.filter(
+    (p) => p.memberId === c.memberId && p.billingNpi === c.billingNpi,
   );
-  const reused = similar.filter(p => p.claimReference === c.claimReference);
+  // A date edit cannot evade review under the same member, provider and reference.
+  // submittedTerms includes the individual dates, so only unchanged terms can reject.
+  const reused = candidates.filter(p => p.claimReference === c.claimReference);
   const terms = submittedTerms(c);
   if (reused.some(p => submittedTerms(p) === terms)) errors.push('EXACT_DUPLICATE');
-  const possible = !errors.length && (reused.length > 0 || similar.some((p) => services(p) === services(c)));
+  const possible = !errors.length && (reused.length > 0 || candidates.some((p) => services(p) === services(c)));
   return { errors, holds: possible ? ['POTENTIAL_DUPLICATE'] : [] };
 }
 
@@ -64,6 +66,7 @@ export function mixedIntake(claims: readonly CanonicalClaim[], payer: string) {
   const first = claims[0]?.source;
   const exact = new Map<string, CanonicalClaim>();
   const references = new Map<string, CanonicalClaim>();
+  const datedReferences = new Map<string, CanonicalClaim>();
   const encounters = new Map<string, CanonicalClaim>();
   let previous = 0;
   return claims.map((claim) => {
@@ -76,14 +79,17 @@ export function mixedIntake(claims: readonly CanonicalClaim[], payer: string) {
     )
       throw Error('INVALID_MIXED_SEQUENCE');
     previous = source.claimSegment;
-    const match = [claim.memberId, claim.billingNpi, dates(claim)];
+    const match = [claim.memberId, claim.billingNpi];
     const ref = JSON.stringify([...match, claim.claimReference]);
+    const datedRef = JSON.stringify([ref, dates(claim)]);
     const encounter = JSON.stringify([...match, services(claim)]);
     const key = JSON.stringify([ref, submittedTerms(claim)]);
-    const prior = exact.get(key) ?? references.get(ref) ?? encounters.get(encounter);
+    const prior = exact.get(key) ?? datedReferences.get(datedRef) ??
+      encounters.get(encounter) ?? references.get(ref);
     const { errors, holds } = intakeChecks(claim, payer, prior ? [prior] : []);
     if (!errors.length) {
       exact.set(key, claim);
+      if (!datedReferences.has(datedRef)) datedReferences.set(datedRef, claim);
       if (!references.has(ref)) references.set(ref, claim);
       if (!encounters.has(encounter)) encounters.set(encounter, claim);
     }
