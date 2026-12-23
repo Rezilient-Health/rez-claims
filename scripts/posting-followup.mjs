@@ -51,6 +51,10 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     assert.equal((await monitor())[0].posting.reversals[0].originalCents, null);
     prior = posting;
     assert.equal((await monitor())[0].posting.reversals[0].originalCents, 12500);
+    firstReport = { ...reversal, lines: [{ ...reversal.lines[0], event: posting.source.toUpperCase() }] };
+    await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
+    firstReport = { ...reversal, lines: [{ ...reversal.lines[0], reversalOf: posting.source }] };
+    await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
     prior = undefined;
     firstReport = { ...posting, lines: [{ ...posting.lines[0], line: 2 }] };
     const [missing] = await monitor();
@@ -191,6 +195,8 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
       lines: [{ ...posting.lines[0], event: randomUUID() }],
     };
     const correction = latest;
+    latest = { ...correction, source: original.lines[0].event.toUpperCase() };
+    await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
     latest = { ...correction, lines: posting.lines };
     await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
     latest = correction;
@@ -201,6 +207,8 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     prior = undefined;
     firstReport = original;
     intermediate = [reversal];
+    latest = { ...correction, lines: [{ ...correction.lines[0], event: reversal.source }] };
+    await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
     latest = { ...correction, lines: original.lines };
     await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
     latest = correction;

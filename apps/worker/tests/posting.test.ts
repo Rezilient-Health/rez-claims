@@ -134,6 +134,19 @@ for (const form of ['837I', '837P'] as const)
           check({ ...report, ...patch }),
           /POSTING_SCOPE|INVALID_POSTING_REPORT|DUPLICATE_POSTING|INVALID_REVERSAL/,
         );
+      // A remittance identifier cannot also prove independent Epic posting.
+      for (const id of [trace, payee, employer, revision, rows[3]!.claim, rows[3]!.control, rows[3]!.line]) {
+        await assert.rejects(check({ ...report, source: id }), /POSTING_IDENTITY/);
+        await assert.rejects(
+          check({ ...report, source: 'SYN-NEW', rows: change({ event: id }) }),
+          /POSTING_IDENTITY/,
+        );
+      }
+      await assert.rejects(check({ ...report, source: first.event }), /POSTING_IDENTITY/);
+      await assert.rejects(check({
+        ...report, source: 'SYN-NEW',
+        rows: change({ posted: 0, reversedEvent: trace, workqueue: 'SYN-W' }),
+      }), /POSTING_IDENTITY/);
       for (const [index, service] of [
         undefined,
         { ...first.service, modifiers: ['GT', '25'] },
@@ -181,7 +194,7 @@ for (const form of ['837I', '837P'] as const)
         source: 'SYN-REVERSE',
         observedAt: '2026-12-21T15:12:11Z',
         rows: change({
-          event: 'SYN-REVERSE',
+          event: 'SYN-REVERSE-EVENT',
           posted: 0,
           reversedEvent: first.event,
           workqueue: 'SYN-W',
@@ -226,6 +239,12 @@ for (const form of ['837I', '837P'] as const)
           }),
           /INVALID_REVERSAL_SOURCE/,
         );
+      await assert.rejects(inspect({
+        ...reverse, rows: [{ ...reverse.rows[0], event: originalReport.source }],
+      }), /POSTING_IDENTITY/);
+      await assert.rejects(inspect({
+        ...reverse, source: rows[3]!.event, rows: [reverse.rows[0]],
+      }), /POSTING_IDENTITY/);
       const corrected = await inspect({
         ...reverse,
         source: 'SYN-CORRECTED',

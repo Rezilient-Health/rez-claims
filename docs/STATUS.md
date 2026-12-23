@@ -8,11 +8,21 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1803 · 5.7 Epic crosswalk · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 · 6.1 Employer setup · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 5.7–5.8 Independent HB and PB posting evidence
+
+RP-1803 · A payment trace previously passed as its own posting report ID. Check the report and all service events against the original remittance references. Finance follow-up also rejects report IDs used as events or reversal targets across any linked revision, including prior and intermediate reports. Preserve unchanged observations with their original event.
+
+487 local checks passed. Verified HB and PB service comparisons, partial and zero payments, unmatched lines, reversals, stale closure and audit history. The PostgreSQL and browser rehearsal used synthetic records. The revised diagram, real Epic crosswalk, workqueue evidence and sign-off remain open.
+
+## December 22 · 5.9–5.10 Financial close and Finance decisions
+
+RP-1752 and RP-1750 · Rechecked two payouts, offsetting posting variances, Finance dispute routing to RP-1802, a return and database restore. Unexplained differences block closure. The Finance and posting authority table in DECISIONS retains the open payee, grouping, bank, release, remittance, zero-payment and Epic decisions. No live acceptance or financial action.
 
 ## December 22 · 5.5–5.6 Remittance generation and delivery
 
@@ -440,15 +450,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.6 Release and delivery · local, pending acceptance |
-| Current item | 5.7 Epic crosswalk · RP-1803 |
+| Previous item | 5.9 Financial close · local, pending acceptance |
+| Current item | 6.1 Employer setup · RP-1733 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1747-archived-control / 096338f |
-| Scope / paths | Posting references, workqueue exceptions and reversal evidence |
-| Next concrete step | Verify HB and PB posting evidence independently of pickup and acknowledgment. |
-| Next item in phase | 5.8 Posting exceptions |
-| Next queued package | 5.8 Posting exceptions |
+| Branch / base | work/rp-1803-independent-posting / 40cd8a8 |
+| Scope / paths | Employer setup, reference sources and processing permissions |
+| Next concrete step | Verify employer setup, effective assignments and processing flags across groups. |
+| Next item in phase | 6.2 Partner profiles |
+| Next queued package | 6.2 Partner profiles |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 487 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

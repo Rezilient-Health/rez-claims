@@ -4,7 +4,9 @@
 flowchart TD
 A[Finance retrieves archived 835 and separate HB or PB report] --> B{Authorized source and matching batch?}
 B -->|Missing or conflicting| C[Request corrected posting evidence]
-B -->|Yes| D[Confirm dated report and compare claim and service references]
+B -->|Yes| Refs{Separate report IDs, service events and upstream references across linked reports?}
+Refs -->|No| C
+Refs -->|Yes| D[Confirm dated report and compare claim and service references]
 D --> Service{Procedure, ordered modifiers, date, units and applicable revenue match?}
 Service -->|No| Seen[Keep observed cents separate and leave service balance unknown]
 Seen --> F
