@@ -322,15 +322,15 @@ test('employer site comparison requires current group, route, network and form p
 
 import { managedTick } from '@rez-claims/worker';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-test('managed restart isolates quarantine, work and retry records from both exchange folders', async t => {
+for (const form of ['office', 'outpatient']) test(form + ' managed restart isolates quarantine, work and retry records from both exchange folders', async t => {
   const root = await mkdtemp(join(tmpdir(), 'claims-recovery-'));
   t.after(() => rm(root, {recursive:true, force:true}));
   const files = await LocalFolderExchangeAdapter.create(root);
-  const bytes = Buffer.from(source('office'));
+  const bytes = Buffer.from(source(form));
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   const archive_ref = sha256 + '.bin';
   await files.archive(archive_ref, bytes);
@@ -371,11 +371,25 @@ test('managed restart isolates quarantine, work and retry records from both exch
   assert.deepEqual(await stages('error'),['RETRY']);
   unavailable=false;
   await run(firstTick);
+  // A restarted worker must honor the recorded holds even when the current
+  // metadata no longer exposes the original conflict.
+  metadata.archiveMetadata = async id => ({
+    receipt_id:id, archive_ref, sha256, size:BigInt(bytes.length), duplicate_of:null,
+  });
+  metadata.registerTestControl = async () => null;
   await run(await restart());
   assert.deepEqual([...processed],[clean,retry]);
   assert.deepEqual(await stages('work'),['PROCESSED','PROCESSED',...Array(5).fill('STARTED')]);
   for(const area of ['inbound','outbound'])assert.deepEqual(await readdir(join(root,area)),[]);
   assert.deepEqual(await files.readVerifiedArchive(sha256),bytes);
+  const [name] = await readdir(join(root,'quarantine'));
+  const path = join(root,'quarantine',name);
+  const {receipt} = JSON.parse(await readFile(path,'utf8'));
+  await writeFile(path,'{}');
+  await assert.rejects(files.intakeQuarantined(receipt,1,1,sha256),/INTAKE_JOURNAL_UNAVAILABLE/);
+  await run(await restart());
+  assert.deepEqual([...processed],[clean,retry]);
+  assert.deepEqual(await stages('error'),['RETRY','RETRY']);
 });
 
 test('a rendering override before the service cannot establish line participation', async () => {

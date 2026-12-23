@@ -3,10 +3,13 @@
 ```mermaid
 flowchart TD
 A[Receive 837 from FinThrive] --> B[Archive original and verify receipt]
-B --> BA[Record private work reference]
+B --> BQ{Managed receipt already quarantined for this revision?}
+BQ -->|Yes, including after restart| BC
+BQ -->|Journal unavailable| BB
+BQ -->|No| BA[Record private work reference]
 BA --> C{Valid interchange and controls?}
 BA -->|Temporary failure| BB[Record error and retry the same verified receipt]
-BB --> BA
+BB --> BQ
 BA -->|Source changed or duplicate| BC[Quarantine reference for Operations review]
 C -->|No| D[Quarantine and record rejection]
 D --> E[Correct source and submit a new linked file]

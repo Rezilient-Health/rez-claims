@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1725 · 6.4 File lifecycle · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 6.6 EDI inspection · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 6.4 File lifecycle and 6.5 Intake and acknowledgments
+
+RP-1725 · B3 and RP-1726 · B4. A managed worker restart now checks private quarantine records for the receipt, ordinal, digest and active revision before reprocessing. Professional and outpatient tests reproduce changed metadata after a hold and block damaged journal entries. Temporary failures retry independently. The intake diagram awaits revision approval.
+
+Local validation passed 475 tests and 22 diagrams. The acknowledgment drill rejected 63 faults including swapped receipt references across TA1, 999 and 277CA. The mixed receipt browser drill verified original and duplicate files, mobile detail, separate holds and no postings. Synthetic responses only. FinThrive ownership, deadlines, control conventions and external certification remain open.
 
 ## December 22 · 6.2 Partner profiles and 6.3 Connector administration
 
@@ -200,15 +206,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.2 Partner profiles and 6.3 Connector administration · local, pending acceptance |
-| Current item | 6.4 File lifecycle · RP-1725 |
+| Previous item | 6.4 File lifecycle and 6.5 Intake and acknowledgments · local, pending acceptance |
+| Current item | 6.6 EDI inspection · RP-1724 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1723-profile-evidence / fc3dc58 |
-| Scope / paths | Test profile and connector inspection |
-| Next concrete step | Exercise archive recovery and inbound isolation for both claim forms. |
-| Next item in phase | 6.5 Intake and acknowledgments |
-| Next queued package | 6.5 Intake and acknowledgments |
+| Branch / base | work/rp-1725-intake-recovery / b283ff2 |
+| Scope / paths | Managed intake recovery and response integrity |
+| Next concrete step | Verify original segment and claim-line navigation across intake, evidence and Settings. |
+| Next item in phase | 6.7 Certification preparation |
+| Next queued package | 6.7 Certification preparation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
