@@ -533,7 +533,20 @@ model local_mixed_requests {
   @@unique([claim_id, fingerprint])
 }
 
+model local_original_links {
+  task_id String @id @db.Uuid
+  task local_schedule_tasks @relation(fields:[task_id],references:[id],onDelete:Restrict)
+  organization String
+  employer_group String
+  form String
+  payer_control String
+  original String
+  @@index([organization, employer_group, form, payer_control],map:"local_original_links_control")
+  @@index([organization, employer_group, original],map:"local_original_links_original")
+}
+
 model local_schedule_tasks {
+ original_link local_original_links?
  dispute_events local_dispute_events[]
   coding_events local_coding_events[]
  steps local_schedule_steps[]

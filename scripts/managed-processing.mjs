@@ -1571,6 +1571,49 @@ await browserSandbox(async ({ url, db, root }) => {
         schedule: () => w,
       },
     );
+    // Independent intake configurations can never see one another in the
+    // settings validator. The persisted control must still identify one original.
+    const freshVoid = async (serial, original, payerControl) => {
+      const bytes = Buffer.from(file('P-void').toString()
+        .replaceAll('000000932', serial).replace('SYN-ORIGINAL', payerControl));
+      const sha256 = hash(bytes);
+      files.set(sha256, bytes);
+      await receipts.record({ sourceHash: sha256, sha256, size: bytes.length, archiveRef: sha256 + '.bin' });
+      const { id } = (await db.query(
+        'SELECT receipt_id AS id FROM inbound_files WHERE source_hash=$1 AND sha256=$1', [sha256],
+      )).rows[0];
+      const fresh = managedRuntime(url, { ...settings, receipts: [{
+        id, ordinal: 1, sha256,
+        unpaidOriginal: { ...unpaid, original, payerControl },
+      }] }, readVerifiedArchive);
+      try {
+        await managedTick(fresh, receipts, { readVerifiedArchive })();
+        const result = await fresh.workspace.process(id, 1);
+        assert.equal((await fresh.workspace.process(id, 1)).taskId, result.taskId);
+        return result;
+      } finally {
+        await fresh.close();
+      }
+    };
+    for (const result of [
+      await freshVoid('000009941', 'SYN-CHANGED', 'SYN-UNPAID'),
+      await freshVoid('000009942', 'SYN-OLD', 'SYN-CHANGED'),
+    ]) {
+      assert.equal(result.evidence.followup, 'VERIFY_ORIGINAL');
+      assert.equal(result.evidence.owner, 'reviewer');
+      assert.ok(!result.evidence.unpaidVoid && !result.evidence.settlement);
+      assert.deepEqual(result.evidence.gate.matches, []);
+    }
+    const competingFiles = await Promise.all([
+      freshVoid('000009943', 'SYN-FIRST', 'SYN-SHARED'),
+      freshVoid('000009944', 'SYN-SECOND', 'SYN-SHARED'),
+    ]);
+    assert.deepEqual(competingFiles.map(r => r.evidence.followup).sort(), ['CONFIRM_VOID', 'VERIFY_ORIGINAL']);
+    const recorded = await db.query("SELECT task_id FROM local_original_links WHERE payer_control='SYN-SHARED'");
+    assert.deepEqual(recorded.rows, [{
+      task_id: competingFiles.find(r => r.evidence.followup === 'CONFIRM_VOID').taskId,
+    }]);
+    await assert.rejects(db.query("DELETE FROM local_original_links WHERE payer_control='SYN-SHARED'"), /immutable/);
     console.log(
       'Managed sessions, assignment, rechecks, inspection, settlement, reversal and staged test 835 passed.',
     );

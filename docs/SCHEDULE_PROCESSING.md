@@ -86,6 +86,12 @@ Only a verified void with a unique original, matched settlement and acknowledged
 
 Claims Review confirms an unpaid frequency 8 request against a verified unpaid original with no remittance. Record the decision without creating a ledger entry or staging a correction. Request evidence or dispute when the references cannot be confirmed. A scoped original can have only one unpaid void or one financial reversal. Rechecking an identical assignment retains the recorded result across schedule revisions. A failed offset rolls back the audit event and blocks staging until Finance successfully records the reversal. External reporting requirements remain open.
 
+## Original claim identity across files · RP-1724
+
+For managed corrections, match the verified 837 reference to the assigned original. Within the employer and group, a payer control for one claim form can identify only one original. The original must also keep the same form and control. The first verified pairing links to its immutable task. Processing under the employer and group lock prevents two concurrent files from establishing contradictory pairs.
+
+A conflict routes to Claims Review for source confirmation. Retain the original, hold the incoming correction and obtain the verified original ID and payer reference before reprocessing. No comparison, void, reversal or payment is authorized by this check. Historical replacement and unpaid void evidence with both identifiers is carried forward. Older records missing the control still require verification against the archive. There is no automatic correction of an erroneous existing link.
+
 ## Unpaid replacements
 
 Replacement comparisons are off unless an active profile explicitly sets `replacementComparison` to `true`. Omit that field to disable it. Professional or outpatient processing must also be enabled for the submitted setting. Supply an independently verified `unpaidOriginal` on the assigned receipt with original ID, payerControl, form, billed cents and explicit NONE values for payment and remit. Absence of a bank record alone cannot establish this status.

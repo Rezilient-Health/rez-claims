@@ -201,6 +201,23 @@ export function createScheduleTasks(
             if (conflict.length)
               followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
           }
+          // currentPolicy holds the employer/group lock through commit. Check
+          // both directions even when a restarted worker only has one receipt.
+          let pendingLink;
+          if (linkedOriginal && candidate && followup && followup.step !== 'VERIFY_ORIGINAL') {
+            const scope = { organization: policy.organization, employer_group: policy.group };
+            const control = { form: item.form, payer_control: candidate.payerControl };
+            const links = await tx.local_original_links.findMany({
+              where: { ...scope, OR: [control, { original: linkedOriginal }] },
+              select: { form: true, payer_control: true, original: true },
+            });
+            if (links.some(link => link.original !== linkedOriginal || link.form !== control.form ||
+                link.payer_control !== control.payer_control)) {
+              followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
+            } else if (!links.length) {
+              pendingLink = { ...scope, ...control, original: linkedOriginal };
+            }
+          }
           // Different receipts can refer to the same original. Serialize the
           // original as well as the receipt before checking for a prior offset.
           if (linkedOriginal && assignment && followup?.step !== 'VERIFY_ORIGINAL') {
@@ -835,6 +852,8 @@ export function createScheduleTasks(
                     evidence: JSON.parse(JSON.stringify(evidence)),
                   },
                 });
+          if (pendingLink)
+            await tx.local_original_links.create({ data: { task_id: task.id, ...pendingLink } });
           return {
             taskId: task.id,
             revision: task.revision,
