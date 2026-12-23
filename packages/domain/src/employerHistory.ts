@@ -1,4 +1,4 @@
-import type { EmployerChange } from '@rez-claims/contracts';
+import { ServicePeriod, type EmployerChange } from '@rez-claims/contracts';
 
 // Called on one group's complete history. A unique revision serializes competing writes.
 export function checkEmployerChange(history: EmployerChange[], next: EmployerChange) {
@@ -102,7 +102,8 @@ export function verifyEmployerRoute(
   const routes = events.filter((e) => e.action === 'add_route');
   for (const line of item.lines) {
     const date = line.dates[0]?.replace(/^(....)(..)(..)$/, '$1-$2-$3');
-    if (!date || line.dates.length !== 1) return 'Verify service date';
+    if (!date || line.dates.length !== 1 || !ServicePeriod.safeParse({ from: date, through: date }).success)
+      return 'Verify service date';
     const matched = routes.filter(
       (r) =>
         r.plan === scope.plan &&

@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 6.1 Employer setup · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1723 · 6.2 Partner profiles · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 6.1 Employer setup
+
+RP-1733 · C2. Added optional professional and hospital outpatient comparison checks for the required site across date windows. A network change, disabled comparison or excluded form surfaces on the affected dates. Rejected invalid calendar dates and fixed the enrollment preview for routes with comparison settings. The preview grants no authorization.
+
+474 workspace tests passed. Verified the setup card at 1280 and 375 pixels, phone layout checks at 320, 390 and 430 pixels, Operations, reporting, workflow rendering and prior claim integrity. The prior claim test now checks the mismatch reason and assigned Operations task. PRs #239, #241 and #242 passed. PR #244 addresses a Chromium installer retry on main. Certification, production activation and diagram approval remain pending.
 
 ## December 22 · 5.9 Financial close and 5.10 Finance decisions
 
@@ -188,15 +194,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.9 Financial close and 5.10 Finance decision review · local, pending acceptance |
-| Current item | 6.1 Employer setup · RP-1733 |
+| Previous item | 6.1 Employer setup · local, pending acceptance |
+| Current item | 6.2 Partner profiles · RP-1723 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1803-posting-evidence / 5c36523 |
-| Scope / paths | Independent posting review and employer route readiness |
-| Next concrete step | Check route permissions and dated evidence for every supported claim type. |
-| Next item in phase | 6.2 Partner profiles |
-| Next queued package | 6.2 Partner profiles |
+| Branch / base | work/rp-1733-employer-readiness / 280aab7 |
+| Scope / paths | Dated employer route and form checks |
+| Next concrete step | Verify that each inspection binds the test profile and settings revision to the exact direction and archived transaction. |
+| Next item in phase | 6.3 Connector administration |
+| Next queued package | 6.3 Connector administration |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

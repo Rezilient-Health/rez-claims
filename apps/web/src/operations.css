@@ -50,6 +50,15 @@
 .ops .panel {
   margin-bottom: 18px;
 }
+.ops .setup-results p {
+  padding: 0 22px;
+  overflow-wrap: anywhere;
+}
+.ops .setup-results ul {
+  margin: 12px 22px;
+  padding-left: 18px;
+  line-height: 1.5;
+}
 .ops .panel > p {
   padding: 0 22px;
   color: #52677a;

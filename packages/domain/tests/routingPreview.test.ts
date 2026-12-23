@@ -93,6 +93,12 @@ test('registered routes use each dated enrollment and never borrow coverage from
     submission: { lines: [{ serviceDate: first.end }, { serviceDate: second.start }] },
   };
   const result = registeredRoute(history, group, location, claim);
+  const configured = history.map(entry => entry.change.action === 'add_route'
+    ? { ...entry, change: { ...entry.change, comparison: {
+        network: 'SYN-NET', forms: 'PB' as const, confirmed: true as const,
+      } } }
+    : entry);
+  assert.deepEqual(registeredRoute(configured, group, location, claim), result);
   assert.equal(result.status, 'matched');
   assert.deepEqual(
     result.lines.map((l) => l.schedule),

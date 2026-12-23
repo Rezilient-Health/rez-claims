@@ -1123,6 +1123,13 @@ operations: try {
   await p.getByText('Coverage added', { exact: true }).waitFor();
   await setup.getByText('Sample setup checks passed').waitFor();
   await setup.getByLabel('Required plan and site').selectOption('SYN-BASIC · SYN-X · SYN-NORTH');
+  const requiredForm = setup.getByLabel('Required claim type');
+  await requiredForm.selectOption('HB_OUTPATIENT');
+  await setup.getByText(/Claim comparison is off/).waitFor();
+  assert.equal(await setup.getByText('Sample setup checks passed').count(), 0);
+  await checkPhonePanel(p, setup);
+  await requiredForm.selectOption('');
+  await setup.getByText('Sample setup checks passed').waitFor();
   const through = setup.getByLabel('Check through');
   await through.fill('2027-01-03');
   await setup.getByText('2027-01-01 through 2027-01-03', { exact: true }).waitFor();
@@ -1158,6 +1165,11 @@ operations: try {
     await form.getByLabel('Effective from').fill('2027-01-01');
     await form.getByLabel('Effective through').fill('2027-12-31');
     if (action === 'Add coverage') await form.getByLabel('Claims person').selectOption(memberId);
+    else {
+      await form.getByLabel('Claim comparison').selectOption('PB');
+      await form.getByLabel('Provider network version').fill('SYN-NET');
+      await form.getByRole('checkbox').check();
+    }
     await button(action).click();
   }
   await attribution.getByText('Combined claim · Group or plan changed').waitFor();
@@ -1167,6 +1179,13 @@ operations: try {
   await setup.getByText('Match the proposed reporting group to this employer.').waitFor();
   await proposed.selectOption(laterGroup);
   await setup.getByText('Sample setup checks passed').waitFor();
+  await setup.getByLabel('Required plan and site').selectOption('SYN-BASIC · SYN-X · SYN-NORTH');
+  await requiredForm.selectOption('HB_OUTPATIENT');
+  await setup.getByLabel('Required provider network').selectOption('SYN-NET');
+  await setup.getByText(/This site excludes/).waitFor();
+  await checkPhonePanel(p, setup);
+  await requiredForm.selectOption('PB');
+  await setup.getByText('Claim comparison setup verified').waitFor();
   await attribution.getByText(groupCode + ' · SYN-BASIC', { exact: true }).waitFor();
   await attribution.getByText(laterGroup + ' · SYN-BASIC', { exact: true }).waitFor();
   await checkPhonePanel(p, enrollment);

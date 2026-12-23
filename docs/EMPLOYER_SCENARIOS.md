@@ -10,6 +10,12 @@ Three claims in one simulated batch used three different synthetic contract vers
 
 The dry run does not persist identities, activate groups, update payments or produce audit events. The setup test exercises missing field and role checks only. Production readiness, real roster accuracy, persistent replay effects and onboarding audit history are still open.
 
+## Dated setup review · RP-1733
+
+In Operations → Employers, Admin selects the reporting group, dates and required plan and site. Choosing a professional or hospital outpatient claim adds the comparison permission check. Select a provider network to require that version throughout the period. Narrowing by site never removes group-wide eligibility gaps.
+
+Check a period spanning a network change. The affected dates should show the mismatched version. A site with comparison off or an excluded form needs review even if another site allows it. A site-only result checks setup without certifying a claim type. The recorded-claim preview compares enrollment and location independently. It cannot authorize funding, change the assignment or bypass the separate claim processing gate.
+
 ## What we can test today
 
 The local fixture namespace links repeated person tokens across runs. A malformed claim without a token remains unlinked. The current eligibility check uses a synthetic employer and payer. The worker picks one schedule per batch. Reports summarize operations by receipt date and source. These checks do not establish that eligibility identifies a person uniquely, that two systems can share an employer, or that external reports are ready.

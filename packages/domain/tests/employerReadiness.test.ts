@@ -1,4 +1,4 @@
-import { checkEmployerChange } from '@rez-claims/domain';
+import { checkEmployerChange, verifyEmployerRoute } from '@rez-claims/domain';
 import { planRouteGap } from '@rez-claims/domain/routing-preview';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -126,4 +126,39 @@ test('GR-02 continuous same-site renewals allow one term but never bridge other 
     '2028-02-29',
   );
   assert.throws(() => checkEmployerChange(rows, { ...term, revision: 2 }), /STALE_GROUP/);
+});
+
+test('required comparison follows the selected site across network and form changes', () => {
+  const comparison = { forms: 'BOTH', network: 'SYN-N1', confirmed: true } as const;
+  const rows = [
+    registration, member,
+    { ...route, location: 'SYN-OTHER', comparison },
+    { ...route, end: '2026-01-01' },
+    { ...route, start: '2026-01-02', end: '2026-01-02', comparison },
+    { ...route, start: '2026-01-03', comparison: { ...comparison, network: 'SYN-N2', forms: 'PB' as const } },
+  ];
+  const args = [rows, group, period.start, period.end, group, 'admin'] as const;
+  const request = { form: 'HB_OUTPATIENT', network: 'SYN-N1' } as const;
+  assert.ok(employerPeriod(...args, undefined, request).error);
+  assert.equal(employerPeriod(...args, route).clear, true);
+  const review = employerPeriod(...args, route, request);
+  assert.equal(review.clear, false);
+  assert.deepEqual(review.windows?.map(w => w.gaps), [['comparisonOff'], [], ['claimType', 'network']]);
+  assert.deepEqual(employerPeriod(...args, route, { form: 'PB' }).windows?.map(w => w.gaps),
+    [['comparisonOff'], [], []]);
+  assert.equal(employerPeriod(...args, { ...route, location: 'SYN-OTHER' }, request).clear, true);
+});
+
+test('comparison rejects invalid calendar dates even within a configured year', () => {
+  const network = 'SYN-NET';
+  const history = [registration, { ...route, comparison: { forms: 'BOTH', network, confirmed: true } }] as const;
+  const scope = {
+    ...route, revision: 2, network, roster: registration.roster, enabled: true as const,
+    organization: 'SYN-ORG', receipt: crypto.randomUUID(), ordinal: 1,
+  };
+  const check = (date: string) => verifyEmployerRoute([...history], scope,
+    { group, form: '837P', lines: [{ dates: [date] }] });
+  assert.equal(check('20260228'), null);
+  assert.equal(check('20260229'), 'Verify service date');
+  assert.equal(check('20260431'), 'Verify service date');
 });
