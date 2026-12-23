@@ -22,6 +22,8 @@ Use **Record external request** after contacting the designated authority. Under
 
 Choose **Request clarification** to prepare a message for the plan administrator. Send it outside the application, then explicitly confirm and record the request. Choose **Withdraw request and keep hold** to close the request with a reason and preserve the current owner and payment hold. A prior sample comparison without structured evidence resumes here. The earlier event stays in history.
 
+Before confirming a linked provision, compare its saved response with the current dated rule. If the lookup is unavailable, choose **Recheck linked rule**. If the rule changed, **Return for clarification** records the rejection. Choose **Request clarification** to record the external follow-up after sending it. The original reply and link stay in history. A changed response or linked revision requires a new confirmation. Previously verified claims retain the version reviewed.
+
 Select **Save rule draft**. Compare the rule to the written response before confirming. **Verify and submit rule** creates a linked Plan Manager version request for the dated employer group, plan and service. **Verify and link pending rule** joins an identical pending request. A stale scope or version rolls back both actions. Independent Admin approval is required for comparison. Production adjudication remains disabled.
 
 **Use rule for this claim** directs the evidence check without creating a shared version. If enrollment is missing or ambiguous, an internal Admin must first confirm coverage under Operations → Employers before a shared request can be created. Never infer enrollment from the written response.

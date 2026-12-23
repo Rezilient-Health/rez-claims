@@ -6,7 +6,7 @@ import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { withControlBrowser } from './control-browser.mjs';
 
-await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
+await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
   const current = async batch => (await store.list(undefined,batch))[0].claims.find(c=>c.scenario==='zero-pay');
   const receipts = createReceiptStore(lab.url);
   await withControlBrowser(lab.root, receipts, async (page,origin) => {
@@ -441,6 +441,13 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
     await button('Request exception evidence').waitFor();
     const returned = await current(ids[1]);
     assert.deepEqual([returned.owner,returned.escalated,returned.claim,returned.payment],['REVIEWER',false,'HELD','NONE']);
+    // Keep a separate linked but unverified claim on the same enrollment.
+    const pending = await current(ids[4]);
+    assert.equal(pending.personId,second.personId);
+    await store.command({...request,id:pending.id,version:pending.version},'reviewer');
+    await store.command({...request,id:pending.id,version:(await current(ids[4])).version,
+      operation:'NOTE',note:planNote('MATCH'),
+      planCheck:{step:'MATCH',confirmed:true,ruleId:proposal.id,written,reference}},'reviewer');
     // Publishing a newer section must never turn the old claim link into a rollback proposal.
     const amendment=await store.planChange({action:'propose',confirmed:true,
       written:{...written,source:'SYN-AMEND'},base:1,
@@ -468,6 +475,33 @@ await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
       if(process.env.PLAN_SHOTS)await past.locator('.history-list > div').first()
         .screenshot({path:process.env.PLAN_SHOTS+'verified-'+width+'.png'});
     }
+    const stale = await current(ids[4]);
+    await assert.rejects(store.command({...request,id:pending.id,version:stale.version,
+      operation:'NOTE',note:planNote('VERIFY'),planCheck:{step:'VERIFY',confirmed:true}},'reviewer'),/STALE/);
+    for (const width of [1440,768,320]) {
+      await page.setViewportSize({width,height:900});
+      await open(ids[4]);
+      if(width!==1440) await button('Claim actions').click();
+      await box.getByText('Linked rule no longer matches').waitFor({timeout:5000});
+      await box.getByText(/Current revision 2 .*B-6/).waitFor();
+      const verify = box.getByLabel('Verification outcome').locator('option[value="VERIFY"]');
+      assert.ok(await verify.evaluate(option=>option.disabled && option.matches(':disabled')),
+        await box.getByLabel('Verification outcome').evaluate(el=>el.outerHTML));
+      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS)await box.screenshot({path:process.env.PLAN_SHOTS+'changed-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1440,height:900});
+    await open(ids[4]);
+    await box.getByLabel('Verification outcome').selectOption('REJECT');
+    await click(ids[4],'Return for clarification','REJECT');
+    await box.getByLabel('External response').selectOption('CLARIFY');
+    await box.getByLabel('What needs clarification?').selectOption('CONFLICT');
+    await click(ids[4],'Record clarification request','CLARIFY');
+    const trailAfter = (await store.planHistory(pending.id,'reviewer')).correspondence;
+    assert.deepEqual(trailAfter.map(r=>r.step),['CLARIFY','REJECT','MATCH','REQUEST']);
+    assert.equal(trailAfter[0].reason,'CONFLICT');
+    assert.equal(trailAfter[2].ruleId,proposal.id);
+    assert.deepEqual(trailAfter[2].written,written);
     console.log('Two internal paths, audit, source correction, role checks and held return verified.');
   },store).finally(()=>receipts.close());
 }));

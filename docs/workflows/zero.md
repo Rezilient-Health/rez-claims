@@ -24,7 +24,12 @@ EA --> D
 D -->|Withdraw| EB[Record reason and retain hold with current owner]
 D -->|Existing rule| EC{Dated group, plan and service match?}
 EC -->|Yes| ED[Record written authority, reference and receipt date with exact revision]
-ED --> G
+ED --> LINKED{Same published revision and written terms at verification?}
+LINKED -->|Yes| G
+LINKED -->|Unavailable| RETRYLINK[Recheck the linked rule with payment held]
+RETRYLINK --> LINKED
+LINKED -->|Changed| REJECTLINK[Compare the original and current provisions. Confirm return for clarification]
+REJECTLINK --> D
 EC -->|No| E
 EC -->|Written source available| F
 D -->|Written response| F[Record written authority, reference and receipt date with draft or correction]

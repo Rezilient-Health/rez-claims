@@ -823,7 +823,7 @@ export function createLocalClaims(
         if (link) {
           const match = await currentPlanFinding(tx, id, role);
           if (match.status !== 'Matched' || match.request !== link || match.revision !== c.version ||
-              JSON.stringify(match.reference) !== JSON.stringify(reference)) throw Error('STALE');
+              !isDeepStrictEqual(match.reference, reference)) throw Error('STALE');
         }
         planRecord = { ...(written && { written }), ...(absence && {absence}), ...(reason && { reason }), ...(link && { ruleId:link }), step:planStep, confirmed:true, event:randomUUID(), employee:employee?.employeeId ?? null,
           ...(reference && {reference})};
