@@ -150,6 +150,7 @@ test('queue races, lease fencing, transactional control numbers, rollback and de
   assert.equal((await store.markAlerted(id)).count, 0);
   const events = await client.query('SELECT action FROM audit_events WHERE entity_id=$1', [id]);
   assert.deepEqual(events.rows.map((row) => row.action).sort(), [
+    'JOB_ALERTED',
     'JOB_DEAD',
     'JOB_QUEUED',
     'JOB_RECOVERED',

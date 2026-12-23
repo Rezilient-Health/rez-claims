@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 8.3 Worker reliability · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.4 Monitoring · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 8.3 Worker reliability
+
+RP-1721 · A2. Reproduced a completion without the required lease. Job callbacks now pin both identifiers before writing. Pricing checks receipt, transaction, claim reference and queued version. A notification confirmation records one audit event without lifting the hold. No external alert was sent.
+
+Verified 477 tests, 22 diagrams and 11 integration tests on a fresh temporary PostgreSQL cluster. The pricing drill covered missing identifiers, wrong job keys, lease replacement, preserved duplicate holds and competing confirmations. Inspected desktop and phone audit history. Concurrent workers recovered once, 52 queued documents published once each, 104 files survived restart without replacement and receipt restart passed. Intake diagram b9f3490e awaits approval. #246 passed on retry including the previously failed browser assertion. #251 passed. Main 4f6538a still needs the fix merged. #252 and #253 pending.
 
 ## December 22 · 8.1–8.2 Queue ownership and deadlines
 
@@ -240,15 +246,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.1 Ownership and 8.2 Service clocks · local, pending acceptance |
-| Current item | 8.3 Worker reliability · RP-1721 |
+| Previous item | 8.3 Worker reliability · local, pending acceptance |
+| Current item | 8.4 Monitoring · RP-1755 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1804-service-handoffs / e4cef76 |
-| Scope / paths | Service assignments and clocks |
-| Next concrete step | Verify stuck jobs, duplicate retries and dead letters across a deployment restart. |
-| Next item in phase | 8.4 Monitoring |
-| Next queued package | 8.4 Monitoring |
+| Branch / base | work/rp-1721-worker-lease / 326afb3 |
+| Scope / paths | Worker leases and dead-letter notification evidence |
+| Next concrete step | Verify responsible teams, recovery evidence and signed closure for job failures and financial alerts. |
+| Next item in phase | 8.5 Disaster recovery |
+| Next queued package | 8.5 Disaster recovery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

@@ -263,6 +263,7 @@ const pricingActivity = new Map([
   ['JOB_RETRY', 'Pricing retry scheduled'],
   ['JOB_RECOVERED', 'Expired pricing lease recovered'],
   ['JOB_DONE', 'Pricing completed'],
+  ['JOB_ALERTED', 'Pricing failure notification recorded'],
   ['JOB_DEAD', 'Pricing stopped after final attempt'],
 ]);
 
