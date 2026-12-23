@@ -279,6 +279,20 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         .getByText(/Subscriber · Avery Example/)
         .waitFor();
       await dialog.getByText('Reviewer hold · Possible duplicate').waitFor();
+      const heldClaim = dialog.locator('details').filter({ hasText: 'Reviewer hold · Possible duplicate' }).first();
+      const toggle = heldClaim.locator('summary').first();
+      await toggle.tap();
+      const comparison = heldClaim.getByText(/An earlier submission for this member/);
+      await comparison.waitFor();
+      await heldClaim.getByText(/Earlier match · Claim segment 4 in this file/).waitFor();
+      if (process.env.PLAN_SHOTS) {
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({ width, height: 840 });
+          await comparison.screenshot({ path: process.env.PLAN_SHOTS + 'pair-' + width + '.png' });
+        }
+        await page.setViewportSize(initial);
+      }
+      await toggle.tap();
       await dialog.getByText('Rejected at intake · Duplicate').waitFor();
       await dialog.getByText('Rejected at intake · Invalid NPI').waitFor();
       await checkPhonePanel(page, dialog);

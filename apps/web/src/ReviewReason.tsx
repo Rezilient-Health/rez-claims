@@ -207,8 +207,8 @@ export const notes: Record<string, Note> = {
   ],
   POTENTIAL_DUPLICATE: [
     'Possible duplicate',
-    'The member, provider, dates and services match another submission with a different claim reference.',
-    'Compare both encounters before confirming they are separate.',
+    'An earlier submission for this member and billing provider shares the claim reference or the same dated services.',
+    'Compare dates, services and correction references before confirming a separate visit.',
   ],
   REUSED_CONTROL: [
     'Control number reused',

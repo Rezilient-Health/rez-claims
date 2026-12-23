@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1727 · 4.7 Duplicate prevention · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 · 4.8 Zero-pay resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.7 Duplicate prevention
+
+RP-1727 · Reproduced a changed service date escaping review under a repeated member, billing provider and claim reference. Single and mixed intake now hold that case. Exact terms still take precedence and preserve the corresponding earlier segment. Date-only changes cannot prove a separate encounter. File controls and correction authority remain separate.
+
+All 484 local tests, mixed receipt and diagram browser checks passed. Checked a partial date edit, exact replay of each version and isolation of unrelated submissions. The duplicate workflow revision awaits approval. No partner files or live processing.
 
 ## December 22 · 4.6 Professional and facility pricing
 
@@ -404,17 +410,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.6 Professional and facility pricing · local, pending acceptance |
-| Current item | 4.7 Duplicate prevention · RP-1727 |
+| Previous item | 4.7 Duplicate prevention · local, pending acceptance |
+| Current item | 4.8 Zero-pay resolution · RP-1738 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1736-pricing-line-evidence / 948a6fa |
-| Scope / paths | Pricing service detail, archive verification and schedule review |
-| Next concrete step | Verify duplicate pair evidence and ensure corrections cannot be mistaken for a separate encounter. |
-| Next item in phase | 4.8 Zero-pay resolution |
-| Next queued package | 4.8 Zero-pay resolution |
+| Branch / base | work/rp-1727-reference-dates / 8756530 |
+| Scope / paths | Reference reuse, duplicate pairing and intake evidence |
+| Next concrete step | Recheck zero-pay decisions against dated pricing, benefit evidence and confirmed member responsibility. |
+| Next item in phase | 4.9 Benefit design |
+| Next queued package | 4.9 Benefit design |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 483 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 484 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.7 Revenue Integrity
