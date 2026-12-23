@@ -212,6 +212,7 @@ export const Overview = z.object({
       approvedAt: z.string().nullable().optional(),
       escalatedAt: z.string().nullable().optional(),
       reviewStartedAt: z.iso.datetime().optional(),
+      estimatedReviewStart: z.literal(true).optional(),
       reviewerReturnedAt: z.iso.datetime().nullish(),
       teamSince: z.string().nullable().optional(),
       claim: z.string(),

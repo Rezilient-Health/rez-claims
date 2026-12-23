@@ -184,7 +184,7 @@ await sandbox(async (lab) => {
       assert.throws(() => compareLocalClose(reconciled, { ...grant, ...patch }), /CLOSE_DISABLED|REFRESH_CLAIM/);
     assert.equal(compareLocalClose(reconciled, grant).route, 'REQUEST_POSTING');
     const position=(patch={})=>postingPosition(reconciled,[{grant,posting:{...posting,...patch}}]);
-    assert.deepEqual(position().totals,{billed:30000,allowed:12500,adjusted:17500,paid:12500,returned:0,outstanding:0,unknown:0,posted:12500,postingDifference:0,discrepancies:0});
+    assert.deepEqual(position().totals,{billed:30000,allowed:12500,adjusted:17500,paid:12500,returned:0,outstanding:0,unknown:0,posted:12500,postingDifference:0,variances:{below:0,above:0,adjustmentBelow:0,adjustmentAbove:0},discrepancies:0});
     assert.equal(postingPosition(reconciled,[{grant}]).totals.posted,null);
     assert.equal(postingPosition(reconciled,[{grant}]).rows[0].status,'Posting pending');
     assert.throws(()=>postingPosition(reconciled,[{grant},{grant}]),/DUPLICATE_SELECTION/);
@@ -202,6 +202,7 @@ await sandbox(async (lab) => {
     assert.equal(all.totals.paid,(await databaseBalances(db,batch))[4]);
     assert.equal(all.totals.posted,null);
     assert.equal(all.totals.unknown,1);
+    assert.equal(all.totals.variances,null);
     const otherDoc = other.documents.find(d => d.kind === '835');
     const otherBank = other.events.find(e => e.bank_reference).bank_reference;
     const first = { grant, posting };
@@ -216,6 +217,16 @@ await sandbox(async (lab) => {
     };
     // Two claims may share a report, but a line event cannot identify that report.
     assert.equal(postingPosition(reconciled, [first, second]).totals.posted, 52500);
+    const offset = (pick, delta) => {
+      const { lines: [line] } = pick.posting;
+      return { ...pick, posting: { ...pick.posting, lines: [{ ...line,
+        posted: line.posted + delta, adjustment: line.adjustment - delta }] } };
+    };
+    const balanced = postingPosition(reconciled, [offset(first, -100), offset(second, 100)]);
+    assert.equal(balanced.totals.postingDifference, 0);
+    assert.equal(balanced.totals.outstanding, 0);
+    assert.equal(balanced.totals.discrepancies, 2);
+    assert.deepEqual(balanced.totals.variances, { below:100, above:100, adjustmentBelow:100, adjustmentAbove:100 });
     const mixed = { ...second, posting: { ...second.posting, source: posting.lines[0].event.toUpperCase() } };
     for (const picks of [[first, mixed], [mixed, first]])
       assert.throws(() => postingPosition(reconciled, picks), /DUPLICATE_POSTING_EVENT/);

@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 7.1 Operations · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1756 · 7.3 Employer reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 7.1 Queue ownership and 7.2 Financial reporting
+
+RP-1743 · E2 and RP-1752 · G3. Reproduced an overdue Benefits claim disappearing from the assigned team during an acknowledgment conflict. Retained the review clock and owner separately from the Operations task. Missing first events now label the run start estimate. Finance can inspect payments and adjustments above and below expected amounts separately even when they cancel in the net. Unlinked services withhold these differences. Bank outstanding stays separate.
+
+Verified 476 tests, 22 diagrams, queue drill, ledger restore and posting follow-up, including equal opposite HB and PB differences and missing evidence. Inspected desktop and mobile layouts. Reporting diagram e332f33a awaits approval. Independent Epic evidence, recipients, production timing and financial authority remain open.
 
 ## December 22 · 6.6 EDI field checks and 6.7–6.8 certification rehearsal
 
@@ -214,15 +220,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.6 EDI inspection and 6.7–6.8 certification rehearsal · local, pending acceptance |
-| Current item | 7.1 Operations · RP-1743 |
+| Previous item | 7.1 Operations and 7.2 Financial reporting · local, pending acceptance |
+| Current item | 7.3 Employer reporting · RP-1756 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1724-edi-fields / 2d50892 |
-| Scope / paths | Operations reporting and audit |
-| Next concrete step | Compare queue age and ownership with the scoped alerts and handoff history. |
-| Next item in phase | 7.2 Financial reporting |
-| Next queued package | 7.2 Financial reporting |
+| Branch / base | work/rp-1743-report-ownership / dccd8f7 |
+| Scope / paths | Queue ownership and Finance posting differences |
+| Next concrete step | Verify population filters, savings exclusions and role-specific evidence across report views and downloads. |
+| Next item in phase | 7.4 Carrier and stop-loss |
+| Next queued package | 7.4 Carrier and stop-loss |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

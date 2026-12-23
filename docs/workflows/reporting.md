@@ -6,9 +6,16 @@ A[Internal employee selects a report and period] --> B{Role group and purpose pe
 B -->|No| C[Deny view and export]
 B -->|Yes| D{Which evidence set?}
 D -->|Queue| E[Count claims by team and stage]
-E --> O[Preserve overall review age. Show team wait from assignment or return to reviewer]
+E --> O1[Keep the review deadline with the assigned team during separate evidence checks]
+O1 --> O2{Initial review event present?}
+O2 -->|No| O3[Flag missing timing and label the run start estimate]
+O3 --> O
+O2 -->|Yes| O[Preserve overall review age. Show team wait from assignment or return to reviewer]
 D -->|Finance| F[Count blocked claims once and show concurrent bank and 835 issues separately]
 F --> G[Require independent posting evidence]
+G --> G1{All service lines linked?}
+G1 -->|No| G2[Withhold posting differences until matched]
+G1 -->|Yes| G3[Show shortfalls and excesses separately for payments and adjustments]
 D -->|Registered payments| U[Verify run, group, plan, site and service period]
 U --> M
 D -->|Audience preview| H[Hide prior detail while verifying recipient, group, period and site]

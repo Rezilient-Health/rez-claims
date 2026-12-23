@@ -126,6 +126,7 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
       adjustment: line.adjustment,
       remitted: line.paid,
       posted: item?.posted ?? null,
+      postedAdjustment: item?.adjustment ?? null,
       outstanding: item ? allowed - item.posted : null,
       matched:
         !!item &&
@@ -149,6 +150,27 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
   };
 }
 
+// Compare mapped lines before summing. Opposite differences must remain
+// visible even when the report total agrees with the remittance.
+type PostingAmounts = {
+  allowed: number; adjusted: number; posted: number | null; postedAdjustment: number | null;
+};
+export function postingVariances(lines: readonly PostingAmounts[], unlinked: number) {
+  if (unlinked || !lines.length) return null;
+  const totals = { below: 0, above: 0, adjustmentBelow: 0, adjustmentAbove: 0 };
+  for (const line of lines) {
+    if (line.posted === null || line.postedAdjustment === null) return null;
+    const payment = line.posted - line.allowed;
+    const adjustment = line.postedAdjustment - line.adjusted;
+    totals.below += Math.max(0, -payment);
+    totals.above += Math.max(0, payment);
+    totals.adjustmentBelow += Math.max(0, -adjustment);
+    totals.adjustmentAbove += Math.max(0, adjustment);
+  }
+  if (!Object.values(totals).every(Number.isSafeInteger)) throw Error('UNSAFE_TOTAL');
+  return totals;
+}
+
 // A trusted host supplies one current grant per selected claim and independently
 // retrieved posting evidence. Keep the projection free of patient and bank IDs.
 export function postingPosition(
@@ -162,6 +184,7 @@ export function postingPosition(
     sources = new Set<string>(),
     events = new Set<string>();
   const register = paymentRegister(run);
+  const linked: PostingAmounts[] = [];
   const rows = selected.map(({ grant, posting }) => {
     const check = compareLocalClose(run, grant, posting);
     if (check.auth.employee !== viewer) throw Error('CLOSE_DISABLED');
@@ -215,6 +238,8 @@ export function postingPosition(
         events.add(event.toLowerCase());
       }
     }
+    for (const line of check.lines)
+      linked.push({ ...line, adjusted: line.adjustment! });
     const posted =
       check.unlinked.length || check.lines.some((l) => l.posted === null)
         ? null
@@ -254,6 +279,7 @@ export function postingPosition(
       outstanding: sum('outstanding'),
       unknown,
       posted: unknown ? null : sum('posted'),
+      variances: unknown ? null : postingVariances(linked, 0),
       postingDifference: unknown ? null : sum('postingDifference'),
       discrepancies: rows.filter((r) => r.status === 'Posting discrepancy').length,
     },

@@ -82,6 +82,37 @@ await browserSandbox((lab) =>
           await panel.getByLabel('Responsible team').selectOption({ label: 'Benefits · 1' });
           await panel.getByText('Review overdue · 2d 0h').waitFor();
           await checkPhonePanel(page, panel);
+          // An independent intake block must not transfer the overdue
+          // review to Operations or hide it from the assigned specialist.
+          const original = (await lab.db.query(
+            "SELECT id,sha256 FROM local_documents WHERE claim_id=$1 AND kind='999'", [hold.id],
+          )).rows[0];
+          const change = digest => lab.db.query(
+            'UPDATE local_documents SET sha256=$1 WHERE id=$2', [digest, original.id],
+          );
+          await change('0'.repeat(64));
+          assert.deepEqual(await overdueFor('Benefits'), [hold.id]);
+          assert.deepEqual(await overdueFor('Operations'), []);
+          await page.reload();
+          await panel.getByText(/1 overdue for review/).waitFor();
+          const team = panel.getByLabel('Responsible team');
+          const late = panel.getByRole('button', { name: 'Overdue reviews only' });
+          await late.click();
+          assert.equal(await team.locator('[value=benefits]').textContent(), 'Benefits · 1');
+          assert.equal(await team.locator('[value=admin]').textContent(), 'Operations · 0');
+          await team.selectOption('benefits');
+          await panel.getByText('Review paused for verification').waitFor();
+          await checkPhonePanel(page, panel);
+          if (process.env.QUEUE_SHOTS)
+            await panel.screenshot({ path: process.env.QUEUE_SHOTS + 'blocked-320.png' });
+          await team.selectOption('admin');
+          await panel.getByText('No matching work.').waitFor();
+          await late.click();
+          await panel.getByText('Verify acknowledgment', {exact: true}).waitFor();
+          await panel.getByText(/0 overdue for review/).waitFor();
+          await change(original.sha256);
+          await page.reload();
+          await panel.getByText(/Benefits wait · Under 1 min/).waitFor();
           const now = Date.now();
           await page.clock.setFixedTime(now + 90 * 60000);
           await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -110,6 +141,14 @@ await browserSandbox((lab) =>
             if (process.env.QUEUE_SHOTS)
               await panel.screenshot({path:process.env.QUEUE_SHOTS+'return-'+width+'.png'});
           }
+          // An absent initial event must be visible even though the alert
+          // clock conservatively falls back to the start of the run.
+          await lab.db.query('DELETE FROM local_events WHERE claim_id=$1 AND revision=0', [hold.id]);
+          await page.reload();
+          await panel.getByLabel('Responsible team').selectOption('reviewer');
+          await panel.getByText('Estimated from run start · Review event missing').waitFor();
+          await panel.getByText(/with incomplete timing/).waitFor();
+          assert.deepEqual(await overdueFor('Reviewer'), []);
         },
         store,
       );
