@@ -339,12 +339,14 @@ await browserSandbox(async ({ url, root, db }) => {
         ids.push(remitId);
         await register837(receipts, host, remitId, route);
         await verifyTestControls(receipts, host);
-        await verifyRemittanceOnly(workspace, remitId, correction, finance, person('finance'));
+        const requestId = await verifyRemittanceOnly(workspace, remitId, correction, finance, person('finance'));
         await workspace.command(admin, {
           ...activate,
           previous: 1,
           fingerprint: options[1].fingerprint,
         });
+        // Old identifiers cannot bypass the newly disabled export gate.
+        await assert.rejects(workspace.correctionExport(finance, requestId), /FORBIDDEN/);
         assert.equal((await workspace.inbox(pricing)).rows.length, 0);
         assert.equal((await workspace.inbox(admin)).outstanding, 4);
         assert.deepEqual(await workspace.recheck(), { checked: 4, failed: 0 });

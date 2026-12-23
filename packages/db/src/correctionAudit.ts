@@ -58,6 +58,12 @@ export async function correctionAudit(
   const staged = auth?.correction_chain;
   if (
     !review.confirmed ||
+    !['OPEN,PROPOSE,AUTHORIZE', 'OPEN,ESCALATE,PROPOSE,AUTHORIZE'].includes(
+      events.map(e => e.decision).join(','),
+    ) ||
+    events.some(e => e.decision === 'ESCALATE' && events.some(later =>
+      later.sequence > e.sequence && later.event.employee_id === e.event.employee_id
+    )) ||
     review.outcome !== 'DISPUTE' ||
     !first?.reason ||
     first.event_id !== review.event_id ||
@@ -73,7 +79,28 @@ export async function correctionAudit(
   )
     throw Error('INVALID_HISTORY');
   const { receipt_id, ordinal, receipt } = review.task;
+  const policies = await tx.local_schedule_policies.findMany({
+    where: {
+      organization: policy.organization,
+      employer_group: policy.group,
+      revision: { in: events.map(e => e.task.policy_revision) },
+    },
+  });
+  if (events.some(({ task }) => !policies.some(p =>
+    p.revision === task.policy_revision && p.policy_hash === task.policy_hash
+  ))) throw Error('INVALID_POLICY_HISTORY');
   const adjustment = Adjustment.parse(auth.adjustment);
+  const { entries, expected, paid, remitted, posted, kind } = adjustment;
+  const corrected = kind === 'CORRECT_835';
+  if (
+    new Set(entries.map(e => e.line)).size !== entries.length ||
+    entries.reduce((sum, e) => sum + e.allowedCents, 0) !== expected ||
+    (corrected
+      ? paid === remitted || Math.abs(paid - remitted) !== adjustment.amount
+      : paid !== remitted || posted !== remitted || paid === expected ||
+        kind !== (paid < expected ? 'SUPPLEMENT' : 'RECOVERY') ||
+        Math.abs(expected - paid) !== adjustment.amount)
+  ) throw Error('INVALID_COMPARISON');
   const chain = CorrectionChain.parse(staged.chain);
   const saved = auth.task.evidence as { exposure?: { chain?: unknown; adjustment?: unknown } };
   if (
@@ -99,7 +126,7 @@ export async function correctionAudit(
   )
     throw Error('INVALID_CONTROLS');
   const rows = [
-    'request,receipt,ordinal,archive_sha256,task,revision,policy_revision,policy_sha256,schedule,sequence,event,recorded_utc,role,employee,action,reason,evidence,result,amount_cents',
+    'request,receipt,ordinal,archive_sha256,task,revision,policy_revision,policy_sha256,schedule,sequence,event,recorded_utc,role,employee,action,reason,evidence,result,amount_cents,adjustment_kind,expected_cents,bank_paid_cents,remitted_cents,posted_cents,authorization_event,original_scope_sha256,posting_scope_sha256,line_count,delivery_status',
   ];
   let seq = 0;
   function append(
@@ -153,6 +180,17 @@ export async function correctionAudit(
         reference,
         result,
         amount,
+        // No retroactive attribution of the comparison to the opening reviewer.
+        ...(result === 'OPEN' || result === 'ESCALATE'
+          ? Array(9).fill('NA')
+          : [
+              kind, expected, paid, remitted, posted,
+              result === 'PROPOSE' ? 'NA' : auth!.event_id,
+              auth!.authorization_key!,
+              hash(JSON.stringify([policy.organization, policy.group, adjustment.posting])),
+              entries.length,
+            ]),
+        action === 'STAGE_CORRECTION' ? 'STAGED_ONLY' : 'NA',
       ]
         .map(cell)
         .join(','),

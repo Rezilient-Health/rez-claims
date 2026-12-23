@@ -307,6 +307,19 @@ export async function verifyAdjustment({
   assert.deepEqual(entries.map(e=>e[17]),['OPEN','PROPOSE','AUTHORIZE','ORIGINAL','REVERSAL','SUBSEQUENT']);
   assert.deepEqual(entries.slice(-3).map(e=>Number(e[18])),[100,-100,3000]);
   assert.notEqual(entries[1][13],entries[2][13]);
+  assert.ok(entries[0].slice(19).every(value => value === 'NA'));
+  assert.equal(entries[1][24], 'NA');
+  for(const row of entries.slice(2)){
+    assert.deepEqual(row.slice(19,24), ['SUPPLEMENT','3000','100','100','100']);
+    assert.equal(row[24],entries[2][10]);
+    assert.match(row[25],/^[a-f0-9]{64}$/);
+    assert.match(row[26],/^[a-f0-9]{64}$/);
+    assert.equal(row[27],'2');
+  }
+  assert.deepEqual(entries.slice(-3).map(e=>e[16]),Object.values(docs).slice(-3).map(f=>f.approvedDigest));
+  assert.ok(entries.slice(-3).every(e=>e[28]==='STAGED_ONLY'));
+  assert.equal(entries.slice(-3).reduce((sum,row)=>sum+Number(row[18]),0),Number(entries[2][20]));
+  assert.doesNotMatch(audit,/SYN-POST|SYN-NEW|SYN-REV/);
   assert.doesNotMatch(audit,/SYN-PROVIDER|CLP\*|SYN-P,|SYN-ORIGINAL/);
   const download=panel.getByRole('button',{name:'Download correction audit'});
   for(const width of [320,1440]){
@@ -374,6 +387,14 @@ export async function verifyRemittanceOnly(workspace, id, history, finance, othe
   const attempts = await Promise.allSettled([finance, other].map(actor => workspace.command(actor, stage)));
   assert.equal(attempts.filter(r => r.status === 'fulfilled').length, 1);
   const audit = await workspace.correctionExport(other, task.taskId);
-  assert.deepEqual(audit.trim().split('\r\n').slice(-3).map(row => row.split(',').slice(-2)),
+  const links = audit.trim().split('\r\n').slice(-3).map(row => row.split(','));
+  for(const row of links) {
+    assert.equal(row[19], 'CORRECT_835');
+    assert.deepEqual(row.slice(21,24), ['900','100','100']);
+    assert.equal(row[28], 'STAGED_ONLY');
+  }
+  assert.equal(links.reduce((sum,row)=>sum+Number(row[18]),0),Number(links[0][21]));
+  assert.deepEqual(links.map(row => row.slice(17,19)),
     [['ORIGINAL', '100'], ['REVERSAL', '-100'], ['SUBSEQUENT', '900']]);
+  return task.taskId;
 }
