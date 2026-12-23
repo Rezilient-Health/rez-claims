@@ -4,11 +4,12 @@
 // Generated numeric fields are integer cents and positions. Inspect the
 // original token because JSON.parse can round a fraction to an integer.
 // Service units and identifiers remain strings, including decimal units.
-export function parseSyntheticObject(bytes: Uint8Array): Record<string, unknown> {
+export function parseSyntheticObject(bytes: Uint8Array, numbers: 'unsigned' | 'signed' = 'unsigned'): Record<string, unknown> {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   const payload: unknown = JSON.parse(text);
   if (!payload || typeof payload !== 'object' || Array.isArray(payload))
     throw Error('INVALID_SYNTHETIC_OBJECT');
+  const integer = numbers === 'signed' ? /^-?\d+$/ : /^\d+$/;
   const objects: Set<string>[] = [];
   for (const match of text.matchAll(/[{}]|"(?:[^"\\]|\\.)*"\s*(:)?|-?\d[\d.eE+-]*/g)) {
     if (match[0] === '{') objects.push(new Set());
@@ -18,7 +19,7 @@ export function parseSyntheticObject(bytes: Uint8Array): Record<string, unknown>
       const key = JSON.parse(match[0].slice(0, -1));
       if (keys.has(key)) throw Error('INVALID_SYNTHETIC_OBJECT');
       keys.add(key);
-    } else if (!match[0].startsWith('"') && !/^\d+$/.test(match[0])) {
+    } else if (!match[0].startsWith('"') && !integer.test(match[0])) {
       throw Error('INVALID_SYNTHETIC_OBJECT');
     }
   }

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { TestPayment, Operator } from '@rez-claims/contracts';
 import { mockBank, type stripeSandbox } from '@rez-claims/integrations';
-import { submitReserved } from '@rez-claims/domain';
+import { submitReserved, verifiedBankRecord } from '@rez-claims/domain';
 
 export function paymentRehearsal(
   provider?: ReturnType<typeof stripeSandbox>,
@@ -28,6 +28,9 @@ export function paymentRehearsal(
   const attempted = () => Boolean(marker && lstatSync(marker, { throwIfNoEntry: false }));
 
   let mock: Awaited<ReturnType<typeof mockBank>> | undefined;
+  // Keep the first verified acceptance for this rehearsal even if a later
+  // lookup is unavailable. Only a fresh local rehearsal resets the reference.
+  let expectedReceipt: string | undefined;
   let busy = false,
     expires = 0;
   const state: TestPayment = {
@@ -64,6 +67,7 @@ export function paymentRehearsal(
         if (provider || state.state !== 'accepted') return null;
         mock?.close();
         mock = undefined;
+        expectedReceipt = undefined;
         state.reference = null;
         return update('idle');
       }
@@ -72,14 +76,25 @@ export function paymentRehearsal(
         if (!provider && !mock) mock = await mockBank();
         const bank = provider?.bank ?? mock!.client;
         state.reference ??= randomUUID();
-        const payment = { clientReference: state.reference, amountCents: 100 };
+        const payment = Object.freeze({ clientReference: state.reference, amountCents: 100 });
+        const lookup = async () => {
+          const reply = await bank.lookup(payment);
+          return reply === null ? null : verifiedBankRecord(payment, reply);
+        };
         if (action === 'check') {
-          const existing = await bank.lookup(payment);
-          if (existing?.state === 'ACCEPTED') return update('accepted', existing.bankReference);
+          const existing = await lookup();
+          if (existing?.state === 'ACCEPTED') {
+            expectedReceipt ??= existing.bankReference;
+            return existing.bankReference === expectedReceipt
+              ? update('accepted', expectedReceipt)
+              : update('unknown');
+          }
           if (existing || attempted() || state.state === 'unknown' || state.state === 'accepted')
             return update('unknown');
           verifyStorage();
-          if ((await bank.availableCents()) < 100) return update('shortfall');
+          const balance = await bank.availableCents();
+          if (!Number.isSafeInteger(balance) || balance < 0) return update('unavailable');
+          if (balance < 100) return update('shortfall');
           expires = now() + 120000;
           return update('ready');
         }
@@ -99,9 +114,11 @@ export function paymentRehearsal(
             : bank,
           payment,
         );
-        const proof = await bank.lookup(payment);
+        if (result.state !== 'ACCEPTED') return update('unknown');
+        expectedReceipt ??= result.bankReference;
+        const proof = await lookup();
         if (
-          result.state !== 'ACCEPTED' ||
+          expectedReceipt !== result.bankReference ||
           proof?.state !== 'ACCEPTED' ||
           proof.bankReference !== result.bankReference
         )

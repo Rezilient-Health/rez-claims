@@ -83,6 +83,10 @@ Run `node scripts/workspace-evidence-browser.mjs` with the built web app and dis
 
 An admin or local sandbox operator can open **Operations → Settings**, select a route and choose **Test synthetic route**. The API validates the full profile and runs one isolated check using the selected path and transport. SFTP uses ephemeral keys and a loopback server. The bank uses a fictional account and a local API. The S3 and HTTP adapters use in-memory receivers. The check does not resolve the configured host, access credentials, save the draft, activate a destination or verify partner readiness. The UI clears the result when the draft changes.
 
+### Finance test transfer
+
+The separate $1 rehearsal carries no claim details. The sandbox adapter rejects repeated response keys and non-integer numeric tokens before interpreting test account, balance or transfer data. This intentionally narrow test format requires partner validation before any expansion. A verified receipt stays pinned in the running rehearsal. If a later response changes the amount, client reference or receipt, Finance checks the original transfer again. After an API restart the exclusive attempt marker prevents another submission, and the provider lookup must establish acceptance again. The marker stores no receipt.
+
 ### Signed claim dispatch to the loopback bank
 
 The HTTP and SFTP exchange rehearsals pass a loopback bank into the claim store. The signed Finance initiation command checks the original reviewer, reservation, version, fresh pricing, intake evidence and available balance. The API records one authorization per claim before submitting anything. It never holds the batch lock across the bank call. Only the request that commits that authorization may submit. A later request for the same pending claim can only look up its original reference.

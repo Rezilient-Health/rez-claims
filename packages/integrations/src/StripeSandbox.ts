@@ -1,4 +1,4 @@
-import type { BankPort, BankRecord, Payout } from '@rez-claims/domain';
+import { parseSyntheticObject, type BankPort, type BankRecord, type Payout } from '@rez-claims/domain';
 
 type Settings = { key: string; account: string; email: string; reference: string };
 
@@ -23,7 +23,9 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
       ...(body ? { method: 'POST', body } : {}),
     });
     if (!response.ok) throw Error('TEST_PROVIDER_UNAVAILABLE');
-    return response.json();
+    // Parse the wire tokens before trusting an empty list, recipient or amount.
+    // Ambiguous evidence must never authorize a new test transfer.
+    return parseSyntheticObject(new Uint8Array(await response.arrayBuffer()), 'signed');
   }
   function validate(payment: Payout) {
     if (payment.amountCents !== 100 || payment.clientReference !== reference)
@@ -57,7 +59,11 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
       recipient.id !== account ||
       typeof recipient.email !== 'string' ||
       recipient.email.toLowerCase() !== email.toLowerCase() ||
-      recipient.capabilities?.transfers !== 'active'
+      (recipient.livemode !== undefined && recipient.livemode !== false) ||
+      !recipient.capabilities ||
+      typeof recipient.capabilities !== 'object' ||
+      !('transfers' in recipient.capabilities) ||
+      recipient.capabilities.transfers !== 'active'
     )
       throw Error('CHECK_TEST_RECIPIENT');
     const balance = await request('balance');

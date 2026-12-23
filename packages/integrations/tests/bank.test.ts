@@ -179,3 +179,19 @@ test('reject duplicate decisions and cent tokens rounded by JSON decoding', asyn
     await assert.rejects(client.availableCents(), /INVALID_BALANCE/);
   }
 });
+
+test('dispatch reports the verified rejection even if the adapter mutates its original response', async () => {
+  const reply: { state: 'ACCEPTED' | 'REJECTED' } & typeof payment & { bankReference: string } =
+    { ...payment, state: 'REJECTED', bankReference: randomUUID() };
+  const client = {
+    kind: 'loopback-claims-bank' as const,
+    lookup: async () => reply,
+    availableCents: async () => assert.fail('unexpected balance request'),
+    submit: async () => assert.fail('unexpected submission'),
+  };
+  await assert.rejects(dispatchReserved(client, async step => {
+    if (step === 'inspect') return { payment, pending: true };
+    assert.equal(typeof step === 'object' && 'state' in step && step.state, 'REJECTED');
+    reply.state = 'ACCEPTED';
+  }), /BANK_REJECTED/);
+});
