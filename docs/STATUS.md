@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.9 Launch evidence · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.2 Scenario inventory · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 8.9 and 9.1 Release evidence and employee grants
+
+RP-1755 and RP-1744 · Verified eight phase tasks, forty subtasks and the ticket assignments of all 77 items. The candidate packet retains each row’s implementation and prerequisite links. Verified 242 distinct PRs through #299 on GitHub. Check each merge and CI result separately before crediting a candidate.
+
+495 local checks passed. Managed processing and employee drills covered conflicting assignments, employer scope, employee sign-out, audit attribution and revocation during payment actions. Release remains on hold. No business approval, live access or partner acceptance follows from synthetic results.
+
+9.2–9.5 require authorized registration, approved employee and negative test identities, deployment configuration and cutover authority. Keep live Okta last and continue the independent scope exit checks.
 
 ## December 22 · 8.7–8.8 Evidence navigation and Demo regression
 
@@ -510,17 +518,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.8 Demo and regression · local, pending acceptance |
-| Current item | 8.9 Launch evidence · RP-1755 |
+| Previous item | 9.1 Internal access foundation · local, pending acceptance |
+| Current item | 1.2 Scenario inventory · RP-1790 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-evidence-focus / a29259e |
-| Scope / paths | Claim evidence keyboard navigation, Demo regression and reviewer instructions |
-| Next concrete step | Generate the exact candidate review and verify gate, risk, workflow and package coverage. |
-| Next item in phase | 9.1 Internal access foundation |
-| Next queued package | 9.1 Internal access foundation |
+| Branch / base | work/rp-1755-release-references / ff13160 |
+| Scope / paths | Release checklist, scope references, managed employee and revocation drills |
+| Next concrete step | Compare the executable scenario inventory to the supported claim and remittance paths for remaining coverage gaps. |
+| Next item in phase | 1.3 Evidence retrieval |
+| Next queued package | 1.3 Evidence retrieval |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 494 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 495 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

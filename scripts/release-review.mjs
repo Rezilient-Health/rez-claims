@@ -85,13 +85,21 @@ export function packet(commit, readiness, scope, register, diagrams, signed) {
   );
   const items = rows(scope)
     .filter(([name]) => /^\d+\./.test(name))
-    .map(([name, mapping, baseline, outcome]) => {
+    .map(([name, mapping, baseline, outcome, links, ...extra]) => {
       const [, ticket, pkg] = /^(RP-\d+) · ([A-H]\d)$/.exec(mapping) ?? [];
       assert.ok(ticket && pkg, 'Unmapped scope item');
       const [id, ...words] = name.split(' ');
       const title = words.join(' ').trim();
       assert.ok(title && baseline && outcome, 'Scope item lacks review criteria');
-      return { id, title, baseline, outcome, ticket, pkg };
+      assert.ok(links && !extra.length, 'Missing or misplaced review links for ' + id);
+      const reviewLinks = links.split(', ').map((entry) => {
+        const number = /^\[#([1-9]\d*)\]/.exec(entry)?.[1];
+        const url = 'https://github.com/Rezilient-Health/rez-claims/pull/' + number;
+        assert.ok(number && entry === '[#' + number + '](' + url + ')', 'Invalid review link for ' + id);
+        return url;
+      });
+      assert.equal(new Set(reviewLinks).size, reviewLinks.length, 'Duplicate review link for ' + id);
+      return { id, title, baseline, outcome, ticket, reviewLinks, pkg };
     });
   const expected = [9, 9, 9, 11, 10, 8, 7, 9, 5].flatMap((size, lane) =>
     Array.from({ length: size }, (_, i) => lane + 1 + '.' + (i + 1)),
