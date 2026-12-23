@@ -58,7 +58,19 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       assert.equal(file.patientLinkProblems, undefined, c.scenario);
       assert.equal(file.claimsPatientId, c.personId ?? null, c.scenario);
     }
+    const directory = { mode:'browse', search:personId, directoryPage:0, selected:null, historyPage:0 };
+    const anchored = { mode:'claim', claim:id, historyPage:0 };
+    const independent = { ...anchored, claim:other.id };
+    const directoryBefore = await store.registryPage(directory);
+    const anchoredBefore = await store.registryPage(anchored);
+    const independentBefore = await store.registryPage(independent);
     await change(personId, { ...canonical, lines: canonical.lines.map(l => ({ ...l, code: 'CHANGED' })) });
+    const checkRevision = async () => {
+      await assert.rejects(store.registryPage({...anchored,revision:anchoredBefore.revision}), /REGISTRY_CHANGED/);
+      await assert.rejects(store.registryPage({...directory,revision:directoryBefore.revision}), /REGISTRY_CHANGED/);
+      assert.deepEqual(await store.registryPage({...independent,revision:independentBefore.revision}), independentBefore);
+    };
+    await checkRevision();
     const history = async () => (await store.registryPage({
       mode: 'claim', claim: id, historyPage: 0,
     })).profile.claims[0];
@@ -97,6 +109,13 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
     const sibling = (await run()).claims.find(c => c.personId === personId && c.id !== id);
     assert.ok(sibling);
     await change(personId);
+    assert.deepEqual(await store.registryPage({...anchored, revision:anchoredBefore.revision}), anchoredBefore);
+    try {
+      await db.query("UPDATE local_claims SET claim_state='HELD' WHERE id=$1", [id]);
+      await checkRevision();
+    } finally {
+      await db.query("UPDATE local_claims SET claim_state=$1 WHERE id=$2", [anchoredBefore.profile.claims[0].state,id]);
+    }
     const intact = await store.patients(sibling.id);
     const checkHistory = async () => {
       await assert.rejects(store.patients(sibling.id), /PATIENT_LINK_MISMATCH/);
