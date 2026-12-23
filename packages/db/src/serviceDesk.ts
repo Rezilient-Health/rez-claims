@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   PostingAuditRequest,
+  pendingHandoff,
   serviceClock,
   ServicePolicy,
   VerifiedEmployee,
@@ -201,6 +202,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
       }
       if (!command) return { clock: before, history };
       if (command.base !== history.length) throw Error('SERVICE_CHANGED');
+      if (pendingHandoff(history) && command.step === 'transfer') throw Error('HANDOFF_PENDING');
       // A read may have waited behind another employee or a delayed source response.
       if (recheck && !(await recheck())) throw Error('SERVICE_CHANGED');
       if (!isDeepStrictEqual(access, await authorize()) || employee.expiresAt <= Date.now())

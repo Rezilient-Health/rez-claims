@@ -295,13 +295,19 @@ export const ServiceBoard = z.array(
   }),
 );
 export type ServiceBoard = z.infer<typeof ServiceBoard>;
+// Apply to new actions only. Existing transfers must remain replayable.
+export function pendingHandoff(history: readonly Pick<ServiceEvent, 'step'>[]) {
+  return history.at(-1)?.step === 'transfer';
+}
 export function serviceChoices({
+  history,
   posting,
   clock,
   team,
   resolved,
 }: ServiceBoard[number]): ServiceEvent['step'][] {
   if (clock.status === 'Closed' || clock.primary !== team) return [];
+  if (pendingHandoff(history)) return ['acknowledge'];
   // Posting evidence stays with Finance until an authorized backup role exists.
   if (posting) {
     if (!clock.acknowledged) return ['acknowledge'];

@@ -98,3 +98,8 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.service-monitor select {
+  padding-right: 30px;
+  text-overflow: ellipsis;
+}

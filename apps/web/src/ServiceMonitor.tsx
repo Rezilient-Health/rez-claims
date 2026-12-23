@@ -2,7 +2,7 @@ import { jobEvidence, nextStep } from './alertGuidance.js';
 import { CsvDownload } from './CsvDownload.js';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { postingVariances, ServiceBoard, ServiceCommand, serviceChoices } from '@rez-claims/contracts';
+import { pendingHandoff, postingVariances, ServiceBoard, ServiceCommand, serviceChoices } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, useWorkspaceSubmit, immediateCommand } from './commandAccess.js';
 import './serviceMonitor.css';
 const money = (cents: number) =>
@@ -377,6 +377,7 @@ export function ServiceMonitor() {
                       <optgroup key={label} label={label + ' · ' + cases.length}>
                         {cases.map((r) => (
                           <option key={r.key} value={r.key}>
+                            {pendingHandoff(r.history) && r.clock.primary === r.team && 'Handoff · '}
                             {r.key.slice(-8)} · {r.clock.status} · {alertTitle(r)} ·{' '}
                             {r.clock.primary}
                           </option>
@@ -412,7 +413,11 @@ export function ServiceMonitor() {
                 </p>
               )}
               {row.clock.status !== 'Closed' && !row.clock.acknowledged && (
-                <strong>Awaiting acknowledgment from {row.clock.primary}</strong>
+                <strong>
+                  {pendingHandoff(row.history) && row.team === row.clock.primary
+                    ? 'Acknowledge the handoff from ' + row.history.at(-1)!.role + ' to continue.'
+                    : 'Awaiting acknowledgment from ' + row.clock.primary}
+                </strong>
               )}
               {row.alert?.documents && (
                 <p>
@@ -468,10 +473,23 @@ export function ServiceMonitor() {
                       Request dated shifts for {row.clock.calendar} before relying on a deadline.
                     </p>
                   )}
-                  {row.clock.dueAt && <p>Due {new Date(row.clock.dueAt).toLocaleString()}</p>}
+                  {row.clock.dueAt && (
+                    <p>
+                      {row.clock.status === 'Overdue' ? 'Was due' : 'Due'}{' '}
+                      {new Date(row.clock.dueAt).toLocaleString()}
+                    </p>
+                  )}
+                  {row.clock.waiting && (
+                    <p>
+                      {row.resolved ? 'Recovery verified. Resume work before closing.' : 'Waiting for a reply.'}{' '}
+                      {row.clock.suspended
+                        ? 'Service time is paused.'
+                        : 'The service clock keeps running.'}
+                    </p>
+                  )}
                   <p>
                     {row.resolved
-                      ? 'Recovery verified. Review the evidence before closure.'
+                      ? row.clock.waiting ? 'Review the recovery evidence.' : 'Recovery verified. Review the evidence before closure.'
                       : guidance(row) + ' Closure requires verified recovery.'}
                   </p>
                   {!row.posting && row.clock.notify && (
@@ -479,7 +497,7 @@ export function ServiceMonitor() {
                   )}
                 </>
               )}
-              {row.clock.status !== 'Closed' && row.history.length > 0 && (
+              {row.clock.status !== 'Closed' && row.history.length > 0 && !pendingHandoff(row.history) && (
                 <div role="status">
                   {'Latest action · ' + labels[row.history[row.history.length - 1]!.step]}
                 </div>
