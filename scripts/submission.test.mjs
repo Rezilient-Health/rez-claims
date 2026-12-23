@@ -297,6 +297,25 @@ test('verified billing pair requires one effective approved mapping and cannot s
   assert.equal((await compare([row],scope,hb)).payee,undefined);
   assert.equal((await compare([{...row,form:'837I'}],scope,hb)).payee,row.payee);
   for (const [form, original] of [['837I', hb], ['837P', text]]) {
+    const span = original.replace('434*RD8*20261208-', '434*RD8*20261206-')
+      .replace('472*D8*20261208', '472*RD8*20261206-20261208');
+    const first = { ...earlier, form, start:'2026-12-06', end:'2026-12-06' };
+    const full = { ...first, end:row.end };
+    for (const [entries, reason, date, matches] of [
+      [[first, { ...row, form }], 'No effective payee mapping', '2026-12-07', 0],
+      [[full, { ...row, form, start:'2026-12-07', end:'2026-12-07' }], 'Conflicting payee mappings', '2026-12-07', 2],
+      [[{ ...first, end:'2026-12-07' }, { ...row, form }], 'Conflicting payee mappings', '2026-12-08', 1],
+      [[{ ...full, status:'revoked' }], 'Current mapping approval required', '2026-12-06', 1],
+    ]) {
+      const result = await compare(entries, scope, span);
+      assert.equal(result.reason, reason);
+      assert.deepEqual(result.mappingCheck, { line:1, date, matches });
+      assert.equal(result.mapping, undefined);
+      assert.equal(result.payee, undefined);
+    }
+    const heldSpan = await compare([full], scope, span);
+    assert.equal(heldSpan.reason, 'Verify service dates');
+    assert.equal(heldSpan.mapping, undefined);
     const alternate = original.replace('HL*2*', 'NM1*87*2~N3*TEST ADDRESS~HL*2*')
       .replace(/SE\*(\d+)\*/, (_, n) => 'SE*' + (+n + 2) + '*');
     const held = await compare([{ ...row, form }], scope, alternate);

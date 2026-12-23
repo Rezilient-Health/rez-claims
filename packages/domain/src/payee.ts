@@ -40,22 +40,20 @@ export function reviewPayee(item: Source, configuration: unknown, source: unknow
     (r) => r.form === item.form && r.billingNpi === item.billingNpi && r.tin === item.billingTaxId,
   );
   let selected: (typeof rows)[number] | undefined;
+  let hasRange = false;
   for (const [index, line] of item.lines.entries()) {
-    const date =
-      line.dates.length === 1 && /^\d{8}$/.test(line.dates[0] ?? "")
-        ? line.dates[0]?.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')
-        : undefined;
-    if (
-      !date ||
-      !Number.isFinite(Date.parse(date)) ||
-      new Date(date).toISOString().slice(0, 10) !== date
-    )
+    const dates = line.dates.map(raw => raw.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3'));
+    const [date, end = date] = dates;
+    if (!date || !end || dates.length > 2 || end < date ||
+        line.dates.some(raw => !/^\d{8}$/.test(raw)) ||
+        dates.some(d => !Number.isFinite(Date.parse(d)) || new Date(d).toISOString().slice(0, 10) !== d))
       return hold('Verify service dates');
+    hasRange ||= dates.length === 2;
     // A validated 837 has consecutive LX numbers. Return only the first
     // blocking line and scoped counts, never candidate identities.
-    const blocked = (reason: string, matches: number) => ({
+    const blocked = (reason: string, matches: number, affected = date) => ({
       ...hold(reason),
-      mappingCheck: { line: index + 1, date, matches },
+      mappingCheck: { line: index + 1, date: affected, matches },
     });
     if (!rows.length) return blocked('Missing payee mapping', 0);
     const effective = rows.filter((r) => r.start <= date && date <= r.end);
@@ -65,9 +63,22 @@ export function reviewPayee(item: Source, configuration: unknown, source: unknow
       return blocked('Conflicting payee mappings', effective.length);
     if (match.status !== 'approved' || match.approvalRevision !== scope.data.revision)
       return blocked('Current mapping approval required', 1);
+    // The first mismatch is either another mapping starting during the
+    // selected period or the first day after it ends. Never expand a long stay.
+    if (date !== end) {
+      const overlap = rows.reduce((first, row) =>
+        date < row.start && row.start <= end && row.start <= match.end &&
+        (!first || row.start < first) ? row.start : first, '');
+      if (overlap || match.end < end) {
+        const affected = overlap || new Date(Date.parse(match.end) + 86400000).toISOString().slice(0, 10);
+        const count = rows.filter(r => r.start <= affected && affected <= r.end).length;
+        return blocked(count ? 'Conflicting payee mappings' : 'No effective payee mapping', count, affected);
+      }
+    }
     selected = match;
   }
-  if (!selected) return hold('Verify service dates');
+  // A directory diagnostic cannot authorize range processing.
+  if (!selected || hasRange) return hold('Verify service dates');
   return {
     ...hold('Independent verification required'),
     payee: selected.payee,

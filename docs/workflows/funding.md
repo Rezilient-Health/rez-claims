@@ -14,7 +14,8 @@ ADDRESS -->|No| L{One approved billing NPI and TIN mapping for all service dates
 L -->|Missing expired conflicting or revoked| DETAIL[Finance sees first affected line, date, directory revision and effective entry count]
 DETAIL --> VERIFY[Directory owner verifies scope, dates, overlaps or approval outside the app]
 VERIFY --> K
-L -->|Yes| M[Finance independently verifies payee and separate bank enrollment]
+L -->|Full service range in archive review| SPAN[Check the first gap or competing mapping. Hold even an exact match until range processing is approved]
+L -->|Yes for individual dates| M[Finance independently verifies payee and separate bank enrollment]
 M -->|New or changed| CHECK[Show employer group, administrator and mapped recipient. Compare enrollment dates with UTC check date]
 CHECK -->|Outside period| WARN[Warn Finance that funding stays blocked. Verify dates before confirmation]
 WARN --> V
