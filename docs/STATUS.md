@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1788 · 3.6 Independent approval · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1732 · 4.1 Patient registry · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.6–3.9 Plan decisions and reassessment
+
+RP-1788 · A publication contested by rejection and correction produced one audited decision, two linked findings and no balance changes. Held comparisons now carry the original review instruction through amendments and rollback. Benefits can see which recorded terms require reconciliation. Claim history shows what the reviewer was asked to check at publication. Both assisted and manual reviews use the same records.
+
+All 480 checks, the approval drill, plan manager, specialist return and workflow browser checks passed locally. Reviewed desktop and phone layouts. The updated diagram awaits approval. [PR #274](https://github.com/Rezilient-Health/rez-claims/pull/274) supplies the claim comparison. Hosted checks are tracked separately.
+
+RP-1730 · 3.9 stays open for signed terms, publication authority and reference cases under [contract evidence](DECISIONS.md#contract-evidence). Keep unsupported methods disabled. Continue with Lane 4 independently.
 
 ## December 22 · 3.4–3.5 Pending rule and claim comparison
 
@@ -360,15 +368,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.5 Impact preview · local, pending acceptance |
-| Current item | 3.6 Independent approval · RP-1788 |
+| Previous item | 3.8 Historical correction · local, pending acceptance |
+| Current item | 4.1 Patient registry · RP-1732 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1787-pending-rule-comparison / 8287bac |
-| Scope / paths | Pending rule comparison and unlinked holds in the impact preview and export |
-| Next concrete step | Check concurrent approval, rejection and change requests against the same reviewed revision. |
-| Next item in phase | 3.7 Activation and reassessment |
-| Next queued package | 3.7 Activation and reassessment |
+| Branch / base | work/rp-1788-concurrent-decisions / 7a53604 |
+| Scope / paths | Independent decisions, held comparisons and historical instructions |
+| Next concrete step | Verify patient and claim ID separation, family enrollment history and ambiguous matches. |
+| Next item in phase | 4.2 Mixed batches |
+| Next queued package | 4.2 Mixed batches |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

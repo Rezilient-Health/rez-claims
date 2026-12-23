@@ -1,4 +1,5 @@
 import { createApiServer } from '@rez-claims/api';
+import { setTimeout as delay } from 'node:timers/promises';
 import { once } from 'node:events';
 import { interruptInsert } from './interrupt-insert.mjs';
 import assert from 'node:assert/strict';
@@ -177,10 +178,10 @@ await browserSandbox((lab) =>
       undefined, undefined, reviewers);
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
-    const post = action => fetch('http://127.0.0.1:' + server.address().port + '/api/plan-manager', {
+    const post = (action, correction) => fetch('http://127.0.0.1:' + server.address().port + '/api/plan-manager', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
-      body: JSON.stringify({ ...approve, action }),
+      body: JSON.stringify({ ...approve, action, correction }),
     });
     let decision;
     try {
@@ -206,7 +207,32 @@ await browserSandbox((lab) =>
         active = employee;
         reviewers.add(admin.employeeId);
       }
-      const response = await post('publish');
+      // Hold publication inside the transaction until both competing decisions
+      // have reached the same plan lock with the original impact digest.
+      let competing;
+      const response = await interruptInsert(lab.db, 'local_plan_rechecks',
+        () => post('publish'),
+        async () => {
+          competing = Promise.all([post('reject'), post('reject', 'SOURCE')]);
+          for (let i = 0; i < 120; i++) {
+            const { rows } = await lab.db.query(`
+              SELECT count(*)::int AS waiting FROM pg_locks
+              WHERE locktype='advisory' AND objid=70412026 AND NOT granted
+                AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`);
+            if (rows[0].waiting === 2) return;
+            await delay(20);
+          }
+          assert.fail('Expected rejection and change request to wait for publication');
+        });
+      for (const conflict of await competing) {
+        assert.equal(conflict.status, 409);
+        assert.deepEqual(await conflict.json(), { error: 'conflict' });
+      }
+      const after = await snapshot();
+      assert.equal(after.events.length, original.events.length + 1);
+      assert.equal(Number(after.audit), Number(original.audit) + 1);
+      assert.equal(Number(after.findings), Number(original.findings) + 2);
+      assert.deepEqual(after.claims, original.claims);
       assert.equal(response.status, 200);
       decision = await response.json();
     } finally {
