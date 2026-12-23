@@ -107,7 +107,26 @@ jobs:
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/schedule-drill.mjs
       - if: steps.scope.outputs.browser == 'true'
-        run: npx playwright install --with-deps --only-shell chromium
+        name: Install Chromium for browser checks
+        timeout-minutes: 12
+        run: |
+          # Let apt finish before retrying. Killing the wrapper can leave a child holding dpkg.
+          config=/etc/apt/apt.conf.d/99claims-browser
+          trap 'sudo rm -f "$config"' EXIT
+          sudo tee "$config" >/dev/null <<'APT'
+          Acquire::Retries "2";
+          Acquire::http::Timeout "30";
+          Acquire::https::Timeout "30";
+          DPkg::Lock::Timeout "90";
+          APT
+          if ! npx playwright install-deps chromium; then
+            echo "::warning::Chromium dependencies failed. Retrying once."
+            npx playwright install-deps chromium
+          fi
+          if ! timeout --kill-after=20s 3m npx playwright install --only-shell chromium; then
+            echo "::warning::Chromium download failed. Retrying once."
+            timeout --kill-after=20s 3m npx playwright install --only-shell chromium
+          fi
       - if: steps.scope.outputs.posting == 'true'
         run: node scripts/ledger-drill.mjs --posting-browser
       - if: steps.scope.outputs.routes == 'true'

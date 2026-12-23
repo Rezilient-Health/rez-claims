@@ -118,16 +118,6 @@ try {
   assert.doesNotMatch(await lab.innerText(), /SYN-P3/);
   await lab.getByLabel('Period end').fill('2026-01-21');
   await lab.getByText('Net paid $100.00', { exact: true }).waitFor();
-  const second = await context.newPage();
-  await second.goto(root + '/operations');
-  const signIn = async (role) => {
-    await second.getByRole('button', { name: 'Employee session' }).tap();
-    await second.getByLabel('Employee role').selectOption(role);
-    await second.getByRole('button', { name: 'Simulate sign-in' }).tap();
-    const caption = role[0].toUpperCase() + role.slice(1);
-    await second.locator('.employee-trigger').getByText(caption).waitFor();
-    await p.locator('.employee-trigger').getByText(caption).waitFor();
-  };
   let unexpected = 0;
   p.on('download', () => unexpected++);
   async function holdExport(audience) {
@@ -149,6 +139,25 @@ try {
     assert.equal(response.status(), 200);
     return () => route.fulfill({ response });
   }
+  // An invalid export invalidates the preview. Keep the refresh under test
+  // until the scoped response is verified, before installing another CSV route.
+  async function rejectCarrierExport(message) {
+    const refresh = p.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/sample-report' && url.searchParams.get('audience') === 'carrier';
+    });
+    const button = lab.getByRole('button', { name: 'Download carrier sample CSV' });
+    await button.tap();
+    await lab.getByText(message).waitFor();
+    const response = await refresh;
+    assert.equal(response.status(), 200);
+    const data = await response.json();
+    assert.deepEqual([data.group, data.site, data.basis, data.from, data.through],
+      ['SYN-B', 'north', 'payment', '2026-01-21', '2026-01-21']);
+    await lab.getByText('Net paid $100.00', { exact: true }).waitFor();
+    await button.waitFor();
+    assert.equal(unexpected, 0);
+  }
   await p.route(
     '**/api/sample-report.csv?*',
     (route) =>
@@ -160,18 +169,24 @@ try {
       }),
     { times: 1 },
   );
-  await lab.getByRole('button', { name: 'Download carrier sample CSV' }).tap();
-  await lab.getByText(/Download unavailable/).waitFor();
-  assert.equal(unexpected, 0);
+  await rejectCarrierExport(/Download unavailable/);
   // Even a correctly named response must contain the exact reviewed audience.
   await p.route('**/api/sample-report.csv?*', route => route.fulfill({
     status: 200, contentType: 'text/csv',
     headers: { 'content-disposition': 'attachment; filename="synthetic-SYN-B-carrier-north-payment-2026-01-21-2026-01-21.csv"' },
     body: carrierFile,
   }), { times: 1 });
-  await lab.getByRole('button', { name: 'Download carrier sample CSV' }).tap();
-  await lab.getByText(/report changed/i).waitFor();
-  assert.equal(unexpected, 0);
+  await rejectCarrierExport(/report changed/i);
+  const second = await context.newPage();
+  await second.goto(root + '/operations');
+  const signIn = async (role) => {
+    await second.getByRole('button', { name: 'Employee session' }).tap();
+    await second.getByLabel('Employee role').selectOption(role);
+    await second.getByRole('button', { name: 'Simulate sign-in' }).tap();
+    const caption = role[0].toUpperCase() + role.slice(1);
+    await second.locator('.employee-trigger').getByText(caption).waitFor();
+    await p.locator('.employee-trigger').getByText(caption).waitFor();
+  };
   const releaseCarrier = await holdExport('carrier');
   await signIn('observer');
   await lab.getByText('Net paid $30.00', { exact: true }).waitFor();

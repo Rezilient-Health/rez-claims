@@ -298,7 +298,7 @@ await browserSandbox((lab) =>
         ]);
       // Keep interception active until the browser receives the rejection. Removing
       // the last route while its POST is paused can let the write race the fault.
-      const verifyConflict = async (button, change, reason, path = '/api/local-runs') => {
+      const verifyConflict = async (button, change, reason, path = '/api/local-runs', activate = () => button.click()) => {
         const url = root + path;
         let writes = 0;
         const intercept = async (route) => {
@@ -312,21 +312,61 @@ await browserSandbox((lab) =>
         try {
           const [response] = await Promise.all([
             page.waitForResponse((res) => res.url() === url && res.request().method() === 'POST'),
-            button.click(),
+            activate(),
           ]);
           assert.equal(writes, 1);
           assert.equal(response.status(), 409);
           assert.equal((await response.json()).reason, reason);
+          return response.request();
         } finally {
           await page.unroute(url, intercept);
         }
       };
-      await verifyConflict(approve, () => setHash('2'.repeat(64)), 'roster');
-      await drawer.getByText(/Ask Benefits to verify coverage/).waitFor();
-      assert.ok(
-        await drawer.locator('.command-alert').evaluate((e) => e === document.activeElement),
-      );
+      const verifyGuidance = async (message) => {
+        const alert = drawer.locator('.command-alert');
+        await alert.getByText(message).waitFor();
+        assert.equal(await page.locator('.command-alert').count(), 1,
+          'Only the active panel should announce the rejection');
+        await drawer.locator('.command-alert:focus').waitFor({ timeout: 3000 });
+      };
+      // Hold the post-conflict refresh until the reviewer can see the rejection.
+      const refreshUrl = root + '/api/local-runs?batch=' + batch;
+      const heldRefresh = Promise.withResolvers();
+      const started = Promise.withResolvers();
+      let hold = false;
+      const refreshing = [];
+      const pauseRefresh = route => {
+        const done = proceed(route);
+        refreshing.push(done);
+        return done;
+      };
+      const proceed = async route => {
+        if (hold) {
+          started.resolve();
+          await heldRefresh.promise;
+        }
+        await route.continue();
+      };
+      await page.route(refreshUrl, pauseRefresh);
+      try {
+        await verifyConflict(approve, () => {
+          hold = true;
+          return setHash('2'.repeat(64));
+        }, 'roster');
+        await Promise.race([
+          started.promise,
+          new Promise((_, reject) => setTimeout(() => reject(Error('Missing conflict refresh')), 8000)),
+        ]);
+        await verifyGuidance(/Ask Benefits to verify coverage/);
+        assert.ok(await approve.isDisabled(), 'No second approval during refresh');
+      } finally {
+        hold = false;
+        heldRefresh.resolve();
+        await Promise.all(refreshing);
+        await page.unroute(refreshUrl, pauseRefresh);
+      }
       await closeActions();
+      await page.locator('.command-alert').getByText(/Ask Benefits to verify coverage/).waitFor();
       await page.getByRole('button', { name: 'Run tools', exact: true }).click();
       await page.getByRole('button', { name: /Open worklist/ }).click();
       await page.getByLabel('Needs attention').selectOption('ROSTER_MISMATCH');
@@ -372,10 +412,7 @@ await browserSandbox((lab) =>
       const changeAck = (hash) =>
         lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [hash, originalAck.id]);
       await verifyConflict(approve, () => changeAck('0'.repeat(64)), 'acknowledgment');
-      await drawer.getByText(/Ask Operations to compare the 999 and 277CA/).waitFor();
-      assert.ok(
-        await drawer.locator('.command-alert').evaluate((e) => e === document.activeElement),
-      );
+      await verifyGuidance(/Ask Operations to compare the 999 and 277CA/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await closeActions();
       const ackWarning = page.getByRole('heading', {
@@ -423,11 +460,23 @@ await browserSandbox((lab) =>
         );
       await openActions();
       await verifyConflict(approve, () => setRate(2501), 'schedule');
-      await drawer.getByText(/Ask Pricing to verify the schedule/).waitFor();
+      await verifyGuidance(/Ask Pricing to verify the schedule/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const phone = page.viewportSize();
+      const guidance = page.locator('.command-alert');
+      for (const width of [320, 390, 430, 1440]) {
+        await page.setViewportSize({ width, height: phone.height });
+        if (width === 1440) await drawer.waitFor({ state: 'detached' });
+        await guidance.getByText(/Ask Pricing to verify the schedule/).waitFor();
+        assert.ok(await guidance.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.CLAIMS_ROLE_SHOTS)
+          await guidance.screenshot({ path: process.env.CLAIMS_ROLE_SHOTS + 'conflict-' + width + '.png' });
+      }
+      await page.setViewportSize(phone);
       await page.goto(root + '/operations?tab=Payments&run=' + batch);
       await page.getByText(/Reservation paused/).waitFor();
-      const reserve = page.getByRole('button', { name: 'Approve and reserve batch' });
+      const batchFunding = page.getByRole('region', { name: 'Batch funding', exact: true });
+      const reserve = batchFunding.getByRole('button', { name: 'Approve and reserve batch' });
       assert.ok(await reserve.isDisabled());
       assert.equal((await store.alerts({ batch })).rows[0].kind, 'Schedule mismatch');
       await setRate(2500);
@@ -439,16 +488,51 @@ await browserSandbox((lab) =>
       ).rows[0];
       const groupHash = (value) =>
         lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [value, groupAck.id]);
+      // Refresh both Operations queries in place. Reloading while the payment
+      // panel is still fetching can abandon the run read during navigation.
+      const refreshReservation = async (blocked) => {
+        const [read] = await Promise.all([
+          page.waitForResponse(r => r.url() === refreshUrl && r.request().method() === 'GET'),
+          page.getByRole('button', { name: 'Refresh', exact: true }).click(),
+        ]);
+        assert.equal(read.status(), 200);
+        const runs = await read.json();
+        assert.equal(runs.length, 1);
+        assert.equal(runs[0].id, batch);
+        const pending = runs[0].claims.filter(c => c.claim === 'APPROVED' &&
+          ['NONE', 'AWAITING_FUNDS'].includes(c.payment));
+        assert.deepEqual(pending.map(c => c.id).sort(), [sample('facility').id, sample('multi-line').id].sort());
+        assert.deepEqual(pending.filter(c => c.acknowledgmentIssue).map(c => c.id),
+          blocked ? [sample('facility').id] : []);
+        await batchFunding.getByText('2 awaiting reservation · $550.00', { exact: true }).waitFor();
+      };
       await groupHash('1'.repeat(64));
-      await page.reload();
+      await refreshReservation(true);
       await page.getByText(/Reservation paused. Check intake acknowledgments/).waitFor();
       assert.ok(await reserve.isDisabled());
       await groupHash(groupAck.sha256);
       assert.equal((await store.alerts({ batch })).total, 0);
-      await page.reload();
-      await reserve.waitFor();
-      page.once('dialog', (dialog) => dialog.accept());
-      await verifyConflict(reserve, () => setRate(2501), 'schedule', '/api/operations');
+      await refreshReservation(false);
+      // Activate by keyboard so layout changes cannot redirect the confirmation.
+      await batchFunding.getByRole('button', { name: 'Approve and reserve batch', disabled: false }).waitFor();
+      await reserve.focus();
+      assert.ok(await reserve.evaluate(el => el === document.activeElement));
+      const request = await verifyConflict(reserve, () => setRate(2501), 'schedule', '/api/operations', async () => {
+        const confirmation = page.waitForEvent('dialog', { timeout: 6000 }).then(async dialog => {
+          const expected = dialog.type() === 'confirm' &&
+            /^Reserve .* for all 2 approved claims in this local run[?]$/.test(dialog.message());
+          if (expected) await dialog.accept();
+          else await dialog.dismiss();
+          assert.ok(expected, 'Expected confirmation for the two approved claims');
+        });
+        await Promise.all([confirmation, reserve.press('Enter')]);
+      });
+      const reservationBody = request.postDataJSON();
+      assert.equal(reservationBody.action, 'group');
+      assert.equal(reservationBody.batch, batch);
+      assert.equal(reservationBody.total, 55000);
+      assert.deepEqual(reservationBody.items.map(item => item.id).sort(),
+        [sample('facility').id, sample('multi-line').id].sort());
       await page.getByText(/Batch stopped · No funds reserved/).waitFor();
       await page.getByText(/Ask Pricing to verify the schedule/).waitFor();
       await setRate(2500);

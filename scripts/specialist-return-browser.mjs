@@ -298,20 +298,24 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     assert.equal(await confirmation.isChecked(),false);
     assert.deepEqual((await current()).updates,original.updates);
     await page.setViewportSize({width:1440,height:950});
-    // Wait for the form to move out of the phone drawer before submitting.
+    // The mobile panel can still be exiting. Only submit the desktop form.
+    await page.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
     await page.locator('.local-workflow-stack').getByLabel('Specialist note', {exact:true}).waitFor();
     await field.fill(draft);
     await page.getByLabel(/I reviewed the claim evidence/).check();
-    const [savedReturn] = await Promise.all([
-      page.waitForResponse(res => res.request().method() === 'POST' &&
-        new URL(res.url()).pathname === '/api/local-runs'),
-      button('Resolve and return to review').click(),
+    const [returned] = await Promise.all([
+      page.waitForResponse(r => r.url() === origin + '/api/local-runs' && r.request().method() === 'POST'),
+      button('Resolve and return to review').press('Enter'),
     ]);
-    assert.ok(savedReturn.ok(), 'Benefits return failed with status ' + savedReturn.status());
-    const returnedClaim = await current();
-    assert.equal(returnedClaim.owner, 'REVIEWER');
-    assert.equal(returnedClaim.escalated, false);
-    assert.equal(returnedClaim.updates.at(-1).note, draft);
+    assert.ok(returned.ok(), 'Benefits return failed with status ' + returned.status());
+    const handoff = returned.request().postDataJSON();
+    assert.equal(handoff.id, id);
+    assert.equal(handoff.operation, 'RETURN');
+    const reviewed = await current();
+    assert.equal(reviewed.owner, 'REVIEWER');
+    assert.equal(reviewed.escalated, false);
+    assert.equal(reviewed.updates.at(-1).note, draft);
+    assert.equal(reviewed.payment, 'NONE');
     await decision.getByText(draft, {exact:true}).waitFor();
     await route.selectOption('PRICING');
     await store.importReference({ ...referenceTemplate, version: 'SYN-LAB-UNCHANGED' });
