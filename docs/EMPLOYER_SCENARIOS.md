@@ -14,6 +14,8 @@ The dry run does not persist identities, activate groups, update payments or pro
 
 In Operations → Employers, Admin selects the reporting group, dates and required plan and site. Choosing a professional or hospital outpatient claim adds the comparison permission check. Select a provider network to require that version throughout the period. Narrowing by site never removes group-wide eligibility gaps.
 
+For a multi-line claim, check the whole interval between the earliest and latest service, including dates without a line. A temporary change or gap at the selected site sends the comparison to Admin for review. Continuous renewals with identical assignments are allowed. This check cannot deny coverage or authorize payment.
+
 Check a period spanning a network change. The affected dates should show the mismatched version. A site with comparison off or an excluded form needs review even if another site allows it. A site-only result checks setup without certifying a claim type. The recorded-claim preview compares enrollment and location independently. It cannot authorize funding, change the assignment or bypass the separate claim processing gate.
 
 ## What we can test today

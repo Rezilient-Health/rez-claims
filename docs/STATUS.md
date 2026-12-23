@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 5.9 Financial close · awaiting review · 5.10 decisions open** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 · 6.1 Employer setup · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Employer setup · RP-1733
+
+The archived claim and funding comparisons now check the whole service interval at the assigned site. Continuous matching renewals pass. An intervening gap, excluded form or different assignment requires setup review. Verified Admin parity for professional and hospital outpatient claims and a two-line 837 with reversed date order. This comparison cannot activate processing or release funds.
 
 ## December 23 · Financial close and Finance decisions · RP-1752 and RP-1750
 
@@ -671,17 +675,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.7–5.8 Epic posting · awaiting review |
-| Current item | 5.9 Financial close · RP-1752 and 5.10 Finance decisions · RP-1750 |
+| Previous item | 5.9 Financial close · 5.10 decisions open |
+| Current item | 6.1 Employer setup · RP-1733 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1752-posting-source-integrity / 040c7b0 |
-| Scope / paths | Posting source integrity and Finance decisions · G3 and G1 |
-| Next concrete step | Check employer setup, dated network and fee assignments, funding and default-off processing. |
-| Next item in phase | 6.1 Employer setup · RP-1733 |
-| Next queued package | 6.1 Employer setup · RP-1733 |
+| Branch / base | work/rp-1733-service-period-consistency / 3a837cd |
+| Scope / paths | Dated employer site comparison · C2 |
+| Next concrete step | Verify versioned partner settings, environment and routing for both 837 forms and the 835. |
+| Next item in phase | 6.2 Partner profiles · RP-1723 |
+| Next queued package | 6.2 Partner profiles · RP-1723 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 509 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 510 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

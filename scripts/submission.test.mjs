@@ -392,6 +392,23 @@ test('employer site comparison requires current group, route, network and form p
     {revision:3},{ordinal:2},{roster:'SYN-X'},{contract:'SYN-X'},{schedule:'SYN-X'},{funding:'SYN-X'},{location:'SYN-X'}])
     assert.equal((await compare('BOTH',patch)).findings,undefined);
   assert.equal((await compare('BOTH',{},{start:'2026-12-09'})).reason,'Verify dated setup');
+  const role = 'NM1*82*1*EXAMPLE*TEST****XX*';
+  const multiple = providerFile('multiple', role + rendering, role + rendering);
+  const bytes = Buffer.from(multiple.toString().replace('D8*20261208', 'D8*20261206'));
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const dated = { ...site, comparison: { network, forms: 'PB', confirmed: true } };
+  const earlier = { ...dated, revision: 2, start: '2026-12-06', end: '2026-12-06' };
+  const bridge = { ...dated, revision: 3, start: '2026-12-07', end: '2026-12-07' };
+  const rosterForBoth = { ...providers, records: providers.records.map(r => ({...r, start: earlier.start})) };
+  for (const middle of [undefined, { ...bridge, funding: 'SYN-OTHER' }, bridge]) {
+    const changes = [registration, dated, earlier, ...(middle ? [middle] : [])];
+    const employers = async () => ({ history: changes.map(change => ({ change })) });
+    const result = await inspectEmployerRoute({ employers }, { ...scope, revision: changes.length }, rosterForBoth, {
+      archiveMetadata:async receipt_id=>({receipt_id,archive_ref:sha256+'.bin',sha256,size:BigInt(bytes.length)}),
+    }, { readVerifiedArchive: async () => bytes }, receipt, route);
+    assert.equal(result.reason, middle === bridge ? 'Confirm dated findings' : 'Verify dated setup');
+    assert.equal(result.paymentAllowed, false);
+  }
   const pb=providerFile('office','NM1*82*1*EXAMPLE*TEST****XX*'+rendering);
   assert.equal((await compare('PB',{},{},pb)).reason,'Confirm dated findings');
   assert.equal((await compare('HB_OUTPATIENT',{},{},pb)).reason,'Verify dated setup');
