@@ -1,3 +1,4 @@
+import { disputeHistory } from './dispute.js';
 import { invalidVoidHistory } from './voidHistory.js';
 import { payeeWorkspace } from './payeeWorkspace.js';
 import { correctionAudit } from './correctionAudit.js';
@@ -405,6 +406,12 @@ export function scheduleWorkspace(
  AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id AND n.ordinal=t.ordinal AND n.revision>t.revision)
  ORDER BY r.outcome IS NOT NULL,t.id`
           : [];
+        const { invalid: damagedDisputes } = p && rows.length
+          ? await disputeHistory(tx, rows.map(r => ({
+              receipt: r.receipt, ordinal: r.ordinal, group: p.group,
+              organization: p.organization, archive: r.data.archive,
+            })))
+          : { invalid: new Set<string>() };
         const voids = rows.flatMap(row => {
           const a = host.assignments?.get(row.receipt + '/' + row.ordinal);
           return a && (row.data.unpaidVoid || row.data.settlement) && digest(a) === row.data.assignmentHash
@@ -432,7 +439,14 @@ export function scheduleWorkspace(
                   digest(host.assignments.get(r.receipt + '/' + r.ordinal)) ===
                     r.data.assignmentHash),
             )
-            .map(({ data, receipt, requested, guidanceDecided, providerHistory, ...row }) => ({
+            .map(({ data, receipt, requested, guidanceDecided, providerHistory, ...row }) =>
+              damagedDisputes.has(receipt + '/' + row.ordinal) ? {
+                taskId: row.taskId, ordinal: row.ordinal, fingerprint: row.fingerprint,
+                revision: row.revision, form: data.form, reason: 'VERIFY_DISPUTE_HISTORY',
+                steps: [], inspected: false, line: null, comparable: false, outcome: null,
+                disputes: [], matches: [], lines: [], guidance: null, amendment: null,
+                settlement: null, codingHistory: [], pricingHistory: [],
+              } : ({
               ...(requested &&
               (row.outcome === 'SOURCE_CODING' || row.outcome === 'INTERNAL_MAPPING')
                 ? { requestedAt: requested.toISOString() }
