@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1737 · 4.9 Benefit design · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.1 Funding and payees · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.9–4.11 Benefit design and finalization
+
+RP-1737 and RP-1740 · Verified late family service reversal with copay and coinsurance under both deductible designs. No next-year change. Moving a cent between services preserves the total but blocks approval under either remittance timing. Unsupported denial stays unavailable.
+
+486 checks, copay browser, mixed employer and dependent receipt drill and both local worker runs passed. Mixed cases isolated missing and competing rates with no posting. RP-1731 remains open under [R06 and R15](RISK_REGISTER.md). Obtain written scope and liability from the initiative and contract leads and roster, identity and MPI authority from Benefits and Privacy. Keep unapproved benefits, patient liability and MPI off.
 
 ## December 22 · 4.8 Zero-pay resolution
 
@@ -416,17 +422,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.8 Zero-pay resolution · local, pending acceptance |
-| Current item | 4.9 Benefit design · RP-1737 |
+| Previous item | 4.10 Finalization · local, pending acceptance |
+| Current item | 5.1 Funding and payees · RP-1750 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1738-zero-line-review / 71598c0 |
-| Scope / paths | Benefit design, accumulator isolation and reversals |
-| Next concrete step | Verify cost sharing, late claims, reversals and rollover against isolated benefit balances. |
-| Next item in phase | 4.10 Finalization |
-| Next queued package | 4.10 Finalization |
+| Branch / base | work/rp-1740-service-allocation / 70b400a |
+| Scope / paths | Funding, payee verification and enrollment history |
+| Next concrete step | Check funding ownership, administrator and verified payee against enrollment changes. |
+| Next item in phase | 5.2 Payment runs |
+| Next queued package | 5.2 Payment runs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 485 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 486 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.7 Revenue Integrity

@@ -342,3 +342,24 @@ test('a corrected opening can change closing credit with identical service amoun
     }]);
   }
 });
+
+test('late family service and reversal restore both shares without altering the new year', () => {
+  const next = {...first, id:'SYN-NEXT', date:'2027-01-01'};
+  const late = {...first, date:'2026-02-20'};
+  for (const design of ['EMBEDDED','AGGREGATE'] as const) {
+    const terms = {...plan, design, hsa:true, copay:500};
+    const history = [second,next];
+    const initial = simulateBenefits(terms, opening, history);
+    const added = benefitImpact(terms, opening, [...history,late])!;
+    const removed = benefitImpact(terms, opening, [...history,late,reverse])!;
+    assert.deepEqual(added.changes.map(change=>change.id), [late.id,second.id]);
+    assert.equal(added.memberDelta + added.planDelta, late.allowed);
+    assert.equal(added.memberDelta + removed.memberDelta, 0);
+    assert.equal(added.planDelta + removed.planDelta, 0);
+    assert.deepEqual(removed.credits, added.credits.map(({from,to})=>({from:to,to:from})));
+    const final = simulateBenefits(terms, opening, [...history,late,reverse,reverse]);
+    assert.deepEqual(final.rows, initial.rows);
+    assert.deepEqual(final.balances, initial.balances);
+    assert.equal(final.replays, 1);
+  }
+});

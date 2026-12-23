@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browserSandbox } from './lab-db.mjs';
-import { paymentRegister } from '@rez-claims/contracts';
+import { LocalCommand, paymentRegister } from '@rez-claims/contracts';
 import { createLocalClaims } from '@rez-claims/db';
 import { claimsAdapter } from '../packages/db/dist/claimsAdapter.js';
 import { PrismaClient } from '../packages/db/dist/generated/prisma/client.js';
@@ -244,6 +244,24 @@ async function exerciseRun({ url, db, root }, trigger) {
     assert.ok(!('memberId' in c.submission));
     assert.equal(c.submission.billedCents, 30000);
     const command = { action: 'approve', id: c.id, version: c.version };
+    assert.equal(LocalCommand.safeParse({...command, action:'deny'}).success, false);
+    // A one-cent transfer preserves both line equations and all claim totals.
+    // Approval must still agree with each pinned rate.
+    const multi = await getCase('multi-line');
+    const shifted = structuredClone(multi.review);
+    for (const [index, delta] of [[0,-1],[1,1]]) {
+      shifted.lines[index].paid += delta;
+      shifted.lines[index].adjustment -= delta;
+    }
+    assert.equal(shifted.lines.reduce((sum,line)=>sum+line.paid,0), multi.review.total);
+    await db.query('UPDATE local_claims SET review=$2 WHERE id=$1',[multi.id,shifted]);
+    await assert.rejects(store.command({action:'approve', id:multi.id, version:multi.version}), /REPRICE_REQUIRED/);
+    const blocked = await getCase('multi-line');
+    assert.equal(blocked.version,multi.version);
+    assert.equal(blocked.claim,'REVIEW');
+    assert.equal(blocked.payment,'NONE');
+    assert.equal(blocked.remit,'NONE');
+    await db.query('UPDATE local_claims SET review=$2 WHERE id=$1',[multi.id,multi.review]);
     const altered = structuredClone(c.review);
     altered.total--;
     altered.lines[0].paid--;
