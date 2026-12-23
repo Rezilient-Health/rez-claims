@@ -33,6 +33,11 @@ try {
       });
       const tap = async (target, label) => {
         await target.waitFor();
+        // The content can be visible while the drawer is still sliding into view.
+        await target.evaluate(async (el) => {
+          const dialog = el.closest('[role="dialog"]');
+          if (dialog) await Promise.all(dialog.getAnimations().map((a) => a.finished));
+        });
         await target.scrollIntoViewIfNeeded();
         const issues = await target.evaluate((el) => {
           const rect = el.getBoundingClientRect();
