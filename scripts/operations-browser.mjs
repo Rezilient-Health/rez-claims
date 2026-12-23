@@ -1239,6 +1239,9 @@ operations: try {
     await form.getByLabel('Effective from').fill(start);
     await form.getByLabel('Effective through').fill(end);
     await form.getByLabel('Schedule version').fill(schedule);
+    await form.getByLabel('Claim comparison').selectOption('PB');
+    await form.getByLabel('Provider network version').fill('SYN-NET');
+    await form.getByRole('checkbox').check();
     await button('Add route').click();
     await p
       .getByText('Route added', { exact: true })
@@ -1273,6 +1276,25 @@ operations: try {
   await button('Add coverage').click();
   await p.getByText('Coverage added', { exact: true }).nth(1).waitFor();
   await p.getByText('Benefits review · Overlapping coverage').waitFor();
+  await setup.getByLabel('Setup service date').fill('2026-07-01');
+  await through.fill('2026-07-02');
+  await proposed.selectOption(laterGroup);
+  await setup.getByLabel('Required plan and site').selectOption('SYN-BASIC · SYN-X · SYN-NORTH');
+  await requiredForm.selectOption('PB');
+  const changedSchedule = setup.getByText(/The fee schedule changed/);
+  await changedSchedule.waitFor();
+  await changedSchedule.getByText('SYN-V1 → SYN-V2').waitFor();
+  await checkPhonePanel(p, setup);
+  if (process.env.SETUP_SHOTS) {
+    const prior = p.viewportSize();
+    for (const width of [390, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      await setup.screenshot({ path: process.env.SETUP_SHOTS + width + '.png' });
+    }
+    await p.setViewportSize(prior);
+  }
+  await setup.getByLabel('Setup service date').fill('2026-07-02');
+  await changedSchedule.waitFor({ state: 'hidden' });
   await p.getByLabel('Selected employer').selectOption(groupCode);
   await p.getByLabel('Recorded submission').selectOption(claimId);
   await p.getByLabel('Test service location').selectOption('SYN-X · SYN-NORTH');
