@@ -625,7 +625,7 @@
       [
         "Operations",
         "Verify the result",
-        "Check the records supported by that version, including access, settlement and replay safeguards."
+        "Verify access, settlement and replay. For rollback, check both builds for one audited 835 and no extra files."
       ]
     ],
     "question": "Did all applicable checks pass?",
