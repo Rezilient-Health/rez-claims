@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.4 AI instructions and adapters · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1742 · 1.6 Specialist handoff · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 1.4–1.5 Pricing guidance and manual parity
+
+RP-1790 and RP-1739 · The selected task no longer returns advice after acceptance or decline by any employee. Only the inspecting employee who accepted sees the prepared request on return. No final confirmation carries over. The request survived an adapter interruption with one audited finding. Decline retained manual choices. Verified 479 local tests including adapter contracts, managed processing, independent manual replay, inbox and workflow rendering. Checked desktop, tablet and phone. The revised schedule gates diagram awaits approval. No live model or payment enabled.
 
 ## December 22 · 1.3 Pricing archive verification
 
@@ -282,15 +286,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.3 Evidence retrieval · local, pending acceptance |
-| Current item | 1.4 AI instructions and adapters · RP-1790 |
+| Previous item | 1.4–1.5 Pricing guidance and manual parity · local, pending acceptance |
+| Current item | 1.6 Specialist handoff · RP-1742 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-archive-check / 00c6859 |
-| Scope / paths | Selected 837 retrieval for managed Pricing tasks |
-| Next concrete step | Trace verified facts into the provider-neutral decision and check evidence changes suppress repeated or stale advice. |
-| Next item in phase | 1.5 Manual parity |
-| Next queued package | 1.5 Manual parity |
+| Branch / base | work/rp-1790-guidance-decisions / 189ca2e |
+| Scope / paths | Pricing decision replay and manual draft recovery |
+| Next concrete step | Trace a specialist referral through transfer, evidence return and resumption of the failed check. |
+| Next item in phase | 1.7 Revenue Integrity |
+| Next queued package | 1.7 Revenue Integrity |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 479 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

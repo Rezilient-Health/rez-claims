@@ -227,7 +227,7 @@ export function scheduleWorkspace(
               Array<{
                 steps: string[];
                 inspected: boolean;
-                otherDecision: boolean;
+                guidanceDecided: boolean;
                 receipt: string;
                 taskId: string;
                 fingerprint: string;
@@ -352,9 +352,8 @@ export function scheduleWorkspace(
  AND old.evidence->>'archive'=t.evidence->>'archive'
  AND old.evidence->>'assignmentHash'=t.evidence->>'assignmentHash'
  ),'[]'::jsonb) AS "codingHistory",
- EXISTS(SELECT 1 FROM local_schedule_steps s JOIN audit_events e ON e.id=s.event_id
- WHERE s.task_id=t.id AND s.step IN ('ACCEPT_GUIDANCE','DECLINE_GUIDANCE')
- AND e.employee_id IS DISTINCT FROM ${employee.employeeId}::uuid) AS "otherDecision",
+ EXISTS(SELECT 1 FROM local_schedule_steps s
+ WHERE s.task_id=t.id AND s.step IN ('ACCEPT_GUIDANCE','DECLINE_GUIDANCE')) AS "guidanceDecided",
  ARRAY(SELECT s.step FROM local_schedule_steps s JOIN local_schedule_tasks old ON old.id=s.task_id
  JOIN audit_events signer ON signer.id=s.event_id
  WHERE (s.step NOT IN ('INSPECT','ACCEPT_GUIDANCE','DECLINE_GUIDANCE') OR signer.employee_id=${employee.employeeId}::uuid)
@@ -385,7 +384,7 @@ export function scheduleWorkspace(
                   digest(host.assignments.get(r.receipt + '/' + r.ordinal)) ===
                     r.data.assignmentHash),
             )
-            .map(({ data, receipt, requested, otherDecision, providerHistory, ...row }) => ({
+            .map(({ data, receipt, requested, guidanceDecided, providerHistory, ...row }) => ({
               ...(requested &&
               (row.outcome === 'SOURCE_CODING' || row.outcome === 'INTERNAL_MAPPING')
                 ? { requestedAt: requested.toISOString() }
@@ -406,7 +405,7 @@ export function scheduleWorkspace(
                   ? 'VERIFIED' : 'UNAVAILABLE' }
                 : {}),
               guidance:
-                p?.assistance && employee.role === 'pricing' && !otherDecision &&
+                p?.assistance && employee.role === 'pricing' && !guidanceDecided && !row.outcome &&
                 verified?.task === row.taskId && verified.hash === data.archive
                   ? currentGuide(data.guidance, data.rateEvidence?.basis, data.amendment?.matches, row.inspected)
                   : null,

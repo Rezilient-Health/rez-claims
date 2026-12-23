@@ -24,6 +24,8 @@ If a service date is later than the verified roster cutoff, identify the affecte
 
 For managed Pricing reviews, both manual review and assistance require a verified original 837 for the selected revision. A missing or changed archive blocks both paths. An unavailable guidance adapter alone allows manual review with the same verified evidence.
 
+Once Pricing accepts or declines a suggestion, that revision stops offering it to every reviewer. Only the employee who prepared the request sees the draft selection again after reopening the task. A decline leaves the manual finding blank. The confirmation checkbox always starts unchecked on return. Only a separately confirmed finding records the outcome.
+
 ## Decision table
 
 The first field contains exact catalog keys or additional hold and plan outcomes. Keys grouped together share a question. The last field is the evidence or decision required to resume. A Demo action describes a fictional step only. The platform overview has no executable routes.

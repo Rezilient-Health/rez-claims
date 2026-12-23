@@ -602,7 +602,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                             name="outcome"
                             required
                             defaultValue={
-                              guidedTask === row.taskId && row.steps.includes('ACCEPT_GUIDANCE')
+                              row.inspected && row.steps.includes('ACCEPT_GUIDANCE')
                                 ? 'REQUEST_EVIDENCE'
                                 : ''
                             }
@@ -1012,7 +1012,7 @@ function ManagedSteps({
           </button>
         </div>
       )}
-      {decided && guide && row.inspected && (
+      {decided && row.inspected && (
         <small>
           {steps.includes('ACCEPT_GUIDANCE')
             ? 'Evidence request prepared. Review and confirm the finding below.'
