@@ -34,7 +34,13 @@ const recoverySummary = {
 function guidance(row: ServiceBoard[number]) {
   if (row.alert?.documents)
     return 'Check the delivery log and archived source. The worker handles retries. Do not resend manually.';
-  if (row.reason === 'Missing feed') return 'Compare the expected delivery with verified receipts.';
+  if (row.reason === 'Missing feed') {
+    if (!row.feed) return 'Check the delivery manifest before continuing.';
+    if (row.feed.matches > 1)
+      return 'Compare the receipts and resolve duplicates before accepting a delivery.';
+    return row.feed.matches ? 'Check the receipt against the original file and manifest.'
+      : 'Check the expected delivery with the sending partner.';
+  }
   if (row.reason === 'Posting discrepancy')
     return 'Compare the 835 with the posting report. Request a corrected report before closing. Do not repeat payment.';
   if (!row.alert) return 'Verify the source alert before proceeding.';
@@ -183,7 +189,7 @@ function Decision({
     revision: row.revision,
     base: row.history.length,
     postingDigest: row.posting?.digest,
-    alertDigest: row.alert?.digest,
+    alertDigest: row.feed?.digest ?? row.alert?.digest,
   });
   const save = useMutation({
     ...immediateCommand,
@@ -454,6 +460,15 @@ export function ServiceMonitor() {
                     : 'Awaiting acknowledgment from ' + row.clock.primary}
                 </strong>
               )}
+              {row.feed && (
+                <p>
+                  {row.clock.status === 'Closed' && !row.history.at(-1)?.alertDigest &&
+                    <>Historical closure · Original receipt counts unavailable.<br /></>}
+                  <strong>{row.feed.matches === 0 ? 'No matching receipt'
+                    : row.feed.matches > 1 ? row.feed.matches + ' matching receipts · ' + row.feed.verified + ' verified'
+                    : row.resolved ? 'One verified receipt' : 'One receipt needs verification'}</strong>
+                </p>
+              )}
               {row.alert?.documents && (
                 <p>
                   Outbound · {row.alert.documents.join(' and ')}
@@ -559,7 +574,7 @@ export function ServiceMonitor() {
                 row.history.length,
                 row.resolved,
                 row.team,
-                row.alert?.digest,
+                row.feed?.digest ?? row.alert?.digest,
                 row.posting?.digest,
                 row.posting?.source837,
                 row.posting?.source835,
