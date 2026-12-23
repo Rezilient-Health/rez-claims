@@ -112,7 +112,7 @@ J -->|Yes| L[Confirm comparison and record discrepancies]
 I -->|Zero or unsupported| M[Verify pricing basis and policy]
 I -->|Unique matches| PAIR{Unpaid replacement?}
 PAIR -->|No| N[Pricing checks dated entries]
-PAIR -->|Yes| LINES{Verified stable line controls and balanced original?}
+PAIR -->|Yes| LINES{Original codes and modifiers supported, stable line controls verified and totals balanced?}
 LINES -->|No| ER
 LINES -->|Yes| DIFF[Compare added, removed, changed and unchanged services]
 DIFF --> BASIS[Identify changed fields and verify unit rate times units. Exclude removed lines]

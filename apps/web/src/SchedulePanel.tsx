@@ -460,7 +460,19 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                     />
                   ))}
                   <ReplacementSummary row={row} />
-                  {row.replacement?.reason === 'LINE_REVIEW' && (
+                  {row.replacement?.originalIssues?.map(({ control, issue }, index) => (
+                    <div className="replacement-change" key={index}>
+                      <b>Original line {control}</b>
+                      <span>{{
+                        PROCEDURE: 'Procedure code outside the supported format',
+                        MODIFIER: 'Unsupported modifier format or count',
+                        REPEATED_MODIFIER: 'Repeated modifier',
+                      }[issue]}</span>
+                    </div>
+                  ))}
+                  {row.replacement?.originalIssues?.length ? (
+                    <p>Request the original coding record. Verify the service and modifiers before comparing rates.</p>
+                  ) : row.replacement?.reason === 'LINE_REVIEW' && (
                     <p>
                       Request the original service lines and verify dates, units and unique line
                       references before confirming this comparison.

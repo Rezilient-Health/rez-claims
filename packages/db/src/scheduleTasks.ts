@@ -27,6 +27,7 @@ import {
   type ManagedSettings,
 } from '@rez-claims/contracts';
 import {
+  serviceCodingIssue,
   compareAdjustment,
   correctionReview,
   submissionGate,
@@ -372,6 +373,12 @@ export function createScheduleTasks(
             replacement && gate.status === 'REVIEW_REQUIRED'
               ? compareReplacementLines(item, replacement, gate.matches)
               : undefined;
+          const originalIssues = changes === null
+            ? replacement?.comparison?.lines.flatMap(line => {
+                const issue = serviceCodingIssue(line.service, line.modifiers);
+                return issue ? [{ control: line.control, issue }] : [];
+              })
+            : undefined;
           if (changes === null)
             gate = { ...gate, reason: 'LINE_REVIEW', status: 'HELD', matches: [] };
           const amendment =
@@ -491,6 +498,7 @@ export function createScheduleTasks(
                     ? {
                         replacement: {
                           ...(changes ? { changes } : {}),
+                          ...(originalIssues?.length ? { originalIssues } : {}),
                           original: replacement.original,
                           payerControl: replacement.payerControl,
                           billed: replacement.billed,
