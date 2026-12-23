@@ -208,6 +208,17 @@ const MixedFile = z.object({
 export const ReceivedFile = z.union([SingleFile, MixedFile]);
 export type ReceivedFile = z.infer<typeof ReceivedFile>;
 
+type IntakeReason = z.infer<typeof MixedFile>['claims'][number]['intake']['reasons'][number];
+
+// Display and investigation routing only. The service still authorizes actions.
+export function intakeRoute(reason: IntakeReason) {
+  const duplicate = reason === 'POTENTIAL_DUPLICATE' || reason === 'EXACT_DUPLICATE';
+  return {
+    owner: duplicate ? 'Claims Review' : 'Operations',
+    key: reason === 'POTENTIAL_DUPLICATE' ? 'hold/' + reason : 'intake/' + reason,
+  };
+}
+
 // Generated mixed files only. Syntax, intake disposition and delivery are separate.
 export function mixedResponsePreview(status: z.infer<typeof MixedFile>['claims'][number]['intake']['status']) {
   if (status === 'held') return { response: null, label: 'Awaiting reviewer decision' } as const;

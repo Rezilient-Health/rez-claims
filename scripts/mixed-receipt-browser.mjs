@@ -284,6 +284,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await toggle.tap();
       const comparison = heldClaim.getByText(/An earlier submission for this member/);
       await comparison.waitFor();
+      await comparison.getByText('Claims Review · Possible duplicate', { exact: true }).waitFor();
       await heldClaim.getByText(/Earlier match · Claim segment 4 in this file/).waitFor();
       if (process.env.PLAN_SHOTS) {
         for (const width of [1440, 320]) {
@@ -293,8 +294,16 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         await page.setViewportSize(initial);
       }
       await toggle.tap();
-      await dialog.getByText('Rejected at intake · Duplicate').waitFor();
-      await dialog.getByText('Rejected at intake · Invalid NPI').waitFor();
+      const exact = dialog.locator('summary').filter({ hasText: 'Rejected at intake · Duplicate' });
+      await exact.tap();
+      await dialog.getByText('Claims Review · Duplicate', { exact: true }).waitFor();
+      await dialog.getByText(/This is an exact duplicate/).waitFor();
+      await exact.tap();
+      const npi = dialog.locator('summary').filter({ hasText: 'Rejected at intake · Invalid NPI' });
+      await npi.tap();
+      await dialog.getByText('Operations · Invalid NPI', { exact: true }).waitFor();
+      await dialog.getByText(/request a corrected identifier before checking/).waitFor();
+      await npi.tap();
       await checkPhonePanel(page, dialog);
       const focused = page.waitForResponse((response) =>
         response.url().endsWith('/api/patients/search'),

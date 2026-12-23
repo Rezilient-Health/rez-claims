@@ -51,6 +51,31 @@ All inputs default to disabled. The isolated profile below allows comparison onl
 | collision#2 | 837P | Held | INTAKE_REVIEW | repair, professional |
 | drug-detail#1 | 837P | Disabled | PROCESSING_DISABLED | drug, professional |
 
+## Intake checks · RP-1727 and RP-1790
+
+The [intake drill](../scripts/scenario-inventory.mjs) changes one parsed synthetic field at a time and also checks combined failures. These are checks before pricing. Passing intake grants no payment authority. Rejected claims require source review. Possible duplicates stay on hold for encounter comparison. The decision rows below list evidence and manual alternatives.
+
+| Form | Parsed example | Result | Review owner | Decision keys |
+| --- | --- | --- | --- | --- |
+| 837P | Control | Passed intake | — | — |
+| 837P | Missing reference | Rejected | Operations | intake/INVALID_CLAIM |
+| 837P | PAYER_MISMATCH | Rejected | Operations | intake/PAYER_MISMATCH |
+| 837P | INVALID_FILING_INDICATOR | Rejected | Operations | intake/INVALID_FILING_INDICATOR |
+| 837P | INVALID_NPI_CHECKSUM | Rejected | Operations | intake/INVALID_NPI_CHECKSUM |
+| 837P | CHARGE_MISMATCH | Rejected | Operations | intake/CHARGE_MISMATCH |
+| 837P | Combined edits | Rejected | Operations | intake/PAYER_MISMATCH, intake/INVALID_FILING_INDICATOR, intake/INVALID_NPI_CHECKSUM, intake/CHARGE_MISMATCH |
+| 837P | Identical prior | Rejected | Claims Review | intake/EXACT_DUPLICATE |
+| 837P | Different reference | Held | Claims Review | hold/POTENTIAL_DUPLICATE |
+| 837I | Control | Passed intake | — | — |
+| 837I | Missing reference | Rejected | Operations | intake/INVALID_CLAIM |
+| 837I | PAYER_MISMATCH | Rejected | Operations | intake/PAYER_MISMATCH |
+| 837I | INVALID_FILING_INDICATOR | Rejected | Operations | intake/INVALID_FILING_INDICATOR |
+| 837I | INVALID_NPI_CHECKSUM | Rejected | Operations | intake/INVALID_NPI_CHECKSUM |
+| 837I | CHARGE_MISMATCH | Rejected | Operations | intake/CHARGE_MISMATCH |
+| 837I | Combined edits | Rejected | Operations | intake/PAYER_MISMATCH, intake/INVALID_FILING_INDICATOR, intake/INVALID_NPI_CHECKSUM, intake/CHARGE_MISMATCH |
+| 837I | Identical prior | Rejected | Claims Review | intake/EXACT_DUPLICATE |
+| 837I | Different reference | Held | Claims Review | hold/POTENTIAL_DUPLICATE |
+
 ## 835 generation · RP-1746 and RP-1790
 
 The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic inputs for each source form. Every error blocks generation. Continue manually with the listed role. No case permits payment or publication. Check [delivery](../apps/worker/tests/testDelivery.test.ts), response decisions below and [posting](../apps/worker/tests/posting.test.ts) separately.
@@ -455,10 +480,10 @@ Each row identifies the review owner and suggested check. The service validates 
 | --- | --- | --- | --- | --- | --- | --- |
 | intake/EXACT_DUPLICATE | Claims Review | current receipt, identical prior receipt | Inspect recorded duplicate outcome | Verify original claim linkage | Check | [intake/EXACT_DUPLICATE](../scripts/guided.test.mjs) |
 | intake/PAYER_MISMATCH | Operations | submitted payer, configured payer | Inspect payer routing independently of identity | Verify the authoritative payer configuration | Check | [intake/PAYER_MISMATCH](../scripts/guided.test.mjs) |
-| intake/INVALID_CLAIM | Operations | original 837, failed intake condition | Inspect the rejection and related acknowledgment | Obtain a corrected submission with controls preserved | Check | [intake/INVALID_CLAIM](../scripts/guided.test.mjs) |
-| intake/INVALID_FILING_INDICATOR | Operations | original 837, failed intake condition | Inspect the rejection and related acknowledgment | Obtain a corrected submission with controls preserved | Check | [intake/INVALID_FILING_INDICATOR](../scripts/guided.test.mjs) |
-| intake/INVALID_NPI_CHECKSUM | Operations | original 837, failed intake condition | Inspect the rejection and related acknowledgment | Obtain a corrected submission with controls preserved | Check | [intake/INVALID_NPI_CHECKSUM](../scripts/guided.test.mjs) |
-| intake/CHARGE_MISMATCH | Operations | original 837, failed intake condition | Inspect the rejection and related acknowledgment | Obtain a corrected submission with controls preserved | Check | [intake/CHARGE_MISMATCH](../scripts/guided.test.mjs) |
+| intake/INVALID_CLAIM | Operations | archived 837, required fields, validation finding | Compare the reported field with the original transaction and filing requirements | Request a corrected file with a new control and retain the original receipt | Check | [intake/INVALID_CLAIM](../scripts/guided.test.mjs) |
+| intake/INVALID_FILING_INDICATOR | Operations | submitted filing indicator, assigned payer profile | Verify the indicator and profile revision before routing the correction | Obtain written routing requirements or a corrected submission | Check | [intake/INVALID_FILING_INDICATOR](../scripts/guided.test.mjs) |
+| intake/INVALID_NPI_CHECKSUM | Operations | submitted billing NPI, check digit finding | Verify the submitted digits before any provider roster review | Request a corrected billing identifier from the submitter | Check | [intake/INVALID_NPI_CHECKSUM](../scripts/guided.test.mjs) |
+| intake/CHARGE_MISMATCH | Operations | claim charge, all submitted line charges | Reconcile every line against the billed total before pricing | Request corrected charges from the submitter and preserve the original amounts | Check | [intake/CHARGE_MISMATCH](../scripts/guided.test.mjs) |
 
 ### lookup · RP-1787
 

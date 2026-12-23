@@ -1,12 +1,62 @@
 import { remittanceInventory } from './remittance-inventory.mjs';
 // Derive the review inventory from the same fictional inputs and policy as the regression suite.
 import { readFileSync } from 'node:fs';
-import { codingRoutes, submissionTasks } from '@rez-claims/contracts';
+import { fixture } from '../packages/db/dist/fixture.js';
+import { createHash } from 'node:crypto';
+import { intakeChecks } from '@rez-claims/domain';
+import { inspectFixtureBatch } from '@rez-claims/x12';
+import { codingRoutes, intakeRoute, submissionTasks } from '@rez-claims/contracts';
 import { submissionGate } from '@rez-claims/domain';
 import { inspectTestSubmissions } from '@rez-claims/x12';
 import { keys, instruction } from './analysis/guided.mjs';
 import { testFiles } from './submission-fixtures.mjs';
 import { library, policy, schedule } from './schedule-task-fixtures.mjs';
+
+// Mutate parsed synthetic records, never the archived bytes or partner files.
+export function intakeInventory() {
+  const batch = '00000000-0000-4000-8000-000000000001';
+  return ['professional', 'facility'].flatMap((scenario) => {
+    const { envelope, companion } = JSON.parse(fixture(batch, scenario));
+    const bytes = Buffer.from(envelope);
+    const [received] = inspectFixtureBatch(bytes);
+    const claim = {
+      ...received,
+      ...companion,
+      source: { ...received.source, receiptId: batch, sha256: createHash('sha256').update(bytes).digest('hex') },
+    };
+    const prior = { ...claim, source: { ...claim.source, receiptId: '00000000-0000-4000-8000-000000000002' } };
+    const edits = {
+      PAYER_MISMATCH: { payerId: 'SYN-OTHER' },
+      INVALID_FILING_INDICATOR: { filingIndicator: 'TEST' },
+      INVALID_NPI_CHECKSUM: { billingNpi: '0000000000' },
+      CHARGE_MISMATCH: { billedCents: claim.billedCents + 1 },
+    };
+    const cases = [
+      ['Control', {}, [], []],
+      ['Missing reference', { claimReference: '' }, [], ['INVALID_CLAIM']],
+      ...Object.entries(edits).map(([reason, patch]) => [reason, patch, [], [reason]]),
+      ['Combined edits', Object.assign({}, ...Object.values(edits)), [], Object.keys(edits)],
+      ['Identical prior', {}, [prior], ['EXACT_DUPLICATE']],
+      ['Different reference', { claimReference: 'SYN-NEW' }, [prior], ['POTENTIAL_DUPLICATE']],
+    ];
+    return cases.map(([name, patch, history, expected]) => {
+      const { errors, holds } = intakeChecks({ ...claim, ...patch }, 'SYN-P', history);
+      const reasons = [...errors, ...holds];
+      if (JSON.stringify(reasons) !== JSON.stringify(expected))
+        throw Error('Unexpected intake findings for ' + scenario + ' ' + name);
+      const routes = reasons.map(reason => {
+        const { owner, key } = intakeRoute(reason);
+        if (instruction(key).owner !== owner) throw Error('Intake owner mismatch for ' + key);
+        return key;
+      });
+      return {
+        form: claim.type, name, reasons, routes,
+        status: errors.length ? 'Rejected' : holds.length ? 'Held' : 'Passed intake',
+        owners: [...new Set(routes.map(key => instruction(key).owner))],
+      };
+    });
+  });
+}
 
 // These checks are service gates, separate from local Operations hold codes.
 const blockers = {
@@ -149,11 +199,11 @@ export function inventory() {
       suite: key === 'schedule/CONFIRM_PROVIDER' ? 'provider-review-browser.mjs' : key === 'review/EXPORT_REVIEW_HISTORY' ? 'investigation-drill.mjs' : key === 'posting/EXPORT_AUDIT' ? 'posting-followup.mjs' : coding ? sources.managed : (sources[family] ?? 'guided.test.mjs'),
     };
   });
-  return { claims, decisions, blockers, remittances: remittanceInventory() };
+  return { claims, decisions, blockers, intake: intakeInventory(), remittances: remittanceInventory() };
 }
 
 export function renderInventory() {
-  const { claims, decisions, remittances } = inventory();
+  const { claims, decisions, intake, remittances } = inventory();
   const table = (headers, rows) =>
     [headers, headers.map(() => '---'), ...rows]
       .map((row) => '| ' + row.map((v) => String(v).replaceAll('|', '&#124;')).join(' | ') + ' |')
@@ -182,6 +232,15 @@ export function renderInventory() {
         c.reason,
         c.tasks.map((k) => k.slice('submission/'.length)).join(', '),
       ]),
+    ),
+    '',
+    '## Intake checks · RP-1727 and RP-1790',
+    '',
+    'The [intake drill](../scripts/scenario-inventory.mjs) changes one parsed synthetic field at a time and also checks combined failures. These are checks before pricing. Passing intake grants no payment authority. Rejected claims require source review. Possible duplicates stay on hold for encounter comparison. The decision rows below list evidence and manual alternatives.',
+    '',
+    table(
+      ['Form', 'Parsed example', 'Result', 'Review owner', 'Decision keys'],
+      intake.map(r => [r.form, r.name, r.status, r.owners.join(', ') || '—', r.routes.join(', ') || '—']),
     ),
     '',
     '## 835 generation · RP-1746 and RP-1790',

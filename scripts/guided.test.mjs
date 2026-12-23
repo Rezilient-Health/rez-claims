@@ -9,6 +9,7 @@ import {
   AcknowledgmentProblem,
   ResponseProblem,
   ReferenceIssue,
+  ReceivedFile,
   PatientLinkProblem,
   ReplayFinding,
   ReplayIssue,
@@ -518,6 +519,40 @@ test('do not start or repeat a comparison without a usable new source', async ()
     ).kind,
     'MANUAL_REVIEW',
   );
+});
+
+test('both intake forms route all contracted findings and keep every combined edit', async () => {
+  const { intakeInventory } = await import('./scenario-inventory.mjs');
+  const rows = intakeInventory();
+  const mixed = ReceivedFile.options.find(option => option.shape.format.value === 'MIXED_837');
+  const reasons = mixed.shape.claims.element.shape.intake.shape.reasons.element.options;
+  for (const form of ['837P', '837I']) {
+    const cases = rows.filter(r => r.form === form);
+    assert.deepEqual(new Set(cases.flatMap(r => r.reasons)), new Set(reasons));
+    assert.equal(cases.filter(r => r.status === 'Passed intake').length, 1);
+    assert.equal(cases.find(r => r.name === 'Combined edits').routes.length, 4);
+    for (const row of cases) {
+      assert.equal(row.routes.length, row.reasons.length);
+      for (const [index, key] of row.routes.entries()) {
+        const reason = row.reasons[index];
+        const held = reason === 'POTENTIAL_DUPLICATE';
+        assert.equal(row.status, held ? 'Held' : 'Rejected');
+        assert.equal(key, (held ? 'hold/' : 'intake/') + reason);
+        const card = instruction(key);
+        assert.equal(card.owner, reason.endsWith('_DUPLICATE') ? 'Claims Review' : 'Operations');
+        for (const enabled of [false, true]) {
+          const missing = guide(key, state(key, { enabled, facts: card.evidence.map(() => 'missing') }));
+          assert.equal(missing.kind, 'NEEDS_EVIDENCE');
+          assert.equal(missing.action, card.missing);
+          const confirmed = guide(key, state(key, { enabled }));
+          assert.equal(confirmed.kind, 'REVIEW');
+          assert.equal(confirmed.action, card.next);
+        }
+      }
+    }
+  }
+  const questions = expected.intake.map(reason => instruction('intake/' + reason).question);
+  assert.equal(new Set(questions).size, expected.intake.length);
 });
 
 test('the published scenario inventory matches all current decisions and gated 837 fixtures', async () => {
