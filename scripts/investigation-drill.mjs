@@ -1,7 +1,7 @@
 import { interruptInsert } from './interrupt-insert.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { investigationDraft } from '@rez-claims/contracts';
+import { investigationDraft, matchesTimeline } from '@rez-claims/contracts';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { operatorLab } from './operator-lab.mjs';
@@ -312,12 +312,14 @@ await browserSandbox((lab) =>
         assert.equal(report.status,200,item.scenario);
         assert.match(report.headers.get('content-disposition'),new RegExp('claim-history-'+item.id));
         const record = await report.text();
+        assert.ok(matchesTimeline(record, item, true), item.scenario);
         assert.ok(record.includes(item.receipt) && record.includes(item.events[0].action));
         if(item.id===reopened.id)assert.ok(record.includes(pricing.employeeId)&&!record.includes(returning.note));
       }
       const timeline = await history(reopened);
       assert.equal(timeline.status, 200);
       const text = await timeline.text();
+      assert.ok(matchesTimeline(text, reopened, false));
       assert.equal(text.trim().split('\n').length, reopened.updates.length + reopened.investigationSteps.length + 1);
       for (const signed of reopened.investigationSteps) assert.equal(text.split(signed.review_id).length - 1, 2);
       assert.equal(text.split('ESCALATION_TRANSFERRED').length - 1, 2);
@@ -339,12 +341,19 @@ await browserSandbox((lab) =>
         SELECT id,version,$2,'REVIEWER','REVIEWER','NOTE','Earlier note.' FROM prior`,[zero.id,randomUUID()]);
       const legacy = await history(await find('zero-pay'));
       assert.equal(legacy.status,200);
-      const priorRow=(await legacy.text()).split('\n').find(line=>line.includes('LEGACY_NOTE'));
+      const historical = await legacy.text();
+      assert.ok(matchesTimeline(historical, await find('zero-pay'), false));
+      const priorRow=historical.split('\n').find(line=>line.includes('LEGACY_NOTE'));
       assert.ok(priorRow.includes('Unverified') && !priorRow.includes('Earlier note.') && !priorRow.includes(signer.employeeId));
       const revoked=await api.issue('observer');
       revoked.revoke();
       assert.equal((await history(reopened,{},revoked)).status,401);
       await assert.rejects(lab.db.query("UPDATE local_review_actions SET audit_expected=false WHERE claim_id=$1 AND action='NOTE'",[reopened.id]),/immutable/);
+      const original = await find('zero-pay');
+      await lab.db.query("UPDATE inbound_files SET sha256=repeat('a',64),archive_ref=repeat('a',64)||'.bin' WHERE receipt_id=$1", [original.receipt]);
+      assert.equal((await history(original)).status, 412);
+      assert.equal((await history(original,{lifecycle:lifecycle(original)})).status, 412);
+      await lab.db.query("UPDATE inbound_files SET sha256=$2::text,archive_ref=$2::text||'.bin' WHERE receipt_id=$1", [original.receipt, original.receiptEvidence.digest]);
       const exported = await lab.db.query("SELECT employee_id,action FROM audit_events WHERE entity='review_export' AND entity_id=$1 ORDER BY action",[reopened.id]);
       assert.deepEqual(exported.rows,['PREPARE_CLAIM_HISTORY','PREPARE_REVIEW_HISTORY'].map(action=>({employee_id:observer.employeeId,action})));
       await lab.db.query("UPDATE local_review_actions SET note='Changed.' WHERE claim_id=$1 AND action='NOTE' AND investigation IS NULL",[reopened.id]);

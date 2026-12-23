@@ -66,9 +66,11 @@ AC -->|Yes| V
 AC -->|No| X
 V -->|No| X[Withhold download and refresh]
 V -->|Yes| VerifyFinding[Verify roster, plan and supporting evidence against the linked audit event]
-VerifyFinding --> Y{Current session, confirmation, claim, receipt and row count match?}
+VerifyFinding --> Y{Current session, confirmation, claim, receipt digest and row count match?}
+Y -->|Yes| Match{Revisions, actions, roles, amounts and linked decisions match the selected history?}
+Match -->|No| X
 Y -->|No| X
-Y -->|Yes| Z[Separate linked employee actions, simulations and unverified legacy entries]
+Match -->|Yes| Z[Separate linked employee actions, simulations and unverified legacy entries]
 ```
 
 [Guided assistance instructions](../GUIDED_ASSISTANCE.md) cover read-only synthetic evaluation. The comparison adapter remains offline. Human decisions and manual work remain available independently.

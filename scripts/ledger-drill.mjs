@@ -1,3 +1,4 @@
+import { matchesTimeline } from '@rez-claims/contracts';
 import { verifyPostingCase } from './posting-followup.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -164,6 +165,9 @@ await sandbox(async (lab) => {
       await db.query('DELETE FROM audit_events WHERE id=$1',[collision]);
     }
     const paidHistory = await history();
+    assert.ok(matchesTimeline(paidHistory, paidClaim, true));
+    assert.equal(matchesTimeline(paidHistory.replace('"12500"', '"12501"'), paidClaim, true), false);
+    assert.equal(matchesTimeline(paidHistory.replaceAll(remit.sha256, 'b'.repeat(64)), paidClaim, true), false);
     for(const term of ['FILE_ARCHIVED','APPROVE','RESERVE','INITIATE','SETTLE','REMITTANCE_SENT',
       '999_ACCEPTED','RECONCILE',remit.sha256,'"12500"']) assert.ok(paidHistory.includes(term),term);
     for(const value of [settle.bankReference,(await claim(b)).id,'"40000"']) assert.ok(!paidHistory.includes(value));
@@ -260,6 +264,7 @@ await sandbox(async (lab) => {
     await check(8, 447500, 0, 0, 40000, 12500);
     await assert.rejects(history(),/REFRESH_CLAIM/);
     const returnedHistory = await store.reviewTimeline(exportRequest(await claim(a)),'sandbox');
+    assert.ok(matchesTimeline(returnedHistory, await claim(a), true));
     assert.ok(returnedHistory.indexOf('PAYMENT_RETURNED')>returnedHistory.indexOf('RECONCILE'));
     const afterReturn = await snapshot();
     assert.throws(() => compareLocalClose(afterReturn, grant, posting), /REFRESH_CLAIM/);

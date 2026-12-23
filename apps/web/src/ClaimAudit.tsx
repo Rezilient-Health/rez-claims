@@ -1,4 +1,4 @@
-import { planReasons, timelineHeader } from '@rez-claims/contracts';
+import { planReasons, matchesTimeline } from '@rez-claims/contracts';
 import { writtenSummary, absenceSummary, planPrefix, planSummary, supportSummary, supportStatus } from '@rez-claims/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CsvDownload } from './CsvDownload.js';
@@ -442,34 +442,6 @@ function Timeline(props: Source) {
       </ol>
     </>
   );
-}
-
-// The server quotes every cell and rejects embedded line breaks.
-function matchesTimeline(text: string, claim: Batch['claims'][number], full: boolean) {
-  const rows = text.split('\r\n');
-  const header = timelineHeader(full);
-  if (rows.shift() !== header || rows.pop() !== '') return false;
-  const expected = claim.updates.length + (claim.investigationSteps?.length ?? 0) +
-    (full ? 1 + claim.events.length + (claim.serviceReviews?.length ?? 0) : 0);
-  if (!expected || rows.length !== expected) return false;
-  const columns = header.split(',').length;
-  const events = new Set<string>();
-  let digest: string | undefined;
-  for (const row of rows) {
-    const cells = row.match(/"(?:[^"\r\n]|"")*"/g);
-    if (!cells || cells.length !== columns || cells.join(',') !== row) return false;
-    const values = cells.map(cell => cell.slice(1, -1));
-    const [id, receipt, source, revision] = values;
-    if (id !== claim.id || receipt !== claim.receipt || !source || !/^[a-f0-9]{64}$/.test(source) ||
-        (digest && source !== digest) || !revision || !/^\d+$/.test(revision) ||
-        Number(revision) > claim.version) return false;
-    digest = source;
-    const event = values[12];
-    if (event && events.has(event)) return false;
-    if (event) events.add(event);
-  }
-  return (claim.investigationSteps ?? []).every(step => events.has(step.event_id)) &&
-    claim.updates.every(update => !update.confirmation || events.has(update.confirmation.event_id));
 }
 
 function TimelineDownload({batch,claim}:{batch:string;claim:Batch['claims'][number]}) {
