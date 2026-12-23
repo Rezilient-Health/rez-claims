@@ -2,6 +2,10 @@
 
 RP-1724 and RP-1790 · Test worker only · [Routing diagram](workflows/schedule-gates.md)
 
+## Service evidence before pricing · RP-1736
+
+For the synthetic medical profile, read the statement period (DTP 434) at claim level. Require the corresponding SV1 or SV2 before accepting a service date (DTP 472) or line control (REF 6R). A misplaced segment sends the claim to Operations for source verification. Preserve the original receipt and request corrected data. Do not move fields between lines, compare partial amounts or link a replacement using the disputed evidence.
+
 ## Dated provider participation · RP-1731
 
 [Benefits workflow](workflows/provider.md) · Test hosts can provision a scoped `providerRoster` with the policy. Existing profiles have no roster gate by default. A roster version binds the organization, employer group, verified-through date and dated records. A version cannot name two different rosters in the same configuration. Once provisioned, retain the roster when revising that policy. Never infer authority from an 837 or the Demo.

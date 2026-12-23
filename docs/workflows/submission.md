@@ -8,7 +8,9 @@ B -->|Yes| D[Isolate claim and service lines]
 D --> Shape{Extra value after the CLM05 frequency?}
 Shape -->|Yes| Repair[Hold for source verification before pricing or original linkage]
 Repair --> F
-Shape -->|No| E{Complete and balanced?}
+Shape -->|No| SCOPE{Statement in header and service dates and controls after the corresponding service?}
+SCOPE -->|No| Repair
+SCOPE -->|Yes| E{Complete and balanced?}
 E -->|No| F[Operations requests corrected evidence]
 E -->|Yes| G{Identity and payer clear?}
 G -->|No| H[Benefits checks enrollment or payer order]
