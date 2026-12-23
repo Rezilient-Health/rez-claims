@@ -16,7 +16,7 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 ## December 23 · Investigation audit · RP-1721 and RP-1790
 
-The [history gate](workflows/review.md) withholds both CSVs when an investigation event lacks its step or a decline lacks a matching confirmation. Check the reviewer, team, evidence, claim revision and order before recording a successful export. The isolated investigation drill reproduced the incomplete download and now expects rejection with no export event. Manual review and valid signed decisions remain available. Live registration remains deferred to Lane 9.
+The [history gate](workflows/review.md) withholds review history, lifecycle history and review confirmation CSVs when an investigation event lacks its step or a decline lacks a matching confirmation. Check the reviewer, team, evidence, claim revision and order before recording a successful export. The isolated investigation drill reproduced the incomplete download and now expects rejection with no export event. An incomplete claim blocks the whole run report. Individual reports for other verified claims remain available. Live registration remains deferred to Lane 9.
 
 ## December 23 · Candidate CI evidence · RP-1755 and RP-1720
 

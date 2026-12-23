@@ -391,8 +391,15 @@ await browserSandbox((lab) =>
       )).rows[0].count;
       assert.equal((await history(audited)).status, 200);
       assert.equal((await history(audited, { lifecycle: lifecycle(audited) })).status, 200);
+      const claimRoute = 'review-audit.csv?batch=' + batch + '&claim=' + zero.id;
+      const download = async path => (await api.request(observer.jwt, undefined, path)).status;
+      assert.equal(await download(claimRoute), 200);
+      assert.equal(await download(runRoute), 200);
       const beforeInvalid = await exportCount();
       const invalidExport = async investigations => {
+        assert.equal(await download(claimRoute), 412);
+        assert.equal(await download(runRoute), 412);
+        assert.equal(await download('review-audit.csv?batch=' + batch + '&claim=' + active.id), 200);
         for (const extra of [{}, { lifecycle: lifecycle(audited) }])
           assert.equal((await history(audited, { investigations, ...extra })).status, 412);
       };
