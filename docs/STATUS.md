@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1746 · 5.5 Remittance generation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1803 · 5.7 Epic crosswalk · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 5.5–5.6 Remittance generation and delivery
+
+RP-1746 and RP-1747 · Verify surviving trace and approval records against the archived 835 before local release. Block a different trace from reusing the original control after pickup even when the approval file is lost. Benefits checks any copay shifted to another service even if payment totals balance.
+
+Synthetic 837P and 837I coverage includes lost approval, damaged archive and shifted responsibility. Four remittance cases passed at five widths. The revised delivery diagram awaits approval. Partner delivery remains disabled.
 
 ## December 22 · 5.3–5.4 Bank authorization and ledger recovery
 
@@ -434,15 +440,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.4 Ledger and settlement · local, pending acceptance |
-| Current item | 5.5 Remittance generation · RP-1746 |
+| Previous item | 5.6 Release and delivery · local, pending acceptance |
+| Current item | 5.7 Epic crosswalk · RP-1803 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-bank-recovery-checks / 1496780 |
-| Scope / paths | 835 test generation, payment evidence and release controls |
-| Next concrete step | Verify the signed professional and institutional 835 allocation and adjustment boundaries. |
-| Next item in phase | 5.6 Release and delivery |
-| Next queued package | 5.6 Release and delivery |
+| Branch / base | work/rp-1747-archived-control / 096338f |
+| Scope / paths | Posting references, workqueue exceptions and reversal evidence |
+| Next concrete step | Verify HB and PB posting evidence independently of pickup and acknowledgment. |
+| Next item in phase | 5.8 Posting exceptions |
+| Next queued package | 5.8 Posting exceptions |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 487 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

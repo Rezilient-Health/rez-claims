@@ -91,6 +91,19 @@ const cases = [
     },
   ],
   [
+    'Copay moved between services',
+    'COPAY_AUTHORITY',
+    'Benefits',
+    'Match responsibility to the approved claim, service and revision before release',
+    ({ batch }) => {
+      const [first, second] = batch.claims[0].lines;
+      second.responsibility = first.responsibility;
+      second.contractual -= first.responsibility;
+      first.contractual += first.responsibility;
+      first.responsibility = 0;
+    },
+  ],
+  [
     'Stale copay',
     'COPAY_AUTHORITY',
     'Benefits',

@@ -66,6 +66,7 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | 837P | Negative amount | TEST_AMOUNT | Finance | Verify the adjustment and route any reversal separately |
 | 837P | Changed service modifiers | ALLOCATION_MISMATCH | Pricing | Compare the ordered 837 modifiers with the approved service and reprice any correction |
 | 837P | Invalid date | SERVICE_EVIDENCE | Claims Review | Compare service dates to the archived 837 and request correction |
+| 837P | Copay moved between services | COPAY_AUTHORITY | Benefits | Match responsibility to the approved claim, service and revision before release |
 | 837P | Stale copay | COPAY_AUTHORITY | Benefits | Obtain responsibility approval for the current version |
 | 837P | Line variance | LINE_BALANCE | Pricing | Reconcile the service charge, adjustment and responsibility |
 | 837P | Claim variance | CLAIM_BALANCE | Finance | Tie claim totals to the accepted service lines |
@@ -81,6 +82,7 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | 837I | Negative amount | TEST_AMOUNT | Finance | Verify the adjustment and route any reversal separately |
 | 837I | Changed service modifiers | ALLOCATION_MISMATCH | Pricing | Compare the ordered 837 modifiers with the approved service and reprice any correction |
 | 837I | Invalid date | SERVICE_EVIDENCE | Claims Review | Compare service dates to the archived 837 and request correction |
+| 837I | Copay moved between services | COPAY_AUTHORITY | Benefits | Match responsibility to the approved claim, service and revision before release |
 | 837I | Stale copay | COPAY_AUTHORITY | Benefits | Obtain responsibility approval for the current version |
 | 837I | Line variance | LINE_BALANCE | Pricing | Reconcile the service charge, adjustment and responsibility |
 | 837I | Claim variance | CLAIM_BALANCE | Finance | Tie claim totals to the accepted service lines |

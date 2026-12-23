@@ -205,42 +205,46 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     return this.store('inbound', key, input);
   }
 
-  // Rehearsals written before trace indexing only have control receipts.
-  // Inspect just this adapter's private 835 approval records. Never scan inbound files.
+  // After pickup either private index may be the only surviving evidence.
+  // Read both directions and verify each distinct release against its 835.
   async assertTraceAvailable(
     trace: string,
     control: string,
-    matchesLegacy: (bytes: Uint8Array, control: string, trace: string) => boolean,
+    matchesArchive: (bytes: Uint8Array, control: string, trace: string) => boolean,
   ) {
     await this.path('archive', 'directory-check');
     const keys = await readdir(join(this.root, 'archive'));
+    const byControl = new Map<string, Buffer>();
+    const byTrace = new Map<string, Buffer>();
     for (const key of keys) {
-      if (!/^approval-[0-9]{9}\.json$/.test(key)) continue;
-      const priorControl = key.slice(9, 18);
-      let prior;
+      if (!/^(?:approval-[0-9]{9}|trace-[a-f0-9]{64})\.json$/.test(key)) continue;
+      let priorControl: string;
+      let priorTrace: string;
       try {
         const proof = await this.readFile(await this.path('archive', key));
-        prior = parseSyntheticObject(proof);
-        if (typeof prior.trace !== 'string' || !/^SYN-[A-Z0-9-]{1,32}$/.test(prior.trace) ||
-            prior.key !== 'test-' + priorControl + '.835' || typeof prior.digest !== 'string')
+        const prior = parseSyntheticObject(proof);
+        const match = typeof prior.key === 'string' && /^test-([0-9]{9})\.835$/.exec(prior.key);
+        if (!match || typeof prior.trace !== 'string' || !/^SYN-[A-Z0-9-]{1,32}$/.test(prior.trace) ||
+            typeof prior.digest !== 'string') throw Error('VERIFY_PUBLICATION');
+        priorControl = match[1]!;
+        priorTrace = prior.trace;
+        if (key !== 'approval-' + priorControl + '.json' &&
+            key !== 'trace-' + hash(Buffer.from(priorTrace)) + '.json')
           throw Error('VERIFY_PUBLICATION');
-        const indexKey = 'trace-' + hash(Buffer.from(prior.trace)) + '.json';
-        const index = await this.readFile(await this.path('archive', indexKey)).catch(error => {
-          if (isCode(error, 'ENOENT')) return null;
-          throw error;
-        });
-        if (index) {
-          if (!index.equals(proof)) throw Error('VERIFY_PUBLICATION');
-        } else {
-          // After pickup a legacy approval may be the last link to the original trace.
-          const original = await this.readVerifiedArchive(prior.digest);
-          if (!original || !matchesLegacy(original, priorControl, prior.trace))
-            throw Error('VERIFY_PUBLICATION');
+        const existing = byControl.get(priorControl) ?? byTrace.get(priorTrace);
+        if (existing) {
+          if (!existing.equals(proof)) throw Error('VERIFY_PUBLICATION');
+          continue;
         }
+        const original = await this.readVerifiedArchive(prior.digest);
+        if (!original || !matchesArchive(original, priorControl, priorTrace))
+          throw Error('VERIFY_PUBLICATION');
+        byControl.set(priorControl, proof);
+        byTrace.set(priorTrace, proof);
       } catch {
         throw Error('VERIFY_PUBLICATION');
       }
-      if ((prior.trace === trace) !== (key === 'approval-' + control + '.json'))
+      if ((priorTrace === trace) !== (priorControl === control))
         throw Error('OBJECT_CONTENT_CONFLICT');
     }
   }
