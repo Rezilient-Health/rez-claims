@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1738 · 4.8 Zero-pay resolution · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.1 Funding and payees · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Funding and payees · RP-1750
+
+Finance checks one audit record per enrollment, Pricing comparison and required Benefits finding. Duplicate records withhold recipient and funding details for the affected claim. The enrollment audit is append-only. No payment authority changes. Verified the enrollment drill and both responsive Finance hold views. Workflow approval remains open.
+
+## December 23 · Lane 4 local exit
+
+PRs #320–322 passed head CI. At bac64f1, copay, family deductible, reversal and rollover drills passed. Both 14-claim worker runs rejected shifted service amounts. RP-1731 remains open under R06 and R15 for covered services, liability, roster sources and identity authority.
 
 ## December 23 · Zero-payment schedule evidence · RP-1738
 
@@ -635,15 +643,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.7 Duplicate prevention · awaiting review |
-| Current item | 4.8 Zero-pay resolution · RP-1738 |
+| Previous item | 4.9–4.11 Local checks passed · decisions open |
+| Current item | 5.1 Funding and payees · RP-1750 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1738-schedule-import-evidence / fedd026 |
-| Scope / paths | Zero-payment schedule evidence · D3 |
-| Next concrete step | Verify benefit calculations and deductible history after reversals. |
-| Next item in phase | 4.9 Benefit design · RP-1737 |
-| Next queued package | 4.9 Benefit design · RP-1737 |
+| Branch / base | work/rp-1750-payee-signoffs / bac64f1 |
+| Scope / paths | Payee decision history · G1 |
+| Next concrete step | Verify grouped reservations, shortages and independent approval. |
+| Next item in phase | 5.2 Payment runs · RP-1750 |
+| Next queued package | 5.2 Payment runs · RP-1750 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 504 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
