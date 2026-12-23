@@ -74,7 +74,19 @@ await browserSandbox(async ({ db, url, root, name }) => {
       await assert.rejects(jobs.fail(partial), /STALE_LEASE/);
     }
     assert.equal(effects, 0);
+    // Expiry must fence a callback even before a replacement worker starts.
+    // Move the timestamp in the same transaction to model expiry during persistence.
+    await assert.rejects(jobs.complete(abandoned, async tx => {
+      await tx.$executeRaw`UPDATE claim_jobs SET locked_at=now()-interval '1 hour'
+        WHERE id=${abandoned.id}::uuid`;
+      await tx.audit_events.create({ data: { entity: 'claim_job', entity_id: abandoned.id,
+        action: 'STALE_TEST_WRITE', actor: 'system' } });
+    }), /STALE_LEASE/);
+    assert.equal((await db.query("SELECT id FROM audit_events WHERE entity_id=$1 AND action='STALE_TEST_WRITE'", [abandoned.id])).rowCount, 0);
     await expire(recovered.job_id);
+    await assert.rejects(jobs.complete(abandoned, persist), /STALE_LEASE/);
+    await assert.rejects(jobs.fail(abandoned), /STALE_LEASE/);
+    assert.equal(effects, 0);
     const [stalled] = await engineering();
     assert.equal(stalled.kind, "Job stalled");
     assert.equal(stalled.job.status, "RUNNING");
@@ -93,6 +105,8 @@ await browserSandbox(async ({ db, url, root, name }) => {
     await due(exhausted.job_id);
     const last = await jobs.take(randomUUID(), exhausted.job_id);
     await expire(exhausted.job_id);
+    await assert.rejects(jobs.fail(last), /STALE_LEASE/);
+    await assert.rejects(jobs.complete(last, persist), /STALE_LEASE/);
     assert.equal((await engineering())[0].job.lastFailure, "TRANSIENT");
     assert.equal(await jobs.recoverOne(last.id), "DEAD");
     await worker.close();

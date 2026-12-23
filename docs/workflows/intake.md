@@ -84,10 +84,15 @@ AR --> AX
 AS --> AX
 AX -->|No| AY[Roll back the change and its audit entry. Sign in and reload]
 AX -->|Yes| AZ[Save evidence and audit together]
-H --> LEASE{Job and lease both present and current?}
+H --> LEASE{Job and lease current after locking?}
 LEASE -->|No| STALE[Discard stale callback without changing the job]
 LEASE -->|Yes| MATCH{Receipt, transaction, claim and queued revision match?}
-MATCH -->|Yes| PRICED[Commit pricing with the job completion audit]
+MATCH -->|Yes| FRESH{Lease still current after pricing?}
+FRESH -->|No| ROLLBACK[Roll back pricing and completion audit together]
+ROLLBACK --> RECOVER[Recover the expired attempt once]
+STALE -->|Expired and still running| RECOVER
+RECOVER --> RETRY
+FRESH -->|Yes| PRICED[Commit pricing with the job completion audit]
 MATCH -->|Mismatch or processing error| RETRY{Attempts left?}
 RETRY -->|Yes| I[Retry with the same receipt after backoff]
 I --> H
