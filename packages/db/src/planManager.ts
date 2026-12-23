@@ -99,14 +99,14 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   const linked = requests.find((r) => r.decision?.action !== 'reject' && r.links.some((l) => l.claim === id));
   // A historical claim link prevents duplicate submissions but cannot override
   // the current comparison or disclose an unrelated enrollment's request.
-  const visibleLink = linked && linked.line.group === result.group &&
+  const visibleLink = result.status !== 'Conflicting provisions' && linked && linked.line.group === result.group &&
     linked.line.reference.plan === result.plan && linked.line.service === line.code &&
     linked.line.reference.start <= line.serviceDate && line.serviceDate <= linked.line.reference.end &&
     (!linked.decision || result.status === 'Matched') ? linked : undefined;
   const previous = requests.filter(r => proposal && samePlan(r.line, proposal));
   const base = Math.max(0, ...previous.map(r => r.version));
   const correction = pendingCorrection(previous,proposal,evidence?.written);
-  const reviewable = !correction &&
+  const reviewable = result.status !== 'Conflicting provisions' && !correction &&
     !!proposal && !!evidence?.written &&
     !linked &&
     !previous.some(r => {

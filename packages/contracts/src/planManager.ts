@@ -123,6 +123,14 @@ export const PlanFinding = z.object({
     ])
     .optional(),
   status: z.string(),
+  conflicts: z.array(z.strictObject({
+    revision: z.int().positive(),
+    kind: PlanReference.shape.kind,
+    section: PlanReference.shape.section,
+    document: PlanReference.shape.version,
+    start: z.iso.date(),
+    end: z.iso.date(),
+  })).min(2).optional(),
   group: scope.optional(),
   plan: scope.optional(),
   request: id.optional(),

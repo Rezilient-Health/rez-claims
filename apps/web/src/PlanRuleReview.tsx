@@ -1,4 +1,4 @@
-import { ClaimPlan, PendingProvision, useClaimPlan } from './PlanManager.js';
+import { ClaimPlan, ProvisionConflict, PendingProvision, useClaimPlan } from './PlanManager.js';
 import { decisions } from './decisionLibrary.js';
 import { useState } from 'react';
 import {
@@ -126,6 +126,8 @@ export function PlanRuleReview({claim,disabled,submit}: {
   };
   return <section className="zero-decision plan-check" aria-label="Plan rule review">
     <div className="zero-heading">
+      {!requesting && row && !lookup.isFetching && status === 'Conflicting provisions' &&
+        <ProvisionConflict row={row} />}
       {requesting && <ClaimPlan id={claim.id} revision={claim.version} />}
       <small>{claim.escalated ? 'Benefits' : 'Claims Review'} · Plan evidence</small>
       <h3>{comparing ? '3 · Verify the rule' : requesting

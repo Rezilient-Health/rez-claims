@@ -142,8 +142,13 @@ test('competing publications at the same revision never select a rule by input o
   for (const event of competing) event.line.reference.section = 'OTHER';
   for (const history of [[...events, ...competing], [...competing, ...events]]) {
     assert.equal(resolvePlan(history, [coverage], input).version, 1);
-    assert.deepEqual(resolvePlan(history, [coverage], { ...input, asOf: '2026-04-01T00:00:00Z' }),
-      { group, plan, status: 'Conflicting provisions' });
+    const result = resolvePlan(history, [coverage], { ...input, asOf: '2026-04-01T00:00:00Z' });
+    assert.equal(result.status, 'Conflicting provisions');
+    assert.equal(result.group, group);
+    assert.equal(result.plan, plan);
+    assert.equal(result.request, undefined);
+    assert.deepEqual(result.conflicts?.map(c => c.section).sort(), [events[2]!.line.reference.section, 'OTHER'].sort());
+    assert.ok(result.conflicts?.every(c => c.revision === 2));
     const correction = version(3, '2026-04-02T00:00:00Z');
     assert.equal(resolvePlan([...history, ...correction], [coverage],
       { ...input, asOf: '2026-05-01T00:00:00Z' }).version, 3);
@@ -154,4 +159,20 @@ test('a backdated decision cannot expose a proposal unknown at the lookup cutoff
   const future = version(2, '2026-03-01T00:00:00Z');
   future[1]!.at = coverage.recordedAt;
   assert.equal(resolvePlan([...events, ...future], [coverage], input).version, 1);
+});
+
+test('dated conflict evidence excludes replaced terms, unrelated services and future decisions', () => {
+  const overlap = version(3, coverage.recordedAt, '2026-01-02');
+  const other = version(4, coverage.recordedAt, '2026-01-03');
+  other[0]!.line.service = 'UNRELATED';
+  const future = version(5, '2027-01-01T00:00:00Z');
+  const history = [...events, ...overlap, ...other, ...future];
+  const query = { ...input, date: end, asOf: '2026-05-01T00:00:00Z' };
+  const finding = resolvePlan(history, [coverage], query);
+  assert.equal(finding.status, 'Conflicting provisions');
+  assert.deepEqual(finding.conflicts?.map(c => c.revision), [2, 3]);
+  assert.deepEqual(resolvePlan(history.slice().reverse(), [coverage], query), finding);
+  assert.equal(resolvePlan(history, [coverage], { ...query, submittedGroup: 'SYN-OTHER' }).conflicts, undefined);
+  assert.equal(resolvePlan(history, [coverage, coverage], query).conflicts, undefined);
+  assert.equal(resolvePlan(history, [coverage], { ...query, date: start }).version, 2);
 });
