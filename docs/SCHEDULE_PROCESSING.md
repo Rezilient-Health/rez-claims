@@ -166,7 +166,7 @@ Finance compares the corrected schedule total with the settled amount, remitted 
 
 ## Corrected 835 history · RP-1746
 
-The optional correctionStaging control requires replacementComparison and adjustmentReview. Supply the original, reversal and subsequent test files with approved digests in the server-side prior snapshot before proposing the adjustment. A changed file or changed settlement invalidates the old review. Retain the hold and refer stale authorizations to Finance. Posting-only differences do not require an 835.
+The optional correctionStaging control requires replacementComparison and adjustmentReview. Supply the original, reversal and subsequent test files with approved digests in the server-side prior snapshot before proposing the adjustment. A changed file or changed settlement invalidates the old review. Retain the hold and refer stale authorizations to Finance. Posting-only differences do not require an 835. For both voids and replacements, read the element separator from ISA. Compare each payment, trace, payee and claim field in place, including empty fields. The test profile rejects merged fields and composite or repeated values even with a matching approved digest. Keep invalid files on hold.
 
 For a remittance-only correction the subsequent 835 and its audit export report the verified bank payment. For a supplement or recovery they report the corrected schedule total. For example, if the first 835 reports $1, the bank settled $9 and the corrected schedule totals $30, Finance reverses the $1 remittance and reports $9. The remaining $21 pricing difference requires separate review. Staging does not move money.
 

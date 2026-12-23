@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1746 · 2.8 Corrected remittance · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1730 · 3.1 Schedule intake · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 2.8 Corrected remittance and 2.9 financial authority
+
+RP-1746 · A test 835 using an alternate element separator could combine two fields and still pass a comparison. Voids and all three replacement documents now preserve the parsed fields, including empty positions. Verified the valid alternative and malformed versions. Passed 480 tests, managed processing, Finance inbox with concurrent staging and audit download, and workflow rendering at phone, tablet and desktop widths. Replaying the two-line correction preserved the original and produced one staged chain. No external delivery or ledger movement.
+
+RP-1802 · [R09](DECISIONS.md#financial-authority-and-deadlines--rp-1802--r09) remains open for Finance and the contract owner. Written permissions, limits, deadlines and posting evidence are still required. Carry this decision forward while reviewing schedule intake. Workflow approval and partner validation remain open.
 
 ## December 22 · 2.7 Finance evidence after decline
 
@@ -330,15 +336,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.7 Underpayment and overpayment · local, pending acceptance |
-| Current item | 2.8 Corrected remittance · RP-1746 |
+| Previous item | 2.8 Corrected remittance · local, pending acceptance |
+| Current item | 3.1 Schedule intake · RP-1730 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1802-proposal-evidence / 1e8d56f |
-| Scope / paths | Finance dispute evidence, schedule workflow and browser checks |
-| Next concrete step | Verify the linked 835 chain against changed evidence, repeated submissions and concurrent staging. |
-| Next item in phase | 2.9 Authority |
-| Next queued package | 2.9 Authority |
+| Branch / base | work/rp-1746-correction-fields / d929fa0 |
+| Scope / paths | Void and replacement test 835 field validation, schedule workflow and Finance drills |
+| Next concrete step | Verify signed source and workbook intake against dates, precision, settings, duplicate and overlapping entries. |
+| Next item in phase | 3.2 Plan resolution |
+| Next queued package | 3.2 Plan resolution |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

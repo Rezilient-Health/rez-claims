@@ -93,6 +93,20 @@ const prior = {
 };
 const voidItem = inspectTestSubmissions(file('P-void'))[0];
 assert.equal(verifiedSettlement(voidItem, prior, 'REVIEW_REVERSAL_AND_835').authorized, true);
+// A literal asterisk in a value is not an element boundary in this interchange.
+const alternate835 = document.replaceAll('*', '|');
+for (const [from, to] of [
+  ['I|0', 'I|0'],
+  ['I|0', 'I*0'],
+  ['1|CORR', '1*CORR'],
+  ['PE|SAMPLE', 'PE*SAMPLE'],
+  ['0||SYN-ORIGINAL', '0|*SYN-ORIGINAL'],
+]) {
+  const changed = alternate835.replace(from, to);
+  const correction = { ...prior.correction, document: changed, approvedDigest: hash(changed) };
+  const result = verifiedSettlement(voidItem, { ...prior, correction }, 'REVIEW_REVERSAL_AND_835');
+  assert.equal(result.authorized, from === to);
+}
 for (const [from, to] of [
   ['ISA*00*          ', 'ISA*01*SYNTHETIC '],
   ['*00*          *ZZ*SYN-REZ', '*00*TEST      *ZZ*SYN-REZ'],

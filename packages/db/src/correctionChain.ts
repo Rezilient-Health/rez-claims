@@ -62,19 +62,18 @@ export function verifyCorrectionChain(item: Submission, a: Adjustment, input: un
       !trace ||
       controls.has(control) ||
       traces.has(trace) ||
-      s[4]?.join('*') !== 'TRN*1*' + trace ||
-      s[5]?.join('*') !== 'N1*PE*SAMPLE PROVIDER*XX*' + files!.provider ||
-      s[6]?.join('*') !==
-        [
-          'CLP',
-          ref,
-          reverse ? '22' : '1',
-          decimal(billed),
-          decimal(paid),
-          '0',
-          '',
-          item.prior[0],
-        ].join('*')
+      !isDeepStrictEqual(s[4], ['TRN', '1', trace]) ||
+      !isDeepStrictEqual(s[5], ['N1', 'PE', 'SAMPLE PROVIDER', 'XX', files!.provider]) ||
+      !isDeepStrictEqual(s[6], [
+        'CLP',
+        ref,
+        reverse ? '22' : '1',
+        decimal(billed),
+        decimal(paid),
+        '0',
+        '',
+        item.prior[0],
+      ])
     )
       throw Error('UNMATCHED_DOCUMENT');
     controls.add(control);

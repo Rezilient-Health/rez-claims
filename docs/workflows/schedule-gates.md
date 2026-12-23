@@ -50,7 +50,7 @@ SECONDHOLD --> CLOSE
 DECLINED -->|No| ESC
 DECLINED -->|Confirmed no change| CLOSE
 APPROVE -->|Approve once| QUAR[Record authorization only and retain payment hold]
-QUAR --> LINK{Current authorization and verified test documents?}
+QUAR --> LINK{Current authorization and exact 835 fields for all three files?}
 LINK -->|Missing or inconsistent| FH
 LINK -->|Complete| BASIS835{Authorized adjustment}
 BASIS835 -->|Remittance only| PAID835[Report verified bank amount and retain separate pricing discrepancy]
@@ -180,7 +180,7 @@ R -->|Paid replacement| HOLDPAY[Keep payment blocked pending independent adjustm
 R --> S{Original settlement matched and acknowledged?}
 S -->|No| T[Hold for reconciliation]
 S -->|Yes| U[Finance confirms settlement]
-U --> V{Verified void and approved test correction?}
+U --> V{Verified void and exact fields in the approved test 835?}
 V -->|No| T
 V -->|Yes| W[Finance confirms one local reversal]
 W -->|Failed| T

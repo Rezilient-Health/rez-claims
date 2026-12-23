@@ -1,9 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { inspectEnvelope } from '@rez-claims/x12';
 
 // Only the provisioned, informational correction profile can be quarantined.
 // A matching digest alone does not prove the sender, destination or purpose.
 export function testCorrectionEnvelope(document: string) {
-  const { segments } = inspectEnvelope(Buffer.from(document), {
+  const { segments, repetition, component } = inspectEnvelope(Buffer.from(document), {
     usage: 'T',
     versions: ['005010X221A1'],
   });
@@ -25,7 +26,11 @@ export function testCorrectionEnvelope(document: string) {
     group[3] !== 'SYN-INBOX' ||
     group[7] !== 'X' ||
     transaction?.[1] !== '835' ||
-    payment?.join('*') !== 'BPR*I*0*C*NON'
+    !isDeepStrictEqual(payment, ['BPR', 'I', '0', 'C', 'NON']) ||
+    // This test profile has scalar fields only. Preserve ISA element boundaries.
+    segments.slice(3, 7).some((row) =>
+      row.some((field) => field.includes(repetition) || field.includes(component)),
+    )
   )
     throw Error('UNMATCHED_DOCUMENT');
   return segments;
