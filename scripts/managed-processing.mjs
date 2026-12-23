@@ -1386,6 +1386,20 @@ await browserSandbox(async ({ url, db, root }) => {
     await tick();
     resumed = (await w.inbox(signer)).rows.filter(r => r.codingHistory?.length);
     assert.equal(resumed.length, 2);
+    for (const row of resumed) {
+      assert.equal(row.rateEvidence, undefined);
+      const selected = async () => (await w.inbox(signer, row.fingerprint)).rows.find(r => r.taskId === row.taskId);
+      const digest = (await db.query("SELECT evidence->>'archive' AS sha FROM local_schedule_tasks WHERE id=$1", [row.taskId])).rows[0].sha;
+      const bytes = files.get(digest);
+      assert.ok(bytes);
+      try {
+        files.delete(digest);
+        assert.equal((await selected()).archiveCheck, 'UNAVAILABLE', 'A rechecked coding task needs the original 837');
+      } finally {
+        files.set(digest, bytes);
+      }
+      assert.equal((await selected()).archiveCheck, 'VERIFIED');
+    }
     const revisedMapping = await mappingRow();
     const finalCheck = await w.process(settings.receipts[0].id, 1);
     const finalPricing = (await w.inbox(signer)).rows.find(r => r.taskId === finalCheck.taskId);
@@ -1419,8 +1433,10 @@ await browserSandbox(async ({ url, db, root }) => {
         await filter.selectOption('Waiting');
         assert.equal(await panel.locator('.schedule-row').count(), 1);
         await panel.getByText('Await Revenue Integrity confirmation').waitFor();
+        await panel.getByText('Revenue Integrity follow-up', { exact: true }).waitFor();
         await filter.selectOption('Review');
         await panel.getByText('Check the revised mapping and record the response').waitFor();
+        await panel.getByText('Internal mapping review', { exact: true }).waitFor();
         assert.equal(await panel.getByText('Await Revenue Integrity confirmation').count(), 0);
         await filter.selectOption('Recorded');
         await panel.getByText('No tasks match this filter.').waitFor();
@@ -1433,13 +1449,30 @@ await browserSandbox(async ({ url, db, root }) => {
         }
         for (const row of resumed) {
           const source = row.codingHistory[0].route === 'SOURCE_CODING';
-          if (source) await filter.selectOption('Waiting');
+          if (source) {
+            await respond(row, 1, 'SYN-CHANGE', 'CORRECTION_REQUIRED');
+            await respond(row, 2, 'SYN-PENDING', 'INCOMPLETE');
+            await assert.rejects(
+              w.command(signer, { ...follow(row, 3), action: 'CLOSE_REQUEST' }), /REVIEW_NOT_ALLOWED/,
+            );
+            await page.reload();
+            await filter.selectOption('Waiting');
+            await panel.getByText('Await a corrected 837').waitFor();
+            await panel.getByText(/Pricing · Line 2 · Under one day open/).waitFor();
+          }
+          const sha = (await db.query("SELECT evidence->>'archive' AS sha FROM local_schedule_tasks WHERE id=$1", [row.taskId])).rows[0].sha;
+          const original = files.get(sha);
+          try {
+            files.set(sha, Buffer.from('mismatch'));
+            await panel.locator('.schedule-row').filter({ hasText: row.taskId.slice(0, 8) }).click();
+            await panel.getByText('Original 837 unavailable').waitFor();
+            assert.equal(await panel.getByRole('region', { name: 'Pricing follow-up' }).count(), 0);
+          } finally {
+            files.set(sha, original);
+          }
+          await panel.getByRole('button', { name: 'Check original 837 again' }).click();
           await panel
-            .locator('.schedule-row')
-            .filter({ hasText: row.taskId.slice(0, 8) })
-            .click();
-          await panel
-            .getByText(source ? /Coding confirmation still needed/ : /Rechecked against entry P2/)
+            .getByText(source ? /Await a separate corrected 837/ : /Rechecked against entry P2/)
             .waitFor();
           for (const width of [320, 1440]) {
             await page.setViewportSize({ width, height: 900 });
@@ -1464,6 +1497,7 @@ await browserSandbox(async ({ url, db, root }) => {
           await box
             .getByLabel('Response finding')
             .selectOption(source ? 'CODE_CONFIRMED' : 'MAPPING_CONFIRMED');
+          if (source) await box.getByText(/despite the earlier correction request/).waitFor();
           await box.getByRole('checkbox').check();
           assert.ok(await button('Save response').isDisabled());
           await box.getByLabel('Evidence reference').fill('SYN-FINAL2');
@@ -1485,7 +1519,7 @@ await browserSandbox(async ({ url, db, root }) => {
           assert.ok(await button('Close request').isDisabled());
           await box.getByRole('checkbox').check();
           await interruptSchedule(newToken, {
-            ...follow(row, source ? 2 : 4), action:'CLOSE_REQUEST',
+            ...follow(row, 4), action:'CLOSE_REQUEST',
           }, 'local_coding_events');
           await button('Close request').click();
           await box.getByText(/Only this request is closed/).waitFor();
@@ -1494,7 +1528,7 @@ await browserSandbox(async ({ url, db, root }) => {
             .locator('.schedule-row')
             .filter({ hasText: row.taskId.slice(0, 8) })
             .click();
-          await box.getByText('Response history · ' + (source ? 3 : 5)).click();
+          await box.getByText('Response history · 5').click();
           await box.getByText(/Received.*FINAL2|FINAL2.*Received/).waitFor();
           assert.equal(await button('Close request').count(), 0);
           const updated = (await w.inbox(signer)).rows.find((r) => r.taskId === row.taskId);
@@ -1502,11 +1536,11 @@ await browserSandbox(async ({ url, db, root }) => {
           await panel.getByLabel('Finding', { exact: true }).waitFor();
           assert.deepEqual(
             updated.codingHistory[0].events.map((e) => e.result),
-            source ? ['INCOMPLETE', 'CODE_CONFIRMED', 'CLOSED'] :
+            source ? ['INCOMPLETE', 'CORRECTION_REQUIRED', 'INCOMPLETE', 'CODE_CONFIRMED', 'CLOSED'] :
               ['INCOMPLETE', 'CORRECTION_REQUIRED', 'INCOMPLETE', 'MAPPING_CONFIRMED', 'CLOSED'],
           );
           await assert.rejects(
-            w.command(signer, { ...follow(row, source ? 3 : 5), action: 'CLOSE_REQUEST' }),
+            w.command(signer, { ...follow(row, 5), action: 'CLOSE_REQUEST' }),
             /STALE_REVIEW/,
           );
           const audit = await db.query(

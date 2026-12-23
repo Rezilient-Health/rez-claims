@@ -1,5 +1,5 @@
 import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
-import { reviewStates, scheduleQueueItem } from './scheduleQueue.js';
+import { codingAge, openCodingRequest, reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp } from './CodingFollowUp.js';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -205,8 +205,8 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
   const openRequest = (r: ScheduleInbox['rows'][number]) =>
     r.disputes?.some(
       (d) => d.events.at(-1)?.decision !== 'NO_CHANGE' || d.requestId === r.taskId,
-    ) || r.codingHistory?.some((request) => request.events.at(-1)?.result !== 'CLOSED');
-  const queue = data.rows.map((row) => ({ row, ...scheduleQueueItem(row) }));
+    ) || !!openCodingRequest(r);
+  const queue = data.rows.map((row) => ({ row, coding: openCodingRequest(row), ...scheduleQueueItem(row) }));
   const count = (state: string) => queue.filter((item) => item.state === state).length;
   const visible = filter ? queue.filter((item) => item.state === filter) : queue;
   const offset = Math.min(page, Math.max(0, Math.ceil(visible.length / 5) - 1)) * 5;
@@ -323,7 +323,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
         </>
       ) : (
         <>
-          {visible.slice(offset, offset + 5).map(({ row, state, next }) => (
+          {visible.slice(offset, offset + 5).map(({ row, coding, state, next }) => (
             <article key={row.fingerprint}>
               <button
                 type="button"
@@ -339,9 +339,13 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
               >
                 <span>
                   <b>
-                    {row.exposure?.adjustment
-                      ? 'Replacement · ' + adjustmentLabels[row.exposure.adjustment.kind]
-                      : title(row.reason)}
+                    {coding
+                      ? coding.route === 'SOURCE_CODING'
+                        ? 'Revenue Integrity follow-up'
+                        : 'Internal mapping review'
+                      : row.exposure?.adjustment
+                        ? 'Replacement · ' + adjustmentLabels[row.exposure.adjustment.kind]
+                        : title(row.reason)}
                   </b>
                   <small>
                     {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
@@ -356,6 +360,9 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       ' · ' + row.rateEvidence.service + ' · ' + row.rateEvidence.date}
                   </small>
                   {next && <small className="queue-next">{next}</small>}
+                  {coding && (
+                    <small>Pricing · Line {coding.line} · {codingAge(coding)}</small>
+                  )}
                 </span>
                 <strong className="schedule-state" data-state={state}>
                   {selected === row.fingerprint ? 'Close' : state}
@@ -363,7 +370,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
               </button>
               {selected === row.fingerprint && (query.isPlaceholderData ? (
                 <p role="status">Loading task…</p>
-              ) : row.rateEvidence && role === 'pricing' && row.archiveCheck !== 'VERIFIED' ? (
+              ) : role === 'pricing' && row.archiveCheck !== 'VERIFIED' ? (
                 <div className="schedule-proof" role="alert">
                   <strong>Original 837 unavailable</strong>
                   <p>Ask Operations to verify the archived file against the receipt before continuing.</p>

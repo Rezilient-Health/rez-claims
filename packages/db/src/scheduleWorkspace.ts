@@ -191,7 +191,6 @@ export function scheduleWorkspace(
               AND t.evidence->>'owner'='pricing' AND t.evidence->>'archive'=f.sha256
               AND t.evidence->>'organization'=${profile.organization}
               AND t.evidence->>'group'=${profile.group}
-              AND t.evidence->'rateEvidence' IS NOT NULL
               AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id
                 AND n.ordinal=t.ordinal AND n.revision>t.revision)
             LIMIT 2`;
@@ -400,7 +399,7 @@ export function scheduleWorkspace(
                 : {}),
               ...(data.confirmedRoster ? { confirmedRoster: data.confirmedRoster } : {}),
               ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),
-              ...(data.rateEvidence && employee.role === 'pricing' && selected === row.fingerprint
+              ...(employee.role === 'pricing' && selected === row.fingerprint
                 ? { archiveCheck: verified?.task === row.taskId && verified.hash === data.archive
                   ? 'VERIFIED' : 'UNAVAILABLE' }
                 : {}),
