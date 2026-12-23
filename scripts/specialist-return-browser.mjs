@@ -98,13 +98,19 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     await button('Approve suggestion').click();
     const finding = await panel.getByLabel('Specialist note draft').inputValue();
     await panel.getByRole('button', { name: 'Save specialist note' }).click();
+    // Measure both controls in one layout frame as the drawer scrolls or resizes.
+    const verificationBounds = label => label.evaluate(el => {
+      const box = el.querySelector('input').getBoundingClientRect().toJSON();
+      const text = el.querySelector('span').getBoundingClientRect().toJSON();
+      if (!box.width || !box.height || !text.width || !text.height) throw Error('Missing verification control');
+      return { box, text };
+    });
     const checkLayout = async (scope) => {
       const region = scope.getByRole('region', { name: 'Pricing resolution' });
       const checkbox = region.getByRole('checkbox', { name: /I verified the service/ });
       await checkbox.waitFor();
       await checkbox.scrollIntoViewIfNeeded();
-      const box = await checkbox.boundingBox();
-      const text = await region.locator('label span').boundingBox();
+      const { box, text } = await verificationBounds(region.locator('label:has(input[type=checkbox])'));
       assert.ok(Math.abs(box.y - text.y) <= 2, 'Checkbox aligns with the first text line');
       assert.ok(text.x >= box.x + box.width + 8, 'Label sits beside the checkbox');
       assert.ok(text.x + text.width <= page.viewportSize().width, 'Label fits the viewport');
@@ -143,10 +149,9 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     for (const width of [1440, 768, 320]) {
       await page.setViewportSize({ width, height: 850 });
       await statement.scrollIntoViewIfNeeded();
-      const box = await statement.locator('input').boundingBox();
-      const text = await statement.locator('span').boundingBox();
+      const { box, text } = await verificationBounds(statement);
       assert.ok(Math.abs(box.y - text.y) <= 2 && text.x >= box.x + box.width + 8,
-        'Return verification checkbox aligns with the first line');
+        'Return verification checkbox aligns with the first line at ' + width + 'px ' + JSON.stringify({ box, text }));
       assert.ok(await statement.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
       if (process.env.CLAIMS_ROLE_SHOTS) await statement.screenshot({
         path: process.env.CLAIMS_ROLE_SHOTS + 'verification-' + width + '.png',

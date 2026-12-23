@@ -1,0 +1,640 @@
+{
+  "platform": {
+    "group": "Claim lifecycle",
+    "summary": "Follow a claim from FinThrive through provider payment and Epic posting.",
+    "steps": [
+      [
+        "Integrations",
+        "Receive the 837",
+        "Archive the original 837P or 837I from inbound S3. Check the file and claim acknowledgments."
+      ],
+      [
+        "Claims Review",
+        "Determine the amount",
+        "Verify coverage, provider and service lines. Apply the signed schedule and confirmed plan terms."
+      ],
+      [
+        "Finance",
+        "Pay and reconcile",
+        "Use WakeMed funding to pay the provider. Rezilient returns the 835 to FinThrive through outbound S3."
+      ]
+    ],
+    "question": "Do the payment, remittance and Epic posting agree?",
+    "yes": "Match the bank trace to the 835 and the separate hospital or professional posting record.",
+    "no": "Finance tracks the difference. A file acknowledgment alone cannot close the claim.",
+    "evidence": [
+      "Original 837",
+      "Signed schedule and plan",
+      "Bank trace, 835 and posting"
+    ]
+  },
+  "claims": {
+    "group": "Claim lifecycle",
+    "summary": "See which decisions must be confirmed before a claim can move to payment.",
+    "steps": [
+      [
+        "Finance · Rate review",
+        "Verify the schedule",
+        "Compare proposed rates with signed terms and independent test cases before use."
+      ],
+      [
+        "Claims Review",
+        "Review the claim",
+        "Compare the billed lines with eligibility, the allowed amount and any member share."
+      ],
+      [
+        "Finance",
+        "Check the payment",
+        "Verify approval and available funding. Match the provider payment with the remittance."
+      ]
+    ],
+    "question": "Is the amount supported by the evidence?",
+    "yes": "Record the human decision and proceed to the next authorized step.",
+    "no": "Keep payment on hold and assign the unresolved question to the responsible specialist.",
+    "evidence": [
+      "Rate comparison",
+      "Claim decision",
+      "Funding and settlement history"
+    ]
+  },
+  "exchange": {
+    "group": "File exchange",
+    "summary": "Keep the inbound claim and outbound remittance on their approved routes.",
+    "steps": [
+      [
+        "Administrator",
+        "Check the route",
+        "Verify the test profile, exchange direction, environment and folder ownership."
+      ],
+      [
+        "Integrations",
+        "Receive and archive",
+        "Read the inbound 837 from the FinThrive drop location. Verify the saved copy before processing."
+      ],
+      [
+        "Integrations",
+        "Track pickup",
+        "Place the approved response in the designated outbound location and retain delivery evidence."
+      ]
+    ],
+    "question": "Does the exchange match the configured route?",
+    "yes": "Record pickup and check the response. Epic posting is a separate check.",
+    "no": "Stop the affected direction. Verify the configuration and receipt history before replay.",
+    "evidence": [
+      "Profile revision",
+      "Archive fingerprint",
+      "Pickup and response records"
+    ]
+  },
+  "intake": {
+    "group": "File exchange",
+    "summary": "Establish exactly what arrived and which claims can enter review.",
+    "steps": [
+      [
+        "FinThrive",
+        "Submit the file",
+        "Deliver the professional or institutional transaction to the agreed inbound location."
+      ],
+      [
+        "Integrations",
+        "Preserve the original",
+        "Record the receipt and verify the archive, sender and control numbers."
+      ],
+      [
+        "Claims Operations",
+        "Check acceptance",
+        "Review envelope, transaction and claim results. Separate accepted claims from rejects."
+      ]
+    ],
+    "question": "Can the claim enter processing?",
+    "yes": "Carry its receipt and acknowledgment history into the next checks.",
+    "no": "Isolate the failure. Preserve the rejected file and link any corrected submission.",
+    "evidence": [
+      "Receipt and controls",
+      "Original file",
+      "999 and 277CA results"
+    ]
+  },
+  "submission": {
+    "group": "File exchange",
+    "summary": "Route each claim according to the enabled profile and type of submission.",
+    "steps": [
+      [
+        "Integrations",
+        "Recognize the form",
+        "Identify professional 837P or institutional 837I and verify the test envelope."
+      ],
+      [
+        "Claims Operations",
+        "Check supported scope",
+        "Check the employer, setting and enabled claim types before considering pricing."
+      ],
+      [
+        "Claims Review",
+        "Identify the request",
+        "Distinguish an original from a replacement or void. Locate the prior record when required."
+      ]
+    ],
+    "question": "Is there one supported route?",
+    "yes": "Continue with the checks for that form and frequency.",
+    "no": "Hold unsupported services or ambiguous originals. Do not infer a payable amount.",
+    "evidence": [
+      "Form and setting",
+      "Frequency code",
+      "Original payer reference"
+    ]
+  },
+  "duplicates": {
+    "group": "Claim review",
+    "summary": "Distinguish retransmission of a file from a second encounter.",
+    "steps": [
+      [
+        "Integrations",
+        "Compare controls",
+        "Check the file fingerprint, sender and control numbers against earlier receipts."
+      ],
+      [
+        "Claims Review",
+        "Compare encounters",
+        "Check identifiers, dates, provider and services against the possible match."
+      ],
+      [
+        "Claims Review",
+        "Record the finding",
+        "Link the prior submission and document why the encounter is the same or different."
+      ]
+    ],
+    "question": "Is a separate encounter supported?",
+    "yes": "Continue review with the signed comparison attached.",
+    "no": "Keep a duplicate from paying twice. Request specialist evidence if the match is uncertain.",
+    "evidence": [
+      "Control history",
+      "Both submissions",
+      "Encounter comparison"
+    ]
+  },
+  "enrollment": {
+    "group": "Coverage and rates",
+    "summary": "Link a person to the right employer and coverage on the service date.",
+    "steps": [
+      [
+        "Administrator",
+        "Set the group",
+        "Register the employer and the effective plan route. Keep the submitting partner separate."
+      ],
+      [
+        "Benefits",
+        "Compare enrollment",
+        "Check the patient, subscriber relationship, group and dates against the enrollment record."
+      ],
+      [
+        "Claims Review",
+        "Recheck eligibility",
+        "Use the verified individual record and retain the claim’s separate identifier."
+      ]
+    ],
+    "question": "Is there one effective match?",
+    "yes": "Use the dated enrollment to continue the eligibility review.",
+    "no": "Hold conflicting records for Benefits. Never merge patients based on a shared subscriber alone.",
+    "evidence": [
+      "Claims patient ID",
+      "Subscriber relationship",
+      "Effective enrollment"
+    ]
+  },
+  "provider": {
+    "group": "Coverage and rates",
+    "summary": "Resolve a missing provider without changing the submitted 837.",
+    "steps": [
+      [
+        "Claims Review",
+        "Identify the gap",
+        "Locate the provider role and service line that failed the dated roster check."
+      ],
+      [
+        "Benefits",
+        "Obtain a response",
+        "Request dated evidence from the roster owner and record the reply internally."
+      ],
+      [
+        "Benefits",
+        "Compare each line",
+        "Check the identifier, role and effective date for every affected service."
+      ]
+    ],
+    "question": "Does the reply support every required match?",
+    "yes": "Confirm the finding and return the affected services for revalidation.",
+    "no": "Keep unmatched lines on hold. Ask for a corrected or more complete roster.",
+    "evidence": [
+      "837 provider roles",
+      "Service dates",
+      "Roster version and reply"
+    ]
+  },
+  "plans": {
+    "group": "Coverage and rates",
+    "summary": "Correct a missing plan provision while preserving prior versions.",
+    "steps": [
+      [
+        "Benefits",
+        "Locate the provision",
+        "Match the employer, enrolled plan and service date. Check the existing plan version."
+      ],
+      [
+        "Benefits",
+        "Verify the source",
+        "Obtain written clarification externally. Record the document, section and effective dates internally."
+      ],
+      [
+        "Authorized reviewer",
+        "Review the revision",
+        "Compare the proposed rule with the source and inspect affected claims before activation."
+      ]
+    ],
+    "question": "Is the applicable provision verified?",
+    "yes": "Link the confirmed version and recheck the claim before a separate disposition.",
+    "no": "Request clarification or withdraw the request. Preserve the original hold and decision history.",
+    "evidence": [
+      "Enrollment",
+      "Plan section and version",
+      "Review and effective dates"
+    ]
+  },
+  "pricing": {
+    "group": "Coverage and rates",
+    "summary": "Determine the allowed amount for each supported service.",
+    "steps": [
+      [
+        "Claims Review",
+        "Read the service",
+        "Check the submitted code, setting, units, modifiers and any required revenue code."
+      ],
+      [
+        "Finance · Rate review",
+        "Match the rate",
+        "Find one signed entry for the correct group, provider and date of service."
+      ],
+      [
+        "Finance · Rate review",
+        "Compare the amount",
+        "For eligible per-unit services, multiply the verified rate by whole units and compare with charges."
+      ]
+    ],
+    "question": "Is each allowance supported?",
+    "yes": "Pass the line comparison to Claims Review for plan and payable checks.",
+    "no": "Hold missing, conflicting, zero or excessive allowances. Verify the contract before repricing.",
+    "evidence": [
+      "837 service lines",
+      "Dated schedule entry",
+      "Units and allowance"
+    ]
+  },
+  "schedule-gates": {
+    "group": "Coverage and rates",
+    "summary": "Protect rate changes and corrected claims from unverified financial actions.",
+    "steps": [
+      [
+        "Administrator",
+        "Validate the version",
+        "Check source, version, signature, effective dates and scope before enabling the schedule."
+      ],
+      [
+        "Finance · Rate review",
+        "Compare the lines",
+        "Match supported services and verify amendments. For corrections, preserve the original and compare both versions."
+      ],
+      [
+        "Finance",
+        "Check prior exposure",
+        "Compare bank, 835 and posting records. Require independent approval before any correction or recovery."
+      ]
+    ],
+    "question": "Can the correction be recorded once?",
+    "yes": "Verify the trace and interchange controls. Confirm a posting separately or quarantine the authorized 835 chain.",
+    "no": "Hold reused controls and missing evidence. A corrected posting cannot authorize another payment.",
+    "evidence": [
+      "Signed schedule",
+      "Original and revised lines",
+      "Approval and control history"
+    ]
+  },
+  "benefit-comparison": {
+    "group": "Coverage and rates",
+    "summary": "Test how a fictional plan allocates an allowed charge between the member and the plan.",
+    "steps": [
+      [
+        "Benefits",
+        "Choose the test plan",
+        "Check effective dates, individual and family settings and opening balances."
+      ],
+      [
+        "Benefits",
+        "Apply the service",
+        "Use the test allowance and plan terms to calculate member and plan shares."
+      ],
+      [
+        "Benefits",
+        "Replay changes",
+        "Recalculate affected periods after a late service, reversal or corrected opening balance."
+      ]
+    ],
+    "question": "Do the shares and balances reconcile?",
+    "yes": "Retain the comparison as a test result. Production plan approval is separate.",
+    "no": "Check overlapping terms, missing inputs and accumulator history before relying on the result.",
+    "evidence": [
+      "Plan version",
+      "Opening credits",
+      "Service and reversal history"
+    ]
+  },
+  "zero": {
+    "group": "Claim review",
+    "summary": "Determine why a calculated payment is zero before recording a disposition.",
+    "steps": [
+      [
+        "Claims Review",
+        "Locate the zero",
+        "Compare the billed service, adjustment, allowance and proposed member share."
+      ],
+      [
+        "Finance · Rate review",
+        "Check the rate",
+        "Verify the signed entry, modifier and units. Document the finding for Claims Review."
+      ],
+      [
+        "Benefits",
+        "Check plan authority",
+        "Identify the provision that supports the outcome or request written clarification."
+      ]
+    ],
+    "question": "Is zero payment supported by a verified rule?",
+    "yes": "Return the evidence for a human disposition without creating a payout.",
+    "no": "Keep the claim held. Correct the rate or plan reference and recheck the affected lines.",
+    "evidence": [
+      "Line calculation",
+      "Schedule entry",
+      "Plan provision and finding"
+    ]
+  },
+  "review": {
+    "group": "Claim review",
+    "summary": "Escalate a specific issue and return a documented finding to the reviewer.",
+    "steps": [
+      [
+        "Claims Review",
+        "Identify the issue",
+        "Compare the source and reference evidence. Confirm what was reviewed."
+      ],
+      [
+        "Assigned specialist",
+        "Investigate the gap",
+        "Check the facts manually or use permitted assistance to draft a finding and suggest a next step."
+      ],
+      [
+        "Claims Review",
+        "Decide what changes",
+        "Review the specialist response and recheck the original hold before recording a disposition."
+      ]
+    ],
+    "question": "Is the evidence sufficient to proceed?",
+    "yes": "Record the human decision, responsible role and evidence reviewed.",
+    "no": "Keep the hold with a named team. Request the missing evidence or transfer the question.",
+    "evidence": [
+      "Reason for escalation",
+      "Evidence comparison",
+      "Signed specialist finding"
+    ]
+  },
+  "funding": {
+    "group": "Payment and posting",
+    "summary": "Verify that the approved provider payment can use the employer-funded account.",
+    "steps": [
+      [
+        "Claims Review",
+        "Confirm the payable",
+        "Verify that the decision, provider and amount match the reviewed claim."
+      ],
+      [
+        "Finance",
+        "Check funding",
+        "Compare the WakeMed-funded account balance, existing reservations and intended payment."
+      ],
+      [
+        "Finance approver",
+        "Authorize the next step",
+        "Check payee, amount and approval evidence independently before initiating the test payout."
+      ]
+    ],
+    "question": "Are funds and authority confirmed?",
+    "yes": "Record the reservation and follow the approved payment path once.",
+    "no": "Keep payment blocked. Resolve insufficient funding, conflicting payee information or missing authority.",
+    "evidence": [
+      "Approved payable",
+      "Funding journal",
+      "Payee and approval"
+    ]
+  },
+  "remit": {
+    "group": "Payment and posting",
+    "summary": "Report the provider payment to FinThrive and track the response separately.",
+    "steps": [
+      [
+        "Finance",
+        "Balance the 835",
+        "Compare the trace, payee, claim totals, service lines and adjustments with the payment record."
+      ],
+      [
+        "Integrations",
+        "Deliver the file",
+        "At the configured milestone, place the verified 835 on outbound S3 for FinThrive pickup."
+      ],
+      [
+        "Claims Operations",
+        "Match the response",
+        "Link pickup and acknowledgment to the outbound file. Track missing or rejected responses."
+      ]
+    ],
+    "question": "Has the correct file been acknowledged?",
+    "yes": "Retain the response and continue to bank and Epic reconciliation.",
+    "no": "Investigate the rejection or missing pickup before retrying. Never initiate a second payout to resend a file.",
+    "evidence": [
+      "835 control number",
+      "Payment trace",
+      "Pickup and acknowledgment"
+    ]
+  },
+  "settlement": {
+    "group": "Payment and posting",
+    "summary": "Reconcile the provider payment and respond to a bank return.",
+    "steps": [
+      [
+        "Finance",
+        "Verify the account",
+        "Compare opening funds, replenishments and reservations against the funding journal."
+      ],
+      [
+        "Finance",
+        "Match settlement",
+        "Reconcile the trace and paid amount with the bank record and remittance."
+      ],
+      [
+        "Finance",
+        "Review a return",
+        "Link any returned amount to the original settlement and check the net balance."
+      ]
+    ],
+    "question": "Does the bank record agree with the ledger?",
+    "yes": "Record reconciliation and retain the settlement and any return history.",
+    "no": "Keep discrepancies with Finance. A return requires separate review before any reissue.",
+    "evidence": [
+      "Funding journal",
+      "Bank settlement",
+      "Return reference and net paid"
+    ]
+  },
+  "posting": {
+    "group": "Payment and posting",
+    "summary": "Confirm what Epic applied to hospital and professional balances.",
+    "steps": [
+      [
+        "Finance",
+        "Match the report",
+        "Identify the 835, payment trace and separate hospital or professional posting report."
+      ],
+      [
+        "Finance",
+        "Compare amounts",
+        "Compare posted lines, adjustments and remaining balances with the remittance."
+      ],
+      [
+        "Finance",
+        "Document the finding",
+        "Record full, partial, zero, unmatched or reversed results with their source references."
+      ]
+    ],
+    "question": "Is the posting independently verified?",
+    "yes": "Record the matched result and reconcile the outstanding balance.",
+    "no": "Follow up with the posting owner. Preserve the 835 and keep the unexplained amount open.",
+    "evidence": [
+      "Archived 835",
+      "HB or PB posting report",
+      "Balance and adjustment detail"
+    ]
+  },
+  "service-clock": {
+    "group": "Operational controls",
+    "summary": "Keep a named owner and visible waiting time for each unresolved issue.",
+    "steps": [
+      [
+        "Claims Operations",
+        "Identify the case",
+        "Check the expected feed or operational alert and assign the responsible team."
+      ],
+      [
+        "Team owner",
+        "Record the handoff",
+        "Track the current owner, backup, reason and time entered into the queue."
+      ],
+      [
+        "Claims Operations",
+        "Review overdue work",
+        "Use the approved clock rules to escalate, suspend or restart the case with supporting evidence."
+      ]
+    ],
+    "question": "Has the responsible team resolved the issue?",
+    "yes": "Record the outcome and close the applicable clock with the case history intact.",
+    "no": "Retain ownership and follow up. Do not infer a response deadline from a test example.",
+    "evidence": [
+      "Assignment history",
+      "Clock events",
+      "Resolution evidence"
+    ]
+  },
+  "reporting": {
+    "group": "Operational controls",
+    "summary": "Limit reports to the approved audience, purpose and employer group.",
+    "steps": [
+      [
+        "Internal reviewer",
+        "Define the request",
+        "Select the reporting period, audience and authorized employer scope."
+      ],
+      [
+        "Reporting team",
+        "Reconcile the data",
+        "Compare claim counts, utilization, payments and unresolved amounts with source records."
+      ],
+      [
+        "Authorized reviewer",
+        "Check disclosure",
+        "Verify the permitted level of detail before preparing an internal export."
+      ]
+    ],
+    "question": "Is access appropriate for this report?",
+    "yes": "Prepare the scoped output and retain evidence of the request.",
+    "no": "Withhold the report. Confirm the audience and permissions before using more detailed records.",
+    "evidence": [
+      "Report scope",
+      "Source totals",
+      "Access and export history"
+    ]
+  },
+  "certification": {
+    "group": "Operational controls",
+    "summary": "Track test readiness independently for each partner direction.",
+    "steps": [
+      [
+        "Administrator",
+        "Choose the route",
+        "Identify the test profile, transaction type, direction and current configuration version."
+      ],
+      [
+        "Integrations",
+        "Exercise the exchange",
+        "Run agreed acceptance, rejection, duplicate and replay cases. Capture both ends of the exchange."
+      ],
+      [
+        "Test owner",
+        "Record the result",
+        "Attach partner evidence and verify that it applies to the exact route revision."
+      ]
+    ],
+    "question": "Does the evidence cover this version and direction?",
+    "yes": "Retain the test result for sign-off. Launch still requires separate approval.",
+    "no": "Keep that direction disabled. Retest changed settings or missing cases.",
+    "evidence": [
+      "Profile revision",
+      "Test case results",
+      "Partner confirmation"
+    ]
+  },
+  "recovery": {
+    "group": "Operational controls",
+    "summary": "Check that an isolated restore preserves claim history and financial safeguards.",
+    "steps": [
+      [
+        "Operations",
+        "Prepare the source",
+        "Pause the synthetic source. Preserve the manifest and a separate verification fingerprint."
+      ],
+      [
+        "Operations",
+        "Restore in isolation",
+        "Verify the archive before restoring to a new database and directory. Apply migrations only to the copy."
+      ],
+      [
+        "Operations",
+        "Verify the result",
+        "Check the records supported by that version, including access, settlement and replay safeguards."
+      ]
+    ],
+    "question": "Did all applicable checks pass?",
+    "yes": "Record the tested version, evidence and results of the rehearsal.",
+    "no": "Keep the copy stopped and preserve the failure details. A rehearsal cannot authorize deployment.",
+    "evidence": [
+      "Manifest and fingerprint",
+      "Restore version",
+      "Verification results"
+    ]
+  }
+}

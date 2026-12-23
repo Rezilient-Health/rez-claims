@@ -1,3 +1,5 @@
+import { WorkflowGuide, type Guide } from './WorkflowGuide.js';
+import './workflowGuide.css';
 import { WorkflowReader, workflowSteps } from './WorkflowReader.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useWorkspaceEvidence } from './commandAccess.js';
@@ -7,6 +9,7 @@ import './workflow.css';
 type Diagram = {
   id: string;
   title: string;
+  guide: Guide;
   stage: string;
   file: string;
   source: string;
@@ -48,7 +51,9 @@ export function WorkflowLibrary() {
           <select
             aria-label="Approval status"
             value={filter}
-            onChange={(e) => navigate({ tab: 'Settings', section: 'workflows', status: e.target.value })}
+            onChange={(e) =>
+              navigate({ tab: 'Settings', section: 'workflows', status: e.target.value })
+            }
           >
             <option value="all">All workflows ({library.length})</option>
             <option value="approved">Approved workflows ({approved})</option>
@@ -60,7 +65,12 @@ export function WorkflowLibrary() {
             aria-label="Workflow"
             value={item.id}
             onChange={(e) =>
-              navigate({ tab: 'Settings', section: 'workflows', status: filter, flow: e.target.value })
+              navigate({
+                tab: 'Settings',
+                section: 'workflows',
+                status: filter,
+                flow: e.target.value,
+              })
             }
           >
             {visible!.map((d) => (
@@ -90,9 +100,6 @@ export function WorkflowLibrary() {
 
 function Chart({ item }: { item: Diagram }) {
   const id = 'chart' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  // Only use the initial viewport to choose a default. The native disclosure
-  // keeps the reader's choice through zoom, rotation and window resizing.
-  const [initiallyOpen] = useState(() => window.matchMedia('(max-width: 640px)').matches);
   const [steps, setSteps] = useState<ReturnType<typeof workflowSteps>>();
   const [svg, setSvg] = useState('');
   const [width, size] = useState(0);
@@ -161,76 +168,90 @@ function Chart({ item }: { item: Diagram }) {
   }, [id, item.source]);
   return (
     <>
-      <div className="tools">
-        <div>
-          <h3 className="workflow-mobile-title">{item.title}</h3>
-          <strong>{item.stage}</strong> ·{' '}
-          {item.approval ? (
-            <>
-              Approved {item.approval.date} ·{' '}
-              <a href={'https://rezilient.atlassian.net/browse/' + item.approval.decision}>
-                {item.approval.decision}
-              </a>
-            </>
+      <WorkflowGuide
+        title={item.title}
+        guide={item.guide}
+        revision={item.revision}
+        status={
+          item.approval ? (
+            <a href={'https://rezilient.atlassian.net/browse/' + item.approval.decision}>
+              Approved {item.approval.date} · {item.approval.decision}
+            </a>
           ) : (
             'Awaiting approval'
+          )
+        }
+      />
+      {steps &&
+        (steps.length ? (
+          <details className="workflow-reading">
+            <summary>Read workflow steps</summary>
+            <WorkflowReader steps={steps} />
+          </details>
+        ) : (
+          <p role="status">Step view unavailable. Use the diagram or source.</p>
+        ))}
+      <details className="workflow-detail">
+        <summary>Full technical diagram</summary>
+        <div className="tools">
+          {svg && (
+            <div className="workflow-tools">
+              <button
+                aria-label="Zoom out"
+                className="claim-button"
+                disabled={zoom <= 0.25}
+                onClick={() => scale(Math.max(0.25, zoom - 0.25))}
+              >
+                −
+              </button>
+              <button className="claim-button" onClick={() => scale(1)}>
+                100%
+              </button>
+              <button
+                aria-label="Zoom in"
+                className="claim-button"
+                disabled={zoom >= 3}
+                onClick={() => scale(Math.min(3, zoom + 0.25))}
+              >
+                +
+              </button>
+              <button
+                className="claim-button"
+                onClick={() => scale(Math.min(1, (frame.current!.clientWidth - 4) / width))}
+              >
+                Fit width
+              </button>
+              <a
+                className="claim-button"
+                download={item.id + '-' + item.revision + '.svg'}
+                href={svg}
+              >
+                Save SVG
+              </a>
+            </div>
           )}
-          <br />
-          <small>
-            {item.file} · {item.revision.slice(0, 10)}
-          </small>
         </div>
-        {svg && (
-          <div className="workflow-tools">
-            <button
-              aria-label="Zoom out"
-              className="claim-button"
-              disabled={zoom <= 0.25}
-              onClick={() => scale(Math.max(0.25, zoom - 0.25))}
-            >
-              −
-            </button>
-            <button className="claim-button" onClick={() => scale(1)}>
-              100%
-            </button>
-            <button
-              aria-label="Zoom in"
-              className="claim-button"
-              disabled={zoom >= 3}
-              onClick={() => scale(Math.min(3, zoom + 0.25))}
-            >
-              +
-            </button>
-            <button
-              className="claim-button"
-              onClick={() => scale(Math.min(1, (frame.current!.clientWidth - 4) / width))}
-            >
-              Fit width
-            </button>
-            <a className="claim-button" download={item.id + '-' + item.revision + '.svg'} href={svg}>
-              Save SVG
-            </a>
+        {failed ? (
+          <p role="alert">Unable to render diagram. View the source below.</p>
+        ) : svg ? (
+          <div
+            tabIndex={0}
+            aria-label={item.title}
+            role="region"
+            ref={frame}
+            className="workflow-frame"
+          >
+            <img alt={item.title} src={svg} style={{ width: width * zoom }} />
           </div>
+        ) : (
+          <p role="status">Drawing workflow…</p>
         )}
-      </div>
-      {steps && (steps.length ? (
-        <details className="workflow-reading" open={initiallyOpen}>
-          <summary>Read workflow steps</summary>
-          <WorkflowReader steps={steps} />
-        </details>
-      ) : <p role="status">Step view unavailable. Use the diagram or source.</p>)}
-      {failed ? (
-        <p role="alert">Unable to render diagram. View the source below.</p>
-      ) : svg ? (
-        <div tabIndex={0} aria-label={item.title} role="region" ref={frame} className="workflow-frame">
-          <img alt={item.title} src={svg} style={{ width: width * zoom }} />
-        </div>
-      ) : (
-        <p role="status">Drawing workflow…</p>
-      )}
+      </details>
       <details>
         <summary>Diagram source</summary>
-        <small>Revision · {item.revision}</small>
+        <small>
+          {item.file} · Revision · {item.revision}
+        </small>
         <pre>{item.source}</pre>
       </details>
     </>

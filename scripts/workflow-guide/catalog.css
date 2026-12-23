@@ -1,0 +1,180 @@
+#explore {
+  max-width: 32%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.related {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.related small {
+  flex-basis: 100%;
+  margin-bottom: 3px;
+}
+.related button[aria-expanded='true'] {
+  background: #1852d7;
+  color: #fff;
+}
+.guide-panel {
+  scroll-margin-top: var(--offset, 130px);
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.guide-panel .close-guide {
+  float: right;
+  position: relative;
+  z-index: 1;
+  margin: 0 0 8px 12px;
+}
+.guide-panel .fg-meta {
+  min-height: 42px;
+}
+.guide-panel h3:focus {
+  outline: none;
+}
+.guide-panel .fg-browse {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+.guide-panel .fg-browse select {
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+}
+.guide-panel .routes button {
+  width: 100%;
+  display: block;
+  margin: 7px 0;
+  text-align: left;
+}
+.guide-panel details {
+  background: #f3f7ff;
+}
+.guide-panel details > div,
+.guide-panel h4[tabindex] {
+  padding-inline: 12px;
+}
+.guide-panel details > div:last-child {
+  padding-bottom: 12px;
+}
+.guide-panel h4[tabindex] {
+  margin-block: 12px;
+}
+.printhead,
+#guides {
+  display: none;
+}
+@media screen and (max-width: 730px) {
+  header .tools {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  header .tools select {
+    min-width: 0;
+    flex: 1;
+    text-overflow: ellipsis;
+  }
+  #explore {
+    max-width: 56%;
+  }
+  .related button {
+    width: 100%;
+  }
+  .guide-panel .close-guide {
+    float: none;
+    margin: 0 0 16px;
+  }
+}
+@page workflow {
+  size: letter landscape;
+  margin: 0.37in 0.43in 0.46in;
+  @bottom-right {
+    content: 'Rezilient Health | Internal Use';
+    font: 600 9pt Arial;
+    color: #355573;
+  }
+  @bottom-left {
+    content: counter(page) ' / ' counter(pages);
+    font: 9pt Arial;
+    color: #355573;
+  }
+}
+@media print {
+  .sticky {
+    display: none !important;
+  }
+  body:is([data-print='workflow'], [data-print='catalog']),
+  body:is([data-print='workflow'], [data-print='catalog']) #guides {
+    page: workflow;
+  }
+  .related,
+  .guide-panel .close-guide,
+  .guide-panel details {
+    display: none;
+  }
+  body:is([data-print='workflow'], [data-print='catalog']) main {
+    display: none;
+  }
+  body:is([data-print='workflow'], [data-print='catalog'], [data-print='full']) #guides {
+    display: block;
+  }
+  .guide-panel {
+    page: workflow;
+    break-before: auto;
+    break-after: page;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  body:is([data-print='catalog'], [data-print='full']) .guide-panel[hidden] {
+    display: block;
+  }
+  .guide-panel .fg-meta {
+    min-height: 0;
+  }
+  .printhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-radius: 9px;
+    background: #052243;
+    color: white;
+    font-size: 10pt;
+  }
+  .printhead img {
+    width: 114px;
+  }
+  .flow-guide {
+    font-size: 11pt;
+    margin-top: 18px;
+  }
+  .flow-guide h3 {
+    font-size: 22pt;
+    margin: 6px 0;
+  }
+  .flow-guide h4 {
+    margin: 9px 0 5px;
+  }
+  .fg-step,
+  .fg-answers > div {
+    padding: 14px;
+  }
+  .fg-path,
+  .fg-question,
+  .fg-proof {
+    margin-top: 16px;
+  }
+  .fg-question {
+    padding: 12px;
+  }
+  .fg-revision {
+    margin-top: 10px;
+  }
+}

@@ -14,6 +14,10 @@ Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefi
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
+## December 23 · Workflow catalog · RP-1718
+
+The [WakeMed walkthrough](references/wakemed-claims-workflow.html) retains all nine original sections and adds related workflows in place. The interactive guide and [print guide](references/claims-workflow-catalog.pdf) use the same 22 process summaries as Settings. Follow the underlying branches in the interactive reader or expand the technical diagram in Settings. Each revision now includes the summary. No approval was inferred. Lane 2.9 still needs written authority and 3.1 is the next independent review.
+
 ## December 23 · 2.8 Corrected remittance and 2.9 authority
 
 RP-1746 · Reviewed a two-line replacement before and after settlement. The signed comparison retains both lines and the original reference. A $1 settlement against a $30 corrected total requires independent review of $29. Concurrent staging and retries produced one linked 835 chain. Voids reserve both traces and the correction interchange control in the same register as replacements. Verified collision rollback, prior reversal migration and a damaged control record in a disposable database. No funds moved or files left quarantine. Diagram approval remains open.
