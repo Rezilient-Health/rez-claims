@@ -112,7 +112,8 @@ export function ClaimPlan({ id, revision, recorded }: { id: string; revision: nu
     return <small>Plan comparison unavailable. Refresh the claim before linking.</small>;
   if (!row) return <small>Checking plan history…</small>;
   const groupConflict = row.status === 'Group conflict';
-  const request = groupConflict ? undefined : row.linked ?? row.candidate ?? row.request;
+  const historical = row.linkedStatus === 'Historical comparison';
+  const request = groupConflict ? undefined : historical ? row.request : row.linked ?? row.candidate ?? row.request;
   return (
     <div className="plan-shadow">
       <strong>Plan lookup · {row.status}</strong>
@@ -174,9 +175,11 @@ export function ClaimPlan({ id, revision, recorded }: { id: string; revision: nu
         </small>
       )}
       {row.reference && (
-        <span>
-          Comparison v{row.version} · {planSummary(row.reference)}
-        </span>
+        <div className="plan-dated-comparison">
+          <strong>Comparison v{row.version} · {ruleTypes[row.reference.kind][0]}</strong>
+          <small>{row.reference.plan} · Section {row.reference.section} · Version {row.reference.version}</small>
+          <small><time>{row.reference.start}</time> to <time>{row.reference.end}</time></small>
+        </div>
       )}
       {!plan && row.reference && row.status === 'Matched' && (
         <small>Claims Review · {ruleTypes[row.reference.kind][1]}</small>
@@ -207,7 +210,9 @@ export function ClaimPlan({ id, revision, recorded }: { id: string; revision: nu
       )}
       {!groupConflict && row.linkedStatus && (
         <small role="status">
-          Plan Manager · {row.linkedStatus}
+          {historical
+            ? `The original link to v${row.linkedVersion} is in Claim plan history. Use v${row.version} for the service date.`
+            : `Plan Manager · ${row.linkedStatus}`}
           {row.linkedStatus === 'Pending approval' && ' · Independent Admin review required.'}
         </small>
       )}
@@ -222,7 +227,7 @@ export function ClaimPlan({ id, revision, recorded }: { id: string; revision: nu
           className="claim-button"
           to={'/operations?tab=Benefits&section=requests&request=' + request}
         >
-          {row.linked ? 'View linked request' : 'View plan history'}
+          {historical ? `View current comparison v${row.version}` : row.linked ? 'View linked request' : 'View plan history'}
         </Link>
       )}
       {change.error && <small role="alert">{change.error.message}</small>}
