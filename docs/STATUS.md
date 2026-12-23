@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.3 Bank connector · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1751 · 5.4 Ledger and settlement · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Ledger and settlement · RP-1751
+
+Settlement and return references remain reserved when restored event history differs from the original ledger. Finance sees the discrepancy in lookup. Preview and submission block conflicting reuse across runs. Verified 507 tests, restore and reconciliation drills, mobile and desktop lookup, and the original nine walkthrough pages plus 22 workflow diagrams. External bank evidence remains pending.
 
 ## December 23 · Bank connector · RP-1750
 
@@ -651,17 +655,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.2 Payment runs · awaiting review |
-| Current item | 5.3 Bank connector · RP-1750 |
+| Previous item | 5.3 Bank connector · awaiting review |
+| Current item | 5.4 Ledger and settlement · RP-1751 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-sandbox-confirmation / 567b319 |
-| Scope / paths | Sandbox transfer evidence · G1 |
-| Next concrete step | Check ledger posting references and returns against settlement evidence. |
-| Next item in phase | 5.4 Ledger and settlement · RP-1751 |
-| Next queued package | 5.4 Ledger and settlement · RP-1751 |
+| Branch / base | work/rp-1751-ledger-reference-ownership / c1196bf |
+| Scope / paths | Settlement and return reference ownership · G2 |
+| Next concrete step | Verify 835 service amounts, adjustments and trace against payment evidence. |
+| Next item in phase | 5.5 Remittance generation · RP-1746 |
+| Next queued package | 5.5 Remittance generation · RP-1746 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 504 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 507 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

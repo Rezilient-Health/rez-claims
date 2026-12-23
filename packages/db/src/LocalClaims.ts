@@ -1860,6 +1860,10 @@ export function createLocalClaims(
                     review: true,
                     receipt: { select: { received_at: true, size: true } },
                     bank_dispatch: { select: { bank_reference: true, outcome: true } },
+                    ledger: {
+                      where: { bank_ref: { not: null } },
+                      select: { bank_ref: true, source_event: true, kind: true },
+                    },
                   },
                 },
               },
@@ -1949,6 +1953,7 @@ export function createLocalClaims(
                 ],
               },
               select: {
+                id: true,
                 claim_id: true,
                 amount: true,
                 actor_id: true,
@@ -2085,6 +2090,14 @@ export function createLocalClaims(
               (c.claim_state === 'APPROVED' && !reservationEvidence(
                 c.payment_state, amount, history.map((e) => ({ ...e, consumedAt: e.consumed_at })),
               ).valid);
+            const detachedReferences = c.ledger.flatMap(posting => {
+              const source = history.find(event => event.id === posting.source_event);
+              const ref = posting.kind === 'PAYMENT_SETTLED' && source?.action === 'SETTLE'
+                ? source.bank_reference
+                : posting.kind === 'PAYMENT_RETURNED' && source?.action === 'PAYMENT_RETURNED'
+                  ? source.evidence_ref : null;
+              return posting.bank_ref && posting.bank_ref !== ref ? [posting.bank_ref] : [];
+            });
             const unmatchedReference = history.find(
               (e) => e.action === 'BANK_AUTHORIZATION_MISSING',
             )?.evidence_ref;
@@ -2163,6 +2176,7 @@ export function createLocalClaims(
                   }
                 : {}),
               ...(unmatchedReference ? { unmatchedReference } : {}),
+              ...(detachedReferences.length ? { detachedReferences } : {}),
               bank: history.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
               returnReference:
                 history.find((e) => e.action === 'PAYMENT_RETURNED')?.evidence_ref ?? null,

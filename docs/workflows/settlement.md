@@ -5,7 +5,10 @@ flowchart TD
 Funding{Opening or replenishment matches journal and Finance audit?} -->|No| Pause[Withhold balances and verify funding for the entire account]
 Pause --> Funding
 Funding -->|Yes| A[Compare bank trace and amount]
-A --> R{Reference already posted?}
+A --> Source{Do original ledger references agree with current settlement and return history?}
+Source -->|No| Block[Keep both references unavailable. Finance checks original posting and source history]
+Block --> I
+Source -->|Yes| R{Reference already posted?}
 R -->|Yes| S{Same posting with valid claim, group and ledger evidence?}
 S -->|Yes| T[Acknowledge retry without another posting or 835]
 S -->|No| I
