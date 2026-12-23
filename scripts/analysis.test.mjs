@@ -225,3 +225,13 @@ test('prepared pricing advice preserves independently verified citations and gap
    assert.equal(PricingGuide.safeParse({...local,missing:{...local.missing,...patch}}).success,false);
  await assert.rejects(prepareGuidance({name:'Invalid',complete:async()=>JSON.stringify({finding:'SUPPORTS',citations:[1,1,3],gaps:[]})}));
 });
+
+test('partial roster coverage keeps both dated lines in manual review without a model', async () => {
+  let attempts = 0;
+  const result = await compareRoster('partial', {complete:async () => { attempts++; }});
+  assert.equal(attempts, 0);
+  assert.deepEqual(result, {kind:'MANUAL', owner:'BENEFITS', lines:[
+    {line:1, date:'2026-04-10', citation:'roster-v2-line-1', next:'RECHECK_PROVIDER'},
+    {line:2, date:'2026-04-11', citation:'roster-v2-line-2', next:'REQUEST_ROSTER'},
+  ]});
+});

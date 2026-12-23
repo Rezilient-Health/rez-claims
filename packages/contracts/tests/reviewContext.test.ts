@@ -261,3 +261,37 @@ test('mixed and all-zero siblings require line review without a claim-wide polic
     assert.equal(reviewDecision({...data,escalated:false,pricingReturned:true}).kind,'MANUAL');
   }
 });
+
+test('a partial roster match cannot support a claim-wide recommendation', async () => {
+  const second = '2026-04-11';
+  const decision = reviewDecision({...input,
+    submitted:[...input.submitted,{lineNo:23, serviceDate:second}],
+    review:{...input.review, lines:[...input.review.lines,{...input.review.lines[0]!,serviceDate:second}],
+      evidence:[...input.review.evidence,{...input.review.evidence[0]!,date:second}]}});
+  const state = {...snapshot(), decision};
+  const plan = planComparison(state)!;
+  const partial = [{line:23, date:second, matches:0, version:'updated', citation:'entry-b'}, ...facts];
+  const missing = {finding:'MISSING', action:'REQUEST_ROSTER', citations:['entry-a','entry-b']};
+  assert.equal(verifyComparison(plan, partial, missing), undefined);
+  let calls = 0;
+  const compare = comparisonSession(() => state);
+  const run = () => compare(async () => partial, async () => { calls++; return missing; });
+  const expected = {kind:'MANUAL',owner:'BENEFITS',lines:[
+    {line:17,date,citation:'entry-a',next:'RECHECK_PROVIDER'},
+    {line:23,date:second,citation:'entry-b',next:'REQUEST_ROSTER'}]};
+  assert.deepEqual(await run(), expected);
+  assert.deepEqual(await run(), expected);
+  assert.equal(calls, 0);
+  state.enabled = false;
+  assert.deepEqual(await run(), {kind:'SKIP'});
+});
+
+test('whitespace cannot manufacture a new comparison or a trusted citation', () => {
+  const state = snapshot();
+  for (const version of [' roster-version', 'updated ']) {
+    assert.equal(planComparison({...state, available:[{read:'UPDATED_ROSTER',version}]}), undefined);
+  }
+  const citation = ' entry-a';
+  assert.equal(verifyComparison(planComparison(state)!, [{...facts[0]!,citation}],
+    {...response,citations:[citation]}), undefined);
+});

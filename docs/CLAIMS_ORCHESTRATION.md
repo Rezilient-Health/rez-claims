@@ -67,10 +67,22 @@ This path covers one held service line with only a missing provider. It leaves t
 
 The [comparison session](../packages/contracts/src/comparison.ts) takes a trusted snapshot and a read-only inspection function. It checks the current decision before inspection and again before releasing a result. Concurrent requests for the same decision share one inspection. The key includes organization, workspace, claim revision, role, session, policy, instruction version, operation, owner, question, affected lines and both source versions. Keep this key inside the service. Each session remembers only its most recent decision in memory. Discard the session on sign-out. Rebuild inspected history from authorized records when integrating a persistent source.
 
+For a mixed result, keep each service date and citation with its own next step. Both manual and assisted review use `comparisonEvidence`. A match on one line cannot resolve another. The claim stays on hold. Run `node scripts/analysis/compare-roster.mjs partial` after building the contracts. Exit code 1 indicates manual review.
+
+```mermaid
+flowchart LR
+  A[Authorized dated lines] --> B{Complete and current?}
+  B -->|No| C[Withhold recommendation]
+  B -->|Yes| D{Same outcome on all lines?}
+  D -->|No| E[Manual review by line with citations]
+  D -->|Yes| F[Review evidence manually or validate an assisted proposal]
+```
+
 The [roster exercise](../scripts/analysis/compare-roster.mjs) accepts only fixed examples. After building the contracts package, run `node scripts/analysis/compare-roster.mjs active` or substitute another example below. Active and expired use the local Codex CLI through the same adapter interface as the analysis lab. The prompt contains a fictional date, effective periods, the question and a citation. It excludes the session key and claim. No screen or database is connected to this exercise.
 
 | Example | Agent call | Expected result |
 | --- | --- | --- |
+| partial | Roster ends on the first service date | Benefits rechecks line one and requests evidence for line two. No model call occurs. |
 | unchanged | None | Skip the comparison and continue the original referral |
 | conflict | None | Benefits resolves overlapping entries manually |
 | active | One | Propose a dated provider recheck for Benefits |

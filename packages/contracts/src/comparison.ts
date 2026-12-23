@@ -8,7 +8,7 @@ type Scope = {
   employee: string; role: string; session: string; policy: string; enabled: boolean;
   decision: Decision; available: readonly Source[]; inspected: readonly Source[];
 };
-export const comparisonVersion = 'claims-comparison-v1';
+export const comparisonVersion = 'claims-comparison-v2';
 
 // Trusted, server-side snapshot. Never include this key or any identifiers in a prompt.
 export function planComparison(scope: Scope) {
@@ -21,6 +21,8 @@ export function planComparison(scope: Scope) {
   const next = nextComparison(decision, scope.available, scope.inspected);
   if (!next) return;
   const { question, lines, dates, reference } = decision.evidence;
+  if (lines.length !== dates.length || new Set(lines).size !== lines.length ||
+      lines.some(n => !Number.isSafeInteger(n) || n <= 0)) return;
   const key = JSON.stringify([comparisonVersion, organization, workspace, claim, revision,
     employee, role, session, policy, decision.draft.operation, decision.draft.owner, question,
     lines, dates, reference, next.read, next.version]);
@@ -38,18 +40,26 @@ const result = z.strictObject({
 // can propose a recheck or request, never establish a match or execute a command.
 type Fact = { line: number; date: string; matches: number; version: string; citation: string };
 
-function complete(plan: Plan, facts: readonly Fact[]) {
-  return facts.length === plan.lines.length &&
-    new Set(facts.map(f => f.line)).size === facts.length &&
-    new Set(facts.map(f => f.citation)).size === facts.length &&
-    facts.every(f => plan.lines.includes(f.line) && f.version === plan.next.version &&
-      f.date === plan.dates[plan.lines.indexOf(f.line)] &&
-      f.citation.trim() && [0, 1].includes(f.matches));
+// Manual and assisted review use the same ordered, dated line evidence.
+export function comparisonEvidence(plan: Plan, facts: readonly Fact[]) {
+  if (!facts.length || facts.length !== plan.lines.length ||
+      new Set(facts.map(f => f.citation)).size !== facts.length) return;
+  const byLine = new Map(facts.map(f => [f.line, f]));
+  const lines: Array<Pick<Fact, 'line' | 'date' | 'citation'> & {next: Plan['next']['outcomes'][number]}> = [];
+  for (const [index, line] of plan.lines.entries()) {
+    const fact = byLine.get(line);
+    if (!fact || fact.version !== plan.next.version || fact.date !== plan.dates[index] ||
+        !fact.citation || fact.citation.trim() !== fact.citation || ![0, 1].includes(fact.matches)) return;
+    lines.push({line, date:fact.date, citation:fact.citation, next:plan.next.outcomes[fact.matches === 1 ? 0 : 1]});
+  }
+  const mixed = lines.some(row => row.next !== lines[0]!.next);
+  return {lines, mixed};
 }
 
 export function verifyComparison(plan: Plan, facts: readonly Fact[], response: unknown) {
   const parsed = result.safeParse(response);
-  if (!parsed.success || !complete(plan, facts)) return;
+  const evidence = comparisonEvidence(plan, facts);
+  if (!parsed.success || !evidence || evidence.mixed) return;
   const citations = new Set(facts.map(f => f.citation));
   const { finding, action, citations: cited } = parsed.data;
   if (citations.size !== facts.length || cited.length !== citations.size ||
@@ -63,7 +73,9 @@ export function verifyComparison(plan: Plan, facts: readonly Fact[], response: u
 // One instance per short-lived investigation. Reauthorize before reads and
 // before returning even a previously verified suggestion. No automatic retries.
 export function comparisonSession(current: () => Scope) {
-  const work = new Map<string, Promise<ReturnType<typeof verifyComparison>>>();
+  type Review = {kind:'MANUAL'; owner:Plan['owner']; lines:NonNullable<ReturnType<typeof comparisonEvidence>>['lines']}
+    | {kind:'PROPOSAL'; proposal:NonNullable<ReturnType<typeof verifyComparison>>};
+  const work = new Map<string, Promise<Review | undefined>>();
   function snapshot() {
     try { return planComparison(current()); }
     catch { return undefined; }
@@ -85,9 +97,13 @@ export function comparisonSession(current: () => Scope) {
         if (!valid()) return;
         const { lines, dates, next } = plan;
         const facts = structuredClone(await read(structuredClone({ lines, dates, next })));
-        if (!valid() || !complete(plan, facts)) return;
+        if (!valid()) return;
+        const evidence = comparisonEvidence(plan, facts);
+        if (!evidence) return;
+        if (evidence.mixed) return {kind:'MANUAL', owner:plan.owner, lines:evidence.lines} as const;
         const response = await analyze(structuredClone({ question: next.question, outcomes: next.outcomes }));
-        return verifyComparison(plan, facts, response);
+        const proposal = verifyComparison(plan, facts, response);
+        if (proposal) return {kind:'PROPOSAL', proposal} as const;
       }).catch(() => undefined);
       work.set(plan.key, pending);
     }
@@ -97,6 +113,6 @@ export function comparisonSession(current: () => Scope) {
       return { kind: 'STALE' } as const;
     }
     if (!proposal) return { kind: 'MANUAL', owner: plan.owner } as const;
-    return { kind: 'PROPOSAL', proposal: structuredClone(proposal) } as const;
+    return structuredClone(proposal);
   };
 }
