@@ -384,10 +384,10 @@ async function requireIndependentFinance(
       : reservations.length !== 1 ||
         !reservations[0]?.employee_id ||
         reservations[0].employee_role !== 'finance' ||
-        reservations[0].employee_id === reviewer)
+        reservations[0].employee_id.toLowerCase() === reviewer.toLowerCase())
   )
     throw Error('EMPLOYEE_EVIDENCE_REQUIRED');
-  if (employee.employeeId === reviewer) throw Error('INDEPENDENT_FINANCE_REQUIRED');
+  if (employee.employeeId.toLowerCase() === reviewer.toLowerCase()) throw Error('INDEPENDENT_FINANCE_REQUIRED');
 }
 async function event(
   tx: Tx,

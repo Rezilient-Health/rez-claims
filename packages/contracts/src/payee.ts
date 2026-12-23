@@ -115,6 +115,7 @@ export const PayeeReviews = z.array(
     ordinal: z.int().positive(),
     form: z.enum(['837P', '837I']),
     scope: PayeeScope,
+    enrollmentAsOf: z.iso.date(),
     from: z.iso.date().nullable(),
     through: z.iso.date().nullable(),
     reason: z.enum([

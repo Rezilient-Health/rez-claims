@@ -44,6 +44,13 @@ test('exact funding or full wait, without partial payment', async () => {
     shortfallCents: 1,
   });
 });
+test('a funding comparison requires a valid preparer identity even when funds are short', async () => {
+  for (const preparedBy of ['unknown', ' ' + run.preparedBy, actorId.toUpperCase()]) {
+    await assert.rejects(checkFunding(port, auth, {...run, preparedBy}, {...account, availableCents:0}),
+      /SEPARATE_APPROVER_REQUIRED/);
+  }
+});
+
 test('prohibit self-approval, mixed runs, held claims, repeated claims and tampered totals', async () => {
   await assert.rejects(
     checkFunding(port, auth, { ...run, preparedBy: actorId.toUpperCase() }, account),

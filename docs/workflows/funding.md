@@ -15,7 +15,10 @@ L -->|Missing expired conflicting or revoked| DETAIL[Finance sees first affected
 DETAIL --> VERIFY[Directory owner verifies scope, dates, overlaps or approval outside the app]
 VERIFY --> K
 L -->|Yes| M[Finance independently verifies payee and separate bank enrollment]
-M -->|New or changed| V[Finance records pending revision and blocks earlier enrollment]
+M -->|New or changed| CHECK[Show employer group, administrator and mapped recipient. Compare enrollment dates with UTC check date]
+CHECK -->|Outside period| WARN[Warn Finance that funding stays blocked. Verify dates before confirmation]
+WARN --> V
+CHECK -->|In period| V[Finance records pending revision and blocks earlier enrollment]
 V --> W{Different Finance employee confirms unchanged directory and revision?}
 W -->|No| K
 W -->|Yes| N
