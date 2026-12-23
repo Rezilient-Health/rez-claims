@@ -1,0 +1,236 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #eff4fa;
+  color: #052243;
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+}
+header,
+.fg-nav,
+.fg-header,
+.fg-controls,
+.fg-browse {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  background: #052243;
+  color: white;
+  padding: 12px max(4%, (100% - 1110px)/2);
+  justify-content: space-between;
+}
+header img {
+  width: 136px;
+  display: block;
+}
+.fg-header span {
+  color: #d5e4f7;
+  border-left: 1px solid #486484;
+  padding-left: 12px;
+}
+button,
+select,
+summary {
+  font: 600 14px system-ui;
+  cursor: pointer;
+  min-height: 44px;
+  color: #1852d7;
+  background: white;
+  border: 1px solid #c9d9ef;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+button:hover,
+summary:hover {
+  background: #edf4ff;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: auto;
+}
+header button {
+  background: #235ce6;
+  color: white;
+  border: 0;
+}
+header button:hover {
+  background: #1448c4;
+}
+nav {
+  background: white;
+  border-bottom: 1px solid #d4e1ef;
+}
+.fg-nav,
+main {
+  max-width: 1150px;
+  margin: auto;
+  padding: 12px 20px;
+}
+.fg-nav select,
+.fg-browse select {
+  flex: 1;
+}
+.fg-nav span {
+  color: #466585;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+article {
+  border: 1px solid #d4e1ef;
+  border-radius: 18px;
+  background: white;
+  padding: 30px;
+  box-shadow: 0 4px 14px #0d335008;
+  margin: 12px 0;
+}
+article[hidden] {
+  display: none;
+}
+details {
+  margin-top: 20px;
+}
+summary {
+  background: #f3f7ff;
+}
+.fg-browse {
+  margin-top: 16px;
+}
+.routes button {
+  display: block;
+  text-align: left;
+  margin-bottom: 8px;
+  width: 100%;
+}
+.printhead {
+  display: none;
+}
+@media screen and (max-width: 730px) {
+  header,
+  .fg-nav,
+  .fg-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  header img {
+    width: 110px;
+  }
+  .fg-header span {
+    font-size: 14px;
+  }
+  main,
+  .fg-nav {
+    padding: 10px;
+  }
+  article {
+    padding: 16px;
+    margin-top: 4px;
+  }
+  .fg-nav select {
+    flex: 0 0 100%;
+  }
+  .fg-nav {
+    justify-content: space-between;
+  }
+  .fg-controls {
+    width: 100%;
+  }
+  .fg-controls select {
+    flex: 1;
+  }
+}
+@page {
+  size: letter landscape;
+  margin: 0.37in 0.43in 0.46in;
+  @bottom-right {
+    content: 'Rezilient Health | Internal Use';
+    font: 600 9pt Arial;
+    color: #355573;
+  }
+  @bottom-left {
+    content: counter(page) ' / ' counter(pages);
+    font: 9pt Arial;
+    color: #355573;
+  }
+}
+@media print {
+  html,
+  body,
+  main {
+    margin: 0;
+    padding: 0;
+    background: white;
+    max-width: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  header,
+  nav,
+  details {
+    display: none;
+  }
+  article,
+  article[hidden] {
+    display: block;
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    break-after: page;
+    break-inside: avoid;
+  }
+  article:last-child {
+    break-after: auto;
+  }
+  body.current article[hidden] {
+    display: none;
+  }
+  .printhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-radius: 9px;
+    background: #052243;
+    color: white;
+    font-size: 10pt;
+  }
+  .printhead img {
+    width: 114px;
+  }
+  .flow-guide {
+    font-size: 11pt;
+    margin-top: 18px;
+  }
+  .flow-guide h3 {
+    font-size: 22pt;
+    margin: 6px 0;
+  }
+  .flow-guide h4 {
+    margin: 9px 0 5px;
+  }
+  .fg-step,
+  .fg-answers > div {
+    padding: 14px;
+  }
+  .fg-path,
+  .fg-question,
+  .fg-proof {
+    margin-top: 16px;
+  }
+  .fg-question {
+    padding: 12px;
+  }
+  .fg-revision {
+    margin-top: 10px;
+  }
+}

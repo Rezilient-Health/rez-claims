@@ -1,6 +1,6 @@
 # rez-claims
 
-[Claims workflow PDF](docs/references/wakemed-claims-workflow.pdf) · [Interactive HTML](docs/references/wakemed-claims-workflow.html) · [Confluence](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865)
+[Claims workflow PDF](docs/references/wakemed-claims-workflow.pdf) · [Interactive HTML](docs/references/wakemed-claims-workflow.html) · [Workflow catalog HTML](docs/references/claims-workflow-catalog.html) · [Catalog PDF](docs/references/claims-workflow-catalog.pdf) · [Confluence](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865)
 
 Download the HTML and open it in a browser to explore handoffs, fee calculations and proposed ownership. Export the full guide or the current section as a PDF.
 
@@ -59,6 +59,10 @@ FinThrive drops the 837 in S3 for Rezilient. Rezilient prices the claim against 
 [Workflow diagrams](http://127.0.0.1:4311/operations?tab=Settings&section=workflows) · [Approved workflows](http://127.0.0.1:4311/operations?tab=Settings&section=workflows&status=approved) · [Plan manager](docs/PLAN_MANAGER.md)
 
 Every claims workflow needs a supporting diagram. The [catalog](docs/workflows/catalog.json) maps actions to the diagrams displayed in Settings. Only a recorded approval for the current revision qualifies for the approved view. See [diagram maintenance](agent-ref.md#workflow-diagrams).
+
+Download the catalog HTML and open it in a browser. Choose a workflow to see its owners, decision, outcomes and evidence. Expand the steps to follow individual branches. Export PDF prints one workflow or the full catalog. In Settings, the complete technical diagram and SVG download are available below the guide.
+
+Keep a corresponding entry in [workflow guides](docs/workflows/guides.json) for every diagram. The revision covers the summary, diagram and action mapping. With dependencies and Playwright Chromium installed, run `node scripts/workflow-guide/export.mjs` from the repository root to refresh both catalog files in `docs/references`. Verify the footer and one landscape page per workflow before sharing.
 
 Local file intake now archives synthetic files and stores receipts in PostgreSQL. Ordinary intake stops at receipt storage. [Local claims](docs/LOCAL_RUNS.md) runs 14 generated cases through the worker and database, with manual review and simulated payments. This diagram shows the planned launch flow. Payment and remittance timing remain open.
 

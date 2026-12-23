@@ -257,21 +257,10 @@
   width: 100%;
 }
 
-.workflow-mobile-title {
-  display: none;
-}
-@media (max-width: 640px) {
-  .workflow select {
-    min-width: 0;
-    padding-right: 24px;
-    text-overflow: ellipsis;
-  }
-  .workflow .workflow-mobile-title {
-    display: block;
-    margin: 0 0 8px;
-    line-height: 1.35;
-  }
-}
+.workflow .flow-guide {margin-block:24px}
+.workflow .tools select {max-width:100%;min-width:0;text-overflow:ellipsis}
+.workflow-detail {border-block:1px solid #d4e1ef}
+.workflow-detail .workflow-tools {margin-bottom:12px;flex-wrap:wrap}
 .workflow-reading {
   margin-block: 12px;
   background: #eff5ff;
@@ -333,3 +322,7 @@
 }
 
 .plan-route time { white-space: nowrap; }
+.workflow > :is(.flow-guide,details){margin-inline:clamp(14px,2vw,26px)}
+.workflow > details:last-child{margin-bottom:10px}
+.workflow > .tools{border-bottom:1px solid #d4e1ef}
+.workflow .flow-guide{font-size:15px}

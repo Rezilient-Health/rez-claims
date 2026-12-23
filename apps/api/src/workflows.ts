@@ -14,6 +14,19 @@ const catalog = z
     }),
   )
   .min(1);
+const label = z.string().trim().min(1);
+const guides = z.record(
+  z.string(),
+  z.strictObject({
+    group: label,
+    summary: label,
+    steps: z.array(z.tuple([label, label, label])).length(3),
+    question: label,
+    yes: label,
+    no: label,
+    evidence: z.array(label).length(3),
+  }),
+);
 const approvals = z.record(
   z.string(),
   z.strictObject({
@@ -34,20 +47,31 @@ export async function workflows() {
   const signed = approvals.parse(
     JSON.parse(await readFile(new URL('docs/workflows/approvals.json', root), 'utf8')),
   );
+  const guidebook = guides.parse(
+    JSON.parse(await readFile(new URL('docs/workflows/guides.json', root), 'utf8')),
+  );
   const ids = new Set(items.map((i) => i.id));
-  if (ids.size !== items.length || Object.keys(signed).some((id) => !ids.has(id)))
+  if (
+    ids.size !== items.length ||
+    Object.keys(guidebook).length !== ids.size ||
+    items.some((i) => !Object.hasOwn(guidebook, i.id)) ||
+    Object.keys(signed).some((id) => !ids.has(id))
+  )
     throw Error('INVALID_CATALOG');
   return Promise.all(
-    items.map(async (item) => {
+    Object.entries(guidebook).map(async ([id, guide]) => {
+      const item = items.find((i) => i.id === id)!;
       const markdown = await readFile(new URL(item.file, root), 'utf8');
       const source = markdown
         .match(/^```mermaid\r?\n(flowchart [\s\S]*?)\r?\n```/m)?.[1]
         ?.replaceAll('\r\n', '\n');
       if (!source?.includes('-->') || /^\s*(click|%%\{)/im.test(source))
         throw Error('INVALID_DIAGRAM ' + item.id);
-      const revision = createHash('sha256').update(JSON.stringify({ item, source })).digest('hex');
+      const revision = createHash('sha256')
+        .update(JSON.stringify({ item, source, guide }))
+        .digest('hex');
       const record = signed[item.id];
-      return { ...item, source, revision, approval: matchingApproval(revision, record) };
+      return { ...item, guide, source, revision, approval: matchingApproval(revision, record) };
     }),
   );
 }

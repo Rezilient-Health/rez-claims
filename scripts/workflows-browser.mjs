@@ -45,7 +45,7 @@ await browserSandbox(async ({ root, url }) => {
                 const image = document.querySelector('.workflow-frame img');
                 return (
                   image?.naturalWidth > 0 &&
-                  document.querySelector('.workflow a')?.download.startsWith(id + '-')
+                  document.querySelector('.workflow a[download]')?.download.startsWith(id + '-')
                 );
               },
               id,
@@ -61,6 +61,18 @@ await browserSandbox(async ({ root, url }) => {
               );
               throw e;
             });
+          const guide = panel.locator('.flow-guide');
+          assert.equal(await guide.locator('.fg-step').count(), 3);
+          assert.equal(await guide.locator('.fg-answers>div').count(), 2);
+          const detail = panel.locator('.workflow-detail');
+          assert.equal(await detail.evaluate((el) => el.open), false);
+          for (const width of [1440, 768, 320]) {
+            await page.setViewportSize({ width, height: 860 });
+            assert.ok(await guide.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.FLOW_SHOTS && id === (process.env.FLOW_ID ?? 'plans'))
+              await panel.screenshot({ path: process.env.FLOW_SHOTS + 'guide-' + width + '.png' });
+          }
+          await detail.locator('summary').click();
           const steps = panel.getByRole('region', { name: 'Workflow steps' });
           const reading = panel.locator('.workflow-reading');
           assert.equal(await reading.count(), 1, id + ' requires a readable graph');
@@ -74,14 +86,23 @@ await browserSandbox(async ({ root, url }) => {
             await steps.getByRole('button', { name: /No.*Deny access/ }).press('Enter');
             await steps.getByText('End of this path').waitFor();
             assert.equal(await title.innerText(), 'Deny access');
-            await page.waitForFunction(() => document.activeElement?.matches('.workflow-reader h4'));
+            await page.waitForFunction(() =>
+              document.activeElement?.matches('.workflow-reader h4'),
+            );
             await steps.getByRole('button', { name: 'Back' }).press('Enter');
             await steps.getByRole('heading', { name: first }).waitFor();
-            await page.waitForFunction(() => document.activeElement?.matches('.workflow-reader h4'));
+            await page.waitForFunction(() =>
+              document.activeElement?.matches('.workflow-reader h4'),
+            );
             await page.setViewportSize({ width: 320, height: 800 });
             await steps.getByRole('button', { name: /Yes.*Check expected feed/ }).tap();
-            await steps.getByText('Check expected feed or operational alert', { exact: true }).and(title).waitFor();
-            await page.waitForFunction(() => document.activeElement?.matches('.workflow-reader h4'));
+            await steps
+              .getByText('Check expected feed or operational alert', { exact: true })
+              .and(title)
+              .waitFor();
+            await page.waitForFunction(() =>
+              document.activeElement?.matches('.workflow-reader h4'),
+            );
             await page.setViewportSize({ width: 1440, height: 860 });
             await panel.getByText('100%').click();
             assert.ok(await steps.isVisible());
@@ -92,8 +113,13 @@ await browserSandbox(async ({ root, url }) => {
           }
           for (const width of [1440, 768, 320]) {
             await page.setViewportSize({ width, height: 860 });
-            if (width === 320) await panel.getByRole("heading", {name: library.find(d => d.id === id).title, exact:true}).waitFor({timeout:3000});
-            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+            if (width === 320)
+              await panel
+                .getByRole('heading', { name: library.find((d) => d.id === id).title, exact: true })
+                .waitFor({ timeout: 3000 });
+            assert.ok(
+              await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+            );
             assert.ok(await steps.isVisible(), id);
             assert.ok(await steps.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), id);
             if (process.env.FLOW_SHOTS && id === (process.env.FLOW_ID ?? 'plans'))
@@ -104,15 +130,22 @@ await browserSandbox(async ({ root, url }) => {
         }
         // An isolated response exercises the approved view without recording a decision.
         const sample = library.map((item, i) => ({
-          ...item, approval: i === 1 ? { decision: 'RP-0', date: '2026-01-01' } : null,
+          ...item,
+          approval: i === 1 ? { decision: 'RP-0', date: '2026-01-01' } : null,
         }));
-        await page.route('**/api/workflows', route => route.fulfill({ json: sample }));
+        await page.route('**/api/workflows', (route) => route.fulfill({ json: sample }));
         await page.goto(url + '&status=approved');
         await panel.getByRole('link', { name: 'RP-0' }).waitFor();
-        assert.equal(await panel.getByLabel('Workflow', { exact: true }).inputValue(), library[1].id);
+        assert.equal(
+          await panel.getByLabel('Workflow', { exact: true }).inputValue(),
+          library[1].id,
+        );
         assert.equal(await panel.locator('select[aria-label=Workflow] option').count(), 1);
         await filter.selectOption('pending');
-        assert.equal(await panel.locator('select[aria-label=Workflow] option').count(), library.length - 1);
+        assert.equal(
+          await panel.locator('select[aria-label=Workflow] option').count(),
+          library.length - 1,
+        );
         console.log(
           'All catalog diagrams rendered at phone, tablet and desktop widths. Restricted roles denied.',
         );
