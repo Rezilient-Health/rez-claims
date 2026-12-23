@@ -6,15 +6,17 @@ A[Agreed payment milestone] --> B{Trace, payee, claims and services balance?}
 B -->|No| I[Finance checks source evidence and liability revision]
 I --> B
 B -->|Yes| P{Every service matches the approved payment allocation and revision?}
-P -->|No| I
+P -->|Copay moved| Copay[Benefits verifies service and approved revision]
+Copay --> B
+P -->|Other mismatch| I
 P -->|Yes| Mods{Ordered service modifiers agree?}
-Mods -->|No| Rate[Pricing reviews original service and reprices corrections]
+Mods -->|No| Rate[Finance pricing team reviews original service and reprices corrections]
 Rate --> B
 Mods -->|Yes| J{Release authorized for this route?}
 J -->|No| K[Retain test evidence without delivery]
-J -->|Yes| Proof{Prior approvals match trace index or archived 835 after pickup?}
+J -->|Yes| Proof{Each surviving approval and trace record matches the archived 835?}
 Proof -->|Missing or disputed| O
-Proof -->|Verified or first release| N{Payment trace and interchange control}
+Proof -->|Verified or first release| N{Payment trace and interchange control still paired across both indexes?}
 N -->|New pair| C[Rezilient places 835 in outbound S3]
 N -->|Existing release| L
 N -->|Conflicting pair| O[Finance checks archived approval and holds delivery]

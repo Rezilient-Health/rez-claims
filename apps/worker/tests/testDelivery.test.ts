@@ -110,6 +110,15 @@ for (const form of ['837P', '837I'] as const)
         const digest = createHash('sha256').update(buildTestRemittance(next, config)).digest('hex');
         return publishTest835(files, next, config, { ...approved, digest });
       };
+      // Matching indexes alone cannot substitute for the original release.
+      const archivePath = join(root, 'archive', digest + '.bin');
+      try {
+        await writeFile(archivePath, 'missing original');
+        await assert.rejects(reissue('000000109', 'SYN-T9'), /VERIFY_PUBLICATION/);
+        assert.deepEqual(await readdir(join(root, 'outbound')), [receipt.key]);
+      } finally {
+        await writeFile(archivePath, bytes);
+      }
       const attempts = await Promise.allSettled([
         reissue('000000102', 'SYN-T2'),
         reissue('000000103', 'SYN-T2'),
@@ -123,6 +132,12 @@ for (const form of ['837P', '837I'] as const)
       const winnerControl = winner.value.key.slice(5, 14);
       await rm(join(root, 'archive', 'approval-' + winnerControl + '.json'));
       await assert.rejects(reissue(winnerControl, 'SYN-T2'), /VERIFY_PUBLICATION/);
+      // Pickup removed the outbound bytes. The surviving trace still binds
+      // this control even if the control receipt is missing after restore.
+      const beforeConflict = (await readdir(join(root, 'archive'))).sort();
+      await assert.rejects(reissue(winnerControl, 'SYN-T4'), /OBJECT_CONTENT_CONFLICT/);
+      assert.deepEqual((await readdir(join(root, 'archive'))).sort(), beforeConflict);
+      assert.deepEqual(await readdir(join(root, 'outbound')), [receipt.key]);
       // A legacy approval remains authoritative even after pickup and index loss.
       await rm(
         join(

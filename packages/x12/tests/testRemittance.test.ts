@@ -94,6 +94,15 @@ for (const form of ['837P', '837I'] as const) {
         change(b);
         assert.throws(() => buildTestRemittance(b, profile), reason);
       }
+      // All totals still balance when only the service bearing the copay changes.
+      reject((b) => {
+        const first = b.claims[0]!.lines[0]!;
+        const second = b.claims[0]!.lines[1]!;
+        second.responsibility = first.responsibility;
+        second.contractual -= first.responsibility;
+        first.contractual += first.responsibility;
+        first.responsibility = 0;
+      }, /COPAY_AUTHORITY/);
       reject((b) => (b.claims[1]!.payee = 'SYN-OTHER'), /CLAIM_SCOPE/);
       reject((b) => (b.claims[1]!.reference = 'SYN-A'), /DUPLICATE_REFERENCE/);
       reject((b) => (b.claims[0]!.lines[1]!.reference = 'SYN-L1'), /DUPLICATE_REFERENCE/);
