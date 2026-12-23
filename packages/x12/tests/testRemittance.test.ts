@@ -39,6 +39,8 @@ for (const form of ['837P', '837I'] as const) {
     service.modifiers = ['25', 'GT', 'AA', '59'];
     assert.throws(() => buildTestRemittance(input, signed), /ALLOCATION_MISMATCH/);
     signed.payment.claims[0]!.lines[0]!.modifiers = [...service.modifiers];
+    assert.throws(() => buildTestRemittance(input, signed), /COPAY_AUTHORITY/);
+    signed.approvedCopay[0]!.service = structuredClone(service);
     const bytes = buildTestRemittance(input, signed);
     const rows = new TextDecoder().decode(bytes).split('~').filter(s => s.startsWith('SVC*'));
     assert.equal(rows[0], 'SVC*HC:99283:25:GT:AA:59*100.00*65.00*' +
@@ -51,6 +53,29 @@ for (const form of ['837P', '837I'] as const) {
     for (const mods of [['25', '25'], ['', 'AA'], ['G:'], ['AB', 'CD', 'EF', 'GH', 'IJ']]) {
       service.modifiers = mods;
       assert.throws(() => buildTestRemittance(input, signed), /SERVICE_EVIDENCE/);
+    }
+  });
+  test(form + ' requires independent copay evidence after a corrected payment allocation', () => {
+    for (const change of [
+      { date: '2026-12-09' }, { units: 2 }, { procedure: '99213' },
+      { paid: 6501, contractual: 2499 }, ...(form === '837I' ? [{ revenue: '0320' }] : []),
+    ]) {
+      const { batch: corrected, profile: signed } = exampleRemittance(form);
+      const claim = corrected.claims[0]!;
+      const service = claim.lines[0]!;
+      Object.assign(service, change);
+      claim.paid = service.paid + claim.lines[1]!.paid;
+      corrected.amount = signed.payment.cents = claim.paid + corrected.claims[1]!.paid;
+      signed.payment.claims = structuredClone(corrected.claims);
+      assert.throws(() => buildTestRemittance(corrected, signed), /COPAY_AUTHORITY/);
+      signed.approvedCopay[0]!.service = structuredClone(service);
+      assert.ok(buildTestRemittance(corrected, signed).length);
+    }
+    for (const patch of [{ control: 'SYN-OLD' }, { payee: 'SYN-OLD' },
+      { form: form === '837P' ? '837I' : '837P' }, { service: undefined }]) {
+      const signed = structuredClone(profile);
+      Object.assign(signed.approvedCopay[0]!, patch);
+      assert.throws(() => buildTestRemittance(batch, signed), /COPAY_AUTHORITY/);
     }
   });
   test(form + ' balances a test remittance across two claims and three services', () => {

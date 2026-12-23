@@ -209,7 +209,7 @@ export function exampleRemittance(form: '837I' | '837P') {
       cents: 17500,
       control: '000000145',
     },
-    approvedCopay: [{ revision, claim: 'SYN-A', line: 'SYN-L1', cents: 1000 }],
+    approvedCopay: [{ revision, claim: 'SYN-A', control: 'SYN-C1', form, payee, service: structuredClone(line) }],
   };
   return { batch, profile };
 }

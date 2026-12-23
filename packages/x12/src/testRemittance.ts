@@ -41,7 +41,14 @@ type Profile = {
     revision: string;
     claims: readonly TestClaim[];
   };
-  approvedCopay?: { revision: string; claim: string; line: string; cents: number }[];
+  approvedCopay?: {
+    revision: string;
+    claim: string;
+    control: string;
+    form: TestClaim['form'];
+    payee: string;
+    service: TestLine;
+  }[];
 };
 
 // The synthetic profile keeps the service components in their submitted order.
@@ -56,6 +63,19 @@ function procedureComposite(line: TestLine) {
   )
     throw Error('SERVICE_EVIDENCE');
   return ['HC', line.procedure, ...modifiers].join(':');
+}
+
+function sameService(source: TestLine, line: TestLine) {
+  return source.reference === line.reference &&
+    source.date === line.date &&
+    source.procedure === line.procedure &&
+    procedureComposite(source) === procedureComposite(line) &&
+    source.revenue === line.revenue &&
+    source.units === line.units &&
+    source.billed === line.billed &&
+    source.paid === line.paid &&
+    source.contractual === line.contractual &&
+    source.responsibility === line.responsibility;
 }
 
 // The payment record is supplied independently by the test host. A balanced
@@ -85,20 +105,7 @@ function verifyAllocation(batch: TestRemittance, profile: Profile) {
       throw Error('ALLOCATION_MISMATCH');
     for (const [i, line] of claim.lines.entries()) {
       const source = expected.lines[i];
-      if (
-        !source ||
-        source.reference !== line.reference ||
-        source.date !== line.date ||
-        source.procedure !== line.procedure ||
-        procedureComposite(source) !== procedureComposite(line) ||
-        source.revenue !== line.revenue ||
-        source.units !== line.units ||
-        source.billed !== line.billed ||
-        source.paid !== line.paid ||
-        source.contractual !== line.contractual ||
-        source.responsibility !== line.responsibility
-      )
-        throw Error('ALLOCATION_MISMATCH');
+      if (!source || !sameService(source, line)) throw Error('ALLOCATION_MISMATCH');
     }
   }
 }
@@ -145,13 +152,15 @@ export function buildTestRemittance(batch: TestRemittance, profile?: Profile) {
   ];
   const claims = new Set<string>(),
     controls = new Set<string>();
-  const approvals = new Map<string, number>();
+  const approvals = new Map<string, NonNullable<Profile['approvedCopay']>[number]>();
   for (const a of profile.approvedCopay ?? []) {
     if (ref(a.revision) !== profile.revision) throw Error('COPAY_AUTHORITY');
-    const key = ref(a.claim) + '/' + ref(a.line);
-    if (approvals.has(key) || a.cents <= 0) throw Error('COPAY_AUTHORITY');
-    amount(a.cents);
-    approvals.set(key, a.cents);
+    if (!a.service || a.form !== profile.form || a.payee !== profile.payee)
+      throw Error('COPAY_AUTHORITY');
+    const key = ref(a.claim) + '/' + ref(a.service.reference);
+    if (approvals.has(key) || a.service.responsibility <= 0) throw Error('COPAY_AUTHORITY');
+    amount(a.service.responsibility);
+    approvals.set(key, a);
   }
   let payment = 0n;
   for (const c of batch.claims) {
@@ -194,9 +203,9 @@ export function buildTestRemittance(batch: TestRemittance, profile?: Profile) {
       )
         throw Error('SERVICE_EVIDENCE');
       const key = c.reference + '/' + l.reference;
-      if (l.responsibility !== 0 && approvals.get(key) !== l.responsibility)
+      if (l.responsibility !== 0 && approvals.get(key)?.service.responsibility !== l.responsibility)
         throw Error('COPAY_AUTHORITY');
-      if (l.responsibility) approvals.delete(key);
+
       for (const n of [l.billed, l.paid, l.contractual, l.responsibility]) amount(n);
       if (l.paid <= 0 || l.billed !== l.paid + l.contractual + l.responsibility)
         throw Error('LINE_BALANCE');
@@ -228,9 +237,21 @@ export function buildTestRemittance(batch: TestRemittance, profile?: Profile) {
       throw Error('CLAIM_BALANCE');
     payment += paid;
   }
-  if (approvals.size) throw Error('COPAY_AUTHORITY');
   if (payment !== BigInt(batch.amount)) throw Error('PAYMENT_BALANCE');
   verifyAllocation(batch, profile);
+  // A corrected allocation can reuse the original line ID and copay amount.
+  // Compare with the separate Benefits snapshot before emitting any bytes.
+  for (const claim of batch.claims) {
+    for (const line of claim.lines) {
+      if (!line.responsibility) continue;
+      const key = claim.reference + '/' + line.reference;
+      const approval = approvals.get(key);
+      if (!approval || approval.control !== claim.control || !sameService(approval.service, line))
+        throw Error('COPAY_AUTHORITY');
+      approvals.delete(key);
+    }
+  }
+  if (approvals.size) throw Error('COPAY_AUTHORITY');
   const text = [
     [
       'ISA',

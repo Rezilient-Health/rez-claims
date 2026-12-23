@@ -59,7 +59,7 @@ In the test profile a billing-level NM1*87 places the claim on hold with Finance
 
 ### Isolated remittance batch comparison
 
-[Generated 835 checks](../packages/x12/tests/testRemittance.test.ts) use a fixed test envelope and informational BPR. Each batch contains either professional or institutional services for one fictional payee. The test profile pins the control, payment trace and amount. Claim and line references identify each service. The separate copay example requires the exact claim, line, amount and profile revision. CO 45 and PR 3 are fixture conventions only. A failed comparison produces no document.
+[Generated 835 checks](../packages/x12/tests/testRemittance.test.ts) use a fixed test envelope and informational BPR. Each batch contains either professional or institutional services for one fictional payee. The test profile pins the control, payment trace and amount. Claim and line references identify each service. Benefits supplies a separate copay record for the approved revision, payee, claim form, claim reference, control and service line. Compare date, procedure, ordered modifiers, revenue code, units, billed amount, contractual adjustment, payment and copay. A corrected service requires a new Benefits decision even when the amount is unchanged. Finance holds generation until the records agree. CO 45 and PR 3 are fixture conventions only. A failed comparison produces no document.
 
 Keep this abbreviated format isolated from transport. Require approved companion examples, signed adjustment and responsibility policy, identity loops, identifiers, controls and posting evidence before partner use. No zero-payment, denial, recovery or alternate adjustment policy is implied.
 
