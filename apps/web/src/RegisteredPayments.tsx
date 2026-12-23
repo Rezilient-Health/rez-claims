@@ -10,6 +10,7 @@ import {
   RegisteredComparison,
   RegisteredReport,
   registeredCsv,
+  employerSavings,
   type Overview,
 } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
@@ -241,6 +242,23 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
                 Sample savings subtract approved amounts from fictional reference amounts. This
                 comparison excludes unassigned claims and is unaffected by bank returns.
               </p>
+              {report.employers.filter((e) => !group || e.group === group).map((e) => {
+                const result = employerSavings(report, e.group);
+                return (
+                  <div className="op-line" key={e.group}>
+                    <strong>{e.group} · Employer savings</strong>
+                    {result ? (
+                      <>
+                        <span>{result.source} · Revision {result.revision}</span>
+                        <span>Reference {money(result.amount)} · Approved {money(e.totals.approved)}</span>
+                        <strong>{money(result.savings)}</strong>
+                      </>
+                    ) : (
+                      <span>Unavailable · All plans need complete coverage under one reference revision.</span>
+                    )}
+                  </div>
+                );
+              })}
               {matched.map(({ group, plan, totals, benchmark: b }) => (
                 <div className="op-line" key={group + ' ' + plan}>
                   <strong>

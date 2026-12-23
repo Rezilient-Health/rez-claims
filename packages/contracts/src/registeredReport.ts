@@ -222,3 +222,31 @@ export function registeredCsv(rows: RegisteredReport['groups'], sites = false) {
   });
   return [header, ...body].map((row) => row.join(',')).join('\r\n') + '\r\n';
 }
+
+// Only combine plans within one employer and one reference revision.
+// The report already reconciles plan approvals to the employer and the run.
+export function employerSavings(report: RegisteredReport, group: string) {
+  const employer = report.employers.find((e) => e.group === group);
+  if (!employer) return null;
+  const plans = report.groups.filter((p) => p.group === group);
+  const reference = plans[0]?.benchmark;
+  if (!reference) return null;
+  let amount = 0;
+  for (const { benchmark, totals } of plans) {
+    if (
+      !benchmark ||
+      benchmark.source !== reference.source ||
+      benchmark.revision !== reference.revision ||
+      benchmark.matched !== totals.lines ||
+      benchmark.amount === null
+    ) return null;
+    amount += benchmark.amount;
+    if (!Number.isSafeInteger(amount)) return null;
+  }
+  return {
+    source: reference.source,
+    revision: reference.revision,
+    amount,
+    savings: amount - employer.totals.approved,
+  };
+}
