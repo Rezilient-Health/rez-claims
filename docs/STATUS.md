@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1724 · 2.1 Original claim linkage · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1736 · 2.2 Unpaid replacement comparison · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · 2.1 Original claim linkage
+
+RP-1724 · Reproduced a second receipt reaching void confirmation with the same original and payer control. A different receipt or claim now goes to Claims Review. Prior offsets and authorizations retain Finance review. Concurrent submissions produced one confirmation path and one hold. All 502 local checks, managed processing and the responsive workflow catalog passed. The routing diagram awaits approval.
 
 ## December 23 · Lane 1 exit checks
 
@@ -553,15 +557,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.8 Role-specific review · local, pending acceptance |
-| Current item | 2.1 Original claim linkage · RP-1724 |
+| Previous item | 2.1 Original claim linkage · local, pending acceptance |
+| Current item | 2.2 Unpaid replacement comparison · RP-1736 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1739-review-readback / e9a2219 |
-| Scope / paths | Original references and replacement claim comparison |
-| Next concrete step | Verify original claim matching across employers, groups and forms, including reused control numbers and restarts. |
-| Next item in phase | 2.2 Unpaid replacement comparison |
-| Next queued package | 2.2 Unpaid replacement comparison |
+| Branch / base | work/rp-1724-reused-reference / a2650ea |
+| Scope / paths | Unpaid replacement comparisons and correction evidence |
+| Next concrete step | Verify unpaid replacement comparisons against the original lines and signed rates without changing either claim. |
+| Next item in phase | 2.3 Corrected line disposition |
+| Next queued package | 2.3 Corrected line disposition |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 502 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
