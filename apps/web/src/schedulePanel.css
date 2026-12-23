@@ -230,7 +230,7 @@
 .provider-checks > div + div { border-top: 1px solid #dae6f4; margin-top: 10px; }
 .provider-checks strong { color: #884000; }
 .provider-checks strong[data-match="true"] { color: #11623e; }
-.provider-checks time { white-space: nowrap; }
+.schedule-proof time { white-space: nowrap; }
 .schedule-inbox article:has(.provider-proof) { container-type: inline-size; }
 @container (min-width: 820px) {
   .provider-proof > .provider-checks { grid-column: 1; }

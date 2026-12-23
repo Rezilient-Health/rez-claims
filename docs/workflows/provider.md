@@ -11,7 +11,11 @@ ROLE -->|No| STOP[Verify submission and request source correction before compari
 ROLE -->|Yes| CB[Compare billing and each required clinician separately]
 CB --> CC[Use line rendering override only for that line. Check attending for facility]
 CC --> D[Compare role and effective participation]
-D --> E{Active entries?}
+D --> RANGE{Managed service range with a configured roster?}
+RANGE -->|No| E{Active entries?}
+RANGE -->|Yes| DAYS[Check each role over the full range. Allow adjacent active periods]
+DAYS -->|Gap, overlap, inactive or stale| F
+DAYS -->|Every day covered| SIGN
 E -->|Missing inactive or conflicting| F[Document gap and request correction]
 F -->|Local claim| C
 F -->|Managed task| M[Benefits obtains corrected source outside the app]
@@ -23,6 +27,7 @@ E -->|Managed matches| SIGN{Benefits confirms all dated roles?}
 SIGN -->|Clarification| F
 SIGN -->|Confirmed| AUDIT[Link employee decision to roster and claim revision]
 AUDIT --> PRICE[Queue Pricing separately with payment held]
+PRICE -->|Service range| HOLD[Pricing checks dated rates. Keep comparison and payment blocked]
 E -->|Local claim match| G[Confirm finding and sign return]
 G --> H[Claims Review receives finding with payment held]
 H --> I[Claims reviewer rechecks provider against dated evidence]
