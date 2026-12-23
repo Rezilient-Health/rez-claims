@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1724 · 6.6 EDI inspection · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 7.1 Operations · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 6.6 EDI field checks and 6.7–6.8 certification rehearsal
+
+RP-1724 · B2 and RP-1805 · H1, F3. The explorer identifies locally required and optional positions, missing values and draft identifier differences. Unclassified usage stays open for guide review. Certification shows the saved file and reply transports separately and flags mixed transports for confirmation. The updated diagram awaits approval.
+
+Local checks passed 476 tests and 22 diagrams. Reviewed desktop and mobile explorer and certification layouts. Verified mixed receipts, archived fields and draft comparison. Both 837P and 837I completed synthetic loopback HTTP and SFTP exercises with 14 scenarios, restored acknowledgments, one 835 per successful exchange, mock bank timeout, reconciliation and return.
+
+External 6.7 and 6.8 remain open under R10 and R11. Obtain partner contacts, enrollment, guides, paired examples, test dates and criteria. Record written results for each format independently. No partner exchange, live payment, Epic posting or acceptance was inferred.
 
 ## December 22 · 6.4 File lifecycle and 6.5 Intake and acknowledgments
 
@@ -206,15 +214,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.4 File lifecycle and 6.5 Intake and acknowledgments · local, pending acceptance |
-| Current item | 6.6 EDI inspection · RP-1724 |
+| Previous item | 6.6 EDI inspection and 6.7–6.8 certification rehearsal · local, pending acceptance |
+| Current item | 7.1 Operations · RP-1743 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1725-intake-recovery / b283ff2 |
-| Scope / paths | Managed intake recovery and response integrity |
-| Next concrete step | Verify original segment and claim-line navigation across intake, evidence and Settings. |
-| Next item in phase | 6.7 Certification preparation |
-| Next queued package | 6.7 Certification preparation |
+| Branch / base | work/rp-1724-edi-fields / 2d50892 |
+| Scope / paths | Operations reporting and audit |
+| Next concrete step | Compare queue age and ownership with the scoped alerts and handoff history. |
+| Next item in phase | 7.2 Financial reporting |
+| Next queued package | 7.2 Financial reporting |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

@@ -140,3 +140,9 @@ Before sending anything, confirm who issues TA1 for envelope errors, who sends f
 Run `npm run test:exchange -- --browser --restore` for the professional claim and repeat with `--facility` for the institutional claim. Both runs receive all 14 generated scenarios. The selected claim goes through independent reviewer and Finance actions, bank submission, response recovery and restart on loopback HTTP and SFTP. Compare the selected 837 type and test allowance against the reserved amount, the single outbound remittance and the returned balance. The fixture allowances are $125 for VISIT and $400 for SITE. They have no contractual authority.
 
 The rehearsal uses a synthetic envelope and JSON remittance. Passing it verifies application behavior only. Retain separate evidence for X12 conformance, FinThrive S3 connectivity and independent HB and PB posting in Epic.
+
+### Reviewing fields before certification
+
+In Settings, open EDI templates and choose Explore format. Compare the selected field with the saved or edited draft. ISA sender and receiver comparisons ignore trailing fixed-width padding. Missing positions are reported against the selected segment, including absent trailing values. An envelope can balance with missing service data.
+
+Required and optional labels describe the local test envelope and paired-file comparison only. Follow the applicable guide for unclassified fields. Before scheduling a test, confirm the file and reply transports in Certification. Record any agreed split in the test criteria. A separate reply path applies only when Rezilient sends or receives that response. These checks never certify the partner, submit a file or establish Epic posting.

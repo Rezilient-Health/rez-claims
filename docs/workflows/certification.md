@@ -3,7 +3,11 @@
 ```mermaid
 flowchart TD
 A[Admin checks each direction on the saved Test version and selects one] --> P[Check IDs, routes, acknowledgment issuers, windows and release timing]
-P --> B[Confirm enrollment contacts guide paired files test date and criteria]
+P --> X[Inspect test segments and compare draft identifiers and required fields]
+X --> Y{Separate transport for expected replies?}
+Y -->|Yes| Z[Flag reply transport for confirmation with partner]
+Z --> B
+Y -->|No| B[Confirm enrollment contacts guide paired files test date and criteria]
 B --> C[Record dated result and unique reference for each case]
 C --> D{All seven cases passed?}
 D -->|No| E[Review failed cases or written decline and choose the retest scenario]
