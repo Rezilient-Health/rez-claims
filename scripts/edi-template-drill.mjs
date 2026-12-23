@@ -53,7 +53,7 @@ await browserSandbox(async ({ url, root, db }) => {
       }
       // A previous response or another route cannot qualify the current draft.
       const endpoint = '**/api/route-check';
-      for (const mismatch of [{ revision: 9 }, { flow: 'inbound' }, { requestId: '00000000-0000-0000-0000-000000000000' }]) {
+      for (const mismatch of [{ draftDigest: 'a'.repeat(64) }, { revision: 9 }, { flow: 'inbound' }, { requestId: '00000000-0000-0000-0000-000000000000' }]) {
         await page.route(endpoint, async route => {
           const response = await route.fetch();
           await route.fulfill({ response, json: { ...await response.json(), ...mismatch } });
@@ -409,11 +409,11 @@ await browserSandbox(async ({ url, root, db }) => {
     const alias=before.partner;
     const draft={...wakeMedDraft(),...exampleIds,partner:'Test clearinghouse',routeAlias:alias};
     await local.saveEdi({profile:draft,base:0},'admin');
-    const inspect=async(text,format,patch={})=>{
+    const inspect=async(text,format,patch={},store=local)=>{
       const bytes=Buffer.from(text);
       const digest=createHash('sha256').update(bytes).digest('hex');
       await files.archive(digest+'.bin',bytes);
-      return inspectProfileArchive(local,files,{role:'admin',enabled:true,partner:draft.partner,
+      return inspectProfileArchive(store,files,{role:'admin',enabled:true,partner:draft.partner,
         employer:draft.employer,revision:1,settingsRevision:3,alias,digest,format,...patch});
     };
     await local.operate({action:'configure',version:1,settings:{...before,environment:'local'}});
@@ -440,17 +440,41 @@ await browserSandbox(async ({ url, root, db }) => {
       for(const [text,format] of [[claim,form],[remit,'835']]){
         const result=await inspect(text,format);
         assert.equal(result.transactions,1);
+        assert.equal(result.direction, format === '835' ? 'outbound' : 'inbound');
+        assert.equal(result.guide, draft.guides[format]);
+        assert.equal((await inspect(text, format)).fingerprint, result.fingerprint);
+        // Simulate damaged settings with an unchanged revision during the archive read.
+        for (const flow of ['archive', format === '835' ? 'response' : 'outbound']) {
+          let reads = 0;
+          const changing = {
+            async ediSnapshot(key) {
+              const saved = await local.ediSnapshot(key);
+              if (++reads === 2) saved.settings.connections[flow].path = 'rez-claims-demo/review-only/';
+              return saved;
+            },
+          };
+          await assert.rejects(inspect(text, format, {}, changing), /PROFILE_CHANGED/);
+          assert.equal(reads, 2);
+        }
         assert.equal(result.deliveryAllowed,false);
         await assert.rejects(inspect(text.replace('SYN-PLAN','SYN-OTHER'),format),/PAYER_UNVERIFIED/);
         await assert.rejects(inspect(text,format,{role:'reviewer'}),/INSPECTION_DISABLED/);
       }
     }
-    await assert.rejects(inspect(pair.claim,'835'));
-    await assert.rejects(inspect(pair.claim,'837P',{alias:'SYN-WRONG'}),/ROUTE_UNVERIFIED/);
+    const pb = await inspect(pair.claim, '837P');
+    const hb = await inspect(generatedPair('837I').claim, '837I');
+    assert.notEqual(pb.fingerprint, hb.fingerprint);
+    await local.operate({action:'configure',version:3,settings:{...before,environment:'test-preview'}});
+    await assert.rejects(inspect(pair.claim,'837P'),/ROUTE_UNVERIFIED/);
+    const renewed = await inspect(pair.claim,'837P',{settingsRevision:4});
+    assert.notEqual(pb.fingerprint, renewed.fingerprint);
+    assert.equal(pb.digest, renewed.digest);
+    await assert.rejects(inspect(pair.claim,'835',{settingsRevision:4}));
+    await assert.rejects(inspect(pair.claim,'837P',{alias:'SYN-WRONG',settingsRevision:4}),/ROUTE_UNVERIFIED/);
     await assert.rejects(inspect(pair.claim,'837P',{settingsRevision:1}),/ROUTE_UNVERIFIED/);
     await local.saveEdi({profile:{...draft,professional:false},base:1},'admin');
     await assert.rejects(inspect(pair.claim,'837P'),/PROFILE_CHANGED/);
-    await assert.rejects(inspect(pair.claim,'837P',{revision:2}),/ROUTE_UNVERIFIED/);
+    await assert.rejects(inspect(pair.claim,'837P',{revision:2,settingsRevision:4}),/ROUTE_UNVERIFIED/);
     console.log('Partner draft creation, mobile, download, restore, copy, role denial, stale saves and isolated settings passed.');
   } finally {
     await Promise.all([local.close(), receipts.close()]);

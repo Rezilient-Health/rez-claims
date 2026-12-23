@@ -110,10 +110,21 @@ export const RouteCheck = z.strictObject({
   flow: z.enum(routes),
   profiles: Connections,
 });
+// Correlate a result with the exact draft, including sibling paths checked for
+// overlap. This checksum grants no authority and never contains a secret value.
+export async function routeDraftDigest(profiles: z.infer<typeof Connections>) {
+  const parsed = Connections.parse(profiles);
+  const ordered = routes.map(flow => [flow, parsed[flow]]);
+  const bytes = new TextEncoder().encode(JSON.stringify(ordered));
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export const RouteCheckResult = RouteCheck.pick({
   requestId: true, revision: true, flow: true,
 }).extend({
   at: z.iso.datetime(),
   steps: z.array(z.string().min(1)).min(1),
   offline: z.literal(true),
+  draftDigest: z.string().regex(/^[a-f0-9]{64}$/),
 });
