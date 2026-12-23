@@ -1,5 +1,22 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BankStatusError, UnconfirmedCommand, VerificationError } from './commandAccess.js';
+
+// Mutation errors normally become visible only after onSettled finishes.
+// Surface the confirmed rejection immediately while refresh still locks writes.
+export function useCommandFailure<T>() {
+  const [rejected, setRejected] = useState<{ input: T; error: VerificationError }>();
+  return {
+    onError(error: Error, input: T) {
+      if (error instanceof VerificationError) setRejected({ input, error });
+    },
+    duringRefresh(input: T) {
+      return rejected && rejected.input === input ? rejected.error : undefined;
+    },
+    clear() {
+      setRejected(undefined);
+    },
+  };
+}
 
 export function CommandAlert({ error, grouped }: { error: Error; grouped: boolean }) {
   const alert = useRef<HTMLDivElement>(null);

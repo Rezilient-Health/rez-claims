@@ -23,7 +23,7 @@ import { ReplayWarning } from './ReplayComparison.js';
 import { PatientHistoryLink } from './Patients.js';
 import { LocalGuidance } from './LocalGuidance.js';
 import { IntakeResponses } from './IntakeResponses.js';
-import { CommandAlert } from './CommandAlert.js';
+import { CommandAlert, useCommandFailure } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
 import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, postCommand } from './commandAccess.js';
@@ -209,10 +209,15 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
     },
     refetchInterval: 3000,
   });
+  const failure = useCommandFailure<LocalCommand>();
   const mutation = useMutation({
     ...immediateCommand,
+    onError: failure.onError,
     // A delayed response must not dismiss a drawer opened after submission.
-    onMutate: () => drawer,
+    onMutate: () => {
+      failure.clear();
+      return drawer;
+    },
     mutationFn: async (command: LocalCommand) => {
       if (query.isError || session.isError)
         throw Error('Refresh the run and role before continuing.');
@@ -238,6 +243,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
         client.invalidateQueries({ queryKey: ['operations'] }),
       ]),
   });
+  const commandError = mutation.isPending
+    ? failure.duringRefresh(mutation.variables)
+    : mutation.error;
   const batch = run ? query.data?.find((r) => r.id === run) : query.data?.[0];
   const rows = [...(batch?.claims ?? [])].sort(
     (a, b) => scenarios.indexOf(a.scenario) - scenarios.indexOf(b.scenario),
@@ -266,6 +274,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  // The drawer traps focus. Mount the command alert in one place, including during its exit.
+  const alertInDrawer = !!batch?.ready && !!c && drawerClaim === c.id;
   const assistance = useAssistance(false, c && [c.id, c.version, role].join('/'));
   const linesMatch = c && remittanceLinesAgree(c);
   const unmatchedBank = c?.events.find((e) => e.action === 'BANK_AUTHORIZATION_MISSING');
@@ -682,7 +692,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
           </button>
         </p>
       )}
-      {mutation.isError && <CommandAlert error={mutation.error} grouped={false} />}
+      {commandError && !alertInDrawer && <CommandAlert error={commandError} grouped={false} />}
       {batch?.replayIssue && <ReplayWarning issue={batch.replayIssue} />}
       {tools && batch?.referenceVersion && !batch.replayIssue && (
         <p>
@@ -936,8 +946,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                   role={readable(role)}
                   revision={c.version}
                   notice={
-                    mutation.isError ? (
-                      <CommandAlert error={mutation.error} grouped={false} />
+                    commandError && alertInDrawer ? (
+                      <CommandAlert error={commandError} grouped={false} />
                     ) : query.isError || session.isError ? (
                       <p role="alert">Refresh the claim and role before continuing.</p>
                     ) : null

@@ -28,7 +28,7 @@ import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
 import { RemittanceLines } from './RemittanceLines.js';
 import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
-import { CommandAlert } from './CommandAlert.js';
+import { CommandAlert, useCommandFailure } from './CommandAlert.js';
 import { ScheduleDates } from './ScheduleDates.js';
 import { HoldGuide } from './HoldGuide.js';
 import { ReservationGroups, reservationProblem, traceBlocked } from './ReservationGroups.js';
@@ -277,8 +277,11 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
     queryFn: async ({ signal }) => Reference.array().parse(await read('local-references', signal)),
   });
   const stale = index.isError || (detail.isEnabled && detail.isError);
+  const failure = useCommandFailure<Action>();
   const mutation = useMutation({
     ...immediateCommand,
+    onError: failure.onError,
+    onMutate: failure.clear,
     mutationFn: async (input: Action) => {
       if (stale) throw Error('Refresh the run before continuing.');
       const route = [
@@ -314,6 +317,9 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
       await client.invalidateQueries({ queryKey: ['intake'] });
     },
   });
+  const commandError = mutation.isPending
+    ? failure.duringRefresh(mutation.variables)
+    : mutation.error;
   if (!data)
     return (
       <main>
@@ -555,9 +561,9 @@ export function Operations({ simulation,monitor }: { simulation: boolean; monito
           Refresh
         </button>
       </div>
-      {mutation.isPending && <p role="status">Saving…</p>}
-      {mutation.isError && (
-        <CommandAlert error={mutation.error} grouped={mutation.variables.action === 'group'} />
+      {mutation.isPending && <p role="status">{commandError ? 'Refreshing records…' : 'Saving…'}</p>}
+      {commandError && (
+        <CommandAlert error={commandError} grouped={mutation.variables?.action === 'group'} />
       )}
       {mutation.isSuccess && (
         <p role="status">Saved · {mutation.variables.action.replaceAll('_', ' ')}</p>
