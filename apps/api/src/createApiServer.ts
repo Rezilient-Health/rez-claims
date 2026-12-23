@@ -158,7 +158,7 @@ export function createApiServer(
     employers?(): Promise<EmployerDirectory>;
     settingsRevision?(): Promise<number>;
     overview?(withCoverage?: boolean): Promise<Overview>;
-    operate?(input: OpsCommand, employee?: EmployeeAudit): Promise<void>;
+    operate?(input: OpsCommand, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
     alertPages?(input: AlertSettings, teams: AlertSettings['team'][]): Promise<Map<string, Alerts>>;
     references?(): Promise<Reference[]>;
@@ -835,9 +835,13 @@ export function createApiServer(
           }
           if (!allowed(role, command.action)) return send(403, { error: 'permission_denied' });
           if (!(await maySubmit())) return;
+          const finance = allowed('finance', command.action);
           try {
-            await local.operate(command, attribution);
+            if (finance) await local.operate(command, attribution, currentAccess);
+            else await local.operate(command, attribution);
           } catch (error) {
+            if (finance && error instanceof Error && error.message === 'SERVICE_DENIED')
+              return send(401, { error: 'unauthorized' });
             if (error instanceof Error && error.message === 'FORBIDDEN')
               return send(403, { error: 'permission_denied' });
             return send(409, conflict(error, 'operation_conflict'));
@@ -1281,14 +1285,12 @@ export function createApiServer(
           if (!input.success) return send(400, { error: 'invalid_request' });
           if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
           if (!(await maySubmit())) return;
-          // Review decisions are entirely transactional. Keep bank dispatch
-          // and other external effects on their own recovery paths.
-          const review = allowed('reviewer', input.data.action);
+          const recheck = allowed('reviewer', input.data.action) || allowed('finance', input.data.action);
           try {
-            if (review) await local.command(input.data, role, attribution, currentAccess);
+            if (recheck) await local.command(input.data, role, attribution, currentAccess);
             else await local.command(input.data, role, attribution);
           } catch (error) {
-            if (review) {
+            if (recheck) {
               if (response.destroyed) return;
               if (error instanceof Error && error.message === 'SERVICE_DENIED')
                 return send(401, { error: 'unauthorized' });
@@ -1298,7 +1300,7 @@ export function createApiServer(
               return send(403, { error: 'permission_denied' });
             return send(409, conflict(error, 'command_conflict'));
           }
-          if (review && !(await maySubmit())) return;
+          if (recheck && !(await maySubmit())) return;
           return send(200, { ok: true });
         }
       }

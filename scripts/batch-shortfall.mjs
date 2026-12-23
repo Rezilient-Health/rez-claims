@@ -21,6 +21,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       items: approved(run).map(({ id, version }) => ({ id, version })),
     });
     const pending = request(await read());
+    await assert.rejects(store.operate(pending, undefined, async () => false), /SERVICE_DENIED/);
     assert.equal(pending.items.length, 2);
     await assert.rejects(store.operate({ ...pending, total: 1 }), /AMOUNT_CHANGED/);
     // A disputed second member must roll back the first hold and its audit.

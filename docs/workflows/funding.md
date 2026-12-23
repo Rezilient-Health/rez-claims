@@ -44,16 +44,18 @@ C -->|No| D[Hold batch and confirm replenishment per account]
 D --> Empty{Empty local test account?}
 Empty -->|No| C
 Empty -->|Yes| Record[Finance confirms the shortfall for the current approved group]
-Record --> Lock{Same versions, approvals and empty balance under lock?}
+Record --> Lock{Current Finance session, versions, approvals and empty balance under lock?}
 Lock -->|No| K
 Lock -->|Yes| Wait[Record each hold together without consuming approvals]
 Wait --> Add[Finance confirms test replenishment separately]
 Add --> C
-C -->|Yes| E[Finance confirms the full batch before reserving employer funds]
+C -->|Yes| E[Recheck Finance session before committing the entire batch reservation]
 E --> F[Independent payment authorization]
 F -->|Approved| R{Original client reference lookup}
 R -->|New instruction and explicit matching absence| Check{Unique reply fields and sufficient confirmed integer cents?}
-Check -->|Yes| G[Initiate payment to verified provider]
+Check -->|Yes| ACCESS{Same Finance session at authorization commit?}
+ACCESS -->|No| STOP[Roll back authorization and retain reservation without sending]
+ACCESS -->|Yes| G[Send once and preserve bank evidence even if session ends]
 Check -->|Insufficient funds| D
 Check -->|Ambiguous balance| U
 R -->|Uncertain or missing authorization| U

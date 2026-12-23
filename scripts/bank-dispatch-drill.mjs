@@ -36,12 +36,22 @@ if (process.send) {
       3,
       async ({ store, rows, ids, worker }) => {
         const bank = await mockBank();
-        let visibility = 'unavailable';
+        let visibility = 'unavailable', onBalance, onSubmit;
         const connected = createLocalClaims(lab.url, undefined, false, {
           kind: 'loopback-claims-bank',
-          availableCents: () =>
-            visibility === 'short' ? Promise.resolve(0) : bank.client.availableCents(),
-          submit: (payment) => bank.client.submit(payment),
+          async availableCents() {
+            const cents = visibility === 'short' ? 0 : await bank.client.availableCents();
+            onBalance?.();
+            return cents;
+          },
+          async submit(payment) {
+            try {
+              return await bank.client.submit(payment);
+            } finally {
+              // The loopback bank drops its first response after accepting.
+              onSubmit?.();
+            }
+          },
           async lookup(payment) {
             if (visibility === 'unavailable') throw Error('OFFLINE');
             if (visibility === 'delayed') return null;
@@ -132,7 +142,21 @@ if (process.send) {
             2,
           );
           visibility = 'normal';
-          await api.run('finance', short);
+          const before = await current(2);
+          const interrupted = await api.issue('finance');
+          onBalance = interrupted.revoke;
+          assert.equal((await api.request(interrupted.jwt, short)).status, 401);
+          onBalance = undefined;
+          assert.deepEqual(await current(2), before);
+          assert.equal(bank.submissions(), 2);
+          assert.equal((await store.audit({search:interrupted.employeeId})).rows.length, 0);
+          const sent = await api.issue('finance');
+          onSubmit = sent.revoke;
+          assert.equal((await api.request(sent.jwt, short)).status, 401);
+          onSubmit = undefined;
+          assert.equal((await current(2)).bankDispatch.state, 'ACCEPTED');
+          await assert.rejects(api.run('finance', short), /command_conflict/);
+          assert.equal(bank.submissions(), 3);
           await worker.tick();
           await worker.tick();
           for (const i of [0, 1, 2]) {

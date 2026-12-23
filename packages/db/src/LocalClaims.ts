@@ -2320,7 +2320,10 @@ export function createLocalClaims(
         { isolationLevel: 'RepeatableRead' },
       );
     },
-    async operate(input: OpsCommand, employee?: EmployeeAudit) {
+    async operate(input: OpsCommand, employee?: EmployeeAudit, authorized?: () => Promise<boolean>) {
+      const confirmSession = async () => {
+        if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
+      };
       const proof =
         input.action === 'return_payment'
           ? await lookupDispatch(input.id, employee, input.reference)
@@ -2540,7 +2543,7 @@ export function createLocalClaims(
                 { actor_id: approver, evidence_ref: input.returnReference },
                 employee,
               );
-              return;
+              return confirmSession();
             }
             const prior = await bankPosting(tx, input.reference);
             if (prior) {
@@ -2584,7 +2587,7 @@ export function createLocalClaims(
               { actor_id: approver, evidence_ref: input.reference },
               employee,
             );
-            return;
+            return confirmSession();
           }
           await lock(tx, input.batch);
           if (input.action === 'access') {
@@ -2632,7 +2635,7 @@ export function createLocalClaims(
           }
           if (input.reportShortfall) {
             await audit(trace, 'GROUP_SHORTFALL', 'simulated approver');
-            return;
+            return confirmSession();
           }
           await recordGroup(
             tx,
@@ -2649,6 +2652,7 @@ export function createLocalClaims(
           const evidence = await reservationGroups(tx, batch.id);
           if (!evidence.find((g) => g.trace === trace)?.verified)
             throw Error('INVALID_GROUP_TRACE');
+          await confirmSession();
         },
         { timeout: 15000 },
       );
@@ -3422,7 +3426,15 @@ export function createLocalClaims(
       }
       if (bank && command.action === 'initiate') {
         await dispatchReserved(bank, (step) =>
-          db.$transaction((tx) => applyClaim(tx, command, undefined, role, employee, step)),
+          db.$transaction(async (tx) => {
+            const result = await applyClaim(tx, command, undefined, role, employee, step);
+            // Access may change during lookup or balance retrieval. Roll back an
+            // unsigned authorization before any POST. Once authorized, retain
+            // the bank response even if the initiating session has ended.
+            if ((step === 'inspect' || step === 'authorize') && authorized && !(await authorized()))
+              throw Error('SERVICE_DENIED');
+            return result;
+          }),
         );
         return;
       }

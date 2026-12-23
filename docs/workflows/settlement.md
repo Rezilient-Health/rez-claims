@@ -12,7 +12,10 @@ S -->|No| I
 R -->|No| B{Matches remittance?}
 B -->|No| C[Request corrected bank confirmation]
 C --> A
-B -->|Yes| D[Confirm settlement and reconcile]
+B -->|Yes| Check{Finance session still valid before each posting or review commits?}
+Check -->|No| Stop[Roll back local changes. Sign in and verify current bank evidence]
+Stop --> A
+Check -->|Yes| D[Confirm settlement and reconcile]
 D -->|Bank return| E[Record reversal and preserve original 835]
 E --> H{Return reference unique and ledger balanced?}
 H -->|No| I[Finance investigates disputed posting and retains hold]
