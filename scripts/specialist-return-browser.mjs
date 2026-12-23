@@ -61,7 +61,38 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     await button('Review suggestion again').click();
     await confirmEvidence(panel);
     await button('Approve suggestion').click();
+    // Lose the final response only after the server commits. Never submit twice.
+    const beforeSend = await current();
+    assert.equal(beforeSend.updates.length, 0);
+    const sent = [];
+    const loseReply = async route => {
+      const request = route.request();
+      if (request.method() !== 'POST' || request.postDataJSON().action !== 'review_update')
+        return route.continue();
+      sent.push(request.postDataJSON());
+      const result = await route.fetch();
+      assert.ok(result.ok());
+      await route.abort();
+    };
+    await page.route('**/api/local-runs', loseReply);
     await button('Send escalation to Pricing').click();
+    await page.getByText('Escalation saved. Pricing now owns this review.',{exact:true}).waitFor({timeout:5000});
+    const afterSend = await current();
+    assert.equal(sent.length, 1);
+    assert.equal(afterSend.updates.length, 1);
+    assert.equal(afterSend.updates[0].review_id, sent[0].reviewId);
+    assert.equal(afterSend.version, beforeSend.version + 1);
+    assert.equal(afterSend.payment, 'NONE');
+    assert.equal(await page.getByText('Result unconfirmed').count(),0);
+    if (process.env.READBACK_SHOTS) {
+      for (const width of [320,1440]) {
+        await page.setViewportSize({width,height:900});
+        const status = page.getByRole('status').filter({hasText:'Escalation saved.'});
+        await status.screenshot({path:process.env.READBACK_SHOTS+width+'.png'});
+        assert.ok(await status.evaluate(el => el.scrollWidth <= el.clientWidth));
+      }
+    }
+    await page.unroute('**/api/local-runs', loseReply);
     await button('Investigate with AI').click();
     await confirmEvidence(panel);
     await button('Approve suggestion').click();
@@ -205,6 +236,9 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
         page.on('download',track);
         const changed = [
           csvText.replaceAll(id, batch),
+          ...[sent[0].reviewId, sent[0].investigation.schedule, sent[0].investigation.roster].map(value =>
+            csvText.split('\r\n').map(row => row.includes('"REVIEW_ESCALATE"')
+              ? row.replace(value,batch) : row).join('\r\n')),
           csvText.slice(csvText.indexOf('\r\n') + 2),
           csvText.replace(/[^\r\n]+\r\n$/, ''),
           csvText.replace('"REVIEW_HELD"', '"APPROVE"'),

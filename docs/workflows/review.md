@@ -38,6 +38,9 @@ Readback -->|Unavailable or changed| A
 Manual --> C
 D -->|Approve suggestion| AA{Same signed review, employee, team, revision and evidence?}
 AA -->|No or declined| X
+AA -->|Lost final response| Saved{Exact signed review and resulting action on refreshed claim?}
+Saved -->|Yes| Recorded[Show saved action and current owner without resending]
+Saved -->|Unverified| Unknown[Check audit history before another decision]
 AA -->|Confirmed referral| E[Assign Benefits or Pricing]
 AA -->|Confirmed specialist note| F
 C -->|Specialist needed| E
