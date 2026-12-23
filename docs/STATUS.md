@@ -8,11 +8,21 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1803 · 5.7 Epic crosswalk · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 · 6.1 Employer setup · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 5.9 Financial close and 5.10 Finance decisions
+
+RP-1752 · G3 and RP-1750 · G1. Two reconciled claims may share an independent report. Reject a source used as a line event in either order, and reject other claims, remittances or bank references in this batch as posting identifiers. The funded test traced two payouts, posting differences, one return and restore. No automatic recovery. Finance authority, payee mapping, HB and PB grouping, bank method, zero-pay handling, 835 timing and Epic acceptance remain open in DECISIONS.
+
+472 local tests passed. Verified posting and prior revisions in the browser and rendered the workflow catalog at phone, tablet and desktop widths. PRs #238 and #240 passed. The mobile regression on #239 is being rechecked. PR #241 waits for dialog transitions. PR #242 covers remittance proof. Diagram approval pending.
+
+## December 22 · 5.7 Epic crosswalk and 5.8 Posting exceptions
+
+RP-1803 · F3 and H1. Compare the independently reported service, date, units, modifiers and applicable revenue against the archived test remittance. Keep observed cents separate when service evidence is missing or conflicts. Verify identity on both sides of a linked reversal. The HB and PB tests covered matching, partial, zero, overpaid, unmatched, missing and reversed observations. Epic confirmation and diagram approvals remain open.
 
 ## December 22 · 5.6 Release and delivery
 
@@ -178,15 +188,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.5 Remittance generation and 5.6 Release and delivery · local, pending acceptance |
-| Current item | 5.7 Epic crosswalk · RP-1803 |
+| Previous item | 5.9 Financial close and 5.10 Finance decision review · local, pending acceptance |
+| Current item | 6.1 Employer setup · RP-1733 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1746-remittance-proof / cd3d530 |
-| Scope / paths | Remittance generation and publication proof |
-| Next concrete step | Compare service identity and amounts against HB and PB report evidence. |
-| Next item in phase | 5.8 Posting exceptions |
-| Next queued package | 5.8 Posting exceptions |
+| Branch / base | work/rp-1803-posting-evidence / 5c36523 |
+| Scope / paths | Independent posting review and employer route readiness |
+| Next concrete step | Check route permissions and dated evidence for every supported claim type. |
+| Next item in phase | 6.2 Partner profiles |
+| Next queued package | 6.2 Partner profiles |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

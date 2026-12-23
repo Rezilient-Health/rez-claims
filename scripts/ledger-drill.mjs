@@ -139,6 +139,11 @@ await sandbox(async (lab) => {
     await disputed(() => store.command(reconcile, 'finance'));
     await store.command(reconcile, 'finance');
     await check(7, 447500, 0, 0, 52500, 0);
+    const otherRemit = (await claim(b)).documents.find(d => d.kind === '835');
+    await store.command(await command(b, 'acknowledge', {
+      documentId: otherRemit.id, response: '999_ACCEPTED',
+    }), 'admin');
+    await store.command(await command(b, 'reconcile'), 'finance');
     const reconciled = await snapshot();
     const paidClaim = reconciled.claims.find(c => c.id === settle.id);
     const exportRequest = c => ({
@@ -197,12 +202,30 @@ await sandbox(async (lab) => {
     assert.equal(all.totals.paid,(await databaseBalances(db,batch))[4]);
     assert.equal(all.totals.posted,null);
     assert.equal(all.totals.unknown,1);
+    const otherDoc = other.documents.find(d => d.kind === '835');
+    const otherBank = other.events.find(e => e.bank_reference).bank_reference;
+    const first = { grant, posting };
+    const second = {
+      grant: { ...grant, claim: other.id, version: other.version },
+      posting: {
+        ...posting, trace: other.id, bankReference: otherBank, document: otherDoc.id,
+        claimReference: other.submission.claimReference, digest: otherDoc.sha256,
+        billing: other.submission.type === '837P' ? 'PB' : 'HB',
+        lines: [{ ...posting.lines[0], event: randomUUID(), posted: 40000, adjustment: otherDoc.summary.lines[0].adjustment }],
+      },
+    };
+    // Two claims may share a report, but a line event cannot identify that report.
+    assert.equal(postingPosition(reconciled, [first, second]).totals.posted, 52500);
+    const mixed = { ...second, posting: { ...second.posting, source: posting.lines[0].event.toUpperCase() } };
+    for (const picks of [[first, mixed], [mixed, first]])
+      assert.throws(() => postingPosition(reconciled, picks), /DUPLICATE_POSTING_EVENT/);
     // Matching amounts cannot turn a bank or remittance identifier into posting evidence.
-    for (const id of [batch, settle.id, settle.bankReference, remit.id]) {
+    for (const id of [batch, settle.id, settle.bankReference, remit.id, other.id, otherDoc.id, otherBank]) {
       assert.throws(() => compare({ source: id.toUpperCase() }), /POSTING_MISMATCH/);
       assert.throws(() => compare({ lines: [{ ...posting.lines[0], event: id.toUpperCase() }] }), /INVALID_POSTING/);
       assert.throws(() => compare({ lines: [{ ...posting.lines[0], posted: 0, reversalOf: id, workqueue: randomUUID() }] }), /INVALID_POSTING/);
     }
+    assert.throws(() => compare({ lines: [{ ...posting.lines[0], event: posting.source.toUpperCase() }] }), /INVALID_POSTING/);
     assert.equal(compare({}).route, 'FINANCE_SIGN_OFF');
     assert.equal(compare({}).lines[0].outstanding, 0);
     for (const patch of [{ billing: 'HB' }, { bankReference: randomUUID() },
