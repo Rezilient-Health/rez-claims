@@ -13,7 +13,9 @@ BB --> BQ
 BA -->|Source changed or duplicate| BC[Quarantine reference for Operations review]
 C -->|No| D[Quarantine and record rejection]
 D --> E[Correct source and submit a new linked file]
-C -->|Yes| F[Check transaction syntax and identify claims]
+C -->|Yes| REV{Managed schedule still matches the quarantine check at evaluation?}
+REV -->|Changed| BB
+REV -->|Same or unmanaged| F[Check transaction syntax and identify claims]
 F --> G[Check duplicates and identity]
 G -->|Individual run| H[Queue accepted claims]
 G -->|Mixed file| P1[Verify original and index. Compare 999 by transaction]

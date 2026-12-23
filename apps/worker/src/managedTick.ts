@@ -58,7 +58,7 @@ export function managedTick(
           quarantine = true;
           throw Error('SOURCE_CHANGED');
         }
-        await runtime.workspace.process(row.id, row.ordinal);
+        await runtime.workspace.process(row.id, row.ordinal, current);
         await mark('PROCESSED');
         done.add(key);
       } catch {

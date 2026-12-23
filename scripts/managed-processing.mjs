@@ -1046,7 +1046,24 @@ await browserSandbox(async ({ url, db, root }) => {
         )
       ).rows,
     });
-    await activate(1);
+    // Admin activates a new schedule after intake checked the prior quarantine.
+    const stages = [];
+    const activeBefore = await w.activeRevision();
+    const pending = managedTick({ workspace: w, receipts: [runtime.receipts[0]] }, receipts, {
+      readVerifiedArchive,
+      async intakeQuarantined(_id, _ordinal, revision) {
+        if (revision === activeBefore) await activate(1);
+        return revision !== activeBefore;
+      },
+      async recordIntakeStage(_id, _ordinal, revision, _sha, stage) {
+        stages.push([revision, stage]);
+      },
+    });
+    await assert.rejects(pending(), /SCHEDULE_RECHECK_PENDING/);
+    assert.deepEqual(stages, [[activeBefore, 'STARTED'], [activeBefore, 'RETRY']]);
+    await assert.rejects(pending(), /SCHEDULE_RECHECK_PENDING/);
+    assert.equal(stages.length, 2);
+    assert.equal((await db.query('SELECT 1 FROM local_schedule_tasks WHERE policy_revision > $1', [activeBefore])).rowCount, 0);
     await tick();
     assert.equal((await w.inbox(admin)).outstanding, 0);
     assert.equal((await w.inbox(admin)).rows.length, 6);
