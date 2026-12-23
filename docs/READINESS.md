@@ -31,7 +31,19 @@ Record the decision, owner, timestamp, evidence location, applicable environment
 
 From the root of a clean checkout with dependencies installed, run `node scripts/release-review.mjs`. To save the JSON locally, redirect it to an ignored file under `.local/`. Keep the original output with the controlled review record. Regenerate after merging because the commit changes.
 
-The report lists the commit, eight gate decisions awaiting evidence, 15 risks and 24 acceptance packages with their 77 scope references. Each package includes the item title, ticket, baseline, reviewable outcome and review links. The offline check validates each PR label and destination against this repository and rejects duplicate links within an item. Check GitHub separately for merge state, CI results and inclusion in the candidate. Baselines describe the scope at planning time. Use the dated test record to verify current behavior. Each gate lists its register IDs, including shared risks. If a gate or risk assignment changes, reconcile the register, checklist and release script together before generating another packet.
+The report lists the commit, eight gate decisions awaiting evidence, 15 risks and 24 acceptance packages with their 77 scope references. Each package includes the item title, ticket, baseline, reviewable outcome and review links. The offline check validates each PR label and destination against this repository and rejects duplicate links within an item. Use the optional GitHub check below to reconcile review links with the candidate. Baselines describe the scope at planning time. Use the dated test record to verify current behavior. Each gate lists its register IDs, including shared risks. If a gate or risk assignment changes, reconcile the register, checklist and release script together before generating another packet.
+
+For a read-only CI snapshot, use an authenticated GitHub CLI and a full clone. Fetch main before running the check. The default command stays offline.
+
+```sh
+git fetch origin main
+mkdir -p .local
+node scripts/release-review.mjs --github > .local/release-evidence.json
+```
+
+Read `ci.candidateReviews` for the exact checkout, `ci.mainCheck` for current main and `ci.candidateMainCheck` for a push of this candidate on main. A branch can pass its PR check and still lack a main result. The snapshot reads up to 500 PRs and 1,000 validation runs. Missing results remain unverified. Regenerate if reviews change. The command stops if main moves during collection.
+
+For each linked PR, `landedAt` identifies the first main commit containing the recorded merge. `sourceArrived` traces the head separately, including branches merged through another PR. Inspect `gaps` for unmerged changes, missing ancestry and checks. A later green run points to a possible repair. Verify the fix against the failed step before resolving it. A commit in history can also have been reverted. Review the final behavior on the exact candidate. No CI result grants launch approval.
 
 The report compares each diagram revision with its recorded decision. A missing or changed revision needs review. A matching record still requires independent confirmation of the decision and authority. Record the actual owner, environment, configuration revision, evidence location, timestamp and expiry in the controlled system. Verify hosted CI for both the PR head and the resulting main commit separately. The report cannot read external approvals, change a gate or enable deployment.
 

@@ -7,7 +7,7 @@ The required `check` job runs on every PR and every push to main. The job summar
 | Change | Checks |
 | --- | --- |
 | Listed progress documents, including README prose with the same workflow source | Scope selection tests, lane order, 77 ticket mappings and 24 acceptance packages. No dependency installation or containers. |
-| Unit tests for workspaces covered by npm test, generated scenario inventory | Build, workflow coverage, tests, smoke and Compose configuration. |
+| Unit tests for workspaces covered by npm test, generated scenario inventory, offline release packet scripts and tests | Build, workflow coverage, tests, smoke and Compose configuration. |
 | Private workbook staging script or its regression test alone | Generate synthetic workbooks and test staging in an isolated Python environment. Mixed changes retain their other checks. |
 | Workflow diagrams, catalog, approvals | Core checks plus local PostgreSQL, Chromium and role-restricted workflow rendering. |
 | Listed standalone Demo, service alert, ledger and posting or managed Finance drills | Core checks plus the relevant browser tests. Only database-backed drills need PostgreSQL. |
