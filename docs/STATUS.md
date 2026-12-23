@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1732 · 4.1 Patient registry · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 · 4.2 Mixed batches · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.1 Enrollment changes during patient review
+
+RP-1732 · Reproduced a stale patient history page after enrollment changed without a new 837. Registry revisions now include the enrollment terms of matching patients. A refresh clears stale details and returns to the original claim. Unrelated patient searches and route-only changes retain their revisions.
+
+All 480 local tests passed. The browser drill verified paging, family identities, receipt and coverage changes, individual claim links, and independent histories. Dependent routing and all 22 workflow diagrams passed locally. Reviewed the refresh action at 320 and 1440 pixels. Enrollment diagram approval, identity ownership and live MPI remain open.
 
 ## December 22 · 3.6–3.9 Plan decisions and reassessment
 
@@ -368,15 +374,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.8 Historical correction · local, pending acceptance |
-| Current item | 4.1 Patient registry · RP-1732 |
+| Previous item | 4.1 Patient registry · local, pending acceptance |
+| Current item | 4.2 Mixed batches · RP-1733 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-concurrent-decisions / 7a53604 |
-| Scope / paths | Independent decisions, held comparisons and historical instructions |
-| Next concrete step | Verify patient and claim ID separation, family enrollment history and ambiguous matches. |
-| Next item in phase | 4.2 Mixed batches |
-| Next queued package | 4.2 Mixed batches |
+| Branch / base | work/rp-1732-enrollment-pages / 93021d1 |
+| Scope / paths | Registry paging, scoped enrollment evidence and patient history |
+| Next concrete step | Check independent site and schedule evidence for each claim in a mixed receipt. |
+| Next item in phase | 4.3 Eligibility |
+| Next queued package | 4.3 Eligibility |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

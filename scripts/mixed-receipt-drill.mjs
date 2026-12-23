@@ -503,14 +503,40 @@ await browserSandbox(async ({ url, root: base, db }) => {
       const independent = { ...browse, search: 'SYN-M60000' };
       const before = await local.registryPage(independent);
       assert.equal(before.total, 1);
+      const enroll = async () => {
+        const group = 'SYN-RENEW', plan = 'SYN-NEXT';
+        const term = { group, plan, start: '2027-01-01', end: '2027-12-31' };
+        await local.operate({action:'register_employer', revision:0, group, issuer:'SYN-ISS', roster:'SYN-LAB-1'});
+        await local.operate({action:'add_route', revision:1, ...term,
+          system:'SYN-X', location:'SYN-LOC', schedule:'SYN-LAB-1', contract:'SYN-C', funding:'SYN-F'});
+        assert.deepEqual(await local.registryPage({...start, revision:one.revision}), one);
+        await local.operate({action:'add_coverage', revision:2, ...term,
+          eligibilityId:'SYN-FAMILY', individual:'SYN-IND-0', personId:one.profile.id});
+        await assert.rejects(local.registryPage({...start, revision:one.revision, historyPage:1}), /REGISTRY_CHANGED/);
+        await assert.rejects(local.registryPage({...browse, revision:firstPage.revision, directoryPage:1}), /REGISTRY_CHANGED/);
+        assert.deepEqual(await local.registryPage({...independent, revision:before.revision}), before);
+        const updated = await local.registryPage(start);
+        assert.equal(updated.profile.id,one.profile.id);
+        assert.deepEqual(updated.profile.claims,one.profile.claims);
+        assert.equal(updated.profile.coverage.length,one.profile.coverage.length + 1);
+        return { ...updated, directoryRevision: (await local.registryPage(browse)).revision };
+      };
+      let renewed;
       if (process.argv.includes('--browser')) {
         const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
         await reviewMixedFiles(base, receipts, original, duplicate, null, local, {
+          enroll: async () => { renewed = await enroll(); },
           receive: () => addVisits(8),
           claim: start.claim,
           token: one.profile.token,
         });
-      } else await addVisits(8);
+      } else {
+        renewed = await enroll();
+        await addVisits(8);
+      }
+      assert.ok(renewed);
+      await assert.rejects(local.registryPage({...browse,directoryPage:1,revision:renewed.directoryRevision}),/REGISTRY_CHANGED/);
+      await assert.rejects(local.registryPage({...start,revision:renewed.revision,historyPage:1}),/REGISTRY_CHANGED/);
       await assert.rejects(
         local.registryPage({ ...browse, directoryPage: 1, revision: firstPage.revision }),
         /REGISTRY_CHANGED/,

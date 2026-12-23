@@ -165,6 +165,22 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await registry.getByText('11–11 of 11').waitFor();
       await button('Previous').tap();
       await registry.getByText('Selected claim').waitFor();
+      await paging.enroll();
+      await button('Next').tap();
+      await registry.getByRole('alert').filter({hasText:/enrollment or claim history changed/}).waitFor();
+      assert.equal(await registry.locator('article').count(), 0);
+      assert.equal(await registry.locator('.registry-profile').count(), 0);
+      await checkPhonePanel(page, registry);
+      const originalSize = page.viewportSize();
+      if (process.env.PLAN_SHOTS) for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: 850 });
+        await registry.screenshot({path:process.env.PLAN_SHOTS+'refresh-'+width+'.png'});
+      }
+      await page.setViewportSize(originalSize);
+      await button('Refresh records').tap();
+      await registry.getByText('SYN-RENEW · SYN-NEXT').waitFor();
+      await registry.getByText('Selected claim').waitFor();
+      await registry.getByText('Claim history · 11').waitFor();
       await paging.receive();
       await button('Next').tap();
       await registry.getByText(/claim history changed/).waitFor();
