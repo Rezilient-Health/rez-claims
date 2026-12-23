@@ -95,6 +95,28 @@ try {
   assert.equal(await lab.getByRole('button', {name:/Download/}).count(), 0);
   await pending.continue();
   await lab.getByText('SYN-P1 · SYN-C1').waitFor();
+  // Keep all monetary and distinct counts balanced while attributing one
+  // shared encounter to two different people.
+  await p.route('**/api/sample-report?*', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.detail[1].person = data.detail[2].person;
+    data.bySite.find(s => s.site === 'SYN-NORTH').totals.people = 2;
+    await route.fulfill({ response, json: data });
+  }, { times: 1 });
+  await lab.getByLabel('Report location').selectOption('all');
+  await lab.getByText(/Report evidence does not match/).waitFor();
+  assert.doesNotMatch(await lab.innerText(), /SYN-P[0-9]|SYN-C[0-9]/);
+  assert.equal(await lab.getByRole('button', { name: /Download/ }).count(), 0);
+  for (const width of [320, 1440]) {
+    await p.setViewportSize({width, height:740});
+    await checkPhonePanel(p, lab);
+    if (process.env.REPORT_SHOTS)
+      await lab.screenshot({path:process.env.REPORT_SHOTS+'conflict-'+width+'.png'});
+  }
+  await p.setViewportSize({width:320,height:740});
+  await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText('SYN-P1 · SYN-C1').waitFor();
   await lab.getByLabel('Report group').selectOption('SYN-B');
   await lab.getByText('SYN-P3 · SYN-C4').waitFor();
   assert.doesNotMatch(await exportText('Download carrier sample CSV'), /SYN-P1/);
@@ -113,7 +135,7 @@ try {
     await route.fulfill({ response, json: { ...await response.json(), basis: 'service' } });
   }, { times: 1 });
   await lab.getByLabel('Period end').fill('2026-01-22');
-  await lab.getByText('Report unavailable. Verify your access.').waitFor();
+  await lab.getByText(/Report evidence does not match/).waitFor();
   assert.equal(await lab.getByRole('button', { name: /Download/ }).count(), 0);
   assert.doesNotMatch(await lab.innerText(), /SYN-P3/);
   await lab.getByLabel('Period end').fill('2026-01-21');

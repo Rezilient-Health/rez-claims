@@ -202,3 +202,53 @@ test('aggregate and stop-loss counts must be possible across the selected sites'
     ...employer, totals: { ...employer.totals, people: 1 },
   }).success, 'A person may have claims at both sites');
 });
+
+test('report dates and posting identities are checked before selecting a cohort', () => {
+  const source = {
+    group: q.group, person: 'SYN-P1', encounter: 'SYN-E1', claim: 'SYN-C1',
+    site: 'SYN-NORTH', system: 'SYN-X', service: q.from, lines: 1,
+    billed: 500, allowed: 300, member: 50, liability: 250, benchmark: 400,
+  };
+  const payment = {
+    group: q.group, id: 'SYN-T1', claim: source.claim, kind: 'paid' as const,
+    date: '2026-01-20', cents: 250,
+  };
+  for (const audience of ['employer', 'carrier', 'stop-loss'] as const) {
+    for (const basis of ['service', 'payment'] as const) {
+      const filter = { ...q, audience, basis, through: '2026-01-31' };
+      assert.throws(() => projectReport(filter, [{ ...source, service: 'bad' }], []));
+      assert.throws(() => projectReport(filter, [source], [{ ...payment, date: '2026-02-30' }]));
+      assert.throws(() => projectReport(filter, [source], [{ ...payment, id: '' }]));
+      assert.throws(() => projectReport(filter, [source], [payment, { ...payment, date: '2026-02-01' }]));
+      const later = { ...payment, id: 'SYN-T2', kind: 'returned' as const, date: '2026-02-01' };
+      const valid = projectReport(filter, [source], [payment, payment, later, { ...payment, group: 'SYN-B', date: 'bad' }]);
+      assert.equal(valid.totals.net, 250);
+      assert.equal(valid.totals.claims, 1);
+    }
+  }
+});
+
+test('a shared encounter needs one patient across sites before any audience is projected', () => {
+  const source = {
+    group: q.group, person: 'SYN-P1', encounter: 'SYN-E1', claim: 'SYN-C1',
+    site: 'SYN-NORTH', system: 'SYN-X', service: q.from, lines: 1,
+    billed: 500, allowed: 300, member: 50, liability: 250, benchmark: 400,
+  };
+  const other = { ...source, claim: 'SYN-C2', site: 'SYN-SOUTH' };
+  for (const audience of ['employer', 'carrier', 'stop-loss'] as const) {
+    const filter = { ...q, audience };
+    const valid = projectReport(filter, [source, other], []);
+    assert.equal(valid.totals.claims, 2);
+    assert.equal(valid.totals.encounters, 1);
+    assert.throws(() => projectReport({ ...filter, site: 'north' }, [source, { ...other, person: 'SYN-P2' }], []));
+  }
+  const report = projectReport({ ...q, audience: 'carrier' }, [
+    source,
+    { ...source, claim: 'SYN-C2' },
+    { ...source, claim: 'SYN-C3', person: 'SYN-P2', encounter: 'SYN-E2' },
+  ], []);
+  assert.equal(report.audience, 'carrier');
+  // Distinct counts, site totals and ledger still match after this edit.
+  const detail = report.detail.map((r, i) => i === 1 ? { ...r, person: 'SYN-P2' } : r);
+  assert.equal(ReportResult.safeParse({ ...report, detail }).success, false);
+});

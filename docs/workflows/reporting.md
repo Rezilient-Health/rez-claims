@@ -24,9 +24,10 @@ G1 -->|Yes| G3[Show shortfalls and excesses separately for payments and adjustme
 D -->|Registered payments| U[Verify run, group, plan, site and service period]
 U --> M
 D -->|Audience preview| H[Hide prior detail while verifying recipient, group, period and site]
-H --> H1{Every claim has service lines and valid source values?}
+H --> H1{Group sources have valid dates, lines, unique posting evidence and consistent encounter ownership?}
 H1 -->|No| C
-H1 -->|Yes| I{Recipient purpose}
+H1 -->|Yes| H2[Apply site and period filters. Include returns through the cutoff]
+H2 --> I{Recipient purpose}
 I -->|Employer| J[Aggregate utilization and plan funding. Withhold incomplete savings]
 I -->|Carrier| K[Authorized claim detail only]
 I -->|Stop loss| L[Authorized person totals only]

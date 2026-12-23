@@ -11,6 +11,8 @@ import {
 } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 
+class ReportMismatch extends Error {}
+
 const signed = (n: number) => (n < 0 ? '−' : '') + money(Math.abs(n));
 const count = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 function Benchmark({ totals }: { totals: ReportResult['totals'] }) {
@@ -60,9 +62,11 @@ export function ReportLab({ role }: { role: Operator }) {
     queryFn: async ({ signal }) => {
       const r = await readEvidence('/api/sample-report?' + new URLSearchParams(q), { signal });
       if (!r.ok) throw Error();
-      const parsed = ReportResult.parse(await r.json());
+      const checked = ReportResult.safeParse(await r.json());
+      if (!checked.success) throw new ReportMismatch();
+      const parsed = checked.data;
       if ((Object.keys(q) as (keyof ReportRequest)[]).some((key) => parsed[key] !== q[key]))
-        throw Error();
+        throw new ReportMismatch();
       await confirm(signal);
       return parsed;
     },
@@ -159,7 +163,11 @@ export function ReportLab({ role }: { role: Operator }) {
       {!valid ? (
         <p role="alert">Choose a valid inclusive period.</p>
       ) : result.isError ? (
-        <p role="alert">Report unavailable. Verify your access.</p>
+        <p role="alert">
+          {result.error instanceof ReportMismatch
+            ? 'Report evidence does not match the selection or totals. Ask Operations to verify the source records.'
+            : 'Report unavailable. Verify your access.'}
+        </p>
       ) : !t || !data ? (
         <p>Loading preview…</p>
       ) : !t.claims ? (
