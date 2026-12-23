@@ -65,10 +65,10 @@ function Analysis({ title, children, line, action }: Selection & {
   </>;
 }
 
-function Fields({ source, segment, label, control }: {
-  source: ReturnType<typeof readTest>; segment: number; label: string; control?: number;
+function Fields({ source, segment, label, control, projection }: {
+  source: ReturnType<typeof readTest>; segment: number; label: string; control?: number; projection?: true;
 }) {
-  return <EdiInspector evidence={{ source, sourceLabel: label, control, point: { segment, tag: source.segments[segment - 1]![0]!, element: 1 } }} />;
+  return <EdiInspector evidence={{ source, sourceLabel: label, control, projection, point: { segment, tag: source.segments[segment - 1]![0]!, element: 1 } }} />;
 }
 
 type SubmittedLine = NonNullable<LocalRuns[number]['claims'][number]['submission']>['lines'][number];
@@ -202,7 +202,7 @@ export function DemoAnalysis({ claim, line }: Selection & { claim: Claim }) {
   if (!segment) return null;
   return <Analysis title="Demo 837" line={line}>
     <p>No original file was received. These Demo fields omit unknown codes and subscriber relationships.</p>
-    <Fields segment={segment} label={'Demo · ' + (professional ? '837P' : '837I') + ' · ' + claim.id}
+    <Fields projection segment={segment} label={'Demo · ' + (professional ? '837P' : '837I') + ' · ' + claim.id}
       source={demoFields(segments)} />
   </Analysis>;
 }
@@ -231,7 +231,7 @@ export function DemoRemittanceAnalysis({ claim, run }: { claim: Claim; run: numb
   return <Analysis title="Demo 835" action="Analyze 835">
     <p>Demo payment advice for run {run}. Unknown codes and bank details are omitted.</p>
     {!recorded && <p>This earlier run uses the sample payee mapping. No payee snapshot was saved.</p>}
-    <Fields segment={segments.findIndex(r => r[0] === 'CLP') + 1}
+    <Fields projection segment={segments.findIndex(r => r[0] === 'CLP') + 1}
       label={'Demo · 835 · ' + claim.id} source={demoFields(segments)} />
   </Analysis>;
 }

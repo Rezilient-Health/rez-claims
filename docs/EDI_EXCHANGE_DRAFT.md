@@ -135,6 +135,10 @@ In Operations → File intake, expand an indexed claim in a generated mixed file
 
 The shared field explorer compares envelope counts and paired controls. On a mismatch the file remains inspectable with a warning and no inferred navigation links. For a supported structure, the transaction, claim and service buttons jump to the owning segment by position. These checks do not validate partner coding or establish acceptance.
 
+Search a field ID such as SV205 to inspect a required position even if the submitted segment ended before it. An empty position (∅) has a separator in the original segment. An omitted position appears only in the field list as **Not present**. Neither view fills in a value. The raw view retains the original positions and masks protected fields.
+
+Demo uses a separate projection of the claim and payment. Its transaction, claim and service links navigate the displayed fields only. It has no interchange to validate and cannot serve as certification evidence.
+
 Use **Analyze 837** and the transaction shortcut to inspect ST02, then return to the selected CLM01 or LX01. Trace repeated claim references by interchange, group, transaction and segment. The worker compares the verified index with the original archive. The UI uses the server's verified fixture reconstruction. No partner implementation guide has been certified.
 
 In Settings → EDI templates → Responses, Admin records each proposed issuer and response window from the written agreement. A blank per-response window uses the shared default. When both are blank the window remains open. Older drafts and copies have no assigned issuer until reviewed. Selecting Not requested clears the issuer and override. Review each saved test direction under Certification. A partner-issued response is outside Rezilient’s outbound queue. No selection triggers a send, grants a login or records acceptance.
@@ -152,3 +156,5 @@ The rehearsal uses a synthetic envelope and JSON remittance. Passing it verifies
 In Settings, open EDI templates and choose Explore format. Compare the selected field with the saved or edited draft. ISA sender and receiver comparisons ignore trailing fixed-width padding. Missing positions are reported against the selected segment, including absent trailing values. An envelope can balance with missing service data.
 
 Required and optional labels describe the local test envelope and paired-file comparison only. Follow the applicable guide for unclassified fields. Before scheduling a test, confirm the file and reply transports in Certification. Record any agreed split in the test criteria. A separate reply path applies only when Rezilient sends or receives that response. These checks never certify the partner, submit a file or establish Epic posting.
+
+For each direction, Admin compares the scenario evidence with the saved plan criteria. Switching scenarios requires a fresh result, evidence ID, date and confirmation. Partner pickup, acknowledgment and Epic posting require separate evidence.

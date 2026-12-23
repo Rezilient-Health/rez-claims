@@ -87,6 +87,31 @@ export function CertificationPanel({
   );
 }
 
+type Scenario = (typeof certificationCases)[number];
+
+function testChecks(format: Format): Record<Scenario, string> {
+  const outbound = format === '835';
+  return {
+    Acceptance: outbound
+      ? 'Match the 835 trace and amount to the test payment and partner reply.'
+      : 'Match the archived ' + format + ' controls to the expected file and claim responses.',
+    Rejection: 'Confirm the expected rejection reason and verify that processing stopped.',
+    'Missing file': outbound
+      ? 'Check the missed pickup alert against the agreed outbound window.'
+      : 'Check the missing delivery alert against the agreed inbound window.',
+    Duplicate: outbound
+      ? 'Verify the repeated remittance did not create another posting.'
+      : 'Verify the repeated submission did not create another payable claim.',
+    Correction: outbound
+      ? 'Link the corrected 835 to the original trace and compare the adjustments.'
+      : 'Link the corrected claim to the original and compare the changed services.',
+    Pickup: outbound
+      ? 'Verify FinThrive pickup separately from acknowledgment and Epic posting.'
+      : 'Match the FinThrive delivery to the archived receipt and pickup time.',
+    Replay: 'Trace the replay to its original file and check for duplicate processing.',
+  };
+}
+
 function RecordPanel({
   draft,
   format,
@@ -112,6 +137,8 @@ function RecordPanel({
   const [action, choose] = useState(
     !last ? 'prepare' : state.complete && !state.response ? 'response' : 'test',
   );
+  const initialScenario = state.response ? '' : nextCase ?? '';
+  const [scenario, setScenario] = useState<Scenario | ''>(initialScenario);
   const [error, setError] = useState('');
   const mutation = useMutation({
     retry: false,
@@ -225,7 +252,7 @@ function RecordPanel({
       )}
       {!older && accepted && (
         <button type="button" className="claim-button" aria-expanded={retesting}
-          onClick={() => { retest(!retesting); choose('test'); setError(''); mutation.reset(); }}
+          onClick={() => { retest(!retesting); setScenario(initialScenario); choose('test'); setError(''); mutation.reset(); }}
           disabled={mutation.isPending}>
           {retesting ? 'Cancel retest' : 'Start a retest'}
         </button>
@@ -264,6 +291,7 @@ function RecordPanel({
                   value={action}
                   onChange={(e) => {
                     choose(e.target.value);
+                    setScenario(initialScenario);
                     setError('');
                     mutation.reset();
                   }}
@@ -299,7 +327,12 @@ function RecordPanel({
                       <select
                         name="scenario"
                         required
-                        defaultValue={state.response ? '' : nextCase ?? ''}
+                        value={scenario}
+                        onChange={(event) => {
+                          setScenario(certificationCases.find(c => c === event.target.value) ?? '');
+                          setError('');
+                          mutation.reset();
+                        }}
                       >
                         <option value="">Choose a scenario</option>
                         {certificationCases.map((c) => (
@@ -310,7 +343,7 @@ function RecordPanel({
                   )}
                   <label>
                     Result
-                    <select required name="result" defaultValue="">
+                    <select key={scenario} required name="result" defaultValue="">
                       <option value="">Choose a result</option>
                       {(action === 'test'
                         ? ['Pass', 'Fail']
@@ -324,7 +357,7 @@ function RecordPanel({
                   </label>
                   <label>
                     Evidence ID
-                    <input required name="reference" maxLength={40} />
+                    <input key={scenario} required name="reference" maxLength={40} />
                   </label>
                 </>
               )}
@@ -332,6 +365,7 @@ function RecordPanel({
                 {action === 'prepare' ? 'Agreed test date' : 'Evidence date'}
                 <input
                   required
+                  key={scenario}
                   name="date"
                   type="date"
                   min={action === 'prepare' ? undefined : last?.date}
@@ -339,7 +373,13 @@ function RecordPanel({
                 />
               </label>
             </div>
-            <label className="cert-confirm" key={'confirm-' + action}>
+            {action === 'test' && scenario && plan?.action === 'prepare' && (
+              <p className="cert-plan" role="status">
+                <strong>{format} · {scenario} · {plan.criteria}</strong><br />
+                {testChecks(format)[scenario]}
+              </p>
+            )}
+            <label className="cert-confirm" key={'confirm-' + action + scenario}>
               <input type="checkbox" name="confirmed" required />I checked these references for{' '}
               {format} v{draft.version}.
             </label>

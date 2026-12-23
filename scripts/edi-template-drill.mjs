@@ -133,6 +133,18 @@ await browserSandbox(async ({ url, root, db }) => {
       await viewer.locator('.x12-list button').first().click();
       await viewer.getByText('Required for the local 837 and 835 comparison').waitFor();
       await viewer.getByText('Missing from this segment · SV203, SV205').waitFor();
+      await find.fill('SV205');
+      await viewer.locator('.x12-list button').first().press('Enter');
+      assert.equal(await viewer.locator('.x12-fields button[aria-pressed=true]:focus').count(), 1);
+      await viewer.locator('.x12-detail').getByText('Not present in this segment').waitFor();
+      await viewer.locator('.x12-fields button[aria-pressed=true]').getByText('SV205').waitFor();
+      assert.equal(await viewer.locator('.x12-slots button[aria-label^="SV205 "]').count(), 0);
+      assert.ok((await viewer.locator('pre').textContent()).includes('SV2*0450*HC:99283**UN~'));
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 880 });
+        assert.ok(await viewer.evaluate(el => el.scrollWidth <= el.clientWidth));
+        if (process.env.CERT_SHOTS) await viewer.screenshot({path:process.env.CERT_SHOTS+'missing-'+width+'.png'});
+      }
       await load(data);
       await viewer.getByText('Matches draft identifier').waitFor();
       assert.equal(await viewer.locator('.x12-missing').count(),0);

@@ -4,23 +4,28 @@
 flowchart TD
 A[Admin checks each direction on the saved Test version and selects one] --> P[Check IDs, routes, acknowledgment issuers, windows and release timing]
 P --> X[Inspect test segments and compare draft identifiers and required fields]
-X --> Y{Separate transport for expected replies?}
+X --> Envelope{Envelope counts and controls match?}
+Envelope -->|No| Raw[Review original segments without inferred links. Request corrected test file]
+Raw --> X
+Envelope -->|Yes| Field[Trace transaction, claim and service. Distinguish empty and omitted positions]
+Field --> Y{Separate transport for expected replies?}
 Y -->|Yes| Z[Flag reply transport for confirmation with partner]
 Z --> B
 Y -->|No| B[Confirm enrollment contacts guide paired files test date and criteria]
-B --> C[Record dated result and unique reference for each case]
+B --> S[Choose scenario and compare evidence with the agreed criteria]
+S --> C[Record dated result and unique reference for each case]
 C --> D{All seven cases passed?}
 D -->|No| E[Review failed cases or written decline and choose the retest scenario]
-E --> C
+E --> S
 D -->|Yes| F[Admin records separate written response for this direction]
 F -->|Declined| E
 F -->|Accepted| G[Preserve test evidence only. Epic posting and live release remain gated]
-G -->|Explicit retest resets written status| C
+G -->|Explicit retest resets written status| S
 G -->|New profile, settings revision or test plan| B
 C -->|Settings changed| H[Keep previous results as history. Start a new plan for the current revision]
 H --> B
 ```
 
-Use separate records for inbound 837P, inbound 837I and outbound 835. Confirm the observed outcome against the criteria for acceptance, rejection, missing file, duplicate, correction, pickup and replay. A passing rejection test means the expected rejection occurred. Record written replies internally. External contacts have no workspace access.
+Use separate records for inbound 837P, inbound 837I and outbound 835. Confirm the observed outcome against the criteria for acceptance, rejection, missing file, duplicate, correction, pickup and replay. Changing the scenario clears the previous result, reference, date and confirmation. A passing rejection test means the expected rejection occurred. Record written replies internally. External contacts have no workspace access.
 
 A saved plan pins the current settings revision, including revision zero for the untouched local defaults. Any settings save requires a new plan for each affected test stream, even when the values are identical. The settings record has a single revision across directions. Preserve earlier results and written replies in history. Entries without a settings revision are historical evidence only. No test result authorizes partner traffic.
