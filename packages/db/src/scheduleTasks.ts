@@ -252,6 +252,50 @@ export function createScheduleTasks(
                 followup = { step: 'VERIFY_PRIOR_FINANCES', role: 'finance', paymentAllowed: false };
             }
           }
+          // The opening team owns a dispute even when the latest evidence
+          // changes claim routing. Expose only the case, never the next team's
+          // financial or clinical fields. Re-evaluate atomically on closure.
+          let currentDispute = latest && await activeDispute(tx, {
+            receipt: receiptId, ordinal, organization: policy.organization,
+            group: policy.group, archive: receipt.sha256,
+          });
+          const retainDispute = async (nextOwner: string) => {
+            if (!currentDispute || !latest) return;
+            const owner = currentDispute.dispute_events[0]?.event.employee_role;
+            if (!owner || owner !== (currentDispute.task.evidence as {owner:string}).owner)
+              throw Error('UNVERIFIED_DISPUTE');
+            if (nextOwner === owner) return;
+            const evidence = {
+              owner, organization: policy.organization, group: policy.group,
+              archive: receipt.sha256, form: item.form, schedule: policy.scheduleVersion,
+              ...(assignment && {assignmentHash: digest(assignment)}),
+              followup: 'DISPUTE_HANDOFF', handoffTeam: nextOwner, lines: [],
+              gate: { status: 'HELD', reason: 'DISPUTE_HANDOFF', line: null, matches: [], paymentAllowed: false },
+            };
+            const fingerprint = digest({ receiptId, ordinal, policyHash, evidence, nextOwner,
+              request: currentDispute.task_id, historyHash: digest(history ?? null) });
+            if (submission) {
+              const {employee, review} = submission;
+              if (latest.id !== review.taskId || latest.fingerprint !== fingerprint ||
+                  review.fingerprint !== fingerprint) throw Error('STALE_REVIEW');
+              if (employee.role !== owner || !employee.employeeId || !review.confirmed ||
+                  !('action' in review) || !(review.action === 'DISPUTE_DECISION' ||
+                    (review.action === 'ADJUSTMENT' && review.decision === 'DECLINE')))
+                throw Error('DISPUTE_OPEN');
+              await decideDispute(tx, employee, review, currentDispute);
+              if (review.decision === 'NO_CHANGE') {
+                submission = undefined;
+                currentDispute = null;
+                return;
+              }
+            }
+            const task = latest.fingerprint === fingerprint ? latest :
+              await tx.local_schedule_tasks.create({data: {
+                receipt_id: receiptId, ordinal, revision: latest.revision + 1,
+                policy_revision: policy.revision, policy_hash: policyHash, fingerprint, evidence,
+              }});
+            return {taskId: task.id, revision: task.revision, fingerprint, evidence, outcome: null};
+          };
           // A provider finding belongs to this archived ordinal and this provisioned
           // policy only. Never carry a confirmation to a different roster revision.
           const roster = policy.providerRoster;
@@ -268,6 +312,8 @@ export function createScheduleTasks(
               include: { review: { include: { event: true } } },
             });
             const decision = previous?.review;
+            const awaitingHandoff = decision?.outcome === 'CONFIRM_PROVIDER'
+              ? undefined : await retainDispute('benefits');
             if (decision?.outcome === 'CONFIRM_PROVIDER') {
               const event = decision.event;
               if (
@@ -281,6 +327,8 @@ export function createScheduleTasks(
               )
                 throw Error('UNVERIFIED_PROVIDER_REVIEW');
               providerEvent = decision.event_id;
+            } else if (awaitingHandoff) {
+              return awaitingHandoff;
             } else if (!submission) {
               const task =
                 latest?.fingerprint === fingerprint
@@ -358,6 +406,8 @@ export function createScheduleTasks(
           }
           const owner = followup?.role ?? roles[primary];
           if (!owner) throw Error('UNKNOWN_OWNER');
+          const handoff = await retainDispute(owner);
+          if (handoff) return handoff;
           const unpaid = assignment?.unpaidOriginal;
           const replacement =
             unpaid &&
@@ -614,14 +664,6 @@ export function createScheduleTasks(
                   (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')))
             )
               throw Error('REVIEW_NOT_ALLOWED');
-            const currentDispute = await activeDispute(tx, {
-              receipt: receiptId,
-              ordinal,
-              organization: policy.organization,
-              group: policy.group,
-              archive: receipt.sha256,
-              owner,
-            });
             if ('action' in review && review.action === 'STAGE_CORRECTION') {
               await stageCorrection(
                 tx,

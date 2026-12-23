@@ -282,6 +282,7 @@ export const ScheduleInbox = z.strictObject({
       reason: key,
       line: z.string().nullable(),
       comparable: z.boolean(),
+      handoffTeam: z.enum(['finance','reviewer','pricing','benefits','admin']).optional(),
       participation: rosterProof.optional(),
       providerHistory: z
         .array(

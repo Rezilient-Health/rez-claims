@@ -12,7 +12,6 @@ type Scope = {
   organization: string;
   group: string;
   archive: string;
-  owner: string;
 };
 // The schedule task transaction locks the receipt and revalidates the active
 // revision. Retain the opening contract even when a newer schedule is active.
@@ -23,13 +22,14 @@ export async function activeDispute(tx: Prisma.TransactionClient, scope: Scope) 
       task: {
         receipt_id: scope.receipt,
         ordinal: scope.ordinal,
-        AND: ['organization', 'group', 'archive', 'owner'].map((key) => ({
+        AND: ['organization', 'group', 'archive'].map((key) => ({
           evidence: { path: [key], equals: scope[key as keyof Scope] },
         })),
       },
       dispute_events: { some: { decision: 'OPEN' }, none: { decision: 'NO_CHANGE' } },
     },
-    include: { dispute_events: { orderBy: { sequence: 'asc' }, include: { event: true } } },
+    orderBy: { task: { revision: 'asc' } },
+    include: { task: { select: { evidence: true } }, dispute_events: { orderBy: { sequence: 'asc' }, include: { event: true } } },
   });
 }
 export async function decideDispute(

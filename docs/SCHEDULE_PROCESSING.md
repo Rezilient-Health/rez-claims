@@ -154,6 +154,8 @@ The worker verifies the current archive, employer assignment, task fingerprint, 
 
 The assigned team selects Dispute finding, records the reason, disputed dollars, response deadline and a synthetic evidence reference, then confirms the decision. The opening task fixes the contract version and owner. The user enters the deadline because contractual response times are unconfirmed. Dates use UTC. The same team can inspect the history after a revision for the same archived submission and employer group.
 
+When reprocessing changes the team during an open dispute, the opening team keeps the case, its original contract and its deadline. The case shows the next team without that team's claim or financial fields. Escalation and decline remain available under the original independence requirements. Confirmation of no change records the decision and routes the held claim together. An authorized adjustment cannot be staged against changed evidence.
+
 A fresh response reference and confirmation are required to escalate or close without adjustment. After escalation, a different employee on the same team must review the response. This is a local safeguard pending R09. The team coordinates externally. No partner account or outbound message is created. Closure records the dispute decision only. The claim and any financial holds remain in place. Financial adjustments require separate authorization.
 
 ## Payment differences on paid replacements

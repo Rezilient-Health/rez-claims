@@ -24,6 +24,7 @@ const labels = {
   INTERNAL_MAPPING: 'Request a mapping correction from Pricing',
 };
 const guidance: Record<string, string> = {
+  DISPUTE_HANDOFF: 'Resolve the open dispute before handoff',
   PROVIDER_REVIEW: 'Verify provider participation',
   VERIFY_SCHEDULE: 'Compare each service with its signed rate',
   RATE_MISSING: 'Obtain a dated rate for the missing service',
@@ -170,15 +171,19 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
     ...immediateCommand,
     mutationFn: async (command: ScheduleCommand) => {
       if (!navigator.onLine) throw Error();
+      const destination = command.action === 'DISPUTE_DECISION' && command.decision === 'NO_CHANGE'
+        ? query.data?.rows.find(row => row.taskId === command.taskId)?.handoffTeam
+        : undefined;
       const res = await submit(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
         body: JSON.stringify(command),
       });
       if (!res.ok) throw Error();
+      return destination;
     },
     onSuccess: async (result, command) => {
-      if (command.action === 'RECORD' || command.action === 'ACTIVATE') pick('');
+      if (result || command.action === 'RECORD' || command.action === 'ACTIVATE') pick('');
       choose('');
       const refreshed = await query.refetch();
       if (filter && 'taskId' in command) {
@@ -220,8 +225,11 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
     save.isSuccess &&
     save.variables.action === 'RECORD' &&
     save.variables.outcome === 'CONFIRM_PROVIDER';
+  const handoff = save.isSuccess && save.data
+    ? 'Dispute closed without adjustment. Sent to ' + teamNames[save.data] + ' with payment on hold.'
+    : null;
   if (!data || (!controls && !data.rows.length))
-    return sentToPricing ? (
+    return handoff ? <p className="panel" role="status">{handoff}</p> : sentToPricing ? (
       <p className="panel" role="status">
         Benefits confirmed the roster. Sent to Pricing with payment on hold.
       </p>
@@ -289,7 +297,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
       )}
       {save.isSuccess && (
         <p role="status">
-          {sentToPricing
+          {handoff ?? (sentToPricing
             ? 'Benefits confirmed the roster. Sent to Pricing with payment on hold.'
             : save.variables.action === 'ACTIVATE'
               ? 'Revision activated. Rechecks are queued.'
@@ -299,7 +307,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   ? 'Request closed. Payment stays on hold.'
                   : save.variables.action === 'STEP'
                     ? 'Review step saved. No payment or file was sent.'
-                    : 'Finding recorded. Payment stays on hold.'}
+                    : 'Finding recorded. Payment stays on hold.')}
         </p>
       )}
       {controls ? (
@@ -375,7 +383,9 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <small>
                     {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
                   </small>
-                  <small>
+                  {row.handoffTeam ? (
+                    <small>Next team · {teamNames[row.handoffTeam]} · Payment held</small>
+                  ) : <small>
                     {row.lines.length} {row.lines.length === 1 ? 'line' : 'lines'} ·{' '}
                     {currency.format(
                       row.lines.reduce((sum, line) => sum + line.billedCents, 0) / 100,
@@ -383,7 +393,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                     billed
                     {row.rateEvidence &&
                       ' · ' + row.rateEvidence.service + ' · ' + row.rateEvidence.date}
-                  </small>
+                  </small>}
                   {next && <small className="queue-next">{next}</small>}
                   {coding && (
                     <small>Pricing · Line {coding.line} · {codingAge(coding)}</small>
@@ -443,6 +453,11 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                         <small>Payment blocked. {paymentHold(row.reason, row.exposure)}</small>
                       </div>
                     )
+                  )}
+                  {row.handoffTeam && (
+                    <p>{row.disputes?.at(-1)?.events.at(-1)?.decision === 'AUTHORIZE'
+                      ? 'The evidence changed after authorization. Verify the original records before staging any correction.'
+                      : <>Your team still owns the dispute. Closing it sends the claim to {teamNames[row.handoffTeam]} with payment on hold.</>}</p>
                   )}
                   {row.disputes
                     ?.slice()

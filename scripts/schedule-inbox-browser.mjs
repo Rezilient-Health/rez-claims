@@ -125,6 +125,69 @@ await browserSandbox(async ({ url, root, db }) => {
           assert.equal(review.evidence.owner, 'pricing');
           assert.equal(review.evidence.lines.length, 2);
           assert.equal((await pending.process(ids[1], 1)).taskId, review.taskId);
+          // A new bank record now routes the correction to Finance. Pricing
+          // still owns its dispute and must finish it before the team changes.
+          await pending.command(pricing, {
+            action: 'RECORD', taskId: review.taskId, fingerprint: review.fingerprint,
+            outcome: 'DISPUTE', confirmed: true, dispute: {
+              amount: 100, deadline: '2099-02-01', reason: 'RATE', reference: 'SYN-RATE1',
+            },
+          });
+          const handoff = await workspace.process(ids[1], 1);
+          assert.equal(handoff.evidence.owner, 'pricing');
+          assert.equal(handoff.evidence.followup, 'DISPUTE_HANDOFF');
+          assert.equal((await workspace.process(ids[1], 1)).taskId, handoff.taskId);
+          assert.equal((await workspace.inbox(finance)).rows.length, 0);
+          const held = (await workspace.inbox(pricing)).rows.find(r => r.taskId === handoff.taskId);
+          assert.equal(held.disputes[0].deadline, '2099-02-01');
+          assert.equal(held.disputes[0].contract, policy.scheduleVersion);
+          assert.ok(!held.exposure && !held.replacement && !held.comparable && !held.guidance);
+          assert.deepEqual(held.lines, []);
+          current = pricing;
+          await page.goto(origin + '/');
+          await panel.locator('.schedule-row').filter({hasText: handoff.taskId.slice(0, 8)}).click();
+          await panel.getByText('Response due 2099-02-01').waitFor();
+          assert.equal(await panel.getByLabel('Finding', {exact:true}).count(), 0);
+          for (const width of [320, 768, 1440]) {
+            await page.setViewportSize({width,height:900});
+            assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.SCOPE_SHOTS)
+              await panel.screenshot({path:process.env.SCOPE_SHOTS+'handoff-'+width+'.png'});
+          }
+          const finish = {
+            action: 'DISPUTE_DECISION', decision: 'NO_CHANGE', taskId: handoff.taskId,
+            fingerprint: handoff.fingerprint, requestId: review.taskId, sequence: 1,
+            reference: 'SYN-RATE2', confirmed: true,
+          };
+          await assert.rejects(workspace.command(finance, finish));
+          await assert.rejects(workspace.command(pricing, {...finish, confirmed: false}));
+          await assert.rejects(workspace.command(pricing, {
+            action:'RECORD', taskId:handoff.taskId, fingerprint:handoff.fingerprint,
+            outcome:'REQUEST_EVIDENCE', confirmed:true,
+          }));
+          // Losing the employee grant at commit must roll back both the
+          // disposition and the Finance handoff. Retry with the same reference.
+          await assert.rejects(workspace.command(pricing, finish, async () => false), /SERVICE_DENIED/);
+          assert.equal((await workspace.inbox(finance)).rows.length, 0);
+          assert.equal((await workspace.inbox(pricing)).rows[0].disputes[0].events.length, 1);
+          await panel.getByText('Next team · Finance · Payment held').waitFor();
+          assert.equal(await panel.getByText(/0 lines/).count(), 0);
+          await panel.getByLabel('Dispute decision').selectOption('NO_CHANGE');
+          await panel.getByLabel('Evidence reference').fill('SYN-RATE2');
+          const closeDispute = button('Save dispute decision');
+          assert.ok(await closeDispute.isDisabled());
+          await panel.getByRole('checkbox').check();
+          await closeDispute.click();
+          await page.getByText('Dispute closed without adjustment. Sent to Finance with payment on hold.').waitFor();
+          await assert.rejects(workspace.command(pricing, finish));
+          assert.equal((await workspace.inbox(pricing)).rows.length, 0);
+          const resumed = (await workspace.inbox(finance)).rows[0];
+          assert.equal(resumed.reason, 'AWAIT_ACKNOWLEDGMENT');
+          assert.deepEqual(resumed.disputes, []);
+          assert.deepEqual((await db.query(
+            'SELECT decision FROM local_dispute_events WHERE request_id=$1 ORDER BY sequence',
+            [review.taskId],
+          )).rows.map(r => r.decision), ['OPEN','NO_CHANGE']);
         } finally {
           await before.close();
         }
