@@ -39,7 +39,10 @@ S -->|Yes| V[Claims Review or Benefits checks external encounter record]
 V --> W{One confirmed site per service line?}
 W -->|No| X[Keep unresolved and request the missing evidence]
 X --> V
-W -->|Yes| Y[Confirm source and record site history]
+W -->|Yes| CHANGED{Same sites and dated schedule evidence across this claim?}
+CHANGED -->|Changed| RESET[Refresh receipt and verify the affected claim again]
+RESET --> V
+CHANGED -->|Unchanged| Y[Confirm source and record site history]
 Y -->|Correction| V
 Y --> AB{One funding account for all lines?}
 AB -->|No| AC[Finance verifies conflicting locations with Admin. Withhold all amounts]

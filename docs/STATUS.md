@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 4.2 Mixed batches · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1735 · 4.3 Eligibility · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.2 Mixed receipt site confirmations
+
+RP-1733 · Reproduced a stale second-line confirmation after the first line changed funding. A site edit now checks all recorded site revisions and dated schedule references within that claim. A stale confirmation requires a refresh and renewed verification. Existing specialist request history keeps its original comparison. Unrelated claims remain independent.
+
+All 480 local tests, mixed receipt browser, dependent routing and workflow checks passed. Tested conflicting funds, a damaged schedule, unchanged siblings, rejection without a site or audit write, and correction history. The revised intake diagram awaits approval. Comparisons remain synthetic with no payment or posting.
 
 ## December 22 · 4.1 Enrollment changes during patient review
 
@@ -374,15 +380,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.1 Patient registry · local, pending acceptance |
-| Current item | 4.2 Mixed batches · RP-1733 |
+| Previous item | 4.2 Mixed batches · local, pending acceptance |
+| Current item | 4.3 Eligibility · RP-1735 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1732-enrollment-pages / 93021d1 |
-| Scope / paths | Registry paging, scoped enrollment evidence and patient history |
-| Next concrete step | Check independent site and schedule evidence for each claim in a mixed receipt. |
-| Next item in phase | 4.3 Eligibility |
-| Next queued package | 4.3 Eligibility |
+| Branch / base | work/rp-1733-site-evidence / b7aec8c |
+| Scope / paths | Mixed claim site confirmations, funding and schedule evidence |
+| Next concrete step | Check service-date enrollment and roster freshness before a mixed claim reaches site review. |
+| Next item in phase | 4.4 Provider participation |
+| Next queued package | 4.4 Provider participation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

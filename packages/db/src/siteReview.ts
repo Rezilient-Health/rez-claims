@@ -30,7 +30,7 @@ export async function siteReview(
   review: MixedEligibility, role?: Operator,
   write?: {command: SiteConfirmation; employee: EmployeeAudit | undefined},
 ) {
-  const rows = await tx.local_service_sites.findMany({where:{claim_id:id}, orderBy:{revision:'asc'}});
+  const rows = await tx.local_service_sites.findMany({where:{claim_id:id}, orderBy:[{line_no:'asc'},{revision:'asc'}]});
   const audit = await tx.audit_events.findMany({where:{entity:'service_site', entity_id:id}});
   if (audit.length !== rows.length) throw Error('SITE_HISTORY');
   const eligible = review.outcome === 'Site required';
@@ -38,6 +38,16 @@ export async function siteReview(
   if (rows.some(row => !review.lines.some(line => line.lineNo === row.line_no))) throw Error('SITE_HISTORY');
   const editable = role === 'reviewer' || role === 'benefits' || role === 'sandbox';
   const funding = new Set<string>();
+  // Bind every open form to its own claim's site choices and funding evidence.
+  // Keep line contexts stable for existing specialist requests and audit history.
+  const confirmationContexts = new Map<number, string>();
+  const revisions = rows.map(r => [r.line_no, r.revision, r.id]);
+  const scope = createHash('sha256').update(JSON.stringify([
+    revisions,
+    review.lines.map(({ group, plan, date }) => directory.routes
+      .filter(r => r.group === group && r.plan === plan && r.start <= date && date <= r.end)
+      .map(r => [r, directory.referenceDigests.get(r.schedule)])),
+  ])).digest('hex');
   let saved = false;
   for (const line of review.lines) {
     const { group, plan, date, lineNo } = line;
@@ -66,6 +76,8 @@ export async function siteReview(
     const context = createHash('sha256').update(JSON.stringify([
       claim.source.sha256, id, line, routes, history,
     ])).digest('hex');
+    const confirmation = createHash('sha256').update(context).update(scope).digest('hex');
+    confirmationContexts.set(lineNo, confirmation);
     const match = (input: SiteConfirmation) =>
       routes.filter(r => r.system === input.system && r.location === input.location);
     const site: SiteReview = { context, canConfirm: editable, history,
@@ -88,7 +100,7 @@ export async function siteReview(
       const {command, employee} = write;
       const candidates = match(command);
       const route = candidates[0];
-      if (!editable || !route || candidates.length !== 1 || context !== command.context ||
+      if (!editable || !route || candidates.length !== 1 || confirmation !== command.context ||
           command.revision !== history.length || command.date !== date ||
           command.action !== (last ? 'correct_site' : 'confirm_site') ||
           (last && last.system === command.system && last.location === command.location &&
@@ -104,7 +116,7 @@ export async function siteReview(
     }
   }
   if (write && !saved) throw Error('STALE');
-  if (!eligible) return;
+  if (!eligible) return confirmationContexts;
   if (review.lines.some(l => l.site?.history.length && !l.site.comparison)) review.outcome = 'Check site';
   else if (funding.size > 1) review.outcome = 'Funding conflict';
   else if (review.lines.every(l => l.site?.comparison))
@@ -117,4 +129,5 @@ export async function siteReview(
   }
   review.owner = review.outcome === 'Funding conflict' ? 'Finance'
     : review.outcome === 'Rate review' ? 'Pricing' : 'Claims Review';
+  return confirmationContexts;
 }

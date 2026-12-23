@@ -57,10 +57,11 @@ export async function mixedDetail(
     const intake = decisions[i]!;
     let eligibility: MixedEligibility | undefined = directory && intake.status === 'passed'
       ? directory.assess(c, claimsPatientId) : undefined;
+    let confirmations: Map<number, string> | undefined;
     if (directory && eligibility) {
       const pending = write?.command.claim === claimId ? write : undefined;
       try {
-        await siteReview(tx, directory, c, claimId, eligibility, siteRole, pending);
+        confirmations = await siteReview(tx, directory, c, claimId, eligibility, siteRole, pending);
       } catch (error) {
         // A targeted command must roll back even if an earlier line was already written.
         if (pending || followup?.request.claim === claimId ||
@@ -89,6 +90,14 @@ export async function mixedDetail(
       }
     }
     if (request && follow?.work) recorded = true;
+    // Substitute the claim-wide edit token only after reconstructing the
+    // stored specialist request from its original per-line evidence.
+    for (const line of eligibility?.lines ?? []) {
+      if (!line.site?.canConfirm) continue;
+      const token = confirmations?.get(line.lineNo);
+      if (!token) throw Error('STALE');
+      line.site.context = token;
+    }
     rows.push({intake, ...follow, eligibility: withCoverage ? eligibility : undefined,
       specialistHold: specialistHold(eligibility, siteRole), claimId, claimsPatientId,
       syntheticParties:c.syntheticParties, type:c.type, claimReference:c.claimReference,

@@ -9,6 +9,7 @@ export async function receiptEligibility(tx: Prisma.TransactionClient, people: S
   const history = await enrollmentEvidence(tx);
   const changes = history?.map(row => row.change) ?? null;
   const snapshots = new Map<string, { id: string; sourceHash: string; records: Roster }>();
+  const referenceDigests = new Map<string, string>();
   const references = new Map<string, Reference>();
   if (changes) {
     const groups = new Set(changes.flatMap(c =>
@@ -28,6 +29,7 @@ export async function receiptEligibility(tx: Prisma.TransactionClient, people: S
         const saved = savedReference({ reference_version: ref.version, reference: ref });
         if (!saved) continue;
         references.set(ref.version, saved);
+        referenceDigests.set(ref.version, ref.digest);
         snapshots.set(ref.version, {
           id: ref.id, records: parseRoster(saved.roster),
           sourceHash: createHash('sha256').update(JSON.stringify(saved.roster)).digest('hex'),
@@ -39,6 +41,6 @@ export async function receiptEligibility(tx: Prisma.TransactionClient, people: S
       }
     }
   }
-  return { assess: mixedEligibility(changes, snapshots), references,
+  return { assess: mixedEligibility(changes, snapshots), references, referenceDigests,
     routes: changes?.filter(c => c.action === 'add_route') ?? [] };
 }
