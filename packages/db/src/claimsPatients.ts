@@ -197,10 +197,15 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
       FROM directory
     ), results AS (
       SELECT * FROM matched WHERE personal OR matches>0
+    ), enrollments AS (
+      SELECT h.person_id, jsonb_agg(h.change ORDER BY h.group_code,h.revision) AS terms
+      FROM local_employer_history h JOIN results r ON r.id=h.person_id
+      GROUP BY h.person_id
     ), version AS (
-      SELECT encode(sha256(convert_to(string_agg(id::text || ':' || coalesce(visits,''),','
+      SELECT encode(sha256(convert_to(string_agg(
+        jsonb_build_array(id,visits,terms)::text,','
         ORDER BY (name IS NULL), latest DESC NULLS LAST, id),'UTF8')),'hex') AS revision
-      FROM results
+      FROM results LEFT JOIN enrollments ON person_id=id
     )
     SELECT id,token,name,birth,count,valid,matches,personal,revision,count(*) OVER()::int AS total
     FROM results CROSS JOIN version

@@ -162,12 +162,13 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
       {query.isPending ? (
         <p role="status">Loading patient registry…</p>
       ) : query.error?.message === 'REGISTRY_CHANGED' ? (
-        <p role="alert">
-          The patient list or claim history changed. Refresh to review the latest records.{' '}
-          <button className="link" onClick={() => changeDirectory(0, true)}>
+        <div className="registry-refresh" role="alert">
+          <strong>Refresh before continuing</strong>
+          <span>The patient list, enrollment or claim history changed during review.</span>
+          <button className="claim-button" onClick={() => changeDirectory(0, true)}>
             Refresh records
           </button>
-        </p>
+        </div>
       ) : query.isError ? (
         <p role="alert">
           Cannot verify patient links or enrollment history.{' '}

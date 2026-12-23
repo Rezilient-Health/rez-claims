@@ -6,6 +6,10 @@ A[Admin registers employer and dated plan route] --> K{Compare claim types?}
 K -->|Off| B[Record dated coverage for the patient]
 K -->|Yes| L[Admin confirms network and forms for current group revision]
 L --> B
+B --> HISTORY{Patient directory or history changed during review?}
+HISTORY -->|Visits or enrollment changed| REFRESH[Clear stale details and refresh the selected claim]
+REFRESH --> IDENTITY[Check individual ID and dated enrollment together]
+HISTORY -->|Unchanged| IDENTITY
 B --> SITE{Admin checks a required claim type at this site?}
 SITE -->|Yes| DATES{Comparison enabled and form and requested network match in every date window?}
 DATES -->|No| GAP[Show affected dates and verify route with Admin]
@@ -14,7 +18,7 @@ SITE -->|No| BASE[Report group or site setup only]
 C[Identify the patient from the 837] --> CHECK{Encounter and individual evidence agree?}
 CHECK -->|No| STOP[Withhold the identity link and verify original receipt]
 CHECK -->|Yes| D{Unique enrollment on service date?}
-B --> D
+IDENTITY --> CHECK
 D -->|Yes| M{One dated check per submitted service line?}
 M -->|No| N[Review original evidence manually and withhold assisted referral]
 M -->|Yes| J{Roster evidence covers the service date?}
