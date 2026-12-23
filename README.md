@@ -1,5 +1,9 @@
 # rez-claims
 
+[Claims workflow PDF](docs/references/wakemed-claims-workflow.pdf) · [Interactive HTML](docs/references/wakemed-claims-workflow.html) · [Confluence](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865)
+
+Download the HTML and open it in a browser to explore handoffs, fee calculations and proposed ownership. Export the full guide or the current section as a PDF.
+
 [Scenario inventory](docs/SCENARIO_INVENTORY.md) · 1.2 local coverage includes synthetic comparisons and manual alternatives. Approval remains open.
 
 [Detailed work items by lane](docs/SCOPE_LANES.md)
@@ -191,5 +195,5 @@ Richard authorized implementation on December 16, 2026. Financial, fee schedule,
 
 - [Full build handoff, sections 0–18](docs/CLAIMS_BUILD_HANDOFF.md); only the agent kickoff prompt was removed.
 - [Stack handoff](docs/CLAIMS_PLATFORM_STACK_HANDOFF.md) and [engineering standards snapshot](docs/reference/engineering-standards.md).
-- [Original solution and project-plan deck](docs/reference/wakemed-solution-project-plan.pptx) and [searchable slide text](docs/reference/deck-text.md).
+- [Original project deck](docs/reference/wakemed-solution-project-plan.pptx) · Historical record only.
 - [Source provenance and authority](docs/SOURCES.md).
