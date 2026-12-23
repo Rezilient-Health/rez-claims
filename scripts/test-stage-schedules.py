@@ -1,6 +1,8 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import runpy
+from io import BytesIO
+from zipfile import ZipFile
 from openpyxl import Workbook
 
 stage = runpy.run_path(str(Path(__file__).with_name("stage-schedules.py")))["stage"]
@@ -27,6 +29,60 @@ with TemporaryDirectory() as directory:
     assert rows[2]["flags"] == ["Excel error"]
     assert rows[3]["flags"] == ["Check percentage format"]
     assert rows[4]["section"] == "Notes"
+    def rejects(reason):
+        try:
+            stage(paths)
+        except ValueError as error:
+            assert reason in str(error), str(error)
+        else:
+            raise AssertionError(f"Expected {reason}")
+
+    for book, sheet, number, section, path in [
+        (a, a.active, 1, "Professional", paths[0]),
+        (a, asp, 7, "ASP", paths[0]),
+        (b, b.active, 1, "Facility", paths[1]),
+    ]:
+        saved = path.read_bytes()
+        original = [c.value for c in sheet[number]]
+        for cell in sheet[number]:
+            cell.value = None
+        book.save(path)
+        rejects(f"Missing {section} header")
+        for cell, value in zip(sheet[number], original):
+            cell.value = value
+        path.write_bytes(saved)
+
+    # Modify the actual XML so a float round trip cannot erase the test case.
+    saved = paths[0].read_bytes()
+    for before, after, reason in [
+        (b'A1:E2', b'A1:E1', 'dimension omits data at row 2'),
+        (b'>123<', b'>123.000000000000000001<', 'Invalid numeric identifier'),
+        (b'>1.234<', b'>123456789.2300000000000000000001<', None),
+    ]:
+        with ZipFile(BytesIO(saved)) as source, ZipFile(paths[0], 'w') as target:
+            for name in source.namelist():
+                data = source.read(name)
+                if name == 'xl/worksheets/sheet1.xml':
+                    assert before in data
+                    data = data.replace(before, after)
+                target.writestr(name, data)
+        if reason:
+            rejects(reason)
+        else:
+            first = stage(paths)["rows"][0]
+            assert first["fields"][3] == "123456789.2300000000000000000001"
+            assert first["flags"] == ["Rounding policy needed"]
+    paths[0].write_bytes(saved)
+
+    b.active.append([None, "OP", " synthetic ", "Per Case", None, 2])
+    b.active.append([None, "IP", "Synthetic", "Per Case", None, 2])
+    b.active.append([None, "OP", None, "Per Case", None, 2])
+    b.save(paths[1])
+    facility = stage(paths)["rows"][3:7]
+    assert facility[0]["flags"] == ["Check percentage format", "Repeated key"]
+    assert facility[1]["flags"] == ["Repeated key"]
+    assert facility[2]["flags"] == []
+    assert facility[3]["flags"] == ["Missing facility service"]
     # A fractional identifier must never be truncated into a valid match.
     for sheet, coord, value in [
         (a.active, "A2", 123.9), (a.active, "B2", 26.9),

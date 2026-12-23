@@ -83,6 +83,16 @@ export function simulateSchedule(rows: readonly ScheduleRow[], sample: SampleLin
   if (matches.length !== 1)
     return stop('Multiple matches. Resolve the conflicting source rows.', matches);
   const source = matches[0]!;
+  if (!byCode) {
+    // Older review copies predate facility duplicate flags.
+    const service = source.fields[2]?.trim().toUpperCase();
+    if (!service) return stop('Verify the facility service name.', matches);
+    const related = rows.filter((row) =>
+      row.section === sample.section && row.fields[2]?.trim().toUpperCase() === service,
+    );
+    if (related.length > 1)
+      return stop('Multiple matches. Resolve the conflicting source rows.', related);
+  }
   const blocked = source.flags.filter((flag) => flag !== 'Rounding policy needed');
   if (blocked.length) return stop(blocked.join(' · '), matches);
   if (sample.section === 'ASP')
