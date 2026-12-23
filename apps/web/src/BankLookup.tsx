@@ -44,6 +44,13 @@ function OtherRun({ row, reference }: Match) {
 }
 
 function RecordedPayment({ row, reference, batch }: Match & { batch: LocalRuns[number] }) {
+  if (row.detachedReferences?.includes(reference))
+    return (
+      <p role="alert">
+        The ledger reserves this reference, but the payment history does not match.
+        Finance must verify the original posting before proceeding.
+      </p>
+    );
   const claim = batch.claims.find((c) => c.id === row.id);
   const payment = paymentRegister(batch).rows.find((r) => r.trace === row.id);
   const events = claim?.events.filter(

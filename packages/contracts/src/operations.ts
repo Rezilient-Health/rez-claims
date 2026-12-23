@@ -244,6 +244,7 @@ export const Overview = z.object({
       reasons: z.array(z.string()),
       amount: z.int().nullable(),
       bank: z.array(z.string()),
+      detachedReferences: z.array(z.uuid()).optional(),
       payoutReviewed: z.boolean().optional(),
       unmatchedReference: z.uuid().optional(),
       dispatchReference: z.uuid().optional(),
@@ -264,9 +265,10 @@ export const Overview = z.object({
 });
 export type Overview = z.infer<typeof Overview>;
 export type CaseRow = Overview['rows'][number];
-type ReferenceFields = Pick<CaseRow, 'bank' | 'returnReference' | 'dispatchReference' | 'unmatchedReference'>;
+type ReferenceFields = Pick<CaseRow, 'bank' | 'detachedReferences' | 'returnReference' | 'dispatchReference' | 'unmatchedReference'>;
 export function postedReferences(row: ReferenceFields) {
-  return row.returnReference ? [...row.bank, row.returnReference] : row.bank;
+  const used = row.returnReference ? [...row.bank, row.returnReference] : row.bank;
+  return row.detachedReferences ? [...new Set([...used, ...row.detachedReferences])] : used;
 }
 export function bankReferences(row: ReferenceFields) {
   const references = new Set(postedReferences(row));

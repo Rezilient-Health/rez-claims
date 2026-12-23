@@ -37,11 +37,25 @@ export async function postedEvent(tx: Prisma.TransactionClient, reference: strin
         },
       ],
     },
-    select: { claim_id: true, action: true, amount: true },
+    select: { id: true, claim_id: true, action: true, amount: true },
     take: 2,
   });
   if (matches.length > 1) throw Error('REFERENCE_CONFLICT');
-  return matches[0];
+  // A restored event can lose or change its reference while the original
+  // journal entry still owns it. Never turn that discrepancy into a new payout.
+  const postings = await tx.local_ledger_entries.findMany({
+    where: { bank_ref: reference },
+    select: { claim_id: true, source_event: true, kind: true },
+    take: 2,
+  });
+  const event = matches[0];
+  const posting = postings[0];
+  if (posting && (postings.length !== 1 || !event || posting.claim_id !== event.claim_id ||
+      posting.source_event !== event.id ||
+      !(posting.kind === 'PAYMENT_SETTLED' && event.action === 'SETTLE' ||
+        posting.kind === 'PAYMENT_RETURNED' && event.action === 'PAYMENT_RETURNED')))
+    throw Error('REFERENCE_CONFLICT');
+  return event;
 }
 
 // Check both sides of a cross-run collision even when viewing one batch.
@@ -97,7 +111,10 @@ export async function bankFindings(
     ) evidence ON TRUE
     WHERE TRUE ${filter} AND (
       approval.valid AND
-      NOT EXISTS (SELECT FROM local_events x WHERE x.action='BANK_AUTHORIZATION_MISSING'
+      NOT EXISTS (SELECT FROM local_ledger_entries l
+        WHERE l.bank_ref IN (m.bank_reference,s.bank_reference,b.evidence_ref,d.bank_reference)
+          AND l.claim_id IS DISTINCT FROM c.id)
+      AND NOT EXISTS (SELECT FROM local_events x WHERE x.action='BANK_AUTHORIZATION_MISSING'
         AND (x.claim_id=c.id OR x.evidence_ref IN (d.bank_reference,m.bank_reference,s.bank_reference,b.evidence_ref)))
       AND NOT EXISTS (SELECT FROM audit_events x WHERE x.entity='local_claim'
         AND x.entity_id=c.id AND x.action='BANK_AUTHORIZATION_MISSING')

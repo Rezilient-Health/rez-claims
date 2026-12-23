@@ -89,7 +89,7 @@ await browserSandbox((lab) =>
       const button = (name) => page.getByRole('button', { name, exact: true });
       const post = () => page.waitForResponse((r) => r.request().method() === 'POST');
       const commands = [];
-      let sharedRef;
+      let sharedRef, detachedRef;
       let stalePayment = false;
       let stale835 = false;
       let disputedOverview = false;
@@ -118,12 +118,13 @@ await browserSandbox((lab) =>
           body = JSON.stringify(runs);
         }
         if (
-          (sharedRef || stalePayment || disputedOverview || stale835) &&
+          (detachedRef || sharedRef || stalePayment || disputedOverview || stale835) &&
           url.pathname === '/api/operations' &&
           !cmd &&
           response.ok
         ) {
           const overview = JSON.parse(body);
+          if (detachedRef) overview.rows.find(r => r.id === first.id).detachedReferences = [detachedRef];
           if (disputedOverview) overview.rows.find((r) => r.id === first.id).ledgerIssue = true;
           if (stale835)
             overview.rows.find(r => r.id === first.id).docs.find(d => d.kind === '835').state = 'Failed';
@@ -672,6 +673,21 @@ await browserSandbox((lab) =>
       await history.getByText(/835 document/).waitFor();
       const paymentLink = history.getByRole('link', { name: 'Review payment and 835' });
       assert.equal(await paymentLink.getAttribute('href'), new URL(detailUrl).pathname + new URL(detailUrl).search);
+      detachedRef = accepted.bankReference;
+      await button('Refresh').tap();
+      await history.getByText(/The ledger reserves this reference/).waitFor({ timeout: 8000 });
+      assert.equal(await history.getByText(/Net paid/).count(), 0);
+      assert.equal(await paymentLink.count(), 0);
+      await checkPhonePanel(page, history);
+      if (process.env.PLAN_SHOTS) {
+        const originalSize = page.viewportSize();
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await history.screenshot({ path: process.env.PLAN_SHOTS + 'detached-' + width + '.png' });
+        }
+        await page.setViewportSize(originalSize);
+      }
+      detachedRef = undefined;
       sharedRef = returned.returnReference;
       await button('Refresh').tap();
       await history

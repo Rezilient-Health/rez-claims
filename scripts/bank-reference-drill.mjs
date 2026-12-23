@@ -81,6 +81,28 @@ await browserSandbox((lab) =>
     await conflict(store.command({ ...c, bankReference: ret.reference }));
     assert.equal(await preview(2, ret.reference), 'Reference in use');
     assert.equal(await preview(2, c.bankReference), 'Matched');
+    // A changed source event must never free a reference retained by the journal.
+    for (const [action, field, ref] of [
+      ['SETTLE', 'bank_reference', a.bankReference],
+      ['PAYMENT_RETURNED', 'evidence_ref', ret.reference],
+    ]) {
+      const replace = value => lab.db.query(
+        `UPDATE local_events SET ${field}=$1 WHERE claim_id=$2 AND action=$3`, [value, a.id, action]);
+      const inconsistent = randomUUID();
+      await replace(inconsistent);
+      try {
+        await conflict(store.command({ ...c, bankReference: ref.toUpperCase() }));
+        assert.equal(await preview(2, ref), 'Reference in use');
+        assert.equal(await preview(2, inconsistent), 'Reference in use');
+        const source = (await store.overview()).rows.find(row => row.id === a.id);
+        assert.deepEqual(source.detachedReferences, [ref]);
+        assert.equal(source.ledgerIssue, true);
+        assert.equal((await lab.db.query("SELECT id FROM local_events WHERE claim_id=$1 AND action='SETTLE'", [c.id])).rowCount, 0);
+      } finally {
+        await replace(ref);
+      }
+      assert.equal((await store.overview()).rows.find(row => row.id === a.id).detachedReferences, undefined);
+    }
     await store.command(c);
     // Challenge a completed settlement after the 835 has been acknowledged.
     // This fixture only changes the competing return, leaving the selected claim untouched.
