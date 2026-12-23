@@ -6,13 +6,13 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1737 · 4.9 Benefit design · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.1 Funding and payees · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
 
-Lane 1.8 queue and warning checks passed locally. Lane 1.9 coding ownership awaits written agreement under R08. Local 2.1 checks preserve original links across revisions. Local comparisons and correction work continued through Lane 2. Lane 3 now distinguishes claim-only findings from shared provisions in verification and preview. Reviewed competing decisions, reassessment and historical instructions locally. Contract decisions remain open under R06, R07 and R09. Zero-pay service checks passed locally. Check benefit design next. Human acceptance remains open.
+Lane 1.8 queue and warning checks passed locally. Lane 1.9 coding ownership awaits written agreement under R08. Local 2.1 checks preserve original links across revisions. Local comparisons and correction work continued through Lane 2. Lane 3 now distinguishes claim-only findings from shared provisions in verification and preview. Reviewed competing decisions, reassessment and historical instructions locally. Contract decisions remain open under R06, R07 and R09. Benefit and finalization tests passed locally. R06 and R15 remain open. Check funding and payees next. Human acceptance remains open.
 
 ## Additional acceptance checks · Scope review
 
