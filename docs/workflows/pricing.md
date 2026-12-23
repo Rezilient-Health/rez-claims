@@ -2,7 +2,11 @@
 
 ```mermaid
 flowchart TD
-A[Check service dates, codes, units and modifiers] --> B{Unique contract rate?}
+SELECT[Pricing opens an assigned managed task] --> READ{Original 837 verified for this claim and group?}
+READ -->|No| BLOCK[Hold decision and ask Operations to restore the original]
+READ -->|Yes| SHOW[Show submitted code, modifiers and place of service or facility revenue code]
+SHOW --> A[Check service dates, codes, units and modifiers]
+A --> B{Unique contract rate?}
 B -->|No| C[Pricing checks schedule and effective dates]
 C --> R[Admin imports a versioned reference draft]
 R --> S{Import still authorized in the same workspace?}

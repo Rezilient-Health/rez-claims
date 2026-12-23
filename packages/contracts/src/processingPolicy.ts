@@ -383,6 +383,12 @@ export const ScheduleInbox = z.strictObject({
           payee: key.nullable(),
         })
         .nullable(),
+      submittedCoding: z.array(z.strictObject({
+        service: z.string().regex(/^[A-Z0-9]{5}$/),
+        modifiers: z.array(z.string().regex(/^[A-Z0-9]{2}$/)).max(4),
+        location: z.string().regex(/^\d{2}$/),
+        revenue: z.string().regex(/^\d{4}$/).nullable(),
+      })).optional(),
       lines: z.array(
         z.strictObject({
           line: z.string(),
