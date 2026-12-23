@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1787 · 3.2 Plan resolution · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 · 3.3 Written clarification · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 3.2 Dated plan routes
+
+RP-1787 · For a held single-line plan lookup, show every matching site, schedule reference and route interval when the service date has competing routes. Select none. Keep other employers, funding details and contract terms out of that comparison. For a unique route show available schedule dates alongside the service date. This comparison makes no pricing or payment decision.
+
+Verified 480 local tests, plan management and restricted workflow rendering. Checked route comparison and both diagrams at phone, tablet and desktop widths. Service location confirmation and acceptance of the revised workflows remain open.
 
 ## December 22 · 3.1 Fee schedule intake
 
@@ -342,15 +348,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.1 Schedule intake · local, pending acceptance |
-| Current item | 3.2 Plan resolution · RP-1787 |
+| Previous item | 3.2 Plan resolution · local, pending acceptance |
+| Current item | 3.3 Written clarification · RP-1738 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1730-intake-structure / f05e8a6 |
-| Scope / paths | Private staging, proposal preview, workbook and schedule source checks |
-| Next concrete step | Trace dated employer, enrollment, plan and fee schedule selection. Verify missing and conflicting versions. |
-| Next item in phase | 3.3 Written clarification |
-| Next queued package | 3.3 Written clarification |
+| Branch / base | work/rp-1787-dated-routing / 9097b1f |
+| Scope / paths | Dated employer route comparison, plan lookup and zero-payment diagrams |
+| Next concrete step | Exercise the written reply, clarification and withdrawal paths as Claims and Benefits. Verify dates and audit preservation. |
+| Next item in phase | 3.4 Rule authoring |
+| Next queued package | 3.4 Rule authoring |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 480 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

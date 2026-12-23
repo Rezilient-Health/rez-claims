@@ -95,7 +95,17 @@ export const PlanFinding = z.object({
   correction: PlanCorrection.optional(),
   routing: z
     .union([
-      z.object({ status: z.enum(['Group conflict', 'Claim type conflict', 'Missing route', 'Competing routes']) }),
+      z.object({ status: z.enum(['Group conflict', 'Claim type conflict', 'Missing route']) }),
+      z.object({
+        status: z.literal('Competing routes'),
+        candidates: z.array(z.object({
+          system: scope,
+          location: scope,
+          schedule: scope,
+          start: z.iso.date(),
+          end: z.iso.date(),
+        })).min(2),
+      }),
       z.object({
         status: z.enum([
           'Missing schedule',
@@ -107,6 +117,8 @@ export const PlanFinding = z.object({
         location: scope,
         contract: scope,
         schedule: scope,
+        effectiveFrom: z.iso.date().optional(),
+        effectiveThrough: z.iso.date().optional(),
       }),
     ])
     .optional(),

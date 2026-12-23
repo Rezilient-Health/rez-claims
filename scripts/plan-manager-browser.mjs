@@ -447,8 +447,32 @@ await browserSandbox((lab) =>
             assert.equal((await checkRoute()).status,'Signed schedule');
             await lab.db.query("UPDATE fee_schedules SET effective_through='2026-01-02' WHERE id=$1",[sid]);
             assert.equal((await checkRoute()).status,'Outside effective dates');
+            assert.equal((await checkRoute()).effectiveThrough,'2026-01-02');
             await store.operate({action:'add_route',revision:3,group,plan,start,end,system:'SYN-Y',location:'SYN-N',schedule:'SYN-V2',contract:'SYN-C',funding:'SYN-F'});
-            assert.deepEqual(await checkRoute(),{status:'Competing routes'});
+            assert.deepEqual(await checkRoute(), {
+              status: 'Competing routes',
+              candidates: [
+                { system: 'SYN-X', location: 'SYN-N', schedule: 'SYN-V1', start, end },
+                { system: 'SYN-Y', location: 'SYN-N', schedule: 'SYN-V2', start, end },
+              ],
+            });
+            for (const width of [1440, 768, 320]) {
+              await page.setViewportSize({width, height:900});
+              await open(0);
+              const launch = button('Claim actions');
+              await page.locator('.local-launch').first().waitFor({state:'attached'});
+              if (await launch.isVisible()) await launch.click();
+              await routeCard.getByText('Compare 2 routes').click();
+              await routeCard.getByText('Schedule · SYN-V1').waitFor();
+              await routeCard.getByText('Schedule · SYN-V2').waitFor();
+              assert.equal(await routeCard.getByText(start+' through '+end).count(), 2);
+              assert.doesNotMatch(await routeCard.innerText(), /SYN-F|SYN-C/);
+              assert.ok(await routeCard.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+              if(process.env.PLAN_SHOTS) await routeCard.screenshot({
+                path: process.env.PLAN_SHOTS+'competing-'+width+'.png',
+              });
+            }
+            await page.setViewportSize({width:1440,height:900});
           }finally{await schedules.close();}
           assert.deepEqual(restored.reference, reference);
           assert.deepEqual(await store.planDecision(decision.id, 'sandbox'), recorded);
