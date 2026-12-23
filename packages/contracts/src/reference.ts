@@ -79,7 +79,7 @@ export function syntheticRangeWidth(code: string, start: string, end: string) {
   return BigInt(b[2]!) - BigInt(a[2]!);
 }
 
-// Keep historical snapshots readable. Apply current admission rules to new drafts only.
+// Keep historical snapshots readable. Check current admission rules on both import and new use.
 export const ReferenceDraft = Reference.superRefine(({ entries }, ctx) => {
   entries.forEach(({ codeStart, codeEnd }, i) => {
     if (syntheticRangeWidth(codeStart, codeStart, codeEnd) === null)
@@ -114,4 +114,48 @@ export function referenceRows(input: Reference) {
     ...r.employers.map((e) => ['Employer ' + e.employer + ' ' + e.start, e.end]),
     ...r.providers.map((p) => ['Provider ' + p.provider + ' ' + p.npi + ' ' + p.start, p.end]),
   ]) as Record<string, string>;
+}
+
+// Local schedules share one effective period. The matching set changes only at a
+// lower boundary or immediately after an upper boundary, even for very wide ranges.
+export function ambiguousRates(entries: Reference['entries']) {
+  const groups = new Map<string, typeof entries>();
+  for (const entry of entries) {
+    const key = JSON.stringify([entry.codeSystem, entry.setting, entry.modifiers]);
+    const group = groups.get(key) ?? [];
+    group.push(entry);
+    groups.set(key, group);
+  }
+  const examples = new Map<string, { code: string; other: string }>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const boundaries = new Set<string>();
+    for (const { codeStart, codeEnd } of group) {
+      boundaries.add(codeStart);
+      const match = /^([A-Z]*)([0-9]+)$/.exec(codeEnd);
+      if (match) {
+        const digits = match[2]!;
+        const next = String(BigInt(digits) + 1n);
+        if (next.length <= digits.length)
+          boundaries.add(match[1] + next.padStart(digits.length, '0'));
+      }
+    }
+    for (const code of [...boundaries].sort()) {
+      let width: bigint | undefined;
+      const winners: string[] = [];
+      for (const entry of group) {
+        const span = syntheticRangeWidth(code, entry.codeStart, entry.codeEnd);
+        if (span === null || (width !== undefined && span > width)) continue;
+        if (span !== width) winners.length = 0;
+        width = span;
+        winners.push(entry.id);
+      }
+      if (winners.length < 2) continue;
+      for (const id of winners) {
+        if (!examples.has(id))
+          examples.set(id, { code, other: id === winners[0] ? winners[1]! : winners[0]! });
+      }
+    }
+  }
+  return examples;
 }

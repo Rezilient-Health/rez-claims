@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 1.8 Operations team views · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1730 · 3.1 Reference reuse and rate overlaps · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Reference reuse · RP-1730
+
+An intact import proves which rates were saved. Before starting a new local run, the store also checks that the current pricing engine supports the ranges. Older unsupported versions remain [available for comparison](LOCAL_RUNS.md#tune-a-synthetic-run). Reference data shows an affected code and competing rate IDs when the most specific match is ambiguous. Managed pricing rules remain unchanged.
 
 ## December 23 · Operations team views · RP-1743
 
@@ -797,17 +801,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.1 Reference import validation · verified locally |
-| Current item | 1.8 Operations team views · RP-1743 |
+| Previous item | 1.8 Operations team views · PR #357 passed |
+| Current item | 3.1 Reference reuse and rate overlaps · RP-1730 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-operations-claims / 4498221 |
-| Scope / paths | Operations team navigation, claim review and alert routing · E2 |
-| Next concrete step | Verify team queues, alert destinations and the return from claim review. |
-| Next item in phase | 3.1 Reference provenance · RP-1730 |
-| Next queued package | 3.1 Reference provenance · RP-1730 |
+| Branch / base | work/rp-1730-reference-admission / b8c2a3b |
+| Scope / paths | Schedule admission, reference library and replay · C1 |
+| Next concrete step | Review tied entries and historical access, then check service-date plan resolution. |
+| Next item in phase | 3.2 Plan resolution · RP-1787 |
+| Next queued package | 3.2 Plan resolution · RP-1787 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 537 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 538 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

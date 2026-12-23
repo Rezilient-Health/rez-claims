@@ -1575,6 +1575,8 @@ export function createLocalClaims(
       if (replayIssue(check) || (!!command.replayOf !== !!check)) throw Error('BATCH_CONFLICT');
       return tx.local_batches.findUniqueOrThrow({ where: { id: command.id } });
     }
+    // Keep existing runs readable and idempotent. Reject new uses before writing audit or replay links.
+    if (candidate && !ReferenceDraft.safeParse(candidate).success) throw Error('REFERENCE_CHANGED');
     if (source || employee) {
       const event = await tx.audit_events.create({
         data: {

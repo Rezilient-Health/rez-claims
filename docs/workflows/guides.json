@@ -272,7 +272,7 @@
       [
         "Finance · Rate review",
         "Match the rate",
-        "Find one signed entry for the correct group, provider and date of service."
+        "Verify the signed rate for the group, provider and date. Compare tied entries before clearing a hold."
       ],
       [
         "Finance · Rate review",
@@ -282,7 +282,7 @@
     ],
     "question": "Is each allowance supported?",
     "yes": "Pass the line comparison to Claims Review for plan and payable checks.",
-    "no": "Hold unsupported amounts. Verify contract terms. For draft imports, Admin corrects each failed file or keeps its prior data.",
+    "no": "Hold unsupported amounts. Admin resolves import errors and saves corrected ranges as a new version before replay.",
     "evidence": [
       "837 service lines",
       "Dated schedule entry",

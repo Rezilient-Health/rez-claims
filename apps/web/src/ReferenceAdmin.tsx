@@ -1,9 +1,10 @@
 import { immediateCommand, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
 import { DraftPricing } from './DraftPricing.js';
 import { DraftDates } from './ScheduleDates.js';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  ambiguousRates,
   parseRateCsv,
   rateCsv,
   Reference,
@@ -76,18 +77,21 @@ export function ReferenceAdmin({
     setErrors({});
   }
   const parsed = ReferenceDraft.safeParse(draft);
+  const ties = useMemo(() => ambiguousRates(draft.entries), [draft.entries]);
   const before = referenceRows(base);
   const records = parseRoster(draft.roster);
   const after = referenceRows(draft);
   const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
     (k) => before[k] !== after[k],
   );
+  const saved = catalog.find(r => r.version === selected);
+  const runnable = saved && ReferenceDraft.safeParse(saved).success;
   const locked = save.isPending || uploading;
   const visible = (value: string) => value.toUpperCase().includes(search.trim().toUpperCase());
   const rows =
     kind === 'rates' ? [] : records[kind].filter((r) => visible(Object.values(r).join(' ')));
   const rates = draft.entries.filter((e) =>
-    visible([e.id, e.setting, e.codeStart, e.codeEnd, ...e.modifiers].join(' ')),
+    visible([e.id, e.setting, e.codeStart, e.codeEnd, ties.get(e.id)?.code, ...e.modifiers].join(' ')),
   );
   const active = (r: { start: string; end: string }) => r.start <= date && date <= r.end;
   return (
@@ -116,11 +120,16 @@ export function ReferenceAdmin({
             ))}
           </select>
           {admin && selected && (
-            <button className="link" disabled={locked} onClick={() => start(selected)}>
+            <button className="link" disabled={locked || !runnable} onClick={() => start(selected)}>
               Run saved version
             </button>
           )}
         </div>
+        {selected && !runnable && (
+          <p role="alert">{saved
+            ? 'Comparison only. Correct unsupported rate ranges and save a new version before running.'
+            : 'The selected version is unavailable. Reload the library and select a verified version.'}</p>
+        )}
         <p>
           Generated test data only. A version bundles rates and dated rosters. Existing runs retain
           their inputs.
@@ -155,6 +164,12 @@ export function ReferenceAdmin({
             <input type="date" required value={date} onChange={(e) => asOf(e.target.value)} />
           </label>
         </div>
+        {kind === 'rates' && parsed.success && ties.size > 0 && (
+          <div className="op-line reference-import-error" role="status">
+            <strong>Overlapping rates · {ties.size} entries</strong>
+            <span>Matching services with equally specific rates stay on hold. Review the codes below or import a corrected schedule.</span>
+          </div>
+        )}
         <div className="scroll">
           {kind === 'rates' ? (
             <table>
@@ -174,6 +189,9 @@ export function ReferenceAdmin({
                       {e.codeStart}
                       {e.codeEnd !== e.codeStart ? ' – ' + e.codeEnd : ''}
                       <small>{e.id}</small>
+                      {parsed.success && ties.has(e.id) && (
+                        <small>Code {ties.get(e.id)?.code} also matches {ties.get(e.id)?.other}</small>
+                      )}
                     </td>
                     <td data-field="Setting">{e.setting}</td>
                     <td data-field="Modifier">{e.modifiers.join(', ') || '—'}</td>

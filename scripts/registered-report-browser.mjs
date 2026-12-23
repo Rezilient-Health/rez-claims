@@ -3,7 +3,7 @@ import { checkPhonePanel } from './phone-layout.mjs';
 import { rateCsv, referenceTemplate, Reference } from '@rez-claims/contracts';
 import { createLocalClaims, createReceiptStore } from '@rez-claims/db';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { preview as vitePreview } from 'vite';
@@ -237,9 +237,85 @@ await browserSandbox((lab) =>
       });
       assert.equal(rejected.status, 400);
       assert.deepEqual(await store.references(), beforeRefs);
+      // Reproduce a verified import admitted before the range policy changed.
+      const historical = Reference.parse(invalid);
+      const json = JSON.stringify(historical);
+      const digest = createHash('sha256').update(json).digest('hex');
+      const prior = await lab.db.query(
+        'INSERT INTO local_references(version,content,digest) VALUES ($1,$2,$3) RETURNING id',
+        [historical.version, json, digest],
+      );
+      await lab.db.query(
+        "INSERT INTO audit_events(entity,entity_id,actor,action) VALUES ('local_reference',$1,'simulated reviewer','DRAFT_IMPORTED')",
+        [prior.rows[0].id],
+      );
+      assert.deepEqual((await store.references()).find(r => r.version === historical.version), historical);
+      for (const replayOf of [undefined, sample('unlisted').id]) {
+        const command = { action: 'start', id: randomUUID(), trigger: 'SETTLEMENT',
+          referenceVersion: historical.version, ...(replayOf && { replayOf }) };
+        await assert.rejects(store.command(command, 'admin'), /REFERENCE_CHANGED/);
+        const result = await fetch(api + '/api/local-runs', {
+          method: 'POST', headers: { 'content-type': 'application/json',
+            'x-synthetic-run': '1', 'x-synthetic-operator': 'admin' },
+          body: JSON.stringify(command),
+        });
+        assert.equal(result.status, 409);
+        assert.equal((await lab.db.query('SELECT id FROM local_batches WHERE id=$1', [command.id])).rowCount, 0);
+        assert.equal((await lab.db.query('SELECT id FROM audit_events WHERE entity_id=$1', [command.id])).rowCount, 0);
+      }
+      const history = await context.newPage();
+      history.setDefaultTimeout(8000);
+      await history.goto(root + '/operations?tab=Reference%20data');
+      await history.getByLabel('Source version').selectOption(historical.version);
+      const notice = history.getByText(/Comparison only. Correct unsupported/);
+      await notice.waitFor();
+      assert.ok(await history.getByRole('button', { name: 'Run saved version' }).isDisabled());
+      for (const width of [1440, 390, 320]) {
+        await history.setViewportSize({ width, height: 860 });
+        await notice.scrollIntoViewIfNeeded();
+        assert.ok(await history.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (process.env.REFERENCE_SHOTS)
+          await history.screenshot({ path: process.env.REFERENCE_SHOTS + 'history' + width + '.png' });
+      }
+      await history.goto(root + '/runs?batch=' + batch);
+      await history.getByRole('button', { name: 'Run tools', exact: true }).click();
+      await history.locator('summary').filter({ hasText: 'Reference data' }).click();
+      await history.getByLabel('Compare against').selectOption(historical.version);
+      const inactive = history.getByRole('combobox', { name: 'New local run' })
+        .locator('option[value="' + historical.version + '"]');
+      assert.equal(await inactive.evaluate(option => option.matches(':disabled')), true);
+      assert.match(await inactive.innerText(), /Compare only/);
+      await history.getByRole('button', { name: 'Load comparison version' }).click();
+      await history.getByText(/same prefix and digit count/).waitFor();
+      assert.equal(await history.getByRole('button', { name: 'Save synthetic version' }).count(), 0);
+      const loaded = history.waitForResponse(r => r.url() === root + '/api/local-references');
+      await history.goto(root + '/operations?tab=Exceptions&run=' + batch + '&claim=' + sample('unlisted').id);
+      assert.ok((await (await loaded).json()).some(r => r.version === historical.version));
+      await history.getByText('Reprocess in a fresh local run').click();
+      await history.getByLabel('Replay reference').click();
+      await history.getByRole('option', { name: 'Baseline references' }).waitFor();
+      assert.equal(await history.getByRole('option', { name: historical.version }).count(), 0);
+      await history.close();
+      console.log('Historical rates remain comparable but cannot enter new runs or replays.');
       const upload = (name, data) => page.getByLabel('Import ' + name + ' CSV').setInputFiles({
         name: 'synthetic.csv', mimeType: 'text/csv', buffer: Buffer.from(data),
       });
+      const competing = structuredClone(rates);
+      competing.entries.push({ ...rates.entries[0], id: 'SYN-OTHER', rateCents: 0 });
+      await upload('Fee schedule', rateCsv(competing));
+      const overlaps = page.getByText('Overlapping rates · 2 entries');
+      await overlaps.waitFor();
+      await page.getByText('Code VISIT also matches SYN-OTHER').waitFor();
+      await page.getByText('Code VISIT also matches SYN-0').waitFor();
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: 845 });
+        await overlaps.evaluate(node => node.scrollIntoView({ block: 'center' }));
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (process.env.REFERENCE_SHOTS)
+          await page.screenshot({ path: process.env.REFERENCE_SHOTS + 'ties' + width + '.png' });
+      }
+      await upload('Fee schedule', rateCsv(rates));
+      await overlaps.waitFor({ state: 'detached' });
       await upload('Fee schedule', rateCsv(invalid));
       const failure = page.getByRole('alert').filter({ hasText: 'Check rate row 2' });
       await failure.waitFor();
