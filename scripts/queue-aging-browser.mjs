@@ -141,6 +141,21 @@ await browserSandbox((lab) =>
             if (process.env.QUEUE_SHOTS)
               await panel.screenshot({path:process.env.QUEUE_SHOTS+'return-'+width+'.png'});
           }
+          const approved = rows.find(x => x.scenario === 'professional');
+          await store.command({ action: 'approve', id: approved.id, version: approved.version }, 'reviewer');
+          await lab.db.query(
+            "UPDATE local_events SET at=now()-interval '1 day' WHERE action='APPROVE' AND claim_id=$1",
+            [approved.id],
+          );
+          await page.reload();
+          const outcomes = page.getByRole('heading', { name: 'Review outcomes' }).locator('..');
+          await outcomes.getByText('Incomplete timing').waitFor();
+          for (const width of [320, 1440]) {
+            await page.setViewportSize({ width, height: 800 });
+            await checkPhonePanel(page, outcomes);
+            if (process.env.QUEUE_SHOTS)
+              await outcomes.screenshot({ path: process.env.QUEUE_SHOTS + 'approval-' + width + '.png' });
+          }
           // An absent initial event must be visible even though the alert
           // clock conservatively falls back to the start of the run.
           await lab.db.query('DELETE FROM local_events WHERE claim_id=$1 AND revision=0', [hold.id]);

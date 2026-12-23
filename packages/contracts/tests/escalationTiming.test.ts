@@ -65,3 +65,19 @@ test('reviewer wait follows the latest verified return and ignores notes', () =>
   assert.equal(wait(transfer, { ...returned, at: request.at }), null);
   assert.equal(reviewerReturn('REVIEWER', [request, returned]), null);
 });
+
+test('a transfer alone or one with a reversed clock cannot establish a reviewer return', () => {
+  const start = new Date(action(0, '', '').at);
+  const wait = (...events: typeof request[]) => reviewerReturn('REVIEWER', events, start);
+  assert.equal(wait(transfer, returned), null);
+  assert.equal(wait(request, { ...transfer, at: start.toISOString() }, returned), null);
+  assert.equal(wait(request, returned, action(5, 'ASSIGN', 'PRICING'), action(6, 'RETURN', 'REVIEWER')), null);
+  assert.equal(wait(request, { ...transfer, at: request.at }, returned), returned.at);
+});
+
+test('a later assignment cannot conceal invalid transfers in the active escalation', () => {
+  const back = action(3, 'ASSIGN', 'PRICING');
+  assert.equal(escalationTiming(true, 'PRICING', [request, { ...transfer, at: returned.at }, back]).teamSince, null);
+  assert.equal(escalationTiming(true, 'PRICING', [request, { ...transfer, revision: 1 }, back]).teamSince, null);
+  assert.equal(escalationTiming(true, 'BENEFITS', [request, { ...transfer, at: 'bad' }, returned, reopened]).teamSince, reopened.at);
+});

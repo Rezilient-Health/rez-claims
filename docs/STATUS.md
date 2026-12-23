@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 7.1 Operations · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1756 · 7.3 Employer reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 7.1–7.2 Review timing and financial reporting
+
+RP-1743 and RP-1752 · Incomplete or reversed handoffs no longer create a team wait. The review deadline stays with the assigned team. Approval timing requires a valid receipt and approval for every approved claim in the selection. Affected CSV days omit the mean. Payment totals remain independent.
+
+492 checks passed. Queue and Operations drills verified assignment, transfer, return, alert routing and 14 synthetic cases. The ledger rehearsal preserved two payouts and one return through restore and rejected stale posting closure. Checked desktop and phone reports. The revised diagram awaits approval. Production clocks and independent Epic evidence remain open.
 
 ## December 22 · 6.6–6.8 EDI inspection and certification
 
@@ -474,17 +480,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.7 Certification preparation · local, pending acceptance |
-| Current item | 7.1 Operations · RP-1743 |
+| Previous item | 7.2 Financial reporting · local, pending acceptance |
+| Current item | 7.3 Employer reporting · RP-1756 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1724-field-navigation / 52627c6 |
-| Scope / paths | Operational reporting, financial balances and audit evidence |
-| Next concrete step | Verify team ownership, exception ages and overdue counts against claim history. |
-| Next item in phase | 7.2 Financial reporting |
-| Next queued package | 7.2 Financial reporting |
+| Branch / base | work/rp-1743-report-timing / d02ea31 |
+| Scope / paths | Employer utilization, savings, carrier and stop-loss access |
+| Next concrete step | Verify benchmark coverage, recipient scope and period selection against approved group evidence. |
+| Next item in phase | 7.4 Carrier and stop-loss |
+| Next queued package | 7.4 Carrier and stop-loss |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 488 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 492 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.7 Revenue Integrity

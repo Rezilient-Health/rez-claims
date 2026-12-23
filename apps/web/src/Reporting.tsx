@@ -160,7 +160,8 @@ export function Reports({ data }: { data: Overview }) {
               ? 'Withheld'
               : totals.acknowledged,
             'Mean time to approval':
-              totals.averageMinutes === null ? '—' : totals.averageMinutes + ' min',
+              totals.averageMinutes !== null ? totals.averageMinutes + ' min'
+                : totals.approved ? 'Incomplete timing' : '—',
           }).map(([k, v]) => (
             <div key={k} className="op-line">
               {k}

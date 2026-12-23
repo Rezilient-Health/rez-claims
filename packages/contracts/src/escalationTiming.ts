@@ -10,54 +10,63 @@ function timestamp(at: Date | string) {
   return Number.isFinite(value.getTime()) ? value.toISOString() : null;
 }
 
-// Review revisions establish order even when multiple events share a timestamp.
+// Validate the current cycle independently of closed escalations. Equal
+// timestamps are valid because revisions determine the sequence.
+function routing(updates: readonly Update[]) {
+  return updates
+    .filter(u => ['ESCALATE', 'ASSIGN', 'RETURN'].includes(u.action))
+    .sort((a, b) => a.revision - b.revision);
+}
+
+function cycle(history: Update[]) {
+  const start = history.map(u => u.action).lastIndexOf('RETURN');
+  const request = history[start + 1];
+  if (request?.action !== 'ESCALATE') return;
+  const escalatedAt = timestamp(request.at);
+  if (!escalatedAt) return;
+  let previous = request;
+  let at = escalatedAt;
+  let teamSince = at;
+  const boundary = history[start];
+  let valid = !boundary || boundary.revision < request.revision;
+  for (const update of history.slice(start + 2)) {
+    const next = timestamp(update.at);
+    if (update.action !== 'ASSIGN' || previous.revision >= update.revision || !next || next < at) {
+      valid = false;
+      break;
+    }
+    if (previous.owner !== update.owner) teamSince = next;
+    previous = update;
+    at = next;
+  }
+  return { escalatedAt, teamSince, previous, at, valid };
+}
+
 export function escalationTiming(
   escalated: boolean,
   owner: string | null,
   updates: readonly Update[],
 ) {
-  const unknown = { escalatedAt: null, teamSince: null };
-  if (!escalated) return unknown;
-  let request: Update | undefined;
-  let assignment: Update | undefined;
-  for (const update of [...updates].sort((a, b) => a.revision - b.revision)) {
-    if (update.action === 'RETURN') {
-      request = assignment = undefined;
-    } else if (update.action === 'ESCALATE') {
-      request = assignment = update;
-    } else if (request && update.action === 'ASSIGN' && assignment?.owner !== update.owner) {
-      assignment = update;
-    }
-  }
-  if (!request || !assignment) return unknown;
-  const escalatedAt = timestamp(request.at);
-  const assigned = timestamp(assignment.at);
+  const active = escalated ? cycle(routing(updates)) : undefined;
   return {
-    escalatedAt,
-    teamSince:
-      escalatedAt && assigned && assigned >= escalatedAt && assignment.owner === owner
-        ? assigned
-        : null,
+    escalatedAt: active?.escalatedAt ?? null,
+    teamSince: active?.valid && active.previous.owner === owner ? active.teamSince : null,
   };
 }
 
-// Only a documented handoff creates a separate reviewer wait. The initial
-// review clock already describes claims that have never changed hands.
+// Undefined means no return is expected. Null means the return cannot be timed.
 export function reviewerReturn(
   owner: string | null,
   updates: readonly Update[],
   reviewStart?: Date,
 ) {
   if (owner !== 'REVIEWER') return undefined;
-  const routing = updates
-    .filter(u => ['ESCALATE', 'ASSIGN', 'RETURN'].includes(u.action))
-    .sort((a, b) => b.revision - a.revision);
-  const [last, prior] = routing;
+  const history = routing(updates);
+  const last = history.pop();
   if (last?.action !== 'RETURN') return undefined;
+  const active = cycle(history);
   const at = timestamp(last.at);
-  const from = prior && timestamp(prior.at);
   const start = reviewStart && timestamp(reviewStart);
-  return last.owner === owner && prior && prior.action !== 'RETURN' &&
-    prior.revision < last.revision && start && from && at && start <= from && from <= at
-    ? at : null;
+  return last.owner === owner && active?.valid && active.previous.revision < last.revision &&
+    start && at && start <= active.escalatedAt && active.at <= at ? at : null;
 }
