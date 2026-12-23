@@ -108,7 +108,10 @@ for (const form of ['837I', '837P'] as const)
       assert.ok(
         (await check()).lines.every((l) => l.outcome === 'MISSING' && l.outstanding === null),
       );
+      assert.equal((await check()).variances, null);
       const full = await check(report);
+      assert.deepEqual(full.lines[0]?.differences, { payment: 0, co45: 0, pr3: 0 });
+      assert.equal(full.lines[0]?.decision, 'posting/FULL');
       assert.ok(full.matched);
       assert.equal(full.billing, report.billing);
       assert.equal(full.lines[0]?.allowed, 7500);
@@ -164,6 +167,10 @@ for (const form of ['837I', '837P'] as const)
         assert.equal(line.posted, null);
         assert.equal(line.outstanding, null);
         assert.equal(line.observedCents, 7000);
+        assert.equal(line.observedCo45, 2500);
+        assert.equal(line.observedPr3, 500);
+        assert.equal(line.differences, null);
+        assert.equal(result.variances, null);
         assert.deepEqual(line.observedService, service ?? null);
         assert.equal(result.lines[1]?.outcome, 'FULL');
       }
@@ -181,12 +188,39 @@ for (const form of ['837I', '837P'] as const)
         assert.equal(result.matched, false);
         assert.equal(result.lines[0]?.outcome, outcome);
         assert.equal(result.lines[1]?.outcome, 'FULL');
-        if (outcome === 'MISSING') assert.deepEqual(result.unmatched, [first.event]);
+        assert.equal(result.lines[0]?.decision, 'posting/' + outcome);
+        if (outcome === 'MISSING') {
+          assert.deepEqual(result.unmatched, [first.event]);
+          assert.equal(result.unlinked[0]?.control, 'SYN-X');
+          assert.equal(result.unlinked[0]?.decision, 'posting/UNMATCHED');
+          assert.equal(result.variances, null);
+        }
       }
+      const offset = await check({ ...report, source: 'SYN-OFFSET', rows: [
+        { ...first, co45: 2400, pr3: 600 },
+        { ...rows[1], co45: 2600, pr3: 400 },
+        { ...rows[2], posted: 6999 },
+        { ...rows[3], posted: 7001 },
+      ] });
+      assert.equal(offset.matched, false);
+      assert.equal(offset.lines[0]?.outstanding, 0);
+      assert.deepEqual(offset.lines[0]?.differences, { payment: 0, co45: -100, pr3: 100 });
+      assert.deepEqual(offset.variances, {
+        payment: { above: 1, below: 1 },
+        co45: { above: 100, below: 100 },
+        pr3: { above: 100, below: 100 },
+      });
+      const extra = { ...first, event: 'SYN-EXTRA', control: 'SYN-UNLINKED', workqueue: 'SYN-WQ' };
+      const orphan = await check({ ...report, source: 'SYN-ORPHAN', rows: [...rows, extra] });
+      assert.equal(orphan.matched, false);
+      assert.equal(orphan.variances, null);
+      assert.deepEqual(orphan.unlinked, [{ ...extra, decision: 'posting/UNMATCHED' }]);
       const stored = JSON.parse(
         await readFile(join(root, 'archive', 'posting-SYN-FULL.json'), 'utf8'),
       );
       assert.deepEqual(stored.data, report);
+      assert.ok(!('differences' in stored.result.lines[0]));
+      assert.ok(!('variances' in stored.result));
       const sha256 = createHash('sha256')
         .update(await readFile(join(root, 'archive', 'posting-SYN-FULL.json')))
         .digest('hex');
@@ -259,6 +293,8 @@ for (const form of ['837I', '837P'] as const)
       }), /INVALID_REVERSAL_SOURCE/);
       const reversed = await inspect(reverse);
       assert.equal(reversed.matched, false);
+      assert.equal(reversed.lines[0]?.differences, null);
+      assert.equal(reversed.variances, null);
       assert.equal(reversed.lines[0]!.outcome, 'REVERSED');
       assert.deepEqual(reversed.lines[0]!.originalPosting, {
         source: report.source,

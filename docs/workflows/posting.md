@@ -10,9 +10,9 @@ Refs -->|Yes| D[Confirm dated report and compare claim and service references]
 D --> Service{Procedure, ordered modifiers, date, units and applicable revenue match?}
 Service -->|No| Seen[Keep observed cents separate and leave service balance unknown]
 Seen --> F
-Service -->|Yes| V[Separate the bank balance from line payments and adjustments]
+Service -->|Yes| V[Compare payment, CO 45 and PR 3 separately without netting differences]
 V --> E{All services and adjustments match?}
-E -->|Missing or unmatched| F[Trace Epic workqueue and request a new report]
+E -->|Missing or unmatched| F[Preserve unmatched rows, withhold totals and trace the Epic workqueue]
 E -->|Partial, zero or excess| G[Investigate payment discrepancy]
 E -->|Reversed| T{Verified earlier report for this service and event?}
 T -->|No| C
