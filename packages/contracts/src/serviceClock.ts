@@ -227,6 +227,11 @@ export const ServiceBoard = z.array(
     ...Case.shape,
     reference: ref,
     reason: z.enum(serviceReasons),
+    feed: z.strictObject({
+      matches: z.int().nonnegative(),
+      verified: z.int().nonnegative(),
+      digest,
+    }).optional(),
     alert: z
       .strictObject({
         team: roles,
@@ -299,6 +304,11 @@ export const ServiceBoard = z.array(
       dueAt: stamp.nullable(),
       notify: roles.nullable(),
     }),
+  }).refine(row => {
+    if (row.reason !== 'Missing feed') return !row.feed;
+    return !!row.feed && !row.alert && !row.posting &&
+      row.feed.verified <= row.feed.matches &&
+      row.resolved === (row.feed.matches === 1 && row.feed.verified === 1);
   }),
 );
 export type ServiceBoard = z.infer<typeof ServiceBoard>;

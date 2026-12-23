@@ -146,10 +146,22 @@ await browserSandbox(async ({ url, root }) => {
     evidence: 'SYN-X',
   };
   try {
+    // The team can see an unresolved case throughout a change from no receipt
+    // to conflicting receipts. An old confirmation must not apply to the new evidence.
+    const pendingFeed = serviceMonitor(desk, grant, policy, async () => [feed()]);
+    const [initial] = await pendingFeed();
+    const prior = {
+      employer, key: initial.key, revision: 1, base: 0, confirmed: true,
+      step: 'acknowledge', evidence: 'SYN-FEED', alertDigest: initial.feed?.digest,
+    };
+    received.push(receipt, receipt);
+    await assert.rejects(pendingFeed(prior), /SERVICE_CHANGED/);
+    assert.equal((await pendingFeed())[0].history.length, 0);
+    received.length = 0;
     // A recovered feed with no prior action vanishes from the board.
     // A stale primary or transfer request must not create a new assignment.
     const recovered = serviceMonitor(desk, grant, policy, async () => [
-      { ...feed(), resolved: true },
+      missedFeed(expected, [receipt], Date.now()),
     ]);
     const missing = list.find((row) => row.reason === 'Missing feed');
     assert.deepEqual(await recovered(), []);
@@ -326,7 +338,21 @@ await browserSandbox(async ({ url, root }) => {
         await panel.getByText(/Was due/).waitFor();
         await page.unroute('**/api/service-monitor');
         assert.equal(posts, 1);
+        received.push({ ...receipt, verified: false });
+        await page.reload();
+        await panel.getByText(/One receipt needs verification/).waitFor();
         received.push(receipt);
+        await page.reload();
+        await panel.getByText(/2 matching receipts/).waitFor();
+        await panel.getByText(/Was due/).waitFor();
+        assert.equal(await panel.getByText('Close alert', {exact:true}).count(), 0);
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({ width, height: 850 });
+          await checkPhonePanel(page, panel);
+          if (process.env.MONITOR_SHOTS)
+            await panel.screenshot({path:process.env.MONITOR_SHOTS+'feed-'+width+'.png'});
+        }
+        received.shift();
         await page.reload();
         await panel.getByText(/Recovery verified. Resume work before closing/).waitFor();
         await act('Resume work', 3);

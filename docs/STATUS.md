@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1804 · 8.1 Ownership · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.5 Disaster recovery · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 8.1–8.4 Service follow-up and worker recovery
+
+RP-1804, RP-1721 and RP-1755 · Local verification. Primary and backup roles can distinguish absent, unverified and duplicate receipts. Changes to the counts invalidate earlier confirmations. Historical closures retain their original evidence. Production monitoring, service targets and diagram approval remain open.
+
+494 checks passed. Verified service isolation, waiting and resumption, funding shortfall, posting variance, delayed delivery, concurrent intake, pricing restart and recovery of 52 delayed responses. Reviewed narrow and desktop layouts and rendered all workflow diagrams.
 
 ## December 22 · 7.5–7.7 Claim history and reporting agreement
 
@@ -492,15 +498,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.6 Audit export · local, pending acceptance |
-| Current item | 8.1 Ownership · RP-1804 |
+| Previous item | 8.4 Monitoring · local, pending acceptance |
+| Current item | 8.5 Disaster recovery · RP-1755 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-history-evidence / 4bcc5e6 |
-| Scope / paths | Queue ownership, service coverage and business clocks |
-| Next concrete step | Verify primary and backup handoffs across alerts, external waits and posting discrepancies. |
-| Next item in phase | 8.2 Service clocks |
-| Next queued package | 8.2 Service clocks |
+| Branch / base | work/rp-1804-feed-verification / c2ec170 |
+| Scope / paths | Service queue, receipt checks, worker recovery and service clock diagram |
+| Next concrete step | Verify restoration, rollback and replay against changed or incomplete backup evidence. |
+| Next item in phase | 8.6 Performance and isolation |
+| Next queued package | 8.6 Performance and isolation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 494 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

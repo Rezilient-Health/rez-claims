@@ -20,6 +20,7 @@ type Observation = {
   resolved: boolean;
   fingerprints?: string[];
   alert?: ServiceBoard[number]['alert'];
+  feed?: ServiceBoard[number]['feed'];
   posting?: ServiceBoard[number]['posting'];
 };
 // A dated manifest from the host must identify exactly which feed was expected.
@@ -39,11 +40,17 @@ export function missedFeed(
   const matches = received.filter(
     (r) => r.employer === expected.employer && r.source === expected.source,
   );
+  const verified = matches.filter(r => r.verified === true).length;
+  const digest = createHash('sha256')
+    .update(JSON.stringify([expected.employer, expected.source, expected.due, matches.length, verified]))
+    .digest('hex');
   return {
-    ...expected,
+    employer: expected.employer,
+    source: expected.source,
+    feed: { matches: matches.length, verified, digest },
     reason: 'Missing feed',
     opened: expected.due,
-    resolved: matches.length === 1 && matches[0]!.verified === true,
+    resolved: matches.length === 1 && verified === 1,
   };
 }
 export function monitorAlert(employer: string, input: Alerts['rows'][number]): Observation {
@@ -155,6 +162,7 @@ export function serviceMonitor(
                 .map((v) => v.slice(0, 8).toUpperCase())
                 .join('-'),
         reason: signal.reason,
+        ...(signal.feed && { feed: signal.feed }),
         ...(signal.alert && { alert: signal.alert }),
         ...(signal.posting && { posting: signal.posting }),
         resolved: signal.resolved,
@@ -170,11 +178,15 @@ export function serviceMonitor(
         })),
       };
       const row = ServiceBoard.parse([raw])[0]!;
+      const digest = signal.feed?.digest ?? signal.alert?.digest;
+      // Pre-count feed closures retain their history only while the source
+      // still verifies recovery. Never attach a new digest to an old action.
+      const legacyFeed = signal.feed && !history.at(-1)?.alertDigest;
       if (
         clock.status === 'Closed' &&
         (!signal.resolved ||
           history.at(-1)?.postingDigest !== signal.posting?.digest ||
-          history.at(-1)?.alertDigest !== signal.alert?.digest)
+          (!legacyFeed && history.at(-1)?.alertDigest !== digest))
       )
         throw Error('RECOVERY_DISPUTED');
       if (signal.fingerprints) {
@@ -193,7 +205,7 @@ export function serviceMonitor(
       }
       if (change) {
         if (
-          change.alertDigest !== signal.alert?.digest ||
+          change.alertDigest !== digest ||
           change.postingDigest !== signal.posting?.digest ||
           !serviceChoices(row).includes(change.step)
         )
@@ -208,9 +220,7 @@ export function serviceMonitor(
           );
           return (
             current.length === 1 &&
-            current[0]!.alert?.digest === signal.alert?.digest &&
-            current[0]!.resolved === signal.resolved &&
-            current[0]!.posting?.digest === signal.posting?.digest
+            isDeepStrictEqual(current[0], signal)
           );
         }, undefined, sessionActive);
         return [];

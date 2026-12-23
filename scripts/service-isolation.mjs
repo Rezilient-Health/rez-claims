@@ -1,4 +1,4 @@
-import { createServiceDesk, serviceMonitor } from '@rez-claims/db';
+import { createServiceDesk, missedFeed, serviceMonitor } from '@rez-claims/db';
 import { serviceFixture } from './service-clock-drill.mjs';
 import assert from 'node:assert/strict';
 
@@ -11,16 +11,12 @@ export async function checkServiceIsolation({ db, url }) {
     let active = grant;
     const desk = createServiceDesk(url, async () => active);
     desks.push(desk);
-    const signal = {
-      employer,
-      reason: 'Missing feed',
-      source: 'SYN-DAILY',
-      opened: item.opened,
-      resolved: false,
-    };
+    const expected = { employer, source: 'SYN-DAILY', due: item.opened };
+    const feed = resolved => missedFeed(expected, resolved ? [{ ...expected, verified: true }] : [], Date.now());
+    const signal = feed(false);
     const bind = (read) => serviceMonitor(desk, grant, { ...policy, employer }, read);
     const review = bind(async () => [signal]);
-    return { review, bind, signal, revoke: () => (active = null) };
+    return { review, bind, signal, feed, revoke: () => (active = null) };
   }
   const a = host('SYN-LEFT'),
     b = host('SYN-RIGHT');
@@ -35,7 +31,7 @@ export async function checkServiceIsolation({ db, url }) {
   try {
     const [[left], [right]] = await Promise.all([a.review(), b.review()]);
     assert.notEqual(left.key, right.key);
-    const command = ({ employer, key, revision }, step = 'acknowledge', base = 0) => ({
+    const command = ({ employer, key, revision, feed }, step = 'acknowledge', base = 0) => ({
       employer,
       key,
       revision,
@@ -43,6 +39,7 @@ export async function checkServiceIsolation({ db, url }) {
       base,
       confirmed: true,
       evidence: employer,
+      alertDigest: feed.digest,
     });
     await assert.rejects(b.review(command(left)), /SERVICE_CHANGED/);
     const compete = async (host, row) => {
@@ -69,15 +66,16 @@ export async function checkServiceIsolation({ db, url }) {
       });
       return { action, entered: entered.promise, release: release.resolve };
     }
-    a.signal.resolved = b.signal.resolved = true;
+    Object.assign(a.signal, a.feed(true));
+    Object.assign(b.signal, b.feed(true));
     const first = delayed(a),
       second = delayed(b);
     const rejected = [
-      assert.rejects(first.action(command(left, 'close', 1)), /SERVICE_CHANGED/),
-      assert.rejects(second.action(command(right, 'close', 1)), /SERVICE_DENIED/),
+      assert.rejects(first.action(command({ ...left, feed: a.signal.feed }, 'close', 1)), /SERVICE_CHANGED/),
+      assert.rejects(second.action(command({ ...right, feed: b.signal.feed }, 'close', 1)), /SERVICE_DENIED/),
     ];
     await Promise.all([first.entered, second.entered]);
-    a.signal.resolved = false;
+    Object.assign(a.signal, a.feed(false));
     b.revoke();
     first.release();
     second.release();
