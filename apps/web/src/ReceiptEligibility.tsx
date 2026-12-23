@@ -46,13 +46,16 @@ export function ReceiptEligibility({ review, receipt, claim, assigned }: Origin 
     <section className="receipt-eligibility" aria-label="Dated eligibility">
       <small>{assigned ? 'Original finding' : 'Current comparison · Next team'} · {review.owner}</small>
       <strong>{review.outcome}</strong>
-      <span>{next[review.outcome]}</span>
-      {review.lines.map(({lineNo, date, group, plan, roster, verifiedThrough, evidence, issue, routes, site}) => (
+      <span>{review.outcome === 'Roster update required' && review.lines.some(line => line.providerReview)
+        ? 'Benefits must obtain an updated roster and verify provider participation for each flagged date.'
+        : next[review.outcome]}</span>
+      {review.lines.map(({lineNo, date, group, plan, roster, verifiedThrough, providerReview, evidence, issue, routes, site}) => (
         <div key={lineNo}>
           <b>Line {lineNo} · {date}</b>
           {group && <span>{group} · {plan}</span>}
           {roster && <span>Roster · {roster}</span>}
           {verifiedThrough && <span>Verified through {verifiedThrough}</span>}
+          {providerReview && <span>Provider unmatched in the outdated roster.</span>}
           {issue && issue !== review.outcome && <strong>{issue}</strong>}
           {evidence && <>
             <ul>

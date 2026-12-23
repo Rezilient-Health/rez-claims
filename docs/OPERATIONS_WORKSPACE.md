@@ -50,6 +50,8 @@ After building the web preview, run `node scripts/phone-demo.mjs` for an isolate
 
 Open [Patients](http://127.0.0.1:4311/operations?tab=Patients) as an administrator or sandbox user. Search by synthetic name, individual token, patient ID or claim ID. **Next patients** changes the list of matching people. Select a record to open its history. **Next** below the claim list moves through that person's visits. A claim ID search narrows the displayed visits. Clear the search to browse again.
 
+In **Mixed-file holds**, Benefits opens **Roster update required** to compare each service date with the verification cutoff. If the old roster lacks a provider match, request dated participation evidence with the updated roster. Keep the claim on hold pending verification. A missing match in an outdated file cannot establish nonparticipation. For the combined case run `node scripts/mixed-receipt-drill.mjs --browser --stale`.
+
 In **Mixed-file holds**, Admin can open **History unavailable** to identify an employer audit issue. Reconcile the employer change and its audit event before retrying. Every patient linked to a disputed group stays on hold even if another group has a valid enrollment. Other groups retain their evidence. If the event cannot be attributed or the directory is invalid, all comparisons stop. Neither manual nor assisted review may substitute a different employer.
 
 If a service, source receipt, replay status or claim state changes during review, refresh the registry and reopen the patient before relying on the visit history.

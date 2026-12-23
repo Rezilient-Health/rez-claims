@@ -268,6 +268,7 @@ await browserSandbox(async ({ url, root: base, db }) => {
         draft.version = roster;
         draft.roster.members = draft.roster.members.replaceAll('SYN-E', group);
         draft.roster.employers = draft.roster.employers.replaceAll('SYN-E', group);
+        if (i && process.argv.includes('--stale')) draft.roster.verifiedThrough = '2026-04-09';
         if (i) draft.roster.providers = draft.roster.providers.replace('2026-12-31','2026-04-09');
         await directory.importReference(draft);
       }
@@ -278,7 +279,7 @@ await browserSandbox(async ({ url, root: base, db }) => {
       south.entries[0].rateCents = 13500;
       await directory.importReference(south);
       const comparisons = await compare();
-      assert.deepEqual(comparisons.map(c => c.outcome), ['Site required','Eligibility check failed','No coverage']);
+      assert.deepEqual(comparisons.map(c => c.outcome), ['Site required',process.argv.includes('--stale') ? 'Roster update required' : 'Eligibility check failed','No coverage']);
       const duplicateAudit = await db.query(`
         INSERT INTO audit_events(actor,entity,entity_id,action)
         SELECT 'simulated admin','local_operations',id,'ADD_ROUTE' FROM local_employer_history
@@ -302,7 +303,14 @@ await browserSandbox(async ({ url, root: base, db }) => {
       assert.deepEqual((await compare()).map(c => c.outcome), Array(3).fill('History unavailable'));
       await db.query('DELETE FROM audit_events WHERE id=$1', [orphanAudit.rows[0].id]);
       assert.deepEqual(await compare(), comparisons);
-      assert.deepEqual(comparisons[1].lines.map(l => l.evidence.providerListed), [false,false]);
+      if (process.argv.includes('--stale')) {
+        assert.deepEqual(comparisons[1].lines.map(l => l.providerReview), [true,true]);
+        assert.deepEqual((await receipts.mixedQueue('benefits')).rows.map(r=>r.claim), [detail.claims[1].claimId]);
+        if (process.argv.includes('--browser')) {
+          const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
+          await reviewMixedFiles(base,receipts,original,duplicate,null,directory,{specialist:'benefits',isolated:'roster'});
+        }
+      } else assert.deepEqual(comparisons[1].lines.map(l => l.evidence.providerListed), [false,false]);
       assert.deepEqual(comparisons.map(c => c.owner), ['Claims Review','Benefits','Benefits']);
       assert.deepEqual(await receipts.detail(original.id, true), await receipts.detail(duplicate.id, true));
       assert.deepEqual(await receipts.detail(original.id), detail);

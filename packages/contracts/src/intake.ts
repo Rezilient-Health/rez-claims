@@ -91,6 +91,7 @@ export const MixedEligibility = z.object({
     date: z.iso.date(),
     issue: z.string().optional(),
     verifiedThrough: z.iso.date().optional(),
+    providerReview: z.literal(true).optional(),
     group: z.string().optional(),
     plan: z.string().optional(),
     roster: z.string().optional(),
@@ -162,7 +163,7 @@ export const MixedQueue = z.strictObject({
   role: mixedRole,
   rows: z.array(z.strictObject({
     claim:z.uuid(), receipt:z.uuid(), reference:z.string(), received:z.iso.datetime(),
-    outcome:SpecialistHold.shape.outcome.or(z.enum(['History unavailable', 'Site history unavailable', 'Follow-up history unavailable'])), action:FollowupAction.optional(), stage:MixedStage.optional(),
+    outcome:SpecialistHold.shape.outcome.or(z.enum(['Roster update required', 'History unavailable', 'Site history unavailable', 'Follow-up history unavailable'])), action:FollowupAction.optional(), stage:MixedStage.optional(),
   })),
 });
 export type MixedQueue = z.infer<typeof MixedQueue>;

@@ -41,18 +41,23 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       if (paging.isolated) {
         const follow = paging.isolated === 'followup';
         const employer = paging.isolated === 'employer';
-        assert.equal(detail.claims[follow || employer ? 1 : 0].eligibility.outcome,
+        const roster = paging.isolated === 'roster';
+        assert.equal(detail.claims[follow || employer || roster ? 1 : 0].eligibility.outcome,
+          roster ? 'Roster update required' :
           employer ? 'History unavailable' :
           follow ? 'Follow-up history unavailable' : 'Site history unavailable');
         await page.goto(origin+'/');
         await page.getByRole('region',{name:'Mixed-file holds'}).getByRole('button',{name:'Review hold'}).click();
         const held = page.locator('details[data-focused][open]').getByRole('region',{name:'Dated eligibility'});
-        await held.getByText(/Admin must reconcile/).waitFor();
+        if (roster) {
+          await held.getByText(/Benefits must obtain an updated roster and verify provider participation/).waitFor();
+          assert.equal(await held.getByText(/Provider unmatched/).count(),2);
+        } else await held.getByText(/Admin must reconcile/).waitFor();
         assert.equal(await held.locator('button,input,select').count(),0);
         for (const width of [1280,320]) {
           await page.setViewportSize({width,height:840});
           assert.ok(await held.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-          if (process.env.PLAN_SHOTS) await held.screenshot({path:process.env.PLAN_SHOTS+(employer?'employer-':follow?'followup-':'isolated-')+width+'.png'});
+          if (process.env.PLAN_SHOTS) await held.screenshot({path:process.env.PLAN_SHOTS+(roster?'roster-':employer?'employer-':follow?'followup-':'isolated-')+width+'.png'});
         }
         return;
       }
@@ -395,7 +400,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         await site.getByText('Proposed allowance · $125.00').waitFor();
         assert.equal(await site.getByRole('button',{name:'Correct service site'}).count(),0);
       }
-      assert.equal(await panels.nth(1).getByText('Provider · Check').count(), 2);
+      assert.equal(await panels.nth(1).getByText(process.argv.includes('--stale') ? /Provider unmatched/ : 'Provider · Check').count(), 2);
       await panels.last().getByText('No coverage', { exact: true }).waitFor();
       if (process.env.MIXED_SHOTS)
         await panels.nth(1).screenshot({path:process.env.MIXED_SHOTS + page.viewportSize().width + '.png'});
