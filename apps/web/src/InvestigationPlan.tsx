@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { postCommand, useWorkspaceSubmit } from './commandAccess.js';
 import { useRef, useState, type ReactNode } from 'react';
 import {
-  allowed,
+  allowed, combinedRosterHolds,
   reviewDecision, returnedReferral,
   investigationPrefix, reviewEvidenceText, pricingReturnEvidenceText,
   ownsEscalation,
@@ -49,7 +49,7 @@ export type InvestigationContext =
       submit: (command: Update) => void;
     };
 
-export function investigationBlocker(c: Local) {
+function evidenceBlocker(c: Local) {
   if (c.patientLinkProblems?.length) return patientLinkGuidance(c);
   if (c.referenceIssues?.length || !c.personId)
     return 'Operations must verify the patient link and reference records against the original claim.';
@@ -76,6 +76,13 @@ export function investigationBlocker(c: Local) {
   if (warning) return warning;
   if (c.scenario === 'possible-duplicate')
     return comparisonAdvice(c) ?? 'A claims reviewer must compare both encounters before clearing the duplicate flag.';
+}
+
+export function investigationBlocker(c: Local) {
+  return evidenceBlocker(c) ?? multipleHoldBlocker(c);
+}
+
+function multipleHoldBlocker(c: Local) {
   // A missing fee entry also produces the derived PRICING_REQUIRED hold.
   if (c.reasons.filter((r) => r !== 'PRICING_REQUIRED').length > 1)
     return 'Review each open finding with the assigned team before choosing a referral.';
@@ -87,14 +94,15 @@ export function localReviewTask(local:Local, role:Operator, hasWork:boolean) {
   );
   const returned = !local.escalated && local.reasons.includes('ZERO_PAY_REVIEW') &&
     handoff?.action === 'RETURN' && handoff.acting_role === 'PRICING';
-  const blocker = investigationBlocker(local);
+  const issue = evidenceBlocker(local);
+  const blocker = issue ?? multipleHoldBlocker(local);
   const authorized = (local.escalated
       ? ownsEscalation(role, local.owner)
       : allowed(role, 'approve'));
   const route = reviewDecision({
     submitted: local.submission?.lines ?? [],
     reasons: local.reasons, owner: local.owner, escalated: local.escalated,
-    review: local.review, authorized, blocked: !!blocker,
+    review: local.review, authorized, blocked: !!issue || (!!blocker && !combinedRosterHolds(local.reasons)),
     pricingReturned: !!returned, hasWork: hasWork || (!local.escalated && !!returnedReferral(local.reasons, local.updates)),
   });
   return {route, blocker, returned, authorized};

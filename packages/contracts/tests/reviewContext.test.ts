@@ -218,3 +218,25 @@ test('an unrelated stale roster row cannot redirect an enrollment review', () =>
     assert.equal(nextComparison(decision, [{ read: 'DATED_ENROLLMENT', version: 'new' }], []), undefined);
   }
 });
+
+test('combined roster and provider issues retain distinct lines without a suggested action', () => {
+  const later = '2026-04-11';
+  const claim = {
+    ...input, reasons: ['PROVIDER_NOT_ON_LIST', 'NOT_ELIGIBLE_ON_DOS'],
+    submitted: [...input.submitted, { lineNo: 23, serviceDate: later }],
+    review: { ...input.review, evidence: [input.review.evidence[0]!,
+      { ...input.review.evidence[0]!, date: later, verifiedThrough: date, providerListed: true }],
+      lines: [...input.review.lines, { ...input.review.lines[0]!, serviceDate: later }] },
+  };
+  for (const escalated of [true,false]) {
+    const decision = reviewDecision({...claim, escalated, owner: escalated ? 'BENEFITS' : null});
+    assert.equal(decision.kind, 'MANUAL');
+    assert.deepEqual(decision.rosterReview?.coverage.expired, [{ line: 23, date: later, verifiedThrough: date }]);
+    assert.deepEqual(decision.rosterReview?.providerLines, [17]);
+    assert.equal(nextComparison(decision, [{read:'UPDATED_ROSTER',version:'new'}], []), undefined);
+  }
+  for (const patch of [{ blocked:true }, { escalated:true, owner:'PRICING' }, { submitted:input.submitted },
+    { reasons:[...claim.reasons, 'BALANCE_ERROR'] }])
+    assert.deepEqual(reviewDecision({...claim,...patch}), {kind:'MANUAL'});
+  assert.deepEqual(reviewDecision({...claim,authorized:false}), {kind:'WAIT_FOR_OWNER'});
+});

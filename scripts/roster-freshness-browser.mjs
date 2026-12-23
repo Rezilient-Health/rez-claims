@@ -56,6 +56,29 @@ await browserSandbox(async ({ url, root }) => {
         assert.deepEqual(await cutoff.locator('time').allTextContents(),['2026-04-10','2026-04-09']);
         assert.ok(await cutoff.locator('time').evaluateAll(dates=>dates.every(d=>d.getClientRects().length===1)));
       };
+      const combined = run.claims.find(row=>row.scenario==='unknown-provider');
+      assert.deepEqual([...combined.reasons].sort(), ['NOT_ELIGIBLE_ON_DOS','PROVIDER_NOT_ON_LIST']);
+      for (const width of [320,1440]) {
+        await page.setViewportSize({width,height:900});
+        await page.goto(origin+'/runs?batch='+id+'&claim='+combined.id);
+        const toggle = page.getByRole('switch',{name:'Show AI investigation guidance'});
+        await toggle.waitFor();
+        if (await toggle.getAttribute('aria-checked')!=='true') await toggle.click();
+        if (width===320) await button('Claim actions').click();
+        const combinedReview=page.getByRole('region',{name:'Roster and provider review'});
+        await checkCutoff(combinedReview);
+        await combinedReview.getByText('Provider check · Line 1').waitFor();
+        assert.equal(await button('Escalate with AI').count(),0);
+        if (process.env.PLAN_SHOTS) await combinedReview.screenshot({path:process.env.PLAN_SHOTS+'combined-'+width+'.png'});
+        await button('Continue manual review').click();
+        await checkCutoff(combinedReview);
+        assert.equal(await button('Continue manual review').count(),0);
+        assert.ok(await combinedReview.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      }
+      const unchanged=(await store.list(undefined,id))[0].claims.find(row=>row.id===combined.id);
+      assert.equal(unchanged.updates.length,0);
+      assert.equal(unchanged.claim,'HELD');
+      assert.equal(unchanged.payment,'NONE');
       for (const width of [320,1440]) {
         await open(width);
         const toggle = page.getByRole('switch',{name:'Show AI investigation guidance'});

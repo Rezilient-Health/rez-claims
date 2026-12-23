@@ -54,6 +54,11 @@ type ReviewInput = {
   pricingReturned: boolean;
 };
 
+export function combinedRosterHolds(reasons: readonly string[]) {
+  return reasons.length === 2 && reasons.includes('NOT_ELIGIBLE_ON_DOS') &&
+    reasons.includes('PROVIDER_NOT_ON_LIST');
+}
+
 export function reviewDecision(input: ReviewInput) {
   if (!input.authorized) return { kind: 'WAIT_FOR_OWNER' } as const;
   if (input.blocked || !input.review) return { kind: 'MANUAL' } as const;
@@ -68,6 +73,14 @@ export function reviewDecision(input: ReviewInput) {
   if (input.pricingReturned) return { kind: 'PLAN_RULE' } as const;
   if (input.hasWork) return { kind: 'CONTINUE_WORK' } as const;
   const draft = investigationDraft(input.reasons, input.escalated, input.owner, review.evidence);
+  // An expired roster cannot establish a provider mismatch. Show both sets
+  // of affected lines, but do not create a referral or accept a replacement.
+  if (!draft && combinedRosterHolds(input.reasons) && (!input.escalated || input.owner === 'BENEFITS')) {
+    const coverage = relevantLines('NOT_ELIGIBLE_ON_DOS', review, submitted);
+    const provider = relevantLines('PROVIDER_NOT_ON_LIST', review, submitted);
+    if (coverage.expired?.length && provider.lines.length)
+      return { kind: 'MANUAL', rosterReview: { coverage, providerLines: provider.lines } } as const;
+  }
   if (!draft) return { kind: 'MANUAL' } as const;
   const issue = input.reasons.find(r => r !== 'PRICING_REQUIRED');
   const evidence = issue && Object.hasOwn(questions, issue)
