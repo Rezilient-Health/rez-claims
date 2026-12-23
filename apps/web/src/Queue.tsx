@@ -416,7 +416,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
         ) : (
           <p className="empty">
             {homeTeam && team === homeTeam && params.size === 0 ? (
-              <>No claims waiting for your team. <button className="link" onClick={() => change({ team: '' })}>View all teams</button></>
+              <>No matching claims in this list. <button className="link" onClick={() => change({ team: '' })}>View all teams</button></>
             ) : !all.length && ['sandbox', 'admin'].includes(data.role) ? (
               <Link to="/operations?tab=Tests">Start a synthetic run to populate the queue</Link>
             ) : (
