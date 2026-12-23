@@ -55,7 +55,10 @@ flowchart TD
     Y -->|Missing or incompatible| Z
     Y -->|Compatible| AA[Check schedule signature and service dates]
     B -->|Yes| D{Unique latest published revision known at lookup time?}
-    D -->|Yes| E[Show dated provision and remaining evidence check]
+    D -->|Yes| CURRENT{Prior approved claim link differs from the dated selection?}
+    CURRENT -->|Yes| PRIOR[Keep prior link in claim history and open the current comparison]
+    PRIOR --> E[Show dated provision and remaining evidence check]
+    CURRENT -->|No| E
     D -->|Missing or conflicting| F[Find or create a linked change request]
     F --> G{Written authority on file?}
     G -->|No| H[Internal owner requests evidence offline]

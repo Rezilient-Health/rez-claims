@@ -97,6 +97,12 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   const requests = planRequests(lib.events);
   const open = requests.find((r) => !r.decision && proposal && samePlan(r.line, proposal));
   const linked = requests.find((r) => r.decision?.action !== 'reject' && r.links.some((l) => l.claim === id));
+  // A historical claim link prevents duplicate submissions but cannot override
+  // the current comparison or disclose an unrelated enrollment's request.
+  const visibleLink = linked && linked.line.group === result.group &&
+    linked.line.reference.plan === result.plan && linked.line.service === line.code &&
+    linked.line.reference.start <= line.serviceDate && line.serviceDate <= linked.line.reference.end &&
+    (!linked.decision || result.status === 'Matched') ? linked : undefined;
   const previous = requests.filter(r => proposal && samePlan(r.line, proposal));
   const base = Math.max(0, ...previous.map(r => r.version));
   const correction = pendingCorrection(previous,proposal,evidence?.written);
@@ -139,10 +145,12 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
       asOf,
       pending,
       candidate: pending?.matches ? open?.id : undefined,
-      linked: linked?.id,
+      linked: visibleLink?.id,
+      linkedVersion: visibleLink?.version,
       canLink: canSubmit && evidence?.step === 'VERIFY',
       draftBase: canSubmit && evidence?.step !== 'VERIFY' ? base : undefined,
-      linkedStatus: linked ? (linked.decision ? 'Approved for comparison' : 'Pending approval') : undefined,
+      linkedStatus: !visibleLink ? undefined : !visibleLink.decision ? 'Pending approval'
+        : visibleLink.id === result.request ? 'Approved for comparison' : 'Historical comparison',
     }),
   };
 }

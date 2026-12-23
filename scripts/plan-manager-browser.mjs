@@ -357,6 +357,9 @@ await browserSandbox((lab) =>
           );
           const restored = await store.planFinding(claim.id, 'reviewer');
           assert.equal(restored.version, 4);
+          assert.equal(restored.linkedVersion, 1);
+          assert.equal(restored.linkedStatus, 'Historical comparison');
+          assert.notEqual(restored.linked, restored.request);
           await page.goto(origin + '/operations?tab=Benefits&section=plans');
           await page.getByText(/SYN-A · SYN-P · .* versions/).click();
           const form = page.locator('details').filter({has:page.getByText('Propose a rule version')}).last();
@@ -462,6 +465,18 @@ await browserSandbox((lab) =>
           await assert.rejects(store.planHistory(claim.id,'finance'),/FORBIDDEN/);
           for(const width of [1440,320]){
             await page.setViewportSize({width,height:900});
+            await open(0);
+            if(width===320) await button('Claim actions').click();
+            const currentLink = page.getByRole('link', {name:'View current comparison v4'});
+            await currentLink.waitFor();
+            assert.equal(new URL(await currentLink.getAttribute('href'),origin).searchParams.get('request'),restored.request);
+            assert.equal(await page.getByRole('link',{name:'View linked request'}).count(),0);
+            const card = page.locator('.plan-shadow:visible').first();
+            await card.getByText(/original link to v1/).waitFor();
+            assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            if(process.env.PLAN_SHOTS) await card.screenshot({path:process.env.PLAN_SHOTS+'current-'+width+'.png'});
+            await currentLink.click();
+            await page.getByText(/ZERO · v4 · Published for comparison/).waitFor();
             await open(0);
             if(width===320) await button('Claim actions').click();
             const past=page.locator('.plan-history:visible').first();
@@ -610,7 +625,7 @@ await browserSandbox((lab) =>
           const mismatch = await store.planFinding(claim.id,'reviewer');
           assert.equal(mismatch.status,'Group conflict');
           assert.equal(mismatch.canLink,false);
-          for(const key of ['reference','request','draftBase','candidate','group','plan'])assert.equal(mismatch[key],undefined);
+          for(const key of ['reference','request','draftBase','candidate','group','plan','linked','linkedStatus','linkedVersion'])assert.equal(mismatch[key],undefined);
           assert.equal((await zeroRechecks()).length,2);
           assert.deepEqual(await store.planHistory(claim.id,'reviewer'),history);
           // An altered companion must stop at intake before plan review.

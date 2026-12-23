@@ -321,6 +321,13 @@
   border-top: 1px solid #d5e3f3;
 }
 
+.plan-shadow .plan-dated-comparison {
+  display: grid;
+  gap: 4px;
+  line-height: 1.45;
+}
+.plan-shadow .plan-dated-comparison small { margin: 0; }
+.plan-dated-comparison time,
 .plan-route time { white-space: nowrap; }
 .workflow > :is(.flow-guide,details){margin-inline:clamp(14px,2vw,26px)}
 .workflow > details:last-child{margin-bottom:10px}
