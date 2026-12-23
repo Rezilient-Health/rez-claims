@@ -56,7 +56,7 @@ const totals = z
       t.gross > t.liability ||
       t.returned > t.gross ||
       t.net !== t.gross - t.returned ||
-      t.people > t.claims ||
+      t.people > t.encounters ||
       t.encounters > t.claims ||
       t.lines < t.claims ||
       !!t.claims !== !!t.people ||
@@ -81,6 +81,27 @@ export const ReportLine = z.strictObject({
   system: key,
 });
 export type ReportLine = z.infer<typeof ReportLine>;
+// Input to the synthetic audience preview only. Parse before date and site
+// selection so an invalid date cannot make a posting silently disappear.
+export const ReportClaimSource = ReportLine.omit({
+  gross: true, returned: true, net: true, payment: true, returnDate: true,
+}).extend({ group, benchmark: value.nullable() });
+
+export const ReportJournalEntry = z.strictObject({
+  group, id: key, claim: key, kind: z.enum(['paid', 'returned']),
+  date: z.iso.date(), cents: value.positive(),
+});
+
+export function consistentEncounterOwners(rows: readonly Pick<ReportLine, 'encounter' | 'person'>[]) {
+  const owners = new Map<string, string>();
+  for (const row of rows) {
+    const owner = owners.get(row.encounter);
+    if (owner !== undefined && owner !== row.person) return false;
+    owners.set(row.encounter, row.person);
+  }
+  return true;
+}
+
 const summary = {
   benchmarkSource: z.literal('SYN-REFERENCE-2026'),
   basis: ReportRequest.shape.basis,
@@ -155,6 +176,7 @@ export const ReportResult = z
       new Set(items.map((x) => x.encounter)).size === expected.encounters &&
       amounts.every((k) => items.reduce((n, x) => n + x[k], 0) === expected[k]);
     return (
+      consistentEncounterOwners(r.detail) &&
       new Set(r.detail.map((x) => x.claim)).size === r.detail.length &&
       r.detail.every((x) => {
         const date = r.basis === 'service' ? x.service : x.payment;

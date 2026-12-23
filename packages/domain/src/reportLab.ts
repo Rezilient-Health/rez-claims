@@ -1,4 +1,7 @@
-import { ReportResult, ReportRequest, ReportLine } from '@rez-claims/contracts';
+import {
+  consistentEncounterOwners, ReportClaimSource, ReportJournalEntry,
+  ReportResult, ReportRequest, ReportLine,
+} from '@rez-claims/contracts';
 type Source = Omit<ReportLine, 'gross' | 'returned' | 'net' | 'payment' | 'returnDate'> & {
   group: string;
   benchmark: number | null;
@@ -28,24 +31,28 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
       // Validate before duplicate comparison, which serializes NaN as null.
       if (c.benchmark !== null && (!Number.isSafeInteger(c.benchmark) || c.benchmark < 0))
         throw Error('INVALID_BENCHMARK');
-      return c;
+      return ReportClaimSource.parse(c);
     }),
     (c) => c.claim,
   );
+  if (!consistentEncounterOwners(scoped)) throw Error('CONFLICTING_ENCOUNTER_OWNER');
+  // A replay cannot move a payment across the cutoff by reusing its ID.
   const postings = unique(
-    journal.filter((e) => e.group === q.group && e.date <= q.through),
-    (e) => e.id,
-  );
+    journal.filter(e => e.group === q.group).map(e => ReportJournalEntry.parse(e)),
+    e => e.id,
+  ).filter(e => e.date <= q.through);
   const benchmarks = new Map<string, number | null>();
   const detail: ReportLine[] = [];
   const selected = new Set<string>();
+  const byClaim = new Map(scoped.map(c => [c.claim, [] as Posting[]]));
   for (const e of postings) {
-    if (!scoped.some((c) => c.claim === e.claim) || !Number.isSafeInteger(e.cents) || e.cents <= 0)
-      throw Error('INVALID_POSTING');
+    const entries = byClaim.get(e.claim);
+    if (!entries) throw Error('INVALID_POSTING');
+    entries.push(e);
   }
   for (const c of scoped) {
     if (q.site !== 'all' && c.site !== 'SYN-' + q.site.toUpperCase()) continue;
-    const entries = postings.filter((e) => e.claim === c.claim);
+    const entries = byClaim.get(c.claim)!;
     const pay = entries.filter((e) => e.kind === 'paid');
     const back = entries.filter((e) => e.kind === 'returned');
     if (

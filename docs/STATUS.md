@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1756 · 7.3 Employer reporting · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 7.5 Claim audit · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 7.3–7.4 Report source checks
+
+RP-1756 · Selected group records now require valid service and posting dates, consistent posting IDs and one person per encounter before filtering by site and period. Repeated identical journal entries count once. A failed carrier comparison clears the preview and download.
+
+494 checks passed. Verified report scopes, role and location changes, invalid evidence and registered employer totals on isolated data. Inspected 320px and 1440px previews. Diagram approval, partner encounter identifiers and R14 recipient decisions remain open.
 
 ## December 22 · 7.1–7.2 Review timing and financial reporting
 
@@ -480,17 +486,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.2 Financial reporting · local, pending acceptance |
-| Current item | 7.3 Employer reporting · RP-1756 |
+| Previous item | 7.4 Carrier and stop-loss · local, pending acceptance |
+| Current item | 7.5 Claim audit · RP-1721 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-report-timing / d02ea31 |
-| Scope / paths | Employer utilization, savings, carrier and stop-loss access |
-| Next concrete step | Verify benchmark coverage, recipient scope and period selection against approved group evidence. |
-| Next item in phase | 7.4 Carrier and stop-loss |
-| Next queued package | 7.4 Carrier and stop-loss |
+| Branch / base | work/rp-1756-report-sources / abaeeec |
+| Scope / paths | Claim history, reviewer confirmation and audit CSV |
+| Next concrete step | Trace evidence, actor, decision and result across claim history and the authorized export. |
+| Next item in phase | 7.6 Audit export |
+| Next queued package | 7.6 Audit export |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 492 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 494 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.7 Revenue Integrity
