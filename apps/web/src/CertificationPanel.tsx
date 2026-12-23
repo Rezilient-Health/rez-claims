@@ -166,10 +166,12 @@ function RecordPanel({
       <div className="edi-summary">
         <div>
           <strong>
-            {format} · Test v{draft.version} · {state.passed} of 7 passed
+            {format} · Test v{draft.version} · {older ? 'Historical evidence' : state.passed + ' of ' + certificationCases.length + ' passed'}
           </strong>
           <p>
-            {stale
+            {older
+              ? 'Open the latest template to review current results or record a plan.'
+              : stale
               ? 'Settings changed or were unverified. Record a new test plan for this direction.'
               : !last
                 ? 'Record the test plan first.'
@@ -185,9 +187,16 @@ function RecordPanel({
         <span>{p.guides[format]}</span>
       </div>
       <p>
-        Settings revision {settingsRevision} · Test evidence only. Live exchange and Epic posting
+        {older ? 'Read only' : 'Settings revision ' + settingsRevision} · Test evidence only. Live exchange and Epic posting
         require separate approval.
       </p>
+      {!older && last?.action === 'response' && (
+        <div className="cert-reply">
+          <strong>Written evidence · {last.reference} · {last.date}</strong>
+          {accepted && preparation.gaps.length > 0 &&
+            <p>Configuration still needs review. Check {preparation.gaps.map(([section]) => section).join(', ')} before scheduling the exchange.</p>}
+        </div>
+      )}
       {!older && (
         <details className="edi-result cert-preparation">
           <summary>
@@ -218,12 +227,18 @@ function RecordPanel({
       {previous && (
         <details className="edi-result">
           <summary>Results and history · {log.length}</summary>
-          {certificationCases.map((c) => (
-            <div className="edi-comparison" key={c}>
-              <strong>{c}</strong>
-              <span>{state.results.get(c) ?? 'Pending'}</span>
-            </div>
-          ))}
+          {!older && !stale && last && <>
+            <h4>Current plan · {format}</h4>
+            {certificationCases.map(c => {
+              const proof = state.evidence.get(c);
+              return <div className="edi-comparison cert-case" key={c}>
+                <strong>{c}</strong>
+                <span>{proof ? proof.result + ' · ' + proof.date : 'Pending'}</span>
+                {proof && <span>{proof.reference}</span>}
+              </div>;
+            })}
+          </>}
+          <h4>All recorded entries · {format}</h4>
           {log
             .slice()
             .reverse()

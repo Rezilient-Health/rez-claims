@@ -80,6 +80,9 @@ test('certification summaries isolate revisions and prioritize failed cases over
     base: 1, reference: 'SYN-F' } as const;
   history.push({ actor: 'admin', at, entry: failure });
   assert.equal(stream().nextCase, 'Replay');
+  assert.equal(stream().state.evidence.get('Replay')?.reference, 'SYN-F');
+  assert.equal(certificationStream(history, draft, '835', 2).state.evidence.size, 0);
+  assert.equal(certificationStream(history, draft, '837I', 3).state.evidence.size, 0);
   assert.equal(stream().summary, '1 to retest');
   assert.equal(certificationStream(history, draft, '837P', 2).summary, 'Plan needed');
   assert.equal(certificationStream(history, { ...draft, version: 2 }, '837I', 2).log.length, 0);
@@ -87,8 +90,10 @@ test('certification summaries isolate revisions and prioritize failed cases over
   history.push({ actor: 'admin', at, entry: { ...failure, base: 2, reference: 'SYN-R', result: 'Pass' } });
   assert.equal(stream().nextCase, 'Acceptance');
   assert.equal(stream().state.passed, 1);
+  assert.equal(stream().state.evidence.get('Replay')?.reference, 'SYN-R');
   history.push({ actor: 'admin', at, entry: { ...plan, base: 3 } });
   assert.equal(stream().state.passed, 0);
+  assert.equal(stream().state.evidence.size, 0);
   assert.equal(stream().log.length, 4);
 });
 

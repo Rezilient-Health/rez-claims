@@ -20,12 +20,16 @@ Z --> B
 Y -->|No| B[Confirm enrollment contacts guide paired files test date and criteria]
 B --> S[Choose scenario and compare evidence with the agreed criteria]
 S --> C[Record dated result and unique reference for each case]
-C --> D{All seven cases passed?}
+C --> CURRENT[Compare latest dated evidence for each case in this plan]
+CURRENT --> D{All seven cases passed?}
 D -->|No| E[Review failed cases or written decline and choose the retest scenario]
 E --> S
 D -->|Yes| F[Admin records separate written response for this direction]
 F -->|Declined| E
-F -->|Accepted| G[Preserve test evidence only. Epic posting and live release remain gated]
+F -->|Accepted| OPEN{Configuration questions still open?}
+OPEN -->|Yes| GAP[Show outstanding sections beside written reply. Recheck changed settings]
+GAP --> B
+OPEN -->|No| G[Preserve test evidence only. Epic posting and live release remain gated]
 G -->|Explicit retest resets written status| S
 G -->|New profile, settings revision or test plan| B
 C -->|Settings changed| H[Keep previous results as history. Start a new plan for the current revision]

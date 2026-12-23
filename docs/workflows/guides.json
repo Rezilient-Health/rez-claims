@@ -596,7 +596,7 @@
       [
         "Test owner",
         "Record the result",
-        "Attach partner evidence and verify that it applies to the exact route revision."
+        "Compare the latest evidence for each case. Check the written reply and outstanding settings for this revision."
       ]
     ],
     "question": "Does the evidence cover this version and direction?",
