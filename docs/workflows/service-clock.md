@@ -26,7 +26,9 @@ F4 --> A
 A --> B{Authorized primary or backup?}
 B -->|No| C[Deny access]
 B -->|Yes| D[Replay confirmed history]
-D --> DA{Recovered before any action?}
+D --> VERIFY{Queue, ownership, wait and reminder agree with confirmed history?}
+VERIFY -->|No| C
+VERIFY -->|Yes| DA{Recovered before any action?}
 DA -->|Yes| DB[Hide assignment and reject stale actions]
 DA -->|No| DC[Separate primary, backup and closed assignments]
 DC --> E{Service status}

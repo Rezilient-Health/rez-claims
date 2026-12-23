@@ -533,7 +533,7 @@
       [
         "Team owner",
         "Record the handoff",
-        "Track the current owner, backup, reason and time entered into the queue."
+        "Verify the owner, backup, wait and reminder against confirmed handoffs. Require fresh acknowledgment after transfer."
       ],
       [
         "Claims Operations",
