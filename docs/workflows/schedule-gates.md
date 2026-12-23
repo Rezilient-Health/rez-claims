@@ -43,7 +43,8 @@ FIX --> APPROVE{Finance reviewer independent of proposer and escalator confirms 
 FIXP --> APPROVE
 MONEY --> APPROVE
 APPROVE -->|Stale| FH
-APPROVE -->|Decline| DECLINED{Independent escalation already recorded?}
+APPROVE -->|Decline| PROPOSALHISTORY[Keep the proposed amounts and source references read only]
+PROPOSALHISTORY --> DECLINED{Independent escalation already recorded?}
 DECLINED -->|Yes| SECONDHOLD[Independent reviewer checks evidence before no-change closure]
 SECONDHOLD --> CLOSE
 DECLINED -->|No| ESC

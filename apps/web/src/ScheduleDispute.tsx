@@ -121,12 +121,14 @@ export function ScheduleDispute({
   const closed = last.decision === 'NO_CHANGE';
   const pending = last.decision === 'PROPOSE';
   const comparison = row.exposure?.adjustment;
+  const proposal = record.events.find((event) => event.decision === 'PROPOSE');
+  const declined = record.events.some((event) => event.decision === 'DECLINE');
   const canPropose =
     comparison &&
     comparison.amount > 0 &&
     comparison.amount === record.amount &&
     record.reason !== 'CODING' &&
-    !record.events.some((e) => e.decision === 'PROPOSE');
+    !proposal;
   return (
     <div className="coding-request">
       <b>
@@ -146,6 +148,13 @@ export function ScheduleDispute({
           <b>Earlier proposal</b>
           <FinancialComparison data={last.adjustment} />
         </>
+      )}
+      {declined && proposal?.adjustment && (
+        <details className="declined-evidence">
+          <summary>Declined proposal · {usd(proposal.adjustment.amount)}</summary>
+          <small>Recorded at proposal · {proposal.reference} · No adjustment authorized</small>
+          <FinancialComparison data={proposal.adjustment} />
+        </details>
       )}
       {last.decision === 'AUTHORIZE' ? (
         <>

@@ -157,6 +157,12 @@ export async function verifyAdjustment({
   await page.reload();
   await panel.locator('.schedule-row').filter({ hasText: direct.taskId.slice(0, 8) }).click();
   const menu = panel.getByLabel('Dispute decision');
+  const archived = panel.locator('.declined-evidence').filter({ hasText: 'SYN-DIRECTP' });
+  await archived.locator('summary').click();
+  assert.match(await archived.innerText(), /Declined proposal · \$12\.00/);
+  assert.match(await archived.innerText(), /SYN-DIRECTP/);
+  assert.match(await archived.innerText(), /Bank · \$42\.00 paid/);
+  assert.equal(await archived.locator('input,button,select').count(), 0);
   await menu.selectOption('ESCALATE');
   assert.equal(await menu.locator('option[value=PROPOSE],option[value=AUTHORIZE]').count(), 0);
   await panel.getByLabel(/Evidence reference/).fill('SYN-DIRECTE');
@@ -165,6 +171,9 @@ export async function verifyAdjustment({
   for (const width of [320, 390, 430, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    if (process.env.SCOPE_SHOTS) await archived.screenshot({
+      path: process.env.SCOPE_SHOTS + 'history-' + width + '.png',
+    });
     if (process.env.SCOPE_SHOTS) await menu.locator('xpath=ancestor::form').screenshot({
       path: process.env.SCOPE_SHOTS + 'declined-' + width + '.png',
     });
@@ -172,6 +181,7 @@ export async function verifyAdjustment({
   await panel.getByRole('checkbox').check();
   await submitDecision.click();
   await panel.getByText(/Another member of your team/).waitFor();
+  await archived.locator('summary').waitFor();
   const resolve = { ...directDecision, action: 'DISPUTE_DECISION', sequence: 4,
     decision: 'NO_CHANGE', reference: 'SYN-DIRECTC' };
   await assert.rejects(workspace.command(other, resolve), /INDEPENDENT_REVIEW_REQUIRED/);

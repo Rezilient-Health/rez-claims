@@ -187,6 +187,23 @@
   border: 1px solid #d5e3f3;
   border-radius: 8px;
 }
+.declined-evidence {
+  min-width: 0;
+  background: #eef5ff;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+.declined-evidence summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 600;
+}
+.declined-evidence .finance-comparison {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
 .finance-comparison {
   border: 1px solid #d5e3f3;
   background: white;
