@@ -3,6 +3,7 @@ import { inspectEnvelope } from './envelope.js';
 type TestLine = {
   reference: string;
   procedure: string;
+  modifiers?: readonly string[];
   revenue?: string;
   date: string;
   units: number;
@@ -43,6 +44,20 @@ type Profile = {
   approvedCopay?: { revision: string; claim: string; line: string; cents: number }[];
 };
 
+// The synthetic profile keeps the service components in their submitted order.
+// Never shift a later modifier into an empty position or silently truncate it.
+function procedureComposite(line: TestLine) {
+  const modifiers = line.modifiers === undefined ? [] : line.modifiers;
+  if (
+    !Array.isArray(modifiers) ||
+    modifiers.length > 4 ||
+    new Set(modifiers).size !== modifiers.length ||
+    Array.from(modifiers).some((m) => typeof m !== 'string' || !/^[A-Z0-9]{2}$/.test(m))
+  )
+    throw Error('SERVICE_EVIDENCE');
+  return ['HC', line.procedure, ...modifiers].join(':');
+}
+
 // The payment record is supplied independently by the test host. A balanced
 // batch can still move cents or swap services without changing any claim total.
 function verifyAllocation(batch: TestRemittance, profile: Profile) {
@@ -75,6 +90,7 @@ function verifyAllocation(batch: TestRemittance, profile: Profile) {
         source.reference !== line.reference ||
         source.date !== line.date ||
         source.procedure !== line.procedure ||
+        procedureComposite(source) !== procedureComposite(line) ||
         source.revenue !== line.revenue ||
         source.units !== line.units ||
         source.billed !== line.billed ||
@@ -187,7 +203,7 @@ export function buildTestRemittance(batch: TestRemittance, profile?: Profile) {
       rows.push(
         [
           'SVC',
-          'HC:' + l.procedure,
+          procedureComposite(l),
           amount(l.billed),
           amount(l.paid),
           l.revenue ?? '',

@@ -8,11 +8,21 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1746 · 5.5 Remittance generation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1803 · 5.7 Epic crosswalk · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 5.6 Release and delivery
+
+RP-1747 · F2. After pickup and loss of the trace index, a conflicting legacy approval allowed the same payment to be published under another control. Reject duplicate fields, compare indexed proof and verify legacy trace and control against the archived 835. Both source forms passed retry, late response, rejection, pickup and conflict tests. Live delivery and partner acceptance remain disabled.
+
+## December 22 · 5.5 Remittance generation
+
+RP-1746 · F1. Both synthetic claim forms dropped service modifiers from the generated 835. Preserve the ordered components and compare them to the authorized allocation before creating bytes. Reject changed or ambiguous services and route them to Pricing. No unapproved liability or payment instruction enabled.
+
+472 tests passed. Verified both forms through local delivery, the workflow catalog at three widths and the multi-line browser drill. Remittance diagram approval pending.
 
 ## December 22 · 5.4 Ledger and settlement
 
@@ -168,15 +178,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.4 Ledger and settlement · local, pending acceptance |
-| Current item | 5.5 Remittance generation · RP-1746 |
+| Previous item | 5.5 Remittance generation and 5.6 Release and delivery · local, pending acceptance |
+| Current item | 5.7 Epic crosswalk · RP-1803 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1751-funding-history / 4077e51 |
-| Scope / paths | Test remittance service identity and liability |
-| Next concrete step | Verify that the 835 matches original service modifiers and the authorized payment allocation. |
-| Next item in phase | 5.6 Release and delivery |
-| Next queued package | 5.6 Release and delivery |
+| Branch / base | work/rp-1746-remittance-proof / cd3d530 |
+| Scope / paths | Remittance generation and publication proof |
+| Next concrete step | Compare service identity and amounts against HB and PB report evidence. |
+| Next item in phase | 5.8 Posting exceptions |
+| Next queued package | 5.8 Posting exceptions |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 457 local checks passed, 22 diagrams cover 215 actions. The enrollment, certification, intake, provider, schedule, review, funding and posting revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

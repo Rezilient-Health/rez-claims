@@ -32,6 +32,27 @@ for (const form of ['837P', '837I'] as const) {
       );
     }
   });
+  test(form + ' preserves ordered modifiers and holds changed or ambiguous services', () => {
+    const input = structuredClone(batch);
+    const signed = structuredClone(profile);
+    const service = input.claims[0]!.lines[0]!;
+    service.modifiers = ['25', 'GT', 'AA', '59'];
+    assert.throws(() => buildTestRemittance(input, signed), /ALLOCATION_MISMATCH/);
+    signed.payment.claims[0]!.lines[0]!.modifiers = [...service.modifiers];
+    const bytes = buildTestRemittance(input, signed);
+    const rows = new TextDecoder().decode(bytes).split('~').filter(s => s.startsWith('SVC*'));
+    assert.equal(rows[0], 'SVC*HC:99283:25:GT:AA:59*100.00*65.00*' +
+      (form === '837I' ? '0450' : '') + '*1**1');
+    assert.equal(rows[1]?.split('*')[1], 'HC:71046');
+    for (const mods of [[], ['GT', '25', 'AA', '59'], ['25']]) {
+      service.modifiers = mods;
+      assert.throws(() => buildTestRemittance(input, signed), /ALLOCATION_MISMATCH/);
+    }
+    for (const mods of [['25', '25'], ['', 'AA'], ['G:'], ['AB', 'CD', 'EF', 'GH', 'IJ']]) {
+      service.modifiers = mods;
+      assert.throws(() => buildTestRemittance(input, signed), /SERVICE_EVIDENCE/);
+    }
+  });
   test(form + ' balances a test remittance across two claims and three services', () => {
     const bytes = buildTestRemittance(batch, profile);
     const { segments } = inspectEnvelope(bytes, { usage: 'T', versions: ['005010X221A1'] });
