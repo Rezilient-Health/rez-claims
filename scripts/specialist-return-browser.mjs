@@ -203,13 +203,24 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
         const extra=[];
         const track=file=>extra.push(file);
         page.on('download',track);
-        for(const body of [csvText.replaceAll(id,batch),csvText.slice(csvText.indexOf('\r\n')+2),csvText.replace(/[^\r\n]+\r\n$/, '')]){
+        const changed = [
+          csvText.replaceAll(id, batch),
+          csvText.slice(csvText.indexOf('\r\n') + 2),
+          csvText.replace(/[^\r\n]+\r\n$/, ''),
+          csvText.replace('"REVIEW_HELD"', '"APPROVE"'),
+          csvText.replace('"INVESTIGATION_DECLINED"', '"INVESTIGATION_REVIEWED"'),
+          csvText.replace('"REVIEW_RETURN"', '"REVIEW_NOTE"'),
+          csvText.replace('"FILE_ARCHIVED"', '"DUPLICATE_RECEIVED"'),
+          csvText.replaceAll((await current()).submission.source.sha256, 'a'.repeat(64)),
+        ];
+        for (const body of changed) {
+          assert.notEqual(body, csvText);
           await page.route('**/api/review-history.csv',route=>route.fulfill({
             status:200,contentType:'text/csv',headers:{'content-disposition':'attachment; filename="claim-history-'+id+'.csv"'},body,
           }),{times:1});
           await timeline.getByRole('checkbox').check();
           await download.click();
-          await timeline.getByText(/History changed/).waitFor();
+          await timeline.getByText(/History changed/).waitFor({timeout:5000});
           assert.ok(await download.isDisabled());
         }
         page.off('download',track);

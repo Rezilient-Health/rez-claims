@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.5 Claim audit · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1804 · 8.1 Ownership · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 7.5–7.7 Claim history and reporting agreement
+
+RP-1721 · Both audit scopes verify the receipt against the expected synthetic 837 and archive. Downloads check actions, roles, amounts, evidence references and linked decisions against the selected history. Legacy entries remain unverified.
+
+494 local checks passed. Verified 14 scenarios, specialist review on phone and desktop, declines, invalid evidence, ledger restore and post-settlement return. Diagram approval remains open. RP-1756 · The Lane 7.7 reporting agreement in DECISIONS remains open for R14 and R15. No recipients, external distribution or production retention periods are approved.
 
 ## December 22 · 7.3–7.4 Report source checks
 
@@ -486,15 +492,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.4 Carrier and stop-loss · local, pending acceptance |
-| Current item | 7.5 Claim audit · RP-1721 |
+| Previous item | 7.6 Audit export · local, pending acceptance |
+| Current item | 8.1 Ownership · RP-1804 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1756-report-sources / abaeeec |
-| Scope / paths | Claim history, reviewer confirmation and audit CSV |
-| Next concrete step | Trace evidence, actor, decision and result across claim history and the authorized export. |
-| Next item in phase | 7.6 Audit export |
-| Next queued package | 7.6 Audit export |
+| Branch / base | work/rp-1721-history-evidence / 4bcc5e6 |
+| Scope / paths | Queue ownership, service coverage and business clocks |
+| Next concrete step | Verify primary and backup handoffs across alerts, external waits and posting discrepancies. |
+| Next item in phase | 8.2 Service clocks |
+| Next queued package | 8.2 Service clocks |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 494 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

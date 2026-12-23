@@ -73,18 +73,6 @@ async function lifecycleRows(
   const revisions = [...actions, ...claim.events].map((r) => r.revision).sort((a, b) => a - b);
   if (revisions.length !== q.version + 1 || revisions.some((r, i) => i !== r))
     throw Error('INVALID_HISTORY');
-  const scenario = scenarios.find((s) => s === claim.scenario);
-  const replay = (await replayChecks(tx, [q.batch])).get(q.batch);
-  if (
-    !scenario ||
-    (replay && replay.state !== 'VERIFIED') ||
-    claim.receipt.sha256 !==
-      createHash('sha256')
-        .update(fixture(q.batch, scenario, replay?.scenario ?? undefined))
-        .digest('hex') ||
-    claim.receipt.archive_ref !== claim.receipt.sha256 + '.bin'
-  )
-    throw Error('INVALID_HISTORY');
   if (claim.reasons.some((code) => !/^[A-Z0-9_]{1,80}$/.test(code))) throw Error('INVALID_HISTORY');
   await requireRunLedger(tx, q.batch);
   const bank = await bankFindings(tx, { claim: q.claim });
@@ -269,9 +257,21 @@ export async function reviewTimeline(
       version: q.version,
       batch: { ready: true, s3_demo: false },
     },
-    select: { receipt_id: true, receipt: { select: { sha256: true } } },
+    select: { scenario: true, receipt_id: true, receipt: { select: { sha256: true, archive_ref: true } } },
   });
   if (!c) throw Error('REFRESH_CLAIM');
+  const scenario = scenarios.find((s) => s === c.scenario);
+  const replay = (await replayChecks(tx, [q.batch])).get(q.batch);
+  if (
+    !scenario ||
+    (replay && replay.state !== 'VERIFIED') ||
+    c.receipt.sha256 !==
+      createHash('sha256')
+        .update(fixture(q.batch, scenario, replay?.scenario ?? undefined))
+        .digest('hex') ||
+    c.receipt.archive_ref !== c.receipt.sha256 + '.bin'
+  )
+    throw Error('INVALID_HISTORY');
   const actions = await tx.$queryRaw<Item[]>`
     SELECT r.revision,r.at,coalesce(e.action,'LEGACY_'||r.action) AS action,
       r.acting_role AS role,r.owner,e.id AS event,e.employee_id AS employee,e.employee_role,

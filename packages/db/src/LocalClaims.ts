@@ -2865,7 +2865,7 @@ export function createLocalClaims(
             where: { batch_id },
             select: { batch_id: true },
           });
-          const claims = await tx.local_claims.findMany({ where: { batch_id }, include: { receipt: { select: { size: true } } } });
+          const claims = await tx.local_claims.findMany({ where: { batch_id }, include: { receipt: { select: { size: true, sha256: true, duplicate_of: true } } } });
           // Keep the same fixture order as the reviewer UI across database query plans.
           const order: readonly string[] = scenarios;
           claims.sort(
@@ -3031,6 +3031,10 @@ export function createLocalClaims(
             id: c.id,
             scenario: c.scenario,
             receipt: c.receipt_id,
+            receiptEvidence: {
+              digest: c.receipt.sha256,
+              action: c.receipt.duplicate_of ? 'DUPLICATE_RECEIVED' : 'FILE_ARCHIVED',
+            },
             owner: c.owner,
             escalated: c.escalated,
             ...(c.reassessmentPending ? { reassessmentPending: true } : {}),

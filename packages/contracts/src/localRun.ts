@@ -401,6 +401,10 @@ export const LocalRuns = z.array(
       z.object({
         id: z.uuid(),
         receipt: z.uuid(),
+        receiptEvidence: z.strictObject({
+          digest: z.string().regex(/^[a-f0-9]{64}$/),
+          action: z.enum(['DUPLICATE_RECEIVED', 'FILE_ARCHIVED']),
+        }).optional(),
         owner: z.enum(reviewTeams).nullable(),
         escalated: z.boolean(),
         investigationSteps: z.array(z.object({
