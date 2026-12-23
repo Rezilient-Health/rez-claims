@@ -587,6 +587,7 @@ model local_schedule_policies {
 }
 
 model local_schedule_steps {
+ controls local_correction_controls[]
  event_id String @id @db.Uuid
  event audit_events @relation(fields:[event_id],references:[id],onDelete:Restrict)
  task_id String @db.Uuid
@@ -645,8 +646,11 @@ model local_correction_chains {
 }
 
 model local_correction_controls {
- event_id String @db.Uuid
- chain local_correction_chains @relation(fields:[event_id],references:[event_id],onDelete:Restrict)
+ reversal_id String? @db.Uuid
+ reversal local_schedule_steps? @relation(fields:[reversal_id],references:[event_id],onDelete:Restrict)
+ @@index([reversal_id])
+ event_id String? @db.Uuid
+ chain local_correction_chains? @relation(fields:[event_id],references:[event_id],onDelete:Restrict)
  scope_key String @id @db.Char(64)
 }
 
