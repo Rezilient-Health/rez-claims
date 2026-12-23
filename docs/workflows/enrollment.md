@@ -11,8 +11,8 @@ HISTORY -->|Visits or enrollment changed| REFRESH[Clear stale details and refres
 REFRESH --> IDENTITY[Check individual ID and dated enrollment together]
 HISTORY -->|Unchanged| IDENTITY
 B --> SITE{Admin checks a required claim type at this site?}
-SITE -->|Yes| DATES{Comparison enabled and form and requested network match in every date window?}
-DATES -->|No| GAP[Show affected dates and verify route with Admin]
+SITE -->|Yes| DATES{Claim type enabled with one matching network, contract, schedule and funding account across dates?}
+DATES -->|No| GAP[Show affected dates. Admin checks each period with Finance]
 DATES -->|Yes| READY[Report setup only. Keep payment and processing disabled]
 SITE -->|No| BASE[Report group or site setup only]
 C[Identify the patient from the 837] --> CHECK{Encounter and individual evidence agree?}

@@ -162,3 +162,27 @@ test('comparison rejects invalid calendar dates even within a configured year', 
   assert.equal(check('20260229'), 'Verify service date');
   assert.equal(check('20260431'), 'Verify service date');
 });
+
+test('a continuous membership can span renewals that require separate claim comparisons', () => {
+  const comparison = { forms: 'BOTH', network: 'SYN-N1', confirmed: true } as const;
+  const initial = { ...route, end: '2026-06-30', comparison };
+  const renewal = { ...route, start: '2026-07-01', comparison };
+  for (const form of ['PB', 'HB_OUTPATIENT'] as const) {
+    for (const [change, reason] of [
+      [{ schedule: 'SYN-V2' }, 'scheduleChanged'],
+      [{ contract: 'SYN-C2' }, 'contractChanged'],
+      [{ funding: 'SYN-F2' }, 'fundingChanged'],
+      [{ comparison: { ...comparison, network: 'SYN-N2' } }, 'networkChanged'],
+    ] as const) {
+      const rows = [registration, member, { ...renewal, ...change }, initial];
+      const args = [rows, group, initial.end, renewal.start, group, 'admin', route] as const;
+      assert.equal(employerPeriod(...args).clear, true);
+      const review = employerPeriod(...args, { form });
+      assert.equal(review.clear, false);
+      assert.deepEqual(review.windows?.map(w => w.gaps), [[], [reason]]);
+      assert.equal(employerPeriod(rows, group, renewal.start, renewal.end, group, 'admin', route, { form }).clear, true);
+    }
+    const same = [registration, member, renewal, initial];
+    assert.equal(employerPeriod(same, group, period.start, period.end, group, 'admin', route, { form }).clear, true);
+  }
+});

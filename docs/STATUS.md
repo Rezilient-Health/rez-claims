@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 6.1 Employer setup · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1723 · 6.2 Partner profiles · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 6.1 Employer setup across renewals
+
+RP-1733 · A member can stay enrolled across route renewals. One claim comparison still requires a consistent fee schedule, network, contract and funding account. Admin now sees the affected dates and the reason to check separate periods. Group and site checks remain independent of the claim comparison.
+
+488 local checks passed. Professional and hospital outpatient tests cover each change, unchanged renewals and checking the later period separately. Verified the version change at 390 and 1440 pixels and route confirmation at three widths. Processing remains off. Enrollment diagram approval remains open.
 
 ## December 22 · 5.7–5.8 Independent HB and PB posting evidence
 
@@ -450,17 +456,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.9 Financial close · local, pending acceptance |
-| Current item | 6.1 Employer setup · RP-1733 |
+| Previous item | 6.1 Employer setup · local, pending acceptance |
+| Current item | 6.2 Partner profiles · RP-1723 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1803-independent-posting / 40cd8a8 |
-| Scope / paths | Employer setup, reference sources and processing permissions |
-| Next concrete step | Verify employer setup, effective assignments and processing flags across groups. |
-| Next item in phase | 6.2 Partner profiles |
-| Next queued package | 6.2 Partner profiles |
+| Branch / base | work/rp-1733-claim-period / 92042c8 |
+| Scope / paths | Partner profile inspection and connector settings |
+| Next concrete step | Check partner identity, guide versions and route settings against archived 837 and 835 examples. |
+| Next item in phase | 6.3 Connector administration |
+| Next queued package | 6.3 Connector administration |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 487 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 488 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.7 Revenue Integrity

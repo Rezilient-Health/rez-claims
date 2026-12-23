@@ -3,6 +3,10 @@ import type { EmployerDirectory, Operator } from '@rez-claims/contracts';
 import { employerPeriod } from '@rez-claims/domain/routing-preview';
 
 const actions: Record<string, string> = {
+  networkChanged: 'The provider network changed. Check each network period separately.',
+  scheduleChanged: 'The fee schedule changed. Check each schedule period separately.',
+  contractChanged: 'The contract changed. Verify the applicable terms with Finance.',
+  fundingChanged: 'The funding account changed. Confirm the dated assignment with Finance.',
   comparisonOff: 'Claim comparison is off. Verify the dated site assignment with Admin.',
   claimType: 'This site excludes the selected claim type. Check the approved forms.',
   network: 'The provider network differs. Verify the network version for these dates.',
@@ -62,7 +66,8 @@ export function EmployerReadiness({
         <h2>Employer setup check</h2>
       </div>
       <p>
-        Choose a site to check a claim type and provider network across the selected dates.
+        Choose a site and claim type to check whether one network, contract, fee schedule and
+        funding account cover all selected dates.
         These checks do not enable processing or payments.
       </p>
       <div className="op-fields">
@@ -141,7 +146,12 @@ export function EmployerReadiness({
                 {window.gaps.length > 0 && (
                   <ul>
                     {window.gaps.map((g) => (
-                      <li key={g}>{actions[g]}</li>
+                      <li key={g}>
+                        {actions[g]}
+                        {window.changes[g] && (
+                          <strong> {window.changes[g].initial} → {window.changes[g].current}</strong>
+                        )}
+                      </li>
                     ))}
                   </ul>
                 )}
@@ -171,7 +181,7 @@ export function EmployerReadiness({
                           }[r.comparison.forms] + ' comparison'
                         : 'Claim comparison off'}
                     </span>
-                    {r.missing.some((g) => g !== 'reportingGroup') && (
+                    {window.records.length > 1 && r.missing.some((g) => g !== 'reportingGroup') && (
                       <small>
                         {r.missing
                           .filter((g) => g !== 'reportingGroup')

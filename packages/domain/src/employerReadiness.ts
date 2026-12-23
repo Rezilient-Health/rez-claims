@@ -110,27 +110,41 @@ export function employerPeriod(
   }
   const starts = [...boundaries].sort();
   const windows = [];
+  // A continuous membership can outlast the assignment used by a single claim.
+  let initial: { network: string; contract: string; schedule: string; funding: string } | undefined;
   for (const [i, start] of starts.entries()) {
     const result = employerReadiness(relevant, group, start, reportingGroup, role);
     if (result.error) return { error: result.error } as const;
+    const changes: Record<string, { initial: string; current: string }> = {};
     if (required) {
       const routes = result.records.filter(
         (r) => r.plan === required.plan && r.system === required.system && r.location === required.location,
       );
       if (!routes.length) result.gaps.push('site');
       if (request && routes.length === 1) {
-        const comparison = routes[0]!.comparison;
+        const { comparison, contract, schedule, funding } = routes[0]!;
         if (!comparison?.confirmed) result.gaps.push('comparisonOff');
         else {
           if (comparison.forms !== 'BOTH' && comparison.forms !== request.form)
             result.gaps.push('claimType');
           if (request.network && comparison.network !== request.network)
             result.gaps.push('network');
+          if (start === from) initial = { network: comparison.network, contract, schedule, funding };
+          if (initial) {
+            const current = { network: comparison.network, contract, schedule, funding };
+            for (const field of ['network', 'schedule', 'contract', 'funding'] as const) {
+              if (field === 'network' && request.network) continue;
+              if (current[field] === initial[field]) continue;
+              const reason = field + 'Changed';
+              result.gaps.push(reason);
+              changes[reason] = { initial: initial[field], current: current[field] };
+            }
+          }
         }
       }
     }
     const next = starts[i + 1];
-    windows.push({ ...result, through: next ? shiftDay(next, -1) : through });
+    windows.push({ ...result, changes, through: next ? shiftDay(next, -1) : through });
   }
   return { windows, clear: windows.every((w) => !w.gaps.length) };
 }
