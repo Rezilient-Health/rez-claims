@@ -355,6 +355,20 @@ try {
         assert.deepEqual(await order(), ['identity', 'rates', 'review-checks']);
         await handle.press('ArrowLeft');
         assert.deepEqual(await order(), ['identity', 'review-checks', 'rates']);
+        const previousSize = page.viewportSize();
+        await page.setViewportSize({ width: 320, height: 440 });
+        await handle.evaluate(el => el.scrollIntoView({ block: 'end' }));
+        await page.keyboard.press('ArrowDown');
+        assert.deepEqual(await order(), ['identity', 'rates', 'review-checks']);
+        assert.ok(await handle.evaluate(el => el === document.activeElement &&
+          el.getBoundingClientRect().bottom <= innerHeight && el.getBoundingClientRect().top >= 0));
+        await page.getByText('Review checks moved to position 3 of 3.').waitFor({ state: 'attached' });
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowDown');
+        assert.ok(await checks.evaluate(el => el.open));
+        await page.keyboard.press('ArrowUp');
+        assert.deepEqual(await order(), ['identity', 'review-checks', 'rates']);
+        await page.setViewportSize(previousSize);
         await checks.locator('summary').click();
         const detail = page.locator('aside.workflow-panel > .check-detail');
         for (const check of await checks.locator('.check-row').all()) {

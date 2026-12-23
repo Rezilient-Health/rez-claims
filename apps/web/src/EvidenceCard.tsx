@@ -39,8 +39,7 @@ export function EvidenceCard({
               : 0;
           if (delta) {
             e.preventDefault();
-            e.currentTarget.closest('details')!.open = false;
-            controls.shift(kind, delta);
+            controls.shift(kind, delta, e.currentTarget);
           }
         }}
         onPointerDown={(e) => {
