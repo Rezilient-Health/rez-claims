@@ -33,7 +33,9 @@ export function mixedEligibility(
         memberId: claim.memberId, employerId: group, billingNpi: claim.billingNpi, serviceDates: [date],
       });
       if (snapshot.records.verifiedThrough && date > snapshot.records.verifiedThrough)
-        return { ...line, group, plan, roster, issue: 'Roster update required', verifiedThrough: snapshot.records.verifiedThrough };
+        return { ...line, group, plan, roster, issue: 'Roster update required',
+          verifiedThrough: snapshot.records.verifiedThrough,
+          ...(!checked.evidence[0]!.providerListed && { providerReview: true as const }) };
       const count = routes.filter(r => r.group === group && r.plan === plan && r.start <= date && date <= r.end).length;
       return { ...line, group, plan, roster, evidence: checked.evidence[0]!, routes: count,
         ...(checked.holds.length && { issue: 'Eligibility check failed' }) };

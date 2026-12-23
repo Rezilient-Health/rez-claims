@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 4.2 Mixed batches · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1735 · 4.3 Eligibility · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Stale roster review · RP-1735
+
+Mixed receipts with an expired verification cutoff now reach Benefits. If the same outdated roster lacks a provider match, the affected line requests manual confirmation. The stale roster cannot establish participation, a site or an allowance. The assisted path continues to defer combined findings to a person.
 
 ## December 23 · Mixed receipt routing · RP-1733
 
@@ -613,15 +617,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.1 Patient registry · awaiting review |
-| Current item | 4.2 Mixed batches · RP-1733 |
+| Previous item | 4.2 Mixed batches · awaiting review |
+| Current item | 4.3 Eligibility · RP-1735 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-mixed-employer-audit / 5c66149 |
-| Scope / paths | Mixed receipt employer audit isolation · B2 |
-| Next concrete step | Verify service-date eligibility and roster freshness. |
-| Next item in phase | 4.3 Eligibility · RP-1735 |
-| Next queued package | 4.3 Eligibility · RP-1735 |
+| Branch / base | work/rp-1735-mixed-roster-review / 3a76b49 |
+| Scope / paths | Dated eligibility · D1 |
+| Next concrete step | Verify provider roles against dated participation evidence. |
+| Next item in phase | 4.4 Provider participation · RP-1731 |
+| Next queued package | 4.4 Provider participation · RP-1731 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 503 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

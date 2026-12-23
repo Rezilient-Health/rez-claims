@@ -74,5 +74,13 @@ test('outdated roster blocks the affected date and leaves no route to site confi
   assert.equal(result.lines[0]?.routes, 1);
   assert.equal(result.lines[1]?.routes, undefined);
   assert.equal(result.lines[1]?.verifiedThrough, period.start);
+  assert.equal(result.lines[1]?.providerReview, undefined);
+  const missing = parseRoster(roster);
+  missing.providers[0]!.end = period.start;
+  const compound = compare(history, missing)(claim, personId);
+  assert.equal(compound.outcome, 'Roster update required');
+  assert.deepEqual(compound.lines.map(l => l.providerReview), [undefined, true]);
+  assert.equal(compound.lines[1]?.routes, undefined);
+  assert.equal(compound.lines[1]?.evidence, undefined);
   assert.throws(() => parseRoster({ ...roster, verifiedThrough: '2026-02-29' }));
 });

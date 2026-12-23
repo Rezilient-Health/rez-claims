@@ -25,7 +25,7 @@ AUDIT -->|Unattributed event or invalid history| ALL[Admin checks the directory 
 AUDIT -->|Verified| M{One dated check per submitted service line?}
 M -->|No| N[Review original evidence manually and withhold assisted referral]
 M -->|Yes| J{Roster evidence covers the service date?}
-J -->|Outdated| R[Hold affected claim and show cutoff by service line]
+J -->|Outdated| R[Route outdated mixed receipts to Benefits and show cutoff by service line]
 R --> COMPOUND{Provider also unmatched?}
 COMPOUND -->|Yes| MANUAL[Show dated coverage and provider lines. Require manual review and preserve holds]
 COMPOUND -->|No| S[Benefits obtains an updated eligibility roster]
