@@ -360,6 +360,25 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     }
     const replay = {action:'start',trigger:'SETTLEMENT',id:randomUUID(),replayOf:first.id,
       disputeEvent,referenceVersion:'SYN-LAB-RIGHT'};
+    const importAudit = (await lab.db.query(
+      "SELECT a.id FROM audit_events a JOIN local_references r ON r.id=a.entity_id WHERE r.version=$1 AND a.action='DRAFT_IMPORTED'",
+      [replay.referenceVersion])).rows[0].id;
+    const visible = async version => (await store.references()).some(r => r.version === version);
+    const holdImport = async () => {
+      assert.equal(await visible('SYN-LAB-RIGHT'), false);
+      assert.equal(await visible('SYN-LAB-WRONG'), true);
+      await assert.rejects(store.command(replay), /REFERENCE_CHANGED/);
+      assert.equal((await lab.db.query('SELECT id FROM local_batches WHERE id=$1',[replay.id])).rowCount, 0);
+    };
+    await lab.db.query("UPDATE audit_events SET action='UNVERIFIED' WHERE id=$1",[importAudit]);
+    await holdImport();
+    await lab.db.query("UPDATE audit_events SET action='DRAFT_IMPORTED' WHERE id=$1",[importAudit]);
+    const repeated = await lab.db.query(
+      'INSERT INTO audit_events(actor,entity,entity_id,action) SELECT actor,entity,entity_id,action FROM audit_events WHERE id=$1 RETURNING id',
+      [importAudit]);
+    await holdImport();
+    await lab.db.query('DELETE FROM audit_events WHERE id=$1',[repeated.rows[0].id]);
+    assert.equal(await visible('SYN-LAB-RIGHT'), true);
     await assert.rejects(store.command({...replay,referenceVersion:'SYN-LAB-WRONG'}),/STALE/);
     await assert.rejects(store.command({...replay,disputeEvent:undefined}),/STALE/);
     await assert.rejects(store.command({...replay,disputeEvent:randomUUID()}),/STALE/);
@@ -381,6 +400,10 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     await page.getByRole('option',{name:'SYN-LAB-RIGHT'}).click();
     assert.ok(await startReplay.isEnabled());
     await store.command(replay);
+    await lab.db.query("UPDATE audit_events SET actor='unknown' WHERE id=$1",[importAudit]);
+    await assert.rejects(store.reference(replay.id), /REFERENCE_CHANGED/);
+    await lab.db.query("UPDATE audit_events SET actor='simulated reviewer' WHERE id=$1",[importAudit]);
+    assert.equal((await store.reference(replay.id)).version, replay.referenceVersion);
     assert.equal((await current(ids[0])).version,disputed.version);
     await page.goto(origin+'/?team=admin&search=Compare%20corrected%20schedule');
     await page.getByText('Operations · Compare corrected schedule',{exact:true}).waitFor();

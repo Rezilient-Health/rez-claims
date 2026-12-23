@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { parseRoster, type Reference, type Roster } from '@rez-claims/contracts';
 import { mixedEligibility } from '@rez-claims/domain';
 import { mixedEmployerHistory } from './employerEvidence.js';
-import { savedReference } from './localReference.js';
+import { verifiedImports } from './localReference.js';
 import type { Prisma } from './generated/prisma/client.js';
 
 export async function receiptEligibility(tx: Prisma.TransactionClient, people: Set<string>) {
@@ -18,16 +18,11 @@ export async function receiptEligibility(tx: Prisma.TransactionClient, people: S
       !groups.has(c.group) ? [] : c.action === 'register_employer' ? [c.roster] :
       c.action === 'add_route' ? [c.schedule] : []);
     const refs = await tx.local_references.findMany({ where: { version: { in: versions } } });
-    const audits = await tx.audit_events.findMany({
-      where: { entity: 'local_reference', entity_id: { in: refs.map(r => r.id) } },
-      select: { entity_id: true, action: true },
-    });
+    const verified = await verifiedImports(tx, refs);
     for (const ref of refs) {
-      const events = audits.filter(a => a.entity_id === ref.id);
-      if (events.length !== 1 || events[0]?.action !== 'DRAFT_IMPORTED') continue;
+      const saved = verified.get(ref.version);
+      if (!saved) continue;
       try {
-        const saved = savedReference({ reference_version: ref.version, reference: ref });
-        if (!saved) continue;
         references.set(ref.version, saved);
         referenceDigests.set(ref.version, ref.digest);
         snapshots.set(ref.version, {

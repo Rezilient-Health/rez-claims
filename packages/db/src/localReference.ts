@@ -6,16 +6,43 @@ import type { Prisma } from './generated/prisma/client.js';
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-export function savedReference(batch: {
+type Imported = { id: string; version: string; content: unknown; digest: string };
+
+// Verify provenance in bulk so one damaged import cannot hide unrelated choices.
+export async function verifiedImports(tx: Prisma.TransactionClient, refs: Imported[]) {
+  const valid = new Map<string, Reference>();
+  if (!refs.length) return valid;
+  const events = await tx.audit_events.findMany({
+    where: { entity: 'local_reference', entity_id: { in: refs.map(r => r.id) } },
+    select: { entity_id: true, actor: true, action: true, employee_id: true, employee_role: true },
+  });
+  const confirmed = new Map<string, boolean>();
+  for (const event of events) {
+    confirmed.set(event.entity_id,
+      !confirmed.has(event.entity_id) && event.action === 'DRAFT_IMPORTED' &&
+      event.actor === 'simulated reviewer' &&
+      event.employee_role === (event.employee_id === null ? null : 'admin'));
+  }
+  for (const ref of refs) {
+    if (!confirmed.get(ref.id)) continue;
+    const parsed = Reference.safeParse(ref.content);
+    if (parsed.success && parsed.data.version === ref.version && digest(parsed.data) === ref.digest)
+      valid.set(ref.version, parsed.data);
+  }
+  return valid;
+}
+
+export async function verifiedReference(tx: Prisma.TransactionClient, batch: {
   reference_version: string | null;
-  reference: { content: unknown; digest: string } | null;
+  reference: Imported | null;
 }) {
   if (batch.reference_version === null && batch.reference === null) return null;
-  if (!batch.reference) throw Error('REFERENCE_CHANGED');
-  const value = Reference.parse(batch.reference.content);
-  if (value.version !== batch.reference_version || digest(value) !== batch.reference.digest)
+  if (!batch.reference || batch.reference.version !== batch.reference_version)
     throw Error('REFERENCE_CHANGED');
-  return value;
+  const verified = await verifiedImports(tx, [batch.reference]);
+  const saved = verified.get(batch.reference_version);
+  if (!saved) throw Error('REFERENCE_CHANGED');
+  return saved;
 }
 
 // This profile is exclusively for generated local runs. Keep the original
@@ -77,7 +104,7 @@ export async function verifiedSchedule(
     where: { id: batch },
     select: { reference_version: true, reference: true },
   });
-  const saved = savedReference(run);
+  const saved = await verifiedReference(tx, run);
   const expected = localProposal(saved);
   const row = await tx.fee_schedules.findUnique({
     where: { id: scheduleId },
@@ -112,15 +139,13 @@ export async function referenceIndex(tx: Prisma.TransactionClient, versions: (st
   const names = [...new Set(versions.filter((v): v is string => v !== null))];
   const refs = await tx.local_references.findMany({
     where: { version: { in: names } },
-    select: { version: true, content: true, digest: true },
+    select: { id: true, version: true, content: true, digest: true },
   });
-  const catalog = new Map(refs.map((r) => [r.version, r]));
+  const catalog = await verifiedImports(tx, refs);
   const expected = [...new Set(versions)].map((version) => {
     try {
-      const saved = savedReference({
-        reference_version: version,
-        reference: version === null ? null : (catalog.get(version) ?? null),
-      });
+      const saved = version === null ? null : catalog.get(version);
+      if (saved === undefined) return { version };
       const reference = saved ?? Reference.parse(referenceTemplate);
       return { version, proposal: localProposal(saved), reference, hash: digest(reference.roster) };
     } catch {

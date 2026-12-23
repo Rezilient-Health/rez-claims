@@ -113,7 +113,9 @@ BH --> BR{Current dispute and matching written allowance?}
 BR -->|No| BS[Keep original on hold and clarify discrepancy]
 BR -->|Yes| RECHECK{Original schedule, eligibility, zero price and dispute entry still match?}
 RECHECK -->|No| PRICING
-RECHECK -->|Yes| BT[Start linked comparison only. Preserve original hold]
+RECHECK -->|Yes| IMPORT{Each named schedule matches a single verified import?}
+IMPORT -->|No| ADMINCHECK[Admin investigates import history. Keep payment on hold]
+IMPORT -->|Yes| BT[Start linked comparison only. Preserve original hold]
 BH -->|Revised finding| BI
 BI --> R
 BD -->|No| L
