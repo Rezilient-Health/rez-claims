@@ -105,6 +105,18 @@ export function verifiedSettlement(item: Submission, p: Prior | undefined, step?
 
 // The assigned snapshot must explicitly establish stable 6R controls across
 // versions. LX order or a similar charge is never proof of line identity.
+export function originalLineHold(prior: NonNullable<Assignment['unpaidOriginal']>) {
+  const source = prior.comparison;
+  if (!source?.stableControls || !source.lines.length) return 'MISSING_LINES';
+  if (new Set(source.lines.map(l => l.control)).size !== source.lines.length)
+    return 'DUPLICATE_CONTROL';
+  if (source.lines.some(l => (l.revenue !== null) !== (prior.form === '837I')))
+    return 'REVENUE';
+  if (source.lines.reduce((sum, l) => sum + l.billed, 0) !== prior.billed)
+    return 'TOTAL';
+  return undefined;
+}
+
 export function compareReplacementLines(
   item: Submission,
   prior: NonNullable<Assignment['unpaidOriginal']>,
@@ -115,7 +127,7 @@ export function compareReplacementLines(
     source?.stableControls !== true ||
     prior.payment !== 'NONE' ||
     prior.remit !== 'NONE' ||
-    !source.lines.length ||
+    originalLineHold(prior) ||
     !Number.isSafeInteger(item.cents) ||
     item.lines.reduce((sum, l) => sum + l.cents, 0) !== item.cents ||
     prior.form !== item.form ||
@@ -125,14 +137,11 @@ export function compareReplacementLines(
     item.prior.length !== 1 ||
     item.prior[0] !== prior.payerControl ||
     matches.length !== item.lines.length ||
-    source.lines.reduce((sum, l) => sum + l.billed, 0) !== prior.billed ||
-    source.lines.some((l) => (l.revenue !== null) !== (item.form === '837I') ||
-      serviceCodingIssue(l.service, l.modifiers))
+    source.lines.some(l => serviceCodingIssue(l.service, l.modifiers))
   )
     return null;
   type Service = (typeof source.lines)[number];
   const original = new Map(source.lines.map((l) => [l.control, l]));
-  if (original.size !== source.lines.length) return null;
   const byLine = new Map(matches.map((match) => [match.line, match]));
   if (byLine.size !== matches.length) return null;
   const seen = new Set<string>();

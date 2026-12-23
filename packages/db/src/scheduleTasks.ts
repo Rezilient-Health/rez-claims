@@ -6,6 +6,7 @@ import { DisputeOpening } from '@rez-claims/contracts';
 import { recordCodingResponse, type CodingCommand } from './codingResponse.js';
 import {
   compareReplacementLines,
+  originalLineHold,
   compareAmendment,
   verifiedSettlement,
 } from './managedEvidence.js';
@@ -444,6 +445,9 @@ export function createScheduleTasks(
                 return issue ? [{ control: line.control, issue }] : [];
               })
             : undefined;
+          const comparisonHold = replacement && changes === null
+            ? originalLineHold(replacement) ?? (originalIssues?.length ? undefined : 'REPLACEMENT_CONTROL')
+            : replacement && gate.reason === 'LINE_REVIEW' ? 'REPLACEMENT_LINE' : undefined;
           if (changes === null)
             gate = { ...gate, reason: 'LINE_REVIEW', status: 'HELD', matches: [] };
           const amendment =
@@ -563,6 +567,7 @@ export function createScheduleTasks(
                     ? {
                         replacement: {
                           ...(changes ? { changes } : {}),
+                          ...(comparisonHold ? { comparisonHold } : {}),
                           ...(originalIssues?.length ? { originalIssues } : {}),
                           original: replacement.original,
                           payerControl: replacement.payerControl,
