@@ -4,7 +4,9 @@
 flowchart TD
 A[Calculated payment is zero] --> B{Is the rate correct?}
 B --> ROUTE{Unique dated employer, plan and site route?}
-ROUTE -->|Missing or competing| CLARIFY[Benefits verifies enrollment and site with Admin]
+ROUTE -->|Competing| SITES[Compare dated sites and schedule references]
+SITES --> CLARIFY
+ROUTE -->|Missing| CLARIFY[Benefits verifies enrollment and site with Admin]
 ROUTE -->|Yes| TERMS{Referenced schedule signed and effective?}
 TERMS -->|No| PRICING[Pricing obtains the applicable signed version]
 TERMS -->|Yes| COMPARE[Compare rates separately and retain hold]

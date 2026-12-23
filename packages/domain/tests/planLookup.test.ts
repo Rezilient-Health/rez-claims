@@ -117,7 +117,13 @@ test('dated plan routing isolates employer, site, contract and recording time', 
     assert.deepEqual(planRoute([scoped], q), { status: 'Claim type conflict' });
     assert.equal(planRoute([scoped, b], { ...q, form: pb }).status, 'Competing routes');
   }
-  assert.equal(planRoute([a, b], q).status, 'Competing routes');
+  assert.deepEqual(planRoute([a, b, { ...b, group: 'SYN-OTHER' }, { ...a, start: '2026-02-01' }], q), {
+    status: 'Competing routes',
+    candidates: [
+      { system: a.system, location: a.location, schedule: a.schedule, start, end },
+      { system: b.system, location: b.location, schedule: b.schedule, start, end },
+    ],
+  });
   assert.equal(planRoute([a, b], { ...q, site: b, date: end }).schedule, b.schedule);
   assert.equal(planRoute([a], { ...q, site: b }).status, 'Missing route');
   assert.equal(planRoute([a], { ...q, submittedGroup: 'SYN-WRONG' }).status, 'Group conflict');

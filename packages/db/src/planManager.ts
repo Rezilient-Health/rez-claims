@@ -71,13 +71,15 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
       where: { version: route.schedule },
       select: { status: true, signed_by: true, effective_from: true, effective_through: true },
     });
-    const status = !schedule ? 'Missing schedule'
+    const period = schedule && {
+      effectiveFrom: schedule.effective_from.toISOString().slice(0, 10),
+      effectiveThrough: schedule.effective_through.toISOString().slice(0, 10),
+    };
+    const status = !schedule || !period ? 'Missing schedule'
       : schedule.status !== 'SIGNED' || !schedule.signed_by?.trim() ? 'Unsigned schedule'
-      : scheduleHold({status: 'SIGNED', signedBy: schedule.signed_by,
-          effectiveFrom: schedule.effective_from.toISOString().slice(0,10),
-          effectiveThrough: schedule.effective_through.toISOString().slice(0,10)}, [line.serviceDate])
+      : scheduleHold({status: 'SIGNED', signedBy: schedule.signed_by, ...period}, [line.serviceDate])
         ? 'Outside effective dates' : 'Signed schedule';
-    routing = { ...route, status };
+    routing = { ...route, ...period, status };
   } else routing = route;
   const evidence = PlanRecord.safeParse(c.updates.find((u) => u.plan_record)?.plan_record).data;
   const proposal =

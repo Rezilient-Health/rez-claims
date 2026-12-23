@@ -109,7 +109,24 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
               </small>
               <small>Contract · {row.routing.contract}</small>
               <small>Schedule · {row.routing.schedule}</small>
+              {row.routing.effectiveFrom && row.routing.effectiveThrough && (
+                <small>
+                    Effective <time>{row.routing.effectiveFrom}</time> through <time>{row.routing.effectiveThrough}</time>
+                  </small>
+              )}
             </>
+          )}
+          {row.routing.status === 'Competing routes' && (
+            <details className="plan-candidates">
+              <summary>Compare {row.routing.candidates.length} routes</summary>
+              {row.routing.candidates.map((route, index) => (
+                <div key={index}>
+                  <strong>{route.system} / {route.location}</strong>
+                  <small>Schedule · {route.schedule}</small>
+                  <small><time>{route.start}</time> through <time>{route.end}</time></small>
+                </div>
+              ))}
+            </details>
           )}
           <small>
             {
@@ -117,7 +134,7 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
                 'Group conflict': 'Benefits must reconcile the submitted group with enrollment.',
                 'Claim type conflict': 'This route does not cover the submitted claim type. Ask Benefits and Admin to verify the route for this service date.',
                 'Missing route': 'Ask Admin to verify the dated employer route.',
-                'Competing routes': 'Confirm the health system and service location with Benefits.',
+                'Competing routes': 'No schedule selected. Benefits and Admin must verify the service location.',
                 'Missing schedule': 'Ask Pricing for the referenced schedule.',
                 'Unsigned schedule': 'Pricing must obtain a signed version.',
                 'Outside effective dates': 'Ask Pricing for a version covering the service date.',

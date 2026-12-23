@@ -79,7 +79,7 @@ export function planRoute(
   },
 ) {
   const { group, plan, date, asOf, site } = input;
-  if (input.submittedGroup && input.submittedGroup !== group)
+  if (input.submittedGroup !== undefined && input.submittedGroup !== group)
     return { status: 'Group conflict' } as const;
   const active = routes.filter(
     (r) =>
@@ -91,7 +91,13 @@ export function planRoute(
       (!site || (site.system === r.system && site.location === r.location)),
   );
   if (!active.length) return { status: 'Missing route' } as const;
-  if (active.length !== 1) return { status: 'Competing routes' } as const;
+  if (active.length !== 1) {
+    // Show the dated routing evidence only. No funding account or comparison terms.
+    const candidates = active.map(({ system, location, schedule, start, end }) => ({
+      system, location, schedule, start, end,
+    }));
+    return { status: 'Competing routes', candidates } as const;
+  }
   const { system, location, contract, schedule, comparison } = active[0]!;
   if (comparison && (!input.form || (comparison.forms !== 'BOTH' && comparison.forms !== input.form)))
     return { status: 'Claim type conflict' } as const;

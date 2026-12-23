@@ -4,7 +4,7 @@ Proposed workflow for the [plan evidence cases](PLAN_RULES.md) and [employer sce
 
 ## Current implementation
 
-Open [Benefits → Plans](http://127.0.0.1:4311/operations?tab=Benefits&section=plans). Register a synthetic employer and dated plan route under Employers first. Add coverage for the test patient. Use the same registered plan ID, such as SYN-P, in the verified written reference. A missing or ambiguous enrollment blocks linking. The current handoff supports a single zero-pay service line.
+Open [Benefits → Plans](http://127.0.0.1:4311/operations?tab=Benefits&section=plans). Register a synthetic employer and dated plan route under Employers first. Add coverage for the test patient. Use the same registered plan ID, such as SYN-P, in the verified written reference. A missing or ambiguous enrollment blocks linking. When routes compete, expand **Compare routes** in the claim to review each matching site, schedule and date range. Benefits and Admin confirm the site before selecting a schedule. A single route shows the available schedule dates for comparison with the service date. No funding or payment action is available from this comparison. The current handoff supports a single zero-pay service line.
 
 Benefits can propose a version for a registered group, plan and code. Claims Review or Benefits can create a request from a verified claim or explicitly link another claim with the same provision. Sandbox publication makes a version visible only to the comparison lookup. Replacing a period requires exactly matching dates. Rejected proposals remain in history. Overlapping periods are blocked.
 
@@ -48,7 +48,9 @@ flowchart TD
     A[Resolve enrollment for the service date] --> B{One enrolled plan and no submitted group conflict?}
     B -->|No| C[Benefits verifies enrollment]
     B -->|Yes| Y{Unique dated route compatible with claim type?}
-    Y -->|Conflict| Z[Benefits and Admin verify route before schedule lookup]
+    Y -->|Competing| SITES[Compare matching sites, schedules and effective dates]
+    SITES --> Z[Benefits and Admin verify route before schedule lookup]
+    Y -->|Missing or incompatible| Z
     Y -->|Compatible| AA[Check schedule signature and service dates]
     B -->|Yes| D{Unique latest published revision known at lookup time?}
     D -->|Yes| E[Show dated provision and remaining evidence check]
