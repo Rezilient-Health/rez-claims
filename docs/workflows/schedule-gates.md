@@ -12,10 +12,16 @@ CHECK -->|Yes| SAVE[Commit only the confirmed change and its audit]
 VIEW -->|Sign out| END[Record revocation and clear workspace]
 END --> DENY
 VIEW -->|Admin| AA
-WORKBOOK[Private workbook review] --> IDS{Required headers, complete worksheet and exact identifiers?}
+WORKBOOK[Private workbook review] --> IDS{Complete headers and rate rows, valid dimensions and exact identifiers?}
 IDS -->|No| REJECTROW[Stop staging and identify source row]
 IDS -->|Yes| SCREEN[Flag repeated codes or facility services, unsupported modifiers and invalid rates]
-SCREEN --> PRIVATE[Local review only. No activation or pricing]
+SCREEN --> LABEL{Private review label already used?}
+LABEL -->|No| STORE[Create private version without replacing earlier reviews]
+LABEL -->|Yes| SAME{Identical staged contents?}
+SAME -->|No| RELABEL[Keep prior review and request another label]
+RELABEL --> WORKBOOK
+SAME -->|Yes| PRIVATE[Local review only. No activation or pricing]
+STORE --> PRIVATE
 IMPORT[Provisioned source intake] --> VERIFY{File digest, pinned source signature and terms valid?}
 VERIFY -->|No| STOPIMPORT[Reject import and report reason to Pricing]
 VERIFY -->|Yes| DRAFT[Store inactive proposal and immutable source evidence]

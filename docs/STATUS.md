@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1802 · 2.9 Authority · pending decision** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1730 · 3.1 Schedule intake · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Schedule intake · RP-1730
+
+A repeated private staging label can no longer replace a prior review. Replaying identical content leaves the original untouched. A conflicting import needs a different label. Header-only sections, misplaced facility services and oversized reviews stop before publication. The private workbook pair reproduced the previous review exactly. Local checks covered concurrent imports, signed source verification, overlaps, invalid terms, inactive proposals and integrity on replay. All 22 diagrams rendered at three widths. The revised schedule diagram awaits approval. R06, R07 and R09 remain open.
 
 ## December 23 · Workflow catalog · RP-1718
 
@@ -587,15 +591,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.8 Corrected remittance · local, pending acceptance |
-| Current item | 2.9 Authority · RP-1802 |
-| Current status | Pending decision · R09 |
+| Previous item | 2.9 Authority · R09 open |
+| Current item | 3.1 Schedule intake · RP-1730 |
+| Current status | Locally verified · awaiting_review |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1746-shared-remittance-controls / a8d7737 |
-| Scope / paths | Financial authority and deadlines · R09 |
-| Next concrete step | Obtain written R09 roles, limits and deadlines from Finance and the contract owner. Next independent check is RP-1730 schedule intake. |
-| Next item in phase | 3.1 Schedule intake |
-| Next queued package | 3.1 Schedule intake |
+| Branch / base | work/rp-1730-intake-validation / 454e5e2 |
+| Scope / paths | Private workbook intake and version history · C1 |
+| Next concrete step | Verify plan selection across gaps and competing service-date versions. |
+| Next item in phase | 3.2 Plan resolution |
+| Next queued package | 3.2 Plan resolution |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 502 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
