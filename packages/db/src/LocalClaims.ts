@@ -2638,6 +2638,9 @@ export function createLocalClaims(
             if (ledger.available !== 0 || ledger.funded !== 0) throw Error('LEDGER_CONFLICT');
           }
           const trace = randomUUID();
+          // Each subsequent member reads the ledger inside this transaction.
+          // Roll the decision back with the entire group on any failed hold.
+          if (input.reportShortfall) await audit(trace, 'GROUP_SHORTFALL', 'simulated approver');
           for (const item of input.items) {
             await applyClaim(tx, { action: 'reserve', ...item }, trace, employee?.role, employee);
             await tx.local_claims.findFirstOrThrow({
@@ -2645,7 +2648,7 @@ export function createLocalClaims(
             });
           }
           if (input.reportShortfall) {
-            await audit(trace, 'GROUP_SHORTFALL', 'simulated approver');
+            await requireRunLedger(tx, batch.id);
             return confirmSession();
           }
           await recordGroup(

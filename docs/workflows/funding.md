@@ -51,7 +51,9 @@ Empty -->|Yes| Record[Finance confirms the shortfall for the current approved gr
 Record --> Lock{Current Finance session, versions, approvals and empty balance under lock?}
 Lock -->|No| K
 Lock -->|Yes| Wait[Record each hold together without consuming approvals]
-Wait --> Add[Finance confirms test replenishment separately]
+Wait --> TraceCheck{Each shortfall matches its Finance decision and any shared batch confirmation?}
+TraceCheck -->|No| Pause[Pause balances and reservations. Finance verifies the original hold history]
+TraceCheck -->|Yes| Add[Finance confirms test replenishment separately]
 Add --> C
 C -->|Yes| E[Recheck Finance session before committing the entire batch reservation]
 E --> F[Independent payment authorization]
