@@ -96,6 +96,16 @@ export function latestPlan<T extends Entry>(entries:T[]) {
   return entries.filter(e => ['ASSIGN','NOTE'].includes(e.action) && e.note.startsWith(planPrefix))
     .sort((a,b) => b.revision - a.revision)[0];
 }
+// Claim history can arrive in either order. A clarification or withdrawal
+// does not erase the most recent recorded provision.
+export function previousPlanReference(entries: readonly {revision:number; plan_record?: unknown}[]) {
+  const history = [...entries].sort((a, b) => b.revision - a.revision);
+  for (const entry of history) {
+    const reference = PlanRecord.safeParse(entry.plan_record).data?.reference;
+    if (reference) return reference;
+  }
+}
+
 export function planProgress(entries:Entry[]) {
   const latest = latestPlan(entries);
   if (!latest) return;

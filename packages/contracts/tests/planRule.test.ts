@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { absenceSummary, PolicyAbsence, activeEvidenceUpdate, LocalCommand, planChoices, planNote, planProgress, PlanStep, sampleRuleApplies } from '@rez-claims/contracts';
+import { previousPlanReference, absenceSummary, PolicyAbsence, activeEvidenceUpdate, LocalCommand, planChoices, planNote, planProgress, PlanStep, sampleRuleApplies } from '@rez-claims/contracts';
 
 test('plan reference steps use bounded synthetic statements and require confirmation', () => {
   for (const step of PlanStep.options) {
@@ -76,4 +76,19 @@ test('legacy findings remain readable but cannot authorize a new no-rule finding
   const payload = {action:'review_update', id:crypto.randomUUID(), version:1, operation:'NOTE',
     owner:'BENEFITS', note:planNote('NO_RULE'), planCheck:{step:'NO_RULE',confirmed:true,absence}};
   assert.equal(LocalCommand.safeParse(payload).success, false);
+});
+
+test('a clarification retains the latest provision regardless of history order', () => {
+  const reference = PlanReference.parse({plan:'ALPHA',version:'V2',section:'B-5',
+    kind:'BUNDLE',start:'2026-01-01',end:'2026-12-31'});
+  const entry = {confirmed:true, employee:null, event:crypto.randomUUID()};
+  const history = [
+    {revision:5, plan_record:{...entry, step:'CORRECT', reference}},
+    {revision:1, plan_record:{...entry, step:'DRAFT', reference:{...reference, version:'V1'}}},
+    {revision:6, plan_record:{...entry, step:'REJECT'}},
+    {revision:7, plan_record:{...entry, step:'CLARIFY', reason:'CONFLICT'}},
+  ];
+  assert.deepEqual(previousPlanReference(history), reference);
+  assert.deepEqual(previousPlanReference(history.reverse()), reference);
+  assert.equal(previousPlanReference([{revision:1, plan_record:null}]), undefined);
 });

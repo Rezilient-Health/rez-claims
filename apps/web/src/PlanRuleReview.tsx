@@ -2,7 +2,7 @@ import { ClaimPlan, PendingProvision, useClaimPlan } from './PlanManager.js';
 import { decisions } from './decisionLibrary.js';
 import { useState } from 'react';
 import {
-  WrittenReply, writtenSummary, clarificationReasons, withdrawalReasons, planReasons, PlanReason, planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
+  previousPlanReference, WrittenReply, writtenSummary, clarificationReasons, withdrawalReasons, planReasons, PlanReason, planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
   canRecordPolicyAbsence, PolicyAbsence, planResponseTask, ruleTypes, planSummary, type LocalCommand, type LocalRuns, type PlanStep,
 } from '@rez-claims/contracts';
 
@@ -60,8 +60,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const [fields, setFields] = useState(empty);
   const handling = Object.entries(ruleTypes).find(([kind]) => kind === fields.kind)?.[1];
   const [reason, setReason] = useState<keyof typeof planReasons | ''>('');
-  const history = [...claim.updates].reverse();
-  const prior = history.find(u=>u.plan_record?.reference)?.plan_record?.reference;
+  const prior = previousPlanReference(claim.updates);
   const saved = latestPlan(claim.updates)?.plan_record;
   const lookup = useClaimPlan(claim.id, claim.version);
   const row = !lookup.isError && lookup.data?.claim === claim.id && lookup.data.revision === claim.version ? lookup.data : undefined;
@@ -113,10 +112,12 @@ export function PlanRuleReview({claim,disabled,submit}: {
     noRule ? status : undefined,
   ]);
   const original = prior ?? match?.reference;
+  const alreadyPublished = !picking && !linked && !!reference && !!match?.reference &&
+    planSummary(match.reference) === planSummary(reference);
   const unchanged = choice === 'CORRECT' && !!original && !!reference &&
     planSummary(original) === planSummary(reference);
   const eligible = choice && (!entering || written) && (choice !== 'VERIFY' || (saved?.written && currentLink)) && (!noRule || !!absence) && (!submission || (!!proposal && !lookup.isFetching &&
-    submission === JSON.stringify(proposal))) && (!reasons || !!reason) && !unchanged && (!picking || (status === 'Matched' && !lookup.isFetching)) &&
+    submission === JSON.stringify(proposal))) && (!reasons || !!reason) && !unchanged && (!alreadyPublished || choice === 'REJECT') && (!picking || (status === 'Matched' && !lookup.isFetching)) &&
     (!(entering || choice === 'VERIFY') || applies);
   const checked = !!eligible && confirmation === confirmationKey;
   const change = (field:keyof typeof fields,value:string) => {
@@ -132,6 +133,9 @@ export function PlanRuleReview({claim,disabled,submit}: {
       {requesting ? <p>Ask the plan administrator for the written provision, version and effective dates outside the platform.</p>
         : <p>Service {lines[0]?.code} · {lines[0]?.serviceDate}</p>}
     </div>
+    {comparing && alreadyPublished && <p role="status">
+      This provision is now published. Return for clarification, then link the existing rule.
+    </p>}
     {previous === 'CLARIFY' && !choice && <div className="zero-finding" role="status">
       <strong>Awaiting clarification</strong>
       <span>{saved?.reason && planReasons[saved.reason]}</span>
@@ -185,7 +189,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
       }}>
         <option value="">Choose an outcome</option>
         {comparing && saved?.written && proposal && <option value="SUBMIT">{submitLabel}</option>}
-        {options.map(step => <option key={step} value={step} disabled={(step==='VERIFY' && (!applies || !saved?.written || !currentLink)) || (step==='NO_RULE' && !canRecordAbsence)}>
+        {options.map(step => <option key={step} value={step} disabled={(step==='VERIFY' && (alreadyPublished || !applies || !saved?.written || !currentLink)) || (step==='NO_RULE' && !canRecordAbsence)}>
           {step === 'VERIFY' && previous !== 'MATCH' ? 'Verify for this claim only' : labels[step]}
         </option>)}
       </select>
@@ -248,7 +252,13 @@ export function PlanRuleReview({claim,disabled,submit}: {
       <strong>{choice === 'CORRECT' ? 'Correct the written provision' : 'Draft a service rule'}</strong>
       {choice === 'CORRECT' && (original ? <span>Previous · {planSummary(original)}</span> :
         <small>No earlier reference on file. Enter the corrected details from the written reply.</small>)}
-      {unchanged && <small>Change the incorrect field before confirming.</small>}
+      {alreadyPublished && <div role="status">
+        <strong>Existing rule · v{match.version}</strong>
+        <p>This provision already matches the published comparison for the service date.</p>
+        <button type="button" className="claim-button" disabled={disabled || lookup.isFetching}
+          onClick={()=>{select('MATCH');confirm(false);setSubmission('');}}>Review existing rule</button>
+      </div>}
+      {unchanged && !alreadyPublished && <small>Change the incorrect field before confirming.</small>}
       <label>Rule type
         <select disabled={disabled} value={fields.kind} onChange={e=>change('kind',e.target.value)}>
           <option value="">Choose a provision</option>
@@ -272,7 +282,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
       </small>}
     </div>}
     {submission && submission !== JSON.stringify(proposal) && <p role="alert">The plan changed. Choose a new outcome before confirming.</p>}
-    {choice && (!picking || match) && (choice !== 'VERIFY' || currentLink) && <>
+    {choice && (!alreadyPublished || choice === 'REJECT') && (!picking || match) && (choice !== 'VERIFY' || currentLink) && <>
       <details><summary>Preview audit note</summary><p>{planNotes[choice]}</p>
         {reason && <p>{planReasons[reason]}</p>}
         {written && <p>{writtenSummary(written)}</p>}
@@ -297,7 +307,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
               submission ? submitLabel : choice === 'DRAFT' ? 'Save rule draft' :
               choice === 'VERIFY' && previous !== 'MATCH' ? 'Use rule for this claim' : labels[choice]}</button>
     </>}
-    <small> {submission ? 'This saves the verified finding and links a Plan Manager request. Admin approval is required before comparison.' :
+    <small> {alreadyPublished && choice !== 'REJECT' ? 'Review the published provision before confirming. Payment stays held.' : submission ? 'This saves the verified finding and links a Plan Manager request. Admin approval is required before comparison.' :
       choice === 'VERIFY' && previous !== 'MATCH' ? 'Claims Review will use this rule to request evidence. No shared version will be created.' :
       choice === 'DRAFT' ? 'Next, verify the rule and choose its scope. Saving a draft does not publish it.' :
       'Claim history only. No payment or 835 changes.'}</small>
