@@ -28,7 +28,14 @@ function cycle(history: Update[]) {
   let at = escalatedAt;
   let teamSince = at;
   const boundary = history[start];
-  let valid = !boundary || boundary.revision < request.revision;
+  // The last return separates the cycles. Its own handoff must be valid,
+  // even though earlier transfers do not contribute to the new clock.
+  if (boundary) {
+    const returnedAt = timestamp(boundary.at);
+    if (boundary.owner !== 'REVIEWER' || boundary.revision >= request.revision ||
+        !returnedAt || returnedAt > escalatedAt) return;
+  }
+  let valid = true;
   for (const update of history.slice(start + 2)) {
     const next = timestamp(update.at);
     if (update.action !== 'ASSIGN' || previous.revision >= update.revision || !next || next < at) {

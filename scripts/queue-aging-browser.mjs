@@ -141,6 +141,32 @@ await browserSandbox((lab) =>
             if (process.env.QUEUE_SHOTS)
               await panel.screenshot({path:process.env.QUEUE_SHOTS+'return-'+width+'.png'});
           }
+          await update('reviewer', 'ESCALATE', 'BENEFITS');
+          // Keep the confirmed return immutable. Model clock skew only on the
+          // new referral in the disposable reporting fixture.
+          const reopened = (await store.overview()).rows.find(r => r.id === hold.id).escalatedAt;
+          assert.ok(reopened);
+          const referralTime = async at => lab.db.query(
+            "UPDATE local_review_actions SET at=$2 WHERE claim_id=$1 AND action='ESCALATE' AND revision=$3",
+            [hold.id, at, version],
+          );
+          assert.equal((await referralTime(new Date(Date.parse(since) - 1000))).rowCount, 1);
+          assert.deepEqual(await overdueFor('Benefits'), [hold.id]);
+          await page.reload();
+          await panel.getByLabel('Responsible team').selectOption('benefits');
+          await panel.getByText('Benefits wait · Unknown').waitFor();
+          await panel.getByText('Review overdue · 2d 1h').waitFor();
+          await panel.getByText(/with incomplete timing/).waitFor();
+          for (const width of [320, 1440]) {
+            await page.setViewportSize({width, height:800});
+            await checkPhonePanel(page, panel);
+            if (process.env.QUEUE_SHOTS)
+              await panel.screenshot({path:process.env.QUEUE_SHOTS+'overlap-'+width+'.png'});
+          }
+          await referralTime(reopened);
+          await page.reload();
+          await panel.getByText(/Benefits wait · 1h/).waitFor();
+          await update('benefits', 'RETURN', 'REVIEWER');
           const approved = rows.find(x => x.scenario === 'professional');
           await store.command({ action: 'approve', id: approved.id, version: approved.version }, 'reviewer');
           await lab.db.query(
