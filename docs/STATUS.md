@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1731 · 4.4 Provider participation · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1735 · 4.5 Payee matching · in_progress** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 22, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 22 · 4.4 Provider participation
+
+RP-1731 · Standard 837P and outpatient 837I spans with a configured roster require dated participation for each provider role. Adjacent active periods may cover the service. A missing day, overlap, inactive period or stale roster stays with Benefits. A confirmed roster goes to Finance (Pricing) for a separate held review. No span rate or payment is authorized.
+
+Verified corrected roster history, explicit sign-off, blocked rate comparison, managed processing and workflow rendering. Reviewed desktop and phone layouts. Run node scripts/provider-review-browser.mjs --periods for the two-day handoff. The provider workflow revision awaits approval.
 
 ## December 22 · 4.3 Eligibility
 
@@ -386,17 +392,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.3 Eligibility · local, pending acceptance |
-| Current item | 4.4 Provider participation · RP-1731 |
+| Previous item | 4.4 Provider participation · local, pending acceptance |
+| Current item | 4.5 Payee matching · RP-1735 |
 | Current status | `in_progress` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1735-service-eligibility / cb2d6d9 |
-| Scope / paths | Eligibility evidence, manual and assisted roster review |
-| Next concrete step | Check billing, rendering and attending participation across dated service lines. |
-| Next item in phase | 4.5 Payee matching |
-| Next queued package | 4.5 Payee matching |
+| Branch / base | work/rp-1731-provider-periods / 24f4d18 |
+| Scope / paths | Managed provider roster review, dated participation and schedule handoff |
+| Next concrete step | Check effective payee mappings and conflicting identifiers across service lines. |
+| Next item in phase | 4.6 Professional and facility pricing |
+| Next queued package | 4.6 Professional and facility pricing |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 481 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 483 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.7 Revenue Integrity

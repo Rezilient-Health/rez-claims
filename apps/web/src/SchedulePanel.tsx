@@ -1,7 +1,7 @@
 import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { codingAge, openCodingRequest, reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp } from './CodingFollowUp.js';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { Fragment, createContext, useContext, useEffect, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   codingRoutes,
@@ -422,6 +422,13 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   </small>
                   {row.pricingHistory?.length ? <PricingHistory row={row} /> : null}
                   {row.confirmedRoster && <b>Benefits verified roster {row.confirmedRoster}</b>}
+                  {row.confirmedRoster && row.reason === 'SPECIAL_REVIEW' &&
+                    row.lines.some(line => line.dates.length === 2) && (
+                      <p>
+                        Check the signed rates for the full service period. Request dated service
+                        detail if a rate changes or coverage is unclear. Payment stays on hold.
+                      </p>
+                    )}
                   {row.participation && (
                     <ProviderFinding
                       row={row}
@@ -566,9 +573,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                         <div key={i}>
                           <b>
                             Line {line.line} ·{' '}
-                            {line.dates
-                              .map((d) => d.replace(/^(....)(..)(..)$/, '$1-$2-$3'))
-                              .join(' – ')}
+                            <ServiceDates dates={line.dates} />
                           </b>
                           <span>
                             {line.units} {line.units === '1' ? 'unit' : 'units'} ·{' '}
@@ -1075,6 +1080,15 @@ function ManagedSteps({
   );
 }
 
+function ServiceDates({ dates }: { dates: string[] }) {
+  return dates.map((date, index) => (
+    <Fragment key={index}>
+      {index > 0 && ' – '}
+      <time>{date.replace(/^(....)(..)(..)$/, '$1-$2-$3')}</time>
+    </Fragment>
+  ));
+}
+
 function RosterEvidence({ row, proof }: {
   row: ScheduleInbox['rows'][number];
   proof: NonNullable<ScheduleInbox['rows'][number]['participation']>;
@@ -1089,7 +1103,7 @@ function RosterEvidence({ row, proof }: {
         <div className="provider-checks" key={i}>
           <b>
             Line {line.line} ·{' '}
-            {line.dates.map((d) => d.replace(/^(....)(..)(..)$/, '$1-$2-$3')).join(' – ')}
+            <ServiceDates dates={line.dates} />
           </b>
           {proof.findings
             .filter((f) => f.line === line.line)
@@ -1130,6 +1144,10 @@ function ProviderFinding({
   const confirm = proof.matched && !request;
   return (
     <>
+      {row.lines.some(line => line.dates.length === 2) && (
+        <p>Check each provider role for every service day. Adjacent roster periods can cover
+          a stay. Request clarification for a gap, overlap or inactive period.</p>
+      )}
       <RosterEvidence row={row} proof={proof} />
       {row.providerHistory?.length ? (
         <details className="provider-history">

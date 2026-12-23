@@ -28,12 +28,13 @@ await browserSandbox(async ({ url, root, db }) => {
   const files = new Map(),
     readVerifiedArchive = async (hash) => files.get(hash);
   const assignments = [];
+  const range = process.argv.includes('--periods');
   const alternate = process.argv.includes('--pay-to');
   const facilityReason = alternate ? 'Verify pay-to address' : 'Missing payee mapping';
   let runtime;
   try {
     for (const [name, clinician] of [
-      ['office', '82*1*EXAMPLE*TEST****XX*0000000014'],
+      [range ? 'range' : 'office', '82*1*EXAMPLE*TEST****XX*0000000014'],
       ['outpatient', '71*1*EXAMPLE*TEST****XX*0000000022'],
     ]) {
       const address = alternate && name === 'outpatient';
@@ -75,7 +76,10 @@ await browserSandbox(async ({ url, root, db }) => {
         group: policy.group,
         version: 'SYN-R' + revision,
         verifiedThrough: '2026-12-08',
-        records: revision === 1 ? records.slice(0, 1) : records,
+        records: range
+          ? [...records.slice(0, 1), { ...records[1], start: '2026-12-08' }, records[2],
+              ...(revision === 2 ? [{ ...records[1], end: '2026-12-07' }] : [])]
+          : revision === 1 ? records.slice(0, 1) : records,
       },
     }));
     profiles.push({ ...policy, revision: 3 });
@@ -185,6 +189,7 @@ await browserSandbox(async ({ url, root, db }) => {
       w.command(benefits, { ...confirm(claim), outcome: 'CONFIRM_COMPARISON' }),
       /REVIEW_NOT_ALLOWED/,
     );
+    let operator = benefits;
     await withControlBrowser(
       root,
       receipts,
@@ -209,6 +214,7 @@ await browserSandbox(async ({ url, root, db }) => {
         await proof.getByText('Request dated participation').waitFor();
         await proof.getByText('NPI ending in 0014').waitFor();
         await proof.getByText('2026-12-01', { exact: true }).waitFor();
+        if (range) await proof.getByText('Line 1 · 2026-12-07 – 2026-12-08').waitFor();
         assert.equal(await proof.locator('.provider-history').count(), 0);
         await inspect('missing');
         const request = proof.getByRole('button', { name: 'Record evidence request' });
@@ -222,6 +228,11 @@ await browserSandbox(async ({ url, root, db }) => {
         await visit();
         const send = proof.getByRole('button', { name: 'Confirm and send to Pricing' });
         await send.waitFor();
+        if (range) {
+          const current = proof.locator('.provider-checks').first();
+          assert.equal(await current.locator('small time').count(), 6);
+          await current.getByText('Matched').nth(1).waitFor();
+        }
         const history = proof.locator('.provider-history');
         await history.locator('summary').click();
         await history.getByText('Evidence requested', { exact: true }).waitFor();
@@ -240,14 +251,31 @@ await browserSandbox(async ({ url, root, db }) => {
         await proof.getByRole('checkbox').check();
         await send.click();
         await panel.getByText(/Sent to Pricing/).waitFor();
+        if (range) {
+          operator = pricing;
+          await visit();
+          await proof.getByText(/Check the signed rates for the full service period/).waitFor();
+          assert.equal(await proof.getByText(/NPI ending|Confirm comparison/).count(), 0);
+          await inspect('held');
+        }
       },
       local,
       'dist',
       {
-        access: async () => benefits,
-        schedule: (e) => (e.workspaceKey === benefits.workspaceKey ? w : undefined),
+        access: async () => operator,
+        schedule: (e) => (e.workspaceKey === operator.workspaceKey ? w : undefined),
       },
     );
+    if (range) {
+      const held = await rows(pricing);
+      assert.equal(held.length, 1);
+      assert.equal(held[0].confirmedRoster, 'SYN-R2');
+      assert.equal(held[0].comparable, false);
+      assert.equal(held[0].reason, 'SPECIAL_REVIEW');
+      await assert.rejects(w.command(pricing, { ...confirm(held[0]), outcome: 'CONFIRM_COMPARISON' }), /REVIEW_NOT_ALLOWED/);
+      console.log('Confirmed corrected range participation. Pricing remains held.');
+      return;
+    }
     const [facility] = await rows(benefits);
     assert.deepEqual(facility.providerHistory, []);
     assert.equal(facility.form, '837I');

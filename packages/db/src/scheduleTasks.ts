@@ -151,7 +151,13 @@ export function createScheduleTasks(
           const plan = submissionTasks(item, library);
           const schedule = await lockedSchedule(tx, policy.scheduleVersion);
           let gate = submissionGate(item, plan, policy, schedule);
-          const primary =
+          // Benefits checks the full interval before Pricing considers the span.
+          // Leave other special cases with their original owner and keep the rate gate held.
+          const rosterSpan = policy.providerRoster && gate.reason === 'SPECIAL_REVIEW' &&
+            ['submission/professional', 'submission/outpatient'].includes(plan.primary.key) &&
+            plan.remaining.some(t => t.key === 'submission/span') &&
+            plan.remaining.every(t => ['submission/span', 'submission/modifier', 'submission/units'].includes(t.key));
+          const primary = rosterSpan ? 'Pricing' :
             gate.reason === 'GROUP_MISMATCH'
               ? 'Benefits'
               : gate.reason === 'PROCESSING_DISABLED'

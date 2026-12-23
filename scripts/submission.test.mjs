@@ -197,6 +197,44 @@ test('837P line override needs its own dated role and a corrected roster never r
   assert.equal((await compareProviders(bytes,{...providers,group:'SYN-X'})).reason,'Verify roster source');
   assert.equal((await compareProviders(bytes,providers)).owner,'Benefits');
 });
+test('837P participation checks the entire range independently of the pricing hold', async () => {
+  const file = providerFile('range', 'NM1*82*1*EXAMPLE*TEST****XX*' + rendering);
+  const bytes = Buffer.from(file.toString().replace('20261207-20261208', '20261206-20261208'));
+  const full = { ...providers.records[0], start: '2026-12-06' };
+  const last = providers.records[1];
+  const early = { ...last, start: full.start, end: '2026-12-07' };
+  const compare = async (...entries) => (await compareProviders(bytes, {
+    ...providers, records: [full, ...entries],
+  })).findings;
+  const findings = await compare(last, early);
+  assert.deepEqual(findings.map(f => f.result), ['Matched', 'Matched']);
+  assert.deepEqual(findings[1].periods.map(p => p.start), [early.start, last.start]);
+  for (const partial of [[early], [last], [{ ...early, end: full.start }, last]])
+    assert.equal((await compare(...partial))[1].result, 'Request dated participation');
+  assert.equal((await compare(last, { ...early, end: last.start }))[1].result, 'Clarify overlapping entries');
+  assert.equal((await compare(last, { ...early, participating: false }))[1].result, 'Review nonparticipation');
+  const stale = await compareProviders(bytes, { ...providers, verifiedThrough: early.end });
+  assert.ok(stale.findings.every(f => f.result === 'Request current roster'));
+  const plan = tasks(parse(bytes.toString())[0]);
+  assert.ok([plan.primary, ...plan.remaining].some(t => t.key === 'submission/span'));
+  assert.equal(plan.paymentAllowed, false);
+});
+test('837I outpatient span cannot borrow billing coverage for a missing attending day', async () => {
+  const file = providerFile('outpatient', 'NM1*71*1*EXAMPLE*TEST****XX*' + attending);
+  const bytes = Buffer.from(file.toString()
+    .replace('434*RD8*20261208-', '434*RD8*20261207-')
+    .replace('472*D8*20261208', '472*RD8*20261207-20261208'));
+  const records = [{ ...providers.records[0], start: '2026-12-07' }, providers.records[2]];
+  const first = await compareProviders(bytes, { ...providers, records });
+  assert.deepEqual(first.findings.map(f => [f.role, f.result]),
+    [['billing', 'Matched'], ['attending', 'Request dated participation']]);
+  const revised = await compareProviders(bytes, {
+    ...providers, version: 'SYN-R2', records: [records[0], { ...records[1], start: '2026-12-07' }],
+  });
+  assert.equal(revised.owner, 'Claims Review');
+  assert.equal(first.owner, 'Benefits');
+});
+
 test('837I attending evidence requires a current participating roster and never substitutes for billing',async()=>{
   const bytes = providerFile('outpatient','NM1*71*1*EXAMPLE*TEST****XX*'+attending);
   const first = await compareProviders(bytes,providers);
