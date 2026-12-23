@@ -78,6 +78,7 @@ export function AlertPanel({
     setLocalTeam(selectedTeam);
     if (!remember) return;
     const search = new URLSearchParams(params);
+    if (view) search.set('view', view);
     if (isOpen) search.set('alerts', next.page);
     else search.delete('alerts');
     if (isOpen && selectedTeam) search.set('alertTeam', selectedTeam);

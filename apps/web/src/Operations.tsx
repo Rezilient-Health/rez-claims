@@ -362,7 +362,8 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
       </main>
     );
   const { settings, role, runs } = data;
-  const view = teamView(role, params.get('view'));
+  // Bookmarked alert pages predate team views. Keep their original owner and pagination.
+  const view = teamView(role, requestedView ?? (params.has('alerts') ? 'All teams' : null));
   const scoped = tab === 'Claims' && !requestedRun && view !== 'All teams';
   if (tab === 'Claims' && (params.get('claim') || params.getAll('claim').length > 1)) {
     if (!focus || params.getAll('claim').length !== 1 || params.getAll('run').length > 1 ||
