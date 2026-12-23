@@ -329,8 +329,42 @@ await browserSandbox((lab) =>
           'Only the active panel should announce the rejection');
         await drawer.locator('.command-alert:focus').waitFor({ timeout: 3000 });
       };
-      await verifyConflict(approve, () => setHash('2'.repeat(64)), 'roster');
-      await verifyGuidance(/Ask Benefits to verify coverage/);
+      // Hold the post-conflict refresh until the reviewer can see the rejection.
+      const refreshUrl = root + '/api/local-runs?batch=' + batch;
+      const heldRefresh = Promise.withResolvers();
+      const started = Promise.withResolvers();
+      let hold = false;
+      const refreshing = [];
+      const pauseRefresh = route => {
+        const done = proceed(route);
+        refreshing.push(done);
+        return done;
+      };
+      const proceed = async route => {
+        if (hold) {
+          started.resolve();
+          await heldRefresh.promise;
+        }
+        await route.continue();
+      };
+      await page.route(refreshUrl, pauseRefresh);
+      try {
+        await verifyConflict(approve, () => {
+          hold = true;
+          return setHash('2'.repeat(64));
+        }, 'roster');
+        await Promise.race([
+          started.promise,
+          new Promise((_, reject) => setTimeout(() => reject(Error('Missing conflict refresh')), 8000)),
+        ]);
+        await verifyGuidance(/Ask Benefits to verify coverage/);
+        assert.ok(await approve.isDisabled(), 'No second approval during refresh');
+      } finally {
+        hold = false;
+        heldRefresh.resolve();
+        await Promise.all(refreshing);
+        await page.unroute(refreshUrl, pauseRefresh);
+      }
       await closeActions();
       await page.locator('.command-alert').getByText(/Ask Benefits to verify coverage/).waitFor();
       await page.getByRole('button', { name: 'Run tools', exact: true }).click();
@@ -441,7 +475,8 @@ await browserSandbox((lab) =>
       await page.setViewportSize(phone);
       await page.goto(root + '/operations?tab=Payments&run=' + batch);
       await page.getByText(/Reservation paused/).waitFor();
-      const reserve = page.getByRole('button', { name: 'Approve and reserve batch' });
+      const batchFunding = page.getByRole('region', { name: 'Batch funding', exact: true });
+      const reserve = batchFunding.getByRole('button', { name: 'Approve and reserve batch' });
       assert.ok(await reserve.isDisabled());
       assert.equal((await store.alerts({ batch })).rows[0].kind, 'Schedule mismatch');
       await setRate(2500);
@@ -453,17 +488,33 @@ await browserSandbox((lab) =>
       ).rows[0];
       const groupHash = (value) =>
         lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [value, groupAck.id]);
+      // Refresh both Operations queries in place. Reloading while the payment
+      // panel is still fetching can abandon the run read during navigation.
+      const refreshReservation = async (blocked) => {
+        const [read] = await Promise.all([
+          page.waitForResponse(r => r.url() === refreshUrl && r.request().method() === 'GET'),
+          page.getByRole('button', { name: 'Refresh', exact: true }).click(),
+        ]);
+        assert.equal(read.status(), 200);
+        const runs = await read.json();
+        assert.equal(runs.length, 1);
+        assert.equal(runs[0].id, batch);
+        const pending = runs[0].claims.filter(c => c.claim === 'APPROVED' &&
+          ['NONE', 'AWAITING_FUNDS'].includes(c.payment));
+        assert.deepEqual(pending.map(c => c.id).sort(), [sample('facility').id, sample('multi-line').id].sort());
+        assert.deepEqual(pending.filter(c => c.acknowledgmentIssue).map(c => c.id),
+          blocked ? [sample('facility').id] : []);
+        await batchFunding.getByText('2 awaiting reservation · $550.00', { exact: true }).waitFor();
+      };
       await groupHash('1'.repeat(64));
-      await page.reload();
+      await refreshReservation(true);
       await page.getByText(/Reservation paused. Check intake acknowledgments/).waitFor();
       assert.ok(await reserve.isDisabled());
       await groupHash(groupAck.sha256);
       assert.equal((await store.alerts({ batch })).total, 0);
-      await page.reload();
-      // The payment panel loads separately from the overview. Activate the enabled
-      // control by keyboard so layout changes cannot redirect the confirmation.
-      await page.getByText(/Employer-funded claims · 2 awaiting reservation/).waitFor();
-      await page.getByRole('button', { name: 'Approve and reserve batch', disabled: false }).waitFor();
+      await refreshReservation(false);
+      // Activate by keyboard so layout changes cannot redirect the confirmation.
+      await batchFunding.getByRole('button', { name: 'Approve and reserve batch', disabled: false }).waitFor();
       await reserve.focus();
       assert.ok(await reserve.evaluate(el => el === document.activeElement));
       const request = await verifyConflict(reserve, () => setRate(2501), 'schedule', '/api/operations', async () => {
@@ -479,6 +530,7 @@ await browserSandbox((lab) =>
       const reservationBody = request.postDataJSON();
       assert.equal(reservationBody.action, 'group');
       assert.equal(reservationBody.batch, batch);
+      assert.equal(reservationBody.total, 55000);
       assert.deepEqual(reservationBody.items.map(item => item.id).sort(),
         [sample('facility').id, sample('multi-line').id].sort());
       await page.getByText(/Batch stopped · No funds reserved/).waitFor();
