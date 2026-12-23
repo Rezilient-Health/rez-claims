@@ -132,7 +132,10 @@ function encounters(personId?: string) {
  FROM indexed i JOIN local_claim_people p ON p.namespace='synthetic-v1' AND p.person_token=i.token
  WHERE i.person IS DISTINCT FROM p.id
  )
- SELECT e.id,e.person,e.receipt,f.received_at AS received,e.canonical->>'payerId' AS payer,
+ SELECT e.id,e.person,e.receipt,f.received_at AS received,
+ encode(sha256(convert_to(jsonb_build_array(e.id,e.receipt,e.batch,e.segment,e.state,
+    extract(epoch from f.received_at),f.size,e.canonical)::text,'UTF8')),'hex') AS visit_revision,
+ e.canonical->>'payerId' AS payer,
  e.canonical #>> '{lines,0,serviceDate}' AS service,e.canonical->>'type' AS type,e.batch,e.state,e.segment,
  e.canonical #>> '{syntheticParties,relationship}' AS relationship,
  (e.expected AND (CASE WHEN f.sha256=${createHash('sha256').update(family.bytes).digest('hex')}
@@ -182,12 +185,15 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
       AS x(segment int, token text, name text, birth text)
     ), directory AS (
       SELECT p.id, p.person_token AS token, max(f.name) AS name, max(f.birth) AS birth,
-        string_agg(v.id::text,'' ORDER BY v.received DESC,v.segment,v.id) AS visits,
+        string_agg(jsonb_build_array(v.visit_revision,b.s3_demo,b.replay_of,
+          replay.state,replay.original_id,replay.scenario)::text,',' ORDER BY v.received DESC,v.segment,v.id) AS visits,
         count(v.id)::int AS count, max(v.received) AS latest,
         count(*) FILTER (WHERE strpos(v.id::text, ${term}) > 0)::int AS matches,
         bool_and(v.id IS NULL OR (v.linked IS TRUE AND (NOT v.family OR f.token IS NOT NULL))) AS valid
       FROM local_claim_people p
       LEFT JOIN visits v ON v.person=p.id
+      LEFT JOIN local_batches b ON b.id=v.batch
+      LEFT JOIN local_replay_checks replay ON replay.id=v.batch
       LEFT JOIN fixture f ON v.family AND f.segment=v.segment AND f.token=p.person_token
       WHERE p.namespace='synthetic-v1' ${personId ? Prisma.sql`AND p.id=${personId}::uuid` : Prisma.empty}
       GROUP BY p.id,p.person_token

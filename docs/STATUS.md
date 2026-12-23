@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1730 · 3.9 Contract decisions · pending written terms** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1732 · 4.1 Patient registry · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Patient registry · RP-1732
+
+A changed service or claim status could leave a previously opened visit history current even when its evidence had changed. The directory and selected patient now check visit evidence on refresh. Verified stale history rejection, unaffected patients, separate family identities and mixed receipts. MPI and payer ownership remain open.
 
 ## December 23 · Lane 3 impact, approval and reassessment · RP-1788
 
@@ -605,15 +609,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.5–3.8 Plan comparison · awaiting review |
-| Current item | 3.9 Contract decisions · RP-1730 |
-| Current status | Pending written terms · R06, R07 and R09 |
+| Previous item | 3.9 Contract decisions · R06, R07 and R09 pending |
+| Current item | 4.1 Patient registry · RP-1732 |
+| Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
 | Branch / base | work/rp-1788-impact-totals / 7962d3b |
 | Scope / paths | Contract evidence · C1 |
-| Next concrete step | Obtain signed terms and publication limits. Independently verify patient and claim identity separation. |
-| Next item in phase | 4.1 Patient registry |
-| Next queued package | 4.1 Patient registry |
+| Next concrete step | Verify independent routing across employer groups in one batch. |
+| Next item in phase | 4.2 Mixed batches · RP-1733 |
+| Next queued package | 4.2 Mixed batches · RP-1733 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 503 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
