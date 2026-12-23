@@ -229,6 +229,11 @@ test('publication rechecks each eligible held line once and refuses stale eviden
   await assert.rejects(recheckHeldLines(tx, lib, snapshot, decision), /STALE/);
   assert.equal(calls.length, 0);
   held.canonical = original;
+  // The other service can still balance while differing from reviewed evidence.
+  additional.review.lines[2]!.units = additional.canonical.lines[2]!.units = '2';
+  await assert.rejects(recheckHeldLines(tx, lib, snapshot, decision), /STALE/);
+  assert.equal(calls.length, 0);
+  additional.review.lines[2]!.units = additional.canonical.lines[2]!.units = '1';
   const shortWrite = { ...tx, local_plan_rechecks: { createMany: async () => ({ count: 2 }) } };
   await assert.rejects(recheckHeldLines(shortWrite as unknown as typeof tx, lib, snapshot, decision), /STALE/);
   await recheckHeldLines(tx, lib, snapshot, decision);
@@ -263,4 +268,38 @@ test('comparison preserves recorded cents, distinguishes missing pricing and bin
   assert.equal(missing.payableCents, null);
   assert.equal(missing.comparison?.afterCents, null);
   assert.match(missing.comparison!.nextCheck, /Verify the dated line/);
+});
+
+test('an inconsistent claim cannot supply a zero or payable on a matching line', async () => {
+  const source = fixture(claim, personId, [start, end]);
+  source.canonical.lines[1]!.code = source.review.lines[1]!.code = 'VISIT';
+  source.review.lines[1]!.paid = source.review.total = 125;
+  source.review.lines[1]!.adjustment = 175;
+  const read = (row: typeof source) =>
+    impact(reader(row), { events: [row.id === claim ? draft : { ...draft, claim: null, revision: null, batch: null }], coverage: [enrollment] }, target);
+  const snapshot = await read(source);
+  assert.equal(snapshot.rows[0]?.payableCents, 0);
+  const revised = structuredClone(source);
+  revised.review.lines[1]!.units = revised.canonical.lines[1]!.units = '2';
+  assert.notEqual((await read(revised)).digest, snapshot.digest);
+  const changes: Array<(row: typeof source) => void> = [
+    row => { row.review.total++; },
+    row => { row.canonical.billedCents--; },
+    row => { row.review.lines.pop(); },
+    row => { row.review.lines[1]!.adjustment++; },
+    row => { row.review.lines[1]!.code = 'MISMATCH'; },
+  ];
+  for (const change of changes) {
+    for (const linked of [true, false]) {
+      const altered = structuredClone(source);
+      if (!linked) altered.id = randomUUID();
+      change(altered);
+      const preview = await read(altered);
+      assert.equal(preview.rows[0]?.status, 'unresolved');
+      assert.equal(preview.rows[0]?.payableCents, null);
+      assert.equal(preview.rows[0]?.comparison?.afterCents, null);
+      assert.equal(preview.conflicts.length > 0, linked);
+      assert.notEqual(preview.digest, snapshot.digest);
+    }
+  }
 });

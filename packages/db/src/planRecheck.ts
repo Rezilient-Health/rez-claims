@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { CanonicalClaim, type PlanEvent, type PlanImpact } from '@rez-claims/contracts';
+import { balancedReview, pricingDigest } from './planImpact.js';
+import { CanonicalClaim, LocalReview, type PlanEvent, type PlanImpact } from '@rez-claims/contracts';
 import { resolvePlan, type Enrollment } from '@rez-claims/domain';
 import type { Prisma } from './generated/prisma/client.js';
 
@@ -9,6 +10,7 @@ type HeldClaim = {
   batch_id: string;
   version: number;
   canonical: unknown;
+  review: unknown;
 };
 
 // Inside publication only. Findings are evidence for the owner, never adjudication.
@@ -31,19 +33,18 @@ export async function recheckHeldLines(
   const ids = [...new Set(held.map((r) => r.claim))];
   // Lock in stable order so a concurrent release cannot race a finding.
   const eligible = await tx.$queryRaw<HeldClaim[]>`
-    SELECT id, person_id, batch_id, version, canonical
+    SELECT id, person_id, batch_id, version, canonical, review
     FROM local_claims
     WHERE id = ANY(${ids}::uuid[])
       AND claim_state = 'HELD' AND payment_state = 'NONE' AND remit_state = 'NONE'
     ORDER BY id FOR UPDATE`;
   const claims = new Map(
-    eligible.map((c) => [
-      c.id,
-      {
-        ...c,
-        parsed: CanonicalClaim.safeParse(c.canonical).data,
-      },
-    ]),
+    eligible.map((c) => {
+      const parsed = CanonicalClaim.safeParse(c.canonical).data;
+      const review = LocalReview.safeParse(c.review).data;
+      if (!parsed || !review || !balancedReview(parsed, review)) throw Error('STALE');
+      return [c.id, { ...c, parsed, pricing: pricingDigest(parsed, review) }] as const;
+    }),
   );
   const data = held.map((row) => {
     const claim = claims.get(row.claim);
@@ -51,6 +52,7 @@ export async function recheckHeldLines(
     if (
       !claim ||
       claim.version !== row.revision ||
+      claim.pricing !== row.pricingDigest ||
       claim.batch_id !== row.batch ||
       !line?.code ||
       line.code !== row.service ||

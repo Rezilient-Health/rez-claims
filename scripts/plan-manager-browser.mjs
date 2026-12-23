@@ -612,6 +612,8 @@ await browserSandbox((lab) =>
           for(const [canonical,review] of [
             [{...original,lines:original.lines.map(line=>({...line,modifiers:['25']}))},oldReview],
             [original,{...oldReview,schedule:randomUUID()}],
+            [original,{...oldReview,total:1}],
+            [{...original,billedCents:original.billedCents+1},oldReview],
           ]){
             await lab.db.query('UPDATE local_claims SET canonical=$1,review=$2 WHERE id=$3',[canonical,review,claim.id]);
             const active=await zeroRechecks();

@@ -26,6 +26,43 @@ export function serviceDigest(
   ])).digest('hex');
 }
 
+// A matched service alone cannot establish a payable when another line or
+// the aggregate contradicts it. Keep zero distinct from missing amounts.
+export function balancedReview(
+  claim: Pick<CanonicalClaim, 'lines' | 'billedCents'>,
+  review: LocalReview,
+) {
+  if (review.lines.length !== claim.lines.length || review.total === null) return false;
+  let billed = 0;
+  let paid = 0;
+  for (const [index, service] of claim.lines.entries()) {
+    const price = review.lines[index]!;
+    if (
+      price.code !== service.code ||
+      price.serviceDate !== service.serviceDate ||
+      price.billed !== service.billedCents ||
+      price.units !== service.units ||
+      price.paid === null ||
+      price.adjustment !== price.billed - price.paid ||
+      !isDeepStrictEqual(price.modifiers ?? [], service.modifiers)
+    ) return false;
+    billed += price.billed;
+    paid += price.paid;
+  }
+  return billed === claim.billedCents && paid === review.total;
+}
+
+// Bind even an otherwise balanced change to a different service. Old decisions
+// retain their original line-only evidence and are never rewritten.
+export function pricingDigest(
+  claim: Pick<CanonicalClaim, 'lines' | 'billedCents'>,
+  review: LocalReview,
+) {
+  return createHash('sha256').update(JSON.stringify([
+    claim.billedCents, claim.lines, review,
+  ])).digest('hex');
+}
+
 // Call from the preview snapshot or from within the serializable decision transaction.
 // A provision describes evidence requirements, never a replacement payable amount.
 export async function impact(tx: Prisma.TransactionClient, lib: Library, target: string) {
@@ -140,6 +177,8 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
       continue;
     }
     const review = LocalReview.safeParse(c.review).data;
+    const balanced = review && balancedReview(canonical, review);
+    const pricing = review && pricingDigest(canonical, review);
     for (const [index, service] of canonical.lines.entries()) {
       if (service.code !== line.service) continue;
       const date = service.serviceDate;
@@ -162,6 +201,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
       const row: PlanImpactRow = {
         ...base,
         lineNo: service.lineNo,
+        pricingDigest: pricing,
         serviceDigest: review ? serviceDigest(service, review, index) : undefined,
         date,
         service: service.code,
@@ -170,16 +210,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         enrollment: active && active.start + ' to ' + active.end,
         current: current.reference,
         currentVersion: current.version,
-        payableCents:
-          priced?.code === service.code &&
-          priced.serviceDate === date &&
-          priced.billed === service.billedCents &&
-          priced.units === service.units &&
-          priced.paid !== null &&
-          priced.adjustment === priced.billed - priced.paid &&
-          JSON.stringify(priced.modifiers ?? []) === JSON.stringify(service.modifiers)
-            ? priced.paid
-            : null,
+        payableCents: balanced && priced ? priced.paid : null,
         status: 'excluded',
         reason: 'Outside the proposed effective dates',
       };
@@ -230,7 +261,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
               : row.status === 'unresolved'
                 ? !active || current.status === 'Group conflict'
                   ? 'Resolve enrollment before applying the provision.'
-                  : 'Verify the dated line, rate, billed amount, adjustment and payable before rechecking.'
+                  : 'Verify the dated lines, rates, adjustments and claim totals before rechecking.'
                 : (row.payableCents === null ? 'Verify the dated line and rate first. ' : '') +
                   ruleTypes[rule.kind][1],
       };
@@ -257,6 +288,8 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           c.remit_state,
           bankReturn && [bankReturn.id, bankReturn.revision, bankReturn.amount, bankReturn.evidence_ref],
           service,
+          canonical.billedCents,
+          review?.total,
           review?.schedule,
           priced,
           enrollment.map((e) => [e.group, e.plan, e.start, e.end, e.recordedAt]),

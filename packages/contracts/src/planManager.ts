@@ -148,6 +148,7 @@ export const PlanFinding = z.object({
 export type PlanFinding = z.infer<typeof PlanFinding>;
 export const PlanImpactRow = z.object({
   // Historical snapshots predate service evidence binding.
+  pricingDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   serviceDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   claim: id,
   batch: id,
