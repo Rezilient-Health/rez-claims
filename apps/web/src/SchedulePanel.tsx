@@ -382,6 +382,8 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                       ? coding.route === 'SOURCE_CODING'
                         ? 'Revenue Integrity follow-up'
                         : 'Internal mapping review'
+                      : row.exposure?.postingCandidate
+                        ? 'Replacement · Posting correction'
                       : row.exposure?.adjustment
                         ? 'Replacement · ' + adjustmentLabels[row.exposure.adjustment.kind]
                         : title(row.reason)}
@@ -454,7 +456,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                     />
                   )}
                   {row.exposure?.adjustment ? (
-                    <FinancialComparison data={row.exposure.adjustment} />
+                    <FinancialComparison data={row.exposure.adjustment} remaining={!!row.exposure.postingCandidate} />
                   ) : (
                     row.exposure && (
                       <div>

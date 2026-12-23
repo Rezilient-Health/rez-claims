@@ -346,6 +346,18 @@ export function scheduleWorkspace(
  SELECT jsonb_agg(jsonb_build_object('requestId',old.id,'reason',d.reason,'amount',d.amount,
  'deadline',to_char(d.deadline,'YYYY-MM-DD'),'reference',d.reference,
  'contract',old.evidence->>'schedule','owner',old.evidence->>'owner',
+ 'postingConfirmation',(SELECT jsonb_build_object(
+ 'reference',proof.evidence#>>'{exposure,adjustment,posting}',
+ 'amount',proof.evidence#>'{exposure,adjustment,posted}', 'current',proof.id=t.id,
+ 'recordedAt',to_char(ev.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+ FROM local_posting_confirmations pc JOIN audit_events ev ON ev.id=pc.event_id
+ JOIN local_schedule_tasks proof ON proof.id=pc.task_id
+ JOIN local_dispute_events auth ON auth.event_id=pc.authorization_id
+ WHERE auth.request_id=old.id AND auth.decision='AUTHORIZE'
+ AND proof.receipt_id=t.receipt_id AND proof.ordinal=t.ordinal
+ AND proof.evidence#>>'{exposure,postingCandidate}'=old.id::text
+ AND ev.entity='schedule_task' AND ev.entity_id=proof.id AND ev.action='CONFIRM_POSTING'
+ AND ev.actor='finance' AND ev.employee_role='finance' AND ev.employee_id IS NOT NULL),
  'staged',(SELECT jsonb_build_object('chain',q.chain,'recordedAt',to_char(ev.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
  FROM local_correction_chains q JOIN audit_events ev ON ev.id=q.event_id
  JOIN local_dispute_events auth ON auth.event_id=q.authorization_id WHERE auth.request_id=old.id),

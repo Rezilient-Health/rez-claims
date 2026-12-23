@@ -21,14 +21,15 @@ export const adjustmentLabels = {
 const usd = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n / 100);
 export function FinancialComparison({
-  data,
+  data, remaining,
 }: {
+  remaining?: boolean;
   data: import('@rez-claims/contracts').Adjustment;
 }) {
   return (
     <div className="finance-comparison">
       <b>
-        {adjustmentLabels[data.kind]} · {usd(data.amount)}
+        {remaining ? "Remaining schedule difference" : adjustmentLabels[data.kind]} · {usd(data.amount)}
       </b>
       <span>
         Signed schedule {data.contract} · {usd(data.expected)} expected
@@ -132,7 +133,7 @@ export function ScheduleDispute({
   return (
     <div className="coding-request">
       <b>
-        {reasons[record.reason]} · ${(record.amount / 100).toFixed(2)}
+        {last.adjustment?.kind === "CORRECT_POSTING" ? "Posting discrepancy" : reasons[record.reason]} · ${(record.amount / 100).toFixed(2)}
       </b>
       <span>
         Owner · {teamNames[record.owner as keyof typeof teamNames] ?? record.owner} · Contract {record.contract}
@@ -162,7 +163,7 @@ export function ScheduleDispute({
       )}
       {last.decision === 'AUTHORIZE' ? (
         <>
-          <b>Authorized for internal staging only. Payment remains blocked.</b>
+          <b>{last.adjustment?.kind === 'CORRECT_POSTING' ? 'Posting correction only.' : 'Authorized for internal staging only.'} Payment remains blocked.</b>
           <CorrectionReview
             key={row.fingerprint}
             row={row}

@@ -416,3 +416,73 @@ export async function verifyRemittanceOnly(workspace, id, history, finance, othe
     [['ORIGINAL', '100'], ['REVERSAL', '-100'], ['SUBSEQUENT', '900']]);
   return task.taskId;
 }
+
+export async function verifyPostingOnly(workspace,id,history,finance,other,pricing,page,panel,db) {
+  const original='SYN-POSTPRIOR', trace='SYN-POSTBANK';
+  Object.assign(history.history[0],{claimId:original,payerControl:'SYN-POSTING',remit:'ACKNOWLEDGED'});
+  const post={original,trace,amount:100,reference:'SYN-BEFORE',verified:true};
+  history.settlement={original,expected:900,acknowledged:true,
+    bank:{trace,state:'SETTLED',amount:900},
+    report:{issues:[],evidence:{trace,paid:900,payment:900}},posting:post};
+  const task=await workspace.process(id,1);
+  assert.equal(task.evidence.exposure.adjustment.kind,'CORRECT_POSTING');
+  const key={taskId:task.taskId,fingerprint:task.fingerprint,confirmed:true};
+  await workspace.command(finance,{...key,action:'RECORD',outcome:'DISPUTE',
+    dispute:{reason:'REMITTANCE',amount:800,deadline:'2099-01-01',reference:'SYN-POSTGAP'}});
+  const action={...key,requestId:task.taskId,action:'ADJUSTMENT'};
+  await workspace.command(finance,{...action,decision:'PROPOSE',sequence:1,reference:'SYN-POSTFIX'});
+  await workspace.command(other,{...action,decision:'AUTHORIZE',sequence:2,reference:'SYN-POSTOK'});
+  const confirm={...key,requestId:task.taskId,action:'CONFIRM_POSTING',sequence:3};
+  await assert.rejects(workspace.command(finance,confirm));
+  post.amount=900;
+  for(const changes of [{},{reference:'SYN-AFTER',verified:false},{reference:'SYN-AFTER',trace:'OTHER'},
+      {reference:'SYN-AFTER',amount:800}]) {
+    history.settlement.posting={...post,...changes};
+    const bad=await workspace.process(id,1);
+    assert.equal(bad.evidence.exposure?.postingCandidate,undefined);
+    await assert.rejects(workspace.command(finance,{...confirm,taskId:bad.taskId,fingerprint:bad.fingerprint}));
+  }
+  history.settlement.posting={...post,reference:'SYN-AFTER'};
+  const fresh=await workspace.process(id,1);
+  assert.equal(fresh.evidence.exposure.postingCandidate,task.taskId);
+  assert.equal(fresh.evidence.exposure.adjustment.amount,2100);
+  assert.equal(fresh.evidence.exposure.chain,undefined);
+  const cmd={...confirm,taskId:fresh.taskId,fingerprint:fresh.fingerprint};
+  await assert.rejects(workspace.command(finance,confirm));
+  await assert.rejects(workspace.command(pricing,cmd));
+  for(const changes of [{confirmed:false},{sequence:2},{requestId:fresh.taskId},{action:'STAGE_CORRECTION'}])
+    await assert.rejects(workspace.command(finance,{...cmd,...changes}));
+  await page.reload();
+  await panel.locator('.schedule-row').filter({hasText:fresh.taskId.slice(0,8)}).click();
+  const button=panel.getByRole('button',{name:'Confirm corrected posting'});
+  await button.waitFor();
+  assert.ok(await button.isDisabled());
+  await panel.getByLabel(/I verified the corrected posting/).check();
+  assert.ok(await button.isEnabled());
+  for(const width of [320,1440]){
+    await page.setViewportSize({width,height:900});
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(process.env.SCOPE_SHOTS)await panel.screenshot({path:process.env.SCOPE_SHOTS+'posting-'+width+'.png'});
+  }
+  const attempts=await Promise.allSettled([finance,other].map(actor=>workspace.command(actor,cmd)));
+  assert.equal(attempts.filter(a=>a.status==='fulfilled').length,1);
+  assert.equal((await workspace.process(id,1)).taskId,fresh.taskId);
+  const row=(await workspace.inbox(finance)).rows.find(r=>r.taskId===fresh.taskId);
+  const proof=row.disputes.at(-1).postingConfirmation;
+  assert.ok(proof.current && proof.amount===900 && proof.reference==='SYN-AFTER');
+  assert.equal(row.disputes.at(-1).staged,null);
+  await assert.rejects(workspace.correctionExport(pricing,task.taskId));
+  const csv=await workspace.correctionExport(finance,task.taskId);
+  const records=csv.trim().split('\r\n').map(line=>line.split(','));
+  assert.equal(records.at(-1)[14],'CONFIRM_POSTING');
+  assert.equal(records.at(-2)[23],'100');
+  assert.equal(records.at(-1)[23],'900');
+  assert.notEqual(records.at(-2)[26],records.at(-1)[26]);
+  assert.ok(!csv.includes('SYN-AFTER')&&!csv.includes('STAGE_CORRECTION'));
+
+  assert.equal((await db.query("SELECT count(*) FROM audit_events WHERE entity_id=$1 AND action='CONFIRM_POSTING' AND employee_role='finance'",[fresh.taskId])).rows[0].count,'1');
+  await page.reload();
+  await panel.locator('.schedule-row').filter({hasText:fresh.taskId.slice(0,8)}).click();
+  await panel.getByText(/Finance must review a separate/).waitFor();
+  assert.equal(await button.count(),0);
+}

@@ -1,3 +1,4 @@
+import { postingCandidate } from './postingConfirmation.js';
 import { invalidVoidHistory } from './voidHistory.js';
 import { lockedSchedule } from './lockedSchedule.js';
 import { providerEvidence } from './providerEvidence.js';
@@ -100,6 +101,7 @@ export function createScheduleTasks(
         employee: EmployeeAudit;
         review:
           | Review
+          | Extract<ScheduleCommand, { action: 'CONFIRM_POSTING' }>
           | StageCorrection
           | DisputeDecision
           | CodingCommand
@@ -546,6 +548,7 @@ export function createScheduleTasks(
             financial && corrected?.status === 'REVIEW_REQUIRED'
               ? compareAdjustment(financial, policy.scheduleVersion, corrected.matches)
               : undefined;
+          const candidateRequest = postingCandidate(currentDispute, adjustment, policy, digest(schedule));
           const chain =
             policy.correctionStaging && adjustment && financial
               ? verifyCorrectionChain(item, adjustment, financial.correctionFiles)
@@ -555,6 +558,7 @@ export function createScheduleTasks(
             ...(financial && followup?.step !== 'VERIFY_PRIOR_FINANCES' && !settlement
               ? {
                   exposure: {
+                    ...(candidateRequest ? { postingCandidate: candidateRequest } : {}),
                     ...(chain ? { chain } : {}),
                     ...(adjustment ? { adjustment } : {}),
                     kind: item.frequency === '7' ? 'Replacement' : 'Void',
@@ -697,6 +701,23 @@ export function createScheduleTasks(
             if ((unpaidVoid || settlement) && assignment &&
                 (await invalidVoidHistory(tx, policy, [assignment])).size)
               throw Error('UNVERIFIED_VOID_HISTORY');
+            if ('action' in review && review.action === 'CONFIRM_POSTING') {
+              const auth = currentDispute?.dispute_events.at(-1);
+              if (owner !== 'finance' || !adjustment || !auth ||
+                  candidateRequest !== review.requestId || latest.revision <= auth.task.revision ||
+                  currentDispute?.dispute_events.length !== review.sequence ||
+                  await tx.local_posting_confirmations.findUnique({where:{authorization_id:auth.event_id}}))
+                throw Error('REVIEW_NOT_ALLOWED');
+              const event = await tx.audit_events.create({ data: {
+                actor: owner, employee_role: owner, employee_id: employee.employeeId,
+                entity: 'schedule_task', entity_id: latest.id, action: 'CONFIRM_POSTING',
+              }});
+              await tx.local_posting_confirmations.create({data:{
+                event_id:event.id, authorization_id:auth.event_id, task_id:latest.id,
+                scope_key:digest([policy.organization, policy.group, adjustment.posting]),
+              }});
+              return {taskId: latest.id, revision: latest.revision, fingerprint, evidence, outcome: null};
+            }
             if ('action' in review && review.action === 'STAGE_CORRECTION') {
               await stageCorrection(
                 tx,

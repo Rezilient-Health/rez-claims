@@ -1,4 +1,4 @@
-import { verifyAdjustment, verifyRemittanceOnly } from './finance-adjustment.mjs';
+import { verifyAdjustment, verifyRemittanceOnly, verifyPostingOnly } from './finance-adjustment.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { browserSandbox } from './lab-db.mjs';
@@ -36,14 +36,15 @@ await browserSandbox(async ({ url, root, db }) => {
       expected: 100,
     },
   };
+  const posting = structuredClone(history);
   const correction = structuredClone(history);
-  const tasks = createScheduleTasks(url, library, async (id) => id === ids[3] ? correction : history);
+  const tasks = createScheduleTasks(url, library, async (id) => id === ids[3] ? correction : id === ids[4] ? posting : history);
   const files = new Map(),
     ids = [];
   const host = {
     route,
     profiles: [
-      { ...policy, replacementComparison: true, adjustmentReview: true, correctionStaging: true },
+      { ...policy, replacementComparison: true, adjustmentReview: true, correctionStaging: true, postingConfirmation: true },
       { ...policy, revision: 2, professional: false, outpatient: false },
     ],
     readVerifiedArchive: async (hash) => files.get(hash),
@@ -499,6 +500,16 @@ await browserSandbox(async ({ url, root, db }) => {
         await register837(receipts, host, remitId, route);
         await verifyTestControls(receipts, host);
         const requestId = await verifyRemittanceOnly(workspace, remitId, correction, finance, person('finance'));
+        const posted = Buffer.from(bytes.toString().replaceAll('000009744', '000009745').replace('SYN-REMIT', 'SYN-POSTING'));
+        const postedHash = createHash('sha256').update(posted).digest('hex');
+        files.set(postedHash, posted);
+        await receipts.record({sourceHash: postedHash, sha256: postedHash, size: posted.length, archiveRef: postedHash + '.bin'});
+        const postingId = (await receipts.list())[0].id;
+        ids.push(postingId);
+        await register837(receipts, host, postingId, route);
+        await verifyTestControls(receipts, host);
+        current = finance;
+        await verifyPostingOnly(workspace,postingId,posting,finance,person('finance'),pricing,page,panel,db);
         await workspace.command(admin, {
           ...activate,
           previous: 1,
@@ -507,8 +518,8 @@ await browserSandbox(async ({ url, root, db }) => {
         // Old identifiers cannot bypass the newly disabled export gate.
         await assert.rejects(workspace.correctionExport(finance, requestId), /FORBIDDEN/);
         assert.equal((await workspace.inbox(pricing)).rows.length, 0);
-        assert.equal((await workspace.inbox(admin)).outstanding, 4);
-        assert.deepEqual(await workspace.recheck(), { checked: 4, failed: 0 });
+        assert.equal((await workspace.inbox(admin)).outstanding, 5);
+        assert.deepEqual(await workspace.recheck(), { checked: 5, failed: 0 });
         assert.equal((await workspace.inbox(admin)).outstanding, 0);
         assert.deepEqual(await workspace.recheck(), { checked: 0, failed: 0 });
         assert.equal(

@@ -12,6 +12,7 @@ export const ProcessingPolicy = z.strictObject({
   professional: z.boolean().default(false),
   outpatient: z.boolean().default(false),
   correctionStaging: z.literal(true).optional(),
+  postingConfirmation: z.literal(true).optional(),
   adjustmentReview: z.literal(true).optional(),
   replacementComparison: z.literal(true).optional(),
   assistance: z.boolean().default(false),
@@ -151,6 +152,7 @@ export const CorrectionChain = z.strictObject({
 });
 export type CorrectionChain = z.infer<typeof CorrectionChain>;
 export const ScheduleCommand = z.discriminatedUnion('action', [
+  z.strictObject({ ...codingRequest, action: z.literal('CONFIRM_POSTING') }),
   z.strictObject({ ...codingRequest, action: z.literal('STAGE_CORRECTION') }),
   z.strictObject({
     ...codingRequest,
@@ -367,6 +369,7 @@ export const ScheduleInbox = z.strictObject({
         .nullable(),
       exposure: z
         .strictObject({
+          postingCandidate: z.uuid().optional(),
           chain: CorrectionChain.optional(),
           adjustment: Adjustment.optional(),
           kind: z.enum(['Replacement', 'Void']),
@@ -409,6 +412,9 @@ export const ScheduleInbox = z.strictObject({
       disputes: z
         .array(
           DisputeOpening.extend({
+            postingConfirmation: z.strictObject({
+              reference, amount: z.int().nonnegative(), current: z.boolean(), recordedAt: z.iso.datetime()
+            }).nullish(),
             staged: z
               .strictObject({ chain: CorrectionChain, recordedAt: z.iso.datetime() })
               .nullable(),
