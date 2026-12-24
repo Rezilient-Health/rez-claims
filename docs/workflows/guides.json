@@ -586,7 +586,7 @@
       [
         "Administrator",
         "Choose the route",
-        "Verify the Test profile, direction and history. Save corrections as a new version and start a new plan. Inspect the file separately from examples."
+        "Verify the Test profile, direction and history. Save corrections as a new version and start a new plan. Inspect the original file separately from examples. Use Claim services to compare each line within the selected claim."
       ],
       [
         "Integrations",

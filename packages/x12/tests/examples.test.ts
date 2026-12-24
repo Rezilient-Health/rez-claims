@@ -251,7 +251,7 @@ for (const form of ['837P', '837I'] as const) {
   });
 }
 
-import { reviewEnvelope, tokenize } from '@rez-claims/x12/examples';
+import { claimServices, reviewEnvelope, tokenize } from '@rez-claims/x12/examples';
 
 test('field context follows the exact claim and service occurrence and clears at boundaries', () => {
   const pair = generatedPair('837I');
@@ -296,4 +296,16 @@ test('835 grouping counts all claims, independent traces and qualified payees in
     one.replace('N1*PE','N1*XX'), one.replace('BPR*','ZZZ*'), one.replace('CLP*','ZZZ*'),
     one.replace('XX*SYN-PROVIDER','XX*'), one.replace('TRACE-SYN-P','TRACE^OTHER')])
     assert.throws(() => compare(file, 'By payee'), /GROUPING_UNVERIFIED/);
+});
+
+test('service jumps stay inside one claim even with reused codes and line numbers', () => {
+  const file = (s: string) => s.split('~').map(row => row.split('*'));
+  const claims = file('CLM*A~LX*1~SV1*HC:VISIT~LX*1~SV2*0450*HC:VISIT~CLM*B~LX*1~HL~LX*2');
+  assert.deepEqual(claimServices(claims, 0, false), [{segment:2,field:1},{segment:4,field:2}]);
+  assert.deepEqual(claimServices(claims, 5, false), [{segment:6,field:1}]);
+  assert.deepEqual(claimServices(claims, 1, false), []);
+  for (const boundary of ['CLP', 'PLB', 'LX', 'SE', 'ST']) {
+    const remit = file('CLP*A~SVC*HC:VISIT~CAS*CO~SVC*HC:VISIT~' + boundary + '~SVC*HC:OTHER');
+    assert.deepEqual(claimServices(remit, 0, true), [{segment:1,field:1},{segment:3,field:1}]);
+  }
 });

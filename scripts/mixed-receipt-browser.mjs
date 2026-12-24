@@ -441,6 +441,12 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await viewer.getByText('Claim B · Line 2').waitFor();
       await viewer.getByText('8 · LX · Service line').waitFor();
       await viewer.getByText('LX01 · Line number').waitFor();
+      const serviceJump = viewer.getByRole('combobox', {name:'Claim services'});
+      assert.equal(await serviceJump.locator('option:not([disabled])').count(), 2);
+      await serviceJump.selectOption('0');
+      await viewer.getByText('7 · LX · Service line', {exact:true}).waitFor();
+      await serviceJump.selectOption('1');
+      await viewer.getByText('8 · LX · Service line', {exact:true}).waitFor();
       await checkPhonePanel(page, viewer);
       const originalSize = page.viewportSize();
       for (const width of [1210, 768, 320]) {

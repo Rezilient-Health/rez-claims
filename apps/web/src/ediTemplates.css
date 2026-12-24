@@ -144,3 +144,6 @@
 .edi-library .cert-reply {background:#eef5ff;border-radius:10px;padding:12px;overflow-wrap:anywhere;font-size:14px}
 .edi-library .cert-reply p {margin:6px 0 0}
 .edi-library .cert-case {overflow-wrap:anywhere}
+
+.x12-services {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-weight:600;min-width:0}
+.x12-services select {flex:1 1 185px;min-width:0;max-width:100%;min-height:44px;padding:8px;border:1px solid #cdddf3;border-radius:8px;color:var(--rez-primary);background:white;font:inherit}
