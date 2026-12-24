@@ -12,7 +12,7 @@ Download the HTML and open it in a browser to explore handoffs, fee calculations
 
 **Acceptance gap review · Partner decisions open** · [Current scope](docs/SCOPE_REVIEW.md) · [Open risk register](docs/RISK_REGISTER.md)
 
-**RP-1735 · 4.5 Payee matching · awaiting review** · [Schedule controls](docs/SCHEDULE_PROCESSING.md) · [837 coverage](docs/SUBMISSION_COVERAGE.md) · [Scenario instructions](docs/GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**RP-1736 · 4.6 Professional and facility pricing · awaiting review** · [Schedule controls](docs/SCHEDULE_PROCESSING.md) · [837 coverage](docs/SUBMISSION_COVERAGE.md) · [Scenario instructions](docs/GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -22,7 +22,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| 4.4 Provider participation · PR #366 | RP-1735 · 4.5 Payee matching · awaiting review | Check professional and facility pricing against signed service rules. | 4.6 Professional and facility pricing · RP-1736 |
+| 4.5 Payee matching · PR #367 | RP-1736 · 4.6 Professional and facility pricing · awaiting review | Verify duplicate matching, original evidence and separate encounter decisions. | 4.7 Duplicate prevention · RP-1727 |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

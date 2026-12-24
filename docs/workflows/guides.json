@@ -272,7 +272,7 @@
       [
         "Finance · Rate review",
         "Match the rate",
-        "Verify the signed rate for the group, provider and date. Compare tied entries before clearing a hold."
+        "Verify the signed rate, group, provider and date. Compare tied entries. Hold outpatient amendments with a missing or different revenue code."
       ],
       [
         "Finance · Rate review",

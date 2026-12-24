@@ -342,6 +342,15 @@ await browserSandbox(async ({ url, db, root }) => {
     );
     assert.deepEqual(check.differences, ['location', 'modifiers', 'effective dates']);
     assert.equal(check.matches, false);
+    for (const revenue of [undefined, '0451', '0450']) {
+      const comparison = compareAmendment({
+        form: '837I', facility: '13',
+        lines: [{ number: '1', dates: ['20261208'], code: amend.service, revenue: '0450', modifiers: [] }],
+      }, '1', policy, { ...amend, setting: 'OUTPATIENT', location: '13', revenue });
+      assert.equal(comparison.matches, revenue === '0450');
+      assert.deepEqual(comparison.differences, revenue === '0450' ? [] : ['revenue code']);
+      assert.equal(comparison.submittedRevenue, '0450');
+    }
     for (const change of [{}, { original: 'OTHER' }, { payerControl: 'OTHER' }]) {
       const reused = structuredClone(settings);
       reused.receipts[3].prior = { ...prior, ...change };

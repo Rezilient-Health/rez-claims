@@ -30,6 +30,9 @@ export function compareAmendment(
     service: target.code === a.service,
     modifiers: JSON.stringify(target.modifiers) === JSON.stringify(a.modifier ? [a.modifier] : []),
     'effective dates': day >= a.from && day <= a.through,
+    'revenue code': setting === 'OUTPATIENT'
+      ? /^\d{4}$/.test(target.revenue) && target.revenue === a.revenue
+      : a.revenue === undefined,
   };
   const differences = Object.entries(checks)
     .filter(([, passed]) => !passed)
@@ -38,6 +41,7 @@ export function compareAmendment(
     ...a,
     differences,
     matches: differences.length === 0,
+    ...(setting === 'OUTPATIENT' && { submittedRevenue: target.revenue }),
     submitted: target.code,
     submittedModifiers: target.modifiers,
     submittedLocation: setting === 'PROFESSIONAL' ? target.pos : item.facility,

@@ -357,12 +357,13 @@ export const ScheduleInbox = z.strictObject({
           through: z.iso.date(),
           matches: z.boolean(),
           differences: z
-            .array(z.enum(['setting', 'location', 'service', 'modifiers', 'effective dates']))
+            .array(z.enum(['setting', 'location', 'service', 'modifiers', 'effective dates', 'revenue code']))
             .optional(),
           submitted: key,
           submittedModifiers: z.array(key),
           location: key,
           submittedLocation: key,
+          revenue: z.string().regex(/^\d{4}$/).optional(),
           service: key,
           modifier: key.nullable(),
         })
@@ -551,6 +552,7 @@ export const ManagedSettings = z
             service: key,
             modifier: key.nullable(),
             setting: z.enum(['PROFESSIONAL', 'OUTPATIENT']),
+            revenue: z.string().regex(/^\d{4}$/).optional(),
             location: z.string().regex(/^\d{2}$/),
             from: z.iso.date(),
             through: z.iso.date(),
