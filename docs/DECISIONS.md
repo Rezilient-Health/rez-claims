@@ -220,3 +220,19 @@ The internal preview uses service date or original payment date. Gross less retu
 ### RP-1752 · Posting history before Finance close
 
 The internal test host must retain the original discrepancy, each subsequent report and any earlier service event needed to substantiate a reversal. A corrected total alone cannot clear missing reversal evidence. Finance can confirm service closure after all lines match and all reviewed reports remain in order. The CSV includes the verified reversal count for the case. Report retrieval remains a host responsibility. An unseen report cannot be detected from two snapshots alone. Epic report completeness, correction authority, recovery terms and independent settlement approval remain open. No external action or money movement follows closure.
+
+#### Recipient decision worksheet
+
+Prepare a separate record for each recipient and revision. Use **Operations → Reports → Audience preview → Reporting agreement** for sample evidence. Keep signed records and sensitive evidence in the approved restricted system. Reference them by ID only. All decisions remain open.
+
+| Decision | Evidence required |
+| --- | --- |
+| Scope | Employer, sites, recipient identity, authorized purpose, report revision and verified preview fingerprint |
+| Data | Exact column list, definitions, cents convention, sample gross less returns, allowed less member share and reconciliation result |
+| Audience | Employer suppression thresholds, carrier authority for claim detail or stop-loss authority for person totals and accumulation terms |
+| Schedule | Period basis, timezone, cadence, correction cutoff and return treatment |
+| Delivery | Destination owner, secure channel, acknowledgment deadline and missing response owner |
+| Retention | Retention duration, access audit owner and deletion proof |
+| Outcome | Pending, declined or approved, written authority reference, approver, decision date and conditions |
+
+Reopen the decision on any recipient, purpose, field, scope or definition change. A completed worksheet does not activate delivery.

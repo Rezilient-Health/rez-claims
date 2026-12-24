@@ -72,6 +72,9 @@ M -->|No| C
 M -->|Yes| T{Ledger, site counts and CSV match the verified preview?}
 T -->|No| C
 T -->|Yes| N[Allow internal sample review and scoped CSV only]
+N --> A1[Compare exact fields, preview revision and worked totals for this recipient]
+A1 --> A2[Document outstanding scope, cadence, secure delivery and retention decisions]
+A2 --> A3[Require separate written approval for each revision. External delivery stays disabled]
 ```
 
 Internal synthetic review only. No Yuzu delivery, partner access, payment authority or production export. The employee role and selected audience determine sample scope. The stop-loss view covers only SYN-A for Finance and administration. Confirm the actual recipient, agreement, purpose, minimum fields, delivery channel, retention, access audit and plan terms before enabling a production route. Returns reduce net paid without changing the reference savings calculation.
@@ -93,3 +96,9 @@ For both runs, subtract approved charges from the complete sample reference. The
 Use **Operations → Reports → Audience preview** to inspect the sample recipient, purpose, group and fields. Employer downloads contain grouped totals. A carrier preview includes claim and encounter identifiers. Stop-loss detail is limited to one row per person with claim count, plan liability and net paid. The service checks those rows against the selected claims and postings before returning any detail. The browser checks the response version for unexpected changes, verifies the session and compares the CSV with the preview.
 
 A mismatch blocks that preview and its download. Recheck scope and source assignments before retrying. Yuzu has no report grant. No external delivery or production access is enabled. The version check detects inconsistent bytes and grants no access.
+
+### Review a reporting agreement
+
+Under **Operations → Reports → Audience preview**, open **Reporting agreement**. Compare liability and net paid against the sample ledger. Expand **Sample fields and revision** to see the CSV columns and verified preview fingerprint. Changing the selection closes the prior review. The fingerprint identifies the preview data. It provides no authority to release a report.
+
+Record each outstanding decision in the [reporting approval record](../DECISIONS.md#rp-1756--reporting-approval-record). Keep the report definition revision and the preview fingerprint together. An authorized employee must obtain written confirmation outside the platform. No external user access or delivery is available.

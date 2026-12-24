@@ -1,0 +1,34 @@
+.audience-report .report-agreement {
+  margin-block: 14px;
+  background: #f3f7ff;
+  color: #09294a;
+  border: 1px solid #cbdcff;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.report-agreement summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 12px 14px;
+  cursor: pointer;
+  color: #174ac4;
+  font-weight: 650;
+}
+.report-agreement > div { padding: 4px 16px 12px; }
+.report-agreement details {
+  margin-block: 14px;
+  background: white;
+  padding: 0 12px;
+  border-radius: 8px;
+}
+.report-agreement details summary { padding-inline: 0; }
+.report-agreement dt { font-weight: 600; }
+.report-agreement dd { margin: 2px 0 8px; }
+.report-agreement ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr)); gap: 6px; padding: 0; list-style: none; }
+.report-agreement code { display: block; padding-bottom: 12px; }
+.report-agreement ol { padding-left: 20px; margin-bottom: 0; }
+.report-agreement li { margin-bottom: 5px; }
+@media (max-width: 600px) {
+  .ops .audience-report .report-agreement dl { display: block; }
+  .ops .audience-report .report-agreement dd { margin: 4px 0 12px; }
+}

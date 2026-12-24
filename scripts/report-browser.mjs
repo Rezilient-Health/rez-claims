@@ -45,6 +45,24 @@ try {
   await lab.getByText('Benchmark coverage · 2 of 3 claims').waitFor();
   await lab.getByText('Benchmark coverage · 0 of 1 claim').waitFor();
   await lab.getByText('Benchmark $195.00 · Allowed $150.00').waitFor();
+  const agreement = lab.locator('.report-agreement');
+  const verifyAgreement = async (csv, recipient, prompt) => {
+    assert.equal(await agreement.evaluate(el => el.open), false);
+    await agreement.locator(':scope > summary').press('Enter');
+    await agreement.getByText(/Decisions still required/).waitFor();
+    assert.ok((await agreement.innerText()).includes(recipient));
+    assert.ok((await agreement.innerText()).includes(prompt));
+    await agreement.locator('details summary').tap();
+    assert.deepEqual(await agreement.locator('ul li').allTextContents(), csv.split('\r\n')[0].split(','));
+    assert.match(await agreement.locator('code').innerText(), /^[a-f0-9]{64}$/);
+    await checkPhonePanel(p, lab);
+    for (const width of [1440, 768, 320]) {
+      await p.setViewportSize({ width, height: 740 });
+      if (process.env.REPORT_SHOTS) await agreement.screenshot({
+        path: process.env.REPORT_SHOTS + recipient + '-' + width + '.png',
+      });
+    }
+  };
   const employer = await exportText('Download employer sample CSV');
   assert.doesNotMatch(employer, /SYN-P1|person,|encounter,/);
   const [header, north, south] = employer.trim().split('\r\n').map((row) => row.split(','));
@@ -56,6 +74,7 @@ try {
   assert.equal(north[header.indexOf('savings')], '4500');
   assert.deepEqual(south.slice(-3), ['SYN-REFERENCE-2026', '0', '']);
   assert.equal(south[header.indexOf('savings')], '');
+  await verifyAgreement(employer, 'SYN-EMPLOYER-A', 'suppression');
   await lab.getByLabel('Report location').selectOption('north');
   await lab.getByText('Benchmark coverage · 2 of 3 claims').waitFor({ state: 'detached' });
   await lab.getByText('Sample benchmark less allowed $45.00').waitFor();
@@ -70,12 +89,15 @@ try {
     }
   }
   const carrierFile = await exportText('Download carrier sample CSV');
+  await verifyAgreement(carrierFile, 'SYN-CARRIER-A', 'identifiers and dates');
   assert.match(carrierFile, /SYN-P1/);
   assert.doesNotMatch(carrierFile, /SYN-P2|SYN-P3/);
   await lab.getByLabel('Preview audience').selectOption('stop-loss');
   await lab.getByText(/Internal stop-loss review/).waitFor();
   assert.equal(await lab.getByLabel('Report group').locator('option').count(),1);
   const reduced=await exportText('Download stop-loss sample CSV');
+  await verifyAgreement(reduced, 'SYN-STOP-LOSS-A', 'recovery terms');
+  await agreement.locator(':scope > summary').tap();
   assert.match(reduced,/SYN-P1/);
   assert.doesNotMatch(reduced,/SYN-[CE]\d|SYN-P[23]/);
   await checkPhonePanel(p,lab);
