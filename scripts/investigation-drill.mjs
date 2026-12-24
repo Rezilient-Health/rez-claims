@@ -1,6 +1,6 @@
 import { interruptInsert } from './interrupt-insert.mjs';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { investigationReadback, confirmedReviewWrite, investigationDraft, matchesTimeline } from '@rez-claims/contracts';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
@@ -332,12 +332,30 @@ await browserSandbox((lab) =>
       assert.equal((await history(returned)).status, 412);
       const lifecycle = c => ({ events:c.events.length, serviceReviews:c.serviceReviews?.length??0 });
       assert.equal((await history(reopened, { lifecycle:lifecycle(reopened) }, pricing)).status,403);
+      async function verifyPreparation(response, item, contents, action) {
+        const digest = createHash('sha256').update(contents).digest('hex');
+        assert.equal(response.headers.get('x-report-version'), digest);
+        const records = await lab.db.query(`SELECT id,employee_id,employee_role,actor,export_revision,export_rows,export_sha256
+          FROM audit_events WHERE entity='review_export' AND entity_id=$1 AND action=$2 AND export_sha256=$3`,
+          [item.id, action, digest]);
+        assert.equal(records.rowCount, 1);
+        const { id, ...metadata } = records.rows[0];
+        assert.deepEqual(metadata, {
+          employee_id: observer.employeeId, employee_role: 'observer', actor: 'observer',
+          export_revision: item.version, export_rows: contents.trim().split('\r\n').length - 1, export_sha256: digest,
+        });
+        if (item.id === reopened.id) {
+          await assert.rejects(lab.db.query('UPDATE audit_events SET export_rows=export_rows+1 WHERE id=$1', [id]), /immutable/);
+          await assert.rejects(lab.db.query('DELETE FROM audit_events WHERE id=$1', [id]), /immutable/);
+        }
+      }
       for(const item of (await store.list(undefined,batch))[0].claims) {
         const report = await history(item,{lifecycle:lifecycle(item)});
         assert.equal(report.status,200,item.scenario);
         assert.match(report.headers.get('content-disposition'),new RegExp('claim-history-'+item.id));
         const record = await report.text();
         assert.ok(matchesTimeline(record, item, true), item.scenario);
+        await verifyPreparation(report, item, record, 'PREPARE_CLAIM_HISTORY');
         if (item.events.some(e => e.action === 'REVIEW_HELD') && item.reasons.length) {
           const changed = record.replace('"' + item.reasons.join('|') + '"', '"OTHER_REASON"');
           assert.notEqual(changed, record);
@@ -350,6 +368,7 @@ await browserSandbox((lab) =>
       assert.equal(timeline.status, 200);
       const text = await timeline.text();
       assert.ok(matchesTimeline(text, reopened, false));
+      await verifyPreparation(timeline, reopened, text, 'PREPARE_REVIEW_HISTORY');
       for (const value of ['Return confirmed', 'Transferred', 'Escalated']) {
         assert.ok(text.includes(value));
         assert.equal(matchesTimeline(text.replace(value, 'Assigned'), reopened, false), false);

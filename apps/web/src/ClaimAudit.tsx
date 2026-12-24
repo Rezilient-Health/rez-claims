@@ -476,23 +476,37 @@ function TimelineDownload({batch,claim}:{batch:string;claim:Batch['claims'][numb
   const updates=claim.updates.length;
   const investigations=claim.investigationSteps?.length??0;
   const [full,setFull]=useState(updates+investigations===0);
+  const [digest, setDigest] = useState<string | null>(null);
   const lifecycle=full?{events:claim.events.length,serviceReviews:claim.serviceReviews?.length??0}:undefined;
   return <details className="review-timeline" onToggle={e=>{if(!e.currentTarget.open)setChecked(false)}}>
     <summary>Export claim history</summary>
     {updates+investigations>0 && <select aria-label="History to export" value={full?'claim':'review'}
-      onChange={e=>{setChecked(false);notify('');setFull(e.target.value==='claim')}}>
+      onChange={e=>{setChecked(false);setDigest(null);notify('');setFull(e.target.value==='claim')}}>
       <option value="review">Review only</option>
       <option value="claim">Claim history</option>
     </select>}
     <p>{full?'Includes receipt, decisions and recorded payment and remittance events.':'Includes team changes and recorded decisions.'} Verified employee IDs are included. Notes and bank details are excluded.</p>
-    <label><input type="checkbox" checked={checked} onChange={e=>{setChecked(e.target.checked);notify('')}}/>
+    <label><input type="checkbox" checked={checked} onChange={e=>{setChecked(e.target.checked);setDigest(null);notify('')}}/>
       <span>I confirm this internal export for the selected claim.</span></label>
-    <CsvDownload key={[full,checked].join("/")} validate={text=>matchesTimeline(text,claim,full)} path="/api/review-history.csv" filename={(full?'claim-history-':'review-history-')+claim.id+'.csv'}
+    <CsvDownload key={[full,checked].join("/")} validate={async (text, headers, blob) => {
+      if (!matchesTimeline(text, claim, full)) return false;
+      const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+      const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+      return hash === headers.get('X-Report-Version');
+    }} path="/api/review-history.csv" filename={(full?'claim-history-':'review-history-')+claim.id+'.csv'}
       label={full?"Download claim history":"Download review history"} className="claim-button"
       confirmation={{checked,body:JSON.stringify({action:'EXPORT_REVIEW_HISTORY',confirmed:checked,batch,claim:claim.id,version:claim.version,updates,investigations,lifecycle}),
-        onComplete:()=>{setChecked(false);notify(full?'Claim history download started.':'Review history download started.')}}}
+        onComplete:headers=>{setChecked(false);setDigest(headers.get('X-Report-Version'));notify(full?'Claim history download started.':'Review history download started.')}}}
       notify={notify} refresh={()=>{setChecked(false);void client.invalidateQueries({queryKey:['local-runs']})}}/>
     {message&&<p role="status">{message}</p>}
+    {digest && (
+      <div className="export-receipt" aria-label="Export verification">
+        <strong>{full ? 'Claim history' : 'Review only'} · Revision {claim.version}</strong>
+        <p>{updates + investigations + (full ? 1 + claim.events.length + (claim.serviceReviews?.length ?? 0) : 0)} records · Header excluded</p>
+        <span>File SHA-256</span>
+        <code>{digest}</code>
+      </div>
+    )}
   </details>
 }
 

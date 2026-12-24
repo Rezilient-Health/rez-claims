@@ -30,6 +30,9 @@ model inbound_files {
 }
 
 model audit_events {
+  export_revision Int?
+  export_rows     Int?
+  export_sha256   String? @db.Char(64)
  posting_confirmation local_posting_confirmations?
   review_revision Int?
   review_digest String? @db.Char(64)
