@@ -16,7 +16,7 @@ import {
   ClaimPlanHistory,
   PlanEvent,
   PlanFinding,
-  PlanImpact,
+  PlanPreview, type PlanImpact,
   PlanDecisionEvidence,
   planDecisionCsv,
   type PlanImpactRow,
@@ -691,7 +691,7 @@ function Impact({
   close: () => void;
   decide: (input: PlanChange) => void;
 }) {
-  const query = usePlanData('?impact=' + target, PlanImpact);
+  const query = usePlanData('?impact=' + target, PlanPreview);
   const [confirmation, confirm] = useState('');
   const [reason, choose] = useState('');
   const data = query.data;
@@ -721,6 +721,16 @@ function Impact({
   return (
     <section className="plan-impact" aria-label="Impact preview">
       <strong>Impact preview · v{data.version}</strong>
+      {data.decisionAccess !== 'eligible' && (
+        <div className="pending-provision" role="status">
+          <strong>Read-only comparison</strong>
+          <span>{{
+            contributor: 'You contributed to this request. A different authorized administrator must review it.',
+            session: 'This request and your session use different approval modes. Ask Operations to verify the review assignment.',
+            unverified: 'Operations must verify the request history and evidence before an administrator can decide.',
+          }[data.decisionAccess]}</span>
+        </div>
+      )}
       <ImpactRows data={data} />
       <div className="tools">
         <button className="claim-button" disabled={pending} onClick={close}>
@@ -737,6 +747,7 @@ function Impact({
           Refresh preview
         </button>
       </div>
+      {data.decisionAccess === 'eligible' && <>
       <label className="plan-correction">
         Return for correction
         <select
@@ -804,6 +815,7 @@ function Impact({
           ))
         )}
       </div>
+      </>}
     </section>
   );
 }

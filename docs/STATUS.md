@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1787 · 3.4 Shared rule confirmation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1788 · 3.5–3.6 Impact and independent review · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Impact and independent review · RP-1788
+
+The impact preview checks the authorized reviewer against proposal, link, recording and verification history. Contributors and mismatched sessions get a read-only comparison. Missing attribution requires Operations review. The decision transaction repeats the check independently. Session access stays out of historical evidence.
 
 ## December 23 · Shared rule confirmation · RP-1787
 
@@ -227,6 +231,10 @@ A changed service or claim status could leave a previously opened visit history 
 A matching service could supply a zero amount even when claim totals disagreed. Compare every line and the billed and payable totals. Bind the full pricing evidence to new previews and recheck it before publication and queue display. Prior signed decisions retain their original evidence. Verified missing and mismatched sibling lines, linked and unlinked holds, independent review, stale decisions, two scoped findings, paid cases, rejection, amendments and rollback with unchanged claim balances. Six impact checks and the manager and approval drills passed.
 
 RP-1730 · 3.9 still requires the [contract evidence](DECISIONS.md#contract-evidence) under R06, R07 and R09. Rehearsal does not authorize production publication. Next independent item is RP-1732.
+
+## December 23 · Impact and independent review · RP-1788
+
+The impact preview checks the authorized reviewer against proposal, link, recording and verification history. Contributors and mismatched sessions get a read-only comparison. Missing attribution requires Operations review. The decision transaction repeats the check independently. Session access stays out of historical evidence.
 
 ## December 23 · Shared rule confirmation · RP-1787
 
@@ -817,15 +825,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.3 Written clarification · PR #360 |
-| Current item | 3.4 Shared rule confirmation · RP-1787 |
+| Previous item | 3.4 Shared rule confirmation · PR #361 |
+| Current item | 3.5–3.6 Impact and independent review · RP-1788 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1787-shared-confirmation / 34b172d |
-| Scope / paths | Claim-only and shared plan changes · C1 |
-| Next concrete step | Check separate confirmation, stale submissions and decision evidence. |
-| Next item in phase | 3.5 Impact preview · RP-1788 |
-| Next queued package | 3.5 Impact preview · RP-1788 |
+| Branch / base | work/rp-1788-impact-access / 4774aa5 |
+| Scope / paths | Plan impact, attribution and independent approval · D2 and E1 |
+| Next concrete step | Verify read-only comparisons, contributor checks and independent decisions. |
+| Next item in phase | 3.7 Activation and reassessment · RP-1788 |
+| Next queued package | 3.7 Activation and reassessment · RP-1788 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 539 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
