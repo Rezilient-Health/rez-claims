@@ -62,7 +62,12 @@ export function ReportLab({ role }: { role: Operator }) {
     queryFn: async ({ signal }) => {
       const r = await readEvidence('/api/sample-report?' + new URLSearchParams(q), { signal });
       if (!r.ok) throw Error();
-      const checked = ReportResult.safeParse(await r.json());
+      // Match the exact server-checked payload before showing person-level data.
+      const bytes = await r.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const version = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+      if (version !== r.headers.get('X-Report-Version')) throw new ReportMismatch();
+      const checked = ReportResult.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
       if (!checked.success) throw new ReportMismatch();
       const parsed = checked.data;
       if ((Object.keys(q) as (keyof ReportRequest)[]).some((key) => parsed[key] !== q[key]))
@@ -178,6 +183,13 @@ export function ReportLab({ role }: { role: Operator }) {
             <strong>{data.disclosure.recipient}</strong>
             <span>{data.disclosure.purpose} · Internal preview only</span>
           </div>
+          <p aria-label="Download scope">
+            {data.audience === 'carrier'
+              ? 'Claim detail includes person, encounter and claim IDs, service and payment dates, and amounts.'
+              : data.audience === 'stop-loss'
+                ? 'Each person’s row includes a person ID, claim count, plan liability and net paid. Claim and encounter IDs stay out of this file.'
+                : 'Grouped totals only. The file excludes person, encounter and claim IDs.'}
+          </p>
           <div className="op-line">
             <strong>
               {count(t.people, 'person', 'people')} · {count(t.encounters, 'encounter')} ·{' '}

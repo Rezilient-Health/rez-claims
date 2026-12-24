@@ -60,8 +60,14 @@ SAME -->|No| GAP[Withhold savings change. Show the evidence gap]
 SAME -->|Yes| DELTA[Compare savings alongside utilization and funding]
 GAP --> M
 DELTA --> M{Session and scope still valid?}
-K --> M
-L --> M
+K --> OWNER{Each claim matches its selected person, encounter and service?}
+L --> PERSON{Each person matches selected claim counts, liability and net?}
+OWNER -->|No| C
+PERSON -->|No| C
+OWNER -->|Yes| VERSION{Preview matches the server response version?}
+PERSON -->|Yes| VERSION
+VERSION -->|No| C
+VERSION -->|Yes| M
 M -->|No| C
 M -->|Yes| T{Ledger, site counts and CSV match the verified preview?}
 T -->|No| C
@@ -81,3 +87,9 @@ Approved equals net settled plus outstanding. Outstanding includes unsettled and
 In **Registered group payments**, choose an employer and service period, then select a comparison run. Compare people, claims and service lines alongside approvals, settlements, returns and outstanding balances. The period uses the first service date and includes later payment events. Claims without a unique employer and plan stay outside employer totals.
 
 For both runs, subtract approved charges from the complete sample reference. The change is selected savings less baseline savings. A change in utilization can change total savings even at the same rates. Returns change funding only. Inspect the plan benchmarks in each run if either side lacks coverage. A missing comparison stays unavailable. No benchmark values enter the CSV.
+
+### Check recipient detail
+
+Use **Operations → Reports → Audience preview** to inspect the sample recipient, purpose, group and fields. Employer downloads contain grouped totals. A carrier preview includes claim and encounter identifiers. Stop-loss detail is limited to one row per person with claim count, plan liability and net paid. The service checks those rows against the selected claims and postings before returning any detail. The browser checks the response version for unexpected changes, verifies the session and compares the CSV with the preview.
+
+A mismatch blocks that preview and its download. Recheck scope and source assignments before retrying. Yuzu has no report grant. No external delivery or production access is enabled. The version check detects inconsistent bytes and grants no access.

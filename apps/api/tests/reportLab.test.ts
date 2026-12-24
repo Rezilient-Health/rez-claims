@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -33,7 +34,17 @@ test('YZ-01 report access is scoped server-side even on direct requests', async 
       }
       const carrier = await get('carrier');
       assert.equal(carrier.status, ['admin', 'finance'].includes(role) ? 200 : 403);
-      if (carrier.ok) assert.match(await carrier.text(), /SYN-P1/);
+      if (carrier.ok) {
+        const bytes = await carrier.text();
+        assert.match(bytes, /SYN-P1/);
+        assert.equal(carrier.headers.get('X-Report-Version'), createHash('sha256').update(bytes).digest('hex'));
+      }
+      for (const audience of ['carrier', 'stop-loss', 'employer', 'Yuzu']) {
+        const denied = await get(audience, 'SYN-A', audience === 'Yuzu' ? '' : '&recipient=Yuzu');
+        assert.equal(denied.status, 400);
+        assert.equal(denied.headers.get('X-Report-Version'), null);
+        assert.doesNotMatch(await denied.text(), /SYN-|person|claim/);
+      }
       assert.equal((await get('carrier', 'SYN-B')).status, role === 'admin' ? 200 : 403);
       assert.equal((await get('employer', 'SYN-B')).status, role === 'admin' ? 200 : 403);
       assert.equal((await get('employer', 'SYN-A', '&audience=carrier')).status, 400);
@@ -82,6 +93,12 @@ test('CSV repeats role and group checks at download time even after role change 
     ]) {
       await switchRole(role);
       if (role === 'admin' || role === 'finance') {
+        for (const audience of ['stop-loss', 'employer', 'Yuzu']) {
+          const denial = await get(audience, 'SYN-A', audience === 'Yuzu' ? '' : '&recipient=Yuzu');
+          assert.equal(denial.status, 400);
+          assert.equal(denial.headers.get('content-disposition'), null);
+          assert.doesNotMatch(await denial.text(), /SYN-|person|claim/);
+        }
         for (const extra of ['recipient=Yuzu', 'purpose=marketing', 'person=SYN-P1', 'group=SYN-B']) {
           const denied = await get('carrier', 'SYN-A', '&' + extra);
           assert.equal(denied.status, 400);

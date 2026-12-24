@@ -668,6 +668,7 @@ export function createApiServer(
           );
           return csv(name, reportCsv(report));
         }
+        response.setHeader('X-Report-Version', createHash('sha256').update(JSON.stringify(report)).digest('hex'));
         return send(200, report);
       }
       if (local?.audit && request.method === 'GET' && request.url?.split('?')[0] === '/api/audit') {
