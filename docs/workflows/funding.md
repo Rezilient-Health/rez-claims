@@ -47,8 +47,10 @@ S -->|Yes| Scope{One directory revision across all payees in each scope?}
 Scope -->|No| K
 Scope -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
 T1 -->|No| K
-T1 -->|Yes| B[Group eligible payments]
-B --> C{Each account covers all its groups in the batch?}
+T1 -->|Yes| B[Group eligible payments by verified account, payee and batch]
+B --> GRANT{Same independent Finance approver still authorized at comparison?}
+GRANT -->|No| Q
+GRANT -->|Yes| C{Each account covers all its groups in the batch?}
 C -->|No| D[Hold batch and confirm replenishment per account]
 D --> Empty{Empty local test account?}
 Empty -->|No| C

@@ -417,7 +417,7 @@
       [
         "Finance",
         "Check funding",
-        "Refresh changed enrollment evidence before confirming. Verify independent approval and compare available WakeMed funds, reservations and payment."
+        "Refresh changed enrollment evidence. Recheck the independent Finance approver before reporting available funds or a shortfall for each account."
       ],
       [
         "Finance approver",

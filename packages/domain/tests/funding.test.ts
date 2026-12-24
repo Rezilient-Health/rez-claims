@@ -34,6 +34,36 @@ const scope: Parameters<typeof checkEnrolledFunding>[2]['scope'] = {
 } as const;
 const asOf: string = '2026-06-02';
 const auth = 'Bearer fixture';
+
+function losingAuthority(change: 'revoked' | 'reassigned') {
+  let checks = 0;
+  return {
+    async verifyBearer() {
+      return ++checks === 1 || change === 'revoked' ? actorId : run.preparedBy;
+    },
+    async grant(id: string) {
+      if (checks > 1 && change === 'revoked') return null;
+      return { actorId: id, employerId, role: 'payment_approver' };
+    },
+  };
+}
+
+test('funding requires the same authorized approver through the final comparison', async () => {
+  for (const availableCents of [2200, 2199]) {
+    const balance = { ...account, availableCents };
+    await assert.rejects(checkFunding(losingAuthority('revoked'), auth, run, balance), /FORBIDDEN/);
+    await assert.rejects(checkFunding(losingAuthority('reassigned'), auth, run, balance), /APPROVER_CHANGED/);
+  }
+});
+
+test('padded grouping keys cannot create a second identity for the same funding group', async () => {
+  for (const key of ['accountId', 'payeeId', 'batchId'] as const) {
+    const patch = { [key]: run[key] + ' ' };
+    const proposal = { ...run, ...patch, claims: run.claims.map(c => ({ ...c, ...patch })) };
+    await assert.rejects(checkFunding(port, auth, proposal, { ...account, id: proposal.accountId }), /SCOPE_MISMATCH/);
+  }
+});
+
 test('exact funding or full wait, without partial payment', async () => {
   assert.deepEqual(await checkFunding(port, auth, run, account), {
     result: 'FUNDS_AVAILABLE',
@@ -117,6 +147,20 @@ test('each run member needs its own current enrollment and approved amount even 
     enrollment,
   };
   const rows = new Map(run.claims.map((c) => [c.id, { ...snapshot, claimId: c.id }]));
+  for (const change of ['revoked', 'reassigned'] as const) {
+    await assert.rejects(
+      checkEnrolledFunding(losingAuthority(change), auth, proposal, account, rows),
+      change === 'revoked' ? /FORBIDDEN/ : /APPROVER_CHANGED/,
+    );
+  }
+  for (const patch of [{ mapping: ' ' }, { enrollmentRevision: 'unversioned' }, { owner: 'Reviewer' }]) {
+    const invalid = structuredClone(rows);
+    for (const row of invalid.values()) Object.assign(row.enrollment, patch);
+    await assert.rejects(
+      checkEnrolledFunding(port, auth, { ...proposal, ...patch }, account, invalid),
+      /ENROLLMENT_RECHECK_REQUIRED/,
+    );
+  }
   const check = (balance = 2200) =>
     checkEnrolledFunding(port, auth, proposal, { ...account, availableCents: balance }, rows);
   assert.deepEqual(await check(), {
