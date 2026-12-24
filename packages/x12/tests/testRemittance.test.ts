@@ -153,7 +153,9 @@ for (const form of ['837P', '837I'] as const) {
   test(form + ' verifies emitted payment, service and liability fields against the approved allocation', () => {
     const { batch, profile } = exampleRemittance(form);
     const bytes = buildTestRemittance(batch, profile);
-    checkTest835Output(bytes, batch);
+    const references = checkTest835Output(bytes, batch);
+    assert.deepEqual(references.map(r => r.pr3), [13, null, null]);
+    assert.deepEqual(references.map(r => r.line), [14, 18, 23]);
     const original = new TextDecoder().decode(bytes);
     for (const [field, substitution] of [
       ['000000145', '000000146'],
