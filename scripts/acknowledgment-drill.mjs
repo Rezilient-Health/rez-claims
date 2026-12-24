@@ -99,7 +99,7 @@ await sandbox((lab) =>
     assert.equal((await store.unsent()).length, 0);
     // A lost confirmation can be retried, but it must still prove the original
     // delivery and must never create a second publication record.
-    for (const { id, sha256 } of targets) {
+    for (const { id, sha256, claim_id } of targets) {
       await store.sent(id, sha256);
       await lab.db.query('UPDATE local_documents SET sha256=$2 WHERE id=$1', [id, '0'.repeat(64)]);
       await assert.rejects(store.sent(id, sha256), /INVALID_ACKNOWLEDGMENT/);
@@ -107,6 +107,15 @@ await sandbox((lab) =>
       await lab.db.query("UPDATE audit_events SET actor='other' WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'", [id]);
       await assert.rejects(store.sent(id, sha256), /INVALID_ACKNOWLEDGMENT/);
       await lab.db.query("UPDATE audit_events SET actor='worker' WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'", [id]);
+      // The expected worker audit must not mask a contradictory publication.
+      const conflict = randomUUID();
+      await lab.db.query(
+        "INSERT INTO audit_events(id,entity,entity_id,actor,action) VALUES ($1,'inbound_file',$2,'worker','LOCAL_PUBLICATION')",
+        [conflict, id],
+      );
+      await assert.rejects(store.sent(id, sha256), /INVALID_ACKNOWLEDGMENT/);
+      await verifyMismatch(claim_id);
+      await lab.db.query('DELETE FROM audit_events WHERE id=$1', [conflict]);
       await store.sent(id, sha256);
     }
     const audit = await lab.db.query(

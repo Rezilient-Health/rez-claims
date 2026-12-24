@@ -45,11 +45,11 @@ export async function verifyAcknowledgments(
   // publication by the worker. An unsent or incomplete set cannot qualify.
   const audits = await tx.audit_events.findMany({
     where: {
-      entity: 'local_document',
+      // Count conflicting publications before validating the entity type.
       entity_id: { in: row.documents.map((d) => d.id) },
       action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] },
     },
-    select: { entity_id: true, actor: true, action: true },
+    select: { entity: true, entity_id: true, actor: true, action: true },
   });
   // During confirmation only this document has just been marked sent inside
   // the transaction. Its audit follows this check. Never exempt its sibling.
@@ -73,7 +73,7 @@ type Document = Response & {
   failed_at: Date | string | null;
   sha256: string | null;
 };
-type Audit = { entity_id: string; actor: string; action: string };
+type Audit = { entity: string; entity_id: string; actor: string; action: string };
 type Intake = {
   job_id: string | null;
   claim_state: string;
@@ -161,6 +161,7 @@ function publicationProblems(
       !d.sent_at ||
       d.failed_at ||
       records.length !== 1 ||
+      records[0]?.entity !== 'local_document' ||
       records[0]?.actor !== 'worker' ||
       records[0]?.action !== action
     )
@@ -199,8 +200,8 @@ export async function acknowledgmentIssues(
         'failed_at',d.failed_at,'sha256',d.sha256,'payload',
         CASE WHEN jsonb_typeof(d.payload)='object' THEN CASE WHEN d.payload - ARRAY['kind','synthetic','receipt','accepted','errors']='{}'::jsonb THEN d.payload END END))
         FROM local_documents d WHERE d.claim_id=c.id AND d.kind<>'835'),'[]') documents,
-      COALESCE((SELECT jsonb_agg(jsonb_build_object('entity_id',a.entity_id,'actor',a.actor,'action',a.action))
-        FROM local_documents d JOIN audit_events a ON a.entity='local_document' AND a.entity_id=d.id
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('entity',a.entity,'entity_id',a.entity_id,'actor',a.actor,'action',a.action))
+        FROM local_documents d JOIN audit_events a ON a.entity_id=d.id
         WHERE d.claim_id=c.id AND d.kind<>'835' AND a.action IN ('LOCAL_PUBLICATION','S3_DEMO_PICKUP')),'[]') audits
       FROM local_claims c JOIN local_batches b ON b.id=c.batch_id
       WHERE (${after}::uuid IS NULL OR c.id>${after}::uuid) ${scope} ${selected}
