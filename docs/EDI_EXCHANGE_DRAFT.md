@@ -4,6 +4,15 @@
 
 **Working draft for partner review.** No production identifiers, approved payer designation or partner sign-off are recorded here.
 
+## Receipt history on restart
+
+Apply the receipt history migration before starting the updated workers. It adds read-only comparisons and indexes without relabeling old receipts. A successful archive write alone cannot prove a safe retry.
+
+- Integrations compares the archived bytes, receipt ID, size and digest. Each original needs one system archive event at or after receipt. A duplicate needs one duplicate event and a matching verified original. Never promote an orphaned copy.
+- When a control exists, verify its registration or reuse event after archiving and check the original owner on a conflict. A second contradictory event blocks reuse even if the expected event is present.
+- Operations investigates missing records against the original backup. Preserve the held file and existing evidence. During polling, independent deliveries can continue. During recovery, keep the affected worker stopped until the preflight passes.
+- Treat a disputed acknowledgment as unresolved. Confirm the original 835 reference and reply evidence before resuming. Do not resend a payment or manufacture an acknowledgment to clear the discrepancy.
+
 ## Partner revision history
 
 In Operations → Settings → EDI templates, Admin saves a correction as a new revision for that partner, employer and environment. Review the earlier version before copying its settings. Verify the identifiers and routes again. A Test result stays with its original profile, settings revision and direction. Start a new plan after a revision change. Production drafts cannot authorize a connection.

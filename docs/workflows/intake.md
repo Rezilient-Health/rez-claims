@@ -3,7 +3,10 @@
 ```mermaid
 flowchart TD
 A[Receive 837 from FinThrive] --> B[Archive original and verify receipt]
-B --> BQ{Managed receipt already quarantined for this revision?}
+B --> HISTORY{Receipt, original and control events agree in order?}
+HISTORY -->|No| VERIFY[Operations verifies original evidence before retry or restart]
+VERIFY --> HISTORY
+HISTORY -->|Yes| BQ{Managed receipt already quarantined for this revision?}
 BQ -->|Yes, including after restart| BC
 BQ -->|Journal unavailable| BB
 BQ -->|No| BA[Record private work reference]
