@@ -297,6 +297,7 @@ export function payeeWorkspace(
               end: record.end,
               mine: record.preparedBy.toLowerCase() === employee.employeeId.toLowerCase(),
               reference: state.reference,
+              decisions: state.decisions,
             },
           }),
         };

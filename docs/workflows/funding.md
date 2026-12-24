@@ -19,17 +19,19 @@ DETAIL --> VERIFY[Directory owner verifies scope, dates, overlaps or approval ou
 VERIFY --> K
 L -->|Full service range in archive review| SPAN[Check the first gap or competing mapping. Hold even an exact match until range processing is approved]
 L -->|Yes for individual dates| M[Finance independently verifies payee and separate bank enrollment]
-M -->|New or changed| CHECK[Show employer group, administrator and mapped recipient. Compare enrollment dates with UTC check date]
+M --> HISTORY{Can Finance verify each enrollment decision in order?}
+HISTORY -->|No| EH[Hold affected mapping. Withhold recipient and funding details. Verify original approvals] --> K
+HISTORY -->|New or changed| CHECK[Show employer group, administrator and mapped recipient. Compare enrollment dates with UTC check date]
 CHECK -->|Outside period| WARN[Warn Finance that funding stays blocked. Verify dates before confirmation]
 WARN --> V
 CHECK -->|In period| V[Finance records pending revision and blocks earlier enrollment]
 V --> W{Different Finance employee confirms unchanged directory and revision?}
 W -->|No| K
 W -->|Yes| N
-M -->|Withdrawal| X[Revoke current version and preserve decisions]
+HISTORY -->|Withdrawal| X[Revoke current version and preserve decisions]
 X --> K
-M -->|Unconfirmed| K
-M -->|Confirmed| N{Current enrollment and independent Finance confirmation?}
+HISTORY -->|Unconfirmed| K
+HISTORY -->|Confirmed| N{Current enrollment and independent Finance confirmation?}
 N -->|Pending changed expired or revoked| K
 N -->|Exact revision verified| Y{Current employer route matches site, network, schedule and funding on every service date?}
 Y -->|No| Z[Admin verifies assignment and Finance refreshes. Keep payment on hold]

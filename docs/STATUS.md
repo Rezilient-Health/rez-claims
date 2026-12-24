@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1731 · 4.4 Provider participation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1735 · 4.5 Payee matching · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · 4.5 Finance enrollment history · RP-1735
+
+Finance can inspect preparation, independent approval and revocation for the current enrollment revision. Each entry shows the UTC time and evidence reference. A malformed saved decision or invalid sequence holds the affected mapping for investigation. Other mappings remain reviewable. Employee identifiers stay in the audit store. Payment remains disabled.
 
 ## December 23 · 4.4 Benefits sign-off · RP-1731
 
@@ -849,15 +853,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.2–4.3 Mixed claims and eligibility · PR #365 |
-| Current item | 4.4 Provider participation · RP-1731 |
+| Previous item | 4.4 Provider participation · PR #366 |
+| Current item | 4.5 Payee matching · RP-1735 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1731-provider-signoff / 24ae9c4 |
-| Scope / paths | Benefits sign-off and pricing access · C2 |
-| Next concrete step | Review dated payee mapping and independent enrollment safeguards. |
-| Next item in phase | 4.5 Payee matching · RP-1735 |
-| Next queued package | 4.5 Payee matching · RP-1735 |
+| Branch / base | work/rp-1735-payee-history / 84383ed |
+| Scope / paths | Finance enrollment decisions · D1 |
+| Next concrete step | Check professional and facility pricing against signed service rules. |
+| Next item in phase | 4.6 Professional and facility pricing · RP-1736 |
+| Next queued package | 4.6 Professional and facility pricing · RP-1736 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 540 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

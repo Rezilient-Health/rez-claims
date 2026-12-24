@@ -108,6 +108,12 @@ export const PayeeReviewCommand = z.strictObject({
   command: EnrollmentCommand,
 });
 export type PayeeReviewCommand = z.infer<typeof PayeeReviewCommand>;
+export const StoredEnrollment = z.strictObject({
+  command: EnrollmentCommand,
+  record: PayeeEnrollment,
+  fingerprint: digest,
+  context: PayeeReviewCommand.omit({ command: true }).optional(),
+});
 export const PayeeReviews = z.array(
   z.strictObject({
     task: z.uuid(),
@@ -162,6 +168,11 @@ export const PayeeReviews = z.array(
         end: z.iso.date(),
         mine: z.boolean(),
         reference: id,
+        decisions: z.array(z.strictObject({
+          step: z.enum(['prepare', 'approve', 'revoke']),
+          at: z.iso.datetime(),
+          evidence: id,
+        })).min(1).max(3),
       })
       .optional(),
     paymentAllowed: z.literal(false),

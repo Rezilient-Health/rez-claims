@@ -2,6 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
   PayeeDirectory,
+  StoredEnrollment,
   PayeeEnrollment,
   EnrollmentCommand,
   VerifiedEmployee,
@@ -113,11 +114,18 @@ export async function reviewEnrollment(
   }) !== events.length) throw Error('INVALID_ENROLLMENT_HISTORY');
   const history: PayeeEnrollment[] = [];
   const fingerprint = createHash('sha256').update(JSON.stringify({ scope, row })).digest('hex');
+  const decisions: { step: EnrollmentCommand['step']; at: string; evidence: string }[] = [];
+  function track({ step, evidence }: EnrollmentCommand, at: Date) {
+    // Project only the latest revision. Employee IDs stay in the audit store.
+    if (step === 'prepare') decisions.length = 0;
+    decisions.push({ step, evidence, at: at.toISOString() });
+  }
   let currentDigest = '';
   for (const { sequence, id, entry, audit } of events) {
-    const stored = entry as { command: unknown; record: unknown; fingerprint: string };
-    const previous = EnrollmentCommand.parse(stored.command);
-    const record = PayeeEnrollment.parse(stored.record);
+    const parsed = StoredEnrollment.safeParse(entry);
+    if (!parsed.success) throw Error('INVALID_ENROLLMENT_HISTORY');
+    const stored = parsed.data;
+    const { command: previous, record } = stored;
     const { revision, ...oldScope } = record.scope;
     if (
       sequence !== history.length + 1 ||
@@ -135,19 +143,25 @@ export async function reviewEnrollment(
         plan,
         location,
         enabled: true,
-      }) ||
-      !isDeepStrictEqual(
-        record,
-        transition(
-          history,
-          { scope: record.scope, mapping, payee: record.payee },
-          previous,
-          audit.employee_id,
-        ),
-      )
+      })
     )
       throw Error('INVALID_ENROLLMENT_HISTORY');
+    // Only replay failures belong to the saved mapping. Preserve live command
+    // errors (including stale revisions and independent approval requirements).
+    let expected;
+    try {
+      expected = transition(
+        history,
+        { scope: record.scope, mapping, payee: record.payee },
+        previous,
+        audit.employee_id,
+      );
+    } catch {
+      throw Error('INVALID_ENROLLMENT_HISTORY');
+    }
+    if (!isDeepStrictEqual(record, expected)) throw Error('INVALID_ENROLLMENT_HISTORY');
     if (previous.step === 'prepare') currentDigest = stored.fingerprint;
+    track(previous, audit.at);
     if (currentDigest !== stored.fingerprint || !currentDigest)
       throw Error('INVALID_DIRECTORY_HISTORY');
     history.push(record);
@@ -168,7 +182,7 @@ export async function reviewEnrollment(
       employee.employeeId,
     );
     const id = randomUUID();
-    await tx.audit_events.create({
+    const event = await tx.audit_events.create({
       data: {
         id,
         actor: 'Finance',
@@ -188,16 +202,14 @@ export async function reviewEnrollment(
       },
     });
     if (!(await authorized()) || employee.expiresAt <= Date.now()) throw Error('ACCESS_CHANGED');
+    track(command, event.at);
     history.push(record);
   }
   const latest = history.at(-1);
   return {
     history,
-    reference:
-      command?.evidence ??
-      (events.length
-        ? EnrollmentCommand.parse((events.at(-1)!.entry as { command: unknown }).command).evidence
-        : undefined),
+    decisions,
+    reference: decisions.at(-1)?.evidence,
     current:
       approved &&
       currentDigest === fingerprint &&

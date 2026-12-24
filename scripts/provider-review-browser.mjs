@@ -498,6 +498,9 @@ await browserSandbox(async ({ url, root, db }) => {
             .waitFor();
           if (step === 'approve') {
             await panel.getByText('Verified employer route').waitFor();
+            await panel.getByText('Enrollment history · SYN-R2').click();
+            await panel.getByText('Independently approved', { exact: true }).waitFor();
+            assert.equal(await panel.locator('details time').count(), 2);
             const parties = panel.locator('.payee-parties dd');
             assert.deepEqual(await parties.allTextContents(), [scope.group,'Rezilient','SYN-PAYEE','SYN-FBO']);
             await panel.getByText('Enrollment check · ' + reviews.find(r=>r.task===task).enrollmentAsOf + ' UTC').waitFor();
@@ -511,6 +514,11 @@ await browserSandbox(async ({ url, root, db }) => {
             }
             const current = (await w.payees(first, authorized)).find((r) => r.task === task);
             assert.equal(current.reason, 'Review funding group');
+            assert.deepEqual(current.enrollment.decisions.map(d => d.step), ['prepare', 'approve']);
+            for (const d of current.enrollment.decisions) {
+              assert.deepEqual(Object.keys(d).sort(), ['at', 'evidence', 'step']);
+              assert.equal(d.evidence, 'SYN-DOC');
+            }
             assert.equal(current.paymentAllowed, false);
             assert.equal(current.fundingRoute.funding, site.funding);
             await changeRate('P1', 1001);
@@ -594,7 +602,19 @@ await browserSandbox(async ({ url, root, db }) => {
     assert.deepEqual(signatures.rows.map(r => r.actor).sort(), ['Finance','benefits','pricing']);
     for (const actor of ['Finance', 'benefits', 'pricing']) {
       const { id } = signatures.rows.find(r => r.actor === actor);
-      await db.query(
+      if (alternate && actor === 'Finance') {
+        // A restored row with one linked audit event but no valid confirmation.
+        await db.query(
+          `WITH added AS (
+            INSERT INTO audit_events(id,actor,action,entity,entity_id,employee_id,employee_role)
+            VALUES ($1,'Finance','ENROLLMENT_prepare','payee_history',$1,$2,'finance') RETURNING id
+          )
+          INSERT INTO local_payee_history(id,stream,sequence,entry)
+          SELECT added.id, h.stream, 4, jsonb_set(h.entry,'{command,confirmed}','false')
+          FROM local_payee_history h CROSS JOIN added WHERE h.sequence=1`,
+          [randomUUID(), first.employeeId],
+        );
+      } else await db.query(
         `INSERT INTO audit_events(actor,action,entity,entity_id,employee_id,employee_role)
          SELECT actor,action,entity,entity_id,employee_id,employee_role FROM audit_events WHERE id=$1`, [id]);
       const [reason, failure, step] = {
@@ -697,7 +717,7 @@ await browserSandbox(async ({ url, root, db }) => {
       }),
       /UNVERIFIED_PROVIDER_REVIEW/,
     );
-    assert.equal((await db.query('SELECT count(*)::int AS n FROM local_payee_history')).rows[0].n, 3);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM local_payee_history')).rows[0].n, alternate ? 4 : 3);
     const { providerEvent, confirmedRoster, ...unlinked } = originalTask;
     const missingSignoff = await appendFinding(task, prior.revision + 4, pricing,
       'CONFIRM_COMPARISON', unlinked);
