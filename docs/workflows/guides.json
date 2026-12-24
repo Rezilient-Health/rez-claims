@@ -509,7 +509,7 @@
       [
         "Finance",
         "Document the finding",
-        "Record full, partial, zero, unmatched or reversed results with their source references."
+        "Trace any reversal to its original posting. Keep disputed amounts out of totals until the workqueue issue is resolved."
       ]
     ],
     "question": "Is the posting independently verified?",

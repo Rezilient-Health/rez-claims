@@ -369,7 +369,7 @@ export const ServiceBoard = z.array(
         billed += BigInt(line.billed);
         allowed += BigInt(line.allowed);
         adjusted += BigInt(line.adjusted);
-        if (line.posted === null) complete = false;
+        if (line.workqueue || line.posted === null) complete = false;
         else posted += BigInt(line.posted);
         if (line.workqueue || line.posted !== line.allowed || line.postedAdjustment !== line.adjusted)
           differences.push(line.line);

@@ -319,6 +319,20 @@ await sandbox(async (lab) => {
       assert.equal(discrepancy.route, 'FINANCE_DISPUTE');
       assert.equal(discrepancy.ticket, 'RP-1802');
     }
+    // A queue entry or reversal is evidence to investigate, not a new shortfall.
+    const zero = { ...posting.lines[0], posted: 0 };
+    assert.equal(position({ lines: [zero] }).totals.postingDifference, 12500);
+    for (const event of [{ ...zero, reversalOf: randomUUID() }, { ...zero, posted: 10000 }]) {
+      const evidence = { lines: [{ ...event, workqueue: randomUUID() }] };
+      assert.equal(compare(evidence).lines[0].outstanding, null);
+      const { totals } = position(evidence);
+      assert.equal(totals.posted, null);
+      assert.equal(totals.postingDifference, null);
+      assert.equal(totals.variances, null);
+      assert.equal(totals.discrepancies, 1);
+      assert.equal(totals.outstanding, 0);
+      assert.equal(totals.paid, 12500);
+    }
     await verifyPostingCase(lab, store, snapshot, grant, posting);
     assert.deepEqual(await snapshot(), reconciled);
     const before = await postings(db, batch);

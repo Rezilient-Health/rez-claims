@@ -215,7 +215,11 @@ export async function inspectTestPosting(
     };
     // Positive differences mean Epic reported more than the 835. A reversed
     // posting is an observation, never a fresh adjustment or recovery amount.
-    const differences = serviceVerified && !row.reversedEvent ? {
+    const allocatable = serviceVerified && !row.workqueue && !row.reversedEvent;
+    // The raw observed outcome stays in the archive. An unresolved queue
+    // takes precedence over a zero or partial payment in review guidance.
+    const reviewOutcome = row?.workqueue && !row.reversedEvent ? 'UNMATCHED' : outcome;
+    const differences = allocatable ? {
       payment: row.posted - e.paid,
       co45: row.co45 - e.co45,
       pr3: row.pr3 - e.pr3,
@@ -224,11 +228,16 @@ export async function inspectTestPosting(
       line,
       detail: {
         ...line,
+        // Preserve original archive bytes on retry. Present disputed amounts
+        // only as observations, including zero on an Epic reversal.
+        posted: allocatable ? line.posted : null,
+        outstanding: allocatable ? line.outstanding : null,
         // The verifier walked every emitted service in allocation order. Never
         // use the posting report's row position or a line ID alone as a key.
         segments: locations[index]!,
         serviceDifferences,
-        decision: `posting/${outcome}` as const,
+        outcome: reviewOutcome,
+        decision: `posting/${reviewOutcome}` as const,
         observedCo45: row?.co45 ?? null,
         observedPr3: row?.pr3 ?? null,
         differences,

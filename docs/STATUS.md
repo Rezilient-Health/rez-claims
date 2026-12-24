@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1803 · 5.7 Epic crosswalk · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1803 · 5.8 Posting exceptions · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 5.8 Posting exceptions · RP-1803
+
+Finance sees reported amounts on reversed or disputed workqueue entries without counting them as new shortfalls. A confirmed zero without an exception remains measurable. A corrected report must reconcile all lines and every reversal needs a verified original event before follow-up can close. Bank activity and original audit evidence stay unchanged. Actual Epic reports, workqueue ownership and sign-off remain open.
 
 ## December 24 · 5.7 Epic crosswalk · RP-1803
 
@@ -905,15 +909,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.6 Release and delivery · PR #378 |
-| Current item | 5.7 Epic crosswalk · RP-1803 |
+| Previous item | 5.7 Epic crosswalk · PR #379 |
+| Current item | 5.8 Posting exceptions · RP-1803 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1803-posting-crosswalk / 9154dd5 |
-| Scope / paths | HB and PB posting crosswalk · F3 |
-| Next concrete step | Verify posting exceptions, reversal lineage and corrected report closure. |
-| Next item in phase | 5.8 Posting exceptions · RP-1803 |
-| Next queued package | 5.8 Posting exceptions · RP-1803 |
+| Branch / base | work/rp-1803-posting-reversals / 9bf8cfa |
+| Scope / paths | Posting exceptions and reversal evidence · H1 |
+| Next concrete step | Verify bank, ledger, remittance and posting balances before financial close. |
+| Next item in phase | 5.9 Financial close · RP-1752 |
+| Next queued package | 5.9 Financial close · RP-1752 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 551 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

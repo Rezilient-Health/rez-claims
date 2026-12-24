@@ -48,7 +48,11 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     await assert.rejects(monitor(), /SERVICE_DENIED/);
     sourceEmployer = access.employer;
     firstReport = reversal;
-    assert.equal((await monitor())[0].posting.reversals[0].originalCents, null);
+    const [held] = await monitor();
+    assert.equal(held.posting.reversals[0].originalCents, null);
+    assert.equal(held.posting.posted, null);
+    assert.equal(held.posting.services[0].posted, 0);
+    assert.equal(ServiceBoard.safeParse([{ ...held, posting: { ...held.posting, posted: 0 } }]).success, false);
     prior = posting;
     assert.equal((await monitor())[0].posting.reversals[0].originalCents, 12500);
     firstReport = { ...reversal, lines: [{ ...reversal.lines[0], event: posting.source.toUpperCase() }] };
@@ -166,6 +170,12 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
                     : /Request the original posting report/,
                 )
                 .waitFor();
+              await expand.click();
+              await panel.getByText(/Posting reversed. Verify/).waitFor();
+              await panel.getByText('Reported payment').waitFor();
+              await panel.getByText(/Verify each service against the corrected posting report/).waitFor();
+              assert.equal(await panel.getByText(/verified recovery/i).count(), 0);
+              assert.equal(await panel.getByText(/below remittance|Payments below allowance|Payment differs by/).count(), 0);
               for (const width of [1440, 768, 320]) {
                 await page.setViewportSize({ width, height: 900 });
                 assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));

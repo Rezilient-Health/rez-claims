@@ -212,12 +212,30 @@ for (const form of ['837I', '837P'] as const)
         assert.equal(result.lines[0]?.outcome, outcome);
         assert.equal(result.lines[1]?.outcome, 'FULL');
         assert.equal(result.lines[0]?.decision, 'posting/' + outcome);
+        if (outcome === 'REVERSED' || outcome === 'UNMATCHED') {
+          const line = result.lines[0]!;
+          assert.equal(line.observedCents, outcome === 'REVERSED' ? 0 : 7000);
+          assert.equal(line.posted, null);
+          assert.equal(line.outstanding, null);
+          assert.equal(line.differences, null);
+          assert.equal(result.variances, null);
+        }
+        if (outcome === 'ZERO') assert.equal(result.lines[0]!.outstanding, 7000);
         if (outcome === 'MISSING') {
           assert.deepEqual(result.unmatched, [first.event]);
           assert.equal(result.unlinked[0]?.control, 'SYN-X');
           assert.equal(result.unlinked[0]?.decision, 'posting/UNMATCHED');
           assert.equal(result.variances, null);
         }
+      }
+      for (const posted of [0, 6000, 7100]) {
+        const disputed = await check({
+          ...report, source: 'SYN-WORK-' + posted, rows: change({ workqueue: 'SYN-W', posted }),
+        });
+        assert.equal(disputed.lines[0]!.decision, 'posting/UNMATCHED');
+        assert.equal(disputed.lines[0]!.observedCents, posted);
+        assert.equal(disputed.lines[0]!.outstanding, null);
+        assert.equal(disputed.variances, null);
       }
       const offset = await check({ ...report, source: 'SYN-OFFSET', rows: [
         { ...first, co45: 2400, pr3: 600 },

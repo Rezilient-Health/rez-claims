@@ -42,11 +42,15 @@ function guidance(row: ServiceBoard[number]) {
       : 'Check the expected delivery with the sending partner.';
   }
   if (row.reason === 'Posting discrepancy')
-    return 'Compare the 835 with the posting report. Request a corrected report before closing. Do not repeat payment.';
+    return 'Verify each service against the corrected posting report and 835 before closing.';
   if (!row.alert) return 'Verify the source alert before proceeding.';
   return nextStep({ ...row.alert, kind: row.reason });
 }
 function PostingSummary({ posting }: { posting: NonNullable<ServiceBoard[number]['posting']> }) {
+  if (posting.services.some(s => s.reversed))
+    return <p>Posting reversed. Verify the original entry and bank activity before requesting a corrected report.</p>;
+  if (posting.services.some(s => s.workqueue))
+    return <p>Resolve the Epic workqueue entry before comparing totals.</p>;
   const diff = postingVariances(posting.services, posting.unlinked);
   if (!diff) return <p>Match the missing or unlinked services before comparing the posting.</p>;
   const offset = posting.posted === posting.remitted && diff.below > 0 && diff.above > 0;
@@ -79,14 +83,15 @@ function PostingBalances({ posting }: { posting: NonNullable<ServiceBoard[number
         <dd>{money(outstanding)}</dd>
       </dl>
       <h4>Posting differences by service</h4>
-      {!variances ? <p>Match all service lines before comparing totals.</p> :
+      {posting.services.some(s => s.workqueue)
+        ? <p>Reported amounts remain unallocated. The bank balance is unchanged.</p>
+        : !variances ? <p>Match all service lines before comparing totals.</p> :
         <dl>
           <dt>Payments below allowance</dt><dd>{money(variances.below)}</dd>
           <dt>Payments above allowance</dt><dd>{money(variances.above)}</dd>
           <dt>Adjustments below 835</dt><dd>{money(variances.adjustmentBelow)}</dd>
           <dt>Adjustments above 835</dt><dd>{money(variances.adjustmentAbove)}</dd>
         </dl>}
-      <p>Differences include reversals. The bank balance stays unchanged.</p>
       {posting.services.map((s) => (
         <div key={s.line}>
           <h4>
@@ -95,23 +100,23 @@ function PostingBalances({ posting }: { posting: NonNullable<ServiceBoard[number
           <dl>
             <dt>835 payment</dt>
             <dd>{money(s.allowed)}</dd>
-            <dt>Posted payment</dt>
+            <dt>{s.workqueue ? 'Reported payment' : 'Posted payment'}</dt>
             <dd>{s.posted === null ? 'Missing' : money(s.posted)}</dd>
             <dt>835 adjustment</dt>
             <dd>{money(s.adjusted)}</dd>
-            <dt>Posted adjustment</dt>
+            <dt>{s.workqueue ? 'Reported adjustment' : 'Posted adjustment'}</dt>
             <dd>{s.postedAdjustment === null ? 'Missing' : money(s.postedAdjustment)}</dd>
           </dl>
           {s.posted === null ? (
             <strong>Request the missing service record.</strong>
+          ) : s.workqueue ? (
+            <strong>{s.reversed ? 'Reversed in Epic. Do not repeat payment.' : 'Review the Epic workqueue entry.'}</strong>
           ) : (
             <>
-              {s.reversed && <p>Posting reversed.</p>}
               {s.posted !== s.allowed && (
                 <p>Payment differs by {money(Math.abs(s.allowed - s.posted))}.</p>
               )}
               {s.postedAdjustment !== s.adjusted && <p>Adjustment differs from the 835.</p>}
-              {s.workqueue && <p>Review the Epic workqueue entry.</p>}
               {!posting.lines.includes(s.line) && <p>Payment and adjustment match.</p>}
             </>
           )}
@@ -548,13 +553,19 @@ export function ServiceMonitor() {
                   )}
                   {row.clock.waiting && (
                     <p>
-                      {row.resolved ? 'Recovery verified. Resume work before closing.' : 'Waiting for a reply.'}{' '}
+                      {row.resolved ? row.posting
+                        ? 'Posting verified. Resume work before closing.'
+                        : 'Recovery verified. Resume work before closing.' : 'Waiting for a reply.'}{' '}
                       {row.clock.suspended
                         ? 'Service time is paused.'
                         : 'The service clock keeps running.'}
                     </p>
                   )}
-                  {!row.alert?.recovery && <p>
+                  {row.posting ? (
+                    <p>{row.resolved
+                      ? 'Review the corrected report before closing this follow-up. Closure does not move funds.'
+                      : guidance(row)}</p>
+                  ) : !row.alert?.recovery && <p>
                     {row.resolved
                       ? row.clock.waiting ? 'Review the recovery evidence.' : 'Recovery verified. Review the evidence before closure.'
                       : guidance(row) + ' Closure requires verified recovery.'}
