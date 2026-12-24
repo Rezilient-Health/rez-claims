@@ -2,7 +2,7 @@ import { incidentRecovery } from './incidentRecovery.js';
 import type { RecoveryCase } from '@rez-claims/contracts';
 import { deliveryRecovery } from './deliveryRecovery.js';
 import { isDeepStrictEqual } from 'node:util';
-import { checkedInvestigationSteps, requireClosedReview, reviewTimeline } from './reviewTimeline.js';
+import { checkedInvestigationSteps, requireClosedReview, receiptAuditEvents, reviewTimeline } from './reviewTimeline.js';
 import { localFundingExample, type DeliveryCase, type TimelineRequest } from '@rez-claims/contracts';
 import { clarificationRequest, clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
@@ -2983,6 +2983,7 @@ export function createLocalClaims(
             runs.map((r) => r.id),
           );
           const duplicates = await duplicateChecks(tx, patients, ackIssues, batch_id.in);
+          const archives = await receiptAuditEvents(tx, claims.map(c => c.receipt_id));
           const result = [];
           for (const run of runs) {
             const rows = claims
@@ -2991,6 +2992,7 @@ export function createLocalClaims(
                 ...c,
                 ...(reassessments.has(c.id) && eligibleForComparison(c) && reviewers.has(c.batch_id) &&
                   !patients.has(c.id) && !duplicates.issues.has(c.id) ? { reassessmentPending: true } : {}),
+                archiveEvent: archives.get(c.receipt_id),
                 parsed: c.canonical === null ? null : CanonicalClaim.safeParse(c.canonical).data,
               }))
               .map((c) => ({
@@ -3085,6 +3087,9 @@ export function createLocalClaims(
             receipt: c.receipt_id,
             receiptEvidence: {
               digest: c.receipt.sha256,
+              ...(c.archiveEvent && { record: {
+                id: c.archiveEvent.id, at: c.archiveEvent.at.toISOString(),
+              } }),
               action: c.receipt.duplicate_of ? 'DUPLICATE_RECEIVED' : 'FILE_ARCHIVED',
             },
             owner: c.owner,

@@ -49,10 +49,28 @@ type Item = {
   fingerprint: string | null;
   valid: boolean;
 };
+// Use the same archive and duplicate lineage checks for the worklist and export.
+// The view counts conflicting events before filtering on the expected actor.
+export async function receiptAuditEvents(tx: Prisma.TransactionClient, ids: string[]) {
+  type Archive = {
+    receipt: string; id: string; at: Date; actor: string;
+    action: 'FILE_ARCHIVED' | 'DUPLICATE_RECEIVED';
+  };
+  const rows = await tx.$queryRaw<Archive[]>`
+    SELECT h.receipt_id AS receipt, e.id, e.at, e.actor, e.action
+    FROM intake_history h
+    JOIN audit_events e ON e.entity_id=h.receipt_id
+    WHERE h.receipt_id=ANY(${ids}::uuid[]) AND h.verified AND h.linked
+      AND e.action IN ('FILE_ARCHIVED','DUPLICATE_RECEIVED')
+      AND e.employee_id IS NULL AND e.employee_role IS NULL`;
+  return new Map(rows.map(row => [row.receipt, row]));
+}
+
 async function lifecycleRows(
   tx: Prisma.TransactionClient,
   q: TimelineRequest,
   actions: Item[],
+  receipt: { at: Date; action: string; actor: string; id: string },
 ): Promise<Item[]> {
   const claim = await tx.local_claims.findUniqueOrThrow({
     where: { id: q.claim },
@@ -97,16 +115,6 @@ async function lifecycleRows(
   const entries = await tx.local_ledger_entries.findMany({
     where: { claim_id: q.claim, batch_id: q.batch },
   });
-  const archive = await tx.audit_events.findMany({
-    where: {
-      entity: 'inbound_file',
-      entity_id: claim.receipt_id,
-      action: claim.receipt.duplicate_of ? 'DUPLICATE_RECEIVED' : 'FILE_ARCHIVED',
-      actor: 'system',
-    },
-  });
-  const receipt = archive[0];
-  if (!receipt || archive.length !== 1) throw Error('INVALID_HISTORY');
   const shared = {
     owner: '',
     review: null,
@@ -387,7 +395,9 @@ export async function reviewTimeline(
     (!q.lifecycle && !actions.length && !steps.length)
   )
     throw Error('REFRESH_CLAIM');
-  const events = q.lifecycle ? await lifecycleRows(tx, q, actions) : [];
+  const receipt = (await receiptAuditEvents(tx, [c.receipt_id])).get(c.receipt_id);
+  if (!receipt) throw Error('INVALID_HISTORY');
+  const events = q.lifecycle ? await lifecycleRows(tx, q, actions, receipt) : [];
   const rows = [...events, ...actions, ...steps].sort(
     (a, b) => a.revision - b.revision || a.at.getTime() - b.at.getTime(),
   );

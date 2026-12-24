@@ -126,6 +126,7 @@ export function matchesTimeline(text: string, claim: LocalRuns[number]['claims']
     if (event && events.has(event)) return false;
     if (event) events.add(event);
     if (origin === 'Receipt') {
+      if (!evidence.record || event !== evidence.record.id || at !== evidence.record.at) return false;
       if (reason || employee || receiptSeen || rev !== 0 || action !== evidence.action || role !== 'system' ||
           !event || linked !== source || result !== 'Receipt recorded') return false;
       receiptSeen = true;
