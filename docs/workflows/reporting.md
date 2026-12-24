@@ -22,7 +22,11 @@ D -->|Approval timing| T1{Every approved claim has a receipt and subsequent or s
 T1 -->|Yes| T2[Show mean time to approval]
 T1 -->|No| T3[Withhold the affected mean in the report and daily CSV]
 D -->|Finance| F[Count blocked claims once and show concurrent bank and 835 issues separately]
-F --> G[Require independent posting evidence]
+F --> AMOUNTS{Approved amounts and payment evidence complete?}
+AMOUNTS -->|No| PAUSE[Withhold totals and daily export until verified]
+AMOUNTS -->|Yes| STAGE[Group each approved claim once. Compare net settlement, unsettled amounts and returns]
+STAGE --> TRACE[Open the payment record and verify all reported exceptions]
+TRACE --> G[Require independent posting evidence]
 G --> VALID{Finance scope, bank, 835 and service totals consistent with the reported status?}
 VALID -->|No| STOP[Withhold inconsistent report and close action. Recheck the source]
 VALID -->|Yes| G1{All service lines linked?}
@@ -61,3 +65,7 @@ T -->|Yes| N[Allow internal sample review and scoped CSV only]
 Internal synthetic review only. No Yuzu delivery, partner access, payment authority or production export. The employee role and selected audience determine sample scope. The stop-loss view covers only SYN-A for Finance and administration. Confirm the actual recipient, agreement, purpose, minimum fields, delivery channel, retention, access audit and plan terms before enabling a production route. Returns reduce net paid without changing the reference savings calculation.
 
 In **Operations → Reports → Queue aging**, open **Timing evidence** to compare UTC timestamps. The review threshold follows the first review event. A transfer changes only the team wait. Use **Incomplete timing only** with the team, stage and overdue filters to isolate missing or disputed records. Keep overdue alerts based on estimates or conflicting dates separate from confirmed overdue counts. Review the claim audit before acting. These filters do not modify ownership or pause a service clock.
+
+Use **Operations → Reports → Payment follow-up** to review approved claims in the selected date range and source. The billed amount in a stage includes only those approved claims. The wider payment position includes known charges on other submissions. Billed less approved describes the difference in this workflow. Confirm contractual adjustments against independent service evidence.
+
+Approved equals net settled plus outstanding. Outstanding includes unsettled and returned amounts exactly once. A settled payment awaiting an 835 can have zero outstanding bank balance and still require reconciliation. Select **Review payment** to inspect the underlying payment. A returned payment needs Finance review before any further action. Confirm Epic posting separately.

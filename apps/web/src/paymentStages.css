@@ -1,0 +1,27 @@
+.payment-stages {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:14px 0}
+.payment-stages .stage-empty,
+.payment-stages summary,
+.payment-stages .stage-claim {
+  display:flex;align-items:center;justify-content:space-between;gap:6px 14px;
+  flex-wrap:wrap;overflow-wrap:anywhere;padding:10px 14px;line-height:1.45;
+}
+.payment-stages .stage-empty {color:#485f7b}
+.payment-stages .stage-balance {border:1px solid #cdddf3;border-radius:10px;overflow:hidden}
+.payment-stages .stage-balance summary {
+  padding:10px 14px;color:var(--rez-action-blue);background:#f2f7ff;cursor:pointer;font-weight:600;min-height:46px;
+}
+.payment-stages summary::-webkit-details-marker {display:none}
+.payment-stages summary span {flex:1 1 190px}
+.payment-stages summary strong {color:var(--rez-primary);font-size:13px}
+.payment-stages summary::after {content:'+'}
+.payment-stages details[open] summary::after {content:'−'}
+.payment-stages summary:focus-visible {outline-offset:-3px}
+.payment-stages dl {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr));
+  gap:12px;margin:16px 14px 10px;overflow-wrap:anywhere;
+}
+.payment-stages dd {margin:3px 0;font-variant-numeric:tabular-nums}
+.payment-stages .stage-balance p {margin:10px 14px 14px;font-size:13px}
+.payment-stages .stage-claim {border-top:1px solid #dce6f2}
+.payment-stages .stage-claim small {color:#485f7b}
+.payment-stages .stage-balance > button {margin:10px 14px}

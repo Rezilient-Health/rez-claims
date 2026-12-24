@@ -288,3 +288,39 @@ test('a pre-receipt review preserves the alert but cannot establish elapsed wait
   assert.equal(estimate.review, 60001);
   assert.equal(estimate.team, null);
 });
+
+test('stage balances reconcile to the filtered daily report without counting returned funds twice', () => {
+  const rows = [
+    current,
+    { ...row(local.id, current.at), payment: 'RECONCILED', remit: 'ACKNOWLEDGED' },
+    { ...row(local.id, current.at), remit: 'ACKNOWLEDGED' },
+    { ...row(local.id, current.at), returned: true, remit: 'REJECTED' },
+    { ...row(local.id, current.at), payment:'RESERVED', dispatchOutcome:'REJECTED' as const },
+    { ...row(local.id, current.at), payment:'RESERVED' },
+    { ...row(local.id, current.at), claim:'HELD' },
+    disputed,
+  ];
+  const report = dailyReport({ ...data, rows }, {source:'local'});
+  const { stages } = paymentFollowUp(report.rows);
+  assert.equal(report.conflicts, 0);
+  assert.deepEqual(stages.map(s => s.items.length), [1,1,1,1,2]);
+  for (const key of ['billed','adjustment','paid','approvedCents','outstanding','returned'] as const) {
+    const sum = stages.reduce((total,s) => total + s.totals[key], 0);
+    assert.equal(sum, report.totals[key] - (key === 'billed' ? 30000 : 0));
+  }
+  const exceptions = stages.find(s => s.stage === 'exceptions')!;
+  assert.equal(exceptions.unsettled, 12500);
+  assert.equal(exceptions.totals.returned, 12500);
+  assert.equal(exceptions.totals.outstanding, 25000);
+  assert.deepEqual(exceptions.items[0]?.reasons, ['Bank return','835 rejected']);
+  assert.equal(stages.find(s => s.stage === 'remittance')?.totals.outstanding, 0);
+});
+
+test('missing or negative approved financial evidence blocks totals and daily export', () => {
+  for (const change of [{amount:null},{billed:null},{amount:-1},{billed:-1}]) {
+    const report = dailyReport({runs:[local], rows:[{...current,...change}]}, {});
+    assert.equal(report.conflicts, 1);
+    assert.equal(report.csv, null);
+    assert.deepEqual(report.evidence[0]?.reasons, ['Billed or approved amount']);
+  }
+});

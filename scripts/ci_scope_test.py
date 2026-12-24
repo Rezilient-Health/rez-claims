@@ -7,6 +7,11 @@ from ci_scope import DRILLS, changed, select
 
 
 class ValidationScope(unittest.TestCase):
+    def test_payment_stage_changes_run_bank_drill(self):
+        for path in ("apps/web/src/PaymentStages.tsx", "apps/web/src/paymentStages.css"):
+            plan = select("pull_request", {path})
+            self.assertTrue(plan["runtime"] and plan["bank"])
+
     def test_prose_and_catalog(self):
         with patch("ci_scope.git", side_effect=[
             b"README.md\0docs/STATUS.md\0",

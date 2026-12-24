@@ -342,6 +342,14 @@ await browserSandbox((lab) =>
       assert.equal(exports.length, 0);
       const followUp = page.getByRole('region',{name:'Payment follow-up'});
       await followUp.getByText('Evidence required').waitFor();
+      const exceptionStage = followUp.locator('.stage-balance').filter({hasText:'Review return or exception'});
+      await exceptionStage.locator('summary').click();
+      await exceptionStage.getByText('$125.00 outstanding').waitFor();
+      assert.ok(await exceptionStage.locator('summary').evaluate(el =>
+        parseFloat(getComputedStyle(el).paddingInlineStart) >= 12));
+      await exceptionStage.getByText('Unsettled · $125.00').waitFor();
+      assert.equal(await exceptionStage.getByRole('link').getAttribute('href'),
+        '/operations?tab=Payments&run=' + ids[1] + '&claim=' + second.id);
       await followUp.getByText(/Exception reasons/).click();
       await followUp.locator('.op-line').filter({hasText:'Payout rejected'}).getByText('1', {exact:true}).waitFor();
       await checkPhonePanel(page,followUp);
@@ -424,6 +432,7 @@ await browserSandbox((lab) =>
       assert.equal(await evidence.locator('.op-line').count(), 2);
       assert.equal(await daily.count(), 0);
       assert.equal(await page.getByRole('heading', { name: 'Payment position' }).count(), 0);
+      assert.equal(await followUp.count(), 0);
       await holds.getByText(/Reserved on pending or rejected instructions · .0.00/).waitFor();
       await checkPhonePanel(page, evidence);
       await evidence.locator('a[href="/operations?tab=Payments&run=' + ids[0] + '&claim=' + first.id + '"]').tap();
@@ -867,6 +876,20 @@ await browserSandbox((lab) =>
       await panel.getByText(returned.returnReference).waitFor();
       await checkPhonePanel(page, panel, 7);
       await checkResizing(page, panel);
+      await page.goto(root + '/operations?tab=Reports');
+      await exceptionStage.locator('summary').click({timeout:8000});
+      await exceptionStage.getByText('$250.00 outstanding').waitFor({timeout:8000});
+      await exceptionStage.getByText('Returned · $125.00').waitFor();
+      await exceptionStage.getByText('Unsettled · $125.00').waitFor();
+      assert.equal(await exceptionStage.getByRole('link').count(), 2);
+      for (const width of [320,1440]) {
+        await page.setViewportSize({width,height:880});
+        await checkPhonePanel(page,followUp);
+        if(process.env.PLAN_SHOTS)
+          await followUp.screenshot({path:process.env.PLAN_SHOTS+'stage-'+width+'.png'});
+      }
+      await exceptionStage.getByRole('link',{name:'Review payment for '+first.id.slice(0,8).toUpperCase()}).click();
+      await page.waitForURL('**/operations?tab=Payments&run='+ids[0]+'&claim='+first.id);
       await api.run('finance', { action: 'reserve', id: older.id, version: older.version + 1 });
       await page.setViewportSize({ width: 320, height: 760 });
       await page.goto(root + '/runs?batch=' + ids[2] + '&claim=' + older.id);
@@ -920,6 +943,7 @@ await browserSandbox((lab) =>
       await page.getByText(/Payment totals and the daily CSV are paused/).waitFor();
       assert.equal(await daily.count(), 0);
       assert.equal(await page.getByRole('heading', { name: 'Payment position' }).count(), 0);
+      assert.equal(await followUp.count(), 0);
       await checkPhonePanel(page, holds);
       await holds.getByRole('link', { name: 'Review claim' }).tap();
       await page.waitForURL('**/runs?batch=' + ids[2] + '&claim=' + older.id);

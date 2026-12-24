@@ -154,7 +154,9 @@ def select(event, paths):
             "packages/domain/src/bank.ts", "packages/integrations/src/SyntheticBank.ts",
             "packages/integrations/src/mock-bank.mjs",
         }))) or "dispatch_restore" in flags,
-        bank=(runtime and full) or "bank" in flags,
+        bank=(runtime and (full or bool(paths & {
+            "apps/web/src/PaymentStages.tsx", "apps/web/src/paymentStages.css",
+        }))) or "bank" in flags,
         diagrams=runtime or "diagrams" in flags,
         alerts=runtime or "alerts" in flags,
         managed=runtime or "managed" in flags,
