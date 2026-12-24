@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { reserveVoidControls } from './voidControls.js';
 import { postingCandidate } from './postingConfirmation.js';
 import { invalidVoidHistory } from './voidHistory.js';
@@ -341,20 +342,22 @@ export function createScheduleTasks(
               include: { review: { include: { event: true } } },
             });
             const decision = previous?.review;
+            // A restored task can retain the original fingerprint even if its
+            // stored evidence or audit history no longer supports the decision.
+            if (previous && (
+              previous.policy_revision !== policy.revision ||
+              !isDeepStrictEqual(previous.evidence, evidence) ||
+              (await tx.audit_events.count({ where: { entity: 'schedule_task', entity_id: previous.id } })) !==
+                (decision ? 1 : 0) ||
+              (decision && (!decision.confirmed || decision.event.actor !== 'benefits' ||
+                decision.event.entity !== 'schedule_task' || decision.event.entity_id !== previous.id ||
+                decision.event.action !== decision.outcome || decision.event.employee_role !== 'benefits' ||
+                !decision.event.employee_id || !['CONFIRM_PROVIDER','REQUEST_EVIDENCE'].includes(decision.outcome)))
+            )) throw Error('UNVERIFIED_PROVIDER_REVIEW');
             const awaitingHandoff = decision?.outcome === 'CONFIRM_PROVIDER'
               ? undefined : await retainDispute('benefits');
             if (decision?.outcome === 'CONFIRM_PROVIDER') {
-              const event = decision.event;
-              if (
-                !matched ||
-                !decision.confirmed ||
-                event.entity !== 'schedule_task' ||
-                event.entity_id !== previous?.id ||
-                event.action !== decision.outcome ||
-                event.employee_role !== 'benefits' ||
-                !event.employee_id
-              )
-                throw Error('UNVERIFIED_PROVIDER_REVIEW');
+              if (!matched) throw Error('UNVERIFIED_PROVIDER_REVIEW');
               providerEvent = decision.event_id;
             } else if (awaitingHandoff) {
               return awaitingHandoff;

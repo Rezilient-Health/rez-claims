@@ -1,3 +1,4 @@
+import { providerEvidence } from './providerEvidence.js';
 import { disputeHistory } from './dispute.js';
 import { invalidVoidHistory } from './voidHistory.js';
 import { payeeWorkspace } from './payeeWorkspace.js';
@@ -258,6 +259,7 @@ export function scheduleWorkspace(
         const rows = p
           ? await tx.$queryRaw<
               Array<{
+                signature: { fingerprint: string; evidence: unknown } | null;
                 steps: string[];
                 inspected: boolean;
                 guidanceDecided: boolean;
@@ -270,6 +272,7 @@ export function scheduleWorkspace(
                   guidance?: { provider: string; action: string };
                   participation?: unknown;
                   confirmedRoster?: string;
+                  providerEvent?: string;
                   rateEvidence?: { basis: string };
                   handoffTeam?: string;
                   assignmentHash?: string;
@@ -305,7 +308,22 @@ export function scheduleWorkspace(
                 outcome: string | null;
               }>
             >`
- SELECT COALESCE((
+ SELECT (
+   SELECT jsonb_build_object('fingerprint',old.fingerprint,'evidence',old.evidence)
+   FROM local_schedule_tasks old
+   JOIN local_schedule_reviews approval ON approval.task_id=old.id AND approval.confirmed
+   JOIN audit_events ev ON ev.id=approval.event_id AND ev.entity='schedule_task' AND ev.entity_id=old.id
+   WHERE ev.id::text=t.evidence->>'providerEvent' AND approval.outcome='CONFIRM_PROVIDER'
+     AND ev.action=approval.outcome AND ev.actor='benefits' AND ev.employee_role='benefits'
+     AND ev.employee_id IS NOT NULL AND old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal
+     AND old.policy_hash=t.policy_hash AND old.policy_revision=t.policy_revision AND old.revision<t.revision
+     AND old.evidence->>'owner'='benefits' AND old.evidence#>>'{participation,matched}'='true'
+     AND old.evidence#>>'{participation,version}'=t.evidence->>'confirmedRoster'
+     AND old.evidence->>'archive'=t.evidence->>'archive'
+     AND old.evidence->>'assignmentHash' IS NOT DISTINCT FROM t.evidence->>'assignmentHash'
+     AND NOT EXISTS (SELECT 1 FROM audit_events other WHERE other.entity='schedule_task'
+       AND other.entity_id=old.id AND other.id<>ev.id)
+ ) AS signature, COALESCE((
  SELECT jsonb_agg(jsonb_build_object(
    'revision',old.revision,'outcome',finding.outcome,
    'recordedAt',to_char(ev.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
@@ -418,6 +436,24 @@ export function scheduleWorkspace(
  AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id AND n.ordinal=t.ordinal AND n.revision>t.revision)
  ORDER BY r.outcome IS NOT NULL,t.id`
           : [];
+        // Inspect the approval for each row without fetching the entire archive
+        // queue. Rebuild the selected claim's exact Benefits evidence on open.
+        const invalidProviders = new Set<string>();
+        for (const {signature, data, taskId, receipt, ordinal} of rows) {
+          // Original Pricing comparisons under a roster policy always need
+          // a Benefits decision, even when both restored pointers are missing.
+          const required = employee.role === 'pricing' && p?.providerRoster && !data.followup;
+          if (!required && !data.providerEvent && !data.confirmedRoster) continue;
+          if (!signature || !p?.providerRoster || data.confirmedRoster !== p.providerRoster.version) {
+            invalidProviders.add(taskId);
+            continue;
+          }
+          if (verified?.task !== taskId || verified.hash !== data.archive) continue;
+          const evidence = providerEvidence(verified.item, p, verified.hash, data.assignmentHash);
+          if (!evidence.participation.matched || !isDeepStrictEqual(signature.evidence, evidence) ||
+              signature.fingerprint !== digest({ receiptId: receipt, ordinal, policyHash: digest(p), evidence }))
+            invalidProviders.add(taskId);
+        }
         const { invalid: damagedDisputes } = p && rows.length
           ? await disputeHistory(tx, rows.map(r => ({
               receipt: r.receipt, ordinal: r.ordinal, group: p.group,
@@ -451,10 +487,11 @@ export function scheduleWorkspace(
                   digest(host.assignments.get(r.receipt + '/' + r.ordinal)) ===
                     r.data.assignmentHash),
             )
-            .map(({ data, receipt, requested, guidanceDecided, providerHistory, ...row }) =>
-              damagedDisputes.has(receipt + '/' + row.ordinal) ? {
+            .map(({ data, receipt, requested, guidanceDecided, providerHistory, signature: _signature, ...row }) =>
+              invalidProviders.has(row.taskId) || damagedDisputes.has(receipt + '/' + row.ordinal) ? {
                 taskId: row.taskId, ordinal: row.ordinal, fingerprint: row.fingerprint,
-                revision: row.revision, form: data.form, reason: 'VERIFY_DISPUTE_HISTORY',
+                revision: row.revision, form: data.form,
+                reason: invalidProviders.has(row.taskId) ? 'VERIFY_PROVIDER_HISTORY' : 'VERIFY_DISPUTE_HISTORY',
                 steps: [], inspected: false, line: null, comparable: false, outcome: null,
                 disputes: [], matches: [], lines: [], guidance: null, amendment: null,
                 settlement: null, codingHistory: [], pricingHistory: [],

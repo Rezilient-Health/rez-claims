@@ -40,7 +40,7 @@ export function scheduleQueueItem(row: Row): {
   state: (typeof reviewStates)[number];
   next: string;
 } {
-  if (row.reason === 'VERIFY_VOID_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY')
+  if (row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_VOID_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY')
     return { state: 'Waiting', next: 'Operations review needed · Payment held' };
   if (row.participation) {
     if (row.outcome) return { state: 'Waiting', next: 'Await a revised roster from the source' };

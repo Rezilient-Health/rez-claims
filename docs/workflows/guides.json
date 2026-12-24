@@ -223,7 +223,7 @@
       ]
     ],
     "question": "Does the reply support every required match?",
-    "yes": "Confirm the finding and return the affected services for revalidation.",
+    "yes": "Confirm the finding. Before Pricing proceeds, verify one Benefits sign-off against the dated findings. Send discrepancies to Operations.",
     "no": "Keep unmatched lines on hold. Ask for a corrected or more complete roster.",
     "evidence": [
       "837 provider roles",
