@@ -10,7 +10,7 @@ Benefits can propose a version for a registered group, plan and code. Claims Rev
 
 When a change is pending, the assigned Claims reviewer or Benefits specialist sees its version and provision beside the recorded reply. Check the rule type, section, document version and dates. An exact match allows explicit linking. A different provision blocks shared submission and linking. Keep the finding on the individual claim if justified or return for clarification. Benefits reconciles the conflicting terms before a shared change. Linking never approves a request.
 
-A claim-only finding stays on the claim until an internal reviewer explicitly submits or links it. Each link inherits the verified responding authority, reference and receipt date. For a standalone proposal, Benefits enters those fields and confirms the written evidence. Editing any field clears that confirmation. Older proposals without dated evidence require rejection and resubmission. The reviewed snapshot and CSV retain the sources used for the decision.
+A claim-only finding stays on the claim until an internal reviewer explicitly submits or links it. When expanding a claim-only finding, confirm the employer and request revision separately. A changed employer, claim, base revision or pending target requires a fresh review. The impact sources and decision CSV retain the confirmed base. Earlier links have no recorded confirmation. Each link inherits the verified responding authority, reference and receipt date. For a standalone proposal, Benefits enters those fields and confirms the written evidence. Editing any field clears that confirmation. Older proposals without dated evidence require rejection and resubmission. The reviewed snapshot and CSV retain the sources used for the decision.
 
 In Change requests, open **Preview impact**. Compare each service line with the dated proposal. Expand the held, historical, unresolved and excluded groups. For an unlinked single-line hold, a different verified provision appears in the preview and decision export. Benefits reconciles it before disposition. The comparison preserves the original response and hold. A provision changes which evidence is required. It supplies no price. Retain the recorded payable and leave any financial adjustment undetermined pending adjudication. Before and After comparison show recorded amounts only. Missing or mismatched pricing appears as Unknown. The next check reflects the proposed provision, exclusion or prior payment. Older snapshots retain only their original fields. Review the source and dates, then explicitly confirm the snapshot. Refresh clears confirmation. A changed snapshot requires a new review.
 
@@ -66,9 +66,11 @@ flowchart TD
     RECHECK --> D
     F --> G{Written authority on file?}
     G -->|No| H[Internal owner requests evidence offline]
-    H -->|Response recorded| I[Benefits drafts a version]
+    H -->|Response recorded| I[Claims Review or Benefits records the written provision]
     G -->|Yes| I
-    I --> J[Compare versions and preview affected claims]
+    I --> SHARE{Shared review confirmed for this employer and revision?}
+    SHARE -->|No| LOCAL[Keep evidence on the claim only]
+    SHARE -->|Yes| J[Compare versions and preview affected claims]
     J --> BALANCE{All service lines agree with billed and payable totals?}
     BALANCE -->|Yes| P{Impact group}
     BALANCE -->|No| UNKNOWN[Withhold amounts and keep historical and excluded cases separate]

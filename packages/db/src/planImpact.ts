@@ -80,7 +80,8 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         conflicts.push('Missing dated source for request event ' + entry.id.slice(0, 8));
         return [];
       }
-      return [{ event: entry.id, claim: entry.claim, written: entry.written }];
+      return [{ event: entry.id, claim: entry.claim, written: entry.written,
+        ...(entry.confirmed_base != null && {confirmedBase:entry.confirmed_base}) }];
     });
   const rows: PlanImpactRow[] = [];
   for (const prior of requests) {

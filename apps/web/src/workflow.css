@@ -105,6 +105,19 @@
   border-radius: 10px;
   background: #f6f9ff;
 }
+.plan-shadow .shared-request small,
+.plan-shadow .shared-request label.zero-confirm {
+  margin: 0;
+  color: #425d79;
+  line-height: 1.45;
+}
+.plan-shadow .shared-request time {
+  white-space: nowrap;
+}
+.plan-shadow .shared-request label.zero-confirm {
+  padding: 8px 0;
+  color: #001e40;
+}
 .plan-shadow {
   border-top: 1px solid #c7d9f6;
   padding-top: 12px;

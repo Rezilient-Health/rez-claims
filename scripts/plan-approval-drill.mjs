@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { interruptInsert } from './interrupt-insert.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { planNote } from '@rez-claims/contracts';
+import { planNote, planDecisionCsv } from '@rez-claims/contracts';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
@@ -107,7 +107,7 @@ await browserSandbox((lab) =>
     assert.equal(preview.rows.filter((r) => !r.linked && r.status === 'held').length, 1);
     const second = await zero(ids[1]);
     await submit(second, linker);
-    await store.planChange({action:'link', claim:second.id, revision:second.version, target:draft.id},
+    await store.planChange({action:'link', group, base:1, confirmed:true, claim:second.id, revision:second.version, target:draft.id},
       'reviewer',linker);
     const baseline = await fingerprint();
     const linked = await store.planImpact(draft.id, 'admin', admin);
@@ -283,6 +283,8 @@ await browserSandbox((lab) =>
     );
     assert.deepEqual(await store.planDecision(decision.id, 'admin', admin), saved);
     assert.equal(saved.impact.digest, linked.digest);
+    assert.deepEqual(saved.impact.sources.map(s=>s.confirmedBase).sort(),[0,1]);
+    assert.match(planDecisionCsv(saved),/Shared request confirmed against v1/);
     assert.equal(saved.rechecks.length, 2);
     assert.ok(saved.rechecks.every((r) => r.finding === 'BUNDLE'));
     await assert.rejects(store.planChange(approve, 'admin', admin), /STALE/);

@@ -519,7 +519,7 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     const amendedFinding=await store.planFinding(second.id,'reviewer');
     assert.equal(amendedFinding.request,amendment.id);
     assert.equal(amendedFinding.canLink,false);
-    await assert.rejects(store.planChange({action:'link',claim:second.id,revision:amendedFinding.revision},'reviewer'),/STALE/);
+    await assert.rejects(store.planChange({action:'link',group,base:2,confirmed:true,claim:second.id,revision:amendedFinding.revision},'reviewer'),/STALE/);
     const preserved=await current(ids[1]);
     assert.equal(preserved.updates.find(u=>u.plan_record?.step==='VERIFY').plan_record.ruleId,proposal.id);
     assert.deepEqual([preserved.claim,preserved.payment,preserved.remit],['HELD','NONE','NONE']);

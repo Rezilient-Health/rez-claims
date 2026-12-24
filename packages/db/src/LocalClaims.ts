@@ -1016,8 +1016,8 @@ export function createLocalClaims(
       });
       if (command.planCheck?.submitRule) {
         const { group, base, target } = command.planCheck.submitRule;
-        await savePlanChange(tx, { action: 'link', claim: id, revision, ...(target && { target }) },
-          role, employee, { group, base });
+        await savePlanChange(tx, { action: 'link', claim: id, revision, group, base,
+          confirmed: command.planCheck.confirmed, ...(target && { target }) }, role, employee);
       }
       if (confirmedReview) {
         await tx.local_review_confirmations.create({ data: {

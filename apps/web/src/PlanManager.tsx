@@ -127,6 +127,7 @@ export function ProvisionConflict({ row }: { row: PlanFinding }) {
 }
 
 export function ClaimPlan({ id, revision, recorded }: { id: string; revision: number; recorded?: PlanReference }) {
+  const [consent, setConsent] = useState('');
   const plan = recorded?.plan;
   const q = useClaimPlan(id, revision);
   const change = usePlanChange();
@@ -134,6 +135,12 @@ export function ClaimPlan({ id, revision, recorded }: { id: string; revision: nu
   if (q.isError || (row && row.revision !== revision))
     return <small>Plan comparison unavailable. Refresh the claim before linking.</small>;
   if (!row) return <small>Checking plan history…</small>;
+  const link = row.canLink && row.claim === id && row.group && row.linkBase !== undefined && recorded &&
+    row.plan === recorded.plan ? {
+      action: 'link' as const, claim:id, revision, group:row.group, base:row.linkBase,
+      ...(row.candidate && {target:row.candidate}),
+    } : undefined;
+  const scopeKey = JSON.stringify([link, recorded, row.date, row.service]);
   const groupConflict = row.status === 'Group conflict';
   const historical = row.linkedStatus === 'Historical comparison';
   const request = groupConflict ? undefined : historical ? row.request : row.linked ?? row.candidate ?? row.request;
@@ -214,23 +221,29 @@ export function ClaimPlan({ id, revision, recorded }: { id: string; revision: nu
           for the returned version.
         </small>
       )}
-      {row.pending && <PendingProvision pending={row.pending} recorded={recorded} />}
-      {row.canLink && (
-        <button
-          type="button"
-          disabled={change.isPending || q.isFetching}
-          className="claim-button"
-          onClick={() =>
-            change.mutate({
-              action: 'link',
-              claim: id,
-              revision,
-              ...(row.candidate && { target: row.candidate }),
-            })
-          }
-        >
-          {row.candidate ? 'Link existing change request' : 'Create plan change request'}
-        </button>
+      {row.pending && !link && <PendingProvision pending={row.pending} recorded={recorded} />}
+      {link && recorded && (
+        <section className="pending-provision shared-request" aria-label="Shared rule request">
+          <strong>{link.target ? 'Matching change request' : 'Request a shared rule'}</strong>
+          <small>{link.group} · {row.service} · <time>{row.date}</time></small>
+          <small>{ruleTypes[recorded.kind][0]} · {recorded.plan} · Section {recorded.section} · Document {recorded.version}</small>
+          <small><time>{recorded.start}</time> through <time>{recorded.end}</time></small>
+          <small>{link.target ? 'Pending revision '+link.base : 'Proposed revision '+(link.base+1)} · Independent approval required. Payment stays on hold.</small>
+          <label className="zero-confirm">
+            <input type="checkbox" checked={consent === scopeKey}
+              disabled={change.isPending || q.isFetching}
+              onChange={e => setConsent(e.target.checked ? scopeKey : '')} />
+            <span>I verified the employer and provision for shared review.</span>
+          </label>
+          <button type="button" className="claim-button"
+            disabled={change.isPending || q.isFetching || consent !== scopeKey}
+            onClick={() => {
+              setConsent('');
+              change.mutate({...link, confirmed:true});
+            }}>
+            {link.target ? 'Link existing change request' : 'Create plan change request'}
+          </button>
+        </section>
       )}
       {!groupConflict && row.linkedStatus && (
         <small role="status">
@@ -882,6 +895,8 @@ function ImpactRows({ data, decision }: { data: PlanImpact; decision?: PlanEvent
                 {source.claim ? 'Claim ' + source.claim.slice(0, 8) : 'Plan proposal'}
               </strong>
               <span>{writtenSummary(source.written)}</span>
+              {source.confirmedBase !== undefined &&
+                <small>Shared request confirmed · {source.confirmedBase ? 'Base revision '+source.confirmedBase : 'First revision'}</small>}
             </div>
           ))}
         </details>
