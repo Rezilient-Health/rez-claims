@@ -92,9 +92,16 @@ function fixture(id: string, person: string | null, dates = [start]) {
   };
 }
 
-// The preview may only access a single read operation. No mutable delegate is available.
+// Allow the claim read and the batch-scoped identity check only.
 function reader(...claims: ReturnType<typeof fixture>[]) {
-  return { local_claims: { findMany: async () => claims } } as unknown as Parameters<
+  return {
+    local_claims: { findMany: async () => claims },
+    $queryRaw: async (sql: TemplateStringsArray, _join: unknown, _filter: unknown, batches: { values: string[][] }) => {
+      assert.match(sql.join(' '), /SELECT id, problems/);
+      assert.deepEqual(batches.values, [[...new Set(claims.map(c => c.batch_id))]]);
+      return claims.filter(c => !c.person_id).map(c => ({ id: c.id, problems: ['MISSING_LINK'] }));
+    },
+  } as unknown as Parameters<
     typeof impact
   >[0];
 }
@@ -127,6 +134,8 @@ test('plan impact preserves dated line distinctions, isolates prior payments and
   assert.equal(result.rows[1]?.payableCents, 0);
   assert.equal(result.rows[2]?.lineNo, 2);
   assert.equal(result.rows[4]?.group, 'SYN-B');
+  assert.equal(result.rows[5]?.reason, 'Patient link needs verification');
+  assert.equal(result.rows[5]?.payableCents, null);
   assert.deepEqual(result.conflicts, []);
   assert.equal(result.sources?.length, 1);
   const absent = await impact(tx, { ...lib, events: [{ ...draft, written: null }] }, target);
