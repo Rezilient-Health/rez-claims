@@ -64,7 +64,7 @@
       [
         "Administrator",
         "Check the route",
-        "Check direction and folder access. For signed callbacks, test the signature, event time and retries offline."
+        "Check direction and folder access. Verify callback signatures, timing and retries offline. Test bank reads separately from payout retries."
       ],
       [
         "Integrations",

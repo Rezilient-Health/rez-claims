@@ -39,6 +39,24 @@ await browserSandbox(async ({ url, root, db }) => {
       await page.getByRole('heading', { name: /^Integration routes/ }).waitFor();
       assert.equal(await panel.isVisible(), false);
       const editor=page.locator('.connection-editor');
+      await editor.getByRole('button',{name:/Settlement and returns/}).click();
+      const statusPath = editor.getByLabel('API path');
+      const originalPath = await statusPath.inputValue();
+      await statusPath.fill('rez-claims-demo/finance/returns/');
+      await editor.getByRole('button',{name:'Test synthetic route'}).click();
+      const statusResult = editor.getByRole('status');
+      await statusResult.getByText(/Read status only/).waitFor();
+      await statusResult.getByText(/Matched settlement and return/).waitFor();
+      const priorSize = page.viewportSize();
+      for (const width of [1440,320]) {
+        await page.setViewportSize({width,height:860});
+        assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth));
+        if (process.env.CERT_SHOTS)
+          await editor.screenshot({path:process.env.CERT_SHOTS+'bank-'+width+'.png'});
+      }
+      await page.setViewportSize(priorSize);
+      await statusPath.fill(originalPath);
+      await statusResult.waitFor({state:'hidden'});
       await editor.getByRole('button',{name:/835 acknowledgments/}).click();
       await editor.getByLabel('Connection type').selectOption('HTTPS');
       await editor.getByLabel('Authentication').selectOption('Signed webhook');

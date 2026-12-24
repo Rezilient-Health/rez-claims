@@ -28,13 +28,26 @@ async function bankReply(response: Response, error: string) {
 // Single fictional USD account and fixed payee. No account or routing data accepted.
 export class SyntheticBank implements BankPort {
   readonly kind = 'loopback-claims-bank' as const;
+  private readonly paths: Record<'funding' | 'status' | 'payout', string>;
   constructor(
     private readonly port: number,
     private readonly token: string,
     private readonly send: typeof fetch = fetch,
+    paths = {
+      funding: 'rez-claims-demo/bank/funding/',
+      status: 'rez-claims-demo/bank/status/',
+      payout: 'rez-claims-demo/bank/payout/',
+    },
   ) {
     if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^[a-f0-9]{64}$/.test(token))
       throw Error('INVALID_TEST_BANK');
+    this.paths = { funding: paths.funding, status: paths.status, payout: paths.payout };
+    const values = Object.values(this.paths);
+    if (values.some((path, index) =>
+      typeof path !== 'string' || path.length > 140 ||
+      !/^rez-claims-demo\/(?:[a-z0-9_-]+\/){1,8}$/.test(path) ||
+      values.some((other, i) => i !== index && path.startsWith(other))))
+      throw Error('INVALID_TEST_BANK_PATH');
   }
   private async request(path: string, payment?: Payout) {
     const headers = new Headers({ authorization: 'Bearer ' + this.token });
@@ -42,7 +55,7 @@ export class SyntheticBank implements BankPort {
       headers.set('Idempotency-Key', payment.clientReference);
       headers.set('Content-Type', 'application/json');
     }
-    return this.send('http://127.0.0.1:' + this.port + '/rez-claims-demo/bank/' + path, {
+    return this.send('http://127.0.0.1:' + this.port + '/' + path, {
       redirect: 'error',
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),
@@ -59,7 +72,7 @@ export class SyntheticBank implements BankPort {
     });
   }
   async availableCents(): Promise<number> {
-    const response = await this.request('funding/');
+    const response = await this.request(this.paths.funding);
     if (response.status !== 200) throw Error('BANK_UNAVAILABLE');
     const row = await bankReply(response, 'INVALID_BALANCE');
     if (!exactFields(row, ['currency', 'availableCents'])) throw Error('INVALID_BALANCE');
@@ -78,8 +91,8 @@ export class SyntheticBank implements BankPort {
     if (!uuid(clientReference) || !Number.isSafeInteger(amountCents) || amountCents <= 0)
       throw Error('INVALID_PAYOUT');
     const response = create
-      ? await this.request('payout/', { clientReference, amountCents })
-      : await this.request('status/' + clientReference);
+      ? await this.request(this.paths.payout, { clientReference, amountCents })
+      : await this.request(this.paths.status + clientReference);
     if (!create && response.status === 404) {
       // A missing route, generic error or stale response cannot prove absence.
       const missing = await bankReply(response, 'BANK_OUTCOME_UNKNOWN');

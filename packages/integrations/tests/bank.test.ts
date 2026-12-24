@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { submitReserved } from '@rez-claims/domain';
-import { SyntheticBank } from '@rez-claims/integrations';
+import { bankRouteLab, SyntheticBank } from '@rez-claims/integrations';
 const payment = { clientReference: randomUUID(), amountCents: 12500 };
 const bank = (send: typeof fetch) => new SyntheticBank(9999, 'a'.repeat(64), send);
 
@@ -264,4 +264,21 @@ test('direct sandbox submission uses the validated values for the idempotency ke
     return Response.json({ ...payment, currency: 'USD', state: 'ACCEPTED', bankReference: randomUUID() });
   });
   assert.equal((await client.submit(input)).state, 'ACCEPTED');
+});
+
+test('inbound bank checks cannot submit payments or read a different route', async () => {
+  for (const flow of ['funding', 'status']) {
+    const lab = await bankRouteLab(flow, 'rez-claims-demo/finance/' + flow + '/');
+    try {
+      await assert.rejects(lab.client.submit(payment), /BANK_UNAVAILABLE/);
+      if (flow === 'status') await assert.rejects(lab.client.availableCents(), /BANK_UNAVAILABLE/);
+      else await assert.rejects(lab.client.lookup(payment), /BANK_UNAVAILABLE/);
+      assert.equal(lab.submissions(), 0);
+    } finally {
+      lab.close();
+    }
+  }
+  for (const invalid of ['https://example.invalid/', 'rez-claims-demo/../', 'rez-claims-demo/'])
+    await assert.rejects(bankRouteLab('status', invalid), /INVALID_TEST_BANK_PATH/);
+  await assert.rejects(bankRouteLab('inbound', 'rez-claims-demo/file/'), /INVALID_TEST_BANK_PATH/);
 });
