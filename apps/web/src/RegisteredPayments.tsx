@@ -11,6 +11,7 @@ import {
   RegisteredReport,
   registeredCsv,
   employerSavings,
+  compareEmployerSavings,
   type Overview,
 } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
@@ -515,6 +516,7 @@ function Comparison({
       : 'No approved claims';
   const delta = (value: number) =>
     (value < 0 ? '−' : value > 0 ? '+' : '') + money(Math.abs(value));
+  const comparison = group ? compareEmployerSavings({ current, baseline }, group) : null;
   return (
     <>
       <p>
@@ -534,6 +536,44 @@ function Comparison({
           </span>
         )}
       </div>
+      {comparison && (
+        <section className="site-comparison" aria-label="Employer savings comparison">
+          <strong>{group} · Change in sample savings</strong>
+          <div>
+            {([['Baseline', previous], ['Selected', selected]] as const).map(([label, t]) => (
+              <div key={label}>
+                <b>{label}</b>
+                {t ? (
+                  <>
+                    <span>People {t.people} · Claims {t.claims} · Lines {t.lines}</span>
+                    <span>Approved {money(t.approved)}</span>
+                    <span>Settled {money(t.settled)} · Returned {money(t.returned)}</span>
+                    <span>Net paid {money(t.net)}</span>
+                    <span>Outstanding balance {money(t.outstanding)}</span>
+                  </>
+                ) : <span>No matched approvals</span>}
+              </div>
+            ))}
+          </div>
+          {comparison.change === undefined ? (
+            <p>Savings change unavailable. {comparison.reason}</p>
+          ) : (
+            <>
+              <p>{comparison.after.source} · Revision {comparison.after.revision}</p>
+              <p>Reference {money(comparison.before.amount)} → {money(comparison.after.amount)}</p>
+              <strong>
+                Savings {money(comparison.before.savings)} → {money(comparison.after.savings)}
+                <br />
+                Change <span style={{ whiteSpace: 'nowrap' }}>{delta(comparison.change)}</span>
+              </strong>
+            </>
+          )}
+          <p>
+            Savings equal the reference less approved charges. Changes can reflect different
+            services or claim counts. Unassigned claims are excluded. Returns affect funding only.
+          </p>
+        </section>
+      )}
       {[group ? group + ' · Employer total' : 'All approved claims', ...labels].map((label, i) => (
         <div className="op-line" key={label}>
           <strong>{label}</strong>

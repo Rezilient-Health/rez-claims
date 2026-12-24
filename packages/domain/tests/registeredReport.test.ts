@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { firstServiceInPeriod, registeredReport, coverageLookup } from '@rez-claims/domain';
-import { EmployerChange, RegisteredReport, employerSavings } from '@rez-claims/contracts';
+import { EmployerChange, RegisteredReport, employerSavings, compareEmployerSavings } from '@rez-claims/contracts';
 
 const batch = crypto.randomUUID(),
   personId = crypto.randomUUID();
@@ -339,4 +339,44 @@ test('employer savings require every plan in one revision and exclude other empl
   }
   delete report.groups.find(p => p.plan === 'SYN-Y')!.benchmark;
   assert.equal(employerSavings(report, 'SYN-A'), null);
+});
+
+
+test('compare employer savings only for matching periods, references and complete lines', () => {
+  const site = { system: 'SYN-SYSTEM', location: 'SYN-NORTH' };
+  const id = crypto.randomUUID(), digest = 'b'.repeat(64);
+  const group = 'SYN-A', plan = 'SYN-X';
+  const run = (amount: number) => {
+    const batch = crypto.randomUUID();
+    return registeredReport(batch, [{
+      ...claim, id, site, dates: ['2026-01-01'], source: { digest, lines: [1] },
+    }], [
+      EmployerChange.parse({ ...term, group, plan }),
+      EmployerChange.parse({
+        action: 'add_route', revision: 1, group, plan, ...site,
+        contract: 'SYN-C', funding: 'SYN-F', schedule: 'SYN-S', start: term.start, end: term.end,
+      }),
+    ], { settled: 6000, returned: 0 }, {
+      mode: 'synthetic-reference', source: 'SYN-BASE', revision: 2, confirmed: true,
+      entries: [{ batch, claim: id, digest, group, plan, ...site, line: 1, date: '2026-01-01', amount }],
+    });
+  };
+  const baseline = run(9000), current = run(5000);
+  const compare = () => compareEmployerSavings({ current, baseline }, group);
+  assert.equal(compare().change, -4000);
+  assert.equal(compareEmployerSavings({ current, baseline: current }, group).change, undefined);
+  assert.match(compareEmployerSavings({ current, baseline }, 'SYN-B').reason!, /Neither run/);
+  baseline.period = { from: '2026-01-01', through: '2026-01-31' };
+  assert.match(compare().reason!, /service period/);
+  current.period = baseline.period;
+  assert.equal(compare().change, -4000);
+  const b = baseline.groups[0]!.benchmark!;
+  b.revision++;
+  assert.match(compare().reason!, /revision/);
+  b.revision--;
+  b.amount = Number.MAX_SAFE_INTEGER;
+  current.groups[0]!.benchmark!.amount = 0;
+  assert.equal(compare().change, -Number.MAX_SAFE_INTEGER);
+  delete baseline.groups[0]!.benchmark;
+  assert.match(compare().reason!, /baseline needs/);
 });
