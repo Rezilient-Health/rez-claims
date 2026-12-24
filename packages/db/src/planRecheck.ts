@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { balancedReview, pricingDigest } from './planImpact.js';
+import { balancedReview, pricingDigest, sameEnrollment } from './planImpact.js';
 import { CanonicalClaim, LocalReview, type PlanEvent, type PlanImpact } from '@rez-claims/contracts';
 import { resolvePlan, type Enrollment } from '@rez-claims/domain';
 import type { Prisma } from './generated/prisma/client.js';
@@ -53,6 +53,8 @@ export async function recheckHeldLines(
       !claim ||
       claim.version !== row.revision ||
       claim.pricing !== row.pricingDigest ||
+      !row.date || !sameEnrollment(row.claim,row.enrollmentDigest, lib.coverage, claim.person_id,
+        claim.parsed.syntheticParties?.groupNumber, row.date, published.at) ||
       claim.batch_id !== row.batch ||
       !line?.code ||
       line.code !== row.service ||

@@ -1120,6 +1120,11 @@ const requestLabels: Record<PlanStep, string> = {
   VERIFY: 'Reference verified',
 };
 
+function datedText(text:string) {
+  return text.split(/(\b\d{4}-\d{2}-\d{2}\b)/).map((part,index) =>
+    index % 2 ? <time key={index}>{part}</time> : part);
+}
+
 function HistoryRows({ id }: { id: string }) {
   const q = usePlanData('?history=' + id, ClaimPlanHistory);
   const [selection, select] = useState('');
@@ -1143,8 +1148,8 @@ function HistoryRows({ id }: { id: string }) {
               <small>Published {new Date(r.publication.at).toLocaleDateString()}</small>
             </>
           )}
-          <span>{planSummary(r.reference)}</span>
-          <small>{r.written ? writtenSummary(r.written) : 'Written source unavailable'}</small>
+          <span>{datedText(planSummary(r.reference))}</span>
+          <small>{r.written ? datedText(writtenSummary(r.written)) : 'Written source unavailable'}</small>
         </div>
       ))}
       {q.data.correspondence.length > 0 && (
@@ -1159,9 +1164,9 @@ function HistoryRows({ id }: { id: string }) {
                   {new Date(r.at).toLocaleString()}
                 </small>
                 {r.reason && <span>{r.clarification?.text ?? planReasons[r.reason]}</span>}
-                {r.reference && <span>{planSummary(r.reference)}</span>}
-                {r.written && <small>{writtenSummary(r.written)}</small>}
-                {r.absence && <small>{absenceSummary(r.absence)}</small>}
+                {r.reference && <span>{datedText(planSummary(r.reference))}</span>}
+                {r.written && <small>{datedText(writtenSummary(r.written))}</small>}
+                {r.absence && <small>{datedText(absenceSummary(r.absence))}</small>}
               </li>
             ))}
           </ol>
@@ -1191,16 +1196,22 @@ function HistoryRows({ id }: { id: string }) {
             {new Date(r.at).toLocaleString()} · Claim revision {r.revision}
           </small>
           <span>
-            Line {r.lineNo} · {r.service} · {r.date}
+            Line {r.lineNo} · {r.service} · <time>{r.date}</time>
           </span>
+          {r.reviewedEnrollment && (
+            <small>Enrollment at review · {r.reviewedEnrollment.group} · {datedText(r.reviewedEnrollment.period)}</small>
+          )}
+          {!r.reviewedEnrollment?.bound && (
+            <small>Historical comparison only. Verify the patient and dated coverage before a new review.</small>
+          )}
           {r.prior && (
             <small>
-              Before{r.priorVersion && ` v${r.priorVersion}`} · {planSummary(r.prior)}
+              Before{r.priorVersion && ` v${r.priorVersion}`} · {datedText(planSummary(r.prior))}
             </small>
           )}
-          <span>Compared v{r.version} · {planSummary(r.reference)}</span>
+          <span>Compared v{r.version} · {datedText(planSummary(r.reference))}</span>
           <small>
-            Proposal source · {r.proposalSource ? writtenSummary(r.proposalSource) : 'Unavailable'}
+            Proposal source · {r.proposalSource ? datedText(writtenSummary(r.proposalSource)) : 'Unavailable'}
           </small>
           {r.nextCheck && <small>At publication · {r.nextCheck}</small>}
           <small>Recorded payable · {lineAmount(r.recordedCents)}</small>

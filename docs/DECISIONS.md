@@ -36,9 +36,9 @@ Benefits or Claims Review records dated written confirmation internally. Keep th
 
 ## Contract evidence
 
-Open · Lane 3.9 · RP-1730 · R06, R07 and R09 · December 21, 2026
+Open · Lane 3.9 · RP-1730 · R06, R07 and R09 · December 23, 2026
 
-The initiative owner should obtain dated written answers from the contracting parties. Benefits or Claims Review records the response internally. Pricing independently reproduces the expected results. Keep each affected method disabled until its owner approves the exact scope, version and examples.
+The initiative owner should obtain dated written answers from the contracting parties. Benefits or Claims Review records the response internally. Finance handles rate review through the Pricing role and independently reproduces the expected results. Keep each affected method disabled until its owner approves the exact scope, version and examples.
 
 | Decision | Evidence needed | Interim handling |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ The initiative owner should obtain dated written answers from the contracting pa
 | Bundling and zero pay | Supply bundled and separately payable examples, valid modifier exceptions and required supporting records. Confirm member liability separately. | A written provision changes the evidence check only. |
 | Publication and overrides | Name eligible authors, independent approvers and override limits. Supply an amendment, rollback and previously paid correction with documented authority. | Keep production publication and manual financial overrides disabled. Route settled differences to Finance. |
 
-Record each signed answer with scope, revision, approver, date, controlled evidence reference, expected cents by line and test result. Revalidate affected cases before any release decision.
+Record each signed answer with the responding authority, approver, employer, effective period, document section, revision, date and controlled evidence reference. Compare the expected cents for each line, adjustment and total with the calculated results. Revalidate affected cases and obtain independent approval for that exact scope and revision before release. A successful comparison alone cannot authorize pricing or payment.
 
 ## Financial authority and deadlines · RP-1802 · R09
 

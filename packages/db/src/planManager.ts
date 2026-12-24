@@ -1,3 +1,4 @@
+import { patientLinkIssues, patientLinkFindings } from './patientLinkIssues.js';
 import { planHistory } from './planHistory.js';
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
@@ -17,7 +18,7 @@ import {
 } from '@rez-claims/contracts';
 import { claimForm, planRoute, resolvePlan, scheduleHold } from '@rez-claims/domain';
 import type { PrismaClient, Prisma } from './generated/prisma/client.js';
-import { balancedReview, impact, pricingDigest, serviceDigest } from './planImpact.js';
+import { balancedReview, impact, pricingDigest, serviceDigest, sameEnrollment } from './planImpact.js';
 import { recheckHeldLines } from './planRecheck.js';
 import { verifiedEmployerHistory } from './employerEvidence.js';
 
@@ -51,6 +52,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
     where: { id },
     include: { updates: { orderBy: { revision: 'desc' } } },
   });
+  if ((await patientLinkFindings(tx,undefined,id)).size) throw Error('STALE');
   const claim = parseCanonicalClaim(c.canonical);
   const lines = claim.lines;
   const line = lines[0];
@@ -483,8 +485,10 @@ export function planManager(db: PrismaClient) {
                 ] as const,
             ),
           );
+          const invalidLinks = await patientLinkIssues(tx,[...new Set(checks.map(c=>c.batch_id))]);
           const result: PlanReassessments = [];
           for (const check of checks) {
+            if (invalidLinks.has(check.claim)) continue;
             const team =
               check.escalated && check.owner === 'BENEFITS'
                 ? 'Benefits'
@@ -517,6 +521,8 @@ export function planManager(db: PrismaClient) {
               continue;
             if (row.pricingDigest && pricingDigest({ lines, billedCents: billed }, review) !== row.pricingDigest) continue;
             if (row.serviceDigest && serviceDigest(service, review, index) !== row.serviceDigest) continue;
+            if (!sameEnrollment(row.claim,row.enrollmentDigest,lib.coverage,check.person_id,
+              check.submitted_group ?? undefined,row.date,now)) continue;
             const match = resolvePlan(lib.events, lib.coverage, {
               personId: check.person_id,
               submittedGroup: check.submitted_group ?? undefined,
