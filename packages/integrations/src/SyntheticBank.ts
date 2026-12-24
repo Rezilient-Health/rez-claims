@@ -78,7 +78,7 @@ export class SyntheticBank implements BankPort {
     if (!uuid(clientReference) || !Number.isSafeInteger(amountCents) || amountCents <= 0)
       throw Error('INVALID_PAYOUT');
     const response = create
-      ? await this.request('payout/', p)
+      ? await this.request('payout/', { clientReference, amountCents })
       : await this.request('status/' + clientReference);
     if (!create && response.status === 404) {
       // A missing route, generic error or stale response cannot prove absence.

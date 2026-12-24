@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.2 Payment runs · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.3 Bank connector · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 5.3 Bank connector · RP-1750
+
+Capture the instruction amount, reference and pending status together before looking up a transfer. If the instruction is pending, query only the original reference. An absent result after authorization leaves the payment pending. A new instruction requires confirmed absence, sufficient funds and a committed Finance authorization. The sandbox uses the same validated reference in the request and its idempotency key. An older snapshot missing both authorization and a timeline entry routes to Finance for bank verification first. Both restore timings produced one test instruction, one 835 and one reconciliation. Live bank access remains disabled.
 
 ## December 24 · 5.2 Payment runs · RP-1750
 
@@ -885,17 +889,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.1 Funding and payees · PR #373 |
-| Current item | 5.2 Payment runs · RP-1750 |
+| Previous item | 5.2 Payment runs · PR #374 |
+| Current item | 5.3 Bank connector · RP-1750 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-funding-authority / 180537b |
-| Scope / paths | Finance payment group checks · G1 |
-| Next concrete step | Verify sandbox bank authorization, retry safety and status lookup. |
-| Next item in phase | 5.3 Bank connector · RP-1750 |
-| Next queued package | 5.3 Bank connector · RP-1750 |
+| Branch / base | work/rp-1750-dispatch-snapshot / b5392fc |
+| Scope / paths | Bank lookup and timeout recovery · G1 |
+| Next concrete step | Verify ledger postings, settlement, returns and reversal references. |
+| Next item in phase | 5.4 Ledger and settlement · RP-1751 |
+| Next queued package | 5.4 Ledger and settlement · RP-1751 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 544 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 547 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

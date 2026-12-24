@@ -195,3 +195,73 @@ test('dispatch reports the verified rejection even if the adapter mutates its or
     reply.state = 'ACCEPTED';
   }), /BANK_REJECTED/);
 });
+
+test('a pending lookup stays lookup-only when the source changes during the bank call', async () => {
+  const row = { payment: { ...payment }, pending: true };
+  const actions: string[] = [];
+  const client = {
+    kind: 'loopback-claims-bank' as const,
+    async lookup() {
+      row.pending = false;
+      return null;
+    },
+    async availableCents() {
+      actions.push('balance');
+      return payment.amountCents;
+    },
+    async submit() {
+      actions.push('post');
+      return { ...payment, state: 'ACCEPTED' as const, bankReference: randomUUID() };
+    },
+  };
+  await assert.rejects(dispatchReserved(client, async step => {
+    actions.push(typeof step === 'string' ? step : 'record');
+    return step === 'inspect' ? row : undefined;
+  }), /BANK_OUTCOME_UNKNOWN/);
+  assert.deepEqual(actions, ['inspect']);
+  assert.equal(Object.isFrozen(row.payment), false);
+});
+
+test('the authorized amount and reference stay fixed through lookup, submission and timeout recovery', async () => {
+  let cents = payment.amountCents;
+  const row = { pending: false, payment: {
+    clientReference: payment.clientReference,
+    get amountCents() { return cents; },
+  } };
+  const seen: number[] = [];
+  const reference = randomUUID();
+  const client = {
+    kind: 'loopback-claims-bank' as const,
+    async lookup(p: typeof payment) {
+      seen.push(p.amountCents);
+      cents++;
+      return seen.length === 1 ? null : { ...payment, state: 'ACCEPTED' as const, bankReference: reference };
+    },
+    async availableCents() { return 500000; },
+    async submit(p: typeof payment): Promise<never> {
+      seen.push(p.amountCents);
+      throw Error('timeout');
+    },
+  };
+  const history: BankStep[] = [];
+  await dispatchReserved(client, async step => {
+    history.push(step);
+    return step === 'inspect' ? row : undefined;
+  });
+  assert.deepEqual(seen, [12500, 12500, 12500]);
+  assert.deepEqual(history, ['inspect', 'authorize', { ...payment, state: 'ACCEPTED', bankReference: reference }]);
+});
+
+test('direct sandbox submission uses the validated values for the idempotency key and body', async () => {
+  let reads = 0;
+  const input = {
+    get clientReference() { return ++reads === 1 ? payment.clientReference : randomUUID(); },
+    get amountCents() { return reads === 1 ? payment.amountCents : 0; },
+  };
+  const client = bank(async (_url, init) => {
+    assert.equal(new Headers(init?.headers).get('Idempotency-Key'), payment.clientReference);
+    assert.deepEqual(JSON.parse(String(init?.body)), payment);
+    return Response.json({ ...payment, currency: 'USD', state: 'ACCEPTED', bankReference: randomUUID() });
+  });
+  assert.equal((await client.submit(input)).state, 'ACCEPTED');
+});
