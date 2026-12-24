@@ -195,6 +195,7 @@ export function ediDrafts(db: PrismaClient) {
             data: {
               actor: role,
               entity: 'edi_draft',
+              at: row.created_at,
               entity_id: row.id,
               action: 'EDI_DRAFT_SAVED',
               ...(employee

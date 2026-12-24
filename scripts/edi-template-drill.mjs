@@ -5,10 +5,10 @@ import {LocalFolderExchangeAdapter} from '@rez-claims/integrations';
 import {inspectProfileArchive} from '@rez-claims/worker';
 import { generatedBatch,generatedPair,exampleIds } from '@rez-claims/x12/examples';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { createLocalClaims, createReceiptStore } from '@rez-claims/db';
-import { wakeMedDraft } from '@rez-claims/contracts';
-import { browserSandbox } from './lab-db.mjs';
+import { wakeMedDraft, ediKey } from '@rez-claims/contracts';
+import { browserSandbox, sandbox } from './lab-db.mjs';
 import { withControlBrowser } from './control-browser.mjs';
 import { checkPhonePanel, checkResizing } from './phone-layout.mjs';
 
@@ -488,13 +488,42 @@ await browserSandbox(async ({ url, root, db }) => {
     assert.deepEqual((await local.overview()).settings, before);
     assert.equal((await db.query("SELECT 1 FROM audit_events WHERE action = 'EDI_DRAFT_SAVED'")).rowCount, 5);
     assert.equal((await db.query('SELECT 1 FROM edi_drafts')).rowCount, 5);
-    const latest = (await local.ediVersions()).find(v => v.profile.partner === 'New Exchange' && v.version === 2);
+    const versions = await local.ediVersions();
+    const certification = await local.certificationLog();
+    assert.ok(certification.length);
+    for (const environment of ['Test', 'Production']) {
+      assert.ok(versions.some(v => v.profile.environment === environment));
+      await assert.rejects(db.query(
+        `UPDATE edi_drafts SET profile = profile || '{"payerId":"SYN-CHANGED"}'
+          WHERE profile->>'environment'=$1`, [environment]), /append only/);
+    }
+    await assert.rejects(db.query(`DELETE FROM edi_drafts WHERE profile->>'partner'='New Exchange'`), /append only/);
+    await assert.rejects(db.query('TRUNCATE edi_certification'), /append only/);
+    await assert.rejects(db.query('TRUNCATE edi_drafts, edi_certification'), /append only/);
+    assert.deepEqual(await local.ediVersions(), versions);
+    assert.deepEqual(await local.certificationLog(), certification);
+    const latest = versions.find(v => v.profile.partner === 'New Exchange' && v.version === 2);
     assert.ok(latest);
-    await db.query(`UPDATE audit_events SET actor='observer' WHERE entity='edi_draft'
-      AND entity_id IN (SELECT id FROM edi_drafts WHERE profile->>'partner'='New Exchange' AND version=1)`);
+    for (const entity of ['edi_draft', 'edi_certification']) {
+      await assert.rejects(db.query("UPDATE audit_events SET actor='observer' WHERE entity=$1", [entity]), /append only/);
+      await assert.rejects(db.query('DELETE FROM audit_events WHERE entity=$1', [entity]), /append only/);
+      const duplicate = `INSERT INTO audit_events(actor, action, entity, entity_id, at)
+        SELECT actor, action, entity, entity_id, at FROM audit_events WHERE entity=$1 LIMIT 1`;
+      await assert.rejects(db.query(duplicate, [entity]), /partner_revision_event_once/);
+      await assert.rejects(db.query(duplicate.replace('SELECT actor', "SELECT 'observer'"), [entity]), /Invalid partner event role/);
+      await assert.rejects(db.query(duplicate.replace('SELECT actor, action', "SELECT actor, 'INVALID'"), [entity]), /Invalid partner .* event/);
+      if (entity === 'edi_draft') await assert.rejects(
+        db.query(duplicate.replace('at FROM', "at + interval '1 second' FROM"), [entity]), /Invalid partner revision event/);
+    }
+    assert.deepEqual(await local.certificationLog(), certification);
+    // Model an incomplete restore with a revision missing its audit event.
+    await db.query(`INSERT INTO edi_drafts(profile_key,version,profile,author)
+      SELECT profile_key,3,profile,author FROM edi_drafts
+      WHERE profile->>'partner'='New Exchange' AND version=2`);
     await assert.rejects(local.ediVersions(), /INVALID_PROFILE_HISTORY/);
-    await assert.rejects(local.saveEdi({profile:latest.profile,base:2},'admin'), /INVALID_PROFILE_HISTORY/);
-    assert.equal((await db.query('SELECT 1 FROM edi_drafts')).rowCount, 5);
+    await assert.rejects(local.certificationLog(), /INVALID_PROFILE_HISTORY/);
+    await assert.rejects(local.saveEdi({profile:latest.profile,base:3},'admin'), /INVALID_PROFILE_HISTORY/);
+    assert.equal((await db.query('SELECT 1 FROM edi_drafts')).rowCount, 6);
     // A separate test profile can still be inspected without using the damaged profile.
     const files=await LocalFolderExchangeAdapter.create(join(root,'profile'));
     const alias=before.partner;
@@ -605,3 +634,42 @@ await browserSandbox(async ({ url, root, db }) => {
     await Promise.all([local.close(), receipts.close()]);
   }
 });
+
+// Legacy inserts used two application timestamps. Upgrade without rewriting
+// history or attaching an earlier certification to the replacement revision.
+await sandbox(async ({ db, url }) => {
+  const root = new URL('../packages/db/prisma/migrations/', import.meta.url);
+  const upgrade = '20261224000200_partner_revisions';
+  const apply = async (name) => db.query(await readFile(new URL(name + '/migration.sql', root), 'utf8'));
+  for (const name of (await readdir(root)).sort()) {
+    if (name >= upgrade) break;
+    if (/^\d{14}_/.test(name)) await apply(name);
+  }
+  const profile = wakeMedDraft();
+  await db.query(`WITH draft AS (
+    INSERT INTO edi_drafts(profile_key, version, profile, author)
+    VALUES ($1, 1, $2, 'admin') RETURNING id, created_at
+  ) INSERT INTO audit_events(actor, action, entity, entity_id, at)
+    SELECT 'admin', 'EDI_DRAFT_SAVED', 'edi_draft', id, created_at + interval '13 milliseconds' FROM draft`,
+    [ediKey(profile), profile]);
+  const history = async () => (await db.query(`SELECT d.*, a.at, a.id AS event FROM edi_drafts d
+    JOIN audit_events a ON a.entity_id=d.id WHERE d.version=1`)).rows;
+  const before = await history();
+  assert.equal(before.length, 1);
+  const local = createLocalClaims(url);
+  try {
+    // Before the upgrade even an actor could be overwritten. Retain the
+    // read-side check for older restores, then restore the fixture for migration.
+    await db.query("UPDATE audit_events SET actor='observer' WHERE entity='edi_draft'");
+    await assert.rejects(local.ediVersions(), /INVALID_PROFILE_HISTORY/);
+    await assert.rejects(local.saveEdi({profile, base:1}, 'admin'), /INVALID_PROFILE_HISTORY/);
+    await db.query("UPDATE audit_events SET actor='admin' WHERE entity='edi_draft'");
+    await apply(upgrade);
+    assert.equal((await local.saveEdi({profile:{...profile, payerId:'SYN-NEW'}, base:1}, 'admin')).version, 2);
+    assert.deepEqual((await local.ediVersions()).map(v => v.profile.payerId), ['SYN-NEW', '']);
+    assert.deepEqual(await history(), before);
+    await assert.rejects(db.query('DELETE FROM edi_drafts WHERE version=1'), /append only/);
+  } finally {
+    await local.close();
+  }
+}, {migrate:false, port:Number(process.env.CLAIMS_BROWSER_POSTGRES_PORT ?? 54329)});
