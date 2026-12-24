@@ -75,6 +75,12 @@ I -->|Same evidence| J[Keep hold and compare updated references]
 J -->|New question from reviewer| E
 J -->|Revised evidence| A
 C -->|Findings complete| I
+I --> Gate{Holds cleared, revisions complete and every escalation signed back?}
+Gate -->|No| HoldReview[Stop the action. Restore missing evidence or obtain specialist confirmation]
+HoldReview --> A
+Gate -->|Yes| VerifyNext[Recheck before approval, reservation, payout initiation and 835 publication]
+VerifyNext -->|Evidence changed| HoldReview
+VerifyNext -->|Verified| ContinueReview[Apply remaining role, pricing and payment controls]
 I --> U[Admin or observer reviews the single claim timeline]
 U --> AB{Export scope}
 AB -->|Review only| V{Confirmed export and current verified evidence?}

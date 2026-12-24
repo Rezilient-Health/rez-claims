@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1737 · 4.9 Benefit design · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1740 · 4.10 Finalization · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 4.10 Specialist review closure · RP-1740
+
+Approval, reservation, payout preparation and 835 publication check the recorded handoff, review confirmation and continuous revision history. A cleared escalation flag cannot replace a signed return. If records disagree, restore and verify the original evidence before retrying. A line proposal leaves the original price intact. Unverified legacy handoffs remain blocked. Production payment and denial authority remain open.
 
 ## December 23 · 4.9 Same-day benefit comparison · RP-1737
 
@@ -869,17 +873,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.8 Zero-pay resolution · PR #370 |
-| Current item | 4.9 Benefit design · RP-1737 |
+| Previous item | 4.9 Benefit design · PR #371 |
+| Current item | 4.10 Finalization · RP-1740 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1737-same-day-credits / 322f420 |
-| Scope / paths | Benefit comparison and closing deductible credits · D2 |
-| Next concrete step | Verify finalization balances, unresolved holds and adjustment authority. |
-| Next item in phase | 4.10 Finalization · RP-1740 |
-| Next queued package | 4.10 Finalization · RP-1740 |
+| Branch / base | work/rp-1740-review-integrity / 953ef2b |
+| Scope / paths | Review closure and finalization checks · D5 |
+| Next concrete step | Check ownership decisions and verify the mixed-batch exit criteria. |
+| Next item in phase | 4.11 Ownership and scope · RP-1731 |
+| Next queued package | 4.11 Ownership and scope · RP-1731 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 540 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 542 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

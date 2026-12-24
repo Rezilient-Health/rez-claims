@@ -393,7 +393,7 @@
       [
         "Claims Review",
         "Decide what changes",
-        "Review the specialist response and recheck the original hold before recording a disposition."
+        "Verify the signed return and original hold. Stop approval, payout or 835 delivery if the review history changes."
       ]
     ],
     "question": "Is the evidence sufficient to proceed?",

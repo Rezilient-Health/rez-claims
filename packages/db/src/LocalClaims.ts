@@ -2,7 +2,7 @@ import { incidentRecovery } from './incidentRecovery.js';
 import type { RecoveryCase } from '@rez-claims/contracts';
 import { deliveryRecovery } from './deliveryRecovery.js';
 import { isDeepStrictEqual } from 'node:util';
-import { checkedInvestigationSteps, reviewTimeline } from './reviewTimeline.js';
+import { checkedInvestigationSteps, requireClosedReview, reviewTimeline } from './reviewTimeline.js';
 import { localFundingExample, type DeliveryCase, type TimelineRequest } from '@rez-claims/contracts';
 import { clarificationRequest, clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
@@ -630,6 +630,7 @@ export function createLocalClaims(
     const events = await tx.local_events.findMany({ where: { claim_id: claim.id } });
     await requireOriginalSubmission(tx, claim);
     if (claim.escalated || claim.reasons.length) throw Error('REVIEW_BLOCKED');
+    await requireClosedReview(tx, claim, events);
     verifyRemittance(doc, { ...claim, events }, false);
     if (claim.scenario === 'possible-duplicate')
       await verifyDuplicate(tx, { ...claim, events }, preparer, false);
@@ -1176,6 +1177,8 @@ export function createLocalClaims(
         },
       ],
     });
+    if (['approve', 'reserve', 'initiate', 'review_payout', 'propose_line'].includes(command.action))
+      await requireClosedReview(tx, c, c.events);
     if (command.action === 'propose_line') {
       if (
         c.batch.s3_demo ||

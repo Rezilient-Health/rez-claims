@@ -68,6 +68,20 @@ await sandbox((lab) =>
         api.run('reviewer', { action: 'approve', id, version: pending.version }),
         /command_conflict/,
       );
+      // A restored projection can disagree with the review record.
+      const expectBlocked = async (role, action, version) => {
+        const state = async () => (await lab.db.query(`
+          SELECT version,claim_state,payment_state,remit_state,
+            (SELECT count(*) FROM local_events WHERE claim_id=$1) events,
+            (SELECT count(*) FROM audit_events WHERE entity_id=$1) audits
+          FROM local_claims WHERE id=$1`, [id])).rows[0];
+        const before = await state();
+        await assert.rejects(api.run(role, { action, id, version }), /command_conflict/);
+        assert.deepEqual(await state(), before);
+      };
+      await lab.db.query('UPDATE local_claims SET escalated=false WHERE id=$1', [id]);
+      await expectBlocked('reviewer', 'approve', pending.version);
+      await lab.db.query('UPDATE local_claims SET escalated=true WHERE id=$1', [id]);
       const response = {
         action: 'review_update',
         id,
@@ -79,19 +93,33 @@ await sandbox((lab) =>
       await api.denied('benefits', response);
       await api.run('pricing', response);
       await assert.rejects(api.run('reviewer', proposal), /command_conflict/);
+      const edit = 'UPDATE local_review_actions SET note=$2 WHERE claim_id=$1 AND proposal IS NOT NULL';
       for (const [role, action] of [
         ['reviewer', 'approve'],
         ['finance', 'reserve'],
         ['finance', 'initiate'],
         ['finance', 'settle'],
       ]) {
+        const version = (await find()).version;
+        if (action !== 'settle') {
+          assert.equal((await lab.db.query(edit, [id, 'Different rate requested.'])).rowCount, 1);
+          await expectBlocked(role, action, version);
+          await lab.db.query(edit, [id, proposal.reason]);
+        }
         await api.run(role, {
           id,
           action,
-          version: (await find()).version,
+          version,
           ...(action === 'settle' ? { bankReference: randomUUID(), confirmedCents: 15000 } : {}),
         });
       }
+      const outbound = (await store.unsent()).find(d => d.claim_id === id && d.kind === '835');
+      assert.ok(outbound);
+      await lab.db.query(edit, [id, 'Changed after payment initiation.']);
+      await assert.rejects(store.verifyOutbound(outbound), /INVALID_HISTORY/);
+      assert.ok((await store.unsent()).some(d => d.id === outbound.id));
+      await lab.db.query(edit, [id, proposal.reason]);
+      await store.verifyOutbound(outbound);
       await worker.tick();
       const final = await find();
       assert.deepEqual(final.review, original.review);
