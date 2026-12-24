@@ -436,7 +436,10 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
       operation:'RETURN',confirmedReview:'CLAIM_EVIDENCE',owner:'REVIEWER',note:'Done.'},'benefits'));
     await box.getByRole('combobox').selectOption('CLARIFY');
     await box.getByLabel('What needs clarification?').selectOption('VERSION');
+    const benefitsMessage = await box.getByLabel('Request for the plan administrator').inputValue();
     await click(ids[1],'Record clarification request','CLARIFY');
+    await box.getByText(benefitsMessage,{exact:true}).waitFor();
+    assert.ok(reviewAuditCsv((await store.list(undefined,ids[1]))[0],(await current(ids[1])).id).includes(benefitsMessage));
     await box.getByText('Awaiting clarification').waitFor();
     const group='SYN-A', plan='SYN-P', start='2026-01-01',end='2026-12-31';
     await store.operate({action:'register_employer',revision:0,group,issuer:'SYN-I',roster:'SYN-R'});
@@ -489,6 +492,7 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     assert.equal(verifiedHistory.verified[0].publication.request,proposal.id);
     assert.equal(verifiedHistory.verified[0].publication.version,1);
     assert.deepEqual(benefitsTrail.map(r=>r.step),['VERIFY','MATCH','CLARIFY','REQUEST']);
+    assert.equal(benefitsTrail[2].clarification.text,benefitsMessage);
     assert.equal(benefitsTrail[2].reason,'VERSION');
     assert.ok(benefitsTrail.every(r=>r.team==='BENEFITS'));
     assert.equal((await current(ids[1])).updates.at(-1).plan_record.ruleId,proposal.id);
@@ -554,9 +558,19 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     await click(ids[4],'Return for clarification','REJECT');
     await box.getByLabel('External response').selectOption('CLARIFY');
     await box.getByLabel('What needs clarification?').selectOption('CONFLICT');
+    const claimsMessage = await box.getByLabel('Request for the plan administrator').inputValue();
     await click(ids[4],'Record clarification request','CLARIFY');
+    await box.getByText(claimsMessage,{exact:true}).waitFor();
+    assert.ok(reviewAuditCsv((await store.list(undefined,ids[4]))[0],(await current(ids[4])).id).includes(claimsMessage));
     const trailAfter = (await store.planHistory(pending.id,'reviewer')).correspondence;
     assert.deepEqual(trailAfter.map(r=>r.step),['CLARIFY','REJECT','MATCH','REQUEST']);
+    assert.equal(trailAfter[0].clarification.text,claimsMessage);
+    if(process.env.PLAN_SHOTS) for(const width of [1440,320]){
+      await page.setViewportSize({width,height:900});
+      if(width===320) await button('Claim actions').click();
+      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await box.screenshot({path:process.env.PLAN_SHOTS+'saved-'+width+'.png'});
+    }
     assert.equal(trailAfter[0].reason,'CONFLICT');
     assert.equal(trailAfter[2].ruleId,proposal.id);
     assert.deepEqual(trailAfter[2].written,written);

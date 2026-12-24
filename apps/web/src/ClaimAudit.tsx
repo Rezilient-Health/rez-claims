@@ -250,7 +250,7 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
           </div>}
           {u.plan_record?.written && <p>{writtenSummary(u.plan_record.written)}</p>}
           {u.plan_record?.absence && <p>{absenceSummary(u.plan_record.absence)}</p>}
-          {u.plan_record?.reason && <p>{planReasons[u.plan_record.reason]}</p>}
+          {u.plan_record?.reason && <p>{u.plan_record.clarification?.text ?? planReasons[u.plan_record.reason]}</p>}
           {u.plan_record?.ruleId && <p>Linked plan revision · {u.plan_record.ruleId}</p>}
           {u.plan_record?.reference && <p>{planSummary(u.plan_record.reference)}</p>}
           {u.roster_record && <div>

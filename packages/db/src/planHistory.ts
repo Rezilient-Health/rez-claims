@@ -17,9 +17,9 @@ export async function planHistory(tx: Prisma.TransactionClient, claim: string, r
   });
   const correspondence = record.updates.flatMap((u) => {
     if (!u.plan_record) return [];
-    const { event, step, reason, reference, written, absence, ruleId } = PlanRecord.parse(u.plan_record);
+    const { event, step, reason, clarification, reference, written, absence, ruleId } = PlanRecord.parse(u.plan_record);
     return [{
-      event, step, reason, reference, written, absence, ruleId,
+      event, step, reason, clarification, reference, written, absence, ruleId,
       team: u.owner, revision: u.revision, at: u.at.toISOString(),
     }];
   });
