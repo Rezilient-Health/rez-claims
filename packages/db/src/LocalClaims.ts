@@ -739,6 +739,18 @@ export function createLocalClaims(
         (operation === 'ASSIGN' && (owner === c.owner || (transfer && owner === 'REVIEWER')))
       )
         throw Error('INVALID_REVIEW_UPDATE');
+      // A recorded plan response is evidence for this specific zero-priced
+      // service. Rebuild it before any plan or supporting evidence write.
+      const zeroEvidence = async () => {
+        await requireOriginalSubmission(tx, c);
+        await verifyAcknowledgments(tx, id, c.batch.s3_demo ? batch_id : undefined);
+        await verifyBank(tx, id);
+        const canonical = parseCanonicalClaim(c.canonical);
+        const review = LocalReview.parse(c.review);
+        if (!singleZeroService(review) || canonical.lines.length !== 1) throw Error('REPRICE_REQUIRED');
+        const pricing = await verifiedZeroPrice(tx, batch_id, canonical, review);
+        return { canonical, pricing };
+      };
       let planRecord: PlanRecord | undefined;
       let supportRecord: SupportRecord | undefined;
       if (!command.supportCheck && c.reasons.includes('ZERO_PAY_REVIEW') &&
@@ -763,18 +775,9 @@ export function createLocalClaims(
             c.claim_state !== 'HELD' || c.reasons.length !== 1 || c.reasons[0] !== 'ZERO_PAY_REVIEW' ||
             c.payment_state !== 'NONE' || c.remit_state !== 'NONE' ||
             c.documents.some(d=>d.kind === '835' || !d.sent_at)) throw Error('INVALID_REVIEW_UPDATE');
-        await requireOriginalSubmission(tx,c);
-        await verifyAcknowledgments(tx,id,c.batch.s3_demo ? batch_id : undefined);
-        const review=LocalReview.parse(c.review);
-        if (!singleZeroService(review)) throw Error('REPRICE_REQUIRED');
-        const canonical = parseCanonicalClaim(c.canonical);
-        let pricing: SupportRecord['pricing'];
-        if (pricingCase || stage === 'CONFIRM') {
-          const current = await verifiedZeroPrice(tx, batch_id, canonical, review);
-          if (pricingCase) pricing = current;
-        }
+        const { canonical, pricing } = await zeroEvidence();
         supportRecord=await recordPlanSupport(tx,id,c.version,canonical.lines,
-          command.supportCheck,note,employee?.employeeId ?? null,pricing);
+          command.supportCheck,note,employee?.employeeId ?? null,pricingCase ? pricing : undefined);
       } else if (Object.values(supportNotes).some(text=>text===note)) {
         throw Error('INVALID_REVIEW_UPDATE');
       } else if (command.planCheck) {
@@ -788,17 +791,13 @@ export function createLocalClaims(
             note !== planNote(planStep)) throw Error('INVALID_REVIEW_UPDATE');
         const history = await tx.local_review_actions.findMany({where:{claim_id:id}});
         if (!planActions(history).includes(planStep)) throw Error('STALE');
-        await requireOriginalSubmission(tx,c);
-        await verifyAcknowledgments(tx,id,c.batch.s3_demo ? batch_id : undefined);
-        const review = LocalReview.parse(c.review);
-        const canonical = parseCanonicalClaim(c.canonical);
+        const { canonical } = await zeroEvidence();
         const proposing = ['DRAFT','CORRECT','MATCH'].includes(planStep);
         if (proposing !== !!command.planCheck.reference) throw Error('INVALID_REVIEW_UPDATE');
         const latest = latestPlan(history);
         const reference = proposing ? command.planCheck.reference :
           planStep === 'VERIFY' ? PlanRecord.safeParse(latest?.plan_record).data?.reference : undefined;
-        if (!singleZeroService(review) || canonical.lines.length !== 1 ||
-            (planStep === 'VERIFY' && !reference) ||
+        if ((planStep === 'VERIFY' && !reference) ||
             (reference && !planReferenceApplies(reference,canonical.lines))) throw Error('REPRICE_REQUIRED');
         if (planStep === 'CORRECT' || planStep === 'DRAFT' ||
             (planStep === 'VERIFY' && !PlanRecord.safeParse(latest?.plan_record).data?.ruleId)) {

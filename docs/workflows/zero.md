@@ -15,7 +15,10 @@ ROUTE -->|Yes| TERMS{Referenced schedule signed and effective?}
 TERMS -->|No| PRICING[Pricing obtains the applicable signed version]
 TERMS -->|Yes| COMPARE[Compare rates separately and retain hold]
 B -->|Disputed| C[Pricing checks the schedule]
-B -->|Confirmed| D[Obtain governing provision]
+B -->|Confirmed| PROOF{Can each plan or supporting evidence update reproduce the original zero price?}
+PROOF -->|No| STALEZERO[Preserve prior findings and hold. Benefits checks eligibility and Pricing checks the service adjustment]
+STALEZERO -->|Evidence restored| PROOF
+PROOF -->|Yes| D[Obtain governing provision]
 D -->|Written confirmation of no rule| NR[Owner records authority, response reference and date and signs finding]
 NR --> NX{With Benefits?}
 NX -->|Yes| NY[Confirm return to Claims Review]
