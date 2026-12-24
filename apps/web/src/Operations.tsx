@@ -1,5 +1,6 @@
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
 import { QueueNavigation } from './queueNavigation.js';
+import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
 import { OperationsTeams, teamView, teamCounts, taskView } from './OperationsTeams.js';
 import { useContext, useEffect, useMemo, type MutableRefObject } from 'react';
 import { PayeePanel } from './PayeePanel.js';
@@ -262,7 +263,16 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
   });
   const data = index.data;
   const rows = data?.rows ?? [];
-  const counts = useMemo(() => teamCounts(data?.rows ?? []), [data]);
+  const mixed = useMixedAssignments(data?.role);
+  const mixedCount = mixed.allowed && mixed.query.isSuccess ? mixed.query.data.rows.length : 0;
+  const counts = useMemo(() => {
+    const result = teamCounts(data?.rows ?? []);
+    if (data && mixedCount) {
+      const home = teamView(data.role, null);
+      result.set(home, (result.get(home) ?? 0) + mixedCount);
+    }
+    return result;
+  }, [data, mixedCount]);
   const focus = rows.find((c) => c.id === params.get('claim'));
   const paymentFocus =
     tab === 'Payments' && (!!params.get('claim') || params.getAll('claim').length > 1);
@@ -364,6 +374,8 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
   const { settings, role, runs } = data;
   // Bookmarked alert pages predate team views. Keep their original owner and pagination.
   const view = teamView(role, requestedView ?? (params.has('alerts') ? 'All teams' : null));
+  const showMixed = tab === 'Claims' && !requestedRun && !stale &&
+    (view === 'All teams' || view === teamView(role, null));
   const scoped = tab === 'Claims' && !requestedRun && view !== 'All teams';
   if (tab === 'Claims' && (params.get('claim') || params.getAll('claim').length > 1)) {
     if (!focus || params.getAll('claim').length !== 1 || params.getAll('run').length > 1 ||
@@ -576,21 +588,24 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
         </Link>
       </div>
       <OperationsTeams tab={tab} view={view} visible={visibleTabs} reset={resetTab}
-        navigate={navigate} counts={counts} stale={index.isError} />
+        navigate={navigate} counts={counts} stale={index.isError}
+        pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
       <div className="op-line">
         <span>
-          {settings.partner} · {role} · {runs.length} runs · {rows.length} claims
+          {settings.partner} · {role} · {runs.length} runs · {rows.length} claims in runs
         </span>
         <button
           className="link"
           onClick={() => {
             void client.invalidateQueries({ queryKey: ['operations'] });
             void client.invalidateQueries({ queryKey: ['local-runs', 'alerts'] });
+            void client.invalidateQueries({ queryKey: ['mixed-queue'] });
           }}
         >
           Refresh
         </button>
       </div>
+      {showMixed && <MixedAssignments key={role} {...mixed} />}
       {mutation.isPending && <p role="status">{commandError ? 'Refreshing records…' : 'Saving…'}</p>}
       {commandError && (
         <CommandAlert error={commandError} grouped={mutation.variables?.action === 'group'} />
@@ -1090,7 +1105,7 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
               <section className="panel">
                 <div className="tools">
                   <h2>
-                    {scoped ? view + ' claims' : tab} <em>{list.length}</em>
+                    {showMixed && mixedCount ? 'Claims in runs' : scoped ? view + ' claims' : tab} <em>{list.length}</em>
                   </h2>
                   <input
                     type="search"
@@ -1226,7 +1241,7 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
                   </table>
                 </div>
                 )}
-                {!list.length && <p className="empty">{scoped && !query && !status
+                {!list.length && <p className="empty">{showMixed && mixedCount ? 'No matching claims in runs.' : scoped && !query && !status
                   ? 'No claims currently need ' + view + ' review.' : 'No matching claims.'}</p>}
                 {(tab !== 'Claims' || list.length > 12 || page > 0) && <div className="op-line">
                   <button className="link" disabled={!page} onClick={() => turn(page - 1)}>

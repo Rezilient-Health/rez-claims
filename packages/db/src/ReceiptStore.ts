@@ -369,13 +369,17 @@ export function createReceiptStore(url: string) {
         for (const receipt of originals) {
           if (receipt.archive_ref !== receipt.sha256 + '.bin') throw Error('RECEIPT_MISMATCH');
           const file = await mixedDetail(tx, db, receipt.receipt_id, receipt,
-            team === 'admin' || team === 'benefits', team);
+            team === 'admin' || team === 'benefits' || team === 'reviewer', team);
           if (file.format !== 'MIXED_837') throw Error('RECEIPT_MISMATCH');
           for (const c of file.claims) {
             const outcome = c.eligibility?.outcome;
-            if ((team === 'benefits' && outcome === 'Roster update required') ||
-              (team === 'admin' && (outcome === 'History unavailable' ||
-                outcome === 'Site history unavailable' || outcome === 'Follow-up history unavailable'))) {
+            // Specialist work can change hands. Only use the eligibility owner
+            // for direct assignments, never to override a current handoff.
+            const owner = c.eligibility?.owner;
+            if (!c.work && outcome && outcome !== 'Rate comparison' &&
+                ((team === 'benefits' && owner === 'Benefits') ||
+                 (team === 'admin' && owner === 'Admin') ||
+                 (team === 'reviewer' && owner === 'Claims Review'))) {
               rows.push({claim:c.claimId,receipt:receipt.receipt_id,reference:c.claimReference,
                 received:receipt.received_at.toISOString(),outcome});
               continue;
