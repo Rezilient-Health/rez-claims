@@ -475,12 +475,12 @@
       [
         "Finance",
         "Match settlement",
-        "Reconcile the trace and paid amount with the bank record and remittance."
+        "Match reservation, initiation and settlement in order for each claim. Compare the full amount with the bank and remittance."
       ],
       [
         "Finance",
         "Review a return",
-        "Link any returned amount to the original settlement and check the net balance."
+        "Check the full return against its settlement. Hold both affected balances if any bank reference is reused."
       ]
     ],
     "question": "Does the bank record agree with the ledger?",

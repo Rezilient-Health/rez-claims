@@ -76,6 +76,26 @@ await browserSandbox((lab) =>
     else b.bankReference = shared;
     await store.operate(ret);
     await store.command(b);
+    // A historical return can collide with a settlement posted in a different
+    // run. Both original postings must be held, even in a single-run query.
+    await lab.db.query('BEGIN');
+    try {
+      await lab.db.query(`INSERT INTO local_events(claim_id,revision,action,actor,amount,evidence_ref)
+        SELECT id,version+1,'PAYMENT_RETURNED','simulated finance',12500,$2
+        FROM local_claims WHERE id=$1`, [b.id, a.bankReference]);
+      for (const [index, key] of [
+        [0, 'PAYMENT_SETTLED:' + a.id], [1, 'PAYMENT_RETURNED:' + b.id], [2, null],
+      ]) {
+        const { rows: issues } = await lab.db.query(
+          'SELECT posting_key FROM local_ledger_discrepancies WHERE batch_id=$1', [ids[index]]);
+        assert.deepEqual(issues, key ? [{ posting_key: key }] : []);
+        const { rows: [balance] } = await lab.db.query(
+          'SELECT matched FROM local_ledger_balances WHERE batch_id=$1', [ids[index]]);
+        assert.equal(balance.matched, key === null);
+      }
+    } finally {
+      await lab.db.query('ROLLBACK');
+    }
     await store.operate({ ...ret, reference: ret.reference.toUpperCase() });
     await conflict(store.command({ ...a, bankReference: ret.reference }));
     await conflict(store.command({ ...c, bankReference: ret.reference }));
