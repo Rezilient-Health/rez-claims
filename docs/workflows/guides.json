@@ -451,7 +451,7 @@
       [
         "Claims Operations",
         "Match the response",
-        "Link pickup and acknowledgment to the outbound file. Track missing or rejected responses."
+        "Record the deadline, pickup and reply separately. Investigate late or rejected responses without resending. Verify Epic posting separately."
       ]
     ],
     "question": "Has the correct file been acknowledged?",

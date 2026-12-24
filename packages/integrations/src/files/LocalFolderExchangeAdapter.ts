@@ -263,6 +263,17 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     if (outstanding.size) throw Error('VERIFY_PUBLICATION');
   }
 
+  async readDeliveryRecord(key: string): Promise<Buffer | null> {
+    if (!/^(?:trace-[a-f0-9]{64}|delivery-[0-9]{9}-(?:clock|pickup|reply))\.json$/.test(key))
+      throw Error('INVALID_DELIVERY_KEY');
+    try {
+      return await this.readFile(await this.path('archive', key));
+    } catch (error) {
+      if (isCode(error, 'ENOENT')) return null;
+      throw Error('VERIFY_DELIVERY');
+    }
+  }
+
   async verifyApproval(control: string, proof: Uint8Array) {
     if (!/^[0-9]{9}$/.test(control)) throw Error('VERIFY_PUBLICATION');
     const path = await this.path('archive', 'approval-' + control + '.json');
