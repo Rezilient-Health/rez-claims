@@ -1,3 +1,4 @@
+import { siteContinuity } from './employerHistory.js';
 import { coverageLookup } from './registeredReport.js';
 import { reservationEvidence } from './reservationEvidence.js';
 import { type LocalRuns, remittanceTeam, scenarios } from '@rez-claims/contracts';
@@ -214,6 +215,16 @@ export function registeredRoute(
   }
   if (new Set(lines.map((line) => line.funding)).size !== 1)
     return { status: 'held' as const, reason: 'FUNDING_CHANGED' };
+  if ('group' in attribution) {
+    const ordered = [...dates].sort();
+    const issue = siteContinuity(
+      entries.map((e) => e.change),
+      { ...lines.find((line) => line.date === ordered[0])!, ...site },
+      ordered[0]!,
+      ordered[ordered.length - 1]!,
+    );
+    if (issue) return { status: 'held' as const, ...issue };
+  }
   return { status: 'matched' as const, lines, attribution };
 }
 

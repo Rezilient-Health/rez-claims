@@ -35,7 +35,7 @@ export function RegisteredRoute({
       </div>
       <p>
         Compare the selected group and location against the claim’s existing person ID and service
-        dates. This simulation does not change the recorded price, assignment or payment.
+        dates. This comparison leaves the recorded price, assignment and payment unchanged.
       </p>
       <div className="op-fields">
         <label>
@@ -94,6 +94,9 @@ export function RegisteredRoute({
                 {routingOwner(result.reason)} review · {label(result.reason)}
               </strong>
               {result.date && <span>{result.date}</span>}
+              {['CONTRACT_CHANGED', 'SCHEDULE_CHANGED', 'FUNDING_CHANGED'].includes(result.reason) && (
+                <span>Compare each effective period with Finance before assigning funds.</span>
+              )}
               {notes[result.reason] && <span>{notes[result.reason][2]}</span>}
               {result.reason === 'OVERLAPPING_COVERAGE' && (
                 <span>

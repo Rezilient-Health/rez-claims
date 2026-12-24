@@ -109,24 +109,42 @@ export function verifyEmployerRoute(
   }
   // Match Admin's inclusive comparison window, including renewals between
   // nonconsecutive service dates. A gap calls for review, never a denial.
+  return siteContinuity(events, scope, from, through, { form, network: scope.network })
+    ? 'Verify dated setup' : null;
+}
+
+// The recorded-claim preview checks assignments only. Processing comparisons
+// additionally require a confirmed claim form and network on every revision.
+export function siteContinuity(
+  events: EmployerChange[],
+  scope: { plan: string; system: string; location: string; schedule: string; funding: string; contract: string },
+  from: string,
+  through: string,
+  comparison?: { form: 'PB' | 'HB_OUTPATIENT'; network: string },
+) {
   const routes = events.filter((e) => e.action === 'add_route')
     .filter((r) => r.plan === scope.plan && r.system === scope.system &&
       r.location === scope.location && r.start <= through && r.end >= from)
     .sort((a, b) => a.start.localeCompare(b.start));
   let previous: string | undefined;
   for (const route of routes) {
-    if (
-      (previous === undefined ? route.start > from :
-        Date.parse(route.start) - Date.parse(previous) !== 86400000) ||
-      !route.comparison?.confirmed ||
-      ![form, 'BOTH'].includes(route.comparison.forms) ||
-      route.comparison.network !== scope.network ||
-      route.schedule !== scope.schedule ||
-      route.funding !== scope.funding ||
-      route.contract !== scope.contract
-    )
-      return 'Verify dated setup';
+    const date = route.start < from ? from : route.start;
+    if (previous && route.start <= previous) return { reason: 'ROUTE_AMBIGUOUS', date };
+    const expected = previous
+      ? new Date(Date.parse(previous) + 86400000).toISOString().slice(0, 10)
+      : from;
+    if (route.start > expected) return { reason: 'ROUTE_MISSING', date: expected };
+    if (comparison && (!route.comparison?.confirmed ||
+        ![comparison.form, 'BOTH'].includes(route.comparison.forms) ||
+        route.comparison.network !== comparison.network))
+      return { reason: 'ROUTE_UNVERIFIED', date };
+    if (route.funding !== scope.funding) return { reason: 'FUNDING_CHANGED', date };
+    if (route.contract !== scope.contract) return { reason: 'CONTRACT_CHANGED', date };
+    if (route.schedule !== scope.schedule) return { reason: 'SCHEDULE_CHANGED', date };
     previous = route.end;
   }
-  return previous && previous >= through ? null : 'Verify dated setup';
+  return previous && previous >= through ? null : {
+    reason: 'ROUTE_MISSING',
+    date: previous ? new Date(Date.parse(previous) + 86400000).toISOString().slice(0, 10) : from,
+  };
 }

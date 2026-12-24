@@ -14,6 +14,11 @@ B --> SITE{Admin checks a required claim type at this site?}
 SITE -->|Yes| DATES{One continuous site, form, network, contract, schedule and funding assignment from first through last service?}
 DATES -->|No| GAP[Show affected dates. Admin checks each period with Finance]
 DATES -->|Yes| READY[Report setup only. Keep payment and processing disabled]
+B --> RECORD{One plan on a recorded claim?}
+RECORD -->|Yes| TERMS{Continuous site and same terms between service dates?}
+TERMS -->|No| GAP
+TERMS -->|Yes| BASE
+RECORD -->|No| BENEFITS[Benefits checks enrollment before funding]
 SITE -->|No| BASE[Report group or site setup only]
 C[Identify the patient from the 837] --> MIXED{Known mixed submission?}
 MIXED -->|Yes| VERIFY[Check receipt size and every saved visit against its original segment]
