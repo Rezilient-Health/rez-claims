@@ -87,6 +87,10 @@ Provide a JSON array with one entry per supplied gate. Use the exact gate name f
 
 Use opaque references of up to 96 characters beginning with a letter or digit and containing only ASCII letters, digits, dots, underscores or hyphens. Keep the records outside Git. Use UTC times with seconds and optional three-digit milliseconds. Decisions are `pending`, `declined` or `approved`. Unknown gates, duplicate entries, extra fields and malformed rows stop the check.
 
+The same input array accepts optional Finance records. For each, copy the exact `name` and add the 64-character `workflowRevision` from the corresponding `financeDecisions` entry on the reviewed candidate. All nine standard fields are still required. Never relabel an older decision with a new revision. Use the version actually reviewed. A changed workflow requires fresh review. General gate entries retain the nine-field format.
+
+Check `evidenceReview.finance` for all ten items. A Money movement record leaves the individual items open. HB and PB require independent payee and Epic records. The other six decisions cover grouping, bank method, release authority, 835 timing, zero payment and returns. Consult [Finance and posting authority](DECISIONS.md#finance-and-posting-authority) for coordinators and holds. Record external confirmation internally. No partner account is needed.
+
 Review `evidenceReview.gates` for missing or stale records. An approved entry that matches the candidate, environment, configuration and time shows **verify source**. Independently check the decision, signer authority, exceptions and supporting material in the controlled system. Owner and record references stay out of the output. A successful command only means the report was generated. Deployment stays on hold.
 
 ## Non-Demo build

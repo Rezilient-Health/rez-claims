@@ -2,6 +2,10 @@
 
 ```mermaid
 flowchart TD
+Packet[Offline Finance review for the candidate and environment] --> Evidence{Separate HB and PB payee and posting records plus six other decisions current?}
+Evidence -->|Missing, declined or stale| Block[Request dated owner evidence and keep release on hold]
+Evidence -->|References current| VerifySource[Check original record and signer authority. Deployment remains on hold]
+VerifySource --> FinanceEvidenceRecord[Record independent review separately. No payment authority from the packet]
 A[Pricing confirms original service comparison. Payment stays blocked] --> SIGN{One verified audit record for each required decision?}
 SIGN -->|No| AUDIT[Pricing or Benefits verifies its findings. Finance reconciles enrollment history. Withhold recipient and funding details]
 AUDIT --> K
