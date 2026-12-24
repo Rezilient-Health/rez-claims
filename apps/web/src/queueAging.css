@@ -44,3 +44,15 @@
     grid-template-columns: 1fr 1fr auto;
   }
 }
+.queue-aging .aging-gaps {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  padding:12px 16px;background:#fff8ea;border-radius:10px;margin-bottom:12px;
+}
+.queue-aging .aging-evidence {grid-column:1/-1;min-width:0;background:#f2f7ff;border-radius:8px}
+.queue-aging .aging-evidence summary {
+  cursor:pointer;color:var(--rez-action-blue);font-weight:600;padding:12px 14px;min-height:44px;
+}
+.queue-aging .aging-evidence dl {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px;margin:0;padding:4px 14px 14px;
+}
+.queue-aging .aging-evidence dd {margin:2px 0;font-size:13px;font-variant-numeric:tabular-nums}

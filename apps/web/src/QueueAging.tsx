@@ -17,9 +17,28 @@ function elapsed(ms: number | null) {
         ? Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm'
         : Math.floor(minutes / 1440) + 'd ' + Math.floor((minutes % 1440) / 60) + 'h';
 }
+function returned(row: CaseRow) {
+  return !row.escalated && row.owner === 'REVIEWER' && row.reviewerReturnedAt !== undefined;
+}
+
+function stamp(iso?: string | null) {
+  const date = Date.parse(iso ?? '');
+  return Number.isFinite(date) ? new Date(date).toISOString().replace('T', ' ').replace('Z', '') : 'Unavailable';
+}
+
+function timingIssue(row: CaseRow, timing: ReturnType<typeof queueTiming>) {
+  if (timing.age === null) return 'Receipt time is missing or in the future.';
+  if (timing.disputed) return 'Review started before receipt. Verify the original events.';
+  if (row.estimatedReviewStart) return 'Estimated from run start · Review event missing';
+  if (timing.review === null) return 'Review time is missing or in the future.';
+  if ((row.escalated || returned(row)) && timing.team === null)
+    return 'Verify the assignment and return sequence in the audit trail.';
+}
+
 export function QueueAging({ rows }: { rows: CaseRow[] }) {
   const [team, setTeam] = useState(''),
     [stage, setStage] = useState(''),
+    [incomplete, showIncomplete] = useState(false),
     [late, showLate] = useState(false),
     [count, show] = useState(5);
   // Advance elapsed time without reloading the claims feed or losing filters.
@@ -49,34 +68,33 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
       const reviewing = matching.some(ownsReview);
       // One claim may involve multiple teams. Only the review owner
       // inherits the deadline, even when a second team has a blocking task.
-      const filtered = late ? active.filter(t => timing.overdue && ownsReview(t)) : active;
+      const issue = timingIssue(row, timing);
+      const filtered = active.filter(t => (!late || (timing.overdue && ownsReview(t))) &&
+        (!incomplete || (issue && ownsReview(t))));
       for (const owner of new Set(filtered.map(t => t.team!)))
         teamCounts.set(owner, (teamCounts.get(owner) ?? 0) + 1);
-      const tasks = late ? filtered.filter(t => !team || team === t.team) : matching;
-      return matching.length ? [{ row, timing, tasks, reviewing, due: reviewing && !!timing.overdue }] : [];
+      const tasks = late || incomplete ? filtered.filter(t => !team || team === t.team) : matching;
+      return matching.length ? [{ row, timing, tasks, reviewing, issue: reviewing ? issue : undefined, due: reviewing && !!timing.overdue }] : [];
     })
     .sort(
       (a, b) =>
         Number(b.due) - Number(a.due) ||
-        (a.due && b.due ? b.timing.review! - a.timing.review! : 0) ||
+        (a.due && b.due ? (b.timing.review ?? -1) - (a.timing.review ?? -1) : 0) ||
         (b.timing.age ?? -1) - (a.timing.age ?? -1) ||
         a.row.id.localeCompare(b.row.id),
     );
   const overdue = items.filter((i) => i.due);
-  const visible = late ? overdue : items;
-  const returned = (row: CaseRow) =>
-    !row.escalated && row.owner === 'REVIEWER' && row.reviewerReturnedAt !== undefined;
-  const unknown = visible.filter(
-    ({ row, timing, reviewing }) => reviewing && (
-      timing.review === null || row.estimatedReviewStart ||
-      ((row.escalated || returned(row)) && timing.team === null)),
-  ).length;
+  const unverified = overdue.filter(i => i.timing.disputed || i.row.estimatedReviewStart).length;
+  const selected = late ? overdue : items;
+  const unknown = selected.filter(i => i.issue);
+  const visible = incomplete ? unknown : selected;
   return (
     <section className="panel queue-aging" aria-label="Queue aging">
       <div className="tools">
         <h2>Queue aging</h2>
         <strong>
-          {items.length} open · {overdue.length} overdue for review
+          {items.length} open · {overdue.length - unverified} overdue for review
+          {unverified > 0 && <> · {unverified} overdue {unverified === 1 ? 'alert needs' : 'alerts need'} verification</>}
         </strong>
       </div>
       <p>
@@ -84,11 +102,14 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
         from the first review event. Transfers reset team wait only. Other stages use separate
         alerts.
       </p>
-      {unknown > 0 && (
-        <p role="status">
-          {unknown} with incomplete timing. Check the audit trail for missing or out-of-order review and
-          handoff dates.
-        </p>
+      {(unknown.length > 0 || incomplete) && (
+        <div className="aging-gaps">
+          <span role="status">{unknown.length} with incomplete timing. Check the audit trail.</span>
+          <button type="button" className="claim-button" aria-pressed={incomplete}
+            onClick={() => { showIncomplete(!incomplete); show(5); }}>
+            Incomplete timing only
+          </button>
+        </div>
       )}
       <div className="op-fields">
         <label>
@@ -137,7 +158,7 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
         </button>
       </div>
       {!visible.length && <p role="status">No matching work.</p>}
-      {visible.slice(0, count).map(({ row, timing, tasks, reviewing }) => (
+      {visible.slice(0, count).map(({ row, timing, tasks, reviewing, issue }) => (
         <div className="aging-row" key={row.id}>
           <div>
             {tasks.map((t) => (
@@ -165,14 +186,30 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
             )}
             {reviewing && (
               <div data-late={!!timing.overdue}>
-                {timing.overdue ? 'Review overdue' : 'Review age'} · {elapsed(timing.review)}
-                {row.estimatedReviewStart && <div>Estimated from run start · Review event missing</div>}
+                {timing.disputed || (row.estimatedReviewStart && timing.overdue)
+                  ? (timing.overdue ? 'Overdue alert · Verify timing' : 'Review age · Unknown')
+                  : (timing.overdue ? 'Review overdue' : 'Review age') + ' · ' + elapsed(timing.review)}
+                {issue && <div>{issue}</div>}
               </div>
             )}
           </div>
           <Link className="claim-button" to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
             Claim {row.id.slice(0, 8).toUpperCase()}
           </Link>
+          {reviewing && <details className="aging-evidence">
+            <summary>Timing evidence · UTC</summary>
+            <dl>
+              <div><dt>Claim received</dt><dd>{stamp(row.at)}</dd></div>
+              <div><dt>{row.estimatedReviewStart ? 'Run start estimate' : 'First review event'}</dt>
+                <dd>{stamp(row.reviewStartedAt)}</dd></div>
+              {row.escalated && <div><dt>Escalated</dt><dd>{stamp(row.escalatedAt)}</dd></div>}
+              {row.escalated && <div><dt>Team assigned</dt><dd>{stamp(row.teamSince)}</dd></div>}
+              {returned(row) && <div><dt>Returned to reviewer</dt><dd>{stamp(row.reviewerReturnedAt)}</dd></div>}
+              {timing.review !== null && !row.estimatedReviewStart && <div>
+                <dt>Review threshold</dt><dd>{stamp(new Date(now - timing.review + threshold * 60000).toISOString())}</dd>
+              </div>}
+            </dl>
+          </details>}
         </div>
       ))}
       {visible.length > count && (

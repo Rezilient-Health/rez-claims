@@ -269,3 +269,22 @@ test('a specialist clock cannot predate review or rely on an estimated review st
   assert.equal(earlier.overdue, true);
   assert.equal(queueTiming({ ...held, teamSince: current.at, estimatedReviewStart: true }, now, 1).team, null);
 });
+
+test('a pre-receipt review preserves the alert but cannot establish elapsed waits', () => {
+  const start = Date.parse(current.at);
+  const held = { ...current, claim:'HELD', escalated:true, teamSince:current.at,
+    escalatedAt:current.at, reviewStartedAt:new Date(start - 1).toISOString() };
+  for (const at of [current.at, 'invalid', new Date(start + 61000).toISOString()]) {
+    const timing = queueTiming({ ...held, at }, start + 60000, 1);
+    assert.equal(timing.disputed, true);
+    assert.equal(timing.overdue, true);
+    assert.equal(timing.review, null);
+    assert.equal(timing.team, null);
+  }
+  assert.equal(queueTiming({ ...held, reviewStartedAt: current.at, escalatedAt: null },
+    start + 60000, 1).team, null);
+  const estimate = queueTiming({ ...held, estimatedReviewStart:true }, start + 60000, 1);
+  assert.equal(estimate.disputed, undefined);
+  assert.equal(estimate.review, 60001);
+  assert.equal(estimate.team, null);
+});
