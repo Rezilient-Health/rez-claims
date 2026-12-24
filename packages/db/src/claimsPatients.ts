@@ -9,7 +9,7 @@ import {
 } from '@rez-claims/contracts';
 import { Prisma } from './generated/prisma/client.js';
 import { verifiedEmployerHistory } from './employerEvidence.js';
-import { familyExample } from './mixedFixture.js';
+import { exampleClaims, familyExample, mixedExample } from './mixedFixture.js';
 
 // A verified patient link preserves the encounter and its receipt. Suppress
 // source-derived fields independently if the submission cannot be reproduced.
@@ -114,9 +114,21 @@ async function resolvePatient(tx: Prisma.TransactionClient, claimId?: string) {
   return personId;
 }
 
+// Reconstruct known mixed visits independently of restored index rows.
+// Receipt IDs vary by import and are verified separately against inbound_files.
+const familySample = familyExample();
+const mixedSources = JSON.stringify(
+  [familySample, mixedExample(), mixedExample(true)].map(sample => {
+    const digest = createHash('sha256').update(sample.bytes).digest('hex');
+    const visits = exampleClaims(sample, '00000000-0000-4000-8000-000000000000', digest);
+    return {
+      digest, bytes: sample.bytes.length, family: sample === familySample,
+      visits: Object.fromEntries(visits.map(v => [v.source.claimSegment, v])),
+    };
+  }),
+);
+
 function encounters(personId?: string) {
-  const family=familyExample();
-  const expected=family.companions.map(c=>({segment:c.claimSegment,member:c.companion.memberId,parties:c.companion.syntheticParties}));
   // Include a failing row for the expected patient when an encounter was
   // lost or attached elsewhere. Never infer or save a replacement link.
   return Prisma.sql` WITH indexed AS (
@@ -138,14 +150,17 @@ function encounters(personId?: string) {
  e.canonical->>'payerId' AS payer,
  e.canonical #>> '{lines,0,serviceDate}' AS service,e.canonical->>'type' AS type,e.batch,e.state,e.segment,
  e.canonical #>> '{syntheticParties,relationship}' AS relationship,
- (e.expected AND (CASE WHEN f.sha256=${createHash('sha256').update(family.bytes).digest('hex')}
- THEN fam.member=e.canonical->>'memberId' AND fam.parties=e.canonical->'syntheticParties'
+ (e.expected AND (CASE WHEN sample.digest IS NOT NULL THEN
+    e.batch IS NULL AND f.size=sample.bytes
+    AND (e.canonical #- '{source,receiptId}') =
+        ((sample.visits -> e.segment::text) #- '{source,receiptId}')
  ELSE e.batch IS NOT NULL OR NOT (e.canonical ? 'syntheticParties') END)
  AND f.archive_ref=f.sha256||'.bin' AND f.duplicate_of IS NULL AND p.namespace='synthetic-v1' AND p.person_token=e.canonical->>'memberId'
  AND e.canonical #>> '{source,receiptId}'=f.receipt_id::text AND e.canonical #>> '{source,sha256}'=f.sha256) AS linked,
- (f.sha256=${createHash('sha256').update(familyExample().bytes).digest('hex')}) AS family
+ COALESCE(sample.family,FALSE) AS family
  FROM encounters e JOIN inbound_files f ON f.receipt_id=e.receipt
- LEFT JOIN jsonb_to_recordset(${JSON.stringify(expected)}::jsonb) fam(segment int,member text,parties jsonb) ON fam.segment=e.segment
+ LEFT JOIN jsonb_to_recordset(${mixedSources}::jsonb)
+   sample(digest text,bytes int,family boolean,visits jsonb) ON sample.digest=f.sha256
  LEFT JOIN local_claim_people p ON p.id=e.person
  ${personId ? Prisma.sql`WHERE e.person=${personId}::uuid` : Prisma.empty}
 `;

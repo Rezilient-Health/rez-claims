@@ -15,7 +15,10 @@ SITE -->|Yes| DATES{One continuous site, form, network, contract, schedule and f
 DATES -->|No| GAP[Show affected dates. Admin checks each period with Finance]
 DATES -->|Yes| READY[Report setup only. Keep payment and processing disabled]
 SITE -->|No| BASE[Report group or site setup only]
-C[Identify the patient from the 837] --> CHECK{Encounter and individual evidence agree?}
+C[Identify the patient from the 837] --> MIXED{Known mixed submission?}
+MIXED -->|Yes| VERIFY[Check receipt size and every saved visit against its original segment]
+VERIFY --> CHECK
+MIXED -->|No| CHECK{Encounter and individual evidence agree?}
 CHECK -->|No| STOP[Withhold the identity link and verify original receipt]
 CHECK -->|Yes| D{Unique enrollment on service date?}
 IDENTITY --> CHECK
