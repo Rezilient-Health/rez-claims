@@ -335,7 +335,7 @@
       [
         "Benefits",
         "Replay changes",
-        "Recalculate affected periods after a late service, reversal or corrected opening balance."
+        "Compare same-day service order and closing credits by member and family. Recalculate after late services, reversals or opening corrections."
       ]
     ],
     "question": "Do the shares and balances reconcile?",

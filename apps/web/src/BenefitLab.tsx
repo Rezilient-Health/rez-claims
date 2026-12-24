@@ -2,7 +2,7 @@ import { FamilyDeductible, PlanTerms, type FamilyDesign } from './FamilyDeductib
 import { standard, high, initial } from './benefitExamples.js';
 import { useState } from 'react';
 import { LabEvent, type LabOpening, type LabPlan } from '@rez-claims/contracts';
-import { openingImpact, simulateBenefits, benefitImpact } from '@rez-claims/domain/benefit-lab';
+import { openingImpact, sameDayComparison, benefitImpact } from '@rez-claims/domain/benefit-lab';
 import { money } from './demoModel.js';
 
 function parseDollars(raw: string) {
@@ -39,7 +39,7 @@ function PlanCard({
   opening: LabOpening[];
   events: LabEvent[];
 }) {
-  const result = simulateBenefits(plan, opening, events);
+  const { result, comparison } = sameDayComparison(plan, opening, events);
   const changed = opening.some((b) =>
     initial.some(
       (o) => b.year === o.year && (o.Subscriber !== b.Subscriber || o.Dependent !== b.Dependent),
@@ -47,13 +47,6 @@ function PlanCard({
   );
   const correction = changed ? openingImpact(plan, initial, opening, events) : undefined;
   const impact = events.length > samples.length ? benefitImpact(plan, opening, events) : undefined;
-  const ties =
-    result.rows?.filter((r, _, rows) =>
-      rows.some((other) => other.id !== r.id && r.date === other.date),
-    ) ?? [];
-  const opposite = ties.length
-    ? simulateBenefits(plan, opening, events, 'opposite').rows
-    : undefined;
   const total = result.rows?.reduce((sum, row) => sum + row.responsibility, 0) ?? 0;
   const amount = result.rows?.reduce((sum, row) => sum + row.allowed, 0) ?? 0;
   return (
@@ -145,28 +138,27 @@ function PlanCard({
               )}
             </section>
           )}
-          {opposite && (
+          {comparison && (
             <section aria-label="Same-day comparison">
               <h3>Same-day services</h3>
-              <p>
-                Member share in entry order → opposite order. The example below keeps entry order.
-              </p>
-              {ties.map((row) => {
-                const alternative = opposite.find((other) => other.id === row.id)!;
-                return (
-                  <div className="op-line" key={row.id}>
-                    <strong>
-                      {row.id} · {row.member} · {row.date}
-                    </strong>
-                    <span>
-                      {money(row.responsibility)} → {money(alternative.responsibility)}
-                    </span>
-                    <small>
-                      Deductible {money(row.deductible)} → {money(alternative.deductible)}
-                    </small>
-                  </div>
-                );
-              })}
+              <p>Entry order → reverse order for each date. The example keeps entry order.</p>
+              <strong>{comparison.memberDelta
+                ? `Member change ${signed(comparison.memberDelta)} · Plan change ${signed(comparison.planDelta)}`
+                : 'Combined member and plan shares are unchanged.'}</strong>
+              {comparison.services.map(({ row, alternative }) => (
+                <div className="op-line same-day-service" key={row.id}>
+                  <strong>{row.id} · {row.member} · {row.date}</strong>
+                  <span>Member</span>
+                  <span>{money(row.responsibility)} → {money(alternative.responsibility)}</span>
+                  <small>Plan {money(row.planShare)} → {money(alternative.planShare)}</small>
+                  <small>Deductible {money(row.deductible)} → {money(alternative.deductible)}</small>
+                  {!!plan.copay && <small>Copay {money(row.copay)} → {money(alternative.copay)}</small>}
+                  <small>Coinsurance {money(row.coinsurance)} → {money(alternative.coinsurance)}</small>
+                </div>
+              ))}
+              {comparison.credits.length
+                ? <CreditChanges credits={comparison.credits} />
+                : <p>Closing deductible credits are unchanged.</p>}
             </section>
           )}
           {result.rows.map((r) => (

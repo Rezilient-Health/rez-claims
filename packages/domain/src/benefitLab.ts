@@ -111,6 +111,33 @@ function creditChanges(before: LabOpening[], after: LabOpening[]) {
   return changes;
 }
 
+// Change only tie order. Replays and reversed services never create a tie.
+export function sameDayComparison(plan: LabPlan, opening: LabOpening[], events: LabEvent[]) {
+  const result = simulateBenefits(plan, opening, events);
+  const dates = new Set<string>();
+  const ties = new Set<string>();
+  for (const row of result.rows ?? []) {
+    if (dates.has(row.date)) ties.add(row.date);
+    dates.add(row.date);
+  }
+  if (!result.rows || !ties.size) return { result };
+  const opposite = simulateBenefits(plan, opening, events, 'opposite');
+  if (!opposite.rows) return { result };
+  const byId = new Map(opposite.rows.map(row => [row.id, row]));
+  const services = [];
+  let memberDelta = 0;
+  let planDelta = 0;
+  for (const row of result.rows) {
+    const alternative = byId.get(row.id);
+    if (!alternative) return { result };
+    memberDelta += alternative.responsibility - row.responsibility;
+    planDelta += alternative.planShare - row.planShare;
+    if (ties.has(row.date)) services.push({ row, alternative });
+  }
+  const credits = creditChanges(result.balances, opposite.balances);
+  return { result, comparison: { services, credits, memberDelta, planDelta } };
+}
+
 // Recompute both sides with identical plan inputs. Compare by service ID because
 // late events can change the ordering and reversals remove a service entirely.
 export function benefitImpact(plan: LabPlan | null, opening: LabOpening[], events: LabEvent[]) {
