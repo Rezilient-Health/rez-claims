@@ -234,7 +234,7 @@ await sandbox(async (lab) => {
       assert.throws(() => compareLocalClose(reconciled, { ...grant, ...patch }), /CLOSE_DISABLED|REFRESH_CLAIM/);
     assert.equal(compareLocalClose(reconciled, grant).route, 'REQUEST_POSTING');
     const position=(patch={})=>postingPosition(reconciled,[{grant,posting:{...posting,...patch}}]);
-    assert.deepEqual(position().totals,{billed:30000,allowed:12500,adjusted:17500,paid:12500,returned:0,outstanding:0,unknown:0,posted:12500,postingDifference:0,variances:{below:0,above:0,adjustmentBelow:0,adjustmentAbove:0},discrepancies:0});
+    assert.deepEqual(position().totals,{billed:30000,allowed:12500,adjusted:17500,paid:12500,returned:0,remitted:12500,outstanding:0,unknown:0,posted:12500,postingDifference:0,variances:{below:0,above:0,adjustmentBelow:0,adjustmentAbove:0},discrepancies:0});
     assert.equal(postingPosition(reconciled,[{grant}]).totals.posted,null);
     assert.equal(postingPosition(reconciled,[{grant}]).rows[0].status,'Posting pending');
     assert.throws(()=>postingPosition(reconciled,[{grant},{grant}]),/DUPLICATE_SELECTION/);
@@ -250,11 +250,51 @@ await sandbox(async (lab) => {
     assert.throws(()=>postingPosition(reconciled,[{grant,posting},{grant:{...grant,employee:randomUUID(),claim:other.id,version:other.version}}]),/CLOSE_DISABLED/);
     const all=postingPosition(reconciled,[{grant,posting},{grant:{...grant,claim:other.id,version:other.version}}]);
     assert.equal(all.totals.paid,(await databaseBalances(db,batch))[4]);
+    assert.equal(all.totals.remitted,52500);
     assert.equal(all.totals.posted,null);
     assert.equal(all.totals.unknown,1);
     assert.equal(all.totals.variances,null);
     const otherDoc = other.documents.find(d => d.kind === '835');
     const otherBank = other.events.find(e => e.bank_reference).bank_reference;
+    // Corrupt only the read model. A matching posted amount and document
+    // status cannot replace the bank, release and reconciliation history.
+    function disputedClose(mutate) {
+      const view = structuredClone(reconciled);
+      const current = view.claims.find(c => c.id === grant.claim);
+      const sibling = view.claims.find(c => c.id === other.id);
+      mutate(current, sibling);
+      const check = compareLocalClose(view, grant, posting);
+      assert.equal(check.route, 'FINANCE_DISPUTE');
+      assert.equal(check.ticket, 'RP-1802');
+      assert.throws(() => postingPosition(view, [{grant, posting}]), /VERIFY_REGISTER/);
+    }
+    const step = (claim, action) => claim.events.find(e => e.action === action);
+    const file = claim => claim.documents.find(d => d.kind === '835');
+    for (const action of ['999_ACCEPTED', 'REMITTANCE_SENT']) {
+      disputedClose(c => { c.events = c.events.filter(e => e.action !== action); });
+      disputedClose(c => c.events.push({ ...step(c, action) }));
+    }
+    disputedClose(c => { step(c, 'RECONCILE').revision = step(c, '999_ACCEPTED').revision; });
+    disputedClose(c => { step(c, 'APPROVE').consumedAt = null; });
+    disputedClose(c => { step(c, 'APPROVE').amount = null; });
+    disputedClose(c => { step(c, 'RESERVE').actor_id = step(c, 'APPROVE').actor_id; });
+    disputedClose(c => { c.bankDispatch = { state: 'ACCEPTED', authorizedAt: grant.reviewedAt, reference: randomUUID() }; });
+    disputedClose(c => { step(c, '999_ACCEPTED').actor = 'local bank'; });
+    disputedClose(c => { file(c).respondedAt = '2020-01-01T00:00:00Z'; });
+    disputedClose(c => { step(c, 'RECONCILE').at = '2999-01-01T00:00:00Z'; });
+    disputedClose((c, sibling) => { step(sibling, 'SETTLE').bank_reference = settle.bankReference.toUpperCase(); });
+    disputedClose((c, sibling) => { file(sibling).id = file(c).id; });
+    disputedClose((c, sibling) => { file(sibling).sha256 = file(c).sha256; });
+    const early = structuredClone(reconciled);
+    const subject = early.claims.find(c => c.id === grant.claim);
+    const sent = step(subject, 'REMITTANCE_SENT');
+    const settled = step(subject, 'SETTLE');
+    [sent.revision, settled.revision] = [settled.revision, sent.revision];
+    assert.ok(sent.revision < settled.revision);
+    assert.equal(compareLocalClose({ ...early, trigger: 'INITIATION' }, grant, posting).route, 'FINANCE_SIGN_OFF');
+    for (const trigger of ['SETTLEMENT', 'UNKNOWN']) {
+      assert.equal(compareLocalClose({ ...early, trigger }, grant, posting).route, 'FINANCE_DISPUTE');
+    }
     const first = { grant, posting };
     const second = {
       grant: { ...grant, claim: other.id, version: other.version },
@@ -354,6 +394,7 @@ await sandbox(async (lab) => {
     assert.throws(() => compareLocalClose(afterReturn, grant, posting), /REFRESH_CLAIM/);
     const current = { ...grant, version: (await claim(a)).version };
     const returned=postingPosition(afterReturn,[{grant:current}]).totals;
+    assert.equal(returned.remitted, null);
     assert.deepEqual([returned.returned,returned.paid,returned.outstanding,returned.posted],[12500,0,12500,null]);
     assert.match(compareLocalClose(afterReturn, current, posting).reason, /bank return/);
     const saved = await postings(db, batch);
