@@ -105,6 +105,8 @@ Run the [worker cases](../apps/worker/tests/posting.test.ts) with both forms and
 
 Admin opens Operations → Settings → EDI templates → Review template → Certification on a saved Test version. Record synthetic references to enrollment, partner contact, internal test owner, guide, paired files and agreed criteria. Keep actual contacts and documents in the authorized evidence system. The agreed test date starts the evidence window. A revised plan restarts all seven checks while preserving earlier entries.
 
+Open **Compare test plans** to compare enabled directions without changing the selected form. Each card uses the current Test profile and settings revision. Check the agreed date, enrollment, owner, partner contact, companion guide, file pair and criteria against authorized records. Review configuration gaps even after a written acceptance. On a scheduled plan, reload on the agreed date (UTC) to enter results. If the date changed, record a revised plan.
+
 Each direction displays its own plan, test or reply status. The form suggests a failed scenario before a pending one. When retesting after a written reply, choose the scenario from the partner evidence. Changing it clears the confirmation.
 
 Open **Saved configuration** for the selected direction. Check payer, interchange and application identifiers, the saved transport and alias, test environment, response rules, and the file and reply directories. For the outbound 835, also reconcile grouping and release timing with Finance. The checklist compares saved values only. A field match does not verify folder access or external approval. A written test result can remain in history with unresolved configuration work.

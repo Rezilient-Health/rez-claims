@@ -20,7 +20,11 @@ Group -->|Matched or inbound 837| Y{Separate transport for expected replies?}
 Y -->|Yes| Z[Flag reply transport for confirmation with partner]
 Z --> B
 Y -->|No| B[Confirm enrollment contacts guide paired files test date and criteria]
-B --> S[Choose scenario and compare evidence with the agreed criteria]
+B --> COMPARE[Compare owners, guide, pair and criteria by direction on the current revision]
+COMPARE --> DATE{Agreed test date reached?}
+DATE -->|No| WAITDATE[Wait for the date or record a revised plan]
+WAITDATE --> B
+DATE -->|Yes| S[Choose scenario and compare evidence with the agreed criteria]
 S --> C[Record dated result and unique reference for each case]
 C --> CURRENT[Compare latest dated evidence for each case in this plan]
 CURRENT --> D{All seven cases passed?}

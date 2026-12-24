@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { template, certificationStream, type CertificationLog, ediKey, certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
+import { certificationFollowUp, template, certificationStream, type CertificationLog, ediKey, certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
 
 const settings = { ...defaults, environment: 'test-preview' as const };
 const profile = EdiProfile.parse({
@@ -84,11 +84,17 @@ test('certification summaries isolate revisions and prioritize failed cases over
   assert.equal(certificationStream(history, draft, '835', 2).state.evidence.size, 0);
   assert.equal(certificationStream(history, draft, '837I', 3).state.evidence.size, 0);
   assert.equal(stream().summary, '1 to retest');
+  assert.equal(stream().plan?.pair, 'SYN-P');
+  assert.equal(certificationStream(history, draft, '837I', 3).plan, undefined);
+  assert.equal(certificationStream(history, draft, '837P', 2).plan, undefined);
+  assert.match(certificationFollowUp(stream(), plan.date), /Retest Replay/);
+  assert.match(certificationFollowUp(stream(), '2026-01-01'), /Wait for the agreed test date/);
   assert.equal(certificationStream(history, draft, '837P', 2).summary, 'Plan needed');
   assert.equal(certificationStream(history, { ...draft, version: 2 }, '837I', 2).log.length, 0);
   assert.equal(certificationStream(history, draft, '837I', 3).summary, 'New plan needed');
   history.push({ actor: 'admin', at, entry: { ...failure, base: 2, reference: 'SYN-R', result: 'Pass' } });
   assert.equal(stream().nextCase, 'Acceptance');
+  assert.match(certificationFollowUp(stream(), plan.date), /Collect evidence for Acceptance/);
   assert.equal(stream().state.passed, 1);
   assert.equal(stream().state.evidence.get('Replay')?.reference, 'SYN-R');
   history.push({ actor: 'admin', at, entry: { ...plan, base: 3 } });

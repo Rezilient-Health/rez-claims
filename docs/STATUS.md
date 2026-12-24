@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1724 · 6.6 EDI inspection · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1805 · 6.8 Certification execution · partner sign-off pending** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 6.8 Certification execution · RP-1805
+
+The local test covered seven scenarios each for inbound 837P, inbound 837I and outbound 835. A failed pickup retest removed the current written acceptance in each direction, retained earlier evidence and required a fresh reply after the passing retest. R10 and R11 remain open. Integrations needs partner test access and written results by direction. WakeMed posting evidence is separate. Continue independent reporting work.
+
+## December 24 · 6.7 Certification preparation · RP-1805
+
+Compare current test plans in [EDI templates](EDI_EXCHANGE_DRAFT.md#certification-by-direction). Scheduled tests wait for the agreed date. A stale plan supplies no current references. Partner enrollment, contacts, guide, dates, test pairs, criteria and written responses remain external decisions.
 
 ## December 24 · 6.6 EDI inspection · RP-1724
 
@@ -941,15 +949,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.5 Intake and acknowledgments · PR #387 |
-| Current item | 6.6 EDI inspection · RP-1724 |
+| Previous item | 6.6 EDI inspection · PR #388 |
+| Current item | 6.8 Certification execution · RP-1805 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1724-service-navigation / e690448 |
-| Scope / paths | EDI inspection · B2 |
-| Next concrete step | Verify direction-specific enrollment, owners, test dates, guide revisions and certification evidence. |
-| Next item in phase | 6.7 Certification preparation · RP-1805 |
-| Next queued package | 6.7 Certification preparation · RP-1805 |
+| Branch / base | work/rp-1805-test-coordination / 7d9c7b3 |
+| Scope / paths | Certification preparation and execution · H1 and F3 |
+| Next concrete step | Verify stage, exception, owner, wait time and overdue reporting against recorded events. |
+| Next item in phase | 7.1 Operations · RP-1743 |
+| Next queued package | 7.1 Operations · RP-1743 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 556 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
