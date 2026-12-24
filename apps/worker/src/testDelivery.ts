@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
-import { buildTestRemittance, inspectEnvelope, type TestRemittance } from '@rez-claims/x12';
+import { prepareTestRemittance, inspectEnvelope, type TestRemittance } from '@rez-claims/x12';
 
-type Profile = NonNullable<Parameters<typeof buildTestRemittance>[1]>;
+type Profile = NonNullable<Parameters<typeof prepareTestRemittance>[1]>;
 type Release = {
   route: 'local-test';
   timing: 'INITIATION' | 'SETTLEMENT';
@@ -36,18 +36,19 @@ function validReceipt(receipt: Record<string, unknown>) {
 // publishing. Repeated calls cannot silently change the reviewer or profile.
 export async function publishTest835(
   files: LocalFolderExchangeAdapter,
-  batch: TestRemittance,
+  input: TestRemittance,
   profile: Profile,
   release?: Release,
 ) {
-  const bytes = buildTestRemittance(batch, profile);
+  const { bytes, batch, revision } = prepareTestRemittance(input, profile);
+  release = structuredClone(release);
   const digest = hash(bytes);
   if (
     !(files instanceof LocalFolderExchangeAdapter) ||
     !release ||
     release.route !== 'local-test' ||
     !authorized(release) ||
-    release.revision !== profile.revision ||
+    release.revision !== revision ||
     release.digest !== digest
   )
     throw Error('RELEASE_HELD');

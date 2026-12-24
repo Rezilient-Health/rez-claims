@@ -94,6 +94,9 @@ for (const form of ['837P', '837I'] as const)
       for (const result of race)
         if (result.status === 'rejected') assert.match(result.reason.message, /VERIFY_PUBLICATION/);
       const receipt = await send();
+      let traceReads = 0;
+      const reread = { ...batch, get trace() { return traceReads++ ? 'SYN-OTHER' : trace; } };
+      assert.deepEqual(await publishTest835(files, reread, profile, approved), receipt);
       assert.deepEqual(await readdir(join(root, 'outbound')), [receipt.key]);
       assert.deepEqual(await readFile(join(root, 'outbound', receipt.key)), Buffer.from(bytes));
       assert.deepEqual(

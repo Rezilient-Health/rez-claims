@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1751 · 5.4 Ledger and settlement · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1746 · 5.5 Remittance generation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 5.5 Remittance generation · RP-1746
+
+The synthetic 835 generator reads the emitted transaction back against the approved payment allocation. It checks trace, control, payee, claim and service identifiers, quantity, date, revenue code, ordered modifiers, contractual adjustments and approved copays. Delivery and posting use that same snapshot. A changed adjustment reason holds the file even if the cents balance. Finance compares the original allocation and asks Benefits to verify responsibility. This check grants no release authority or partner certification.
 
 ## December 24 · 5.4 Ledger and settlement · RP-1751
 
@@ -893,17 +897,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.3 Bank connector · PR #375 |
-| Current item | 5.4 Ledger and settlement · RP-1751 |
+| Previous item | 5.4 Ledger and settlement · PR #376 |
+| Current item | 5.5 Remittance generation · RP-1746 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1751-ledger-continuity / 5515cea |
-| Scope / paths | Ledger continuity and reversal evidence · G2 |
-| Next concrete step | Verify professional and institutional 835 balances, adjustments and trace linkage. |
-| Next item in phase | 5.5 Remittance generation · RP-1746 |
-| Next queued package | 5.5 Remittance generation · RP-1746 |
+| Branch / base | work/rp-1746-835-verification / c6c29db |
+| Scope / paths | Generated 835 verification · F1 |
+| Next concrete step | Verify release timing, pickup evidence, acknowledgment and safe retry. |
+| Next item in phase | 5.6 Release and delivery · RP-1747 |
+| Next queued package | 5.6 Release and delivery · RP-1747 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 547 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 551 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

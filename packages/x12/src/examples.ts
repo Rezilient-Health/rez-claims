@@ -261,3 +261,5 @@ export function reviewEnvelope(segments: string[][], selected: number) {
 }
 
 export { compareRemittanceGrouping } from './remittanceGrouping.js';
+
+export { checkTest835Output } from './remittanceReadback.js';

@@ -2,9 +2,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
 import { TestPostingScope, TestPostingReport, type postingOutcomes } from '@rez-claims/contracts';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
-import { buildTestRemittance, type TestRemittance } from '@rez-claims/x12';
+import { prepareTestRemittance, type TestRemittance } from '@rez-claims/x12';
 
-type Profile = NonNullable<Parameters<typeof buildTestRemittance>[1]>;
+type Profile = NonNullable<Parameters<typeof prepareTestRemittance>[1]>;
 type Outcome = (typeof postingOutcomes)[number];
 type Report = ReturnType<typeof TestPostingReport.parse>;
 const key = (claim: string, control: string, line: string) => [claim, control, line].join('/');
@@ -44,7 +44,7 @@ function requireIndependentPosting(batch: TestRemittance, ...reports: Report[]) 
 // remittance, never to a pickup event, acknowledgment or reconstructed payment.
 export async function inspectTestPosting(
   files: LocalFolderExchangeAdapter,
-  batch: TestRemittance,
+  input: TestRemittance,
   profile: Profile,
   grant?: unknown,
   evidence?: unknown,
@@ -57,10 +57,11 @@ export async function inspectTestPosting(
   )
     throw Error('POSTING_DISABLED');
   const scope = auth.data;
-  const bytes = buildTestRemittance(batch, profile);
+  const { bytes, batch, revision, form } = prepareTestRemittance(input, profile);
+  if (scope.revision !== revision) throw Error('POSTING_DISABLED');
   if (createHash('sha256').update(bytes).digest('hex') !== scope.digest)
     throw Error('POSTING_SOURCE');
-  const billing = profile.form === '837P' ? 'PB' : 'HB';
+  const billing = form === '837P' ? 'PB' : 'HB';
   const expected = batch.claims.flatMap((c) =>
     c.lines.map((l) => ({
       claim: c.reference,

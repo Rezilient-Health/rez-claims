@@ -1,5 +1,5 @@
 import { buildTestRemittance, inspectEnvelope } from '@rez-claims/x12';
-import { exampleRemittance } from '@rez-claims/x12/examples';
+import { checkTest835Output, exampleRemittance } from '@rez-claims/x12/examples';
 
 // Run both source forms through the same generator used by the delivery rehearsal.
 // Each fault is isolated. Any changed outcome must be reviewed before regeneration.
@@ -9,6 +9,14 @@ const cases = [
     'Ready for review',
     'Finance',
     'Compare payment, two claims and three service lines before release',
+  ],
+  [
+    'Changed copay reason in output',
+    'OUTPUT_MISMATCH',
+    'Finance',
+    'Hold the file and compare the 835 adjustment group, reason and amount with Benefits approval',
+    undefined,
+    (text) => text.replace('CAS*PR*3*', 'CAS*PR*1*'),
   ],
   [
     'No profile',
@@ -176,13 +184,18 @@ const cases = [
 
 export function remittanceInventory() {
   return ['837P', '837I'].flatMap((form) =>
-    cases.map(([name, expected, owner, next, change]) => {
+    cases.map(([name, expected, owner, next, change, changeOutput]) => {
       const input = exampleRemittance(form);
       change?.(input);
       let result = 'Ready for review';
       let bytes;
       try {
-        bytes = buildTestRemittance(input.batch, input.profile);
+        const generated = buildTestRemittance(input.batch, input.profile);
+        if (changeOutput) {
+          const candidate = new TextEncoder().encode(changeOutput(new TextDecoder().decode(generated)));
+          checkTest835Output(candidate, input.batch);
+        }
+        bytes = generated;
       } catch (error) {
         result = error.message;
       }
