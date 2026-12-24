@@ -421,8 +421,9 @@ await browserSandbox(async ({ url, root, db }) => {
       revision: 'SYN-R2',
       confirmed: true,
     };
+    let reviewed = fingerprint;
     const submit = (user, patch = {}, auth = authorized) =>
-      w.payees(user, auth, { task, fingerprint, command: { ...command, ...patch } });
+      w.payees(user, auth, { task, fingerprint: reviewed, command: { ...command, ...patch } });
     const facilityReview = reviews.find(r => r.form === '837I');
     await assert.rejects(w.payees(first, authorized, {
       task: facilityReview.task,
@@ -540,6 +541,33 @@ await browserSandbox(async ({ url, root, db }) => {
                 path: process.env.PROVIDER_SHOTS + step + '-' + width + '.png',
               });
           }
+          if (step === 'approve' && !alternate) {
+            // Replay the previously displayed directory snapshot with the
+            // current command. The API must refuse it and clear the sign-off.
+            await page.route('**/api/schedule-payees', async route => {
+              const request = route.request();
+              if (request.method() !== 'POST') return route.continue();
+              await route.continue({ postData: JSON.stringify({ ...request.postDataJSON(), fingerprint }) });
+            }, { times: 1 });
+            const rejected = page.waitForResponse(r => r.url().endsWith('/api/schedule-payees') &&
+              r.request().method() === 'POST');
+            await save.click();
+            assert.equal((await rejected).status(), 409);
+            await panel.getByRole('alert').filter({ hasText: 'Decision unconfirmed' }).waitFor();
+            assert.equal(await panel.locator('form').count(), 0);
+            await checkPhonePanel(page, panel);
+            for (const width of [1440, 320]) {
+              await page.setViewportSize({ width, height: 900 });
+              if (process.env.PROVIDER_SHOTS)
+                await panel.screenshot({ path: process.env.PROVIDER_SHOTS + 'retry-' + width + '.png' });
+            }
+            await button('Approve enrollment').click();
+            assert.ok(!(await panel.getByRole('checkbox').isChecked()));
+            assert.equal(await panel.getByLabel('Evidence reference').inputValue(), '');
+            assert.ok(await save.isDisabled());
+            await panel.getByLabel('Evidence reference').fill('SYN-DOC');
+            await panel.getByRole('checkbox').check();
+          }
           await save.click();
           await panel
             .getByText(
@@ -595,6 +623,12 @@ await browserSandbox(async ({ url, root, db }) => {
       );
     }
     await financeVisit(first, 'prepare');
+    const pending = (await w.payees(second, authorized)).find(r => r.task === task);
+    // Correct base and enrollment ID, but the displayed evidence predates preparation.
+    await assert.rejects(submit(second), /STALE_DIRECTORY/);
+    assert.deepEqual((await w.payees(second, authorized)).find(r => r.task === task), pending);
+    reviewed = pending.fingerprint;
+    assert.notEqual(reviewed, fingerprint);
     await changeRate('O1', 999);
     await stalePricing();
     await assert.rejects(submit(second), /STALE_PRICING/);
@@ -615,6 +649,9 @@ await browserSandbox(async ({ url, root, db }) => {
     await changeRate('P2', 1100);
     await stalePricing();
     const revoke = () => submit(second, { base: 2, step: 'revoke' });
+    await assert.rejects(revoke(), /STALE_DIRECTORY/);
+    assert.notEqual(reviewed, stale.fingerprint);
+    reviewed = stale.fingerprint;
     assert.equal(
       (await Promise.allSettled([revoke(), revoke()])).filter((r) => r.status === 'fulfilled')
         .length,

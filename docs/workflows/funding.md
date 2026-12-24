@@ -21,14 +21,17 @@ L -->|Full service range in archive review| SPAN[Check the first gap or competin
 L -->|Yes for individual dates| M[Finance independently verifies payee and separate bank enrollment]
 M --> HISTORY{Can Finance verify each enrollment decision in order?}
 HISTORY -->|No| EH[Hold affected mapping. Withhold recipient and funding details. Verify original approvals] --> K
-HISTORY -->|New or changed| CHECK[Show employer group, administrator and mapped recipient. Compare enrollment dates with UTC check date]
+HISTORY -->|New, changed or withdrawn| LOCK{Does the displayed enrollment evidence still match the locked history?}
+LOCK -->|No| REFRESH[Discard stale confirmation. Refresh and review the current enrollment]
+REFRESH --> HISTORY
+LOCK -->|Prepare or approve| CHECK[Show employer group, administrator and mapped recipient. Compare enrollment dates with UTC check date]
 CHECK -->|Outside period| WARN[Warn Finance that funding stays blocked. Verify dates before confirmation]
 WARN --> V
 CHECK -->|In period| V[Finance records pending revision and blocks earlier enrollment]
 V --> W{Different Finance employee confirms unchanged directory and revision?}
 W -->|No| K
 W -->|Yes| N
-HISTORY -->|Withdrawal| X[Revoke current version and preserve decisions]
+LOCK -->|Withdrawal| X[Revoke current version and preserve decisions]
 X --> K
 HISTORY -->|Unconfirmed| K
 HISTORY -->|Confirmed| N{Current enrollment and independent Finance confirmation?}

@@ -227,7 +227,6 @@ export function payeeWorkspace(
             base: 0,
           };
         }
-        if (request && request.fingerprint !== fingerprint) throw Error('STALE_DIRECTORY');
         const row = directory.rows.find((r) => r.mapping === result.mapping)!;
         let state;
         try {
@@ -236,7 +235,7 @@ export function payeeWorkspace(
             { employee, scope: directory.scope, row },
             authorized,
             request?.command,
-            { task: task.id, fingerprint },
+            { task: task.id, fingerprint, ...(request && { expected: request.fingerprint }) },
           );
         } catch (error) {
           if (request || !(error instanceof Error) ||
@@ -284,6 +283,7 @@ export function payeeWorkspace(
         }
         return {
           ...base,
+          fingerprint: state.reviewFingerprint,
           ...(fundingRoute && { fundingRoute }),
           mapping: row.mapping,
           payee: row.payee,

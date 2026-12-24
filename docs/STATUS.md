@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1740 · 4.10 Finalization · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.1 Funding and payees · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 5.1 Funding and payees · RP-1750
+
+Finance confirms the enrollment history displayed for the selected claim. The directory and revision number alone could allow an older view to approve or revoke a changed enrollment. Compare the recorded decisions and their linked evidence again under the enrollment lock. On a mismatch, reload and verify the current evidence before confirming. Payment stays disabled.
+
+## December 24 · 4.11 Scope decisions and Lane 4 exit · RP-1731
+
+At 2785fd2, the mixed receipt browser, dependent and roster drills verified two employers, three schedules, separate subscriber and child identities, $125 and $110 allowances, ambiguous and missing rate holds, and no postings. Changed roster evidence blocked publication. The [identity and pilot decisions](DECISIONS.md#identity-and-pilot-boundaries) remain open under R06 and R15. Maintain existing holds until written confirmation of authoritative rosters, identity ownership, populations, covered services and liability.
 
 ## December 24 · 4.10 Specialist review closure · RP-1740
 
@@ -873,15 +881,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.9 Benefit design · PR #371 |
-| Current item | 4.10 Finalization · RP-1740 |
+| Previous item | 4.11 Ownership and scope · decision review after #372 |
+| Current item | 5.1 Funding and payees · RP-1750 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1740-review-integrity / 953ef2b |
-| Scope / paths | Review closure and finalization checks · D5 |
-| Next concrete step | Check ownership decisions and verify the mixed-batch exit criteria. |
-| Next item in phase | 4.11 Ownership and scope · RP-1731 |
-| Next queued package | 4.11 Ownership and scope · RP-1731 |
+| Branch / base | work/rp-1750-enrollment-evidence / 2785fd2 |
+| Scope / paths | Finance enrollment evidence · G1 |
+| Next concrete step | Verify payment grouping, shortfall holds and independent authorization. |
+| Next item in phase | 5.2 Payment runs · RP-1750 |
+| Next queued package | 5.2 Payment runs · RP-1750 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 542 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
