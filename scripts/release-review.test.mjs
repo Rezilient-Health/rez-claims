@@ -186,3 +186,43 @@ test('review distinguishes a stacked source from its first integration and prese
     null,
   );
 });
+
+test('scope omissions include branch ancestors and squash arrivals without crediting unrelated work', () => {
+  const [base, feature, head, squash, other] = ['1', '2', '3', '4', '5'].map(x => x.repeat(40));
+  const pull = (number, headRefOid, state = 'OPEN', oid) => ({
+    number, headRefOid, state, mergeCommit: oid ? { oid } : null, statusCheckRollup: [],
+  });
+  const result = reconcile({
+    links: ['https://github.com/Rezilient-Health/rez-claims/pull/1'],
+    candidate: head, main: squash, ancestors: new Set([base, squash, feature, head]),
+    landed: new Map([[base,base],[squash,squash]]), runs: [],
+    pulls: [
+      pull(5, other, 'OPEN', squash), // GitHub may expose a provisional merge on an open PR.
+      pull(4, head), pull(3, feature), pull(2, other, 'MERGED', squash),
+      pull(1, base, 'MERGED', base), pull(6, other, 'CLOSED'),
+    ],
+  });
+  assert.deepEqual(result.reviews.map(r => r.number), [1]);
+  assert.deepEqual(result.unlinkedReviews.map(r => r.number), [2,3,4]);
+  assert.deepEqual(result.candidateReviews.map(r => r.number), [4]);
+  assert.equal(result.unlinkedReviews[0].headInCandidate, false);
+  assert.equal(result.unlinkedReviews[0].mergeInCandidate, true);
+  assert.equal(result.unlinkedReviews[1].sourceArrived, null);
+  assert.ok(result.unlinkedReviews.every(r => r.gaps.includes('PR check unverified')));
+  assert.equal(result.withGaps, 1);
+});
+
+test('release evidence flags a full history window without inferring a missing PR result', () => {
+  const history = {
+    candidate, main:candidate, ancestors:new Set([candidate]), landed:new Map([[candidate,candidate]]),
+    links:['https://github.com/Rezilient-Health/rez-claims/pull/1'],
+    pulls:Array.from({length:500},(_,i)=>({number:i+2,headRefOid:'1'.repeat(40),state:'OPEN'})),
+    runs:Array.from({length:1000},(_,i)=>({databaseId:i+1,event:'workflow_dispatch'})),
+  };
+  const full = reconcile(history);
+  assert.deepEqual(full.historyWindow,{pulls:500,runs:1000,pullLimitReached:true,runLimitReached:true});
+  assert.deepEqual(full.reviews[0].gaps,['Missing PR']);
+  assert.deepEqual(full.unlinkedReviews,[]);
+  const shorter = reconcile({...history, pulls:history.pulls.slice(1), runs:history.runs.slice(1)});
+  assert.deepEqual(shorter.historyWindow,{pulls:499,runs:999,pullLimitReached:false,runLimitReached:false});
+});

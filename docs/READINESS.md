@@ -43,6 +43,10 @@ node scripts/release-review.mjs --github > .local/release-evidence.json
 
 Read `ci.candidateReviews` for the exact checkout, `ci.mainCheck` for current main and `ci.candidateMainCheck` for a push of this candidate on main. A branch can pass its PR check and still lack a main result. The snapshot reads up to 500 PRs and 1,000 validation runs. Missing results remain unverified. Regenerate if reviews change. The command stops if main moves during collection.
 
+Inspect `ci.unlinkedReviews` for PRs whose head or recorded merge is in the candidate history but which have no scope link. This includes stacked work and squash merges. Check each diff against the acceptance criteria before linking it. Some earlier changes may be administrative or superseded. A provisional merge on an open PR does not count. These records stay separate from `ci.reviews` and its `withGaps` count. The exact candidate may also appear in `candidateReviews`.
+
+Check `ci.historyWindow` before interpreting an empty list. If either limit was reached, retrieve older evidence separately. A missing link, passing check or recorded integration cannot establish business acceptance.
+
 For each linked PR, `landedAt` identifies the first main commit containing the recorded merge. `sourceArrived` traces the head separately, including branches merged through another PR. Inspect `gaps` for unmerged changes, missing ancestry and checks. A later green run points to a possible repair. Verify the fix against the failed step before resolving it. A commit in history can also have been reverted. Review the final behavior on the exact candidate. No CI result grants launch approval.
 
 The report compares each diagram revision with its recorded decision. A missing or changed revision needs review. A matching record still requires independent confirmation of the decision and authority. Record the actual owner, environment, configuration revision, evidence location, timestamp and expiry in the controlled system. Verify hosted CI for both the PR head and the resulting main commit separately. The report cannot read external approvals, change a gate or enable deployment.

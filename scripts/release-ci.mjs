@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
+const pullLimit = 500;
+const runLimit = 1000;
 const repo = 'Rezilient-Health/rez-claims';
 const prefix = 'https://github.com/' + repo + '/actions/runs/';
 const sha = /^[a-f0-9]{40}$/;
@@ -115,6 +117,7 @@ export function reconcile({ links, candidate, main, ancestors, landed, pulls, ru
       headInCandidate: ancestors.has(head),
       headCheck,
       merge,
+      mergeInCandidate: !!merge && ancestors.has(merge),
       landedAt,
       mainCheck,
       laterPassingMain,
@@ -126,11 +129,26 @@ export function reconcile({ links, candidate, main, ancestors, landed, pulls, ru
   const reviews = [...new Set(links.map((url) => Number(url.split('/').at(-1))))]
     .sort((a, b) => a - b)
     .map(review);
+  // A new PR cannot reliably link to itself in its own scope table. Surface
+  // candidate ancestry without assigning a ticket or accepting any criteria.
+  const linked = new Set(reviews.map(r => r.number));
+  const unlinkedReviews = pulls
+    .filter(p => !linked.has(p.number) && (ancestors.has(p.headRefOid) ||
+      (p.state === 'MERGED' && p.mergeCommit?.oid && ancestors.has(p.mergeCommit.oid))))
+    .map(p => review(p.number))
+    .sort((a, b) => a.number - b.number);
   const candidateReviews = pulls
     .filter((p) => p.headRefOid === candidate)
     .map((p) => review(p.number));
   return {
     candidateReviews,
+    unlinkedReviews,
+    historyWindow: {
+      pulls: pulls.length,
+      runs: runs.length,
+      pullLimitReached: pulls.length >= pullLimit,
+      runLimitReached: runs.length >= runLimit,
+    },
     includesCurrentMain: ancestors.has(main),
     candidate,
     main,
@@ -167,7 +185,7 @@ export function collect(packet) {
       '--state',
       'all',
       '--limit',
-      '500',
+      String(pullLimit),
       '--json',
       'number,state,headRefOid,mergeCommit,statusCheckRollup',
     ),
@@ -182,7 +200,7 @@ export function collect(packet) {
       '--workflow',
       'validate.yml',
       '--limit',
-      '1000',
+      String(runLimit),
       '--json',
       'headSha,event,headBranch,databaseId,status,conclusion',
     ),
