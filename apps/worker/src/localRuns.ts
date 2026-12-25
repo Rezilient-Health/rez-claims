@@ -178,7 +178,7 @@ export async function localRuns(
         await registerPendingExamples(receipts, intake);
         await claims.scheduledTick();
       }
-      for (const b of await claims.pending()) {
+      for (const b of await (lab ? claims.pending() : claims.runnableLocalBatch())) {
         const progress: { stage: IntakeStage } = { stage: 'REPLAY_CHECK' };
         try {
           const correction = await claims.replayScenario(b.id, b.replay_of);
