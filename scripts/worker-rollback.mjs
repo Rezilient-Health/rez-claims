@@ -47,8 +47,10 @@ export async function rehearseRollback(prior) {
         const worker = await start(lab.url, lab.root);
         try {
           await worker.tick();
+          assert.equal(await serviceDigest(lab.db), digest, 'Service history changed during poll');
           assert.deepEqual(await inventory(lab.root), expected, 'Unexpected exchange after poll');
           await worker.tick();
+          assert.equal(await serviceDigest(lab.db), digest, 'Service history changed during poll');
           assert.deepEqual(await inventory(lab.root), expected, 'Unexpected exchange after poll');
         } finally {
           await worker.close();

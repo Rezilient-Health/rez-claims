@@ -12,11 +12,12 @@ import { withControlBrowser } from './control-browser.mjs';
 import { checkPhonePanel } from './phone-layout.mjs';
 
 // The test host, never the browser, supplies one authorized incident.
-export function followup({ url, root, db, name }, store, incident) {
+export function followup({ url, root, db, name }, store, incident, originalPolicy) {
   const funding = incident.reason === 'Funding wait';
   const match = incident.reason === 'Reconciliation overdue';
   const response = incident.reason === 'Response overdue';
-  const { primary, backup, policy } = serviceFixture();
+  const { primary, backup, policy: defaults } = serviceFixture();
+  const policy = originalPolicy ?? defaults;
   const grant = funding || match
     ? {
         ...primary,
@@ -25,10 +26,10 @@ export function followup({ url, root, db, name }, store, incident) {
       }
     : response ? primary : backup;
   const team = grant.team;
-  policy.owners[funding || match ? 'Payment discrepancy' : response ? 'External follow-up' : 'Engineering'] = {
-    primary: team,
-    backup: response ? 'Engineering' : 'Operations',
-  };
+  if (!originalPolicy) {
+    const queue = funding || match ? 'Payment discrepancy' : response ? 'External follow-up' : 'Engineering';
+    policy.owners[queue] = { primary: team, backup: response ? 'Engineering' : 'Operations' };
+  }
   const desk = createServiceDesk(url, async () => grant);
   const scope = { ...incident, employer: grant.employer };
   const observe = () => store.incidentRecovery(scope);
@@ -47,6 +48,7 @@ export function followup({ url, root, db, name }, store, incident) {
     });
   return {
     scope,
+    policy,
     current,
     decide,
     close: () => desk.close(),

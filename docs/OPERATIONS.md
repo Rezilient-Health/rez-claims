@@ -238,6 +238,15 @@ The worker checks the receipt, initial intake event and complete response set be
 
 A published acknowledgment also needs a matching payload digest, a sent timestamp and a single worker success event for that exchange. The service verifies this evidence before approval, simulated payment actions and 835 publication. Even if every visible response says sent, a missing member of the required pair blocks the decision. When the reviewer sees **The intake acknowledgments could not be verified**, ask Operations to compare the original 837 receipt, both responses and the publication history. Recovery does not approve or pay the claim.
 
+### Closed 835 alerts after recovery
+
+Run `node scripts/remittance-conflict-browser.mjs --restore` on the disposable local stack. This separate exercise covers the signed Operations response and Finance reconciliation follow-ups. It does not change the versioned recovery manifest or authorize deployment.
+
+1. Stop writers. Preserve the service journal fingerprint, original calendar revision, 835, matching response, settlement and reconciliation records together. Restore to an isolated target with external delivery disabled.
+2. With fresh grants, Operations verifies the original acceptance and Finance verifies the match. Compare both signed decisions and timestamps. A missing reconciliation audit blocks Finance. Missing acceptance evidence blocks both. Keep the affected workflow stopped until the evidence is recovered.
+3. Confirm repeat closure is refused. Check the file inventory and pending deliveries before restart, after polling and after shutdown. Preserve the source and discard a failed copy. Never resend a payment or 835 to repair a missing audit record.
+4. Record the tested builds, evidence checks and discrepancies separately. For rollback, require identical service history after every poll and shutdown on each build. Escalate unexpected changes to Engineering before retrying.
+
 ### Missing 835 after recovery
 
 If Operations shows **835 response · Verification required**, preserve the original files and journal. Compare the payment event with the run's 835 timing. An initiated transfer requires a document when timing is initiation. Settlement requires one under either setting. A missing document can trigger this warning even when the remittance status and publication history are also absent. Verify the archive and restore the corresponding records together before resuming. Do not create a replacement payout or infer gateway acceptance from settlement.

@@ -625,7 +625,7 @@
       [
         "Operations",
         "Verify the result",
-        "Verify access, settlement and replay. For rollback, check both builds for one audited 835 and no extra files."
+        "Verify access, settlement and replay. Check signed alerts against the original calendar and evidence. Both builds must preserve service history and publish the 835 only once."
       ]
     ],
     "question": "Did all applicable checks pass?",

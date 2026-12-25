@@ -213,7 +213,7 @@ jobs:
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/roster-reply-browser.mjs
       - if: steps.scope.outputs.full == 'true'
-        run: node scripts/remittance-conflict-browser.mjs
+        run: node scripts/remittance-conflict-browser.mjs --restore
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/phone-demo.mjs
       - if: steps.scope.outputs.demo == 'true'
