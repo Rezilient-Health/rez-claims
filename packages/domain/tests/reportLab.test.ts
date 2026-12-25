@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { ReportResult, reportCsv } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
-import { sampleReport, projectReport } from '@rez-claims/domain';
+import { sampleReport, projectReport, verifyReportOwners } from '@rez-claims/domain';
 
 const q = {
   group: 'SYN-A',
@@ -269,4 +269,28 @@ test('recipient and purpose follow the selected employer and audience on preview
   }
   assert.doesNotMatch(reportCsv(stop), /SYN-STOP-LOSS|SYN-C1|SYN-E1/);
   assert.doesNotMatch(reportCsv(sampleReport(q)), /SYN-P1|SYN-C1/);
+});
+
+
+test('carrier and stop-loss rows must reconcile to each selected person even with balanced totals', () => {
+  const carrier = sampleReport({ ...q, audience: 'carrier' });
+  const stop = sampleReport({ ...q, audience: 'stop-loss' });
+  assert.equal(carrier.audience, 'carrier');
+  assert.equal(stop.audience, 'stop-loss');
+  const evidence = carrier.detail.map(row => ({ ...row, group: q.group }));
+  for (const report of [carrier, stop]) {
+    verifyReportOwners(report, [...evidence].reverse());
+    assert.throws(() => verifyReportOwners(report, evidence.map(row => ({ ...row, group: 'SYN-B' }))), /OWNER_MISMATCH/);
+    assert.throws(() => verifyReportOwners(report, evidence.slice(1)), /OWNER_MISMATCH/);
+    assert.throws(() => verifyReportOwners(report, [...evidence, ...evidence]), /OWNER_MISMATCH/);
+  }
+  const renamed = ReportResult.parse({ ...carrier, detail: carrier.detail.map(row =>
+    row.person === 'SYN-P1' ? { ...row, person: 'SYN-P3' } : row) });
+  assert.throws(() => verifyReportOwners(renamed, evidence), /OWNER_MISMATCH/);
+  const swapped = ReportResult.parse({ ...stop, participants: stop.participants.map((row, i) =>
+    ({ ...row, person: stop.participants[1 - i]!.person })) });
+  assert.throws(() => verifyReportOwners(swapped, evidence), /OWNER_MISMATCH/);
+  const shifted = ReportResult.parse({ ...stop, participants: stop.participants.map((row, i) =>
+    ({ ...row, liability: row.liability + (i ? 1 : -1) })) });
+  assert.throws(() => verifyReportOwners(shifted, evidence), /OWNER_MISMATCH/);
 });

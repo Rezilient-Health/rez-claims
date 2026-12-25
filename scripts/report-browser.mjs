@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { checkPhonePanel } from './phone-layout.mjs';
 import { chromium } from 'playwright';
 import { readFile } from 'node:fs/promises';
@@ -61,6 +62,13 @@ try {
   await lab.getByLabel('Preview audience').selectOption('carrier');
   await lab.getByText('SYN-P1 · SYN-C1').waitFor();
   await checkPhonePanel(p, lab);
+  await lab.getByText(/Claim detail includes/).waitFor();
+  if (process.env.REPORT_SHOTS) {
+    for (const width of [1440, 320]) {
+      await p.setViewportSize({ width, height: 740 });
+      await lab.screenshot({ path: process.env.REPORT_SHOTS + 'carrier-' + width + '.png' });
+    }
+  }
   const carrierFile = await exportText('Download carrier sample CSV');
   assert.match(carrierFile, /SYN-P1/);
   assert.doesNotMatch(carrierFile, /SYN-P2|SYN-P3/);
@@ -84,6 +92,31 @@ try {
       await lab.screenshot({path:process.env.REPORT_SHOTS+width+'.png'});
     }
   }
+  // Balanced totals cannot establish a participant's identity.
+  await p.route('**/api/sample-report?*', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.participants[0].person = 'SYN-P3';
+    await route.fulfill({ response, json: data });
+  }, { times: 1 });
+  await lab.getByLabel('Report location').selectOption('all');
+  await lab.getByText(/Report evidence does not match/).waitFor();
+  assert.doesNotMatch(await lab.innerText(), /SYN-P[0-9]|SYN-STOP-LOSS/);
+  assert.equal(await lab.getByRole('button', {name:/Download/}).count(), 0);
+  await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText(/Each person’s row includes/).waitFor();
+  await p.route('**/api/sample-report?*', async route => {
+    const response = await route.fetch();
+    const headers = { ...response.headers() };
+    delete headers['x-report-version'];
+    await route.fulfill({ response, headers });
+  }, { times: 1 });
+  await lab.getByLabel('Report location').selectOption('all');
+  await lab.getByText(/Report evidence does not match/).waitFor({ timeout: 6000 });
+  assert.doesNotMatch(await lab.innerText(), /SYN-P[0-9]|SYN-STOP-LOSS/);
+  assert.equal(await lab.getByRole('button', {name:/Download/}).count(), 0);
+  await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText(/Each person’s row includes/).waitFor();
   // Returning to a previously viewed recipient must not expose cached detail
   // or a download until the response and current session have been checked.
   const incoming = Promise.withResolvers();
@@ -95,12 +128,19 @@ try {
   assert.equal(await lab.getByRole('button', {name:/Download/}).count(), 0);
   await pending.continue();
   await lab.getByText('SYN-P1 · SYN-C1').waitFor();
+  // Keep the version consistent for the following malformed fixtures so the independent
+  // scope and encounter checks still have to reject their contents.
+  const fulfillVersioned = (route, response, data) => {
+    const body = JSON.stringify(data);
+    const version = createHash('sha256').update(body).digest('hex');
+    return route.fulfill({ response, body, headers: { ...response.headers(), 'x-report-version': version } });
+  };
   await lab.getByText('SYN-CARRIER-A', { exact: true }).waitFor();
   await p.route('**/api/sample-report?*', async route => {
     const response = await route.fetch();
     const data = await response.json();
     data.disclosure.recipient = 'SYN-CARRIER-B';
-    await route.fulfill({ response, json: data });
+    await fulfillVersioned(route, response, data);
   }, { times: 1 });
   await lab.getByLabel('Report location').selectOption('south');
   await lab.getByText(/Report evidence does not match/).waitFor();
@@ -114,7 +154,7 @@ try {
     const data = await response.json();
     data.detail[1].person = data.detail[2].person;
     data.bySite.find(s => s.site === 'SYN-NORTH').totals.people = 2;
-    await route.fulfill({ response, json: data });
+    await fulfillVersioned(route, response, data);
   }, { times: 1 });
   await lab.getByLabel('Report location').selectOption('all');
   await lab.getByText(/Report evidence does not match/).waitFor();
@@ -131,6 +171,8 @@ try {
   await lab.getByText('SYN-P1 · SYN-C1').waitFor();
   await lab.getByLabel('Report group').selectOption('SYN-B');
   await lab.getByText('SYN-P3 · SYN-C4').waitFor();
+  assert.equal(await lab.getByLabel('Preview audience').locator('option[value="stop-loss"]').count(), 0);
+  assert.equal(await lab.getByLabel('Preview audience').locator('option[value="Yuzu" i]').count(), 0);
   assert.doesNotMatch(await exportText('Download carrier sample CSV'), /SYN-P1/);
   await lab.getByLabel('Period start').fill('2027-01-01');
   await lab.getByRole('alert').waitFor();
@@ -144,7 +186,7 @@ try {
   assert.match(scoped, /SYN-B,payment,2026-01-21,2026-01-21,north/);
   await p.route('**/api/sample-report?*', async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...await response.json(), basis: 'service' } });
+    await fulfillVersioned(route, response, { ...await response.json(), basis: 'service' });
   }, { times: 1 });
   await lab.getByLabel('Period end').fill('2026-01-22');
   await lab.getByText(/Report evidence does not match/).waitFor();

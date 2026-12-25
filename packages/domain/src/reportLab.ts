@@ -23,6 +23,41 @@ function unique<T>(rows: T[], key: (r: T) => string) {
   }
   return [...map.values()];
 }
+// Compare the final recipient rows with the selected source records before they
+// leave the service. Balanced totals alone cannot identify a substituted person.
+export function verifyReportOwners(
+  report: ReportResult,
+  selected: readonly (Pick<ReportLine,
+    'claim' | 'encounter' | 'person' | 'site' | 'system' | 'service' | 'liability' | 'net'
+  > & { group: string })[],
+) {
+  if (report.audience === 'employer') return;
+  const fail = () => { throw Error('REPORT_OWNER_MISMATCH'); };
+  const claims = new Map(selected.map(r => [r.claim, r]));
+  if (selected.some(r => r.group !== report.group)) fail();
+  if (claims.size !== selected.length || claims.size !== report.totals.claims) fail();
+  if (report.audience === 'carrier') {
+    for (const row of report.detail) {
+      const source = claims.get(row.claim);
+      if (!source || source.person !== row.person || source.encounter !== row.encounter ||
+          source.service !== row.service || source.site !== row.site || source.system !== row.system ||
+          source.liability !== row.liability || source.net !== row.net) fail();
+      claims.delete(row.claim);
+    }
+    if (claims.size) fail();
+    return;
+  }
+  const people = new Map(report.participants.map(row => [row.person, { ...row }]));
+  for (const source of selected) {
+    const row = people.get(source.person);
+    if (!row) return fail();
+    row.claims--;
+    row.liability -= source.liability;
+    row.net -= source.net;
+  }
+  for (const row of people.values()) if (row.claims || row.liability || row.net) fail();
+}
+
 export function projectReport(request: ReportRequest, claims: Source[], journal: Posting[]) {
   const q = ReportRequest.parse(request);
   const within = (date: string) => date >= q.from && date <= q.through;
@@ -124,6 +159,16 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
     totals: summarize(detail.filter((d) => d.site === pair.site && d.system === pair.system)),
   }));
   const common = { ...q, disclosure: sampleDisclosure(q), benchmarkSource: 'SYN-REFERENCE-2026', totals, bySite, ledgerNet };
+  function checked(output: unknown) {
+    const report = ReportResult.parse(output);
+    if (report.audience === 'employer') return report;
+    const evidence = scoped.filter(c => selected.has(c.claim)).map(c => ({
+      ...c,
+      net: byClaim.get(c.claim)!.reduce((sum, e) => sum + (e.kind === 'paid' ? e.cents : -e.cents), 0),
+    }));
+    verifyReportOwners(report, evidence);
+    return report;
+  }
   if (q.audience === 'stop-loss') {
     const people = new Map<
       string,
@@ -141,9 +186,9 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
       item.net += line.net;
       people.set(line.person, item);
     }
-    return ReportResult.parse({ ...common, participants: [...people.values()] });
+    return checked({ ...common, participants: [...people.values()] });
   }
-  return ReportResult.parse(
+  return checked(
     q.audience === 'carrier'
       ? { ...common, audience: 'carrier', detail }
       : { ...common, audience: 'employer' },
