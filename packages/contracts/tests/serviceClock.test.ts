@@ -161,6 +161,24 @@ test('queue projections replay suspended transfers and reject stale owners, noti
       ({ sequence, at, role, step, evidence, confirmed })),
   });
   const row = project(transfer.slice(0, 3), 82);
+  // Only one hour could have elapsed before the suspended handoff.
+  const hourMs = 3600000;
+  const inflated = { ...row.clock, elapsedMs: hourMs + 1 };
+  assert.equal(ServiceBoard.safeParse([{ ...row, clock: inflated }]).success, false,
+    'external wait cannot accrue even one extra millisecond across a transfer');
+  const expired = project(resume, 86);
+  assert.ok(ServiceBoard.safeParse([expired]).success);
+  for (const dueAt of [at(80), at(84), at(86)]) {
+    assert.equal(ServiceBoard.safeParse([{ ...expired, clock: { ...expired.clock, dueAt } }]).success,
+      false, 'the deadline requires sufficient active time on both sides of the pause');
+  }
+  const boundary = project([ack, entry('wait', 2, 83)], 84);
+  assert.equal(boundary.clock.dueAt, at(83));
+  assert.ok(ServiceBoard.safeParse([boundary]).success);
+  assert.equal(ServiceBoard.safeParse([{ ...boundary, clock: { ...boundary.clock, dueAt: at(84) } }]).success,
+    false, 'an overdue clock cannot acquire a later deadline during suspension');
+  const running = serviceClock({ ...policy, pauseExternal: false }, feed, transfer, at(82));
+  assert.ok(ServiceBoard.safeParse([{ ...project(transfer, 82), clock: running }]).success);
   assert.equal(row.clock.primary, 'Reviewer');
   assert.equal(row.clock.acknowledged, false);
   assert.ok(ServiceBoard.safeParse([row]).success);

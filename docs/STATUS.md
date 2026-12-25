@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1805 · 6.7 Independent certification evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1804 · 8.2 Suspended service clocks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 8.2 Suspended service clocks · RP-1804
+
+The service board accepted elapsed time that included an external wait even when policy paused the clock. The board now checks available time before and after the deadline against the event history. Transfer and acknowledgment preserve the wait. The server still computes business hours from the configured shifts.
+
+582 workspace tests passed. An independent minute-by-minute comparison matched 768 split-shift projections. Two employer queues, competing actions, phone and desktop handoffs, restored 835 review and workflow coverage passed locally.
+
+Lane 7 local checks covered scoped reports, canceled exports, specialist decisions and employee audit attribution. Written reporting permissions, primary and backup coverage, calendars and service targets remain open.
 
 ## December 25 · 6.7 Independent certification evidence · RP-1805
 
@@ -1199,14 +1207,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.9 Bank reference checks · PR #440 |
-| Current item | 6.7 Independent certification evidence · RP-1805 |
+| Previous item | 6.7 Independent certification evidence · PR #441 |
+| Current item | 8.2 Suspended service clocks · RP-1804 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1805-independent-certification / 3511e695 |
-| Scope / paths | H1 · Separate test results and written replies for 837P, 837I and 835 |
-| Next concrete step | Obtain paired examples and test criteria per direction, then verify main after merge. |
-| Next item in phase | 6.8 Certification execution · RP-1805 · partner sign-off |
+| Branch / base | work/rp-1804-suspended-clock-evidence / 836730d2 |
+| Scope / paths | E2 · Verify available service time across waits and team transfers |
+| Next concrete step | Confirm queue calendars and pause policies, then verify main after merge. |
+| Next item in phase | 8.3 Worker reliability · RP-1721 |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
