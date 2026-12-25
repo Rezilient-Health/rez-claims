@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
 import { claimServices, generatedPair, reviewEnvelope, segmentLinks, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
 import { explain, fieldUsage, segmentName, position } from './ediFields.js';
@@ -50,6 +50,7 @@ export function EdiInspector({ profile, identify, evidence }: {
     source: ReturnType<typeof tokenize>;
     point: Pick<ExamplePosition, 'segment' | 'element' | 'tag'> & { format?: string };
     sourceLabel?: string;
+    segmentEvidence?: (segment: number) => ReactNode;
     control?: number;
     projection?: true;
   };
@@ -177,6 +178,7 @@ export function EdiInspector({ profile, identify, evidence }: {
   }
   return <section className="x12-viewer" aria-label="X12 field explorer">
     {controls}
+    {evidence?.segmentEvidence?.(index + 1)}
     <p>{evidence?.sourceLabel ?? <>{evidence ? evidence.point.format + ' · Generated evidence' : file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile?.partner || 'partner') : (profile?.partner || 'Partner') + ' → Rezilient'}</>} · {segments.length} segments</p>
     {!envelope ? <p>Demo fields only · Envelope checks apply to complete test files.</p> : envelope.message
       ? <p role="alert">Envelope needs review · {envelope.message}</p>
