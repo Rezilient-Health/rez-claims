@@ -209,6 +209,20 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     assert.equal(csv.split(pricingReturnEvidenceText).length - 1, 2);
     assert.equal(csv.split('REVIEWED').length - 1, 5);
     await history.getByText('AI suggestion declined', { exact: true }).waitFor();
+    const archive = (await current()).receiptEvidence;
+    const search = history.getByLabel('Search claim audit trail');
+    await search.fill('archived');
+    const archived = history.locator('li').filter({ hasText: 'Claim file archived' });
+    await archived.getByText('Receipt evidence').click();
+    assert.equal(await archived.locator('time').getAttribute('datetime'), archive.record.at);
+    assert.ok((await archived.innerText()).includes(archive.record.id));
+    assert.ok((await archived.innerText()).includes(archive.digest));
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({width,height:920});
+      assert.ok(await archived.evaluate(el => el.scrollWidth <= el.clientWidth));
+      if (process.env.TIMELINE_SHOTS) await archived.screenshot({path:process.env.TIMELINE_SHOTS+'receipt-'+width+'.png'});
+    }
+    await search.fill('');
     const timeline=history.locator('details.review-timeline');
     await timeline.locator('summary').click();
     for (const width of [1440,768,320]) {
@@ -252,6 +266,8 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
           csvText.replace('"REVIEW_HELD"', '"APPROVE"'),
           csvText.replace('"INVESTIGATION_DECLINED"', '"INVESTIGATION_REVIEWED"'),
           csvText.replace('"REVIEW_RETURN"', '"REVIEW_NOTE"'),
+          csvText.replace(archive.record.id, batch),
+          csvText.replaceAll(archive.record.at, '2020-01-01T00:00:00.000Z'),
           csvText.replace('"FILE_ARCHIVED"', '"DUPLICATE_RECEIVED"'),
           csvText.replaceAll((await current()).submission.source.sha256, 'a'.repeat(64)),
         ];

@@ -403,6 +403,7 @@ export const LocalRuns = z.array(
         id: z.uuid(),
         receipt: z.uuid(),
         receiptEvidence: z.strictObject({
+          record: z.strictObject({ id: z.uuid(), at: z.iso.datetime() }).optional(),
           digest: z.string().regex(/^[a-f0-9]{64}$/),
           action: z.enum(['DUPLICATE_RECEIVED', 'FILE_ARCHIVED']),
         }).optional(),

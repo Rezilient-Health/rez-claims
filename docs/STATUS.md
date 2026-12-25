@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1756 · 7.4 Carrier and stop-loss · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 7.5 Claim audit · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 7.5 Claim audit · RP-1721
+
+Operations claim history shows the original archive or duplicate receipt event with its UTC timestamp and file digest. The archive and control checks guard the timeline export. The full CSV must match the receipt event shown. [Review guide](workflows/review.md).
 
 ## December 24 · 7.4 Carrier and stop-loss · RP-1756
 
@@ -965,15 +969,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.3 Employer reporting · PR #392 |
-| Current item | 7.4 Carrier and stop-loss · RP-1756 |
+| Previous item | 7.4 Carrier and stop-loss · PR #393 |
+| Current item | 7.5 Claim audit · RP-1721 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1756-report-recipient-evidence / 3ede4f1 |
-| Scope / paths | Carrier and stop-loss · H2 |
-| Next concrete step | Trace claim audit history across evidence versions, human confirmations, assistance, escalation, disposition, reopening and recovery. |
-| Next item in phase | 7.5 Claim audit · RP-1721 |
-| Next queued package | 7.5 Claim audit · RP-1721 |
+| Branch / base | work/rp-1721-receipt-timeline / 115f00c |
+| Scope / paths | Claim audit · A2 |
+| Next concrete step | Verify reconstructable exports for actor, role, timestamps, reasons and results, with minimum necessary fields and role checks. |
+| Next item in phase | 7.6 Audit export · RP-1721 |
+| Next queued package | 7.6 Audit export · RP-1721 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 561 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

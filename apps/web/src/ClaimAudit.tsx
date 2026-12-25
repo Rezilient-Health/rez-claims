@@ -178,6 +178,28 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
       ),
     };
   });
+  const receipt = c.receiptEvidence;
+  if (receipt?.record) {
+    const duplicate = receipt.action === 'DUPLICATE_RECEIVED';
+    entries.unshift({
+      at: receipt.record.at,
+      revision: 0,
+      title: duplicate ? 'Duplicate file received' : 'Claim file archived',
+      actor: 'System',
+      detail: <span>{duplicate
+        ? 'This receipt is linked to an earlier copy of the file.'
+        : 'The inbound file was saved for claim processing.'}</span>,
+      evidence: (
+        <details>
+          <summary>Receipt evidence</summary>
+          <span>Receipt · {c.receipt}</span>
+          <span>Archive event · {receipt.record.id}</span>
+          <span>Recorded · {receipt.record.at}</span>
+          <span>File SHA-256 · {receipt.digest}</span>
+        </details>
+      ),
+    });
+  }
   const dispatch = c.bankDispatch;
   if (dispatch) {
     entries.push({
@@ -355,6 +377,9 @@ function Timeline(props: Source) {
         <p>{props.demo.id} · Demo actions are simulated. Individual identities are unavailable.</p>
       ) : (
         <>
+          {!props.local.receiptEvidence?.record && (
+            <p role="alert">Receipt history needs verification. Ask Operations to check the original file and archive event before exporting claim history.</p>
+          )}
           {props.local.serviceReviewIssue && <p role="alert">835 service review history could not be verified.</p>}
           {props.local.approvalAuditIssue && <ApprovalAuditHold role={props.role} />}
           <p>
@@ -363,8 +388,8 @@ function Timeline(props: Source) {
           {props.role && ['admin', 'observer', 'sandbox'].includes(props.role) && (
             <>
               <ReviewExport batch={props.batch} id={props.local.id} />
-              {!props.batch.s3Demo && props.local.events.length>0 &&
-                <TimelineDownload key={[props.local.id,props.local.version,props.local.events.length,props.local.updates.length,props.local.investigationSteps?.length,props.local.serviceReviews?.length].join('/')} batch={props.batch.id} claim={props.local}/>}
+              {!props.batch.s3Demo && props.local.receiptEvidence?.record && props.local.events.length>0 &&
+                <TimelineDownload key={[props.local.id,props.local.receiptEvidence.record.id,props.local.receiptEvidence.record.at,props.local.receiptEvidence.digest,props.local.version,props.local.events.length,props.local.updates.length,props.local.investigationSteps?.length,props.local.serviceReviews?.length].join('/')} batch={props.batch.id} claim={props.local}/>}
             </>
           )}
           {props.batch.replayOf && (

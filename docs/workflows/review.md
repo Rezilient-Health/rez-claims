@@ -82,9 +82,12 @@ Gate -->|Yes| VerifyNext[Recheck before approval, reservation, payout initiation
 VerifyNext -->|Evidence changed| HoldReview
 VerifyNext -->|Verified| ContinueReview[Apply remaining role, pricing and payment controls]
 I --> U[Admin or observer reviews the single claim timeline]
-U --> AB{Export scope}
+U --> ARCHIVE{One valid receipt event, ordered controls and consistent duplicate lineage?}
+ARCHIVE -->|No| ASK[Ask Operations to verify the archive. Withhold history download]
+ARCHIVE -->|Yes| ORIGINAL[Inspect receipt event, UTC timestamp and file digest]
+ORIGINAL --> AB{Export scope}
 AB -->|Review only| V{Confirmed export and current verified evidence?}
-AB -->|Claim history| AC{Receipt, claim revisions, ledger and remittance match?}
+AB -->|Claim history| AC{Receipt event ID and time, claim revisions, ledger and remittance match?}
 AC -->|Yes| V
 AC -->|No| X
 V -->|No| X[Withhold download and refresh]
@@ -97,3 +100,9 @@ Match -->|Yes| Z[Separate linked employee actions, simulations and unverified le
 ```
 
 [Guided assistance instructions](../GUIDED_ASSISTANCE.md) cover read-only synthetic evaluation. The comparison adapter remains offline. Human decisions and manual work remain available independently.
+
+### Trace the original receipt
+
+Open **Audit trail** on an Operations claim. Search for **archived** or **duplicate file** and open **Receipt evidence**. The archive event identifies the system action on this receipt. A duplicate receipt records another delivery of the file. It does not decide whether two services represent the same encounter.
+
+Compare the event ID, recorded UTC time and file digest with the receipt row of **Claim history**. Review-only exports omit that row. Both exports require consistent archive history. When receipt evidence is unavailable, Operations should verify the source, duplicate link and control events before retrying. Other claim steps remain visible.

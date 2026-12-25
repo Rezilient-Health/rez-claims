@@ -208,6 +208,20 @@ await sandbox(async (lab) => {
     }
     const paidHistory = await history();
     assert.ok(matchesTimeline(paidHistory, paidClaim, true));
+    const archive = paidClaim.receiptEvidence.record;
+    assert.ok(archive && paidHistory.includes(archive.id));
+    assert.equal(matchesTimeline(paidHistory.replace(archive.id, randomUUID()), paidClaim, true), false);
+    assert.equal(matchesTimeline(paidHistory.replaceAll(archive.at, '2020-01-01T00:00:00.000Z'), paidClaim, true), false);
+    const conflicting = randomUUID();
+    await db.query("INSERT INTO audit_events(id, actor, action, entity, entity_id) VALUES($1,'worker','DUPLICATE_RECEIVED','local_claim',$2)", [conflicting,paidClaim.receipt]);
+    try {
+      assert.equal((await claim(a)).receiptEvidence.record, undefined);
+      assert.ok((await claim(b)).receiptEvidence.record);
+      await assert.rejects(history(), /INVALID_HISTORY/);
+    } finally {
+      await db.query('DELETE FROM audit_events WHERE id=$1', [conflicting]);
+    }
+    assert.deepEqual((await claim(a)).receiptEvidence.record, archive);
     for (const kind of ['PAYMENT_RESERVED', 'PAYMENT_INITIATED', 'PAYMENT_SETTLED']) {
       assert.ok(paidHistory.includes(kind));
       assert.equal(matchesTimeline(paidHistory.replace(kind, 'PAYMENT_RETURNED'), paidClaim, true), false);
