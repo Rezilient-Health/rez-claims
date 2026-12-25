@@ -567,12 +567,16 @@ test('the published scenario inventory matches all current decisions and gated 8
   const errors = new Set([
     'TEST_SCOPE_REQUIRED', 'CLAIM_SCOPE', 'TEST_REFERENCE', 'TEST_AMOUNT',
     'DUPLICATE_REFERENCE', 'SERVICE_EVIDENCE', 'COPAY_AUTHORITY', 'LINE_BALANCE',
-    'CLAIM_BALANCE', 'PAYMENT_EVIDENCE', 'PAYMENT_BALANCE', 'ALLOCATION_MISMATCH',
+    'CLAIM_BALANCE', 'PAYMENT_EVIDENCE', 'PAYMENT_BALANCE', 'ALLOCATION_MISMATCH', 'OUTPUT_MISMATCH',
   ]);
   for (const form of ['837I', '837P']) {
     const rows = remittances.filter((r) => r.form === form);
     assert.equal(rows.filter((r) => r.result === 'Ready for review').length, 1);
     assert.deepEqual(new Set(rows.filter((r) => r.name !== 'Balanced batch').map((r) => r.result)), errors);
+    const changed = rows.find((r) => r.name === 'Changed copay reason in output');
+    assert.equal(changed.result, 'OUTPUT_MISMATCH');
+    assert.equal(changed.owner, 'Finance');
+    assert.match(changed.next, /Benefits approval/);
     assert.ok(rows.every((r) => r.owner && r.next));
     assert.equal(new Set(rows.map((r) => r.name)).size, rows.length);
   }

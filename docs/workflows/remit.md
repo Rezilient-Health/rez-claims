@@ -12,7 +12,10 @@ P -->|Other mismatch| I
 P -->|Yes| Mods{Ordered service modifiers agree?}
 Mods -->|No| Rate[Finance pricing team reviews original service and reprices corrections]
 Rate --> B
-Mods -->|Yes| J{Release authorized for this route?}
+Mods -->|Yes| Readback{Generated 835 matches approved trace, controls, payee, lines and adjustments?}
+Readback -->|Changed responsibility or reason| Copay
+Readback -->|Other mismatch| I
+Readback -->|Yes| J{Release authorized for this route?}
 J -->|No| K[Retain test evidence without delivery]
 J -->|Yes| Proof{Finance approval, timing and any outbound copy match the archived 835?}
 Proof -->|Missing or disputed| O

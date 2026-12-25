@@ -1,4 +1,4 @@
-import { exampleRemittance } from '@rez-claims/x12/examples';
+import { checkTest835Output, exampleRemittance } from '@rez-claims/x12/examples';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTestRemittance, inspectEnvelope, type TestRemittance } from '@rez-claims/x12';
@@ -147,4 +147,41 @@ for (const form of ['837P', '837I'] as const) {
       reject((b) => (b.claims[0]!.lines[0]!.date = '2026-02-29'), /SERVICE_EVIDENCE/);
     },
   );
+}
+
+for (const form of ['837P', '837I'] as const) {
+  test(form + ' verifies emitted payment, service and liability fields against the approved allocation', () => {
+    const { batch, profile } = exampleRemittance(form);
+    const bytes = buildTestRemittance(batch, profile);
+    checkTest835Output(bytes, batch);
+    const original = new TextDecoder().decode(bytes);
+    for (const [field, substitution] of [
+      ['000000145', '000000146'],
+      ['TRN*1*SYN-T1', 'TRN*1*SYN-T9'],
+      ['BPR*I*175.00', 'BPR*I*175.01'],
+      ['SYN-PROVIDER', 'SYN-OTHER'],
+      ['SYN-C1', 'SYN-C2'],
+      ['CLP*SYN-A', 'CLP*SYN-B'],
+      ['120.00*10.00', '120.00*0.00'],
+      ['HC:99283', 'HC:99283:25'],
+      ['*1**1~DTM', '*2**1~DTM'],
+      ['DTM*472*20261208', 'DTM*472*20261209'],
+      ['CAS*CO*45', 'CAS*CO*97'],
+      ['CAS*PR*3', 'CAS*PR*1'],
+      ['REF*6R*SYN-L1', 'REF*6R*SYN-L2'],
+      ['25.00~CAS*PR*3*10.00', '24.00~CAS*PR*3*11.00'],
+      ...(form === '837I' ? [['0450', '0320'] as const] : []),
+    ] as const) {
+      const changed = original.replaceAll(field, substitution);
+      assert.notEqual(changed, original);
+      assert.throws(() => checkTest835Output(new TextEncoder().encode(changed), batch), /OUTPUT_MISMATCH/);
+    }
+  });
+  test(form + ' cannot emit a different trace from the one checked against Finance', () => {
+    const { batch, profile } = exampleRemittance(form);
+    let reads = 0;
+    const input = { ...batch, get trace() { return reads++ ? 'SYN-CHANGED' : batch.trace; } };
+    const text = new TextDecoder().decode(buildTestRemittance(input, profile));
+    assert.ok(text.includes('TRN*1*' + profile.payment.trace + '~'));
+  });
 }

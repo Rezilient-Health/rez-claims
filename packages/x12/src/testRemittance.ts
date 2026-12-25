@@ -1,4 +1,4 @@
-import { inspectEnvelope } from './envelope.js';
+import { checkTest835Output } from './remittanceReadback.js';
 
 type TestLine = {
   reference: string;
@@ -124,7 +124,15 @@ function unique(values: Set<string>, value: string) {
   if (values.has(ref(value))) throw Error('DUPLICATE_REFERENCE');
   values.add(value);
 }
-export function buildTestRemittance(batch: TestRemittance, profile?: Profile) {
+export function buildTestRemittance(input: TestRemittance, authority?: Profile) {
+  return prepareTestRemittance(input, authority).bytes;
+}
+
+// Use the checked snapshot for the archive key, review receipt and posting
+// comparison. Never read those fields again from a caller's changing draft.
+export function prepareTestRemittance(input: TestRemittance, authority?: Profile) {
+  const batch = structuredClone(input);
+  const profile = structuredClone(authority);
   if (
     profile?.enabled !== true ||
     !['837P', '837I'].includes(profile.form) ||
@@ -281,6 +289,12 @@ export function buildTestRemittance(batch: TestRemittance, profile?: Profile) {
     '',
   ].join('~');
   const bytes = new TextEncoder().encode(text);
-  inspectEnvelope(bytes, { usage: 'T', versions: ['005010X221A1'] });
-  return bytes;
+  checkTest835Output(bytes, {
+    control: profile.payment.control,
+    trace: profile.payment.trace,
+    amount: profile.payment.cents,
+    payee: profile.payee,
+    claims: profile.payment.claims,
+  });
+  return { bytes, batch, revision: profile.revision, form: profile.form };
 }

@@ -441,7 +441,7 @@
       [
         "Finance",
         "Balance the 835",
-        "Match the trace, payee, claims and adjustments. Benefits must reconfirm any copay on a corrected service."
+        "Compare the generated file to the approved payment, trace and service lines. Ask Benefits to verify any changed copay or reason."
       ],
       [
         "Integrations",
