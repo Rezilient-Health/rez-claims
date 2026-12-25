@@ -7,7 +7,7 @@ XA -->|Yes| X[Check expected feed or operational alert]
 X --> XB{Grant still current after read or error?}
 XB -->|No| C
 XB -->|Yes| T{Validate source and route}
-T -->|Missing feed| T1[Match employer and expected delivery. Record receipt and verification counts]
+T -->|Missing feed| T1[Match employer, source and due slot. Verify receipt IDs and file hashes]
 T1 --> F1[Failed file queue]
 T -->|Failed delivery| F1
 T -->|Late partner response| F2[External follow-up]
@@ -48,7 +48,7 @@ K -->|Transfer| M[Confirm named backup. Keep elapsed time and wait. Require new 
 K -->|Wait| N[Show and apply queue wait policy]
 K -->|Resume| O[Continue remaining time]
 K -->|Close| P[Require acknowledgment and verified recovery]
-L --> R{Scope, owner and observed evidence including receipt counts still current?}
+L --> R{Scope, owner and observed evidence including receipt identity and content still current?}
 M --> R
 N --> R
 O --> R
@@ -61,7 +61,7 @@ AF -->|Yes| R
 AC -->|Dead letter| AJ{Original held and linked replay pricing verified?}
 AJ -->|No| C
 AJ -->|Yes| R
-AC -->|Expected feed| TT{Exactly one matching receipt and verified?}
+AC -->|Expected feed| TT{Exactly one verified receipt and no other matches?}
 TT -->|No| C
 TT -->|Yes| R
 AC -->|Other case| R

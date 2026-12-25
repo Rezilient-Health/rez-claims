@@ -27,7 +27,7 @@ type Observation = {
 // A dated manifest from the host must identify exactly which feed was expected.
 export function missedFeed(
   expected: { employer: string; source: string; due: string },
-  received: readonly { employer: string; source: string; verified: boolean }[],
+  received: readonly { employer: string; source: string; due: string; receipt: string; digest: string; verified: boolean }[],
   now: number,
 ): Observation | undefined {
   if (
@@ -38,12 +38,25 @@ export function missedFeed(
   )
     throw Error('INVALID_MANIFEST');
   if (Date.parse(expected.due) > now) return;
-  const matches = received.filter(
-    (r) => r.employer === expected.employer && r.source === expected.source,
-  );
-  const verified = matches.filter(r => r.verified === true).length;
+  // Due identifies the manifest slot, independent of actual arrival time.
+  const matches = received.filter((r) => {
+    if (r.employer !== expected.employer || r.source !== expected.source) return false;
+    if (typeof r.due !== 'string' || !Number.isFinite(Date.parse(r.due)) ||
+        new Date(r.due).toISOString() !== r.due) throw Error('INVALID_RECEIPT');
+    if (r.due !== expected.due) return false;
+    if (
+      typeof r.receipt !== 'string' ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(r.receipt) ||
+      typeof r.digest !== 'string' || !/^[a-f0-9]{64}$/.test(r.digest) ||
+      typeof r.verified !== 'boolean'
+    ) throw Error('INVALID_RECEIPT');
+    return true;
+  });
+  const verified = matches.filter(r => r.verified).length;
+  // Sorting preserves duplicates while ignoring storage read order.
+  const evidence = matches.map(r => JSON.stringify([r.receipt, r.digest, r.verified])).sort();
   const digest = createHash('sha256')
-    .update(JSON.stringify([expected.employer, expected.source, expected.due, matches.length, verified]))
+    .update(JSON.stringify([expected.employer, expected.source, expected.due, evidence]))
     .digest('hex');
   return {
     employer: expected.employer,
@@ -165,14 +178,11 @@ export function serviceMonitor(
         })),
       };
       const digest = signal.feed?.digest ?? signal.alert?.digest;
-      // Pre-count feed closures retain their history only while the source
-      // still verifies recovery. Never attach a new digest to an old action.
-      const legacyFeed = signal.feed && !history.at(-1)?.alertDigest;
       if (
         clock.status === 'Closed' &&
         (!signal.resolved ||
           history.at(-1)?.postingDigest !== signal.posting?.digest ||
-          (!legacyFeed && history.at(-1)?.alertDigest !== digest))
+          history.at(-1)?.alertDigest !== digest)
       )
         throw Error('RECOVERY_DISPUTED');
       const row = ServiceBoard.parse([raw])[0]!;

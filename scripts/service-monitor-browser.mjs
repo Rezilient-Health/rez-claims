@@ -58,7 +58,14 @@ await browserSandbox(async ({ url, root }) => {
     },
   };
   const expected = { employer, source: 'SYN-837P-NORTH', due: at(-40) };
-  const receipt = { employer, source: expected.source, verified: true };
+  const receipt = { ...expected, receipt: randomUUID(), digest: 'a'.repeat(64), verified: true };
+  const alternate = { ...receipt, receipt: randomUUID() };
+  const observe = (...rows) => missedFeed(expected, rows, Date.now());
+  assert.equal(observe({ ...receipt, due: at(-80) }).resolved, false);
+  for (const field of ['due', 'receipt', 'digest', 'verified'])
+    assert.throws(() => observe({ ...receipt, [field]: undefined }), /INVALID_RECEIPT/);
+  assert.deepEqual(observe(receipt, alternate), observe(alternate, receipt));
+  assert.notEqual(observe(receipt).feed.digest, observe({ ...receipt, digest: 'b'.repeat(64) }).feed.digest);
   const received = [];
   const feed = () => missedFeed(expected, received, Date.now());
   assert.equal(missedFeed({ ...expected, due: at(60) }, [], Date.now()), undefined);
@@ -356,7 +363,16 @@ await browserSandbox(async ({ url, root }) => {
         await page.reload();
         await panel.getByText(/Recovery verified. Resume work before closing/).waitFor();
         await act('Resume work', 3);
+        const before = (await monitor()).find(r => r.key === key);
+        received[0] = alternate;
+        await assert.rejects(monitor({ ...prior, key, base: 3, step: 'close',
+          alertDigest: before.feed.digest }), /SERVICE_CHANGED/);
+        assert.deepEqual((await monitor()).find(r => r.key === key).history, before.history);
+        received[0] = receipt;
         await act('Close alert', 4);
+        received[0] = alternate;
+        await assert.rejects(monitor(), /RECOVERY_DISPUTED/);
+        received[0] = receipt;
         await panel.locator('h3:focus').waitFor();
         await panel.getByText('Closed by Operations').waitFor();
         assert.equal((await monitor()).find((r) => r.key === key).clock.status, 'Closed');
