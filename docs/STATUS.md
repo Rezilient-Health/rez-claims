@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1725 · 6.4 File lifecycle · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1726 · 6.5 Intake and acknowledgments · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 6.5 Intake and acknowledgments · RP-1726
+
+The Operations queue and confirmation retries check every publication for the document ID. An extra event against another entity blocks confirmation even when the expected worker record exists. The [intake guide](workflows/intake.md) covers the hold. FinThrive must still confirm production issuers, deadlines, controls and rejection handling.
 
 ## December 24 · 6.4 File lifecycle · RP-1725
 
@@ -933,15 +937,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.3 Connector administration · PR #385 |
-| Current item | 6.4 File lifecycle · RP-1725 |
+| Previous item | 6.4 File lifecycle · PR #386 |
+| Current item | 6.5 Intake and acknowledgments · RP-1726 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1725-verify-receipt-replay / 1b3a704 |
-| Scope / paths | File lifecycle · B3 |
-| Next concrete step | Verify envelope handling, acknowledgment ownership, control numbers and reply deadlines. |
-| Next item in phase | 6.5 Intake and acknowledgments · RP-1726 |
-| Next queued package | 6.5 Intake and acknowledgments · RP-1726 |
+| Branch / base | work/rp-1726-acknowledgment-conflicts / 8f177ed |
+| Scope / paths | Intake and acknowledgments · B4 |
+| Next concrete step | Verify segment translation, original fields and claim-line navigation across intake, evidence and Settings. |
+| Next item in phase | 6.6 EDI inspection · RP-1724 |
+| Next queued package | 6.6 EDI inspection · RP-1724 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 555 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
