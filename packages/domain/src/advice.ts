@@ -56,7 +56,7 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
     const inputHash = createHash('sha256').update(JSON.stringify(task)).digest('hex');
     for (let i = 0; i < attempts && remaining >= maxTokens; i++) {
       remaining -= maxTokens;
-      const started = Date.now();
+      const started = performance.now();
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       let outputHash: string | null = null;
@@ -73,11 +73,18 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
           adapter(structuredClone(task), controller.signal, maxTokens),
           expiry,
         ]);
-        if (!Number.isSafeInteger(result.tokens) || result.tokens < 0 || result.tokens > maxTokens)
+        const used = result.tokens;
+        if (!Number.isSafeInteger(used) || used < 0 || used > maxTokens)
           throw new Error('USAGE');
-        tokens = result.tokens;
-        remaining += maxTokens - tokens;
         const check = AdviceOutput.safeParse(result.value);
+        // Synchronous adapter work can delay the timer until after a promise
+        // resolves. Never release the reservation or accept a late answer.
+        if (performance.now() - started >= timeoutMs) {
+          controller.abort();
+          throw new Error('TIMEOUT');
+        }
+        tokens = used;
+        remaining += maxTokens - tokens;
         outcome = 'AI_LOW_CONFIDENCE';
         if (!check.success || check.data.purpose !== task.purpose)
           return { hold: 'AI_LOW_CONFIDENCE' } as const;
@@ -103,7 +110,7 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
           inputHash,
           promptVersion: 'synthetic-v2',
           tokens,
-          latencyMs: Date.now() - started,
+          latencyMs: Math.floor(performance.now() - started),
           outcome,
         });
       }
