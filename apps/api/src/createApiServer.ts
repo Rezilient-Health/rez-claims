@@ -164,7 +164,7 @@ export function createApiServer(
     references?(): Promise<Reference[]>;
     importReference?(input: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
-    list(before?: string, batchId?: string, withCoverage?: boolean): Promise<LocalRuns>;
+    list(before?: string, batchId?: string, withCoverage?: boolean, reviewExport?: string): Promise<LocalRuns>;
     command(command: LocalCommand, role: Operator, employee?: EmployeeAudit,
       authorized?: () => Promise<boolean>): Promise<void>;
   },
@@ -505,14 +505,16 @@ export function createApiServer(
         if (!parsed.success || params.size !== 2) return send(400, { error: 'invalid_scope' });
         const { batch } = parsed.data;
         const claim = runScope ? 'run' : params.get('claim')!;
-        const result = await readForSession(local.list(undefined, batch, false));
-        if (!result) return;
-        const runs = LocalRuns.parse(result.data);
-        if (runs.length !== 1 || runs[0]?.id !== batch)
-          return send(404, { error: 'batch_unavailable' });
-        const report = reviewAuditCsv(runs[0], claim);
-        if (!report) return send(404, { error: 'no_review_returns' });
-        return csv('synthetic-review-audit-' + (runScope ? batch : claim), report);
+        try {
+          const result = await readForSession(local.list(undefined, batch, false, claim));
+          if (!result) return;
+          const runs = LocalRuns.parse(result.data);
+          if (runs.length !== 1 || runs[0]?.id !== batch)
+            return send(404, { error: 'batch_unavailable' });
+          const report = reviewAuditCsv(runs[0], claim);
+          if (!report) return send(404, { error: 'no_review_returns' });
+          return csv('synthetic-review-audit-' + (runScope ? batch : claim), report);
+        } catch { return send(412, { error: 'unverified_history' }); }
       }
       if (
         local &&

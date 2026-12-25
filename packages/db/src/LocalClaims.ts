@@ -2,7 +2,7 @@ import { incidentRecovery } from './incidentRecovery.js';
 import type { RecoveryCase } from '@rez-claims/contracts';
 import { deliveryRecovery } from './deliveryRecovery.js';
 import { isDeepStrictEqual } from 'node:util';
-import { reviewTimeline } from './reviewTimeline.js';
+import { checkedInvestigationSteps, reviewTimeline } from './reviewTimeline.js';
 import { localFundingExample, type DeliveryCase, type TimelineRequest } from '@rez-claims/contracts';
 import { clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
@@ -2870,7 +2870,7 @@ export function createLocalClaims(
         { isolationLevel: 'RepeatableRead' },
       );
     },
-    async list(before?: string, batchId?: string, withCoverage = false) {
+    async list(before?: string, batchId?: string, withCoverage = false, reviewExport?: string) {
       const { batches, label } = await db.$transaction(
         async (tx) => {
           const runs = await tx.local_batches.findMany({
@@ -2893,6 +2893,10 @@ export function createLocalClaims(
             select: { batch_id: true },
           });
           const claims = await tx.local_claims.findMany({ where: { batch_id }, include: { receipt: { select: { size: true, sha256: true, duplicate_of: true } } } });
+          if (reviewExport !== undefined) {
+            const ids = claims.filter(c => reviewExport === 'run' || c.id === reviewExport).map(c => c.id);
+            await checkedInvestigationSteps(tx, ids);
+          }
           // Keep the same fixture order as the reviewer UI across database query plans.
           const order: readonly string[] = scenarios;
           claims.sort(

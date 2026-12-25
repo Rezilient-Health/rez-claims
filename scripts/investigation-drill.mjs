@@ -383,6 +383,46 @@ await browserSandbox((lab) =>
       await lab.db.query("UPDATE local_review_actions SET note='Changed.' WHERE claim_id=$1 AND action='NOTE' AND investigation IS NULL",[reopened.id]);
       assert.equal((await history(reopened)).status, 412);
       assert.equal((await history(reopened,{lifecycle:lifecycle(reopened)})).status,412);
+      // A partial import can leave the event without a step, or a decline
+      // without its matching sign-off. Neither export may attest to that history.
+      const audited = await find('zero-pay');
+      const exportCount = async () => (await lab.db.query(
+        "SELECT count(*) FROM audit_events WHERE entity='review_export' AND entity_id=$1", [zero.id]
+      )).rows[0].count;
+      assert.equal((await history(audited)).status, 200);
+      assert.equal((await history(audited, { lifecycle: lifecycle(audited) })).status, 200);
+      const claimRoute = 'review-audit.csv?batch=' + batch + '&claim=' + zero.id;
+      const download = async path => (await api.request(observer.jwt, undefined, path)).status;
+      assert.equal(await download(claimRoute), 200);
+      assert.equal(await download(runRoute), 200);
+      const beforeInvalid = await exportCount();
+      const invalidExport = async investigations => {
+        assert.equal(await download(claimRoute), 412);
+        assert.equal(await download(runRoute), 412);
+        assert.equal(await download('review-audit.csv?batch=' + batch + '&claim=' + active.id), 200);
+        for (const extra of [{}, { lifecycle: lifecycle(audited) }])
+          assert.equal((await history(audited, { investigations, ...extra })).status, 412);
+      };
+      const event = randomUUID();
+      await lab.db.query(`INSERT INTO audit_events(id, actor, action, entity, entity_id)
+        VALUES ($1,'simulated reviewer','INVESTIGATION_DECLINED','local_claim',$2)`, [event, zero.id]);
+      await invalidExport(2);
+      const review = randomUUID();
+      await lab.db.query(`INSERT INTO local_investigation_steps
+        SELECT $1,claim_id,revision,$2,step,team,evidence,summary FROM local_investigation_steps
+        WHERE review_id=$3 AND step='DECLINED'`, [event, review, step.reviewId]);
+      await invalidExport(3);
+      // Even a matching review ID cannot pair a simulated decline with an employee confirmation.
+      await lab.db.query(`WITH signed AS (
+        INSERT INTO audit_events(actor, action, entity, entity_id, employee_id, employee_role, at)
+        SELECT actor, action, entity, entity_id, employee_id, employee_role, at
+        FROM audit_events WHERE id=(SELECT event_id FROM local_investigation_steps
+          WHERE review_id=$1 AND step='REVIEWED') RETURNING id
+      ) INSERT INTO local_investigation_steps
+        SELECT signed.id,claim_id,revision,$2,step,team,evidence,summary FROM local_investigation_steps,signed
+        WHERE review_id=$1 AND step='REVIEWED'`, [step.reviewId, review]);
+      await invalidExport(4);
+      assert.equal(await exportCount(), beforeInvalid);
       console.log(
         'Assisted review gates passed for Pricing and Benefits, changed evidence, permissions and competing confirmations.',
       );

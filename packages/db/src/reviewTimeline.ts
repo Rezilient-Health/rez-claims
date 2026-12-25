@@ -2,6 +2,9 @@ import { resolutionAuditValid } from './duplicateEvidence.js';
 import { createHash } from 'node:crypto';
 import { fixture } from './fixture.js';
 import {
+  InvestigationEvidence,
+  reviewEvidenceText,
+  pricingReturnEvidenceText,
   PlanRecord,
   RosterRecord,
   SupportRecord,
@@ -235,6 +238,40 @@ function cell(value: unknown) {
   if (/^\s*[=+@-]|[\r\n]/.test(text)) throw Error('INVALID_REVIEW_FIELD');
   return '"' + text.replaceAll('"', '""') + '"';
 }
+// Validate the selected claims together in the same snapshot as the download.
+export async function checkedInvestigationSteps(tx: Prisma.TransactionClient, ids: string[]) {
+  if (!ids.length) return [];
+  const steps = await tx.$queryRaw<(Item & { evidence: unknown })[]>`
+    SELECT s.revision,s.evidence,e.at,e.action,s.team AS role,s.team AS owner,e.id AS event,
+      e.employee_id AS employee,e.employee_role,s.step AS result,s.review_id AS review,
+      s.evidence->>'source' AS source,s.evidence->>'roster' AS roster,
+      s.evidence->>'schedule' AS schedule,NULL::text AS fingerprint,
+      (e.entity='local_claim' AND e.entity_id=s.claim_id AND e.action='INVESTIGATION_'||s.step
+        AND e.actor='simulated '||lower(s.team)
+        AND (e.employee_id IS NULL)=(e.employee_role IS NULL)
+        AND s.revision<=c.version AND s.evidence->>'source'=f.sha256
+        AND CASE WHEN s.step='REVIEWED' THEN s.summary IN (${reviewEvidenceText},${pricingReturnEvidenceText})
+          ELSE EXISTS (
+            SELECT FROM local_investigation_steps r JOIN audit_events a ON a.id=r.event_id
+            WHERE r.review_id=s.review_id AND r.step='REVIEWED' AND r.claim_id=s.claim_id
+              AND r.revision=s.revision AND r.team=s.team AND r.evidence=s.evidence
+              AND r.summary=${reviewEvidenceText} AND a.at<=e.at
+              AND a.employee_id IS NOT DISTINCT FROM e.employee_id
+              AND a.employee_role IS NOT DISTINCT FROM e.employee_role
+          ) END) AS valid
+    FROM local_investigation_steps s JOIN audit_events e ON e.id=s.event_id
+    JOIN local_claims c ON c.id=s.claim_id JOIN inbound_files f ON f.receipt_id=c.receipt_id
+    WHERE s.claim_id=ANY(${ids}::uuid[]) ORDER BY e.at,s.step DESC`;
+  // The step join cannot see an audit event whose investigation row is missing.
+  const recorded = await tx.audit_events.count({
+    where: { entity: 'local_claim', entity_id: { in: ids },
+      action: { in: ['INVESTIGATION_REVIEWED', 'INVESTIGATION_DECLINED'] } },
+  });
+  if (recorded !== steps.length || steps.some(s => !s.valid || !InvestigationEvidence.safeParse(s.evidence).success))
+    throw Error('INVALID_HISTORY');
+  return steps;
+}
+
 // One claim, one repeatable database snapshot. Never infer an employee by timestamp.
 // Free-text notes and patient, bank and raw EDI fields stay outside the projection.
 export async function reviewTimeline(
@@ -296,14 +333,7 @@ export async function reviewTimeline(
     LEFT JOIN audit_events e ON (r.audit_expected AND e.entity_id=r.claim_id AND e.review_revision=r.revision)
       OR (NOT r.audit_expected AND e.id=f.event_id)
     WHERE r.claim_id=${q.claim}::uuid ORDER BY r.revision`;
-  const steps = await tx.$queryRaw<Item[]>`
-    SELECT s.revision,e.at,e.action,s.team AS role,s.team AS owner,e.id AS event,
-      e.employee_id AS employee,e.employee_role,s.step AS result,s.review_id AS review,
-      s.evidence->>'source' AS source,s.evidence->>'roster' AS roster,
-      s.evidence->>'schedule' AS schedule,NULL::text AS fingerprint,
-      (e.entity='local_claim' AND e.entity_id=s.claim_id AND e.action='INVESTIGATION_'||s.step) AS valid
-    FROM local_investigation_steps s JOIN audit_events e ON e.id=s.event_id
-    WHERE s.claim_id=${q.claim}::uuid ORDER BY e.at,s.step DESC`;
+  const steps = await checkedInvestigationSteps(tx, [q.claim]);
   const linked = await tx.audit_events.count({
     where: { entity_id: q.claim, review_revision: { not: null } },
   });
