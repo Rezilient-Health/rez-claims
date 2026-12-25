@@ -167,6 +167,21 @@ class ValidationScope(unittest.TestCase):
         self.assertTrue(select("pull_request", {"scripts/certification-drill.mjs"})["templates"])
         self.assertTrue(select("pull_request", {"scripts/registered-report-browser.mjs"})["reports"])
 
+    def test_signed_employee_handoff(self):
+        for path in ("scripts/signed-employee-browser.mjs", "scripts/operator-lab.mjs",
+                     "apps/web/src/main.tsx", "apps/web/src/EmployeeSession.tsx",
+                     "apps/web/src/Operations.tsx", "packages/contracts/src/operations.ts",
+                     "apps/api/src/employeeAccess.ts", ".github/workflows/validate.yml",
+                     "scripts/ci_scope.py"):
+            plan = select("pull_request", {path, "docs/STATUS.md"})
+            self.assertTrue(plan["signed_employee"] and plan["browser"] and plan["postgres"])
+            self.assertFalse(plan["full"])
+        unrelated = {"packages/domain/src/adjustment.ts"}
+        self.assertFalse(select("pull_request", unrelated)["signed_employee"])
+        self.assertTrue(select("push", unrelated)["signed_employee"])
+        self.assertTrue(select("workflow_dispatch", set())["signed_employee"])
+        self.assertFalse(select("push", {"docs/STATUS.md"})["signed_employee"])
+
     def test_ledger_evidence(self):
         for path in ("packages/db/src/localLedger.ts",
                      "packages/db/prisma/migrations/20261222000100_funding_evidence/migration.sql"):
