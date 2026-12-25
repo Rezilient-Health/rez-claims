@@ -89,6 +89,22 @@ if (process.send) {
       saved.find((r) => r.action === 'DUPLICATE_RECEIVED').duplicate_of,
       original[0].receipt_id,
     );
+    // A conflicting archive event must not be hidden by one matching event.
+    const extra = (await db.query(`INSERT INTO audit_events(actor,entity,entity_id,action)
+      VALUES ('system','inbound_file',$1,'DUPLICATE_RECEIVED') RETURNING id`,
+      [original[0].receipt_id])).rows[0].id;
+    const disputed = await pass();
+    assert.equal(disputed.failed, 2);
+    assert.equal(disputed.replayed + disputed.recorded, 0);
+    assert.equal(disputed.firstFailure, 'SAVE_RECEIPT');
+    await db.query('DELETE FROM audit_events WHERE id=$1', [extra]);
+    const duplicate = saved.find(r => r.duplicate_of);
+    await db.query("UPDATE audit_events SET actor='other' WHERE entity_id=$1", [duplicate.receipt_id]);
+    const isolated = await pass();
+    assert.equal(isolated.failed, 1);
+    assert.equal(isolated.replayed, 1);
+    assert.equal(isolated.recorded, 0);
+    await db.query("UPDATE audit_events SET actor='system' WHERE entity_id=$1", [duplicate.receipt_id]);
     const replay = await pass();
     assert.equal(replay.replayed, 2);
     assert.equal(replay.recorded, 0);
@@ -100,6 +116,17 @@ if (process.send) {
     assert.equal((await history()).length, 3);
     assert.deepEqual(await readFile(archive), bytes);
     assert.deepEqual(await readFile(join(root, 'inbound', 'b.txt')), bytes);
+    // A damaged restore points the original at a different digest. A third
+    // delivery must not promote itself or silently relink the existing copies.
+    const replacementId = (await history()).find(row => row.sha256 !== sha).receipt_id;
+    await db.query('UPDATE inbound_files SET duplicate_of=$1 WHERE receipt_id=$2',
+      [replacementId, original[0].receipt_id]);
+    await put('c.txt', bytes);
+    const orphaned = await pass();
+    assert.equal(orphaned.recorded, 0);
+    assert.equal(orphaned.failed, 2);
+    assert.equal(orphaned.replayed, 1);
+    assert.equal((await history()).length, 3);
     console.log(
       'Concurrent receipt, corrupt archive, duplicate source, restart replay and same-size replacement passed.',
     );

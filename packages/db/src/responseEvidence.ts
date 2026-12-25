@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Prisma } from './generated/prisma/client.js';
+import { Prisma, type inbound_files } from './generated/prisma/client.js';
 import { ServiceFinding, type ResponseProblem } from '@rez-claims/contracts';
 import { identityEvidence, RemittanceFailure, verifyRemittance } from './remittanceEvidence.js';
 
@@ -19,25 +19,15 @@ const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 export async function labReplyReceipts(tx: Prisma.TransactionClient, documentIds: string[]) {
   const sources = new Map(documentIds.map((id) => [digest(id + '.json'), id]));
   const rows = sources.size
-    ? await tx.inbound_files.findMany({ where: { source_hash: { in: [...sources.keys()] } } })
-    : [];
-  const audits = rows.length
-    ? await tx.audit_events.findMany({
-        where: {
-          entity: 'inbound_file',
-          entity_id: { in: rows.map((row) => row.receipt_id) },
-          action: 'FILE_ARCHIVED',
-          actor: 'system',
-        },
-        select: { entity_id: true },
-      })
+    ? await tx.$queryRaw<(inbound_files & { verified: boolean })[]>`
+        SELECT f.*, h.verified FROM inbound_files f
+        JOIN intake_event_history h ON h.receipt_id=f.receipt_id
+        WHERE f.source_hash IN (${Prisma.join([...sources.keys()])})`
     : [];
   const byDocument = new Map<string, (typeof rows)[number] | null>();
   for (const row of rows) {
     const id = sources.get(row.source_hash)!;
-    const verified = !byDocument.has(id) && !row.duplicate_of &&
-      row.archive_ref === row.sha256 + '.bin' &&
-      audits.filter((audit) => audit.entity_id === row.receipt_id).length === 1;
+    const verified = !byDocument.has(id) && !row.duplicate_of && row.verified;
     byDocument.set(id, verified ? row : null);
   }
   // undefined denotes manual recording, null denotes disputed receipt evidence.

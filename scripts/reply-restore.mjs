@@ -111,6 +111,11 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
           await blocked();
           await db.query(`INSERT INTO ${table} SELECT * FROM saved; DROP TABLE pg_temp.saved`);
         }
+        const conflicting = (await db.query(`INSERT INTO audit_events(actor,entity,entity_id,action)
+          VALUES ('other','inbound_file',$1,'FILE_ARCHIVED') RETURNING id`, [receiptId])).rows[0];
+        assert.equal((await snapshot()).responseIssue, true);
+        await blocked();
+        await db.query('DELETE FROM audit_events WHERE id=$1', [conflicting.id]);
         const path = join(target.root, 'responses', 'archive', hash + '.bin');
         const bytes = await readFile(path);
         const original = join(target.root, 'original-reply.bin');

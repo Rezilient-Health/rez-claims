@@ -16,6 +16,22 @@ import { Prisma, PrismaClient } from './generated/prisma/client.js';
 
 type ReceiptInput = { sourceHash: string; sha256: string; size: number; archiveRef: string };
 
+// Check the receipt and the original it references in one statement. An
+// existing key alone cannot establish that a previous attempt committed safely.
+async function verifiedReceipt(tx: Prisma.TransactionClient, id: string) {
+  const [row] = await tx.$queryRaw<{
+    receipt_id: string; sha256: string; size: bigint; archive_ref: string;
+    duplicate_of: string | null; verified: boolean; linked: boolean;
+  }[]>`
+    SELECT * FROM intake_history h
+    WHERE h.receipt_id=${id}::uuid`;
+  if (!row) return null;
+  const { verified, linked, ...receipt } = row;
+  if (!linked) throw Error('INVALID_DUPLICATE_RECEIPT');
+  if (!verified) throw Error('INVALID_CONTROL_SOURCE');
+  return receipt;
+}
+
 export function createReceiptStore(url: string) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
@@ -37,10 +53,18 @@ export function createReceiptStore(url: string) {
           // READ COMMITTED gives the lookup a fresh snapshot after waiting on another delivery.
           await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${sha256}, 0))`;
           const original = await tx.inbound_files.findFirst({
-            where: { sha256, duplicate_of: null },
-            select: { receipt_id: true, size: true },
+            where: { sha256 },
+            orderBy: { duplicate_of: { sort: 'asc', nulls: 'first' } },
+            select: { receipt_id: true, duplicate_of: true, size: true, source_hash: true },
           });
+          if (original?.duplicate_of) throw Error('INVALID_DUPLICATE_RECEIPT');
           if (original && original.size !== BigInt(size)) throw new Error('RECEIPT_SIZE_MISMATCH');
+          if (original) {
+            const source = await verifiedReceipt(tx, original.receipt_id);
+            if (!source || source.duplicate_of || source.sha256 !== sha256 || source.size !== BigInt(size))
+              throw Error('INVALID_RECEIPT');
+            if (original.source_hash === sourceHash) return 'replayed' as const;
+          }
           const [receipt] = await tx.inbound_files.createManyAndReturn({
             data: [
               {
@@ -54,7 +78,17 @@ export function createReceiptStore(url: string) {
             select: { receipt_id: true },
             skipDuplicates: true,
           });
-          if (!receipt) return 'replayed' as const;
+          if (!receipt) {
+            const prior = await tx.inbound_files.findUniqueOrThrow({
+              where: { source_hash_sha256: { source_hash: sourceHash, sha256 } },
+              select: { receipt_id: true },
+            });
+            const saved = await verifiedReceipt(tx, prior.receipt_id);
+            if (!saved || saved.sha256 !== sha256 || saved.size !== BigInt(size) ||
+                (saved.duplicate_of ?? saved.receipt_id) !== original?.receipt_id)
+              throw Error('INVALID_RECEIPT');
+            return 'replayed' as const;
+          }
           await tx.audit_events.create({
             data: {
               actor: 'system',
@@ -81,12 +115,12 @@ export function createReceiptStore(url: string) {
         const rows: { id: string; sha256: string; size: bigint; linked: boolean }[] =
           await db.$queryRaw`
           SELECT c.id, f.sha256, f.size,
-            (f.archive_ref = f.sha256 || '.bin' AND
+            (f.verified AND f.linked AND
               (c.canonical IS NULL OR
                 (c.canonical #>> '{source,receiptId}' = f.receipt_id::text AND
                  c.canonical #>> '{source,sha256}' = f.sha256))) AS linked
           FROM local_claims c JOIN local_batches b ON b.id=c.batch_id
-          LEFT JOIN inbound_files f ON f.receipt_id=c.receipt_id
+          LEFT JOIN intake_history f ON f.receipt_id=c.receipt_id
           WHERE NOT b.s3_demo ${scope} AND (${after}::uuid IS NULL OR c.id > ${after}::uuid)
           ORDER BY c.id LIMIT 100`;
         for (const row of rows) {
@@ -269,8 +303,8 @@ export function createReceiptStore(url: string) {
       if (!/^[a-f0-9]{64}$/.test(scopeHash)) throw Error('INVALID_CONTROL_SCOPE');
       return db.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${scopeHash}, 1))`;
-        const source = await tx.inbound_files.findUniqueOrThrow({ where: { receipt_id: receiptId } });
-        if (source.duplicate_of || source.sha256 !== sha256 || source.archive_ref !== sha256 + '.bin')
+        const source = await verifiedReceipt(tx, receiptId);
+        if (!source || source.duplicate_of || source.sha256 !== sha256 || source.archive_ref !== sha256 + '.bin')
           throw Error('INVALID_CONTROL_SOURCE');
         const controls = tx.test_interchange_controls;
         const owner = await controls.findFirst({
@@ -282,16 +316,13 @@ export function createReceiptStore(url: string) {
             (owner.receipt_id === receiptId) !== (owner.sha256 === sha256)))
           throw Error('INVALID_CONTROL_OWNER');
         const conflict = owner && owner.receipt_id !== receiptId ? owner.receipt_id : null;
+        if (conflict && !(await verifiedReceipt(tx, conflict))) throw Error('INVALID_CONTROL_OWNER');
         const prior = await controls.findUnique({ where: { receipt_id: receiptId } });
         if (prior) {
           if (prior.scope_hash !== scopeHash || prior.sha256 !== sha256 || prior.conflict_with !== conflict)
             throw Error('CONTROL_EVIDENCE_MISMATCH');
           return conflict;
         }
-        const archived = await tx.audit_events.count({
-          where: { entity: 'inbound_file', entity_id: receiptId, actor: 'system', action: 'FILE_ARCHIVED' },
-        });
-        if (archived !== 1) throw Error('INVALID_CONTROL_SOURCE');
         await controls.create({
           data: { receipt_id: receiptId, sha256, scope_hash: scopeHash, conflict_with: conflict },
         });
@@ -309,36 +340,22 @@ export function createReceiptStore(url: string) {
     // or a registration without the corresponding intake and control events.
     async testControlEvidence() {
       const invalid = await db.$queryRaw<{ invalid: number }[]>`
-        WITH events AS (
-          SELECT entity_id, count(*) AS total,
-            bool_and(actor = 'system' AND entity = 'inbound_file') AS valid,
-            min(action) AS action, min(at) AS checked_at
-          FROM audit_events
-          WHERE action IN ('TEST_837_CONTROL_REGISTERED', 'TEST_837_CONTROL_REUSED')
-          GROUP BY entity_id
-        )
         SELECT 1 AS invalid FROM test_interchange_controls c
-        FULL JOIN events e ON e.entity_id = c.receipt_id
-        LEFT JOIN inbound_files f ON f.receipt_id = c.receipt_id
+        LEFT JOIN intake_event_history f ON f.receipt_id = c.receipt_id
         LEFT JOIN test_interchange_controls owner ON owner.receipt_id = c.conflict_with
-        WHERE f.receipt_id IS NULL OR f.duplicate_of IS NOT NULL OR f.sha256 <> c.sha256
-          OR e.total IS DISTINCT FROM 1 OR NOT e.valid OR e.checked_at < f.received_at
-          OR e.action <> CASE WHEN c.conflict_with IS NULL THEN 'TEST_837_CONTROL_REGISTERED'
-                              ELSE 'TEST_837_CONTROL_REUSED' END
+        WHERE f.verified IS NOT TRUE
           OR (c.conflict_with IS NOT NULL AND
               (owner.receipt_id IS NULL OR owner.conflict_with IS NOT NULL
                OR owner.sha256 = c.sha256 OR owner.scope_hash <> c.scope_hash))
-          OR (SELECT count(*) FROM audit_events a WHERE a.entity_id = c.receipt_id
-              AND a.entity = 'inbound_file' AND a.actor = 'system' AND a.action = 'FILE_ARCHIVED'
-              AND a.at BETWEEN f.received_at AND e.checked_at) <> 1
-          OR EXISTS (SELECT 1 FROM inbound_files d
+          OR EXISTS (SELECT 1 FROM intake_event_history d
                      WHERE (d.duplicate_of = c.receipt_id OR
                             (d.sha256 = c.sha256 AND d.receipt_id <> c.receipt_id))
-                       AND (d.duplicate_of IS DISTINCT FROM c.receipt_id OR d.sha256 <> c.sha256
-                            OR d.size <> f.size OR d.archive_ref <> f.archive_ref
-                            OR (SELECT count(*) FROM audit_events a WHERE a.entity_id = d.receipt_id
-                                AND a.entity = 'inbound_file' AND a.actor = 'system'
-                                AND a.action = 'DUPLICATE_RECEIVED' AND a.at >= d.received_at) <> 1))
+                       AND (NOT d.verified OR d.duplicate_of IS DISTINCT FROM c.receipt_id
+                            OR d.sha256 <> c.sha256 OR d.size <> f.size OR d.archive_ref <> f.archive_ref))
+        UNION ALL
+        SELECT 1 FROM audit_events a
+        WHERE a.action IN ('TEST_837_CONTROL_REGISTERED', 'TEST_837_CONTROL_REUSED')
+          AND NOT EXISTS (SELECT 1 FROM test_interchange_controls c WHERE c.receipt_id = a.entity_id)
         LIMIT 1`;
       if (invalid.length) throw Error('INVALID_CONTROL_EVIDENCE');
       return db.test_interchange_controls.findMany({
@@ -347,16 +364,7 @@ export function createReceiptStore(url: string) {
     },
 
     async archiveMetadata(id: string) {
-      return db.inbound_files.findUnique({
-        where: { receipt_id: id },
-        select: {
-          receipt_id: true,
-          duplicate_of: true,
-          sha256: true,
-          size: true,
-          archive_ref: true,
-        },
-      });
+      return verifiedReceipt(db, id);
     },
     async mixedQueue(role: Operator) {
       const team = MixedQueue.shape.role.parse(role);

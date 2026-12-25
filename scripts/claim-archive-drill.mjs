@@ -195,6 +195,30 @@ await browserSandbox(async ({ url, root, db, name: database }) => {
     }
     const next = await drop('next.837', file.replaceAll('000000001', '000000002'));
     assert.equal((await register(next)).status, 'indexed');
+    // Verify both the existing registration and the owner behind a reused
+    // control. Damage to either record must not silently authorize replay.
+    const control = (await db.query(`SELECT id FROM audit_events
+      WHERE entity_id=$1 AND action='TEST_837_CONTROL_REGISTERED'`, [winner])).rows[0];
+    await db.query("UPDATE audit_events SET action='UNKNOWN' WHERE id=$1", [control.id]);
+    await assert.rejects(register(winner), /INVALID_CONTROL_SOURCE/);
+    await assert.rejects(register(rejected), /INVALID_CONTROL_SOURCE/);
+    await assert.rejects(receipts.testControlEvidence(), /INVALID_CONTROL_EVIDENCE/);
+    assert.equal((await register(next)).status, 'indexed');
+    await db.query("UPDATE audit_events SET action='TEST_837_CONTROL_REGISTERED' WHERE id=$1", [control.id]);
+    const conflictEvent = (await db.query(`INSERT INTO audit_events(actor,entity,entity_id,action)
+      VALUES ('system','inbound_file',$1,'FILE_ARCHIVED') RETURNING id`, [repeat])).rows[0];
+    await assert.rejects(check(repeat), /INVALID_CONTROL_SOURCE/);
+    await assert.rejects(receipts.testControlEvidence(), /INVALID_CONTROL_EVIDENCE/);
+    await db.query('DELETE FROM audit_events WHERE id=$1', [conflictEvent.id]);
+    const archived = (await db.query(`UPDATE audit_events a SET at=f.received_at-interval '1 second'
+      FROM inbound_files f WHERE f.receipt_id=$1 AND a.entity_id=f.receipt_id
+      AND a.action='FILE_ARCHIVED' RETURNING a.id`, [rejected])).rows[0];
+    await assert.rejects(register(rejected), /INVALID_CONTROL_SOURCE/);
+    await assert.rejects(receipts.testControlEvidence(), /INVALID_CONTROL_EVIDENCE/);
+    await db.query(`UPDATE audit_events a SET at=f.received_at FROM inbound_files f
+      WHERE a.id=$1 AND a.entity_id=f.receipt_id`, [archived.id]);
+    assert.equal((await register(rejected)).original, winner);
+    assert.equal((await receipts.testControlEvidence()).length, 3);
     const sender = { ...route.sender, interchangeId: 'ALT' };
     const separate = await drop('alternate.837', file.replace('SYN', 'ALT'));
     assert.equal((await register(separate, { ...route, sender })).status, 'indexed');

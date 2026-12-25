@@ -133,6 +133,10 @@ await sandbox(async (source) => {
         const substitute = find(completed, 'unlisted');
         assert.equal(substitute.claim, 'HELD');
         const receipt = find(original, 'unlisted').receipt;
+        const extra = (await target.db.query(`INSERT INTO audit_events(actor,entity,entity_id,action)
+          VALUES ('system','inbound_file',$1,'DUPLICATE_RECEIVED') RETURNING id`, [receipt])).rows[0];
+        await assert.rejects(localRuns(target.url, target.root), /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
+        await target.db.query('DELETE FROM audit_events WHERE id=$1', [extra.id]);
         const hash = (
           await target.db.query('SELECT sha256 FROM inbound_files WHERE receipt_id=$1', [receipt])
         ).rows[0].sha256;
@@ -246,7 +250,7 @@ await sandbox(async (source) => {
         assert.deepEqual(await compare(store, resumed, original, 'unlisted', 'HELD'), linked);
         assert.deepEqual(await inventory(target.root), after);
         console.log(
-          'Restored both replay paths, stopped nine evidence faults before intake and verified repeat requests after restart.',
+          'Restored both replay paths, blocked a conflicting receipt and nine replay evidence faults and verified repeat requests after restart.',
         );
       } finally {
         await worker.close();
