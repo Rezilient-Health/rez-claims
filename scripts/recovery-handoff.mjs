@@ -1,3 +1,4 @@
+import { directory, inventory } from './recovery-inventory.mjs';
 import { stageSignouts, verifySignouts } from './signout-backup.mjs';
 import { stageQueue, queueDigest, verifyQueue } from './queue-backup.mjs';
 import { checkEnrollment, enrollmentDigest } from './enrollment-drill.mjs';
@@ -19,8 +20,8 @@ import { RecoveryStatus, recoveryActions, scenarios } from '@rez-claims/contract
 import { rename } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, writeFile, lstat, cp, rm } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { mkdir, readFile, writeFile, lstat, cp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { paymentRegister, registerCSV } from '@rez-claims/contracts';
 import { createLocalClaims } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
@@ -32,22 +33,6 @@ const digest = (data) => createHash('sha256').update(data).digest('hex');
 const storage = '.local/recovery';
 const evidence = '.local/recovery-manifests';
 const exclusive = { flag: 'wx', mode: 0o600, flush: true };
-async function directory(path) {
-  if (!(await lstat(path)).isDirectory()) throw Error('Invalid directory');
-}
-async function inventory(root) {
-  await directory(root);
-  const files = [];
-  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
-    if (entry.isDirectory()) continue;
-    if (!entry.isFile()) throw Error('Unexpected archive entry');
-    const path = join(entry.parentPath, entry.name);
-    const data = await readFile(path);
-    files.push([relative(root, path), data.length, digest(data)]);
-  }
-  return files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-}
-
 // This handoff is a single synthetic run. Check every source, including
 // unpaid claims that do not contribute to the payment register digest.
 function verifySubmissions(run) {

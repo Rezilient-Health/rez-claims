@@ -27,7 +27,12 @@ M -->|No| P[Record verified drill version and time]
 M -->|Yes| N[Resume one local 835 and restart worker]
 N --> O{Exactly one publication and all protected evidence unchanged?}
 O -->|No| H
-O -->|Yes| P
+O -->|Yes| D1{Separate rollback drill requested?}
+D1 -->|No| P
+D1 -->|Yes| D2[Use a fresh synthetic case. Run prior and candidate builds in order]
+D2 --> D3{After each poll and shutdown, only the expected 835 added and one publication audited per case?}
+D3 -->|No| H
+D3 -->|Yes| P
 H --> Q[Investigate discrepancies before starting a fresh restore]
 H --> R[Refresh the result on pilot export]
 P --> R

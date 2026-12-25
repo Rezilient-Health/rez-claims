@@ -1,3 +1,6 @@
+import { inventory } from './recovery-inventory.mjs';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { stageSignouts, verifySignouts } from './signout-backup.mjs';
 import { stageQueue, queueDigest, verifyQueue } from './queue-backup.mjs';
 import { sandbox } from './lab-db.mjs';
@@ -33,14 +36,29 @@ export async function rehearseRollback(prior) {
       const digest = await serviceDigest(lab.db);
       const [pending] = await store.unsent();
       assert.equal(pending.kind, '835');
+      const file = join('rehearsal', 'outbound', pending.id + '.json');
+      const payload = Buffer.from(JSON.stringify(pending.payload));
+      const hash = createHash('sha256').update(payload).digest('hex');
+      const original = await inventory(lab.root);
+      assert.ok(!original.some(([path]) => path === file));
+      const expected = [...original, [file, payload.length, hash]]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
       for (const start of [prior, candidate]) {
         const worker = await start(lab.url, lab.root);
         try {
           await worker.tick();
+          assert.deepEqual(await inventory(lab.root), expected, 'Unexpected exchange after poll');
           await worker.tick();
+          assert.deepEqual(await inventory(lab.root), expected, 'Unexpected exchange after poll');
         } finally {
           await worker.close();
         }
+        assert.deepEqual(await inventory(lab.root), expected, 'Unexpected exchange after shutdown');
+        const audit = await lab.db.query(
+          "SELECT actor FROM audit_events WHERE entity='local_document' AND entity_id=$1 AND action='LOCAL_PUBLICATION'",
+          [pending.id],
+        );
+        assert.deepEqual(audit.rows, [{ actor: 'worker' }]);
         assert.equal(await serviceDigest(lab.db), digest);
         await verifyQueue(lab, queue);
         await verifySignouts(lab, signouts);
@@ -48,7 +66,10 @@ export async function rehearseRollback(prior) {
         const claim = run.claims.find((c) => c.id === id);
         assert.equal(claim.payment, 'SETTLED');
         assert.equal(claim.remit, 'SENT');
-        assert.equal(claim.documents.filter((d) => d.kind === '835').length, 1);
+        const documents = claim.documents.filter((d) => d.kind === '835');
+        assert.equal(documents.length, 1);
+        assert.equal(documents[0].id, pending.id);
+        assert.equal(documents[0].sha256, hash);
         assert.equal(claim.events.filter((e) => e.action === 'REMITTANCE_SENT').length, 1);
         assert.equal((await store.registeredReport(batch)).ledgerNet, 12500);
         assert.equal((await store.unsent()).length, 0);
