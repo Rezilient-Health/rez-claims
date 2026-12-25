@@ -98,7 +98,9 @@ AC -->|Yes| V
 AC -->|No| X
 V -->|No| X[Withhold download and refresh]
 V -->|Yes| VerifyFinding[Verify roster, plan and supporting evidence against the linked audit event]
-VerifyFinding --> PREPARE[Record scope, actor, claim revision, row count and file digest with preparation]
+VerifyFinding --> Attribution{Worker actions separate from employee decisions?}
+Attribution -->|No| Stop
+Attribution -->|Yes| PREPARE[Record scope, actor, claim revision, row count and file digest with preparation]
 PREPARE --> Y{Current session, confirmation, claim, receipt digest and row count match?}
 Y -->|Yes| Match{Revisions, actions, roles, amounts and linked decisions match the selected history?}
 Match -->|No| X

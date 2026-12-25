@@ -355,6 +355,11 @@ await browserSandbox((lab) =>
         assert.match(report.headers.get('content-disposition'),new RegExp('claim-history-'+item.id));
         const record = await report.text();
         assert.ok(matchesTimeline(record, item, true), item.scenario);
+        const automatedRow = record.split('\r\n').find(line => line.includes('"worker"') && line.includes('"Claim"'));
+        assert.ok(automatedRow, item.scenario);
+        const altered = automatedRow.replace('"Simulation","",""', '"Employee","' + signer.employeeId + '","reviewer"');
+        assert.notEqual(altered, automatedRow);
+        assert.equal(matchesTimeline(record.replace(automatedRow, altered), item, true), false);
         await verifyPreparation(report, item, record, 'PREPARE_CLAIM_HISTORY');
         if (item.events.some(e => e.action === 'REVIEW_HELD') && item.reasons.length) {
           const changed = record.replace('"' + item.reasons.join('|') + '"', '"OTHER_REASON"');
@@ -406,6 +411,21 @@ await browserSandbox((lab) =>
       assert.equal((await history(reopened,{},revoked)).status,401);
       await assert.rejects(lab.db.query("UPDATE local_review_actions SET audit_expected=false WHERE claim_id=$1 AND action='NOTE'",[reopened.id]),/immutable/);
       const original = await find('zero-pay');
+      const automated = async (employee, role) => lab.db.query(
+        `UPDATE audit_events SET employee_id=$2, employee_role=$3
+         WHERE entity='local_claim' AND entity_id=$1 AND action='REVIEW_HELD'`,
+        [original.id, employee, role],
+      );
+      const prepCount = async () => (await lab.db.query(
+        "SELECT count(*) FROM audit_events WHERE entity='review_export' AND entity_id=$1",
+        [original.id],
+      )).rows[0].count;
+      const previousCount = await prepCount();
+      assert.equal((await automated(signer.employeeId, 'reviewer')).rowCount, 1);
+      assert.equal((await history(original, {lifecycle:lifecycle(original)})).status, 412);
+      assert.equal(await prepCount(), previousCount);
+      assert.equal((await automated(null, null)).rowCount, 1);
+
       await lab.db.query("UPDATE inbound_files SET sha256=repeat('a',64),archive_ref=repeat('a',64)||'.bin' WHERE receipt_id=$1", [original.receipt]);
       assert.equal((await history(original)).status, 412);
       assert.equal((await history(original,{lifecycle:lifecycle(original)})).status, 412);

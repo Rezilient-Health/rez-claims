@@ -12,6 +12,7 @@ import {
   scenarios,
   TimelineRequest,
   timelineHeader,
+  validClaimAttribution,
   type EmployeeAudit,
   type Operator,
 } from '@rez-claims/contracts';
@@ -149,7 +150,8 @@ async function lifecycleRows(
   for (const e of claim.events) {
     const matches = audits.filter((a) => a.action === e.action);
     const a = matches[0];
-    if (!a || matches.length !== 1 || a.actor !== e.actor) throw Error('INVALID_HISTORY');
+    if (!a || matches.length !== 1 || a.actor !== e.actor ||
+        !validClaimAttribution(e.action, e.actor, a.employee_id)) throw Error('INVALID_HISTORY');
     const posting = entries.find((l) => l.source_event === e.id);
     rows.push({
       ...shared,
