@@ -1,3 +1,4 @@
+import { restoreClosedAlerts } from './closed-alert-restore.mjs';
 import { followup } from './incident-followup.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -39,6 +40,7 @@ await browserSandbox((lab) =>
       await act('reconcile', 'finance');
       await finance.finish(matching);
       assert.deepEqual(await response.current(), closed);
+      if (process.argv.includes('--restore')) await restoreClosedAlerts(lab, response, finance);
     } finally {
       await response.close();
       await finance.close();

@@ -30,9 +30,18 @@ O -->|No| H
 O -->|Yes| D1{Separate rollback drill requested?}
 D1 -->|No| P
 D1 -->|Yes| D2[Use a fresh synthetic case. Run prior and candidate builds in order]
-D2 --> D3{After each poll and shutdown, only the expected 835 added and one publication audited per case?}
+D2 --> D3{Service history and expected files intact after each poll and shutdown?}
+D3 -->|Yes| D4{One publication audited per case?}
+D4 -->|No| H
+D4 -->|Yes| P
 D3 -->|No| H
-D3 -->|Yes| P
+
+A1[Separate closed alert drill] --> A2[Restore both decisions and files in isolation with fresh grants]
+A2 --> A3{Original calendar, service signatures, reply and match verified?}
+A3 -->|No| H
+A3 -->|Yes| A4{Restart preserves both closures without another 835?}
+A4 -->|No| H
+A4 -->|Yes| A5[Record separate alert result]
 H --> Q[Investigate discrepancies before starting a fresh restore]
 H --> R[Refresh the result on pilot export]
 P --> R
