@@ -1195,7 +1195,7 @@ await browserSandbox(async ({ url, db, root }) => {
           [pr.taskId],
         )
       ).rows,
-    });
+    }, db);
     // Admin activates a new schedule after intake checked the prior quarantine.
     const stages = [];
     const activeBefore = await w.activeRevision();

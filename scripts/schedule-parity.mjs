@@ -8,22 +8,36 @@ import { schedule } from './schedule-task-fixtures.mjs';
 
 // Compare the final signed decision independently of its displayed outcome.
 // The two databases allocate different task and event IDs.
-export async function verifiedComparison(db, row, pricing) {
+async function signedReview(db, row, pricing, action) {
   const { rows } = await db.query(
     `SELECT a.action, a.employee_id, a.employee_role, r.confirmed, r.outcome
        FROM audit_events a
        LEFT JOIN local_schedule_reviews r ON r.event_id=a.id AND r.task_id=a.entity_id
-      WHERE a.entity='schedule_task' AND a.entity_id=$1 AND a.action='CONFIRM_COMPARISON'`,
-    [row.taskId],
+      WHERE a.entity='schedule_task' AND a.entity_id=$1 AND a.action=$2`,
+    [row.taskId, action],
   );
   assert.deepEqual(rows, [{
-    action:'CONFIRM_COMPARISON', employee_id:pricing.employeeId, employee_role:'pricing',
-    confirmed:true, outcome:'CONFIRM_COMPARISON',
+    action, employee_id: pricing.employeeId, employee_role: 'pricing',
+    confirmed: true, outcome: action,
   }]);
-  return { matches:row.matches, outcome:row.outcome, lines:row.lines, audit:rows };
+  return rows;
 }
 
-export async function verifyManualParity({
+export async function verifiedComparison(db, row, pricing) {
+  const audit = await signedReview(db, row, pricing, 'CONFIRM_COMPARISON');
+  return { matches: row.matches, outcome: row.outcome, lines: row.lines, audit };
+}
+
+export async function verifyManualParity(input, db) {
+  await signedReview(db, input.reviewed, input.pricing, 'REQUEST_EVIDENCE');
+  const baseline = await replay('disabled', input);
+  for (const mode of ['unavailable', 'declined', 'interrupted']) {
+    assert.deepEqual(await replay(mode, input), baseline, mode);
+  }
+  return baseline;
+}
+
+async function replay(mode, {
   settings,
   readVerifiedArchive,
   admin,
@@ -47,9 +61,9 @@ export async function verifyManualParity({
         archiveRef: sha256 + '.bin',
       });
       const id = (await receipts.list())[0].id;
-      const profiles = [settings.profiles[0], settings.profiles[2]].map((p) => ({
+      const profiles = [settings.profiles[0], settings.profiles[2]].map((p, i) => ({
         ...p,
-        assistance: false,
+        assistance: i === 0 && mode !== 'disabled',
       }));
       for (const [i, profile] of profiles.entries()) {
         const sid = await schedules.importProposal({
@@ -65,13 +79,13 @@ export async function verifyManualParity({
           [sid],
         );
       }
-      runtime = managedRuntime(
+      const start = (guidance) => managedRuntime(
         url,
-        { profiles, receipts: [{ ...assignment, id }] },
+        { profiles, receipts: [{ ...assignment, id }], guidance },
         readVerifiedArchive,
       );
-      const w = runtime.workspace;
-      const tick = managedTick(runtime, receipts, { readVerifiedArchive });
+      runtime = start(mode === 'unavailable' ? undefined : settings.guidance);
+      let w = runtime.workspace;
       const activate = async (previous) => {
         const [choice] = (await w.inbox(admin)).choices;
         await w.command(admin, {
@@ -80,33 +94,63 @@ export async function verifyManualParity({
           confirmed: true,
           fingerprint: choice.fingerprint,
         });
-        await tick();
+        await managedTick(runtime, receipts, { readVerifiedArchive })();
       };
       await activate(0);
       const row = async () => (await w.inbox(pricing)).rows[0];
       const first = await row();
       const selected = (await w.inbox(pricing, first.fingerprint)).rows[0];
       assert.equal(selected.archiveCheck, 'VERIFIED');
-      assert.equal(selected.guidance, null);
+      const guided = mode === 'declined' || mode === 'interrupted';
+      assert.deepEqual(selected.guidance, guided ? { provider: settings.guidance.provider, action: null } : null);
+      assert.deepEqual(first.matches, initial.matches);
       assert.equal(first.guidance, null);
       assert.deepEqual(first.rateEvidence, initial.rateEvidence);
       assert.deepEqual(first.amendment, initial.amendment);
       assert.deepEqual(first.lines, initial.lines);
       const base = ({ taskId, fingerprint }) => ({ taskId, fingerprint, confirmed: true });
       await w.command(pricing, { ...base(first), action: 'STEP', step: 'INSPECT' });
+      const inspect = async () => (await w.inbox(pricing, first.fingerprint)).rows[0];
+      if (guided) assert.equal((await inspect()).guidance.action, settings.guidance.signed.action);
+      if (mode === 'declined') {
+        const decline = { ...base(first), action: 'STEP', step: 'DECLINE_GUIDANCE' };
+        await w.command(pricing, decline);
+        await assert.rejects(w.command(pricing, decline));
+      }
+      if (mode === 'interrupted') {
+        await runtime.close();
+        runtime = start(undefined);
+        w = runtime.workspace;
+        assert.equal((await w.process(id, 1)).taskId, first.taskId);
+      }
       await assert.rejects(
         w.command(pricing, { ...base(first), action: 'STEP', step: 'ACCEPT_GUIDANCE' }),
       );
-      await w.command(pricing, { ...base(first), action: 'RECORD', outcome: 'REQUEST_EVIDENCE' });
+      const manual = await inspect();
+      assert.equal(manual.guidance, null);
+      assert.equal(manual.inspected, true);
+      assert.equal(manual.outcome, null);
+      assert.equal(manual.archiveCheck, 'VERIFIED');
+      for (const key of ['taskId', 'submittedCoding', 'rateEvidence', 'matches', 'amendment', 'lines'])
+        assert.deepEqual(manual[key], selected[key], key);
+      const request = { ...base(first), action: 'RECORD', outcome: 'REQUEST_EVIDENCE' };
+      await assert.rejects(w.command(pricing, { ...request, confirmed: false }));
+      await w.command(pricing, request);
+      await assert.rejects(w.command(pricing, request));
       const waiting = await row();
       assert.equal(waiting.outcome, reviewed.outcome);
+      await signedReview(db, waiting, pricing, 'REQUEST_EVIDENCE');
       const history = await db.query(
         "SELECT action,employee_id FROM audit_events WHERE entity='schedule_task' AND entity_id=$1 ORDER BY action",
         [first.taskId],
       );
       assert.equal(events.filter((e) => e.action === 'ACCEPT_GUIDANCE').length, 1);
       assert.deepEqual(
-        history.rows,
+        history.rows.filter((e) => e.action === 'DECLINE_GUIDANCE'),
+        mode === 'declined' ? [{ action: 'DECLINE_GUIDANCE', employee_id: pricing.employeeId }] : [],
+      );
+      assert.deepEqual(
+        history.rows.filter((e) => e.action !== 'DECLINE_GUIDANCE'),
         events
           .filter((e) => e.action !== 'ACCEPT_GUIDANCE')
           .sort((a, b) => a.action.localeCompare(b.action)),
