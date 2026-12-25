@@ -107,7 +107,7 @@ await browserSandbox((lab) =>
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');
       const api = 'http://127.0.0.1:' + server.address().port;
-      for (const invalid of ['team=Other', 'team=Reviewer&team=Finance']) {
+      for (const invalid of ['team=Other', 'team=Reviewer&team=Finance', 'view=Other', 'view=Benefits&view=Finance']) {
         assert.equal((await fetch(api + '/api/local-alerts?' + invalid)).status, 400);
       }
       const teams = ['', 'Reviewer', 'Benefits', 'Operations', 'Pricing', 'Finance', 'Engineering'];
@@ -119,6 +119,16 @@ await browserSandbox((lab) =>
       for (const [i, team] of teams.entries()) {
         assert.deepEqual(pages[i], await store.alerts({ page: '1', ...(team && { team }) }));
       }
+      const views = ['Integration', 'Operations', 'Benefits', 'Finance', 'Claims Review'];
+      const grouped = await Promise.all(views.map(async view => {
+        const response = await fetch(api + '/api/local-alerts?' + new URLSearchParams({ view }));
+        assert.equal(response.status, 200);
+        return response.json();
+      }));
+      assert.deepEqual(grouped.map(g => g.total), [0, 0, 22, 0, 22]);
+      assert.ok(grouped[4].rows.every(r => r.team === 'Reviewer'));
+      assert.deepEqual(await store.alerts({ view: 'Benefits', page: '2' }), benefits);
+      assert.equal((await store.alerts({ view: 'Benefits', team: 'Finance' })).total, 0);
       const page = await browser.newPage({
         hasTouch: true,
         isMobile: true,
@@ -131,6 +141,23 @@ await browserSandbox((lab) =>
           response: await route.fetch({ url: api + url.pathname + url.search }),
         });
       });
+      await page.goto(root + '/operations?tab=Claims');
+      const search = page.getByLabel('Search across runs');
+      await search.fill('zero-pay');
+      const firstClaim = page.locator('.operations-claims .event').first();
+      const href = await firstClaim.getAttribute('href');
+      await firstClaim.press('Enter');
+      await page.waitForURL(root + href);
+      await page.getByRole('heading', { name: 'Claim review' }).waitFor();
+      await page.getByRole('button', { name: 'Back to Claims' }).tap();
+      await search.waitFor();
+      assert.equal(await search.inputValue(), 'zero-pay');
+      for (const view of views) {
+        await page.getByLabel('Team view').selectOption(view);
+        await page.getByRole('heading', { name: new RegExp(view + ' claims') }).waitFor();
+        assert.equal(await search.inputValue(), '');
+        assert.equal(new URL(page.url()).searchParams.get('view'), view);
+      }
       await page.goto(root + '/operations');
       const panel = page.locator('details').filter({ has: page.getByLabel('Suggested team') });
       const count = (n) => panel.getByText('Operational alerts · ' + n, { exact: true });
@@ -162,11 +189,11 @@ await browserSandbox((lab) =>
         .getByRole('button', { name: /Review overdue/ })
         .first()
         .tap();
-      await page.locator('.op-detail').getByRole('link', { name: 'Open claim' }).waitFor();
+      await page.getByRole('heading', { name: 'Claim review', exact: true }).waitFor();
       const params = new URL(page.url()).searchParams;
-      assert.equal(params.get('tab'), 'Claims');
+      assert.equal(new URL(page.url()).pathname, '/runs');
       assert.equal(params.get('claim'), first.claim);
-      assert.equal(params.get('run'), first.batch);
+      assert.equal(params.get('batch'), first.batch);
       await page.getByRole('button', { name: 'Back to alerts' }).tap();
       await panel.getByText('Page 2', { exact: true }).waitFor();
       assert.equal(await team.inputValue(), 'Reviewer');
@@ -386,12 +413,9 @@ await browserSandbox((lab) =>
       await warning.waitFor();
       await checkPhonePanel(page, panel);
       await warning.tap();
-      const focused = page.locator('.op-detail');
-      await focused
-        .getByRole('button', { name: 'Check duplicate evidence', exact: true })
-        .waitFor();
+      await page.getByRole('heading', { name: 'Check duplicate evidence', exact: true }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('claim'), duplicate.id);
-      await focused.getByRole('link', { name: 'Open claim' }).tap();
+      assert.equal(new URL(page.url()).pathname, '/runs');
       await page.getByText(/Comparison unavailable/).waitFor();
       const openActions = async () => {
         await page.getByRole('button', { name: 'Claim actions', exact: true }).tap();

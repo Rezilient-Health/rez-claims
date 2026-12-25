@@ -141,7 +141,7 @@ const readable = (text: string) =>
         .replace(/^./, (s) => s.toUpperCase());
 const key = ['local-runs'];
 export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
-  const { back } = useContext(QueueNavigation);
+  const { back, returnTo } = useContext(QueueNavigation);
   const { read: readEvidence } = useWorkspaceEvidence();
   const session = useQuery({
     queryKey: ['operator'],
@@ -432,9 +432,15 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const report = batch?.s3Demo ? exchangeReport(batch) : null;
   return (
     <main className="runs">
-      <Link className="link" to={back}>
-        <Icon name="back" /> Review queue
-      </Link>
+      {returnTo ? (
+        <button className="link" onClick={() => navigate(-1)}>
+          <Icon name="back" /> Back to {returnTo}
+        </button>
+      ) : (
+        <Link className="link" to={back}>
+          <Icon name="back" /> Review queue
+        </Link>
+      )}
       <div className="row case-heading">
         <h1>{c ? 'Claim review' : 'Local claims'}</h1>
         <div className="case-actions">

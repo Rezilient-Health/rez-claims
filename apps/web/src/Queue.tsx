@@ -1,3 +1,4 @@
+import { ClaimEvent, claimUrl as url } from './ClaimEvent.js';
 import { SchedulePanel } from './SchedulePanel.js';
 import { MixedQueuePanel } from './MixedQueue.js';
 import { patientLinkSummary } from './PatientLinkEvidence.js';
@@ -27,7 +28,6 @@ const group = (r: CaseRow): number =>
           : r.claim === 'APPROVED'
             ? 3
             : -1;
-const url = (r: CaseRow) => '/runs?batch=' + r.batch + '&claim=' + r.id;
 const stamp = (s: string) =>
   new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 export function Queue({ activity, role }: { activity: boolean; role: Operator | null | undefined }) {
@@ -110,12 +110,9 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
           const r = all.find((r) => r.id === e.claim);
           return (
             r && (
-              <Link className="event" key={i} to={url(r)}>
-                <strong>{r.id.slice(0, 8).toUpperCase()}</strong>
+              <ClaimEvent key={i} row={r} at={e.at}>
                 {human(e.action)} · {e.actor}
-                <small>{stamp(e.at)}</small>
-                <Icon name="next" />
-              </Link>
+              </ClaimEvent>
             )
           );
         })}

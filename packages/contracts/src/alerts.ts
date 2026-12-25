@@ -74,10 +74,18 @@ export const alertTeams = {
   'Response rejected': 'Operations',
   'Reconciliation overdue': 'Finance',
 } satisfies Record<z.infer<typeof AlertKind>, z.infer<typeof AlertTeam>>;
+// A work view filters alerts without changing the recorded owner or permissions.
+export const OperationsView = z.enum(['Integration', 'Operations', 'Benefits', 'Claims Review', 'Finance']);
+export const integrationAlerts = [
+  'Response overdue', '835 confirmation overdue', 'Delivery overdue', 'Exchange offline',
+  'Pickup failed', 'Response failed', 'Remittance mismatch', 'Acknowledgment mismatch',
+  '837 source unverified', 'Response rejected',
+] satisfies z.infer<typeof AlertKind>[];
 const minutes = z.string().regex(/^[1-9]\d{0,5}$/);
 export const AlertSettings = z.strictObject({
   batch: z.uuid().optional(),
   team: AlertTeam.optional(),
+  view: OperationsView.optional(),
   review: minutes.default('1440'),
   response: minutes.default('60'),
   worker: minutes.default('5'),

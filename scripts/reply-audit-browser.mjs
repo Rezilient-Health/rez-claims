@@ -89,17 +89,20 @@ export async function checkPendingReply({ operators, id, claim, command, withdra
       };
       if (role === 'admin') {
         await page.goto(origin + '/operations?alerts=0&alertTeam=Operations');
+        const team = page.getByLabel('Team view');
+        await team.waitFor();
+        assert.equal(await team.inputValue(), 'All teams');
         const alerts = page.locator('.operational-alerts');
         const late = alerts.getByRole('button', { name: /835 confirmation overdue/ });
         await late.waitFor();
         assert.equal(await alerts.getByText('Response overdue', { exact: true }).count(), 0);
         await checkPhonePanel(page, alerts);
+        await page.goto(origin + '/operations?tab=Claims&view=Integration&alerts=0');
+        await late.waitFor();
+        assert.equal(await team.inputValue(), 'Integration');
         await late.click();
-        const detail = page.locator('.op-detail');
-        await detail.getByRole('region', { name: 'Archived 835 reply' }).waitFor();
-        assert.equal(new URL(page.url()).searchParams.get('claim'), claim.id);
-        await detail.getByRole('link', { name: 'Open claim', exact: true }).click();
-        assert.equal(new URL(page.url()).searchParams.get('claim'), claim.id);
+        await page.waitForURL(url => url.pathname === '/runs' &&
+          url.searchParams.get('claim') === claim.id && url.searchParams.get('batch') === id);
         await openDrawer();
       } else {
         await page.goto(origin + '/runs?batch=' + id + '&claim=' + claim.id);

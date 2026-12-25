@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1730 · 3.1 Reference import validation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 1.8 Operations team views · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Operations team views · RP-1743
+
+[Operations team views](OPERATIONS_WORKSPACE.md#team-views) group assigned claim work and route alerts. Claims and Recent activity share the review screen. Team selection preserves existing permissions. Production role approval remains open.
 
 ## December 23 · Reference import validation · RP-1730
 
@@ -793,13 +797,13 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Launch evidence intake · verified locally |
-| Current item | 3.1 Reference import validation · RP-1730 |
+| Previous item | 3.1 Reference import validation · verified locally |
+| Current item | 1.8 Operations team views · RP-1743 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1730-reference-validation / ea91286 |
-| Scope / paths | Reference library, draft validation and pricing · C1, D2 |
-| Next concrete step | Review draft import recovery and verify published reference selection. |
+| Branch / base | work/rp-1743-operations-claims / 4498221 |
+| Scope / paths | Operations team navigation, claim review and alert routing · E2 |
+| Next concrete step | Verify team queues, alert destinations and the return from claim review. |
 | Next item in phase | 3.1 Reference provenance · RP-1730 |
 | Next queued package | 3.1 Reference provenance · RP-1730 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
