@@ -54,7 +54,7 @@ export function PayeePanel() {
       <h2>Payee verification</h2>
       <p>Finance · Payments remain on hold.</p>
       {save.isError && (
-        <p role="alert">Check the latest directory, revision and evidence before trying again.</p>
+        <p role="alert">Decision unconfirmed. Check enrollment history and the current recipient before trying again. Payment stays on hold.</p>
       )}
       {query.isError ? (
         <button className="claim-button" onClick={() => void query.refetch()}>
@@ -254,7 +254,11 @@ function Enrollment({
         Changes apply to all claims using this mapping.{' '}
         {stale
           ? 'Only revocation is available.'
-          : 'A new revision replaces the current enrollment immediately.'}{' '}
+          : step === 'revoke'
+            ? 'Revoking this enrollment blocks funding.'
+            : e?.status === 'pending'
+              ? 'Verify the prepared dates and evidence before confirming.'
+              : 'Preparing a revision blocks funding until independent approval.'}{' '}
         No funds move.
       </p>
       {!step ? (

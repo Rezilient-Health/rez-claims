@@ -92,7 +92,7 @@ export async function reviewEnrollment(
   pinned: Awaited<ReturnType<typeof enrollmentAccess>>,
   authorized: () => Promise<boolean>,
   input?: unknown,
-  context?: { task: string; fingerprint: string },
+  context?: { task: string; fingerprint: string; expected?: string },
 ) {
   const command = input === undefined ? undefined : EnrollmentCommand.parse(input);
   const { scope, row, employee } = pinned;
@@ -119,6 +119,15 @@ export async function reviewEnrollment(
     // Project only the latest revision. Employee IDs stay in the audit store.
     if (step === 'prepare') decisions.length = 0;
     decisions.push({ step, evidence, at: at.toISOString() });
+  }
+  // Bind the displayed decision to the locked history. Sequence and revision
+  // alone cannot distinguish two restorations with different supporting evidence.
+  let reviewFingerprint = context?.fingerprint ?? fingerprint;
+  function bindDecision(id: string, at: Date, actor: string, entry: unknown) {
+    // Parse before hashing to normalize the key order across JSONB round trips.
+    reviewFingerprint = createHash('sha256')
+      .update(JSON.stringify([reviewFingerprint, id, at, actor, StoredEnrollment.parse(entry)]))
+      .digest('hex');
   }
   let currentDigest = '';
   for (const { sequence, id, entry, audit } of events) {
@@ -161,6 +170,7 @@ export async function reviewEnrollment(
     }
     if (!isDeepStrictEqual(record, expected)) throw Error('INVALID_ENROLLMENT_HISTORY');
     if (previous.step === 'prepare') currentDigest = stored.fingerprint;
+    bindDecision(id, audit.at, audit.employee_id, stored);
     track(previous, audit.at);
     if (currentDigest !== stored.fingerprint || !currentDigest)
       throw Error('INVALID_DIRECTORY_HISTORY');
@@ -169,6 +179,7 @@ export async function reviewEnrollment(
   if (!(await authorized()) || employee.expiresAt <= Date.now()) throw Error('ACCESS_CHANGED');
   const approved = row.status === 'approved' && row.approvalRevision === scope.revision;
   if (command) {
+    if (context && context.expected !== reviewFingerprint) throw Error('STALE_DIRECTORY');
     if (command.step !== 'revoke' && !approved) throw Error('DIRECTORY_APPROVAL_REQUIRED');
     if (context && command.step !== 'prepare' && currentDigest !== fingerprint)
       throw Error('DIRECTORY_CHANGED');
@@ -193,21 +204,27 @@ export async function reviewEnrollment(
         action: 'ENROLLMENT_' + command.step,
       },
     });
+    const entry = {
+      record, command, fingerprint: currentDigest,
+      ...(context && { context: { task: context.task, fingerprint: reviewFingerprint } }),
+    };
     await tx.local_payee_history.create({
       data: {
         id,
         stream,
         sequence: history.length + 1,
-        entry: { record, command, fingerprint: currentDigest, ...(context && { context }) },
+        entry,
       },
     });
     if (!(await authorized()) || employee.expiresAt <= Date.now()) throw Error('ACCESS_CHANGED');
+    bindDecision(id, event.at, employee.employeeId.toLowerCase(), entry);
     track(command, event.at);
     history.push(record);
   }
   const latest = history.at(-1);
   return {
     history,
+    reviewFingerprint,
     decisions,
     reference: decisions.at(-1)?.evidence,
     current:
