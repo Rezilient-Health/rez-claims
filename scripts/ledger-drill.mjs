@@ -110,6 +110,35 @@ await sandbox(async (lab) => {
     await disputed(() => store.operate(group));
     await race(() => store.operate(group));
     await check(3, 447500, 52500, 0, 0, 0);
+    // Rehearse inconsistent imported history without touching committed postings.
+    // Even matching source rows and a balanced batch cannot prove each payment.
+    async function verifyHold(write, expected) {
+      await db.query('BEGIN');
+      try {
+        await write();
+        const { rows } = await db.query(
+          'SELECT posting_key FROM local_ledger_discrepancies WHERE batch_id=$1', [batch]);
+        assert.deepEqual(rows.map(row => row.posting_key).sort(), expected.sort());
+        const { rows: [balance] } = await db.query(
+          'SELECT * FROM local_ledger_balances WHERE batch_id=$1', [batch]);
+        assert.equal(balance.matched, false);
+        for (const key of ['funded','available','reserved','in_flight','net_paid','returned'])
+          assert.equal(balance[key], null, key);
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    }
+    await verifyHold(() => db.query(`
+      INSERT INTO local_events(claim_id,revision,action,actor,amount)
+      SELECT claim_id,revision+1,'INITIATE','local bank',52500-amount
+      FROM local_events WHERE action='RESERVE' AND claim_id=ANY($1::uuid[])`,
+      [items.map(item => item.id)]), items.map(item => 'PAYMENT_INITIATED:' + item.id));
+    await verifyHold(() => db.query(`
+      INSERT INTO local_events(claim_id,revision,action,actor,amount,bank_reference)
+      SELECT claim_id,revision+1,'SETTLE','local bank',amount,gen_random_uuid()
+      FROM local_events WHERE action='RESERVE' AND claim_id=$1`, [items[0].id]),
+      ['PAYMENT_SETTLED:' + items[0].id]);
+    await check(3, 447500, 52500, 0, 0, 0);
     for (const name of [a, b]) {
       const initiate = await command(name, 'initiate');
       await disputed(() => store.command(initiate, 'finance'));
@@ -131,6 +160,19 @@ await sandbox(async (lab) => {
       confirmedCents: 40000, bankReference: randomUUID(),
     }), 'finance');
     await worker.tick();
+    await check(7, 447500, 0, 0, 52500, 0);
+    const facilityId = (await claim(b)).id;
+    const addReturn = (amount, ref) => db.query(`
+      INSERT INTO local_events(claim_id,revision,action,actor,amount,evidence_ref)
+      SELECT id,version+1,'PAYMENT_RETURNED','simulated finance',$2,$3
+      FROM local_claims WHERE id=$1`, [facilityId, amount, ref]);
+    await verifyHold(() => addReturn(12500, randomUUID()), ['PAYMENT_RETURNED:' + facilityId]);
+    await verifyHold(() => addReturn(40000, settle.bankReference),
+      ['PAYMENT_SETTLED:' + settle.id, 'PAYMENT_RETURNED:' + facilityId]);
+    await verifyHold(() => addReturn(40000, null), ['PAYMENT_RETURNED:' + facilityId]);
+    await verifyHold(() => db.query(
+      "UPDATE local_events SET revision=revision+100 WHERE claim_id=$1 AND action='INITIATE'",
+      [facilityId]), ['PAYMENT_SETTLED:' + facilityId]);
     await check(7, 447500, 0, 0, 52500, 0);
     const remit = (await claim(a)).documents.find((d) => d.kind === '835');
     await store.command(await command(a, 'acknowledge', {
@@ -372,5 +414,13 @@ await sandbox(async ({ db }) => {
     batch_id: batch, entries: '5', reconstructed: '5', matched: true,
     funded: '500000', available: '487500', reserved: '0', in_flight: '0', net_paid: '0', returned: '12500',
   });
+  const continuity = '20261224000100_ledger_continuity';
+  for (const name of (await readdir(migrations)).sort()) {
+    if (name > ledger && name <= continuity && /^\d{14}_/.test(name)) await apply(name);
+  }
+  assert.deepEqual(await postings(db, batch), restored);
+  assert.deepEqual(await events(), before);
+  assert.deepEqual((await db.query(
+    'SELECT posting_key FROM local_payment_discrepancies WHERE batch_id=$1', [batch])).rows, []);
   console.log('Upgrade preserved source events and marked all five historical postings reconstructed.');
 }, { migrate: false });

@@ -4,7 +4,9 @@
 flowchart TD
 Funding{Opening or replenishment matches journal and Finance audit?} -->|No| Pause[Withhold balances and verify funding for the entire account]
 Pause --> Funding
-Funding -->|Yes| A[Compare bank trace and amount]
+Funding -->|Yes| Chain{Same claim and full amount in order from reservation through each recorded step?}
+Chain -->|No| Pause
+Chain -->|Yes| A[Compare bank trace and amount]
 A --> Source{Do original ledger references agree with current settlement and return history?}
 Source -->|No| Block[Keep both references unavailable. Finance checks original posting and source history]
 Block --> I
@@ -20,8 +22,8 @@ Check -->|No| Stop[Roll back local changes. Sign in and verify current bank evid
 Stop --> A
 Check -->|Yes| D[Confirm settlement and reconcile]
 D -->|Bank return| E[Record reversal and preserve original 835]
-E --> H{Return reference unique and ledger balanced?}
-H -->|No| I[Finance investigates disputed posting and retains hold]
+E --> H{Distinct settlement and return references across all runs and ledger balanced?}
+H -->|No| I[Finance verifies both disputed postings and holds affected balances]
 I --> A
 H -->|Yes| F[Finance confirms the return without reissuing payment]
 F --> G[Retain payment and return history]
