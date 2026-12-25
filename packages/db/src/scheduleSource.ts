@@ -15,7 +15,13 @@ export function verifySource(schedule: Schedule, key: KeyObject, proof?: SourceP
   )
     throw Error('SOURCE_PROOF_REQUIRED');
   if (digest(proof.source) !== schedule.sourceSha256) throw Error('SOURCE_CHANGED');
-  const signature = Buffer.from(proof.signature);
+  return verifyAttestation(schedule, key, proof.signature);
+}
+
+export function verifyAttestation(schedule: Schedule, key: KeyObject, bytes: Uint8Array) {
+  if (key.type !== 'public' || key.asymmetricKeyType !== 'ed25519' || bytes.length !== 64)
+    throw Error('SOURCE_PROOF_REQUIRED');
+  const signature = Buffer.from(bytes);
   const message = Buffer.from('rez-claims/proposal/v1\n' + JSON.stringify(schedule));
   if (!verify(null, message, key, signature)) throw Error('INVALID_SOURCE_SIGNATURE');
   // The normalized proposal has no site dimension. Overlapping entries must

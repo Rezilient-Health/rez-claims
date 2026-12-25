@@ -24,7 +24,7 @@ SAME -->|Yes| PRIVATE[Local review only. No activation or pricing]
 STORE --> PRIVATE
 IMPORT[Provisioned source intake] --> VERIFY{File digest, pinned source signature and terms valid?}
 VERIFY -->|No| STOPIMPORT[Reject import and report reason to Pricing]
-VERIFY -->|Yes| DRAFT[Store inactive proposal and immutable source evidence]
+VERIFY -->|Yes| DRAFT[Store inactive proposal and signed entry order and source evidence]
 DRAFT --> HUMAN[Await independent contract approval and provisioning]
 HUMAN --> AA
 VIEW -->|Assigned team| QUEUE{Current task state}
@@ -93,9 +93,9 @@ QUEUE -->|Waiting| FOLLOW[Show missing evidence and responsible team]
 FOLLOW -->|Dated coding or mapping response| RESP
 FOLLOW -->|Verified revision| AD
 QUEUE -->|Recorded| HISTORY[Inspect prior outcome and retained holds]
-AA[Administrator selects a provisioned revision] --> AB{Newer and signed for enabled settings?}
+AA[Administrator selects a provisioned revision] --> AB{Newer, approved and stored terms verified against signed source?}
 AB -->|No| AC[Preserve active revision]
-AB -->|Yes| AD[Worker verifies assigned archives on activation]
+AB -->|Yes| AD[Recheck terms and assigned archives before processing]
 AD --> A[Verified archive and registered control] --> B{Group and setting enabled?}
 B -->|No| C[Hold for scope review]
 B -->|Yes| D{Original bill?}

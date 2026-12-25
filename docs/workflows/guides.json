@@ -296,7 +296,7 @@
       [
         "Administrator",
         "Validate the version",
-        "Check source, version, signature, effective dates and scope before enabling the schedule."
+        "Verify dates, scope and stored rates against the signed proposal. If entry order is missing, replay the verified original before activation."
       ],
       [
         "Finance · Rate review",

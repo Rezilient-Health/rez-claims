@@ -75,11 +75,12 @@ export function createScheduleTasks(
   ) => Promise<FollowupEvidence>,
   assignments?: ReadonlyMap<string, ManagedSettings['receipts'][number]>,
   guide?: ManagedSettings['guidance'],
+  sourceKey?: import('node:crypto').KeyObject,
 ) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   const store = {
     workspace(host: ScheduleHost) {
-      return scheduleWorkspace(db, store.evaluate, host, library, guide);
+      return scheduleWorkspace(db, store.evaluate, {...host, sourceKey}, library, guide);
     },
     sessions: {
       async revoked(digest: string) {
@@ -156,7 +157,7 @@ export function createScheduleTasks(
             throw Error('UNKNOWN_CLAIM');
           if (assignments && item.group !== policy.group) throw Error('GROUP_MISMATCH');
           const plan = submissionTasks(item, library);
-          const schedule = await lockedSchedule(tx, policy.scheduleVersion);
+          const schedule = await lockedSchedule(tx, policy.scheduleVersion, sourceKey);
           let gate = submissionGate(item, plan, policy, schedule);
           // Benefits checks the full interval before Pricing considers the span.
           // Leave other special cases with their original owner and keep the rate gate held.

@@ -222,9 +222,11 @@ The host constructs the store with an independently provisioned Ed25519 public k
 
 For the internal test format, supply source bytes plus a detached signature over the UTF-8 prefix `rez-claims/proposal/v1\n` followed by JSON.stringify of the parsed Schedule. This binds the source SHA-256, dates, version, reference, settings, modifiers and integer terms. The test format needs independent approval before any partner use.
 
+Signed lookup, profile activation and managed Pricing and Finance decisions reconstruct the original proposal from stored terms in signed order. The host must supply the trusted public key independently. Each check verifies the import event, digest and signature. A changed rate or missing proof blocks use. An older attested schedule without saved order requires replay of the exact verified proposal and source proof. Never infer order by sorting IDs. If unavailable, keep the schedule inactive and request the original from its owner.
+
 Pricing should obtain a corrected source for invalid settings, duplicate terms or inclusive overlaps within a setting, code system, code width and modifier sequence. Site-specific precedence cannot be inferred. Return source or signature mismatches to the source owner. A conflicting version requires a new version. Never edit accepted source evidence.
 
-The import transaction saves an inactive proposal, audit ID, public key fingerprint, normalized digest and signature. Replaying the same verified proposal returns the existing schedule ID, including after sign-off or supersession. It does not add another import event, change the signer or restore an inactive version. Database guards preserve its terms. Contract authority must separately approve use. Multiple signed versions covering a date remain ambiguous without a verified route. Run node scripts/schedule-tasks.postgres.mjs to verify these controls.
+The import transaction saves an inactive proposal, audit ID, public key fingerprint, normalized digest, original entry order and signature. Replaying the same verified proposal returns the existing schedule ID, including after sign-off or supersession. It does not add another import event, change the signer or restore an inactive version. Database guards preserve its terms. Contract authority must separately approve use. Multiple signed versions covering a date remain ambiguous without a verified route. Run node scripts/schedule-tasks.postgres.mjs to verify these controls.
 
 ## Mixed-file written responses · RP-1738
 
