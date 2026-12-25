@@ -185,7 +185,7 @@
       [
         "Benefits",
         "Compare enrollment",
-        "Check the patient, subscriber relationship, group and dates against the enrollment record."
+        "Check the patient, subscriber relationship, group and dates. If a mixed visit fails verification, ask Operations to check the original segment before using that history."
       ],
       [
         "Claims Review",

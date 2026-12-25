@@ -598,6 +598,13 @@ await browserSandbox(async ({ url, root: base, db }) => {
       const byToken = { ...browse, search: one.profile.token };
       const latest = await local.registryPage(byToken);
       assert.ok(latest.profile.claims.every((c) => c.receipt !== original.id));
+      // An incorrect restored receipt size must invalidate even an off-page visit.
+      await db.query('UPDATE inbound_files SET size=size+1 WHERE receipt_id=$1', [original.id]);
+      await assert.rejects(local.registryPage(byToken), /PATIENT_LINK_MISMATCH/);
+      await assert.rejects(local.patients(start.claim), /PATIENT_LINK_MISMATCH/);
+      assert.deepEqual(await local.registryPage(independent), before);
+      await db.query('UPDATE inbound_files SET size=size-1 WHERE receipt_id=$1', [original.id]);
+      assert.deepEqual(await local.registryPage(byToken), latest);
       // The oldest encounter is outside this history page. Change its
       // receipt metadata in this disposable database, leaving archive bytes intact.
       await db.query(
@@ -826,6 +833,22 @@ await browserSandbox(async ({ url, root, db }) => {
       ]);
       await assert.rejects(local.patients(), /PATIENT_LINK_MISMATCH/);
       await assert.rejects(local.patients(patient.claims[3].id), /PATIENT_LINK_MISMATCH/);
+      assert.deepEqual(await local.patients(subscriber.claims[0].id), [subscriber]);
+      await db.query('UPDATE local_claim_people SET person_token=$1 WHERE id=$2', [patient.token, patient.id]);
+      assert.deepEqual(await local.patients(patient.claims[0].id), [patient]);
+      // A restored extra visit with the right person and receipt still needs
+      // a matching segment. No update to the immutable source rows is allowed.
+      await db.query(`
+        WITH extra AS (
+          INSERT INTO local_mixed_claims(receipt_id,segment,job_key,canonical)
+          SELECT receipt_id,999,repeat('b',64),jsonb_set(canonical,'{source,claimSegment}','999')
+          FROM local_mixed_claims WHERE id=$1 RETURNING id
+        )
+        INSERT INTO local_mixed_people(claim_id,person_id) SELECT id,$2 FROM extra`,
+        [patient.claims[0].id, patient.id]);
+      await assert.rejects(local.patients(patient.claims[0].id), /PATIENT_LINK_MISMATCH/);
+      await assert.rejects(local.registryPage({mode:'claim',claim:patient.claims[0].id,historyPage:0}),
+        /PATIENT_LINK_MISMATCH/);
       assert.deepEqual(await local.patients(subscriber.claims[0].id), [subscriber]);
     } finally {
       await local.close();
