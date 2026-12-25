@@ -887,3 +887,20 @@
 .ops .benefit-results section .op-line > :is(strong, small) {
   flex-basis: 100%;
 }
+
+.ops .reference-import-error > div {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+.ops .reference-import-error p {
+  margin: 4px 0 0;
+}
+.ops .reference-import-error .run-button {
+  flex: 0 1 15rem;
+  min-height: 44px;
+}
+@media (max-width: 720px) {
+  .ops .reference-import-error .run-button {
+    flex-basis: 100%;
+  }
+}

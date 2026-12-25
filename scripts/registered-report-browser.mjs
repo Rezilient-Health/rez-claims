@@ -221,6 +221,50 @@ await browserSandbox((lab) =>
       await impact.getByText(/0 of 11 accepted claims change/).waitFor();
       const preview = page.getByRole('region', { name: 'Draft pricing' });
       const rates = Reference.parse(referenceTemplate);
+      const invalid = structuredClone(rates);
+      invalid.version = 'SYN-LAB-BAD-RANGE';
+      Object.assign(invalid.entries[0], { codeStart: 'A01', codeEnd: 'B99' });
+      const beforeRefs = await store.references();
+      await assert.rejects(store.importReference(invalid), /same prefix/);
+      const rejected = await fetch(api + '/api/local-references', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-synthetic-run': '1',
+          'x-synthetic-operator': 'admin',
+        },
+        body: JSON.stringify(invalid),
+      });
+      assert.equal(rejected.status, 400);
+      assert.deepEqual(await store.references(), beforeRefs);
+      const upload = (name, data) => page.getByLabel('Import ' + name + ' CSV').setInputFiles({
+        name: 'synthetic.csv', mimeType: 'text/csv', buffer: Buffer.from(data),
+      });
+      await upload('Fee schedule', rateCsv(invalid));
+      const failure = page.getByRole('alert').filter({ hasText: 'Check rate row 2' });
+      await failure.waitFor();
+      const draftVersion = page.getByLabel('Draft version', { exact: true });
+      await draftVersion.fill('SYN-LAB-TRY-AGAIN');
+      const save = page.getByRole('button', { name: 'Save test version' });
+      assert.ok(await save.isDisabled());
+      assert.equal(await preview.count(), 0);
+      await page.getByRole('button', { name: /^Members ·/ }).click();
+      await upload('Members', 'invalid');
+      await page.getByText('Members import failed').waitFor();
+      for (const width of [1440, 768, 320, 390]) {
+        await page.setViewportSize({ width, height: 845 });
+        await failure.scrollIntoViewIfNeeded();
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (process.env.REFERENCE_SHOTS)
+          await page.screenshot({ path: process.env.REFERENCE_SHOTS + width + '.png' });
+      }
+      await page.getByRole('button', { name: /^Fee schedule ·/ }).click();
+      await upload('Fee schedule', rateCsv(rates));
+      await failure.waitFor({ state: 'detached' });
+      assert.ok(await save.isDisabled());
+      await page.getByRole('button', { name: 'Keep previous members' }).click();
+      assert.ok(await save.isEnabled());
+      await draftVersion.fill(rates.version);
       rates.entries[0].rateCents = 13000;
       await page.getByLabel('Import Fee schedule CSV').setInputFiles({
         name: 'synthetic.csv',

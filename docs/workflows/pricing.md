@@ -9,7 +9,10 @@ SHOW --> A[Check service dates, codes, units and modifiers]
 A --> B{Unique contract rate?}
 B -->|No| C[Pricing checks schedule and effective dates]
 C --> R[Admin imports a versioned reference draft]
-R --> S{Import still authorized in the same workspace?}
+R --> CHECK{All draft files valid?}
+CHECK -->|No| FIX[Correct each failed file or explicitly retain its prior data]
+FIX --> CHECK
+CHECK -->|Yes| S{Import still authorized in the same workspace?}
 S -->|No| T[Discard pending draft and audit entry. Sign in and reload]
 S -->|Yes| U[Retain draft and audit together. No live publication]
 U --> D[Compare corrected reference in a linked run]

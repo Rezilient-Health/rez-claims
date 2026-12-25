@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.9 Launch evidence intake · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1730 · 3.1 Reference import validation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Reference import validation · RP-1730
+
+New synthetic reference drafts use the same range rules as local pricing. The API and store reject unusable ranges. Previous snapshots remain readable. Each failed CSV blocks preview and save until the administrator corrects the file or keeps its prior data. See [draft review](LOCAL_RUNS.md#tune-a-synthetic-run). The pricing workflow needs fresh revision approval. Managed range pricing stays on hold.
 
 ## December 23 · Launch evidence intake · RP-1755
 
@@ -789,17 +793,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Release scope coverage · verified locally |
-| Current item | 8.9 Launch evidence intake · RP-1755 |
+| Previous item | 8.9 Launch evidence intake · verified locally |
+| Current item | 3.1 Reference import validation · RP-1730 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-evidence-intake / 956dd0b |
-| Scope / paths | Offline release evidence review · H2 |
-| Next concrete step | Verify the referenced records and issuing authority against the exact candidate. |
-| Next item in phase | 8.9 Independent partner and business decisions · RP-1755 |
-| Next queued package | 8.9 Independent partner and business decisions · RP-1755 |
+| Branch / base | work/rp-1730-reference-validation / ea91286 |
+| Scope / paths | Reference library, draft validation and pricing · C1, D2 |
+| Next concrete step | Review draft import recovery and verify published reference selection. |
+| Next item in phase | 3.1 Reference provenance · RP-1730 |
+| Next queued package | 3.1 Reference provenance · RP-1730 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 526 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 537 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

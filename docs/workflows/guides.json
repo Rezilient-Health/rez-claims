@@ -282,7 +282,7 @@
     ],
     "question": "Is each allowance supported?",
     "yes": "Pass the line comparison to Claims Review for plan and payable checks.",
-    "no": "Hold missing, conflicting, zero or excessive allowances. Verify the contract before repricing.",
+    "no": "Hold unsupported amounts. Verify contract terms. For draft imports, Admin corrects each failed file or keeps its prior data.",
     "evidence": [
       "837 service lines",
       "Dated schedule entry",
