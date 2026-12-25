@@ -81,20 +81,30 @@ flowchart LR
   B -->|No| C[Withhold recommendation]
   B -->|Yes| D{Same outcome on all lines?}
   D -->|No| E[Manual review by line with citations]
-  D -->|Yes| F[Review evidence manually or validate an assisted proposal]
+  D -->|Yes| F{Assistance requested and available?}
+  F -->|No| E
+  F -->|Yes| G{Proposal matches every dated observation and citation?}
+  G -->|No or timeout| E
+  G -->|Yes| H[Present recommendation for human review]
+  E --> I{Same authorized decision and session?}
+  H --> I
+  I -->|No| C
+  I -->|Yes| J[Return to authorized reviewer with the hold intact]
 ```
 
-The [roster exercise](../scripts/analysis/compare-roster.mjs) accepts only fixed examples. After building the contracts package, run `node scripts/analysis/compare-roster.mjs active` or substitute another example below. Active and expired use the local Codex CLI through the same adapter interface as the analysis lab. The prompt contains a fictional date, effective periods, the question and a citation. It excludes the session key and claim. No screen or database is connected to this exercise.
+The [roster exercise](../scripts/analysis/compare-roster.mjs) accepts only fixed examples. After building the contracts package, run `node scripts/analysis/compare-roster.mjs active` or substitute another example below. Use `node scripts/analysis/compare-roster.mjs both-active --manual` to inspect both dates without contacting a provider. Exit code 1 signals manual review. Omitting the flag allows eligible examples to use the local Codex CLI. The prompt contains fictional service dates, effective periods, the question and a citation per service. It excludes the session key and claim. No screen or database is connected to this exercise.
 
 | Example | Agent call | Expected result |
 | --- | --- | --- |
-| partial | Roster ends on the first service date | Benefits rechecks line one and requests evidence for line two. No model call occurs. |
+| both-active | One | Recheck both service dates with two citations |
+| both-expired | One | Request updated evidence for both dates with two citations |
+| partial | None | Benefits rechecks line one and requests evidence for line two. No model call occurs. |
 | unchanged | None | Skip the comparison and continue the original referral |
 | conflict | None | Benefits resolves overlapping entries manually |
 | active | One | Propose a dated provider recheck for Benefits |
 | expired | One | Propose requesting updated roster evidence |
 
-Only a trusted reader can supply the number of effective matches per line. The verifier requires one citation per affected line and checks the proposed action against those counts. Failure, abstention or an unsupported answer leaves manual review with the owner. A late response is discarded. A proposal cannot clear a hold, send a request or establish a provider match.
+Only a trusted reader can supply the number of effective matches per line. The verifier requires one citation per affected line and checks the proposed action against those counts. In comparison v3, an authorized caller can omit the analyzer for manual review. A timeout, abstention or unsupported answer returns the same verified service dates, citations and next steps as manual review. Switching modes invalidates pending results. Incomplete or ambiguous input yields no line recommendations. Keep access controls in force in both modes. A late response is discarded. A proposal cannot clear a hold, send a request or establish a provider match.
 
 ## Retrieval and model contract for the next integration
 

@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1739 · 1.5 Provider roster entry · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1739 · 1.5 Comparison fallback · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Comparison fallback · RP-1739 and RP-1790
+
+The [comparison session](CLAIMS_ORCHESTRATION.md) preserves verified line evidence for manual review after an unavailable or inconclusive analysis. Test adapters checked two dated matches, two gaps, partial coverage, a timeout, an omitted citation and a mode switch. The same cases for corrected schedules, dated enrollment and ledger lines verify every citation and send mixed results to manual review. No live adapter or claim write was used. Local single-line roster records retain their existing instruction version.
 
 ## December 23 · Provider roster entry · RP-1739
 
@@ -773,15 +777,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.5–7.6 Investigation audit · verified locally |
-| Current item | 1.5 Provider roster entry · RP-1739 |
-| Current status | Manual and CSV checks passed locally · awaiting review |
+| Previous item | 1.5 Provider roster entry · verified locally |
+| Current item | 1.5 Comparison fallback · RP-1739 |
+| Current status | Comparison contract and fictional lab checked · awaiting review |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1739-roster-periods / 29fa3ea |
-| Scope / paths | Benefits roster response · D4 |
-| Next concrete step | Check how Benefits handles partial evidence across service dates on multi-line claims. |
-| Next item in phase | 1.5 Multi-line evidence · RP-1739 |
-| Next queued package | 1.5 Multi-line evidence · RP-1739 |
+| Branch / base | work/rp-1739-comparison-fallback / 00d71e9 |
+| Scope / paths | Comparison session and provider lab · D4 |
+| Next concrete step | Check how the assigned reviewer resumes after a decline or interrupted handoff. |
+| Next item in phase | 1.5 Review continuity · RP-1739 |
+| Next queued package | 1.5 Review continuity · RP-1739 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 526 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
