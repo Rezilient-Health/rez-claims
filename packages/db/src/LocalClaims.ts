@@ -877,7 +877,7 @@ export function createLocalClaims(
             c.reasons.length !== 1 || c.reasons[0] !== 'PROVIDER_NOT_ON_LIST' ||
             c.remit_state !== 'NONE')) throw Error('INVALID_REVIEW_UPDATE');
         const historyChecks = await checkedUpdates(tx, [id]);
-        if (historyChecks.some((u) => u.comparisonStatus === 'UNVERIFIED' || (u.comparisonStatus === 'HISTORICAL' && !u.reassessedBy)))
+        if (comparisonBlocked(historyChecks))
           throw Error('INVALID_REVIEW_UPDATE');
         if (command.rosterStep)
           rosterHistory = historyChecks;
@@ -1143,6 +1143,10 @@ export function createLocalClaims(
         ['approve', 'reserve', 'initiate', 'settle', 'reconcile', 'review_payout'].includes(command.action))
     ) {
       await verifyDuplicate(tx, c, preparer, command.action === 'resolve');
+      // The other claim can change without incrementing this claim's version.
+      // Recheck before clearing the hold. Resolution itself changes the snapshot.
+      if (command.action === 'resolve' && comparisonBlocked(await checkedUpdates(tx, [id])))
+        throw Error('DUPLICATE_EVIDENCE_MISMATCH');
     }
     // Rebuild the decision from the pinned synthetic inputs, including on payout.
     const { schedule, reference } = await verifiedSchedule(tx, batch_id, review.schedule);
@@ -3508,4 +3512,9 @@ export function createLocalClaims(
       await Promise.all([jobs.close(), db.$disconnect()]);
     },
   };
+}
+
+function comparisonBlocked(history: Awaited<ReturnType<typeof checkedUpdates>>) {
+  return history.some(u => u.comparisonStatus === 'UNVERIFIED' ||
+    (u.comparisonStatus === 'HISTORICAL' && !u.reassessedBy));
 }

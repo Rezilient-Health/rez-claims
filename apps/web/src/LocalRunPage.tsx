@@ -17,6 +17,7 @@ import { QueueNavigation } from './queueNavigation.js';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { EvidenceGrid } from './EvidenceGrid.js';
 import { useCheckPanel, localChecks } from './ReviewChecks.js';
+import { comparisonWarning } from './ComparisonEvidence.js';
 import { LocalDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { ReplayWarning } from './ReplayComparison.js';
@@ -1271,7 +1272,17 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       {options(c, batch.funded, ledgerBlocked)
                         .filter(([action]) => allowed(role, action))
                         .map(([action, label]) =>
-                          action === 'resolve' ? (
+                          action === 'resolve' && comparisonWarning(c) ? (
+                            <div key={action} className="duplicate-review" role="status">
+                              <strong>{c.comparisonIssue ? 'Verify comparison history' : 'Earlier claim changed'}</strong>
+                              <p>{comparisonWarning(c)}</p>
+                              {c.reassessmentPending && canComparePrior(c, role) && (
+                                <Link className="claim-button" to={'/operations?tab=Exceptions&claim=' + c.id + '&evidence=comparison'}>
+                                  Review changes
+                                </Link>
+                              )}
+                            </div>
+                          ) : action === 'resolve' ? (
                             <ConfirmEncounter
                               key={c.id + c.version}
                               disabled={

@@ -22,7 +22,11 @@ M --> N[Recheck in a linked run while preserving the original holds]
 N --> A
 P -->|Priced| ACK{Both claims have consistent intake responses and publication evidence?}
 ACK -->|No| INVALID[Withhold comparison and send disputed history to Operations]
-ACK -->|Yes| F[Compare patient and subscriber evidence, services, coding and charges]
+ACK -->|Yes| PRIOR{Are all saved comparisons current and verified?}
+PRIOR -->|Unverified history| INVALID
+PRIOR -->|Earlier claim changed| UPDATE[Claims Review saves a reassessment linked to the original finding]
+UPDATE --> PRIOR
+PRIOR -->|Yes or none saved| F[Compare patient and subscriber evidence, services, coding and charges]
 F -->|Distinct visit confirmed| R{One matching reviewer audit in lifecycle order?}
 R -->|Yes| E
 R -->|No| H[Hold payment and report the evidence mismatch to Operations]

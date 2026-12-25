@@ -294,6 +294,26 @@ export async function verifyPriorClaims(store, db) {
     const before = await readHeld();
     const historical = before.updates.find((u) => u.comparisonStatus === 'HISTORICAL');
     assert.equal(historical.latestPrior.state, 'APPROVED');
+    const resolve = row => store.command({ action: 'resolve', id: row.id, version: row.version }, 'reviewer');
+    await assert.rejects(resolve(before), /DUPLICATE_EVIDENCE_MISMATCH/);
+    assert.deepEqual(await readHeld(), before);
+    await page.goto(root + '/runs?batch=' + last.id + '&claim=' + held.id);
+    const changes = page.getByRole('link', { name: 'Review changes' });
+    await changes.waitFor({ timeout: 6000 });
+    const separate = page.getByRole('button', { name: 'Confirm separate encounter' });
+    assert.equal(await separate.count(), 0);
+    const notice = page.locator('.duplicate-review').filter({ has: changes });
+    const size = page.viewportSize();
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width === 320) await page.getByRole('button', {name: 'Claim actions'}).click();
+      await changes.waitFor();
+      assert.ok(await notice.evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1));
+      if (process.env.PRIOR_SHOTS) await notice.screenshot({ path: process.env.PRIOR_SHOTS + 'change-' + width + '.png' });
+    }
+    await changes.click();
+    await page.setViewportSize(size);
+    await page.getByRole('button', { name: 'Reassess comparison' }).waitFor();
     const follow = { ...action, id: held.id, operation: 'NOTE', version: before.version,
       prior: { ...action.prior, id: original.id, version: historical.latestPrior.version,
         reassesses: historical.revision } };
@@ -363,12 +383,25 @@ export async function verifyPriorClaims(store, db) {
     await inspect();
     await investigation.getByText(/reviewer found separate visits likely/).first().waitFor();
     await db.query("UPDATE audit_events SET actor='unexpected' WHERE id=$1", [historyEvent.id]);
-    assert.equal((await readHeld()).comparisonIssue, true);
+    const damagedPair = await readHeld();
+    assert.equal(damagedPair.comparisonIssue, true);
+    await assert.rejects(resolve(damagedPair), /DUPLICATE_EVIDENCE_MISMATCH/);
     await page.reload();
     await inspect();
     await investigation.getByText(/Comparison unverified/).first().waitFor();
     await db.query('UPDATE audit_events SET actor=$2 WHERE id=$1', [historyEvent.id, historyEvent.actor]);
     await verifyRouting(false);
+    await page.goto(root + '/runs?batch=' + last.id + '&claim=' + held.id);
+    await separate.waitFor();
+    assert.ok(await separate.isDisabled());
+    await page.getByLabel(/I reviewed both submissions/).check();
+    await separate.click();
+    await page.getByText(/Recorded finding · Separate encounters/).waitFor();
+    const resolved = await readHeld();
+    assert.equal(resolved.claim, 'REVIEW');
+    assert.equal(resolved.payment, 'NONE');
+    assert.equal(resolved.events.filter(e => e.action === 'RESOLVE').length, 1);
+    assert.equal((await comparisonEvents(original.id)).length, 2);
     console.log('Historical reassessment, role, stale pair, mobile and immutable audit checks passed.');
     console.log('Prior claim search, role checks, stale and damaged evidence, mobile confirmation and retained history passed.');
   } finally {
