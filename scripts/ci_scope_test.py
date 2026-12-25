@@ -62,6 +62,18 @@ class ValidationScope(unittest.TestCase):
                 self.assertEqual([k for k, v in plan.items() if v], ["build"])
                 self.assertTrue(select(event, {path, "apps/api/src/workflows.ts"})["runtime"])
 
+    def test_prior_comparison_scope(self):
+        for event in ("pull_request", "push"):
+            for path in ("packages/db/src/reviewTimeline.ts", "apps/web/src/PriorClaims.tsx",
+                         "packages/db/prisma/migrations/20261225_comparison/migration.sql",
+                         "scripts/isolated-operations.mjs", ".github/workflows/validate.yml"):
+                plan = select(event, {path})
+                self.assertTrue(plan["prior"] and plan["browser"] and plan["postgres"])
+            self.assertEqual(select(event, {"apps/web/src/PaymentStages.tsx"})["prior"], event == "push")
+            self.assertFalse(select(event, {"docs/STATUS.md"})["prior"])
+        self.assertTrue(select("pull_request", set())["prior"])
+        self.assertTrue(select("workflow_dispatch", set())["prior"])
+
     def test_drills(self):
         for path, key in DRILLS.items():
             plan = select("pull_request", {path})
@@ -152,6 +164,11 @@ class ValidationScope(unittest.TestCase):
                 self.assertFalse(checks["runtime"] or checks["full"])
                 self.assertTrue(checks[key])
             block = "steps.scope.outputs." + key + " == 'true'\n        run: "
+            if key == "prior":
+                launcher = Path(__file__).with_name("isolated-operations.mjs").read_text()
+                self.assertIn("./prior-browser.mjs", launcher)
+                self.assertIn("await verifyPriorClaims(store, db)", launcher)
+                path = "scripts/isolated-operations.mjs --prior-only"
             self.assertTrue(any(path in line.splitlines()[0] for line in workflow.split(block)[1:]), path)
         mixed = select("pull_request", {"scripts/plan-approval-drill.mjs", "apps/api/src/server.ts"})
         self.assertTrue(mixed["runtime"] and mixed["plans"])

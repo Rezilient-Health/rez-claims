@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.4 Advisor deadlines · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · E2 Prior comparison checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · E2 Prior comparison checks · RP-1743
+
+A damaged audit actor and a missing comparison invalidate the signed history. A wrong acknowledgment and changed source claim instead block the proposed review update. The browser drill now verifies each exact error plus an unchanged claim revision and update count. CI runs it on relevant PRs and full validation. The review rules are unchanged.
+
+D5 and E1 passed local readiness, approval, signed session and concurrent reservation checks. Denials, overrides, auto-finalization and live identity remain gated. A 6,144-case preflight matrix verified role, employer, version, holds and balance requirements.
 
 ## December 25 · 1.4 Advisor deadlines · RP-1790
 
@@ -1231,14 +1237,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.5 Paid 835 safeguards · PR #445 |
-| Current item | 1.4 Advisor deadlines · RP-1790 |
+| Previous item | 1.4 Advisor deadlines · PR #446 |
+| Current item | E2 Prior comparison checks · RP-1743 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-advisor-deadline / 57b9a718 |
-| Scope / paths | D4 · Bound late adapter replies and reconcile decision metadata |
-| Next concrete step | Verify timeout holds and budget accounting with each proposed adapter. |
-| Next item in phase | D5 Finalization safeguards · RP-1740 |
+| Branch / base | work/rp-1743-prior-audit / 271cdea0 |
+| Scope / paths | E2 · Verify prior-claim history and blocked updates on mobile |
+| Next concrete step | Verify the comparison and session checks on the resulting main commit. |
+| Next item in phase | F2 Delivery and reply evidence · RP-1747 |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 582 workspace tests passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
