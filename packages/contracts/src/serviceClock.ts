@@ -176,7 +176,8 @@ export function serviceClock(
     waiting,
     suspended,
     status,
-    asOf,
+    // A closed case is historical evidence. Reading it again cannot advance its clock.
+    asOf: closed ? history.at(-1)!.at : asOf,
     targetMinutes: timing.targetMinutes,
     remindBefore: timing.remindBefore,
     calendar: timing.calendar,
@@ -351,7 +352,7 @@ export const ServiceBoard = z.array(
     const due = clock.dueAt === null ? null : Date.parse(clock.dueAt);
     const end = Date.parse(state.closed ? last : clock.asOf);
     const start = Date.parse(row.opened);
-    if (clock.asOf < last || clock.remindBefore >= clock.targetMinutes ||
+    if (clock.asOf < last || (state.closed && clock.asOf !== last) || clock.remindBefore >= clock.targetMinutes ||
         clock.elapsedMs > end - start ||
         clock.status !== serviceStatus(state.closed, suspended, clock.elapsedMs, target, clock.remindBefore, due))
       return false;
@@ -409,10 +410,13 @@ export const ServiceBoard = z.array(
   }),
 ).refine(rows => {
   const keys = new Set<string>();
+  const snapshot = rows.find(row => row.clock.status !== 'Closed')?.clock.asOf;
   const assignments = new Map<ServiceCase['queue'], typeof rows[number]>();
   for (const row of rows) {
     if (keys.has(row.key) || row.team !== rows[0]?.team || row.employer !== rows[0]?.employer ||
-        row.revision !== rows[0]?.revision || row.clock.asOf !== rows[0]?.clock.asOf) return false;
+        row.revision !== rows[0]?.revision) return false;
+    if (snapshot && (row.clock.status === 'Closed' ? row.clock.asOf > snapshot : row.clock.asOf !== snapshot))
+      return false;
     keys.add(row.key);
     // Transfers affect individual cases, never the original policy for the queue.
     const original = assignments.get(row.queue);

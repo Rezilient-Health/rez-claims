@@ -60,6 +60,8 @@ test('weekend, response suspension and handoff retain elapsed time and reset ack
   const closed = serviceClock(policy, item, [...resume, entry('close', 6, 86, 'Reviewer')], at(90));
   assert.equal(closed.status, 'Closed');
   assert.equal(closed.notify, null);
+  assert.equal(closed.asOf, at(86));
+  assert.deepEqual(serviceClock(policy, item, [...resume, entry('close', 6, 86, 'Reviewer')], at(180)), closed);
   assert.equal(closed.elapsedMs, 14400000);
 });
 test('expired clocks cannot be hidden by waiting and incomplete calendars never infer deadlines', () => {
@@ -175,6 +177,13 @@ test('queue projections replay suspended transfers and reject stale owners, noti
     assert.ok(ServiceBoard.safeParse([active]).success);
     assert.equal(ServiceBoard.safeParse([{ ...active, clock: { ...active.clock, notify: null } }]).success, false);
   }
+  const closed = { ...project([...resume, entry('close', 6, 86, 'Reviewer')], 100),
+    resolved: true, feed: { ...row.feed, matches: 1, verified: 1 } };
+  const open = { ...project(resume, 100), key: 'SYN-OPEN' };
+  assert.ok(ServiceBoard.safeParse([closed, open]).success);
+  assert.ok(ServiceBoard.safeParse([open, closed]).success);
+  assert.equal(ServiceBoard.safeParse([{ ...closed, clock: { ...closed.clock, asOf: at(100) } }]).success, false);
+  assert.equal(ServiceBoard.safeParse([closed, { ...row, key: 'SYN-OLD' }]).success, false);
   const overdueWait = project([ack, entry('wait', 2, 84)], 85);
   assert.ok(ServiceBoard.safeParse([overdueWait]).success);
   for (const patch of [{ dueAt: at(86) }, { dueAt: at(17) }, { elapsedMs: 0 },
