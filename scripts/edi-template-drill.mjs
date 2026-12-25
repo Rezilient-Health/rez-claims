@@ -468,6 +468,7 @@ await browserSandbox(async ({ url, root, db }) => {
       await click('Certification');
       const historical = panel.getByRole('region', { name: 'Partner certification' });
       await historical.getByText(/Historical evidence/).waitFor();
+      assert.equal(await historical.getByText('Compare test plans').count(), 0);
       assert.equal(await historical.locator('form, .cert-case, .cert-reply').count(), 0);
       await historical.getByText(/Results and history/).click();
       await historical.getByText('SYN-NEW', {exact:true}).waitFor();

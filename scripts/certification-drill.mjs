@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { certificationCases, ediKey } from '@rez-claims/contracts';
+import { certificationCases, certificationStream, certificationFollowUp, ediKey } from '@rez-claims/contracts';
 import { checkPhonePanel } from './phone-layout.mjs';
 
 export async function checkCertification(page, panel, local, origin, headers, db) {
@@ -9,6 +9,13 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await click('Certification');
   const region = panel.getByRole('region', { name: 'Partner certification' });
   const [draft] = await local.ediVersions();
+  const compare = region.getByText('Compare test plans', {exact:true});
+  const matrix = region.locator('.cert-matrix');
+  const card = format => matrix.getByRole('article', {name:format+' test plan'});
+  await compare.click();
+  await matrix.waitFor();
+  assert.equal(await matrix.getByText('Plan needed', {exact:true}).count(), 3);
+  await compare.click();
   const review = region.locator('.cert-preparation');
   await review.locator('summary').click();
   await review.getByText(/Payer ID/).waitFor();
@@ -132,7 +139,8 @@ export async function checkCertification(page, panel, local, origin, headers, db
       await review.getByText('Reply · ' + saved.response.path, {exact:true}).waitFor();
       assert.equal(await review.getByText(/277CA/).count(), 0);
     }
-    assert.equal(await post({ ...plan, format }), 200);
+    assert.equal(await post({ ...plan, format, owner:'SYN-OWNER-'+format,
+      date: format === '837I' ? '2099-01-02' : plan.date }), 200);
   }
   assert.equal((await local.certificationLog()).length, 12);
   const outbound = {...test, format:'835', reference:'SYN-OUT'};
@@ -150,6 +158,28 @@ export async function checkCertification(page, panel, local, origin, headers, db
   const labels = region.locator('.cert-directions small');
   assert.deepEqual(await labels.allTextContents(), ['Reply accepted', '0 / 7 passed', 'Reply declined']);
   assert.equal(await scenario.inputValue(), '');
+  await compare.click();
+  await card('837P').getByText(/SYN-WRITTEN/).waitFor();
+  await card('837I').getByText(/Wait for the agreed test date/).waitFor();
+  await card('835').getByText(/SYN-DECLINE/).waitFor();
+  await card('835').getByText('SYN-OWNER-835', {exact:true}).waitFor();
+  assert.equal(await card('837I').getByText(/SYN-WRITTEN|SYN-DECLINE/).count(), 0);
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({width, height:850});
+    assert.ok(await matrix.evaluate(el => el.scrollWidth <= el.clientWidth));
+    if (process.env.CERT_SHOTS)
+      await matrix.screenshot({path:process.env.CERT_SHOTS+'matrix-'+width+'.png'});
+  }
+  await page.setViewportSize(original);
+  await compare.click();
+  await matrix.waitFor({state:'detached'});
+  await click('837I · Inbound');
+  await region.getByText(/Evidence opens on 2099-01-02/).waitFor();
+  assert.equal(await region.locator('[name=result]').count(), 0);
+  assert.equal(await post({...test, format:'837I', reference:'SYN-EARLY'}), 400);
+  await region.getByLabel('Record type').selectOption('prepare');
+  await region.locator('[name=owner]').waitFor();
+  await click('835 · Outbound');
   await scenario.selectOption('Replay');
   await region.locator('[name=result]').selectOption('Pass');
   await region.locator('[name=reference]').fill('SYN-REPLAY');
@@ -180,6 +210,11 @@ export async function checkCertification(page, panel, local, origin, headers, db
   assert.equal(await cases.count(), 0);
   assert.equal(await reply.count(), 0);
   assert.deepEqual(await labels.allTextContents(), Array(3).fill('New plan needed'));
+  await compare.click();
+  await matrix.waitFor();
+  assert.equal(await matrix.getByText(/Replace the plan/).count(), 3);
+  assert.doesNotMatch(await matrix.innerText(), /SYN-WRITTEN|SYN-DECLINE|SYN-OWNER/);
+  await compare.click();
   await region.getByText(/0 of 7 passed/).waitFor();
   await region.getByText(/Results and history/).click();
   await region.getByText('SYN-WRITTEN', { exact: true }).waitFor();
@@ -193,6 +228,47 @@ export async function checkCertification(page, panel, local, origin, headers, db
     await post({ ...response, base: 12, reference: 'SYN-NEW-REPLY', settingsRevision: 1 }),
     400,
   );
+  // Exercise each direction independently after the settings change. The
+  // original professional stream already has a new plan and acceptance test.
+  const snapshot = async format => certificationStream(await local.certificationLog(), draft, format, 1);
+  for (const format of ['837P', '837I', '835']) {
+    const current = { format, settingsRevision: 1 };
+    let base = (await snapshot(format)).log.length;
+    const save = async (entry, status = 200) => {
+      assert.equal(await post({ ...entry, ...current, base }), status, format + ' ' + entry.action);
+      if (status === 200) base++;
+    };
+    if (format !== '837P') await save(plan);
+    const ref = 'SYN-' + format + '-';
+    for (const [index, name] of certificationCases.entries()) {
+      if (!index && format === '837P') continue;
+      await save({ ...test, scenario: name, reference: ref + index });
+    }
+    const completed = await snapshot(format);
+    assert.equal(completed.state.passed, 7);
+    assert.match(certificationFollowUp(completed, plan.date), /Obtain the written response/);
+    const signed = { ...response, reference: ref + 'REPLY' };
+    await save({ ...signed, confirmed: false }, 400);
+    await save(signed);
+    assert.equal((await snapshot(format)).state.response, 'Accepted');
+    await save({ ...test, scenario: 'Pickup', result: 'Fail', reference: ref + 'FAIL' });
+    const reopened = await snapshot(format);
+    assert.equal(reopened.state.response, '');
+    assert.equal(reopened.nextCase, 'Pickup');
+    assert.equal(reopened.state.passed, 6);
+    await save({ ...signed, reference: ref + 'EARLY' }, 400);
+    await save({ ...test, scenario: 'Pickup', reference: ref + 'RETEST' });
+    await save(signed, 400);
+    await save({ ...signed, reference: ref + 'FINAL' });
+    assert.equal((await snapshot(format)).log.length, base);
+  }
+  for (const format of ['837P', '837I', '835']) {
+    const final = await snapshot(format);
+    assert.equal(final.last.reference, 'SYN-' + format + '-FINAL');
+    assert.equal(final.state.response, 'Accepted');
+    assert.equal(final.state.evidence.get('Pickup').reference, 'SYN-' + format + '-RETEST');
+  }
+  const finalBase = (await snapshot('837P')).log.length;
   await click('Responses');
-  return async () => assert.equal(await post({ ...plan, base: 12, settingsRevision: 1 }), 409);
+  return async () => assert.equal(await post({ ...plan, base: finalBase, settingsRevision: 1 }), 409);
 }

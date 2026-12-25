@@ -97,6 +97,7 @@ export function certificationStream(
   const previous = log.at(-1)?.entry;
   const stale = !!previous && previous.settingsRevision !== settingsRevision;
   const last = stale ? undefined : previous;
+  const plan = stale ? undefined : log.slice().reverse().find(x => x.entry.action === 'prepare')?.entry;
   const state = progressFor(stale ? [] : log.map(({ entry }) => entry));
   const failed = certificationCases.filter(c => state.results.get(c) === 'Fail');
   const nextCase = failed[0] ?? certificationCases.find(c => !state.results.has(c));
@@ -106,7 +107,24 @@ export function certificationStream(
     : state.complete ? 'Awaiting reply'
     : failed.length ? failed.length + ' to retest'
     : state.passed + ' / ' + certificationCases.length + ' passed';
-  return { log, previous, stale, last, state, nextCase, summary };
+  return { log, previous, stale, last, state, nextCase, summary,
+    plan: plan?.action === 'prepare' ? plan : undefined };
+}
+
+// Coordination is read-only. Only a dated, confirmed entry can change evidence.
+export function certificationFollowUp(
+  stream: ReturnType<typeof certificationStream>,
+  today: string,
+) {
+  const { plan, stale, last, state, nextCase } = stream;
+  if (!plan) return stale ? 'Replace the plan for the current settings.' : 'Confirm enrollment and record a test plan.';
+  if (plan.date > today) return 'Wait for the agreed test date or record a revised plan.';
+  if (last?.action === 'response')
+    return last.result === 'Declined'
+      ? 'Review the decline and select the case to retest.'
+      : 'Keep the written reply for separate launch review.';
+  if (nextCase) return (state.results.get(nextCase) === 'Fail' ? 'Retest ' : 'Collect evidence for ') + nextCase + '.';
+  return 'Obtain the written response for this direction.';
 }
 
 export function verifyEntry(

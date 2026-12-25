@@ -5,6 +5,7 @@ import {
   CertificationLog,
   certificationCases,
   certificationPreparation,
+  certificationFollowUp,
   type Overview,
   certificationStream,
   ediKey,
@@ -36,6 +37,8 @@ export function CertificationPanel({
 }) {
   const { read, confirm } = useWorkspaceEvidence();
   const enabled = (['837P', '837I', '835'] as Format[]).filter((f) => draft.profile[formats[f]]);
+  const [compare, setCompare] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
   const [format, select] = useState(enabled[0]!);
   const query = useQuery({
     queryKey: [path],
@@ -73,12 +76,42 @@ export function CertificationPanel({
           </button>
         ))}
       </div>
+      {!older && stream && <details className="edi-result cert-handoff" open={compare}
+        onToggle={event => setCompare(event.currentTarget.open)}>
+        <summary>Compare test plans</summary>
+        {compare && <>
+          <p>Test v{draft.version} · Settings {settingsRevision} · Synthetic references only. Live exchange and Epic posting require separate approval.</p>
+          <div className="cert-matrix">
+            {directions.map(({format: f, stream: item}) => {
+              if (!item) return null;
+              const { plan, last } = item;
+              const gaps = certificationPreparation(draft.profile, f, settings).gaps;
+              return <article key={f} aria-label={f + ' test plan'}>
+                <h4>{f} · {f === '835' ? 'Outbound' : 'Inbound'}</h4>
+                <strong>{item.summary}</strong>
+                <p>{certificationFollowUp(item, today)}</p>
+                {plan && <dl>
+                  <div><dt>Agreed date</dt><dd>{plan.date}</dd></div>
+                  {Object.entries(refs).map(([key, label]) =>
+                    <div key={key}><dt>{label}</dt><dd>{plan[key as keyof typeof refs]}</dd></div>)}
+                  {last?.action === 'response' && <div>
+                    <dt>Written reply</dt><dd>{last.reference} · {last.date}</dd>
+                  </div>}
+                </dl>}
+                <p className="cert-open">{gaps.length
+                  ? 'Review settings · ' + gaps.map(([section]) => section).join(', ')
+                  : 'Saved fields complete · Verify connectivity separately'}</p>
+              </article>;
+            })}
+          </div>
+        </>}
+      </details>}
       {query.isError ? (
         <p role="alert">History could not be verified. Reload before recording evidence.</p>
       ) : stream ? (
         <RecordPanel
           key={[format, stream.log.length, settingsRevision].join('-')}
-          {...{ draft, format, stream, older, settingsRevision, settings }}
+          {...{ draft, format, stream, older, settingsRevision, settings, today }}
         />
       ) : (
         <p>Checking history…</p>
@@ -116,6 +149,7 @@ function RecordPanel({
   draft,
   format,
   stream,
+  today,
   older,
   settingsRevision,
   settings,
@@ -124,6 +158,7 @@ function RecordPanel({
   settingsRevision: number;
   draft: EdiVersion;
   format: Format;
+  today: string;
   stream: ReturnType<typeof certificationStream>;
   older: boolean;
 }) {
@@ -131,7 +166,8 @@ function RecordPanel({
     client = useQueryClient();
   const { log, previous, stale, last, state, nextCase } = stream;
   const preparation = certificationPreparation(draft.profile, format, settings);
-  const plan = stale ? undefined : log.slice().reverse().find(x => x.entry.action === 'prepare')?.entry;
+  const { plan } = stream;
+  const scheduled = plan && plan.date > today;
   const [retesting, retest] = useState(false);
   const accepted = state.response === 'Accepted';
   const [action, choose] = useState(
@@ -175,6 +211,8 @@ function RecordPanel({
               ? 'Settings changed or were unverified. Record a new test plan for this direction.'
               : !last
                 ? 'Record the test plan first.'
+                : scheduled
+                  ? 'Evidence opens on ' + plan.date + ' UTC. Reload on that date or record a revised plan.'
                 : state.response === 'Declined'
                   ? 'Written test response · Declined. Review the reply and record a retest.'
                 : state.response
@@ -317,6 +355,7 @@ function RecordPanel({
                 </select>
               </label>
             )}
+            {scheduled && action !== 'prepare' ? null : <>
             <p>
               Use synthetic reference IDs such as SYN-GUIDE. Keep names and files outside this
               record.
@@ -384,7 +423,7 @@ function RecordPanel({
                   name="date"
                   type="date"
                   min={action === 'prepare' ? undefined : last?.date}
-                  max={action === 'prepare' ? undefined : new Date().toISOString().slice(0, 10)}
+                  max={action === 'prepare' ? undefined : today}
                 />
               </label>
             </div>
@@ -406,6 +445,7 @@ function RecordPanel({
                   ? 'Record test result'
                   : 'Record written response'}
             </button>
+            </>}
           </fieldset>
         </form>
       )}
