@@ -1,7 +1,7 @@
-import type { LocalRuns, Reference } from '@rez-claims/contracts';
+import { ReferenceDraft, type LocalRuns, type Reference } from '@rez-claims/contracts';
 import { compareWrittenRate, previewZeroRate } from '@rez-claims/domain/schedule-preview';
 import { money } from './demoModel.js';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Autocomplete, TextField } from '@mui/material';
 
 const baseline = 'Baseline references';
@@ -21,7 +21,10 @@ export function ReplayReference({
   const initial = correction ? '' : baseline;
   const [choice, choose] = useState<string | null>(initial || null);
   const [query, search] = useState(initial);
-  const selected = versions?.find((v) => v.version === choice);
+  const eligible = useMemo(() => (versions ?? []).filter(v =>
+    v.version !== correction?.current && ReferenceDraft.safeParse(v).success
+  ), [versions, correction?.current]);
+  const selected = eligible.find(v => v.version === choice);
   const outside = selected && lines?.find(({ serviceDate }) =>
     serviceDate < selected.effectiveFrom || serviceDate > selected.effectiveThrough);
   const preview = correction && selected && !outside && !failed
@@ -40,9 +43,7 @@ export function ReplayReference({
         openOnFocus
         selectOnFocus
         clearOnBlur={false}
-        options={correction
-          ? (versions ?? []).filter(v => v.version !== correction.current).map(v => v.version)
-          : [baseline, ...(versions ?? []).map(v => v.version)]}
+        options={[...(correction ? [] : [baseline]), ...eligible.map(v => v.version)]}
         loading={!versions && !failed}
         value={choice}
         inputValue={query}

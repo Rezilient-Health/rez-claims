@@ -74,6 +74,10 @@ Both trigger modes exercise 14 synthetic cases. The tests check calculated total
 2. Import the edited files under a new `SYN-LAB-` version. For each failed import, correct and upload that file or explicitly keep its prior draft data. Editing dates, changing the version or importing another file cannot clear a failure. Review the date impact, pricing and changed records before saving. The library lists the latest 50 immutable imports. Choose **Built-in fixtures** to restore the standard choices.
 3. Select **Start local run**. Check the version above the claims. Approval repeats pricing from that run's pinned schedule and roster. Reference imports have no effect on S3 tests, previously created runs or approved fee schedules.
 
+**Overlapping rates** shows how many entries tie for the most specific match under the same setting and ordered modifiers. Each flagged row identifies an example code and a competing entry. A narrower rate can remove the tie for its own codes. Synthetic drafts can retain a conflict for testing. Affected services stay on hold.
+
+A verified historical import with unsupported ranges is available for comparison only. Load it in the reference library, correct the rates and save a new version. The original stays available for comparison. New runs and replays check the saved version again before recording work.
+
 ## Review and payment controls
 
 Open **Review team** on a pending or held claim. Choose Reviewer, Benefits or Pricing, type a synthetic internal note and assign the case. Notes are stored in the local database. Do not include real names, patient information or identifiers. Add notes after assignment, or choose Benefits or Pricing to escalate. An open escalation blocks approval and duplicate resolution. Returning to review requires a note and keeps underlying holds. The active escalation belongs to its assigned role. A Pricing or Benefits session can add findings and return only its own escalations. Reviewer approval is separate. The local sandbox can simulate all roles. Use the owner filter or the cross-run worklist to locate escalations.

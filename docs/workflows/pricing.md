@@ -12,10 +12,14 @@ C --> R[Admin imports a versioned reference draft]
 R --> CHECK{All draft files valid?}
 CHECK -->|No| FIX[Correct each failed file or explicitly retain its prior data]
 FIX --> CHECK
-CHECK -->|Yes| S{Import still authorized in the same workspace?}
+CHECK -->|Yes| TIES[Show competing entries and an affected code for equal best matches. Keep affected services on hold]
+TIES --> S{Import still authorized in the same workspace?}
 S -->|No| T[Discard pending draft and audit entry. Sign in and reload]
 S -->|Yes| U[Retain draft and audit together. No live publication]
-U --> D[Compare corrected reference in a linked run]
+U --> Eligible{Import verified and rate ranges supported for this new run?}
+Eligible -->|Yes| D[Compare corrected reference in a linked run]
+Eligible -->|No| History[Keep historical results. Correct and save a new version before replay]
+History --> R
 B -->|Yes| E[Calculate each service line]
 D --> E
 E --> J{Any zero payment line?}

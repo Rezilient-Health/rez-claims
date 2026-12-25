@@ -1,7 +1,7 @@
 import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Reference, referenceRows, referenceTemplate } from '@rez-claims/contracts';
+import { Reference, ReferenceDraft, referenceRows, referenceTemplate } from '@rez-claims/contracts';
 const base = Reference.parse(referenceTemplate);
 const pretty = (r: Reference) => JSON.stringify(r, null, 2);
 const key = ['local-references'];
@@ -38,7 +38,7 @@ export function References({ value, choose }: { value: string; choose: (value: s
   const before = referenceRows(baseline);
   let parsed;
   try {
-    parsed = Reference.safeParse(JSON.parse(text));
+    parsed = ReferenceDraft.safeParse(JSON.parse(text));
   } catch {
     parsed = null;
   }
@@ -46,11 +46,14 @@ export function References({ value, choose }: { value: string; choose: (value: s
   const after = candidate ? referenceRows(candidate) : {};
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const changes = keys.filter((k) => before[k] !== after[k]);
-  const options = catalog.map((r) => (
-    <option key={r.version} value={r.version}>
-      {r.version}
-    </option>
-  ));
+  const runOptions = useMemo(() => versions.data?.map(r => {
+    const blocked = !ReferenceDraft.safeParse(r).success;
+    return (
+      <option key={r.version} value={r.version} disabled={blocked}>
+        {r.version}{blocked && ' · Compare only'}
+      </option>
+    );
+  }), [versions.data]);
   function update(raw: string) {
     save.reset();
     set(raw);
@@ -67,14 +70,14 @@ export function References({ value, choose }: { value: string; choose: (value: s
           New local run
           <select value={value} onChange={(e) => choose(e.target.value)}>
             <option value="">Built-in fixtures</option>
-            {options}
+            {runOptions}
           </select>
         </label>
         <label>
           Compare against
           <select value={compare} onChange={(e) => setCompare(e.target.value)}>
             <option value="">Built-in fixtures</option>
-            {options}
+            {catalog.map(r => <option key={r.version}>{r.version}</option>)}
           </select>
         </label>
         <button className="link" onClick={() => update(pretty(baseline))}>
