@@ -73,12 +73,17 @@ await browserSandbox((lab) =>
     }
     const receipts = createReceiptStore(lab.url);
     const submission = sample('professional').submission;
+    const third = (await store.list(undefined, outside))[0].claims.find(c => c.id === rows[2].id);
     const benchmarkStore = createLocalClaims(lab.url, undefined, false, undefined, {
       mode: 'synthetic-reference', source: 'SYN-COMPARISON', revision: 2, confirmed: true,
       entries: [{
         batch, claim: id, line: 1, digest: submission.source.sha256,
         group: 'SYN-A', plan: 'SYN-A-PLAN', system: 'SYN-X', location: 'SYN-NORTH',
         date: submission.lines[0].serviceDate, amount: 15000,
+      }, {
+        batch: outside, claim: third.id, line: 1, digest: third.submission.source.sha256,
+        group: 'SYN-A', plan: 'SYN-A-PLAN', system: 'SYN-X', location: 'SYN-NORTH',
+        date: third.submission.lines[0].serviceDate, amount: 14000,
       }],
     });
     const server = createApiServer(undefined, receipts, benchmarkStore);
@@ -1044,6 +1049,16 @@ await browserSandbox((lab) =>
       await comparison.getByLabel('Comparison run').selectOption(baseline);
       await comparison.getByText('Change in net +$125.00').waitFor();
       await comparison.getByText('Outstanding −$125.00').waitFor();
+      const savings = comparison.getByRole('region', { name: 'Employer savings comparison' });
+      await savings.getByText(/Savings change unavailable. The baseline needs/).waitFor();
+      assert.doesNotMatch(await savings.innerText(), /SYN-B/);
+      assert.match(await savings.innerText(), /Net paid \$125.00/);
+      for (const width of [320, 1440, 390]) {
+        await page.setViewportSize({ width, height: 845 });
+        assert.ok(await savings.evaluate(el => el.scrollWidth <= el.clientWidth));
+        if (process.env.SAVINGS_SHOTS)
+          await savings.screenshot({ path: process.env.SAVINGS_SHOTS + 'comparison-' + width + '.png' });
+      }
       const compareSites = comparison
         .locator('details')
         .filter({ hasText: 'Compare systems and locations' });
@@ -1102,6 +1117,26 @@ await browserSandbox((lab) =>
       await store.operate({
         action: 'return_payment', id: external.id, version: outsideClaim.version, reference: returnedRef,
       });
+      // Compare complete references after the return. Funding changes independently of savings.
+      await panel.getByLabel('Payment report run').selectOption(outside);
+      await comparison.getByLabel('Comparison run').selectOption(batch);
+      await panel.getByLabel('Registered employer filter').selectOption('SYN-A');
+      await savings.getByText('Savings $25.00 → $15.00', { exact: false }).waitFor({ timeout: 10000 });
+      await savings.getByText('Settled $125.00 · Returned $125.00').waitFor();
+      await savings.getByText('Net paid $0.00').waitFor();
+      await checkPhonePanel(page, savings);
+      for (const width of [1440, 320, 390]) {
+        await page.setViewportSize({ width, height: 845 });
+        assert.equal(await savings.getByText('−$10.00', { exact: true }).evaluate(
+          el => el.getClientRects().length), 1);
+        if (process.env.SAVINGS_SHOTS)
+          await savings.screenshot({ path: process.env.SAVINGS_SHOTS + 'matched-' + width + '.png' });
+      }
+      await panel.getByLabel('Registered employer filter').selectOption('');
+      await panel.getByLabel('Payment report run').selectOption(baseline);
+      await comparison.getByLabel('Comparison run').selectOption(batch);
+      await comparison.getByText('Change in net −$125.00').waitFor();
+      assert.equal(await savings.count(), 0);
       const checkSharedHold = async () => {
         await refreshOverview();
         await panel.getByText(/verification required for the baseline run.*Shared bank reference/).waitFor({ timeout: 10000 });

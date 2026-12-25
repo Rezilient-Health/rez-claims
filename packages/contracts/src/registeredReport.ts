@@ -250,3 +250,28 @@ export function employerSavings(report: RegisteredReport, group: string) {
     savings: amount - employer.totals.approved,
   };
 }
+
+// A change in aggregate savings can reflect utilization as well as rate differences.
+export function compareEmployerSavings({ current, baseline }: RegisteredComparison, group: string) {
+  if (baseline.batch.toLowerCase() === current.batch.toLowerCase() ||
+      baseline.period?.from !== current.period?.from ||
+      baseline.period?.through !== current.period?.through)
+    return { reason: 'Choose two different runs for the same service period.' } as const;
+  const missing = [baseline, current].map(r => !r.employers.some(e => e.group === group));
+  if (missing[0] || missing[1]) {
+    const scope = missing[0] && missing[1] ? 'Neither run has' : missing[0] ? 'The baseline has no' : 'The selected run has no';
+    return { reason: scope + ' matched approvals for this employer.' } as const;
+  }
+  const before = employerSavings(baseline, group);
+  const after = employerSavings(current, group);
+  if (!before || !after) {
+    const scope = !before && !after ? 'Both runs need' : !before ? 'The baseline needs' : 'The selected run needs';
+    return { reason: scope + ' a complete benchmark for every plan under one reference revision.' } as const;
+  }
+  if (before.source !== after.source || before.revision !== after.revision)
+    return { reason: 'The benchmark source or revision differs between runs.' } as const;
+  const change = after.savings - before.savings;
+  if (!Number.isSafeInteger(change))
+    return { reason: 'The difference exceeds the reporting limit.' } as const;
+  return { before, after, change } as const;
+}

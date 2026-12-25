@@ -53,7 +53,13 @@ U --> V[Exclude unresolved assignments from employer totals. Keep all lines of e
 Q --> W{All plans for this employer use one complete reference revision within safe totals?}
 W -->|No| R
 W -->|Yes| X[Show employer reference less approved amount. Returns affect funding only]
-X --> M{Session and scope still valid?}
+X --> COMPARE{Comparing runs for a selected employer?}
+COMPARE -->|No| M
+COMPARE -->|Yes| SAME{Distinct runs with the same period and complete matching reference revisions?}
+SAME -->|No| GAP[Withhold savings change. Show the evidence gap]
+SAME -->|Yes| DELTA[Compare savings alongside utilization and funding]
+GAP --> M
+DELTA --> M{Session and scope still valid?}
 K --> M
 L --> M
 M -->|No| C
@@ -69,3 +75,9 @@ In **Operations → Reports → Queue aging**, open **Timing evidence** to compa
 Use **Operations → Reports → Payment follow-up** to review approved claims in the selected date range and source. The billed amount in a stage includes only those approved claims. The wider payment position includes known charges on other submissions. Billed less approved describes the difference in this workflow. Confirm contractual adjustments against independent service evidence.
 
 Approved equals net settled plus outstanding. Outstanding includes unsettled and returned amounts exactly once. A settled payment awaiting an 835 can have zero outstanding bank balance and still require reconciliation. Select **Review payment** to inspect the underlying payment. A returned payment needs Finance review before any further action. Confirm Epic posting separately.
+
+### Compare an employer across runs
+
+In **Registered group payments**, choose an employer and service period, then select a comparison run. Compare people, claims and service lines alongside approvals, settlements, returns and outstanding balances. The period uses the first service date and includes later payment events. Claims without a unique employer and plan stay outside employer totals.
+
+For both runs, subtract approved charges from the complete sample reference. The change is selected savings less baseline savings. A change in utilization can change total savings even at the same rates. Returns change funding only. Inspect the plan benchmarks in each run if either side lacks coverage. A missing comparison stays unavailable. No benchmark values enter the CSV.
