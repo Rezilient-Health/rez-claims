@@ -580,6 +580,13 @@ export function ServiceMonitor() {
                   {'Latest action · ' + labels[row.history[row.history.length - 1]!.step]}
                 </div>
               )}
+              <details key={'clock-' + row.key}>
+                <summary>Service clock · {Math.floor(row.clock.elapsedMs / 60000)} of {row.clock.targetMinutes} min</summary>
+                <p>{row.clock.calendar} · Policy revision {row.revision}</p>
+                <p>Reminder {row.clock.remindBefore} min before the deadline.
+                  {row.clock.pauseExternal ? ' External waits pause service time.' : ' External waits count toward the deadline.'}</p>
+                <p>Checked {new Date(row.clock.asOf).toLocaleString()}</p>
+              </details>
               <details key={row.key}>
                 <summary>Activity · {row.history.length}</summary>
                 {row.history.map((x) => (

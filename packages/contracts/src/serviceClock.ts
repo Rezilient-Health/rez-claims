@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ResponseProblem } from './localRun.js';
-import { AlertKind, AlertTeam, Alerts } from './alerts.js';
+import { AlertKind, AlertTeam, Alerts, validAlertOwner } from './alerts.js';
 
 const ref = z.string().regex(/^SYN-[A-Z0-9-]{1,40}$/);
 const stamp = z.iso.datetime({ precision: 3 });
@@ -97,6 +97,15 @@ function serviceAssignment({ primary, backup }: z.infer<typeof owner>) {
   return { apply, current: () => ({ primary, backup, waiting, closed, acknowledged }) };
 }
 
+function serviceStatus(closed: boolean, suspended: boolean, elapsed: number, target: number,
+  reminderMinutes: number, due: number | null) {
+  if (closed) return 'Closed';
+  if (elapsed >= target) return 'Overdue';
+  if (suspended) return 'Suspended';
+  if (due === null) return 'Calendar needed';
+  return elapsed >= target - reminderMinutes * 60000 ? 'Reminder' : 'Open';
+}
+
 // Read-only replay of trusted employee events. Routing never grants access to claim actions.
 export function serviceClock(
   policy: ServicePolicy,
@@ -159,17 +168,7 @@ export function serviceClock(
       left -= Math.max(0, end - from);
     }
   }
-  const status = closed
-    ? 'Closed'
-    : active >= target
-      ? 'Overdue'
-      : suspended
-        ? 'Suspended'
-        : due === null
-          ? 'Calendar needed'
-          : active >= target - timing.remindBefore * 60000
-            ? 'Reminder'
-            : 'Open';
+  const status = serviceStatus(closed, suspended, active, target, timing.remindBefore, due);
   return {
     primary,
     backup,
@@ -177,6 +176,9 @@ export function serviceClock(
     waiting,
     suspended,
     status,
+    asOf,
+    targetMinutes: timing.targetMinutes,
+    remindBefore: timing.remindBefore,
     calendar: timing.calendar,
     pauseExternal: timing.pauseExternal,
     elapsedMs: active,
@@ -316,6 +318,9 @@ export const ServiceBoard = z.array(
       waiting: z.boolean(),
       suspended: z.boolean(),
       status: z.enum(['Overdue', 'Reminder', 'Open', 'Calendar needed', 'Closed', 'Suspended']),
+      asOf: stamp,
+      targetMinutes: timing.targetMinutes,
+      remindBefore: timing.remindBefore,
       calendar: ref,
       pauseExternal: z.boolean(),
       elapsedMs: z.int().nonnegative(),
@@ -324,7 +329,8 @@ export const ServiceBoard = z.array(
     }),
   }).refine(row => {
     const { clock, history, team, initialOwners } = row;
-    if (!row.alert && row.reason !== 'Posting discrepancy' && row.reason !== 'Missing feed') return false;
+    if (row.reason !== 'Posting discrepancy' && row.reason !== 'Missing feed' &&
+        (!row.alert || !validAlertOwner(row.reason, row.alert))) return false;
     if (row.queue !== serviceQueue(row.reason, row.alert?.team)) return false;
     const assignment = serviceAssignment(initialOwners);
     let last = row.opened;
@@ -341,6 +347,19 @@ export const ServiceBoard = z.array(
     }
     const state = assignment.current();
     const suspended = state.waiting && clock.pauseExternal;
+    const target = clock.targetMinutes * 60000;
+    const due = clock.dueAt === null ? null : Date.parse(clock.dueAt);
+    const end = Date.parse(state.closed ? last : clock.asOf);
+    const start = Date.parse(row.opened);
+    if (clock.asOf < last || clock.remindBefore >= clock.targetMinutes ||
+        clock.elapsedMs > end - start ||
+        clock.status !== serviceStatus(state.closed, suspended, clock.elapsedMs, target, clock.remindBefore, due))
+      return false;
+    if (clock.elapsedMs >= target) {
+      if (due === null || due < start + target || due > end - (clock.elapsedMs - target)) return false;
+    } else if (due !== null && (state.closed || suspended || due < end + target - clock.elapsedMs)) {
+      return false;
+    }
     const notification = clock.status === 'Reminder' ? state.primary : clock.status === 'Overdue' ? state.backup : null;
     if (clock.primary !== state.primary || clock.backup !== state.backup ||
         (team !== state.primary && team !== state.backup) ||
@@ -388,9 +407,25 @@ export const ServiceBoard = z.array(
       row.feed.verified <= row.feed.matches &&
       row.resolved === (row.feed.matches === 1 && row.feed.verified === 1);
   }),
-).refine(rows => new Set(rows.map(row => row.key)).size === rows.length &&
-  rows.every(row => row.team === rows[0]?.team && row.employer === rows[0]?.employer &&
-    row.revision === rows[0]?.revision), 'Inconsistent service board scope');
+).refine(rows => {
+  const keys = new Set<string>();
+  const assignments = new Map<ServiceCase['queue'], typeof rows[number]>();
+  for (const row of rows) {
+    if (keys.has(row.key) || row.team !== rows[0]?.team || row.employer !== rows[0]?.employer ||
+        row.revision !== rows[0]?.revision || row.clock.asOf !== rows[0]?.clock.asOf) return false;
+    keys.add(row.key);
+    // Transfers affect individual cases, never the original policy for the queue.
+    const original = assignments.get(row.queue);
+    if (original && (original.initialOwners.primary !== row.initialOwners.primary ||
+        original.initialOwners.backup !== row.initialOwners.backup ||
+        original.clock.targetMinutes !== row.clock.targetMinutes ||
+        original.clock.remindBefore !== row.clock.remindBefore ||
+        original.clock.calendar !== row.clock.calendar ||
+        original.clock.pauseExternal !== row.clock.pauseExternal)) return false;
+    assignments.set(row.queue, row);
+  }
+  return true;
+}, 'Inconsistent service board scope');
 export type ServiceBoard = z.infer<typeof ServiceBoard>;
 // Apply to new actions only. Existing transfers must remain replayable.
 export function pendingHandoff(history: readonly Pick<ServiceEvent, 'step'>[]) {

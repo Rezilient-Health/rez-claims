@@ -407,6 +407,9 @@ await browserSandbox(async ({ url, root }) => {
           alertDigest: delivery.alert.digest,
         };
         assert.equal(await post(handoff), 409);
+        await panel.getByText(/Service clock · .* of 30 min/).click();
+        await panel.getByText('SYN-LAB · Policy revision 1').waitFor();
+        await panel.getByText(/Reminder 5 min before the deadline/).waitFor();
         for (const width of [320, 1440]) {
           await page.setViewportSize({ width, height: 900 });
           assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));

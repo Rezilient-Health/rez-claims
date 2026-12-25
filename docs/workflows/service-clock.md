@@ -23,10 +23,12 @@ AA -->|No| A
 F2 --> A
 F3 --> A
 F4 --> A
-A --> B{Authorized primary or backup?}
+A --> POLICY{Source team valid and one original owner pair per queue revision?}
+POLICY -->|No| C
+POLICY -->|Yes| B{Authorized primary or backup?}
 B -->|No| C[Deny access]
 B -->|Yes| D[Replay confirmed history]
-D --> VERIFY{Queue, ownership, wait and reminder agree with confirmed history?}
+D --> VERIFY{Queue, calendar, target, wait and reminder agree with ownership and elapsed time?}
 VERIFY -->|No| C
 VERIFY -->|Yes| DA{Recovered before any action?}
 DA -->|Yes| DB[Hide assignment and reject stale actions]
@@ -83,3 +85,7 @@ SC --> J
 ```
 
 Internal pilot only. The primary role confirms each change manually. A backup can inspect the case but needs a recorded transfer and fresh acknowledgment before handling it. Closing the service item cannot resolve the underlying claim or move funds. Notification targets are read-only. Production roles, calendars, deadlines, suspension rules and escalation contacts require approval.
+
+Verify the originating alert team before applying queue assignments. A missing 835 acceptance stays with Operations even when the reported difference involves payment. A confirmed payment mismatch routes to the payment discrepancy queue. Compare original primary and backup assignments across the same queue and revision before replaying each handoff. If they disagree, withhold the board and verify the policy and source alerts.
+
+Open **Service clock** for the calendar, target, reminder, waiting policy, revision and last check. Elapsed minutes round down for display only. A transfer preserves service time. Overdue status survives a later pause. Verify the calendar before relying on a deadline.

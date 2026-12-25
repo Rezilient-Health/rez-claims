@@ -74,6 +74,21 @@ export const alertTeams = {
   'Response rejected': 'Operations',
   'Reconciliation overdue': 'Finance',
 } satisfies Record<z.infer<typeof AlertKind>, z.infer<typeof AlertTeam>>;
+// Use the same source ownership rules for the alert and its service board projection.
+export function validAlertOwner(kind: z.infer<typeof AlertKind>, alert: {
+  team: z.infer<typeof AlertTeam>;
+  responseProblem?: z.infer<typeof ResponseProblem> | undefined;
+  missingAcceptance?: boolean | undefined;
+}) {
+  const { team, responseProblem, missingAcceptance } = alert;
+  if (kind === 'Remittance mismatch')
+    return !!responseProblem && team === remittanceTeam(responseProblem, missingAcceptance);
+  if (responseProblem || missingAcceptance) return false;
+  return kind === 'Review overdue'
+    ? ['Reviewer', 'Benefits', 'Pricing', 'Operations'].includes(team)
+    : team === alertTeams[kind];
+}
+
 // A work view filters alerts without changing the recorded owner or permissions.
 export const OperationsView = z.enum(['Integration', 'Operations', 'Benefits', 'Claims Review', 'Finance']);
 export const integrationAlerts = [
@@ -134,13 +149,10 @@ export const Alerts = z.object({
         })
         .refine(({ kind, team, delivery, claim, responseProblem, missingAcceptance, missingApproval }) => {
           if (kind === 'Replay evidence conflict' && (claim !== null || missingApproval)) return false;
-          if (kind === 'Remittance mismatch')
-            return !!claim && !!responseProblem && !delivery && team === remittanceTeam(responseProblem, missingAcceptance);
-          if (responseProblem || missingAcceptance) return false;
+          if (!validAlertOwner(kind, { team, responseProblem, missingAcceptance })) return false;
+          if (kind === 'Remittance mismatch') return !!claim && !delivery;
           if (kind === 'Delivery overdue' ? !claim || !delivery : !!delivery) return false;
-          return kind === 'Review overdue'
-            ? !!claim && ['Reviewer', 'Benefits', 'Pricing', 'Operations'].includes(team)
-            : team === alertTeams[kind];
+          return kind !== 'Review overdue' || !!claim;
         })
         .refine(({ sourceHold, kind, claim }) =>
           !sourceHold || (!!claim && ['Bank confirmation pending', 'Bank payout rejected', 'Rejected payout on hold'].includes(kind)),
