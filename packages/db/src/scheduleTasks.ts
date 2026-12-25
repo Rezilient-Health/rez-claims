@@ -1,3 +1,4 @@
+import { invalidCodingHistory } from './codingHistory.js';
 import { isDeepStrictEqual } from 'node:util';
 import { reserveVoidControls } from './voidControls.js';
 import { postingCandidate } from './postingConfirmation.js';
@@ -702,6 +703,9 @@ export function createScheduleTasks(
                   (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')))
             )
               throw Error('REVIEW_NOT_ALLOWED');
+            if (assignment && owner === 'pricing' && (await invalidCodingHistory(tx, policy, [{
+              receipt: receiptId, ordinal, archive: receipt.sha256, assignmentHash: digest(assignment),
+            }])).size) throw Error('REVIEW_NOT_ALLOWED');
             if ((unpaidVoid || settlement) && assignment &&
                 (await invalidVoidHistory(tx, policy, [assignment])).size)
               throw Error('UNVERIFIED_VOID_HISTORY');

@@ -162,7 +162,10 @@ LC -->|Yes| LD[Prepare request for separate confirmation]
 LD --> N
 N --> PH{Prior Pricing decisions for the same assigned submission?}
 PH -->|Yes| HIST[Compare prior requests and confirmations with current line evidence]
-HIST --> NA[Assigned team inspects evidence]
+HIST --> CHAIN{Coding request, response sequence, service and Pricing signatures agree?}
+CHAIN -->|No| RECOVER[Operations reconciles original audit records. Keep claim held]
+RECOVER -->|Recheck history| CHAIN
+CHAIN -->|Yes| NA[Assigned team inspects evidence]
 PH -->|No| NA
 NA --> O{Current revision and explicit employee confirmation?}
 O -->|No| P[Keep held and refresh evidence]
@@ -183,6 +186,7 @@ RESP -->|Internal mapping rechecked| MREV{One match and no prior correction agai
 MREV -->|Yes, employee confirms mapping| FINAL
 MREV -->|No, even after a partial reply| MAP
 FINAL --> HELD[Preserve all payment and claim holds]
+HELD -->|Before further review| CHAIN
 SRC -->|Corrected 837 received separately| E
 Q -->|Internal mapping questioned| MAP[Pricing awaits verified mapping revision]
 MAP -->|No revision| MAP

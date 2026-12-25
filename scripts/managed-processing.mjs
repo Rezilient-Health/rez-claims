@@ -1759,6 +1759,74 @@ await browserSandbox(async ({ url, db, root }) => {
               entity_id: e.revision === 5 ? (source ? resumedSource : mapping).taskId : row.taskId,
             })),
           );
+          // Simulate a damaged restore only in this disposable database.
+          const requestId = follow(row).requestId;
+          const verifyHold = async () => {
+            const inbox = await w.inbox(signer, row.fingerprint);
+            const held = inbox.rows.find(r => r.taskId === row.taskId);
+            assert.equal(held.reason, 'VERIFY_CODING_HISTORY');
+            assert.deepEqual(held.codingHistory, []);
+            assert.deepEqual(held.matches, []);
+            assert.equal(held.guidance, null);
+            assert.equal(inbox.rows.filter(r => r.reason === held.reason).length, 1);
+            await assert.rejects(w.command(signer, request(row)), /REVIEW_NOT_ALLOWED/);
+          };
+          await db.query('ALTER TABLE audit_events DISABLE TRIGGER preserve_schedule_audit');
+          const changeRole = role => db.query(
+            'UPDATE audit_events SET employee_role=$2 WHERE id=(SELECT event_id FROM local_coding_events WHERE request_id=$1 AND sequence=5)',
+            [requestId, role]);
+          try {
+            await changeRole('finance');
+            await verifyHold();
+            if (source) {
+              await page.reload();
+              await panel.locator('.schedule-row').filter({ hasText: row.taskId.slice(0, 8) }).click();
+              const alert = panel.getByRole('alert').filter({ hasText: 'Coding history could not be verified' });
+              await alert.waitFor();
+              assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
+              for (const width of [320, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+                if (process.env.SCOPE_SHOTS) await alert.screenshot({
+                  path: process.env.SCOPE_SHOTS + 'coding-hold-' + width + '.png',
+                });
+              }
+            }
+          } finally {
+            await changeRole('pricing');
+            await db.query('ALTER TABLE audit_events ENABLE TRIGGER preserve_schedule_audit');
+          }
+          if (source) {
+            await panel.getByRole('button', { name: 'Recheck coding history' }).click();
+            await box.getByText(/Only this request is closed/).waitFor();
+          }
+          await db.query('ALTER TABLE local_coding_events DISABLE TRIGGER preserve_coding_events');
+          const sequence = (from, to) => db.query(
+            'UPDATE local_coding_events SET sequence=$3 WHERE request_id=$1 AND sequence=$2', [requestId, from, to]);
+          try {
+            await sequence(4, 6);
+            await verifyHold();
+          } finally {
+            await sequence(6, 4);
+            await db.query('ALTER TABLE local_coding_events ENABLE TRIGGER preserve_coding_events');
+          }
+          // A missing last event leaves no sequence gap. Its audit signature must still block review.
+          await db.query('ALTER TABLE local_coding_events DISABLE TRIGGER preserve_coding_events');
+          try {
+            const removed = await db.query(
+              'DELETE FROM local_coding_events WHERE request_id=$1 AND sequence=5 RETURNING event_id,task_id', [requestId]);
+            const [{ event_id, task_id }] = removed.rows;
+            try {
+              await verifyHold();
+            } finally {
+              await db.query(
+                "INSERT INTO local_coding_events(event_id,task_id,request_id,sequence,result) VALUES ($1,$2,$3,5,'CLOSED')",
+                [event_id, task_id, requestId]);
+            }
+          } finally {
+            await db.query('ALTER TABLE local_coding_events ENABLE TRIGGER preserve_coding_events');
+          }
+          assert.deepEqual((await w.inbox(signer)).rows.find(r => r.taskId === row.taskId), updated);
           await assert.rejects(
             db.query('DELETE FROM local_coding_events WHERE request_id=$1', [
               follow(row).requestId,
