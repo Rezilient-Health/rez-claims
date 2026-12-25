@@ -528,12 +528,12 @@
       [
         "Claims Operations",
         "Identify the case",
-        "Assign the alert owner. Match the feed by employer, source and due time. Check receipt identity and file hash."
+        "Verify the alert team and one primary and backup pair per queue revision. Match the feed by employer, source and due time. Check receipt identity and file hash."
       ],
       [
         "Team owner",
         "Record the handoff",
-        "Verify the owner, backup, wait and reminder against confirmed handoffs. Require fresh acknowledgment after transfer."
+        "Open Service clock to check the calendar, target, wait and reminder against the handoff. Require fresh acknowledgment after transfer."
       ],
       [
         "Claims Operations",

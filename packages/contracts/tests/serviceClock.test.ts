@@ -60,6 +60,8 @@ test('weekend, response suspension and handoff retain elapsed time and reset ack
   const closed = serviceClock(policy, item, [...resume, entry('close', 6, 86, 'Reviewer')], at(90));
   assert.equal(closed.status, 'Closed');
   assert.equal(closed.notify, null);
+  assert.equal(closed.asOf, at(86));
+  assert.deepEqual(serviceClock(policy, item, [...resume, entry('close', 6, 86, 'Reviewer')], at(180)), closed);
   assert.equal(closed.elapsedMs, 14400000);
 });
 test('expired clocks cannot be hidden by waiting and incomplete calendars never infer deadlines', () => {
@@ -175,9 +177,74 @@ test('queue projections replay suspended transfers and reject stale owners, noti
     assert.ok(ServiceBoard.safeParse([active]).success);
     assert.equal(ServiceBoard.safeParse([{ ...active, clock: { ...active.clock, notify: null } }]).success, false);
   }
+  const closed = { ...project([...resume, entry('close', 6, 86, 'Reviewer')], 100),
+    resolved: true, feed: { ...row.feed, matches: 1, verified: 1 } };
+  const open = { ...project(resume, 100), key: 'SYN-OPEN' };
+  assert.ok(ServiceBoard.safeParse([closed, open]).success);
+  assert.ok(ServiceBoard.safeParse([open, closed]).success);
+  assert.equal(ServiceBoard.safeParse([{ ...closed, clock: { ...closed.clock, asOf: at(100) } }]).success, false);
+  assert.equal(ServiceBoard.safeParse([closed, { ...row, key: 'SYN-OLD' }]).success, false);
   const overdueWait = project([ack, entry('wait', 2, 84)], 85);
   assert.ok(ServiceBoard.safeParse([overdueWait]).success);
+  for (const patch of [{ dueAt: at(86) }, { dueAt: at(17) }, { elapsedMs: 0 },
+    { asOf: at(83) }, { status: 'Suspended', notify: null, dueAt: null }])
+    assert.equal(ServiceBoard.safeParse([{ ...overdueWait, clock: { ...overdueWait.clock, ...patch } }]).success, false);
+  const reminder = project(resume, 84);
+  for (const patch of [{ status: 'Open', notify: null }, { dueAt: at(84) },
+    { remindBefore: 180 }, { elapsedMs: 300000000 }])
+    assert.equal(ServiceBoard.safeParse([{ ...reminder, clock: { ...reminder.clock, ...patch } }]).success, false);
   assert.equal(ServiceBoard.safeParse([row, row]).success, false);
   for (const patch of [{ revision: 4 }, { employer: 'SYN-B' }, { team: 'Benefits' }])
     assert.equal(ServiceBoard.safeParse([row, { ...row, key: 'SYN-Y', ...patch }]).success, false);
+});
+
+test('a queue has one original owner pair across independently transferred cases', () => {
+  const initialOwners = policy.owners[item.queue];
+  const row = {
+    ...item, team: 'Reviewer', initialOwners, reason: 'Response overdue',
+    reference: 'SYN-LATE', resolved: false, alert: { team: 'Operations', digest: 'a'.repeat(64) },
+    clock: serviceClock(policy, item, [], at(82)), history: [],
+  };
+  const moved = {
+    ...row, key: 'SYN-Y', clock: serviceClock(policy, item, transfer, at(82)),
+    history: transfer.map(({ sequence, at, role, step, evidence, confirmed }) =>
+      ({ sequence, at, role, step, evidence, confirmed })),
+  };
+  assert.ok(ServiceBoard.safeParse([row, moved]).success);
+  for (const change of [{ calendar: 'SYN-OTHER' }, { pauseExternal: false },
+    { remindBefore: 59 }, { targetMinutes: 181 }, { asOf: at(83) }]) {
+    const { asOf, ...settings } = change;
+    const changed = { ...moved, clock: serviceClock({ ...policy, ...settings }, item, transfer, asOf ?? at(82)) };
+    assert.ok(ServiceBoard.safeParse([changed]).success);
+    assert.equal(ServiceBoard.safeParse([row, changed]).success, false);
+  }
+  for (const primary of ['Operations', 'Finance']) {
+    const conflict = { ...row, key: 'SYN-Z', initialOwners: { ...initialOwners, primary },
+      clock: { ...row.clock, primary, notify: primary } };
+    assert.ok(ServiceBoard.safeParse([conflict]).success);
+    assert.equal(ServiceBoard.safeParse([row, moved, conflict]).success, false);
+  }
+  assert.equal(ServiceBoard.safeParse([{ ...row, alert: { ...row.alert, team: 'Finance' } }]).success, false);
+});
+
+test('service routes validate 835 acceptance and review ownership before queue assignment', () => {
+  const project = (reason: string, team: string, extra = {}) => {
+    const queue = reason === 'Pickup failed' ? 'Failed file' : team === 'Finance' ? 'Payment discrepancy' : team;
+    return { ...item, queue, reason, team: 'Reviewer', initialOwners: policy.owners[item.queue],
+      reference: 'SYN-RESPONSE', resolved: false, history: [],
+      clock: serviceClock(policy, item, [], at(16)), alert: { team, digest: 'b'.repeat(64), ...extra } };
+  };
+  const payment = { responseProblem: 'PAYMENT' };
+  const missing = { ...payment, missingAcceptance: true };
+  const valid = (row: unknown) => ServiceBoard.safeParse([row]).success;
+  assert.ok(valid(project('Remittance mismatch', 'Finance', payment)));
+  assert.ok(valid(project('Remittance mismatch', 'Operations', missing)));
+  assert.equal(valid(project('Remittance mismatch', 'Finance', missing)), false);
+  assert.equal(valid(project('Remittance mismatch', 'Operations', payment)), false);
+  assert.equal(valid(project('Remittance mismatch', 'Operations')), false);
+  assert.ok(valid(project('Review overdue', 'Benefits')));
+  assert.equal(valid(project('Review overdue', 'Finance')), false);
+  assert.equal(valid(project('Bank return', 'Operations')), false);
+  assert.ok(valid(project('Pickup failed', 'Operations')));
+  assert.equal(valid(project('Pickup failed', 'Finance')), false);
 });
