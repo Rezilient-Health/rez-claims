@@ -14,7 +14,8 @@ PROSE = {
     )
 }
 WORKBOOK = {"scripts/stage-schedules.py", "scripts/test-stage-schedules.py"}
-CORE = {"docs/SCENARIO_INVENTORY.md", "scripts/scenario-inventory.mjs",
+CORE = {"scripts/release-ci.mjs", "scripts/release-review.mjs", "scripts/release-review.test.mjs",
+        "docs/SCENARIO_INVENTORY.md", "scripts/scenario-inventory.mjs",
         "scripts/remittance-inventory.mjs", "scripts/write-inventory.mjs"}
 # These entry points provide their own server. Never execute a path from the diff.
 DRILLS = {

@@ -48,6 +48,15 @@ class ValidationScope(unittest.TestCase):
         self.assertEqual([k for k, v in plan.items() if v], ["build"])
         self.assertTrue(select("push", {"packages/db/tests/x.postgres.test.ts"})["full"])
 
+    def test_offline_release_review(self):
+        self.assertIn("scripts/release-review.test.mjs", Path("package.json").read_text())
+        for name in ("release-ci", "release-review", "release-review.test"):
+            path = f"scripts/{name}.mjs"
+            for event in ("push", "pull_request"):
+                plan = select(event, {path, "docs/READINESS.md"})
+                self.assertEqual([k for k, v in plan.items() if v], ["build"])
+                self.assertTrue(select(event, {path, "apps/api/src/workflows.ts"})["runtime"])
+
     def test_drills(self):
         for path, key in DRILLS.items():
             plan = select("pull_request", {path})

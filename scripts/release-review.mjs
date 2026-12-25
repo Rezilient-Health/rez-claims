@@ -95,10 +95,17 @@ export function packet(commit, readiness, scope, register, diagrams, signed) {
       const reviewLinks = links.split(', ').map((entry) => {
         const number = /^\[#([1-9]\d*)\]/.exec(entry)?.[1];
         const url = 'https://github.com/Rezilient-Health/rez-claims/pull/' + number;
-        assert.ok(number && entry === '[#' + number + '](' + url + ')', 'Invalid review link for ' + id);
+        assert.ok(
+          number && entry === '[#' + number + '](' + url + ')',
+          'Invalid review link for ' + id,
+        );
         return url;
       });
-      assert.equal(new Set(reviewLinks).size, reviewLinks.length, 'Duplicate review link for ' + id);
+      assert.equal(
+        new Set(reviewLinks).size,
+        reviewLinks.length,
+        'Duplicate review link for ' + id,
+      );
       return { id, title, baseline, outcome, ticket, reviewLinks, pkg };
     });
   const expected = [9, 9, 9, 11, 10, 8, 7, 9, 5].flatMap((size, lane) =>
@@ -154,6 +161,11 @@ function snapshot() {
 }
 
 if (import.meta.main) {
+  const [mode, ...extra] = process.argv.slice(2);
+  assert.ok(
+    !extra.length && (mode === undefined || mode === '--github'),
+    'Expected optional --github',
+  );
   const commit = snapshot();
   assert.equal(git('rev-parse', '--show-prefix'), '', 'Run from the repository root');
   const read = (file) => git('show', commit + ':docs/' + file);
@@ -165,6 +177,10 @@ if (import.meta.main) {
     await workflows(),
     JSON.parse(read('workflows/approvals.json')),
   );
+  if (mode === '--github') {
+    const { collect } = await import('./release-ci.mjs');
+    result.ci = collect(result);
+  }
   assert.equal(snapshot(), commit, 'Candidate changed during review');
   console.log(JSON.stringify(result, null, 2));
 }
