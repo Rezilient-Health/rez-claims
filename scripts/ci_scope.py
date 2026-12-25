@@ -23,6 +23,7 @@ DRILLS = {
     "scripts/route-scope-browser.mjs": "routes",
     "scripts/schedule-scope-browser.mjs": "schedule",
     "scripts/schedule-inbox-browser.mjs": "schedule",
+    "scripts/settlement-replay.mjs": "schedule",
     "scripts/plan-manager-browser.mjs": "plans",
     "scripts/plan-approval-drill.mjs": "plans",
     "scripts/roster-freshness-browser.mjs": "plans",
