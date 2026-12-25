@@ -98,6 +98,8 @@ A conflict routes to Claims Review for source confirmation. Retain the original,
 
 ### Restoring original links
 
+Check links by receipt and claim ordinal across revisions as well as by scoped original ID and F8. A restored row can point to the correct task but carry two different identifiers or a different employer, group or form. Route that conflict to Claims Review without inserting a replacement link or authorizing a void. Operations verifies the archived submission and restores the original association before reprocessing.
+
 When a lookup is missing, the managed processor checks prior task evidence under the same employer and group lock before creating a link. The original claim ID must remain unique across forms. The F8 payer control is scoped to its form. A conflicting pair or a second receipt using an existing pair goes to Claims Review. Prior financial activity keeps the Finance verification requirement.
 
 New managed tasks retain the verified F8 alongside the original ID, including paid cases. Existing signed evidence is unchanged. When an older task and the restored lookup both lack a control, the archived 837 is required to reconstruct it. Operations must reconcile missing historical controls against that archive before admitting a restored environment. An absent control cannot rule out reuse under a different original ID.

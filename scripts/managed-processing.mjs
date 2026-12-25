@@ -1885,7 +1885,7 @@ await browserSandbox(async ({ url, db, root }) => {
     );
     // Independent intake configurations can never see one another in the
     // settings validator. The persisted control must still identify one original.
-    const freshVoid = async (serial, original, payerControl) => {
+    const freshVoid = async (serial, original, payerControl, checkRestore = false) => {
       const bytes = Buffer.from(file('P-void').toString()
         .replaceAll('000000932', serial).replace('SYN-ORIGINAL', payerControl));
       const sha256 = hash(bytes);
@@ -1902,6 +1902,39 @@ await browserSandbox(async ({ url, db, root }) => {
         await managedTick(fresh, receipts, { readVerifiedArchive })();
         const result = await fresh.workspace.process(id, 1);
         assert.equal((await fresh.workspace.process(id, 1)).taskId, result.taskId);
+        if (checkRestore) {
+          assert.equal(result.evidence.followup, 'CONFIRM_VOID');
+          const originalLink = (await db.query(
+            'SELECT * FROM local_original_links WHERE task_id=$1', [result.taskId])).rows[0];
+          await db.query('ALTER TABLE local_original_links DISABLE TRIGGER preserve_original_links');
+          try {
+            // A restored lookup with two unrelated identifiers evades both key searches.
+            const update = ({organization, employer_group, form, original, payer_control}) => db.query(
+              'UPDATE local_original_links SET organization=$2,employer_group=$3,form=$4,original=$5,payer_control=$6 WHERE task_id=$1',
+              [result.taskId, organization, employer_group, form, original, payer_control]);
+            for (const mismatch of [
+              {original:'SYN-OTHER-ID', payer_control:'SYN-OTHER-CONTROL'},
+              {form:'837I'}, {organization:'SYN-OTHER'}, {employer_group:'SYN-OTHER'},
+            ]) {
+              assert.equal((await update({...originalLink, ...mismatch})).rowCount, 1);
+              const held = await fresh.workspace.process(id, 1);
+              assert.equal(held.evidence.followup, 'VERIFY_ORIGINAL');
+              assert.equal(held.evidence.owner, 'reviewer');
+              assert.ok(!held.evidence.unpaidVoid && !held.evidence.settlement);
+              assert.equal((await fresh.workspace.process(id, 1)).taskId, held.taskId);
+            }
+            assert.equal((await update(originalLink)).rowCount, 1);
+          } finally {
+            await db.query('ALTER TABLE local_original_links ENABLE TRIGGER preserve_original_links');
+          }
+          const recovered = await fresh.workspace.process(id, 1);
+          assert.equal(recovered.evidence.followup, 'CONFIRM_VOID');
+          assert.equal((await fresh.workspace.process(id, 1)).taskId, recovered.taskId);
+          const restored = await db.query(
+            'SELECT l.* FROM local_original_links l JOIN local_schedule_tasks t ON t.id=l.task_id WHERE t.receipt_id=$1 AND t.ordinal=1',
+            [id]);
+          assert.deepEqual(restored.rows, [originalLink]);
+        }
         return result;
       } finally {
         await fresh.close();
@@ -1920,6 +1953,7 @@ await browserSandbox(async ({ url, db, root }) => {
     }
     // A partial restore can omit the lookup while preserving the immutable task.
     // A second receipt must never take ownership of that historical pair.
+    await freshVoid('000009949', 'SYN-RESTORE', 'SYN-RESTORE-F8', true);
     const historical = await freshVoid('000009950', 'SYN-HIST', 'SYN-HIST-F8');
     assert.equal(historical.evidence.followup, 'CONFIRM_VOID');
     await db.query('ALTER TABLE local_original_links DISABLE TRIGGER preserve_original_links');

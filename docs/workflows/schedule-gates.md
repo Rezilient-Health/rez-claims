@@ -104,7 +104,9 @@ E -->|Missing, conflicting or reused| ER[Hold for original claim evidence]
 E -->|Verified| Link{Same original across recorded revisions of this receipt and claim?}
 Link -->|Changed| ReviewLink[Claims Review verifies the original before any comparison, void or reversal]
 ReviewLink --> ER
-Link -->|First link or consistent| Identity{Payer control and original agree across files for this employer, group and form?}
+Link -->|First link or consistent| ReceiptLink{All links for the receipt and claim position agree on employer, group, form, original and F8?}
+ReceiptLink -->|No| ReviewLink
+ReceiptLink -->|Yes or no prior link| Identity{Payer control and original agree across files for this employer, group and form?}
 Identity -->|Conflict in either direction| ReviewLink
 Identity -->|First verified pair or consistent| F{Prior payment or 835?}
 F -->|Yes| G[Finance reviews reversal and return exposure]

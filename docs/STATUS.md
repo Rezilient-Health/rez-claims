@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1801 · 1.7 Revenue Integrity · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 2.1 Original claim linkage · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 2.1 Restored identifiers · RP-1724
+
+Reproduced an attempted duplicate insert when both restored identifiers differed from the archived receipt. Recheck every linked revision for that claim position before using a lookup. Claims Review receives conflicting links. The local void exercise verified recovery and repeat processing with a single original association. Workflow review remains open.
+
+Queue navigation, role checks, provider handoff and employee audit passed after #426 locally. #425 passed hosted checks. R08 and R13 still require written edit ownership and follow-up terms. Preserve the original 837 and keep automatic denial disabled.
 
 ## December 24 · 1.7 Archived coding evidence · RP-1801
 
@@ -1123,15 +1129,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.6 Specialist handoff · PR #425 |
-| Current item | 1.7 Revenue Integrity · RP-1801 |
+| Previous item | 1.9 Coding ownership reviewed · R08 open |
+| Current item | 2.1 Original claim linkage · RP-1724 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1801-coding-source / a76b543f |
-| Scope / paths | D3 · Coding and internal mapping requests |
-| Next concrete step | Check role-specific queues and handoff visibility. Verify main after merge. |
-| Next item in phase | 1.8 Role-specific review · RP-1743 |
-| Next queued package | 1.8 Role-specific review · RP-1743 |
+| Branch / base | work/rp-1724-restored-lookup / 8b0c4cf3 |
+| Scope / paths | B2 · Managed replacement and void lookups |
+| Next concrete step | Check unpaid replacement line comparisons. Verify main after merge. |
+| Next item in phase | 2.2 Unpaid replacement comparison · RP-1736 |
+| Next queued package | 2.2 Unpaid replacement comparison · RP-1736 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 575 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
