@@ -73,6 +73,13 @@ export async function checkMixedRates(root, url, db, receipts, first) {
       assert.equal((await read(other)).specialistHold,undefined);
     const task = (await assigned(role));
     assert.deepEqual(task.map(t=>[t.claim,t.receipt]),[[claim.claimId,original]]);
+    // Concurrent reads of the same mixed receipt must retain role-specific projections.
+    await Promise.all(Array.from({ length: 12 }, async (_, i) => {
+      const viewer = [role, 'observer', role === 'finance' ? 'pricing' : 'finance'][i % 3];
+      const result = await read(viewer);
+      assert.equal(result.claimId, claim.claimId);
+      assert.deepEqual(result.specialistHold, viewer === role ? specialist.specialistHold : undefined);
+    }));
     const work = specialist.work;
     const action = role==='finance' ? 'verify_site' : reason==='ZERO_PAY_REVIEW' ? 'verify_policy' : 'verify_rate';
     const recipient = action==='verify_rate' ? 'admin' : 'benefits';

@@ -533,7 +533,7 @@
       [
         "Team owner",
         "Record the handoff",
-        "Open Service clock to check the calendar, target, wait and reminder against the handoff. Require fresh acknowledgment after transfer."
+        "Confirm the service clock and acknowledge each transfer. If employer or role access changes during a save, reopen the queue with current access."
       ],
       [
         "Claims Operations",
