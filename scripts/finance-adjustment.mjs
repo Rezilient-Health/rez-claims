@@ -307,6 +307,48 @@ export async function verifyAdjustment({
   await assert.rejects(workspace.command(other, decision));
   await assert.rejects(workspace.command(pricing, stage));
   await assert.rejects(workspace.command(other, { ...stage, confirmed: false }));
+  // Restore drill in the disposable database. A signature for another
+  // original must not unlock this chain, even if the amount still matches.
+  const approval = (await db.query(
+    "SELECT event_id, authorization_key FROM local_dispute_events WHERE request_id=$1 AND decision='AUTHORIZE'",
+    [task.taskId],
+  )).rows[0];
+  const restoreKey = key => db.query(
+    'UPDATE local_dispute_events SET authorization_key=$1 WHERE event_id=$2', [key, approval.event_id],
+  );
+  const assertHeld = async () => {
+    const held = (await workspace.inbox(other)).rows.find(r => r.taskId === task.taskId);
+    assert.equal(held.reason, 'VERIFY_DISPUTE_HISTORY');
+    assert.deepEqual(held.disputes, []);
+    await assert.rejects(workspace.command(other, stage), /UNVERIFIED_DISPUTE/);
+    assert.equal((await db.query(
+      'SELECT 1 FROM local_correction_chains WHERE authorization_id=$1', [approval.event_id],
+    )).rowCount, 0);
+  };
+  const setAmount = amount => db.query(
+    "UPDATE local_dispute_events SET amount=$1 WHERE request_id=$2 AND decision='OPEN'",
+    [amount, task.taskId],
+  );
+  const setComparison = comparison => db.query(
+    "UPDATE local_dispute_events SET adjustment=$1 WHERE request_id=$2 AND decision IN ('PROPOSE','AUTHORIZE')",
+    [comparison, task.taskId],
+  );
+  await db.query('ALTER TABLE local_dispute_events DISABLE TRIGGER preserve_dispute_events');
+  try {
+    await restoreKey('1'.repeat(64));
+    await assertHeld();
+    await restoreKey(approval.authorization_key);
+    await setAmount(proof.amount + 1);
+    await assertHeld();
+    await setAmount(proof.amount);
+    await setComparison({ ...proof, posting: 'SYN-OTHER' });
+    await assertHeld();
+  } finally {
+    await restoreKey(approval.authorization_key);
+    await setAmount(proof.amount);
+    await setComparison(proof);
+    await db.query('ALTER TABLE local_dispute_events ENABLE TRIGGER preserve_dispute_events');
+  }
   docs.reversal.document += '!';
   await assert.rejects(workspace.command(other, stage));
   docs.reversal.document = docs.reversal.document.slice(0, -1);
