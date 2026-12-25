@@ -22,19 +22,20 @@ export function ProviderReply({billingNpi, claim, disabled, submit, hasDraft, sa
   const method = (value?:string) => value === 'CSV' ? 'Provider CSV' :
     value === 'MANUAL' ? 'Entered by Benefits' : 'Earlier sample';
   const pending = last?.step === 'RECEIVED';
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
+  const [ranges, setRanges] = useState([{start:'', end:''}]);
+  function changeRange(index: number, field: 'start' | 'end', value: string) {
+    setError('');
+    setRanges(rows => rows.map((row, i) => i === index ? {...row, [field]:value} : row));
+  }
   const [extract, setExtract] = useState<{start:string; end:string}[]>();
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
-  const periods = RosterPeriods.safeParse(extract ?? [{start,end}]).data;
+  const periods = RosterPeriods.safeParse(extract ?? ranges).data;
   const duplicate = periods && records.some(r => JSON.stringify(r.periods) === JSON.stringify(periods));
   const ready = periods && !duplicate && !reading && !error;
   async function load(file: File) {
     setReading(true);
     setError('');
-    setStart('');
-    setEnd('');
     setExtract(undefined);
     try {
       if (file.size > 2048) throw Error();
@@ -85,16 +86,36 @@ export function ProviderReply({billingNpi, claim, disabled, submit, hasDraft, sa
       <div className="roster-body">
         <span>Billing NPI · {billingNpi}<br />Service date · {claim.submission?.lines[0]?.serviceDate}</span>
         {extract ? <>
+          <small>Only the CSV periods below will be recorded.</small>
           {extract.map(p=><strong key={p.start+p.end}>{p.start} – {p.end}</strong>)}
           <button className="claim-button" disabled={disabled} onClick={()=>setExtract(undefined)}>Remove CSV</button>
         </> : <>
-          <div className="roster-dates">
-            <label>Effective from<input type="date" value={start} disabled={reading || disabled}
-              onChange={e=>{setError(''); setStart(e.target.value);}} /></label>
-            <label>Through<input type="date" value={end} disabled={reading || disabled}
-              onChange={e=>{setError(''); setEnd(e.target.value);}} /></label>
-          </div>
-          {start && end && !periods && <span role="alert">The end date must be on or after the start date.</span>}
+          {ranges.map(({start,end}, i) => (
+            <div key={i} role="group" aria-label={'Period ' + (i+1)} className="roster-period">
+              {ranges.length > 1 && <div className="period-heading">
+                <strong>Period {i+1}</strong>
+                <button type="button" className="claim-button" disabled={reading || disabled}
+                  aria-label={'Remove period ' + (i+1)}
+                  onClick={() => {setError(''); setRanges(rows => rows.filter((_, n) => n !== i));}}>
+                  Remove
+                </button>
+              </div>}
+              <div className="roster-dates">
+                <label>Effective from<input type="date" value={start} disabled={reading || disabled}
+                  onChange={e=>changeRange(i,'start',e.target.value)} /></label>
+                <label>Through<input type="date" value={end} disabled={reading || disabled}
+                  onChange={e=>changeRange(i,'end',e.target.value)} /></label>
+              </div>
+              {start && end && start > end && <span role="alert">The end date must be on or after the start date.</span>}
+              {start && end && ranges.slice(0,i).some(r => r.start===start && r.end===end) &&
+                <span role="alert">This period is already listed. Remove it or correct the dates.</span>}
+            </div>
+          ))}
+          {ranges.length < 3 && <button type="button" className="claim-button"
+            disabled={!periods || reading || disabled}
+            onClick={() => {setError(''); setRanges(rows => [...rows,{start:'',end:''}]);}}>
+            Add period
+          </button>}
           <label className="claim-button roster-file">Load provider CSV
             <input type="file" accept=".csv,text/csv" disabled={reading || disabled}
               onChange={e=>{const file=e.target.files?.[0]; e.target.value=''; if(file) void load(file);}} />

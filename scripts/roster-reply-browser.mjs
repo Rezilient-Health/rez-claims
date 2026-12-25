@@ -218,9 +218,62 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
       if (process.env.ROSTER_SHOTS) await box.screenshot({
         path:process.env.ROSTER_SHOTS+'new-'+width+'.png'});
     }
-    const fresh = {...receive,version:reopened.version,rosterStep:{...receive.rosterStep,
-      periods:[{start:'2026-04-01',end:'2026-06-30'}]}};
     await assert.rejects(store.command({...receive,version:reopened.version},'benefits'));
+    const period = i => box.getByRole('group',{name:'Period '+i, exact:true});
+    async function enter(i, start, end) {
+      await period(i).getByLabel('Effective from').fill(start);
+      await period(i).getByLabel('Through').fill(end);
+    }
+    const recordResponse = button('Record roster response');
+    await enter(1,'2026-02-01','2026-11-30');
+    await button('Add period').click();
+    assert.ok(await recordResponse.isDisabled());
+    await enter(2,'2026-02-01','2026-11-30');
+    await box.getByText(/already listed/).waitFor();
+    assert.ok(await recordResponse.isDisabled());
+    // Identical periods in a different order must not replay the earlier CSV.
+    await enter(2,'2026-01-01','2026-09-30');
+    await box.getByText(/already reviewed/).waitFor();
+    assert.ok(await recordResponse.isDisabled());
+    await button('Add period').click();
+    assert.equal(await button('Add period').count(),0);
+    await enter(3,'2026-04-01','2026-03-01');
+    await box.getByText(/end date must/).waitFor();
+    assert.ok(await recordResponse.isDisabled());
+    await enter(3,'2026-04-01','2026-06-30');
+    assert.ok(await recordResponse.isEnabled());
+    await button('Remove period 2').click();
+    assert.equal(await period(2).getByLabel('Effective from').inputValue(),'2026-04-01');
+    await upload.setInputFiles('fixtures/provider/roster.csv');
+    await button('Remove CSV').click();
+    assert.equal(await period(1).getByLabel('Through').inputValue(),'2026-11-30');
+    for (const width of [320,768,1440]) {
+      await page.setViewportSize({width,height:900});
+      await period(2).waitFor();
+      assert.ok(await period(2).locator('.period-heading').evaluate(el => {
+        const [title, remove] = Array.from(el.children, node => node.getBoundingClientRect());
+        return title.right <= remove.left && title.top >= remove.top && title.bottom <= remove.bottom;
+      }));
+      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if (process.env.ROSTER_SHOTS) await box.locator('.roster-body').first().screenshot({
+        path:process.env.ROSTER_SHOTS+'periods-'+width+'.png'});
+    }
+    await recordResponse.click();
+    await button('Confirm and save finding').waitFor();
+    const reply = (await current()).updates.at(-1).roster_record;
+    assert.equal(reply.method,'MANUAL');
+    assert.equal(reply.result,'PENDING');
+    assert.deepEqual(reply.periods,[{start:'2026-02-01',end:'2026-11-30'},{start:'2026-04-01',end:'2026-06-30'}]);
+    await box.getByText(rosterNotes.CONFLICT,{exact:true}).first().waitFor();
+    await box.getByLabel(/I compared the provider/).check();
+    await button('Confirm and save finding').click();
+    await box.getByText('Roster reviewed').waitFor();
+    const conflict = await current();
+    assert.equal(conflict.updates.at(-1).roster_record.result,'CONFLICT');
+    assert.deepEqual([conflict.owner,conflict.escalated,conflict.claim,conflict.payment],['BENEFITS',true,'HELD','NONE']);
+    assert.equal(await button('Resolve and return to review').count(),0);
+    const fresh = {...receive,version:conflict.version,rosterStep:{...receive.rosterStep,
+      periods:[{start:'2026-04-01',end:'2026-06-30'}]}};
     await store.command(fresh,'benefits');
     assert.equal((await current()).updates.at(-1).roster_record.result,'PENDING');
     console.log('Roster inspection, reload, dated outcomes, role gates, concurrent submission and held return passed.');

@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.5–7.6 Investigation audit · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1739 · 1.5 Provider roster entry · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Provider roster entry · RP-1739
+
+Benefits can enter the same one to three effective periods as a CSV for a local single-line [provider correction](workflows/provider.md). Keep overlapping entries for a confirmed conflict, reject repeated sets across input methods and restore manual dates after removing a CSV. A conflict stays with Benefits until a corrected response arrives. The original claim and payment hold remain intact. The revised diagram awaits approval.
 
 ## December 23 · Investigation audit · RP-1721 and RP-1790
 
@@ -769,15 +773,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Candidate CI evidence · verified locally |
-| Current item | 7.5–7.6 Investigation audit · RP-1721 |
-| Current status | Local export checks passed · awaiting review |
+| Previous item | 7.5–7.6 Investigation audit · verified locally |
+| Current item | 1.5 Provider roster entry · RP-1739 |
+| Current status | Manual and CSV checks passed locally · awaiting review |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-investigation-audit / 5c8224c |
-| Scope / paths | Review and lifecycle exports · A2, D4 |
-| Next concrete step | Compare manual and assisted evidence gates on returned and multi-line claims. |
-| Next item in phase | 1.5 Manual parity · RP-1739 |
-| Next queued package | 1.5 Manual parity · RP-1739 |
+| Branch / base | work/rp-1739-roster-periods / 29fa3ea |
+| Scope / paths | Benefits roster response · D4 |
+| Next concrete step | Check how Benefits handles partial evidence across service dates on multi-line claims. |
+| Next item in phase | 1.5 Multi-line evidence · RP-1739 |
+| Next queued package | 1.5 Multi-line evidence · RP-1739 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 526 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
