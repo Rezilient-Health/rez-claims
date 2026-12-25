@@ -66,7 +66,16 @@ AJ -->|Yes| R
 AC -->|Expected feed| TT{Exactly one verified receipt and no other matches?}
 TT -->|No| C
 TT -->|Yes| R
-AC -->|Other case| R
+AC -->|Late 835 reply or confirmation| LATE{Original 835 and matching response verified?}
+LATE -->|Missing or pending| C
+LATE -->|999 accepted| R
+LATE -->|Rejected| REJECT{Operations recorded rejection review for this 835?}
+REJECT -->|Yes, retain rejection| R
+REJECT -->|No| C
+AC -->|Reconciliation overdue| REC{Finance matched settlement, acceptance and ledger?}
+REC -->|Yes| R
+REC -->|No| C
+AC -->|No verified recovery path| C
 AD --> R
 AE --> R
 R -->|No| C
@@ -89,3 +98,5 @@ Internal pilot only. The primary role confirms each change manually. A backup ca
 Verify the originating alert team before applying queue assignments. A missing 835 acceptance stays with Operations even when the reported difference involves payment. A confirmed payment mismatch routes to the payment discrepancy queue. Compare original primary and backup assignments across the same queue and revision before replaying each handoff. If they disagree, withhold the board and verify the policy and source alerts.
 
 Open **Service clock** for the calendar, target, reminder, waiting policy, revision and last check. Elapsed minutes round down for display only. A transfer preserves service time. Overdue status survives a later pause. Verify the calendar before relying on a deadline.
+
+For a delayed 835, the trusted internal host identifies the original document and, for an unconfirmed response, the specific archived receipt. Recording a response requires separate review. Operations can close a rejection follow-up only after documenting the rejection review. The original rejection remains in history. Finance verifies settlement and reconciliation separately. Neither action establishes Epic posting. A missing alert, changed evidence or unverified outcome cannot close a case.

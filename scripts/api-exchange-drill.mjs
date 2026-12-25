@@ -407,6 +407,12 @@ async function exercise(transport, response) {
         await assert.rejects(verify(stale), /UNMATCHED_RESPONSE/);
         const delivery = await receipts.delivery(digest(responseKey), listed.revision);
         const ack = { ...await verify(c), receiptId: delivery.receipt_id };
+        const scope = { employer: 'SYN-OPS', batch: id, claim: c.id, documentId,
+          receiptId: ack.receiptId, reason: '835 confirmation overdue' };
+        const outstanding = await store.incidentRecovery(scope);
+        assert.equal(outstanding.alert.recovery, 'CONFIRM_REPLY');
+        assert.equal(outstanding.resolved, false);
+        await assert.rejects(store.incidentRecovery({ ...scope, receiptId: randomUUID() }), /RESPONSE_EVIDENCE_MISMATCH/);
         const pending = { ...c, pendingReply: ack };
         assert.deepEqual(await claim(), pending);
         const pilotPending = pilotEvidence(await get()).find((r) => r.c?.id === c.id);
@@ -477,6 +483,12 @@ async function exercise(transport, response) {
           }
         }
         await move('acknowledge', ack);
+        const decision = await store.incidentRecovery(scope);
+        assert.equal(decision.source, outstanding.source);
+        assert.equal(decision.opened, outstanding.opened);
+        assert.notEqual(decision.alert.digest, outstanding.alert.digest);
+        assert.equal(decision.resolved, response === '999_ACCEPTED');
+        assert.equal(decision.alert.recovery, decision.resolved ? 'REPLY_ACCEPTED' : 'REPLY_REJECTED');
         const recorded = await claim();
         assert.deepEqual(await waiting('CONFIRM_835_REPLY'), []);
         assert.deepEqual(await waiting('RESPONSE_PENDING'), []);
@@ -494,6 +506,7 @@ async function exercise(transport, response) {
         assert.equal(confirmed.outstandingCents, awaiting.outstandingCents);
         assert.equal(confirmed.paidCents, 0);
         await move('acknowledge', ack);
+        assert.deepEqual(await store.incidentRecovery(scope), decision);
         await assert.rejects(
           move('acknowledge', { documentId, response: conflict }),
           /command_conflict/,
@@ -607,6 +620,10 @@ async function exercise(transport, response) {
         };
         await operators.denied('finance', review, 'operations');
         await operators.run('admin', review, 'operations');
+        const reviewedSignal = await store.incidentRecovery({ employer: 'SYN-OPS', batch: id,
+          claim: rejected.id, documentId, reason: 'Response overdue' });
+        assert.equal(reviewedSignal.alert.recovery, 'REJECTION_REVIEWED');
+        assert.equal(reviewedSignal.resolved, true);
         await assert.rejects(operators.run('admin', review, 'operations'), /operation_conflict/);
         await worker.close();
         worker = await localRuns(url, root, lab);

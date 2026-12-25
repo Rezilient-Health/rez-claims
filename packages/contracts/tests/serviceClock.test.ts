@@ -248,3 +248,24 @@ test('service routes validate 835 acceptance and review ownership before queue a
   assert.ok(valid(project('Pickup failed', 'Operations')));
   assert.equal(valid(project('Pickup failed', 'Finance')), false);
 });
+
+test('only verified outcomes can resolve response or reconciliation alerts', () => {
+  const valid = (reason: string, team: string, recovery?: string, resolved = true) =>
+    ServiceBoard.safeParse([{
+      ...item, reason, queue: team === 'Finance' ? 'Payment discrepancy' : 'External follow-up',
+      team: 'Reviewer', initialOwners: policy.owners[item.queue], reference: 'SYN-REPLY',
+      clock: serviceClock(policy, item, [], at(16)), history: [], resolved,
+      alert: { team, recovery, digest: 'b'.repeat(64) },
+    }]).success;
+  for (const reason of ['Response overdue', '835 confirmation overdue']) {
+    assert.ok(valid(reason, 'Operations', 'REPLY_ACCEPTED'));
+    assert.ok(valid(reason, 'Operations', 'REJECTION_REVIEWED'));
+    assert.ok(valid(reason, 'Operations', 'REPLY_REJECTED', false));
+    for (const state of [undefined, 'REPLY_REJECTED', 'MATCH_VERIFIED', 'CONFIRM_REPLY'])
+      assert.equal(valid(reason, 'Operations', state), false);
+    assert.equal(valid(reason, 'Finance', 'REPLY_ACCEPTED'), false);
+  }
+  assert.ok(valid('Reconciliation overdue', 'Finance', 'MATCH_VERIFIED'));
+  assert.equal(valid('Reconciliation overdue', 'Finance', 'MATCH_REQUIRED'), false);
+  assert.equal(valid('Reconciliation overdue', 'Finance', 'REPLY_ACCEPTED'), false);
+});

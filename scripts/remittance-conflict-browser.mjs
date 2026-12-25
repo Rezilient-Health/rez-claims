@@ -1,3 +1,4 @@
+import { followup } from './incident-followup.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -24,8 +25,24 @@ await browserSandbox((lab) =>
     await act('settle', 'finance', { confirmedCents: 12500, bankReference: randomUUID() });
     await worker.tick();
     const doc = (await claim()).documents.find((d) => d.kind === '835');
-    await act('acknowledge', 'admin', { documentId: doc.id, response: '999_ACCEPTED' });
-    await act('reconcile', 'finance');
+    const incident = { batch, claim: id, documentId: doc.id };
+    const response = followup(lab, store, { ...incident, reason: 'Response overdue' });
+    const finance = followup(lab, store, { ...incident, reason: 'Reconciliation overdue' });
+    try {
+      const waiting = await response.start();
+      await assert.rejects(store.incidentRecovery({ ...response.scope, documentId: randomUUID() }));
+      await assert.rejects(store.incidentRecovery(finance.scope), /INVALID_RECONCILIATION/);
+      await act('acknowledge', 'admin', { documentId: doc.id, response: '999_ACCEPTED' });
+      await response.finish(waiting);
+      const closed = await response.current();
+      const matching = await finance.start();
+      await act('reconcile', 'finance');
+      await finance.finish(matching);
+      assert.deepEqual(await response.current(), closed);
+    } finally {
+      await response.close();
+      await finance.close();
+    }
     const original = await claim();
     const reply = original.documents.find((d) => d.kind === '835');
     const api = createApiServer(undefined, undefined, store);
@@ -54,6 +71,8 @@ await browserSandbox((lab) =>
       const check = async (problem) => {
         const c = await claim();
         const summary = (await store.overview()).rows.find((r) => r.id === id);
+        await assert.rejects(store.incidentRecovery(response.scope), /RESPONSE_EVIDENCE_MISMATCH/);
+        await assert.rejects(store.incidentRecovery(finance.scope), /RESPONSE_EVIDENCE_MISMATCH/);
         assert.equal(c.responseProblem, problem);
         assert.equal(summary.responseProblem, problem);
         assert.equal(c.responseIssue, true);
