@@ -92,11 +92,14 @@ AC -->|Yes| V
 AC -->|No| X
 V -->|No| X[Withhold download and refresh]
 V -->|Yes| VerifyFinding[Verify roster, plan and supporting evidence against the linked audit event]
-VerifyFinding --> Y{Current session, confirmation, claim, receipt digest and row count match?}
+VerifyFinding --> PREPARE[Record scope, actor, claim revision, row count and file digest with preparation]
+PREPARE --> Y{Current session, confirmation, claim, receipt digest and row count match?}
 Y -->|Yes| Match{Revisions, actions, roles, amounts and linked decisions match the selected history?}
 Match -->|No| X
 Y -->|No| X
-Match -->|Yes| Z[Separate linked employee actions, simulations and unverified legacy entries]
+Match -->|Yes| BYTES{Exact CSV bytes match the prepared digest?}
+BYTES -->|No| X
+BYTES -->|Yes| Z[Start download and show revision, record count and digest]
 ```
 
 [Guided assistance instructions](../GUIDED_ASSISTANCE.md) cover read-only synthetic evaluation. The comparison adapter remains offline. Human decisions and manual work remain available independently.
@@ -106,3 +109,9 @@ Match -->|Yes| Z[Separate linked employee actions, simulations and unverified le
 Open **Audit trail** on an Operations claim. Search for **archived** or **duplicate file** and open **Receipt evidence**. The archive event identifies the system action on this receipt. A duplicate receipt records another delivery of the file. It does not decide whether two services represent the same encounter.
 
 Compare the event ID, recorded UTC time and file digest with the receipt row of **Claim history**. Review-only exports omit that row. Both exports require consistent archive history. When receipt evidence is unavailable, Operations should verify the source, duplicate link and control events before retrying. Other claim steps remain visible.
+
+### Verify a prepared export
+
+An authorized administrator or observer chooses **Review only** or **Claim history** and confirms the selected claim. Both paths preserve the employee, simulated role or unverified legacy attribution recorded at each step. A preparation event stores the requesting role and available employee reference, claim, scope, time, claim revision, number of data rows and SHA-256 of the exact CSV. Previous preparation events retain unknown file details. The event records preparation only. It cannot prove the browser saved a file.
+
+Compare the displayed revision and row count with the export event. The count excludes the header. Compare the file hash before opening or resaving the CSV in a spreadsheet, since changing line endings changes the digest. The browser checks the file and current session before starting a download. If the check fails, refresh the claim and confirm again. Exports exclude free-text notes, raw claim files, patient names and bank details.

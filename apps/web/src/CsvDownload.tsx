@@ -3,10 +3,10 @@ import { useState, useLayoutEffect, useRef } from 'react';
 
 type Props = {
   path: string;
-  confirmation?: { body: string; checked: boolean; onComplete: () => void };
+  confirmation?: { body: string; checked: boolean; onComplete: (headers: Headers) => void };
   filename: string;
   expected?: string;
-  validate?: (contents: string) => boolean;
+  validate?: (contents: string, response: Headers, blob: Blob) => boolean | Promise<boolean>;
   label: string;
   className?: string;
   notify: (message: string) => void;
@@ -75,7 +75,9 @@ function DownloadButton({
       if (expected !== undefined || validate) {
         const contents = await blob.text();
         if (controller.signal.aborted) return;
-        if (validate && !validate(contents)) {
+        const valid = !validate || await validate(contents, res.headers, blob);
+        if (controller.signal.aborted) return;
+        if (!valid) {
           notify("History changed. Refresh and confirm the selected claim again.");
           refresh();
           return;
@@ -94,7 +96,7 @@ function DownloadButton({
       link.download = filename;
       document.body.append(link);
       link.click();
-      confirmation?.onComplete();
+      confirmation?.onComplete(res.headers);
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
     } catch {

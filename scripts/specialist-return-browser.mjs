@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { manualContinuation } from './manual-continuation.mjs';
 import { referenceTemplate, pricingReturnEvidenceText } from '@rez-claims/contracts';
 import { confirmEvidence } from './investigation-steps.mjs';
@@ -237,9 +238,13 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
       for(const value of ['REVIEW_ESCALATE','REVIEW_NOTE','REVIEW_RETURN','INVESTIGATION_DECLINED','Simulation']) assert.ok(log.includes(value));
       assert.ok(!log.includes(note));
       await timeline.getByText('Review history download started.').waitFor();
+      const verification = timeline.locator('.export-receipt');
+      const digest = value => createHash('sha256').update(value).digest('hex');
+      assert.equal(await verification.locator('code').innerText(), digest(log));
       const scope=timeline.getByLabel('History to export');
       await timeline.getByRole('checkbox').check();
       await scope.selectOption('claim');
+      assert.equal(await verification.count(), 0);
       const download=timeline.getByRole('button',{name:'Download claim history'});
       assert.ok(await download.isDisabled());
       await timeline.getByRole('checkbox').check();
@@ -249,6 +254,10 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
       for(const label of ['FILE_ARCHIVED','ACCEPTED_AND_QUEUED','ZERO_PAY_REVIEW','REVIEW_HELD','INVESTIGATION_DECLINED','REVIEW_RETURN'])assert.ok(csvText.includes(label));
       assert.ok(!csvText.includes(note));
       await timeline.getByText('Claim history download started.').waitFor();
+      assert.equal(await verification.locator('code').innerText(), digest(csvText));
+      assert.ok((await verification.innerText()).includes((csvText.trim().split('\r\n').length-1)+' records'));
+      assert.ok(await timeline.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      if (process.env.TIMELINE_SHOTS) await timeline.screenshot({path:process.env.TIMELINE_SHOTS+'verified-'+width+'.png'});
       if (width===320) {
         const extra=[];
         const track=file=>extra.push(file);
@@ -271,15 +280,21 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
           csvText.replace('"FILE_ARCHIVED"', '"DUPLICATE_RECEIVED"'),
           csvText.replaceAll((await current()).submission.source.sha256, 'a'.repeat(64)),
         ];
-        for (const body of changed) {
-          assert.notEqual(body, csvText);
+        // Even a second valid timestamp must match the prepared bytes.
+        const otherTime = csvText.split('\r\n').map(row => row.includes('"ACCEPTED_AND_QUEUED"')
+          ? row.replace(/"[^"]+"$/, '"2000-01-01T00:00:00.000Z"') : row).join('\r\n');
+        assert.notEqual(otherTime, csvText);
+        for (const body of [...changed, otherTime, csvText]) {
+          if (changed.includes(body)) assert.notEqual(body, csvText);
+          const version = body === csvText ? {} : {'x-report-version':digest(body === otherTime ? csvText : body)};
           await page.route('**/api/review-history.csv',route=>route.fulfill({
-            status:200,contentType:'text/csv',headers:{'content-disposition':'attachment; filename="claim-history-'+id+'.csv"'},body,
+            status:200,contentType:'text/csv',headers:{...version,'content-disposition':'attachment; filename="claim-history-'+id+'.csv"'},body,
           }),{times:1});
           await timeline.getByRole('checkbox').check();
           await download.click();
           await timeline.getByText(/History changed/).waitFor({timeout:5000});
           assert.ok(await download.isDisabled());
+          assert.equal(await verification.count(), 0);
         }
         page.off('download',track);
         assert.equal(extra.length,0);

@@ -447,8 +447,12 @@ export async function reviewTimeline(
         .join(','),
     );
   }
+  const contents = csv.join('\r\n') + '\r\n';
   await tx.audit_events.create({
     data: {
+      export_revision: q.version,
+      export_rows: rows.length,
+      export_sha256: createHash('sha256').update(contents).digest('hex'),
       actor: role,
       employee_id: employee?.employeeId ?? null,
       employee_role: employee?.role ?? null,
@@ -457,5 +461,5 @@ export async function reviewTimeline(
       action: q.lifecycle ? 'PREPARE_CLAIM_HISTORY' : 'PREPARE_REVIEW_HISTORY',
     },
   });
-  return csv.join('\r\n') + '\r\n';
+  return contents;
 }

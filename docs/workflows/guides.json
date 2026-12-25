@@ -400,9 +400,9 @@
     "yes": "Record the human decision, responsible role and evidence reviewed.",
     "no": "Keep the hold with a named team. Request the missing evidence or transfer the question.",
     "evidence": [
-      "Reason for escalation",
-      "Evidence comparison",
-      "Signed findings, reasons and ledger entries"
+      "Escalation reason and evidence comparison",
+      "Signed findings, reasons and ledger entries",
+      "Export revision, row count and file digest"
     ]
   },
   "funding": {
