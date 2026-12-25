@@ -103,6 +103,29 @@ export function PendingProvision({ pending, recorded }: {
   </div>;
 }
 
+export function ProvisionConflict({ row }: { row: PlanFinding }) {
+  if (row.status !== 'Conflicting provisions') return null;
+  return (
+    <div className="plan-route">
+      <strong>Benefits clarification required</strong>
+      <small>{row.service} · Service date {row.date}</small>
+      <small>Ask the plan contact which section applies on this date. Record their written response. Linking and payment stay on hold.</small>
+      {row.conflicts && (
+        <details className="plan-candidates">
+          <summary>Compare {row.conflicts.length} provisions</summary>
+          {row.conflicts.map((entry, index) => (
+            <div key={index}>
+              <strong>{ruleTypes[entry.kind][0]} · Revision {entry.revision}</strong>
+              <small>Section {entry.section} · Document {entry.document}</small>
+              <small><time>{entry.start}</time> through <time>{entry.end}</time></small>
+            </div>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function ClaimPlan({ id, revision, recorded }: { id: string; revision: number; recorded?: PlanReference }) {
   const plan = recorded?.plan;
   const q = useClaimPlan(id, revision);
@@ -122,6 +145,7 @@ export function ClaimPlan({ id, revision, recorded }: { id: string; revision: nu
           ? row.group + ' · ' + row.plan
           : 'Confirm dated enrollment before linking a plan.'}
       </small>}
+      <ProvisionConflict row={row} />
       <ClaimHistory key={id + revision} id={id} />
       {row.routing && (
         <div className="plan-route">

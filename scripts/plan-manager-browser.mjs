@@ -653,6 +653,7 @@ await browserSandbox((lab) =>
             if(process.env.PLAN_SHOTS)await conflict.screenshot({path:process.env.PLAN_SHOTS+'group-'+width+'.png'});
           }
           await page.unroute(lookupUrl);
+          const intact = (await lab.db.query('SELECT owner,escalated,reasons,version FROM local_claims WHERE id=$1',[claim.id])).rows[0];
           await lab.db.query("UPDATE local_claims SET owner='BENEFITS', escalated=true, reasons=array_append(reasons,'PROVIDER_NOT_ON_LIST') WHERE id=$1",[claim.id]);
           const assigned=await store.planReassessments('benefits');
           assert.equal(assigned.length,1);
@@ -666,6 +667,44 @@ await browserSandbox((lab) =>
           assert.equal((await zeroRechecks()).length,1);
           assert.deepEqual(await store.planHistory(claim.id,'reviewer'),history);
           assert.deepEqual(await store.planDecision(decision.id,'sandbox'),recorded);
+          // Exercise conflicting historical publications in this disposable database only.
+          await lab.db.query('UPDATE local_claims SET owner=$2,escalated=$3,reasons=$4,version=$5 WHERE id=$1',
+            [claim.id, intact.owner, intact.escalated, intact.reasons, intact.version]);
+          const competingId = randomUUID();
+          const competingLine = { group, service: 'ZERO', reference: {
+            ...reference, start: '2026-02-01', section: 'C6', version: 'B', kind: 'EXCLUSION',
+          }};
+          await lab.db.query(
+            `INSERT INTO local_plan_events (id,request,version,actor,action,line)
+             VALUES ($1,$1,5,'benefits','propose',$2)`, [competingId, competingLine]);
+          const competingImpact = await store.planImpact(competingId, 'sandbox');
+          // Model inconsistent historical data only. Normal publication may not bypass impact checks.
+          await lab.db.query(
+            `INSERT INTO local_plan_events (request,version,actor,action,line,impact_snapshot)
+             VALUES ($1,5,'admin','publish',$2,$3)`, [competingId, competingLine, competingImpact]);
+          const competingFinding = await store.planFinding(claim.id, 'reviewer');
+          assert.equal(competingFinding.status, 'Conflicting provisions');
+          assert.deepEqual(competingFinding.conflicts.map(x => x.revision).sort(), [4,5]);
+          assert.equal(competingFinding.canLink, false);
+          await assert.rejects(store.planChange({
+            action: 'link', claim: claim.id, revision: competingFinding.revision,
+          }, 'reviewer'), /STALE/);
+          for (const key of ['request','reference','draftBase','linked','candidate']) assert.equal(competingFinding[key], undefined);
+          assert.ok(!JSON.stringify(competingFinding.conflicts).includes(competingId));
+          for (const width of [1440, 768, 320]) {
+            await page.setViewportSize({ width, height: 900 });
+            await open(0);
+            await page.locator('.local-launch').first().waitFor({ state: 'attached' });
+            if (await button('Claim actions').isVisible()) await button('Claim actions').click();
+            const card = page.locator('.plan-route:visible').filter({ hasText: 'Benefits clarification required' }).first();
+            await card.getByText('Compare 2 provisions').click();
+            await card.getByText('Section B5 · Document A').waitFor();
+            await card.getByText('Section C6 · Document B').waitFor();
+            assert.equal(await card.getByRole('link').count(), 0);
+            assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.PLAN_SHOTS) await card.screenshot({path: process.env.PLAN_SHOTS+'provisions-'+width+'.png'});
+          }
+          assert.deepEqual((await lab.db.query('SELECT owner,escalated,reasons,version FROM local_claims WHERE id=$1',[claim.id])).rows[0], intact);
           console.log(
             'Scoped proposal, explicit claim links, role gates, rejection, comparison and unchanged claims passed.',
           );

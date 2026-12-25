@@ -59,7 +59,11 @@ flowchart TD
     CURRENT -->|Yes| PRIOR[Keep prior link in claim history and open the current comparison]
     PRIOR --> E[Show dated provision and remaining evidence check]
     CURRENT -->|No| E
-    D -->|Missing or conflicting| F[Find or create a linked change request]
+    D -->|Missing| F[Find or create a linked change request]
+    D -->|Conflict| COMPARE[Compare the latest revisions for each applicable interval]
+    COMPARE --> CLARIFY[Benefits requests written clarification and records the response. Keep payment on hold]
+    CLARIFY --> RECHECK[Recheck the governing terms after authorized correction]
+    RECHECK --> D
     F --> G{Written authority on file?}
     G -->|No| H[Internal owner requests evidence offline]
     H -->|Response recorded| I[Benefits drafts a version]
@@ -137,6 +141,8 @@ Open decisions are the authoritative plan and enrollment sources, who may publis
 ## Service-date routing · RP-1787
 
 For a single-line plan lookup, Claims Review and Benefits see the enrolled group, plan and provision separately from the dated schedule evidence. A matched provision can coexist with an unavailable rate. The application uses the exact routed version and checks its current signature status and inclusive dates. A signed schedule still requires individual service and rate checks.
+
+For conflicting provisions, open **Compare provisions** under Plan lookup. Compare the type, internal revision, document version, section and dates. Only the latest published revision for each applicable interval is shown. Two publications tied at the latest revision both require review. Earlier replaced revisions remain in history. Benefits obtains written clarification outside the platform. The assisted and manual paths show the same evidence. Neither selects a winner or links a shared change during a conflict. Recheck after an authorized correction. A signed schedule alone cannot resolve the competing provisions.
 
 When the submitted group conflicts with enrollment, Benefits reconciles those records. Withhold the provision and schedule, prevent shared rule linking and route the discrepancy for enrollment clarification. A linked conflict blocks publication. An unlinked conflict stays unresolved and is excluded from reassessment. Preserve earlier decision history. Admin checks a missing employer route. If a route specifies claim types, compare the 837P or outpatient 837I against that scope before showing a schedule. Benefits and Admin investigate mismatches. A route covering both forms still excludes inpatient bills. Older routes without a claim type remain available for reference only. Multiple applicable routes require site evidence. Never infer a health system from the first route. Pricing obtains a missing, unsigned or out-of-period schedule. These checks do not publish plan changes or change payments. Historical signature state requires separate history.
 

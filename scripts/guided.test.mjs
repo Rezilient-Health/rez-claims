@@ -388,6 +388,12 @@ test('dated plan results distinguish absent information, conflict and confirmed 
     const result = resolvePlan(versions, coverage, line);
     assert.equal(result.status, status);
     assert.ok(instruction('lookup/' + result.status));
+    if (status === 'Conflicting provisions') {
+      assert.equal(result.conflicts.length, 2);
+      assert.equal(result.request, undefined);
+      assert.equal(planResponseTask(status).reason, 'CONFLICT');
+      assert.equal(instruction('lookup/' + status).owner, 'Benefits');
+    }
   }
   const key = 'lookup/Missing provision';
   assert.equal(

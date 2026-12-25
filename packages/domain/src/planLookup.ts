@@ -43,11 +43,25 @@ export function resolvePlan(
   const matches = versions.filter((v) => v.line.service === service);
   if (!matches.length) return { group, plan, status: 'Missing provision' } as const;
   // A correction replaces only the exact service interval it was approved for.
-  const periods = new Set(matches.map((m) => m.line.reference.start + '/' + m.line.reference.end));
-  if (periods.size > 1) return { group, plan, status: 'Conflicting provisions' } as const;
-  const latest = Math.max(...matches.map((m) => m.version));
-  const candidates = matches.filter((m) => m.version === latest);
-  if (candidates.length !== 1) return { group, plan, status: 'Conflicting provisions' } as const;
+  const periods = new Map<string, typeof matches>();
+  for (const row of matches) {
+    const { start, end } = row.line.reference;
+    const key = start + '/' + end;
+    const current = periods.get(key);
+    if (!current || row.version > current[0]!.version) periods.set(key, [row]);
+    else if (row.version === current[0]!.version) current.push(row);
+  }
+  const candidates = [...periods.values()].flat();
+  if (candidates.length !== 1) {
+    // Never surface unrelated enrollments, superseded revisions, request IDs or correspondence.
+    const conflicts = candidates.map(({ version, line: { reference } }) => ({
+      revision: version, kind: reference.kind, section: reference.section,
+      document: reference.version, start: reference.start, end: reference.end,
+    })).sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end) ||
+      a.revision - b.revision || a.section.localeCompare(b.section) ||
+      a.document.localeCompare(b.document) || a.kind.localeCompare(b.kind));
+    return { group, plan, status: 'Conflicting provisions', conflicts } as const;
+  }
   const match = candidates[0]!;
   return {
     group,
