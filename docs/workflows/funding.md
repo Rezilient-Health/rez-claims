@@ -64,7 +64,9 @@ TraceCheck -->|Yes| Add[Finance confirms test replenishment separately]
 Add --> C
 C -->|Yes| E[Recheck Finance session before committing the entire batch reservation]
 E --> F[Independent payment authorization]
-F -->|Approved| R{Original client reference lookup}
+F -->|Approved| PIN[Capture reference, amount and pending status together]
+PIN --> R{Look up the original reference}
+R -->|Pending and no record yet| U
 R -->|New instruction and explicit matching absence| Check{Unique reply fields and sufficient confirmed integer cents?}
 Check -->|Yes| ACCESS{Same Finance session at authorization commit?}
 ACCESS -->|No| STOP[Roll back authorization and retain reservation without sending]

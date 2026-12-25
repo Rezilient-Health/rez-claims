@@ -422,7 +422,7 @@
       [
         "Finance approver",
         "Authorize the next step",
-        "Check payee, amount and approval evidence independently before initiating the test payout."
+        "Verify payee, amount and approval independently. For a pending payout, check the original reference without sending again."
       ]
     ],
     "question": "Are funds and authority confirmed?",

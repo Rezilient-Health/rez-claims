@@ -64,16 +64,22 @@ export async function dispatchReserved(
   if (bank.kind !== 'loopback-claims-bank') throw Error('INVALID_TEST_BANK');
   const prepared = await run('inspect');
   if (!prepared) throw Error('INVALID_RESULT');
-  const payment = Object.freeze(prepared.payment);
+  // The adapter can yield while the caller refreshes its view. Pin the
+  // instruction and lookup-only decision together before the first call.
+  const { pending, payment: source } = prepared;
+  const payment = Object.freeze({
+    clientReference: source.clientReference,
+    amountCents: source.amountCents,
+  });
   if (
-    typeof prepared.pending !== 'boolean' ||
+    typeof pending !== 'boolean' ||
     !Number.isSafeInteger(payment.amountCents) ||
     payment.amountCents <= 0 ||
     !payment.clientReference.trim()
   )
     throw Error('INVALID_RESULT');
   let result = await bank.lookup(payment);
-  if (!prepared.pending) {
+  if (!pending) {
     if (result !== null) {
       // A restored snapshot may predate a real authorization in the test bank.
       // Persist the hold under the claim lock before reporting a conflict.

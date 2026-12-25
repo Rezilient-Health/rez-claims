@@ -60,11 +60,25 @@ class ValidationScope(unittest.TestCase):
     def test_drills(self):
         for path, key in DRILLS.items():
             plan = select("pull_request", {path})
-            self.assertTrue(plan[key] and plan["browser"] and plan["build"])
+            self.assertTrue(plan[key] and plan["build"])
+            self.assertEqual(plan["browser"], key != "dispatch_restore")
             self.assertEqual(plan["postgres"], key != "demo")
             self.assertFalse(plan["runtime"])
         plan = select("pull_request", set(DRILLS) | {"apps/web/src/main.tsx", "scripts/stage-schedules.py"})
         self.assertTrue(all(enabled for key, enabled in plan.items() if key != "full"))
+
+    def test_dispatch_restore(self):
+        for path in ("packages/db/src/LocalClaims.ts", "packages/db/src/reviewTimeline.ts",
+                     "packages/domain/src/bank.ts", "packages/integrations/src/SyntheticBank.ts"):
+            plan = select("pull_request", {path})
+            self.assertTrue(plan["dispatch_restore"] and plan["postgres"])
+            self.assertFalse(plan["full"])
+        self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["dispatch_restore"])
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/validate.yml").read_text()
+        self.assertIn("steps.scope.outputs.full != 'true' && steps.scope.outputs.dispatch_restore == 'true'", workflow)
+        import json
+        scripts = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text())["scripts"]
+        self.assertEqual(scripts["test:restore"].count("scripts/dispatch-restore.mjs"), 1)
 
     def test_selector_outputs_match_workflow(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/validate.yml").read_text()

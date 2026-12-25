@@ -1177,7 +1177,7 @@ export function createLocalClaims(
         },
       ],
     });
-    if (['approve', 'reserve', 'initiate', 'review_payout', 'propose_line'].includes(command.action))
+    if (['approve', 'reserve', 'review_payout', 'propose_line'].includes(command.action))
       await requireClosedReview(tx, c, c.events);
     if (command.action === 'propose_line') {
       if (
@@ -1361,6 +1361,9 @@ export function createLocalClaims(
     } else if (action === 'initiate' && payment === 'RESERVED') {
       await requireIndependentFinance(tx, id, 'initiate', employee);
       await verifyBank(tx, id);
+      // Restored bank conflicts can also leave a gap in the claim timeline.
+      // Surface the Finance hold first, then require complete review before dispatch.
+      await requireClosedReview(tx, c, c.events);
       await requireRunLedger(tx, batch_id);
       if (typeof bankStep === 'object' && 'unmatched' in bankStep) {
         const record = bankStep.unmatched;
