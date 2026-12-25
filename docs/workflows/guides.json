@@ -538,7 +538,7 @@
       [
         "Claims Operations",
         "Review overdue work",
-        "Verify the response or rejection review against the original 835. Finance confirms reconciliation separately. Close only with current evidence."
+        "Check the reply against the original 835. Finance confirms reconciliation. For closed cases, match the feed, alert or posting to the signed record."
       ]
     ],
     "question": "Has the responsible team resolved the issue?",

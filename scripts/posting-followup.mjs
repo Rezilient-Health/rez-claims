@@ -265,7 +265,12 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     await assert.rejects(monitor(), /POSTING_HISTORY_CHANGED/);
     intermediate = [reversal];
     await act('close', 3, updated.posting.digest);
-    assert.equal((await monitor())[0].clock.status, 'Closed');
+    const [closedCase] = await monitor();
+    assert.equal(closedCase.clock.status, 'Closed');
+    const changed = structuredClone(closedCase);
+    changed.posting.digest = 'f'.repeat(64);
+    assert.equal(ServiceBoard.safeParse([changed]).success, false, 'different posting at closure');
+    assert.equal(closedCase.history.at(-1).postingDigest, updated.posting.digest);
     const request = { ...scope, count: 4, digest: updated.posting.digest };
     await assert.rejects(monitor.prepareAudit({ ...request, confirmed: false }, employee));
     await assert.rejects(

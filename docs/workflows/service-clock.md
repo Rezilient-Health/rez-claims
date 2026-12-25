@@ -82,7 +82,9 @@ R -->|No| C
 R -->|Yes| QA{Session, employer, employee, role and workspace still valid at commit?}
 QA -->|No| QB[Roll back action and audit together]
 QA -->|Yes| Q[Record employee, source digest and evidence]
-Q -->|Save response received| D
+Q -->|Save response received| Proof{For closed cases, does the signed event match the feed, alert or posting evidence?}
+Proof -->|Yes or still open| D
+Proof -->|No| Disputed[Withhold the board and verify the source history]
 Q -->|Response lost| S[Refresh history before another decision]
 K -->|Request interrupted| S
 S --> SA{History refreshed?}

@@ -376,6 +376,11 @@ export const ServiceBoard = z.array(
         (clock.status === 'Suspended') !== (suspended && clock.status !== 'Overdue') ||
         (!state.closed && (clock.dueAt === null) !== ['Calendar needed', 'Suspended'].includes(clock.status)) ||
         (clock.dueAt !== null && clock.dueAt < row.opened)) return false;
+    if (state.closed) {
+      const closure = history.at(-1);
+      if (closure?.alertDigest !== (row.feed?.digest ?? row.alert?.digest) ||
+          closure?.postingDigest !== row.posting?.digest) return false;
+    }
     if (row.reason === 'Posting discrepancy') {
       const p = row.posting;
       if (!p || row.team !== 'Finance' || row.feed || row.alert) return false;
@@ -409,7 +414,6 @@ export const ServiceBoard = z.array(
       return row.resolved === verified && (row.clock.status !== 'Closed' || verified);
     }
     if (row.posting) return false;
-    if (state.closed && row.alert && history.at(-1)?.alertDigest !== row.alert.digest) return false;
     if (row.reason !== 'Missing feed') {
       if (row.feed || !row.alert) return false;
       const { documents, recovery, job } = row.alert;

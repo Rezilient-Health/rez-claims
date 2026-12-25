@@ -179,6 +179,9 @@ test('queue projections replay suspended transfers and reject stale owners, noti
   }
   const closed = { ...project([...resume, entry('close', 6, 86, 'Reviewer')], 100),
     resolved: true, feed: { ...row.feed, matches: 1, verified: 1 } };
+  assert.equal(ServiceBoard.safeParse([closed]).success, false, 'missing feed closure evidence');
+  Object.assign(closed.history.at(-1)!, { alertDigest: row.feed.digest });
+  assert.equal(ServiceBoard.safeParse([{ ...closed, feed: { ...closed.feed, digest: 'b'.repeat(64) } }]).success, false);
   const open = { ...project(resume, 100), key: 'SYN-OPEN' };
   assert.ok(ServiceBoard.safeParse([closed, open]).success);
   assert.ok(ServiceBoard.safeParse([open, closed]).success);
