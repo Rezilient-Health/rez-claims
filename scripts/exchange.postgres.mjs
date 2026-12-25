@@ -111,15 +111,13 @@ async function exerciseExchange({ url, db }, extended) {
       const unsent = (await claim()).documents.find((d) => d.kind === '835');
       await assert.rejects(store.sent(unsent.id, '0'.repeat(64)));
       const beforePickup = createLocalClaims(url, id);
+      let queued, queuedHash;
       try {
-        const [intent] = await beforePickup.unsent();
-        const { createHash } = await import('node:crypto');
-        await assert.rejects(
-          beforePickup.sent(
-            intent.id,
-            createHash('sha256').update(JSON.stringify(intent.payload)).digest('hex'),
-          ),
-        );
+        [queued] = await beforePickup.unsent();
+        assert.equal(queued.id, unsent.id);
+        await beforePickup.verifyOutbound(queued);
+        queuedHash = createHash('sha256').update(JSON.stringify(queued.payload)).digest('hex');
+        await assert.rejects(beforePickup.sent(queued.id, queuedHash));
       } finally {
         await beforePickup.close();
       }
@@ -144,7 +142,16 @@ async function exerciseExchange({ url, db }, extended) {
       client.fault = undefined;
       await worker.tick();
       assert.equal((await claim()).remit, 'READY');
-      await retry();
+      const exchangeProof = createLocalClaims(url, id);
+      try {
+        await assert.rejects(exchangeProof.verifyOutbound(queued), /INVALID_REMITTANCE/);
+        await assert.rejects(exchangeProof.sent(queued.id, queuedHash), /EXCHANGE_RETRY_REQUIRED/);
+        assert.equal((await claim()).remit, 'READY');
+        await retry();
+        await exchangeProof.verifyOutbound(queued);
+      } finally {
+        await exchangeProof.close();
+      }
       client.fault = 'pickup';
       await worker.tick();
       assert.equal(client.keys.size, baseline + 1);

@@ -3401,6 +3401,19 @@ export function createLocalClaims(
       sha256: string | null;
     }) {
       await checkOutbound(db, doc);
+      if (doc.kind === '835') {
+        // The delivery page can predate a correction or a competing publication.
+        // Compare the exact bytes the worker will serialize, not just the total.
+        const queued = await db.local_documents.findFirst({
+          where: {
+            id: doc.id, claim_id: doc.claim_id, kind: '835', sent_at: null, sha256: null,
+            ...(exchangeId ? { failed_at: null } : {}),
+          },
+          select: { payload: true },
+        });
+        if (!queued || doc.sha256 !== null || JSON.stringify(queued.payload) !== JSON.stringify(doc.payload))
+          throw Error('INVALID_REMITTANCE');
+      }
     },
     // Separate capacity keeps both fresh work and older retries moving.
     // Host S3 exchanges use unsent() and explicit operator retries instead.
@@ -3443,6 +3456,16 @@ export function createLocalClaims(
             where: { id: doc.claim_id }, select: { batch_id: true },
           });
           await lock(tx, claim.batch_id);
+          // Recheck after waiting for the batch. Keep the original row stable
+          // through confirmation, including an idempotent concurrent retry.
+          const [current] = await tx.$queryRaw<{ sha256: string | null; failed_at: Date | null }[]>`
+            SELECT sha256, failed_at FROM local_documents
+            WHERE id=${id}::uuid AND claim_id=${doc.claim_id}::uuid AND kind='835'
+              AND payload=${JSON.stringify(doc.payload)}::jsonb
+            FOR UPDATE`;
+          if (exchangeId && current?.failed_at) throw Error('EXCHANGE_RETRY_REQUIRED');
+          if (!current || (current.sha256 !== null && current.sha256 !== sha256))
+            throw Error('PUBLICATION_DIGEST_MISMATCH');
         }
         if (createHash('sha256').update(JSON.stringify(doc.payload)).digest('hex') !== sha256)
           throw Error('PUBLICATION_DIGEST_MISMATCH');
