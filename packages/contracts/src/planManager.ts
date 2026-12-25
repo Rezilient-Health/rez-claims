@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PlanReason, PlanReference, PlanStep, PolicyAbsence, WrittenReply, writtenSummary } from './planRule.js';
+import { ClarificationRequest, PlanReason, PlanReference, PlanStep, PolicyAbsence, WrittenReply, writtenSummary } from './planRule.js';
 
 const scope = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
 const id = z.uuid();
@@ -390,6 +390,7 @@ export const ClaimPlanHistory = z.object({
       step: PlanStep,
       ruleId: id.optional(),
       reason: PlanReason.optional(),
+      clarification: ClarificationRequest.optional(),
       reference: PlanReference.optional(),
       written: WrittenReply.optional(),
       absence: PolicyAbsence.optional(),

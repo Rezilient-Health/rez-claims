@@ -23,7 +23,7 @@ NY --> NZ[Manual policy review with payment held]
 NX -->|No| NZ
 NZ -->|New written authority| D
 D -->|Unclear| E[Choose reason and send clarification externally]
-E --> EA[Record request and await written clarification]
+E --> EA[Confirm external request and retain wording on hold]
 EA --> D
 D -->|Withdraw| EB[Record reason and retain hold with current owner]
 D -->|Existing rule| EC{Dated group, plan and service match?}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { previousPlanReference, absenceSummary, PolicyAbsence, activeEvidenceUpdate, LocalCommand, planChoices, planNote, planProgress, PlanStep, sampleRuleApplies } from '@rez-claims/contracts';
+import { clarificationRequest, PlanRecord, previousPlanReference, absenceSummary, PolicyAbsence, activeEvidenceUpdate, LocalCommand, planChoices, planNote, planProgress, PlanStep, sampleRuleApplies } from '@rez-claims/contracts';
 
 test('plan reference steps use bounded synthetic statements and require confirmation', () => {
   for (const step of PlanStep.options) {
@@ -91,4 +91,17 @@ test('a clarification retains the latest provision regardless of history order',
   assert.deepEqual(previousPlanReference(history), reference);
   assert.deepEqual(previousPlanReference(history.reverse()), reference);
   assert.equal(previousPlanReference([{revision:1, plan_record:null}]), undefined);
+});
+
+test('clarification preserves confirmed wording and accepts legacy reason-only history',()=>{
+  const entry={step:'CLARIFY',reason:'DATES',confirmed:true,event:crypto.randomUUID(),employee:null};
+  const clarification=clarificationRequest({code:'ZERO',serviceDate:'2026-04-10'},'DATES');
+  assert.equal(clarification.text,'Service ZERO on 2026-04-10. Please confirm the effective dates for the service date shown. Please respond in writing.');
+  assert.equal(PlanRecord.parse(entry).clarification,undefined);
+  assert.deepEqual(PlanRecord.parse({...entry,clarification}).clarification,clarification);
+  for (const change of [{reason:'VERSION'},{step:'CANCEL'},{clarification:{...clarification,text:'Edited'}}])
+    assert.equal(PlanRecord.safeParse({...entry,clarification,...change}).success,false);
+  assert.equal(LocalCommand.safeParse({action:'review_update',id:crypto.randomUUID(),version:1,
+    operation:'NOTE',owner:'BENEFITS',note:planNote('CLARIFY'),planCheck:{
+      step:'CLARIFY',reason:'DATES',confirmed:true,clarification}}).success,false);
 });

@@ -1131,7 +1131,7 @@ function HistoryRows({ id }: { id: string }) {
                   {r.team === 'BENEFITS' ? 'Benefits' : 'Claims Review'} · Revision {r.revision} ·{' '}
                   {new Date(r.at).toLocaleString()}
                 </small>
-                {r.reason && <span>{planReasons[r.reason]}</span>}
+                {r.reason && <span>{r.clarification?.text ?? planReasons[r.reason]}</span>}
                 {r.reference && <span>{planSummary(r.reference)}</span>}
                 {r.written && <small>{writtenSummary(r.written)}</small>}
                 {r.absence && <small>{absenceSummary(r.absence)}</small>}

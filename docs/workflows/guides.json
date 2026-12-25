@@ -362,9 +362,9 @@
         "Verify the signed entry, modifier and units. Document the finding for Claims Review."
       ],
       [
-        "Benefits",
+        "Benefits or Claims Review",
         "Check plan authority",
-        "Identify the provision that supports the outcome or request written clarification."
+        "Identify the provision or obtain written clarification externally. Confirm the request wording and keep the hold."
       ]
     ],
     "question": "Is zero payment supported by a verified rule?",

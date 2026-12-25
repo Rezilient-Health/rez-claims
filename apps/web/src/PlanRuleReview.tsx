@@ -2,7 +2,7 @@ import { ClaimPlan, ProvisionConflict, PendingProvision, useClaimPlan } from './
 import { decisions } from './decisionLibrary.js';
 import { useState } from 'react';
 import {
-  previousPlanReference, WrittenReply, writtenSummary, clarificationReasons, withdrawalReasons, planReasons, PlanReason, planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
+  previousPlanReference, WrittenReply, writtenSummary, clarificationRequest, clarificationReasons, withdrawalReasons, planReasons, PlanReason, planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
   canRecordPolicyAbsence, PolicyAbsence, planResponseTask, ruleTypes, planSummary, type LocalCommand, type LocalRuns, type PlanStep,
 } from '@rez-claims/contracts';
 
@@ -140,7 +140,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
     </p>}
     {previous === 'CLARIFY' && !choice && <div className="zero-finding" role="status">
       <strong>Awaiting clarification</strong>
-      <span>{saved?.reason && planReasons[saved.reason]}</span>
+      <span>{saved?.clarification?.text ?? (saved?.reason && planReasons[saved.reason])}</span>
       <small>Record the reply when it arrives. Payment stays on hold.</small>
     </div>}
     {!choice && !comparing && previous!=='CLARIFY' && <div className="zero-finding" aria-live="polite">
@@ -244,8 +244,8 @@ export function PlanRuleReview({claim,disabled,submit}: {
         </select>
       </label>
       {clarifying ? <>
-        {reason && <label>Request for the plan administrator
-          <textarea readOnly rows={5} value={'Service '+lines[0]?.code+' on '+lines[0]?.serviceDate+'. '+planReasons[reason]+' Please respond in writing.'}/>
+        {reason && line?.code && Object.hasOwn(clarificationReasons,reason) && <label>Request for the plan administrator
+          <textarea readOnly rows={5} value={clarificationRequest(line,reason).text}/>
         </label>}
         <small>Send this through the approved external channel, then record the request here. No message is sent automatically.</small>
       </> : <p>The request will close. The claim stays on hold with {claim.escalated ? 'Benefits' : 'Claims Review'}. Prior responses remain in history.</p>}

@@ -4,7 +4,7 @@ import { deliveryRecovery } from './deliveryRecovery.js';
 import { isDeepStrictEqual } from 'node:util';
 import { checkedInvestigationSteps, reviewTimeline } from './reviewTimeline.js';
 import { localFundingExample, type DeliveryCase, type TimelineRequest } from '@rez-claims/contracts';
-import { clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
+import { clarificationRequest, clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
 import { SupportRecord as SavedSupport } from '@rez-claims/contracts';
 import { recordPlanSupport } from './planSupport.js';
@@ -836,7 +836,9 @@ export function createLocalClaims(
           if (match.status !== 'Matched' || match.request !== link || match.revision !== c.version ||
               !isDeepStrictEqual(match.reference, reference)) throw Error('STALE');
         }
-        planRecord = { ...(written && { written }), ...(absence && {absence}), ...(reason && { reason }), ...(link && { ruleId:link }), step:planStep, confirmed:true, event:randomUUID(), employee:employee?.employeeId ?? null,
+        planRecord = {
+          ...(planStep === 'CLARIFY' && reason && {clarification:clarificationRequest(canonical.lines[0]!,reason)}),
+          ...(written && { written }), ...(absence && {absence}), ...(reason && { reason }), ...(link && { ruleId:link }), step:planStep, confirmed:true, event:randomUUID(), employee:employee?.employeeId ?? null,
           ...(reference && {reference})};
       } else {
         if (note.startsWith(planPrefix)) throw Error('INVALID_REVIEW_UPDATE');

@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1787 · 3.2 Competing plan provisions · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 · 3.3 Written clarification · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Written clarification · RP-1738
+
+Claims Review and Benefits can read the confirmed request in plan history, the pending claim and audit CSV. The service and date come from the verified submission. Older records retain their reason only. The reviewer confirms external contact. No delivery, response, plan change or payment is inferred.
 
 ## December 23 · Competing plan provisions · RP-1787
 
@@ -805,15 +809,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.1 Reference reuse and rate overlaps · PR #358 |
-| Current item | 3.2 Competing plan provisions · RP-1787 |
+| Previous item | 3.2 Competing plan provisions · PR #359 |
+| Current item | 3.3 Written clarification · RP-1738 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1787-provision-conflicts / 1fa7738 |
-| Scope / paths | Dated plan lookup, claim comparison and evidence · C2 |
-| Next concrete step | Verify competing terms, withheld links and clarification guidance. |
-| Next item in phase | 3.3 Written clarification · RP-1738 |
-| Next queued package | 3.3 Written clarification · RP-1738 |
+| Branch / base | work/rp-1738-clarification-history / 9825859 |
+| Scope / paths | Clarification wording, claim history and audit export · D3 |
+| Next concrete step | Verify recorded wording for both teams and older reason-only records. |
+| Next item in phase | 3.4 Rule authoring · RP-1787 |
+| Next queued package | 3.4 Rule authoring · RP-1787 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 539 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

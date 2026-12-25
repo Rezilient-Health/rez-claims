@@ -36,12 +36,13 @@ export const ruleTypes = {
   EXCLUSION: ['Coverage exclusion','Verify that the exclusion applies and check for exceptions.'],
   COST_SHARE: ['Member cost share','Check the deductible, accumulators and member responsibility.'],
 } as const;
-export const clarificationReasons = {
+const wordingV1 = {
   DATES: 'Please confirm the effective dates for the service date shown.',
   VERSION: 'Please provide the governing plan ID, section and document version.',
   CONFLICT: 'Please reconcile the conflicting provisions and identify which applies.',
   ENROLLMENT: 'Please confirm the employer group and plan enrollment for this service date.',
 } as const;
+export const clarificationReasons = Object.freeze({...wordingV1});
 export const withdrawalReasons = {
   DUPLICATE: 'Another request covers this question.',
   WRONG_SOURCE: 'The request went to the wrong source.',
@@ -74,13 +75,26 @@ export const WrittenReply = PolicyAbsence.pick({source:true, received:true}).ext
 export function writtenSummary(reply:z.infer<typeof WrittenReply>){
   return 'Authority '+reply.authority+' · Reference '+reply.source+' · Received '+reply.received;
 }
+// Freeze this wording for v1. Future templates require their own version.
+export function clarificationRequest(line:{code:string|null;serviceDate:string}, reason:z.infer<typeof PlanReason>) {
+  if (!line.code || !Object.hasOwn(wordingV1, reason)) throw Error('INVALID_REVIEW_UPDATE');
+  const prompt = wordingV1[reason as keyof typeof wordingV1];
+  return {version:1 as const, service:line.code, serviceDate:line.serviceDate,
+    text:'Service '+line.code+' on '+line.serviceDate+'. '+prompt+' Please respond in writing.'};
+}
+export const ClarificationRequest = z.strictObject({
+  version:z.literal(1), service:identifier, serviceDate:z.iso.date(), text:z.string().max(240),
+});
 export const PlanRecord = z.strictObject({
+  clarification:ClarificationRequest.optional(),
   written:WrittenReply.optional(),
   absence:PolicyAbsence.optional(),
   step:PlanStep, reference:PlanReference.optional(), confirmed:z.literal(true),
   reason:PlanReason.optional(), ruleId:z.uuid().optional(),
   event:z.uuid(), employee:z.uuid().nullable(),
-}).refine(validPolicyAbsence);
+}).refine(validPolicyAbsence).refine(({clarification,step,reason}) => !clarification ||
+  (step==='CLARIFY' && !!reason && Object.hasOwn(wordingV1,reason) && !!clarification.service &&
+   clarification.text===clarificationRequest({code:clarification.service,serviceDate:clarification.serviceDate},reason).text));
 export type PlanRecord = z.infer<typeof PlanRecord>;
 export function planSummary(r:PlanReference) {
   return ruleTypes[r.kind][0]+' · '+r.plan+' · Section '+r.section+' · Version '+r.version+' · '+r.start+' to '+r.end;
