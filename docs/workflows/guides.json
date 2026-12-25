@@ -446,7 +446,7 @@
       [
         "Integrations",
         "Deliver the file",
-        "Match the queued 835 before placing it on outbound S3 for FinThrive. Recheck the file and approval before confirming delivery. If they differ, check the existing copy before retrying."
+        "Check the 835 and approval before delivery to FinThrive. On retry, verify the digest and one worker publication for this route. Investigate conflicting records before sending again."
       ],
       [
         "Claims Operations",

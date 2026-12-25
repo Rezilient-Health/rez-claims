@@ -1,3 +1,4 @@
+import { publicationFields, workerPublication, type PublicationAudit as Audit } from './publicationAudit.js';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { type AcknowledgmentProblem, parseCanonicalClaim } from '@rez-claims/contracts';
@@ -59,7 +60,7 @@ export async function verifyAcknowledgments(
       entity_id: { in: row.documents.map((d) => d.id) },
       action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] },
     },
-    select: { entity: true, entity_id: true, actor: true, action: true, employee_id: true, employee_role: true },
+    select: publicationFields,
   });
   // During confirmation only this document has just been marked sent inside
   // the transaction. Its audit follows this check. Never exempt its sibling.
@@ -83,7 +84,6 @@ type Document = Response & {
   failed_at: Date | string | null;
   sha256: string | null;
 };
-type Audit = { employee_id: string | null; employee_role: string | null; entity: string; entity_id: string; actor: string; action: string };
 type Intake = {
   verified: boolean;
   job_id: string | null;
@@ -163,7 +163,6 @@ function publicationProblems(
   s3: boolean,
   allowPending: boolean,
 ) {
-  const action = s3 ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION';
   const issues: AcknowledgmentProblem[] = [];
   for (const d of documents) {
     const records = audits.filter((a) => a.entity_id === d.id);
@@ -172,12 +171,7 @@ function publicationProblems(
     if (
       !d.sent_at ||
       d.failed_at ||
-      records.length !== 1 ||
-      records[0]?.entity !== 'local_document' ||
-      records[0]?.actor !== 'worker' ||
-      records[0].employee_id !== null ||
-      records[0].employee_role !== null ||
-      records[0]?.action !== action
+      !workerPublication(records, s3)
     )
       issues.push({ kind, reason: 'DELIVERY' });
     else if (d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex'))
