@@ -6,7 +6,7 @@ import { postCommand, useWorkspaceSubmit } from './commandAccess.js';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   allowed, combinedRosterHolds,
-  reviewDecision, returnedReferral,
+  reviewDecision, returnedReferral, investigationReadback,
   investigationPrefix, reviewEvidenceText, pricingReturnEvidenceText,
   ownsEscalation,
   type Claim,
@@ -352,10 +352,16 @@ export function InvestigationPlan({
         try {
           const current = await context.refreshClaim();
           if (!current || current.version !== context.claim.version) return;
-          const recorded = current.investigationSteps?.some(s =>
-            s.review_id === id && s.step === action && s.revision === current.version);
+          const expected = action === 'DECLINED' ? note?.slice(investigationPrefix.length)
+            : resolution ? pricingReturnEvidenceText : reviewEvidenceText;
+          if (!expected) return;
+          const status = investigationReadback(context.claim, current, id, action, expected);
+          if (status === 'CONFLICT') {
+            report('The audit record does not match this review. Check the audit trail before continuing. No retry was sent.');
+            return;
+          }
           const label = action === 'REVIEWED' ? 'Evidence confirmation' : 'Decline';
-          report(recorded ? label + ' saved. No claim action was taken.'
+          report(status === 'SAVED' ? label + ' saved. No claim action was taken.'
             : label + ' was not found in the refreshed audit trail. No retry was sent.');
           setRefreshed(true);
         } catch {

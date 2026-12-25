@@ -42,7 +42,8 @@ T -->|Insufficient or conflicting| N
 T -->|Supported| D
 D -->|Decline| Manual[Open manual review for this claim and keep the team choice explicit]
 D -->|No confirmation response| Readback[Refresh claim and check the exact audit event without retrying]
-Readback -->|Current revision| Manual
+Readback -->|Exact event or confirmed absence on current revision| Manual
+Readback -->|Conflicting sign-off or evidence| Unknown
 Readback -->|Unavailable or changed| A
 Manual --> C
 D -->|Approve suggestion| AA{Same signed review, employee, team, revision and evidence?}
