@@ -14,7 +14,10 @@ K --> G
 F --> G[Cap optional service copay at remaining allowance]
 G --> H[Apply coinsurance to remainder and balance cents]
 H --> I[Compare member and plan shares without posting]
-I --> J1[Compare closing subscriber, dependent and family credits for each changed year]
+I --> T{Multiple active services on one date?}
+T -->|Yes| R[Reverse ties and compare service costs against entry order]
+T -->|No| J1
+R --> J1[Compare closing subscriber, dependent and family credits for each changed year]
 J1 -->|Late service, reversal or corrected opening| B
 ```
 

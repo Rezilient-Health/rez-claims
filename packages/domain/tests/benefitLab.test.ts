@@ -6,6 +6,7 @@ import {
   percentagePreview,
   openingImpact,
   benefitImpact,
+  sameDayComparison,
   simulateBenefits,
 } from '@rez-claims/domain/benefit-lab';
 
@@ -362,4 +363,26 @@ test('late family service and reversal restore both shares without altering the 
     assert.deepEqual(final.balances, initial.balances);
     assert.equal(final.replays, 1);
   }
+});
+
+test('same-day order can redistribute credit without changing total cost', () => {
+  const { result, comparison } = sameDayComparison(plan, opening, [first, second, second]);
+  assert.deepEqual(result, simulateBenefits(plan, opening, [first, second, second]));
+  assert.equal(comparison?.services.length, 2);
+  assert.equal(comparison?.memberDelta, 0);
+  assert.equal(comparison?.planDelta, 0);
+  assert.deepEqual(comparison?.credits, [{
+    from: { year: 2026, Subscriber: 10000, Dependent: 5000 },
+    to: { year: 2026, Subscriber: 6000, Dependent: 9000 },
+  }]);
+  for (const events of [[first, first], [first, second, reverse], [first, {...second, date:'2027-03-10'}]])
+    assert.equal(sameDayComparison(plan, opening, events).comparison, undefined);
+  assert.equal(sameDayComparison(plan, [], [first, second]).comparison, undefined);
+});
+
+test('a capped copay changes plan and member shares in opposite directions', () => {
+  const { comparison } = sameDayComparison({ ...plan, copay: 2500 }, opening, [first, { ...second, allowed: 4000 }]);
+  assert.equal(comparison?.memberDelta, -800);
+  assert.equal(comparison?.planDelta, 800);
+  assert.deepEqual(comparison?.services.map(({ row, alternative }) => [row.copay, alternative.copay]), [[2500,2500],[1000,0]]);
 });

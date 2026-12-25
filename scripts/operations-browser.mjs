@@ -1477,7 +1477,7 @@ operations: try {
   await standard.getByText('Member $960.00', { exact: true }).waitFor();
   await checkPhonePanel(p, standard);
   await button('Replay SYN-2').click();
-  assert.equal(await sameDay.locator('.op-line').count(), 2);
+  assert.equal(await sameDay.locator('.same-day-service').count(), 2);
   await button('Reverse SYN-2').click();
   assert.equal(await sameDay.count(), 0);
   await button('Reset examples').click();
