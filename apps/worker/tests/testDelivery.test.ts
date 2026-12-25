@@ -110,6 +110,31 @@ for (const form of ['837P', '837I'] as const)
         const digest = createHash('sha256').update(buildTestRemittance(next, config)).digest('hex');
         return publishTest835(files, next, config, { ...approved, digest });
       };
+      // A restored outbound file can outlive both private indexes.
+      const indexes = [join(root, 'archive', 'approval-' + control + '.json'),
+        join(root, 'archive', 'trace-' + createHash('sha256').update(trace).digest('hex') + '.json')];
+      const outbound = join(root, 'outbound', receipt.key);
+      const stored = await readFile(indexes[0]!);
+      try {
+        await writeFile(outbound, 'damaged');
+        await assert.rejects(reissue('000000108', 'SYN-T8'), /VERIFY_PUBLICATION/);
+        await writeFile(outbound, bytes);
+        for (const path of indexes) await rm(path);
+        await assert.rejects(reissue('000000108', trace), /VERIFY_PUBLICATION/);
+        assert.deepEqual(await readdir(join(root, 'outbound')), [receipt.key]);
+        for (const patch of [{ role: 'claims' }, { confirmed: false }, { employee: '' },
+          { revision: '' }, { timing: 'SETTLEMENT', milestone: 'INITIATED' }]) {
+          const damaged = { ...receipt, ...patch };
+          for (const path of indexes) await writeFile(path, JSON.stringify(damaged));
+          await assert.rejects(reissue('000000108', 'SYN-T8'), /VERIFY_PUBLICATION/);
+          const at = { ...receipt, at: 2 };
+          assert.deepEqual(testDeliveryStatus(damaged as typeof receipt, 1, 3, 4, at,
+            { ...at, response: '999_ACCEPTED' }), { status: 'Verify exchange evidence', late: true });
+        }
+      } finally {
+        await writeFile(outbound, bytes);
+        for (const path of indexes) await writeFile(path, stored);
+      }
       // Matching indexes alone cannot substitute for the original release.
       const archivePath = join(root, 'archive', digest + '.bin');
       try {

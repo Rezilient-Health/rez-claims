@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1746 · 5.5 Remittance generation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1747 · 5.6 Release and delivery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Release and delivery · RP-1747
+
+Reconcile each remaining outbound test 835 with private release evidence before another publication. Require the recorded Finance role, explicit confirmation, test identity and compatible release milestone. Conflicting receipts leave the acknowledgment clock running. A pickup alone does not establish acknowledgment or Epic posting. FinThrive certification remains open.
 
 ## December 23 · Remittance generation · RP-1746
 
@@ -659,15 +663,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.4 Ledger and settlement · awaiting review |
-| Current item | 5.5 Remittance generation · RP-1746 |
+| Previous item | 5.5 Remittance generation · awaiting review |
+| Current item | 5.6 Release and delivery · RP-1747 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1746-copay-service-evidence / 43c7ddf |
-| Scope / paths | 835 copay evidence after service corrections · F1 |
-| Next concrete step | Verify authorization, pickup and response timing against archived 835 evidence. |
-| Next item in phase | 5.6 Release and delivery · RP-1747 |
-| Next queued package | 5.6 Release and delivery · RP-1747 |
+| Branch / base | work/rp-1747-release-records / 9dc492e |
+| Scope / paths | 835 outbound recovery and authorization · F2 |
+| Next concrete step | Compare HB and PB service, adjustment and posting evidence against the original 835. |
+| Next item in phase | 5.7 Epic crosswalk · RP-1803 |
+| Next queued package | 5.7 Epic crosswalk · RP-1803 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 509 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

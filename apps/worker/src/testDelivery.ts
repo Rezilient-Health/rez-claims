@@ -15,6 +15,23 @@ type Release = {
 };
 const hash = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
+const syntheticId = (value: unknown) =>
+  typeof value === 'string' && /^SYN-[A-Z0-9-]{1,32}$/.test(value);
+
+function authorized(record: Record<string, unknown>) {
+  return record.confirmed === true && record.role === 'finance' &&
+    syntheticId(record.employee) && syntheticId(record.revision) &&
+    (record.timing === 'INITIATION' || record.timing === 'SETTLEMENT') &&
+    (record.milestone === 'SETTLED' ||
+      (record.timing === 'INITIATION' && record.milestone === 'INITIATED'));
+}
+
+function validReceipt(receipt: Record<string, unknown>) {
+  return authorized(receipt) && syntheticId(receipt.trace) &&
+    typeof receipt.key === 'string' && /^test-[0-9]{9}\.835$/.test(receipt.key) &&
+    typeof receipt.digest === 'string' && /^[a-f0-9]{64}$/.test(receipt.digest);
+}
+
 // Trusted rehearsal host only. Preserve one authorization per interchange before
 // publishing. Repeated calls cannot silently change the reviewer or profile.
 export async function publishTest835(
@@ -29,15 +46,9 @@ export async function publishTest835(
     !(files instanceof LocalFolderExchangeAdapter) ||
     !release ||
     release.route !== 'local-test' ||
-    release.confirmed !== true ||
-    release.role !== 'finance' ||
-    typeof release.employee !== 'string' ||
-    !/^SYN-[A-Z0-9-]{1,32}$/.test(release.employee) ||
+    !authorized(release) ||
     release.revision !== profile.revision ||
-    release.digest !== digest ||
-    !['INITIATION', 'SETTLEMENT'].includes(release.timing) ||
-    !['INITIATED', 'SETTLED'].includes(release.milestone) ||
-    (release.timing === 'SETTLEMENT' && release.milestone !== 'SETTLED')
+    release.digest !== digest
   )
     throw Error('RELEASE_HELD');
   const control = batch.control;
@@ -54,7 +65,8 @@ export async function publishTest835(
     confirmed: release.confirmed,
   };
   const proof = Buffer.from(JSON.stringify(receipt));
-  await files.assertTraceAvailable(receipt.trace, control, (original, savedControl, savedTrace) => {
+  await files.assertTraceAvailable(receipt.trace, control, (original, savedControl, savedTrace, prior) => {
+    if (!validReceipt(prior)) return false;
     const { segments } = inspectEnvelope(original, { usage: 'T', versions: ['005010X221A1'] });
     const traces = segments.filter(row => row[0] === 'TRN');
     return segments[0]?.[13] === savedControl &&
@@ -102,6 +114,7 @@ export function testDeliveryStatus(
   // Only a correlated, recognized response can stop the clock.
   const late = now > due;
   if (
+    !validReceipt(receipt) ||
     (pickup && !matches(pickup)) ||
     (reply && (!matches(reply) || !pickup || reply.at < pickup.at))
   )

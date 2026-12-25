@@ -14,7 +14,7 @@ Mods -->|No| Rate[Finance pricing team reviews original service and reprices cor
 Rate --> B
 Mods -->|Yes| J{Release authorized for this route?}
 J -->|No| K[Retain test evidence without delivery]
-J -->|Yes| Proof{Each surviving approval and trace record matches the archived 835?}
+J -->|Yes| Proof{Finance approval, timing and any outbound copy match the archived 835?}
 Proof -->|Missing or disputed| O
 Proof -->|Verified or first release| N{Payment trace and interchange control still paired across both indexes?}
 N -->|New pair| C[Rezilient places 835 in outbound S3]

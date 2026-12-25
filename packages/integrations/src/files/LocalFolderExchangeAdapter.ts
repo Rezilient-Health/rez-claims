@@ -210,8 +210,18 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
   async assertTraceAvailable(
     trace: string,
     control: string,
-    matchesArchive: (bytes: Uint8Array, control: string, trace: string) => boolean,
+    matchesArchive: (bytes: Uint8Array, control: string, trace: string,
+      receipt: Record<string, unknown>) => boolean,
   ) {
+    // Snapshot managed files before reading the indexes. Publication always
+    // writes both indexes first. A pickup can remove an outbound file at any time.
+    const outstanding = new Map<string, string>();
+    await this.path('outbound', 'directory-check');
+    for (const key of await readdir(join(this.root, 'outbound'))) {
+      if (!/^test-[0-9]{9}\.835$/.test(key)) continue;
+      const digest = await this.outboundDigest(key);
+      if (digest !== null) outstanding.set(key, digest);
+    }
     await this.path('archive', 'directory-check');
     const keys = await readdir(join(this.root, 'archive'));
     const byControl = new Map<string, Buffer>();
@@ -237,8 +247,11 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
           continue;
         }
         const original = await this.readVerifiedArchive(prior.digest);
-        if (!original || !matchesArchive(original, priorControl, priorTrace))
+        if (!original || !matchesArchive(original, priorControl, priorTrace, prior))
           throw Error('VERIFY_PUBLICATION');
+        const file = outstanding.get(match[0]);
+        if (file !== undefined && file !== prior.digest) throw Error('VERIFY_PUBLICATION');
+        outstanding.delete(match[0]);
         byControl.set(priorControl, proof);
         byTrace.set(priorTrace, proof);
       } catch {
@@ -247,6 +260,7 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
       if ((priorTrace === trace) !== (priorControl === control))
         throw Error('OBJECT_CONTENT_CONFLICT');
     }
+    if (outstanding.size) throw Error('VERIFY_PUBLICATION');
   }
 
   async verifyApproval(control: string, proof: Uint8Array) {
