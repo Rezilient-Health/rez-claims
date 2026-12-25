@@ -43,6 +43,29 @@ function riskIds(references) {
   });
 }
 
+// Separate evidence by decision, even when the coordinator or source is shared.
+// Each entry points at the underlying scope item and its current workflow.
+const finance = [
+  ['HB payee', '5.1', 'RP-1750', 'funding', ['R01', 'R03', 'R05'], 'Finance and contracting',
+    'Verify the dated facility mapping, billing identifiers, location and independently enrolled account.'],
+  ['PB payee', '5.1', 'RP-1750', 'funding', ['R02', 'R03', 'R05'], 'Finance and contracting',
+    'Verify group versus rendering provider, dated contract, alternate payee rules and account changes.'],
+  ['Payment grouping', '5.2', 'RP-1750', 'funding', ['R04'], 'Finance and Integrations',
+    'Document permitted HB and PB combinations per funding account, payee, transaction and 835.'],
+  ['Bank method', '5.3', 'RP-1750', 'settlement', ['R05', 'R12'], 'Treasury and Finance',
+    'Confirm funding source, transfer method, enrollment verification, trace lookup and uncertain outcomes.'],
+  ['Release authority', '5.10', 'RP-1750', 'funding', ['R05', 'R12'], 'Treasury and Finance',
+    'Name independent preparation and approval roles, limits, revocation and release controls.'],
+  ['835 timing', '5.6', 'RP-1747', 'remit', ['R12'], 'Finance and Integrations',
+    'Confirm initiation or settlement, pickup deadline, response owner and failed payment handling.'],
+  ['Zero payment', '4.8', 'RP-1738', 'zero', ['R07', 'R11', 'R12'], 'Benefits and Finance',
+    'Confirm valid zero versus missing rule, responsibility, adjustment codes and no-payment remittance policy.'],
+  ['Returns and recovery', '2.9', 'RP-1802', 'settlement', ['R09', 'R12'], 'Finance',
+    'Document dispute, reversal, recovery and reissue authority with duplicate prevention and independent approval.'],
+  ...['HB', 'PB'].map(form => [form + ' Epic posting', '5.7', 'RP-1803', 'posting', ['R11'], 'Integrations and Finance',
+    'Obtain separate ' + form + ' posting results, adjustment mappings, unresolved workqueues and named Epic sign-off.']),
+];
+
 export function packet(commit, readiness, scope, register, diagrams, signed) {
   assert.match(commit, /^[0-9a-f]{40}$/);
   const checklist = rows(readiness);
@@ -151,7 +174,16 @@ export function packet(commit, readiness, scope, register, diagrams, signed) {
         ? 'revision changed'
         : 'missing record',
   }));
-  return { commit, deployment: 'HOLD', decisions, risks, packages, revisions };
+  const financeDecisions = finance.map(([name, item, ticket, workflow, riskIds, proposedCoordinator, required]) => {
+    const revision = revisions.find(r => r.id === workflow);
+    assert.ok(revision, 'Missing Finance workflow');
+    assert.equal(items.find(i => i.id === item)?.ticket, ticket, 'Unexpected Finance scope assignment');
+    assert.ok(riskIds.every(id => risks.some(r => r.id === id)), 'Unknown Finance risk');
+    return { name, item, ticket, workflow, workflowRevision: revision.revision, riskIds,
+      proposedCoordinator, required, decision: 'unverified' };
+  });
+  unique(financeDecisions.map(d => d.name), 10);
+  return { commit, deployment: 'HOLD', decisions, financeDecisions, risks, packages, revisions };
 }
 
 // Review references only. Never import a supplied decision into the checklist.
@@ -172,10 +204,12 @@ export function inspectEvidence(
   if (!ref(environment) || !ref(configurationRevision) || !Array.isArray(rows))
     throw Error('Invalid evidence context');
   for (const [i, row] of rows.entries()) {
+    const definition = result.decisions.find(g => g.name === row?.name);
     if (
-      !row ||
-      Object.keys(row).length !== 9 ||
-      !result.decisions.some((g) => g.name === row.name) ||
+      !definition ||
+      Object.keys(row).length !== (definition.workflowRevision ? 10 : 9) ||
+      (definition.workflowRevision && (typeof row.workflowRevision !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(row.workflowRevision))) ||
       records.has(row.name) ||
       ![row.owner, row.environment, row.configurationRevision, row.evidenceLocation].every(ref) ||
       typeof row.commit !== 'string' ||
@@ -188,16 +222,24 @@ export function inspectEvidence(
       throw Error('Invalid evidence at row ' + (i + 1));
     records.set(row.name, row);
   }
-  function status(row) {
+  function status(row, workflowRevision) {
     if (!row) return 'missing';
     if (row.commit !== result.commit) return 'candidate changed';
     if (row.environment !== environment) return 'environment changed';
     if (row.configurationRevision !== configurationRevision) return 'configuration changed';
+    if (row.workflowRevision !== workflowRevision) return 'workflow changed';
     if (Date.parse(row.recordedAt) > now) return 'future record';
     if (Date.parse(row.expiresAt) <= now) return 'expired';
     return row.decision === 'approved' ? 'verify source' : row.decision;
   }
-  return result.decisions.map(({ name }) => ({ name, status: status(records.get(name)) }));
+  return result.decisions.map(({ name, workflowRevision }) =>
+    ({ name, status: status(records.get(name), workflowRevision) }));
+}
+
+export function inspectReleaseEvidence(result, rows, environment, configurationRevision, now) {
+  const decisions = [...result.decisions, ...result.financeDecisions];
+  const checked = inspectEvidence({ commit: result.commit, decisions }, rows, environment, configurationRevision, now);
+  return { gates: checked.slice(0, result.decisions.length), finance: checked.slice(result.decisions.length) };
 }
 
 function readEvidence() {
@@ -241,7 +283,7 @@ if (import.meta.main) {
       environment,
       configurationRevision,
       checkedAt: new Date(checkedAt).toISOString(),
-      gates: inspectEvidence(result, readEvidence(), environment, configurationRevision, checkedAt),
+      ...inspectReleaseEvidence(result, readEvidence(), environment, configurationRevision, checkedAt),
     };
   }
   if (mode === '--github') {

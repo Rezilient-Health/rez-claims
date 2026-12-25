@@ -422,7 +422,7 @@
       [
         "Finance approver",
         "Authorize the next step",
-        "Verify payee, amount and approval independently. For a pending payout, check the original reference without sending again."
+        "Verify payee, amount and approval independently. A release checklist cannot authorize payment. Check a pending payout without resending."
       ]
     ],
     "question": "Are funds and authority confirmed?",

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { workflows } from '../apps/api/src/workflows.ts';
 import { arrivals, reconcile } from './release-ci.mjs';
-import { inspectEvidence, packet } from './release-review.mjs';
+import { inspectEvidence, inspectReleaseEvidence, packet } from './release-review.mjs';
 
 const read = (name) => readFileSync('docs/' + name + '.md', 'utf8');
 const checklist = read('READINESS');
@@ -293,4 +293,47 @@ test('reject duplicate, malformed and unexpected evidence without echoing conten
   ]) {
     assert.throws(() => inspect(rows), /^Error: Invalid evidence/);
   }
+});
+
+test('Finance checks stay scoped to the candidate, workflow and individual billing stream', () => {
+  const entries = release.financeDecisions;
+  assert.deepEqual(entries.map(d => d.name), [
+    'HB payee', 'PB payee', 'Payment grouping', 'Bank method', 'Release authority',
+    '835 timing', 'Zero payment', 'Returns and recovery', 'HB Epic posting', 'PB Epic posting',
+  ]);
+  const supplied = entries.map(({ name, workflowRevision }) => ({ ...sample[0], name, workflowRevision }));
+  const review = rows => inspectReleaseEvidence(release, rows, 'pilot', 'config-4', Date.UTC(2026, 11, 23));
+  const partial = review([...sample, supplied[0], supplied[8]]);
+  assert.deepEqual(partial.gates, inspect(sample));
+  assert.equal(partial.finance[0].status, 'verify source');
+  assert.equal(partial.finance[1].status, 'missing');
+  assert.equal(partial.finance[8].status, 'verify source');
+  assert.equal(partial.finance[9].status, 'missing');
+  assert.equal(review(sample).finance.every(r => r.status === 'missing'), true);
+  const complete = review(supplied);
+  assert.ok(complete.gates.every(r => r.status === 'missing'));
+  assert.ok(complete.finance.every(r => r.status === 'verify source'));
+  assert.equal(release.deployment, 'HOLD');
+  assert.ok(entries.every(d => d.decision === 'unverified' && d.required && d.proposedCoordinator));
+  assert.ok(!/record-42|owner-ref/.test(JSON.stringify(complete)));
+  for (const [change, expected] of [
+    [{ workflowRevision: '0'.repeat(64) }, 'workflow changed'],
+    [{ configurationRevision: 'another' }, 'configuration changed'],
+    [{ decision: 'declined' }, 'declined'],
+    [{ decision: 'pending' }, 'pending'],
+    [{ expiresAt: '2026-12-22T00:00:00Z' }, 'expired'],
+  ]) assert.equal(review([{ ...supplied[0], ...change }]).finance[0].status, expected);
+  for (const rows of [
+    [supplied[0], supplied[0]], [{ ...supplied[0], workflowRevision: undefined }],
+    [{ ...sample[0], workflowRevision: '0'.repeat(64) }], [{ ...supplied[0], note: 'private' }],
+    [{ ...supplied[0], name: 'both payees' }], [null], null,
+  ]) assert.throws(() => review(rows), /Invalid evidence/);
+});
+
+test('Finance packet requires the mapped workflows and tickets', () => {
+  assert.throws(() => packet(candidate, checklist, scope, risks,
+    diagrams.filter(d => d.id !== 'funding'), {}), /Finance workflow/);
+  assert.throws(() => packet(candidate, checklist, scope.replace(
+    '| 5.10 Finance decisions | RP-1750', '| 5.10 Finance decisions | RP-9999'), risks, diagrams, {}),
+    /Finance scope/);
 });
