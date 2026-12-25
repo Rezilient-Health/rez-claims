@@ -140,3 +140,7 @@
 
 .x12-detail small {font-size:13px;color:var(--rez-muted, #465e77)}
 .x12-detail .x12-missing {color:#884300}
+
+.edi-library .cert-reply {background:#eef5ff;border-radius:10px;padding:12px;overflow-wrap:anywhere;font-size:14px}
+.edi-library .cert-reply p {margin:6px 0 0}
+.edi-library .cert-case {overflow-wrap:anywhere}

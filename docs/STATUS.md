@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1724 · 6.6 EDI inspection · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1805 · 6.7–6.8 Certification · internal review pending, partner evidence open** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Certification preparation and isolated exchange · RP-1805
+
+The latest result, date and reference now appear together for each case on the current plan. The written response stays beside any open configuration sections. Prior plans remain in history. Earlier template versions show historical evidence only.
+
+Lane 6 internal exit verification covers both synthetic claim forms over loopback HTTP and SFTP. Tests exercise rejected and accepted replies, restart, corrupt evidence recovery, reconciliation and returns. No partner exchange occurred. Integrations still needs FinThrive enrollment, guides, contacts, test pairs and agreed criteria and dates. Obtain written results separately for 837P, 837I and 835. Keep live routes disabled and require separate WakeMed HB and PB posting evidence under R10 and R11. Continue Operations reporting while these decisions remain open.
 
 ## December 23 · EDI inspection · RP-1724
 
@@ -695,15 +701,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.5 Intake and acknowledgments · awaiting review |
-| Current item | 6.6 EDI inspection · RP-1724 |
-| Current status | Awaiting review · synthetic checks passed |
+| Previous item | 6.6 EDI inspection · awaiting review |
+| Current item | 6.7–6.8 Certification · RP-1805 |
+| Current status | Internal review pending · partner evidence open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1724-edi-file-context / 7d6494e |
-| Scope / paths | Local file selection and comparison state · B2 |
-| Next concrete step | Verify certification evidence and test coverage by direction and revision. |
-| Next item in phase | 6.7 Certification preparation · RP-1805 |
-| Next queued package | 6.7 Certification preparation · RP-1805 |
+| Branch / base | work/rp-1805-certification-evidence / 4a87cf9 |
+| Scope / paths | Current test plan and written reply evidence · H1 and F3 |
+| Next concrete step | Verify Operations ownership, aging and overdue reports against source events. |
+| Next item in phase | 7.1 Operations · RP-1743 |
+| Next queued package | 7.1 Operations · RP-1743 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 511 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

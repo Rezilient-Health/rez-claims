@@ -85,6 +85,23 @@ export async function checkCertification(page, panel, local, origin, headers, db
   assert.ok(await region.locator('.cert-directions [aria-pressed=true] small').evaluate(el =>
     getComputedStyle(el).color === getComputedStyle(el.parentElement).color));
   await region.getByText('Test owner · SYN-OWNER · Agreed date · 2026-01-02', {exact:true}).waitFor();
+  const reply = region.locator('.cert-reply');
+  await reply.getByText(/SYN-WRITTEN/).waitFor();
+  await reply.getByText(/Configuration still needs review/).waitFor();
+  const cases = region.locator('.cert-case');
+  await region.getByText(/Results and history/).click();
+  assert.equal(await cases.count(), 7);
+  const replay = cases.filter({hasText:'Replay'});
+  assert.match(await replay.innerText(), /SYN-RETRY/);
+  assert.doesNotMatch(await replay.innerText(), /SYN-6/);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({width, height:840});
+    assert.ok(await region.evaluate(el => el.scrollWidth <= el.clientWidth));
+    if (process.env.CERT_SHOTS)
+      await region.screenshot({path:process.env.CERT_SHOTS+'results-'+width+'.png'});
+  }
+  await page.setViewportSize(original);
+  await region.getByText(/Results and history/).click();
   await click('Start a retest');
   await region.getByText(/moves the accepted response to history/).waitFor();
   const scenario = region.locator('[name=scenario]');
@@ -128,6 +145,8 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await click('835 · Outbound');
   await region.getByText(/Declined. Review the reply/).waitFor();
   await region.getByText(/1 of 7 passed/).waitFor();
+  await reply.getByText(/SYN-DECLINE/).waitFor();
+  assert.equal(await reply.getByText(/SYN-WRITTEN/).count(), 0);
   const labels = region.locator('.cert-directions small');
   assert.deepEqual(await labels.allTextContents(), ['Reply accepted', '0 / 7 passed', 'Reply declined']);
   assert.equal(await scenario.inputValue(), '');
@@ -158,6 +177,8 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await click('Review template');
   await click('Certification');
   await region.getByText(/Settings changed/).waitFor();
+  assert.equal(await cases.count(), 0);
+  assert.equal(await reply.count(), 0);
   assert.deepEqual(await labels.allTextContents(), Array(3).fill('New plan needed'));
   await region.getByText(/0 of 7 passed/).waitFor();
   await region.getByText(/Results and history/).click();

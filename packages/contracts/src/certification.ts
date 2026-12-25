@@ -66,14 +66,21 @@ export type CertificationLog = z.infer<typeof CertificationLog>;
 
 export function progressFor(entries: Certification[]) {
   const results = new Map<string, string>();
+  const evidence = new Map<string, Extract<Certification, { action: 'test' }>>();
   let response = '';
   for (const e of entries) {
-    if (e.action === 'prepare') results.clear();
-    if (e.action === 'test') results.set(e.scenario, e.result);
+    if (e.action === 'prepare') {
+      results.clear();
+      evidence.clear();
+    }
+    if (e.action === 'test') {
+      results.set(e.scenario, e.result);
+      evidence.set(e.scenario, e);
+    }
     response = e.action === 'response' ? e.result : '';
   }
   const passed = certificationCases.filter((x) => results.get(x) === 'Pass').length;
-  return { results, passed, response, complete: passed === certificationCases.length };
+  return { results, evidence, passed, response, complete: passed === certificationCases.length };
 }
 
 // One stream per saved template version and direction. Old plans stay visible

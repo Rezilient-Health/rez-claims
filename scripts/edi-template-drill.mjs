@@ -430,6 +430,13 @@ await browserSandbox(async ({ url, root, db }) => {
       await stale();
       await field('Version history').selectOption('1');
       await panel.getByText(/Earlier draft/).waitFor();
+      await click('Certification');
+      const historical = panel.getByRole('region', { name: 'Partner certification' });
+      await historical.getByText(/Historical evidence/).waitFor();
+      assert.equal(await historical.locator('form, .cert-case, .cert-reply').count(), 0);
+      await historical.getByText(/Results and history/).click();
+      await historical.getByText('SYN-NEW', {exact:true}).waitFor();
+      await click('Responses');
       await click('Restore as draft');
       await click('Save draft');
       await panel.getByText(/Saved draft v3/).waitFor();
