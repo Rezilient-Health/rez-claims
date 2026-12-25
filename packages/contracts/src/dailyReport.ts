@@ -120,16 +120,22 @@ export function queueTiming(row: CaseRow, now: number, reviewMinutes: number) {
     const start = Date.parse(iso ?? '');
     return Number.isFinite(start) && start <= now ? now - start : null;
   };
-  const review = ['REVIEW', 'HELD'].includes(row.claim) ? elapsed(row.reviewStartedAt) : null;
+  const age = elapsed(row.at);
+  const observed = ['REVIEW', 'HELD'].includes(row.claim) ? elapsed(row.reviewStartedAt) : null;
+  // Preserve the source alert for investigation. A disputed review start
+  // cannot establish a review duration, transfer or return wait.
+  const disputed = observed !== null && !row.estimatedReviewStart && (age === null || observed > age);
+  const review = disputed ? null : observed;
   const team = row.escalated ? elapsed(row.teamSince)
     : row.owner === 'REVIEWER' ? elapsed(row.reviewerReturnedAt) : null;
-  const escalation = row.escalated && row.escalatedAt ? elapsed(row.escalatedAt) : team;
+  const escalation = row.escalated && row.escalatedAt !== undefined ? elapsed(row.escalatedAt) : team;
   return {
-    age: elapsed(row.at),
+    age,
+    ...(disputed && { disputed: true as const }),
     review,
     team: !row.estimatedReviewStart && review !== null && escalation !== null &&
       team !== null && team <= escalation && escalation <= review ? team : null,
-    overdue: review === null ? null : review > reviewMinutes * 60000,
+    overdue: observed === null ? null : observed > reviewMinutes * 60000,
   };
 }
 

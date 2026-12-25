@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1805 · 6.8 Certification execution · partner sign-off pending** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 7.1 Operations · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 7.1 Operations · RP-1743
+
+Operations → Reports → Queue aging shows UTC evidence for each review clock. Filter incomplete timing to verify receipts and handoffs. A review event before receipt preserves the assigned alert but cannot supply a verified duration, threshold or confirmed overdue count. [Reporting workflow](workflows/reporting.md).
 
 ## December 24 · 6.8 Certification execution · RP-1805
 
@@ -949,17 +953,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.6 EDI inspection · PR #388 |
-| Current item | 6.8 Certification execution · RP-1805 |
+| Previous item | 6.8 Certification execution · PR #389 |
+| Current item | 7.1 Operations · RP-1743 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1805-test-coordination / 7d9c7b3 |
-| Scope / paths | Certification preparation and execution · H1 and F3 |
-| Next concrete step | Verify stage, exception, owner, wait time and overdue reporting against recorded events. |
-| Next item in phase | 7.1 Operations · RP-1743 |
-| Next queued package | 7.1 Operations · RP-1743 |
+| Branch / base | work/rp-1743-review-timing-evidence / df7ed64 |
+| Scope / paths | Operations reporting · E2 |
+| Next concrete step | Verify financial totals, reversals, outstanding balances and payment accuracy against independent evidence. |
+| Next item in phase | 7.2 Financial reporting · RP-1752 |
+| Next queued package | 7.2 Financial reporting · RP-1752 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 556 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 557 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

@@ -10,7 +10,10 @@ E --> O1[Keep the review deadline with the assigned team during separate evidenc
 O1 --> O2{Initial review event present?}
 O2 -->|No| O3[Flag missing timing and label the run start estimate]
 O3 --> O5
-O2 -->|Yes| REOPEN{First escalation or valid prior return before reopening?}
+O2 -->|Yes| ORDER{Receipt at or before the first review event?}
+ORDER -->|No| DISPUTED[Preserve the alert separately. Withhold unverified review and team waits]
+DISPUTED --> O5
+ORDER -->|Yes| REOPEN{First escalation or valid prior return before reopening?}
 REOPEN -->|No| O5
 REOPEN -->|Yes| O{Escalation and handoffs in order since review began?}
 O -->|Yes| O4[Show verified team wait. Keep the original review deadline]
@@ -56,3 +59,5 @@ T -->|Yes| N[Allow internal sample review and scoped CSV only]
 ```
 
 Internal synthetic review only. No Yuzu delivery, partner access, payment authority or production export. The employee role and selected audience determine sample scope. The stop-loss view covers only SYN-A for Finance and administration. Confirm the actual recipient, agreement, purpose, minimum fields, delivery channel, retention, access audit and plan terms before enabling a production route. Returns reduce net paid without changing the reference savings calculation.
+
+In **Operations → Reports → Queue aging**, open **Timing evidence** to compare UTC timestamps. The review threshold follows the first review event. A transfer changes only the team wait. Use **Incomplete timing only** with the team, stage and overdue filters to isolate missing or disputed records. Keep overdue alerts based on estimates or conflicting dates separate from confirmed overdue counts. Review the claim audit before acting. These filters do not modify ownership or pause a service clock.

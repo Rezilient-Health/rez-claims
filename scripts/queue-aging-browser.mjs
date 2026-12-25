@@ -82,6 +82,38 @@ await browserSandbox((lab) =>
           await panel.getByLabel('Responsible team').selectOption({ label: 'Benefits · 1' });
           await panel.getByText('Review overdue · 2d 0h').waitFor();
           await checkPhonePanel(page, panel);
+          const evidence = panel.locator('.aging-evidence');
+          await evidence.locator('summary').click();
+          const originalStart = (await lab.db.query(
+            'SELECT at FROM local_events WHERE claim_id=$1 AND revision=0', [hold.id],
+          )).rows[0].at;
+          const stamp = at => at.toISOString().replace('T', ' ').replace('Z', '');
+          await evidence.getByText(stamp(originalStart), {exact:true}).waitFor();
+          await evidence.getByText(stamp(new Date(originalStart.getTime() + 86400000)), {exact:true}).waitFor();
+          // The initial review appears before receipt. Keep the source alert
+          // with Benefits but withhold unverified durations and deadlines.
+          const shift = at => lab.db.query('UPDATE local_events SET at=$1 WHERE claim_id=$2 AND revision=0',
+            [at, hold.id]);
+          await shift(new Date(originalStart.getTime() - 120000));
+          assert.deepEqual(await overdueFor('Benefits'), [hold.id]);
+          await page.reload();
+          const gaps = panel.getByRole('button', {name:'Incomplete timing only'});
+          await panel.getByText(/0 overdue for review · 1 overdue alert needs verification/).waitFor();
+          await gaps.click();
+          await panel.getByText(/Review started before receipt/).waitFor();
+          await panel.getByText('Benefits wait · Unknown').waitFor();
+          assert.equal(await panel.locator('.aging-row').count(), 1);
+          await evidence.locator('summary').click();
+          assert.equal(await evidence.getByText('Review threshold').count(), 0);
+          await panel.getByRole('button', {name:'Overdue reviews only'}).click();
+          assert.equal(await panel.getByLabel('Responsible team').locator('[value=benefits]').textContent(), 'Benefits · 1');
+          for (const width of [1440,320]) {
+            await page.setViewportSize({width,height:880});
+            await checkPhonePanel(page,panel);
+            if (process.env.QUEUE_SHOTS)
+              await panel.screenshot({path:process.env.QUEUE_SHOTS+'disputed-'+width+'.png'});
+          }
+          await shift(originalStart);
           // An independent intake block must not transfer the overdue
           // review to Operations or hide it from the assigned specialist.
           const original = (await lab.db.query(
