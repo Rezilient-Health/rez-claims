@@ -1,3 +1,4 @@
+import { requirePlanCorrespondence } from './planHistory.js';
 import { incidentRecovery } from './incidentRecovery.js';
 import type { RecoveryCase } from '@rez-claims/contracts';
 import { deliveryRecovery } from './deliveryRecovery.js';
@@ -742,6 +743,9 @@ export function createLocalClaims(
         throw Error('INVALID_REVIEW_UPDATE');
       // A recorded plan response is evidence for this specific zero-priced
       // service. Rebuild it before any plan or supporting evidence write.
+      if (c.reasons.includes('ZERO_PAY_REVIEW') &&
+          (command.planCheck || command.supportCheck || operation === 'RETURN' || owner === 'PRICING'))
+        await requirePlanCorrespondence(tx, [id]);
       const zeroEvidence = async () => {
         await requireOriginalSubmission(tx, c);
         await verifyAcknowledgments(tx, id, c.batch.s3_demo ? batch_id : undefined);

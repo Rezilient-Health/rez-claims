@@ -18,7 +18,9 @@ B -->|Disputed| C[Pricing checks the schedule]
 B -->|Confirmed| PROOF{Can each plan or supporting evidence update reproduce the original zero price?}
 PROOF -->|No| STALEZERO[Preserve prior findings and hold. Benefits checks eligibility and Pricing checks the service adjustment]
 STALEZERO -->|Evidence restored| PROOF
-PROOF -->|Yes| D[Obtain governing provision]
+PROOF -->|Yes| CORRESP{Prior correspondence and audit events agree?}
+CORRESP -->|No| HISTORYHOLD[Admin reconciles prior evidence with payment held]
+CORRESP -->|Yes| D[Obtain governing provision]
 D -->|Written confirmation of no rule| NR[Owner records authority, response reference and date and signs finding]
 NR --> NX{With Benefits?}
 NX -->|Yes| NY[Confirm return to Claims Review]
@@ -27,7 +29,7 @@ NX -->|No| NZ
 NZ -->|New written authority| D
 D -->|Unclear| E[Choose reason and send clarification externally]
 E --> EA[Confirm external request and retain wording on hold]
-EA --> D
+EA --> CORRESP
 D -->|Withdraw| EB[Record reason and retain hold with current owner]
 D -->|Existing rule| PUBCHECK{Publication matches original proposal and revision?}
 PUBCHECK -->|No| PUBHOLD[Benefits and Admin reconcile history with linking and payment held]
