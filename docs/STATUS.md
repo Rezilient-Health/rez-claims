@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1804 · 8.2 Suspended service clocks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.4 Overdue document evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 8.4 Overdue document evidence · RP-1755
+
+Service follow-up now shows which response files are awaiting publication. An overdue alert cannot stand in for a recorded publication failure or proof of recovery. The worker handles retries. Manual and assisted review use the same evidence. The [service workflow](workflows/service-clock.md) retains the same queue, owner and closure requirements.
+
+582 workspace tests and the 44-alert browser exercise passed. Checked overdue delivery on desktop and phone, both remittance timings, recovery and diagram rendering at three widths.
+
+Lane 8.3 local recovery checks covered eleven expired leases across three restarted workers. Six jobs recovered and five exhausted their retries. Duplicate completion was rejected. The backlog exercise delivered 52 documents once and recovered 104 existing files without replacement.
 
 ## December 25 · 8.2 Suspended service clocks · RP-1804
 
@@ -1207,14 +1215,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.7 Independent certification evidence · PR #441 |
-| Current item | 8.2 Suspended service clocks · RP-1804 |
+| Previous item | 8.2 Suspended service clocks · PR #442 |
+| Current item | 8.4 Overdue document evidence · RP-1755 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1804-suspended-clock-evidence / 836730d2 |
-| Scope / paths | E2 · Verify available service time across waits and team transfers |
-| Next concrete step | Confirm queue calendars and pause policies, then verify main after merge. |
-| Next item in phase | 8.3 Worker reliability · RP-1721 |
+| Branch / base | work/rp-1755-overdue-documents / 8efb8171 |
+| Scope / paths | H2 · Carry overdue document types from operational alerts to service follow-up |
+| Next concrete step | Confirm notification destinations and review recovery limits before release. |
+| Next item in phase | 8.5 Disaster recovery · RP-1755 |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |

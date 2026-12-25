@@ -250,7 +250,7 @@ test('a queue has one original owner pair across independently transferred cases
 
 test('service routes validate 835 acceptance and review ownership before queue assignment', () => {
   const project = (reason: string, team: string, extra = {}) => {
-    const queue = reason === 'Pickup failed' ? 'Failed file' : team === 'Finance' ? 'Payment discrepancy' : team;
+    const queue = ['Pickup failed', 'Delivery overdue'].includes(reason) ? 'Failed file' : team === 'Finance' ? 'Payment discrepancy' : team;
     return { ...item, queue, reason, team: 'Reviewer', initialOwners: policy.owners[item.queue],
       reference: 'SYN-RESPONSE', resolved: false, history: [],
       clock: serviceClock(policy, item, [], at(16)), alert: { team, digest: 'b'.repeat(64), ...extra } };
@@ -266,6 +266,15 @@ test('service routes validate 835 acceptance and review ownership before queue a
   assert.ok(valid(project('Review overdue', 'Benefits')));
   assert.equal(valid(project('Review overdue', 'Finance')), false);
   assert.equal(valid(project('Bank return', 'Operations')), false);
+  const overdue = (extra = {}) => project('Delivery overdue', 'Operations', extra);
+  for (const delivery of [['835'], ['999', '277CA'], ['TA1']]) {
+    assert.ok(valid(overdue({ delivery })));
+    assert.equal(valid({ ...overdue({ delivery }), resolved: true }), false);
+    assert.equal(valid(overdue({ delivery, documents: ['835'] })), false);
+    assert.equal(valid(project('Pickup failed', 'Operations', { delivery })), false);
+  }
+  for (const delivery of [undefined, [], ['999', '999'], ['837']])
+    assert.equal(valid(overdue({ delivery })), false);
   assert.ok(valid(project('Pickup failed', 'Operations')));
   assert.equal(valid(project('Pickup failed', 'Finance')), false);
 });

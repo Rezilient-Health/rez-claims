@@ -492,6 +492,9 @@ export function ServiceMonitor() {
                   {row.feed.matches > 0 && <><br />Evidence ID · {row.feed.digest.slice(0, 12)}</>}
                 </p>
               )}
+              {row.alert?.delivery && (
+                <p>Awaiting publication · {row.alert.delivery.join(' and ')}</p>
+              )}
               {row.alert?.documents && (
                 <p>
                   Outbound · {row.alert.documents.join(' and ')}

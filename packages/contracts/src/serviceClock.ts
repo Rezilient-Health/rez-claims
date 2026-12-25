@@ -259,6 +259,7 @@ export const ServiceBoard = z.array(
     alert: z
       .strictObject({
         team: roles,
+        delivery: Alerts.shape.rows.element.shape.delivery,
         documents: DeliveryDocuments.optional(),
         recovery: z.enum(['SHORTFALL', 'REPLENISHED', 'RESERVED', 'EXHAUSTED', 'REPLAYED',
           'WAITING_REPLY', 'CONFIRM_REPLY', 'REPLY_ACCEPTED', 'REPLY_REJECTED',
@@ -431,7 +432,10 @@ export const ServiceBoard = z.array(
     if (row.posting) return false;
     if (row.reason !== 'Missing feed') {
       if (row.feed || !row.alert) return false;
-      const { documents, recovery, job } = row.alert;
+      const { delivery, documents, recovery, job } = row.alert;
+      // A missed publication deadline is distinct from a recorded worker failure.
+      if (row.reason === 'Delivery overdue') return !!delivery && !documents && !recovery && !job && !row.resolved;
+      if (delivery) return false;
       if (documents) return row.reason === 'Pickup failed' && !recovery && !job;
       if (row.reason === 'Job stalled' || row.reason === 'Dead letter') {
         if (!job || job.attempts > job.limit) return false;
