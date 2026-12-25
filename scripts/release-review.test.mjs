@@ -337,3 +337,30 @@ test('Finance packet requires the mapped workflows and tickets', () => {
     '| 5.10 Finance decisions | RP-1750', '| 5.10 Finance decisions | RP-9999'), risks, diagrams, {}),
     /Finance scope/);
 });
+
+test('directional partner decisions cannot satisfy posting, operational readiness or release', () => {
+  const entries = release.operationalDecisions;
+  assert.deepEqual(entries.map(r => r.name), [
+    'FinThrive 837P inbound', 'FinThrive 837I inbound', 'FinThrive 835 outbound',
+    'Support coverage', 'Service targets', 'Reporting permissions', 'Restore objectives', 'Rollback authority',
+  ]);
+  const review = rows => inspectReleaseEvidence(release, rows, 'pilot', 'config-4', Date.UTC(2026, 11, 23));
+  const supplied = entries.map(({ name, workflowRevision }) => ({ ...sample[0], name, workflowRevision }));
+  const partial = review([supplied[0], { ...supplied[2], decision: 'declined' },
+    { ...supplied[3], workflowRevision: '0'.repeat(64) }, { ...supplied[6], configurationRevision: 'older' }]);
+  assert.deepEqual(partial.operations.map(r => r.status), [
+    'verify source', 'missing', 'declined', 'workflow changed', 'missing', 'missing', 'configuration changed', 'missing',
+  ]);
+  assert.ok(partial.finance.every(r => r.status === 'missing'));
+  assert.ok(partial.gates.every(r => r.status === 'missing'));
+  assert.ok(review(sample).operations.every(r => r.status === 'missing'));
+  assert.ok(review(supplied).operations.every(r => r.status === 'verify source'));
+  assert.doesNotMatch(JSON.stringify(partial), /owner-ref|record-42/);
+  assert.equal(release.deployment, 'HOLD');
+  assert.throws(() => review([supplied[0], supplied[0]]), /Invalid evidence/);
+  assert.throws(() => packet(candidate, checklist, scope, risks,
+    diagrams.filter(d => d.id !== 'certification'), {}), /Operations workflow/);
+  assert.throws(() => packet(candidate, checklist, scope.replace(
+    '| 6.8 Certification execution | RP-1805', '| 6.8 Certification execution | RP-9999'),
+    risks, diagrams, {}), /Operations scope/);
+});

@@ -66,6 +66,25 @@ const finance = [
     'Obtain separate ' + form + ' posting results, adjustment mappings, unresolved workqueues and named Epic sign-off.']),
 ];
 
+// An internal coordinator records each external decision. An acknowledgment
+// never stands in for the separate Finance posting or release record.
+const operations = [
+  ...['837P inbound', '837I inbound', '835 outbound'].map(stream => [
+    'FinThrive ' + stream, '6.8', 'RP-1805', 'certification', ['R10'], 'Integrations',
+    'Verify the ' + stream + ' guide, enrollment, test plan and settings revisions, all seven results and dated written partner response.',
+  ]),
+  ['Support coverage', '8.1', 'RP-1804', 'service-clock', ['R13'], 'Operations',
+    'Confirm primary and backup contacts, escalation route, handoff coverage and incident response drill.'],
+  ['Service targets', '8.2', 'RP-1804', 'service-clock', ['R13'], 'Operations',
+    'Confirm calendars, response windows, pause policy, reminders, destinations and overdue handling.'],
+  ['Reporting permissions', '7.7', 'RP-1756', 'reporting', ['R14'], 'Reporting and Privacy',
+    'Verify approved recipients, disclosure limits, retention, schedule and delivery controls by audience.'],
+  ['Restore objectives', '8.5', 'RP-1755', 'recovery', [], 'Engineering',
+    'Compare measured recovery time and data loss with agreed targets. Verify journal, archive, sign-outs and replay.'],
+  ['Rollback authority', '8.5', 'RP-1755', 'recovery', [], 'Engineering and Operations',
+    'Identify the prior build, stop conditions and authorized decision maker. Reconcile external effects before restart.'],
+];
+
 export function packet(commit, readiness, scope, register, diagrams, signed) {
   assert.match(commit, /^[0-9a-f]{40}$/);
   const checklist = rows(readiness);
@@ -174,16 +193,20 @@ export function packet(commit, readiness, scope, register, diagrams, signed) {
         ? 'revision changed'
         : 'missing record',
   }));
-  const financeDecisions = finance.map(([name, item, ticket, workflow, riskIds, proposedCoordinator, required]) => {
-    const revision = revisions.find(r => r.id === workflow);
-    assert.ok(revision, 'Missing Finance workflow');
-    assert.equal(items.find(i => i.id === item)?.ticket, ticket, 'Unexpected Finance scope assignment');
-    assert.ok(riskIds.every(id => risks.some(r => r.id === id)), 'Unknown Finance risk');
-    return { name, item, ticket, workflow, workflowRevision: revision.revision, riskIds,
-      proposedCoordinator, required, decision: 'unverified' };
-  });
-  unique(financeDecisions.map(d => d.name), 10);
-  return { commit, deployment: 'HOLD', decisions, financeDecisions, risks, packages, revisions };
+  function scoped(group, definitions) {
+    return definitions.map(([name, item, ticket, workflow, riskIds, proposedCoordinator, required]) => {
+      const revision = revisions.find(r => r.id === workflow);
+      assert.ok(revision, 'Missing ' + group + ' workflow');
+      assert.equal(items.find(i => i.id === item)?.ticket, ticket, 'Unexpected ' + group + ' scope assignment');
+      assert.ok(riskIds.every(id => risks.some(r => r.id === id)), 'Unknown ' + group + ' risk');
+      return { name, item, ticket, workflow, workflowRevision: revision.revision, riskIds,
+        proposedCoordinator, required, decision: 'unverified' };
+    });
+  }
+  const financeDecisions = scoped('Finance', finance);
+  const operationalDecisions = scoped('Operations', operations);
+  unique([...decisions, ...financeDecisions, ...operationalDecisions].map(d => d.name), 26);
+  return { commit, deployment: 'HOLD', decisions, financeDecisions, operationalDecisions, risks, packages, revisions };
 }
 
 // Review references only. Never import a supplied decision into the checklist.
@@ -237,9 +260,14 @@ export function inspectEvidence(
 }
 
 export function inspectReleaseEvidence(result, rows, environment, configurationRevision, now) {
-  const decisions = [...result.decisions, ...result.financeDecisions];
+  const financeEnd = result.decisions.length + result.financeDecisions.length;
+  const decisions = [...result.decisions, ...result.financeDecisions, ...result.operationalDecisions];
   const checked = inspectEvidence({ commit: result.commit, decisions }, rows, environment, configurationRevision, now);
-  return { gates: checked.slice(0, result.decisions.length), finance: checked.slice(result.decisions.length) };
+  return {
+    gates: checked.slice(0, result.decisions.length),
+    finance: checked.slice(result.decisions.length, financeEnd),
+    operations: checked.slice(financeEnd),
+  };
 }
 
 function readEvidence() {

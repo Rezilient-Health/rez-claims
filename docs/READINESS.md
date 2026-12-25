@@ -1,4 +1,4 @@
-# Local readiness review · December 23, 2026
+# Local readiness review · December 24, 2026
 
 [Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
 
@@ -6,11 +6,11 @@
 
 Rebuild the review packet with `node scripts/release-review.mjs` in a clean checkout of the proposed commit. Confirm each referenced change is present, check the exact commit in CI and resolve the gates below with dated evidence. A link to an open review is insufficient.
 
-The December 23 isolated pilot exercised 14 baselines under each settlement order, interrupted replies, grouped remittances, rejected facility responses and returns. Restore preserved one simulated settlement and one pending 835 through restart. Rollback to worker `685b483` and redeployment preserved the exchange. The extra-file test stopped recovery. Repeat the exercise on the proposed release and obtain independent bank, partner and posting evidence before a live restart.
+The December 24 isolated pilot exercised 14 baselines under each settlement order, interrupted replies, grouped remittances, rejected facility responses and returns. Restore preserved one simulated settlement and one pending 835 through restart. Rollback to worker `685b483` and redeployment preserved the exchange. The extra-file test stopped recovery. Repeat the exercise on the proposed release and obtain independent bank, partner and posting evidence before a live restart.
 
 Signed local employee tests covered revoked and expired sessions, same-role workspace changes, independent Finance approval and persistent sign-out. Security still needs to confirm identity registration, grants, external-user exclusion and cutover evidence. Keep live Okta last.
 
-## Launch decision · RP-1755 · December 23, 2026
+## Launch decision · RP-1755 · December 24, 2026
 
 **Hold deployment.** Every gate below is open. Review the [77 scope items](SCOPE_LANES.md), [original acceptance packages](PHASES.md) and [15 risks](RISK_REGISTER.md) against the exact candidate commit. The coordinators are proposed internal roles. They retain written external replies without granting partner access.
 
@@ -63,7 +63,7 @@ The report compares each diagram revision with its recorded decision. A missing 
 
 ### Check controlled record references
 
-Use a clean candidate checkout. Supply the expected environment and configuration revision independently of the evidence. The release reviewer can compare a partial list against all eight gates offline.
+Use a clean candidate checkout. Supply the expected environment and configuration revision independently of the evidence. The release reviewer can compare a partial list against all eight gates, ten Finance decisions and eight operational decisions offline.
 
 ```sh
 node scripts/release-review.mjs --evidence pilot config-4 < /path/to/controlled-references.json
@@ -160,6 +160,18 @@ Use the [decision register](DECISIONS.md) for ownership and the [14-case invento
 Repeat the isolated scenario drill and the mobile Operations walkthrough after changes to approval, payment or delivery. Verify the two release settings separately. Check that a returned payment, disputed 835 or missing bank posting prevents a clean reconciliation result even when the original intake passed. The full Demo remains an independent presentation.
 
 Local report checks include synthetic enrollment by service date, site totals, employer and carrier permissions, role changes during downloads, and offline expiry. Release evidence still requires verified external identities, production routing inputs, partner examples, human approvals and physical device testing.
+
+## Operational release evidence · RP-1755
+
+The current recommendation remains **HOLD**. The December 24 local drills recovered signed decisions and original 835 history, detected a missing reply and a missing Finance match, and verified one publication across a prior worker and a candidate. The 210-claim contention run exercised 240 competing actions. These are synthetic checks. Production recovery targets, capacity, partner testing and deployment authority remain open.
+
+Review the eight `operationalDecisions` alongside the eight launch gates and ten Finance records. Use the same controlled input format as Finance, including the exact name and workflow revision. Inspect `evidenceReview.operations` by entry. A matching record still requires verification with its source. No decision in this report grants release.
+
+- Integrations records separate written responses for FinThrive 837P inbound, 837I inbound and 835 outbound. Check all seven results for each current test plan and settings revision. A positive response for one direction leaves the others open. Finance still needs independent HB and PB Epic posting evidence.
+- Operations confirms support coverage and service targets separately. Reporting and Privacy verify the authorized audience and controls.
+- Engineering compares measured restoration with approved targets. Engineering and Operations separately confirm rollback authority, prior build and restart conditions.
+
+A changed configuration, candidate or workflow invalidates the affected evidence. Keep external contacts, source documents and decision references outside Git.
 
 ## Employee access · RP-1744
 
