@@ -87,7 +87,10 @@ AR --> AX
 AS --> AX
 AX -->|No| AY[Roll back the change and its audit entry. Sign in and reload]
 AX -->|Yes| AZ[Save evidence and audit together]
-H --> LEASE{Job and lease current after locking?}
+H --> RUN{Local run fully received and all remaining jobs delayed or leased?}
+RUN -->|Yes| NEXT[Continue with the oldest runnable local batch. Recheck on each poll]
+NEXT --> RUN
+RUN -->|No| LEASE{Job and lease current after locking?}
 LEASE -->|No| STALE[Discard stale callback without changing the job]
 LEASE -->|Yes| MATCH{Receipt, transaction, claim and queued revision match?}
 MATCH -->|Yes| FRESH{Lease still current after pricing?}
@@ -102,3 +105,5 @@ I --> H
 RETRY -->|No| DEAD[Retain holds and record dead letter]
 DEAD --> ALERT[Record notification once. Keep the technical hold until Operations reviews a separate replay]
 ```
+
+A local pricing retry keeps its original receipt, attempt count and due time across restarts. Active leases remain with their worker. Once a lease expires or a retry becomes due, the oldest eligible run takes priority again. Dead letters still require a recorded hold. The pending list includes delayed runs. Partner exchanges retain their separate run selection.

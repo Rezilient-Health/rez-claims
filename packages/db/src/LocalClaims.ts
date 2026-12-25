@@ -3175,6 +3175,28 @@ export function createLocalClaims(
       ) throw Error('INVALID_REPLAY');
       return check.scenario;
     },
+    // Keep pending() inclusive for status, restore checks and partner-specific polling.
+    // A fully received run with only delayed or leased pricing work must not
+    // prevent a later local run from reaching intake. Recheck leases in JobStore.
+    async runnableLocalBatch() {
+      if (exchangeId) throw Error('LOCAL_ONLY');
+      return db.$queryRaw<{ id: string; replay_of: string | null }[]>`
+        SELECT b.id, b.replay_of FROM local_batches b
+        WHERE NOT b.s3_demo AND NOT b.ready AND b.problem IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM local_claims c
+            LEFT JOIN claim_jobs j ON j.id = c.job_id
+            WHERE c.batch_id = b.id
+            HAVING count(*) = ${scenarios.length}
+              AND count(*) FILTER (WHERE c.claim_state = 'QUEUED') > 0
+              AND bool_and(coalesce(
+                (j.status = 'READY' AND j.next_attempt_at > now()) OR
+                (j.status = 'RUNNING' AND j.locked_at > now() - ${policy.staleMs} * interval '1 millisecond'),
+                false
+              )) FILTER (WHERE c.claim_state = 'QUEUED')
+          )
+        ORDER BY b.created_at, b.id LIMIT 1`;
+    },
     pending: () =>
       db.local_batches.findMany({
         where: {

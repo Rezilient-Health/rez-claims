@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1804 · 8.1 Ownership and 8.2 Service clocks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 8.3 Worker reliability · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 8.3 Worker reliability · RP-1721
+
+The local worker selects the oldest runnable batch when fully received runs are waiting for retries or active leases. Two workers recovered delayed and expired jobs after restart without repeating a completion. Partner exchange selection is unchanged. [Intake guide](workflows/intake.md).
 
 ## December 24 · 8.1 Ownership and 8.2 Service clocks · RP-1804
 
@@ -981,15 +985,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.7 Reporting agreement · PR #396 |
-| Current item | 8.1 Ownership and 8.2 Service clocks · RP-1804 |
+| Previous item | 8.1 Ownership and 8.2 Service clocks · PR #397 |
+| Current item | 8.3 Worker reliability · RP-1721 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1804-coverage / 3b955f2 |
-| Scope / paths | Queue ownership and service clocks · E2 |
-| Next concrete step | Verify worker recovery for duplicate jobs, exhausted retries, stuck work and deployment restarts. |
-| Next item in phase | 8.3 Worker reliability · RP-1721 |
-| Next queued package | 8.3 Worker reliability · RP-1721 |
+| Branch / base | work/rp-1721-worker-backlog / b1abb28 |
+| Scope / paths | Worker reliability · A2 |
+| Next concrete step | Verify alert ownership, acknowledgment and closure for missing feeds, delays, failed jobs, funding and reconciliation issues. |
+| Next item in phase | 8.4 Monitoring · RP-1755 |
+| Next queued package | 8.4 Monitoring · RP-1755 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 563 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

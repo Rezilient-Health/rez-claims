@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createLocalClaims, createReceiptStore, fixture } from '@rez-claims/db';
+import { createJobStore, createLocalClaims, createReceiptStore, fixture } from '@rez-claims/db';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { browserSandbox } from './lab-db.mjs';
@@ -118,6 +118,73 @@ await browserSandbox(async ({ root, url, db }) => {
       assert.equal(await count("SELECT id FROM claim_jobs WHERE status='DONE'"), 11);
     } finally {
       await receipts.close();
+    }
+    // Leave the oldest batch in retry backoff and the next under a live
+    // lease. A restart must still drain new work without charging a retry.
+    const jobs = createJobStore(url, {
+      maxAttempts: 3, staleMs: 60000, backoffMs: 1000, maxDelayMs: 30000,
+    });
+    try {
+      await db.query(`
+        CREATE FUNCTION delay_batch() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN NEW.next_attempt_at := now() + interval '1 hour'; RETURN NEW; END; $$;
+        CREATE TRIGGER defer_backlog BEFORE INSERT ON claim_jobs
+        FOR EACH ROW EXECUTE FUNCTION delay_batch()`);
+      const delayed = randomUUID(), leased = randomUUID(), fresh = randomUUID();
+      const submit = async id => {
+        await store.command({ action: 'start', id, trigger: 'SETTLEMENT' });
+        await tick();
+        await tick();
+      };
+      const due = async batch => db.query(`
+        UPDATE claim_jobs j SET next_attempt_at = now() - interval '1 second'
+        FROM local_claims c WHERE c.job_id = j.id AND c.batch_id = $1 AND j.status = 'READY'
+        RETURNING j.id`, [batch]);
+      await submit(delayed);
+      const retry = (await due(delayed)).rows[0].id;
+      assert.equal(await jobs.fail(await jobs.take(randomUUID(), retry)), 'READY');
+      await db.query("UPDATE claim_jobs SET next_attempt_at=now()+interval '1 hour' WHERE id=$1", [retry]);
+      await tick();
+      await submit(leased);
+      const held = (await due(leased)).rows[0].id;
+      const abandoned = await jobs.take(randomUUID(), held);
+      await tick();
+      assert.equal((await store.pending())[0].id, delayed);
+      assert.deepEqual(await store.runnableLocalBatch(), []);
+      await db.query('DROP TRIGGER defer_backlog ON claim_jobs');
+      await stop();
+      await start();
+      await submit(fresh);
+      assert.equal((await store.list(undefined, fresh))[0].ready, true);
+      assert.equal((await store.list(undefined, leased))[0].ready, false);
+      assert.equal((await store.list(undefined, delayed))[0].ready, false);
+      assert.equal(await count(`SELECT id FROM claim_jobs WHERE attempts=1 AND
+        ((id=$1 AND status='READY' AND last_error='TRANSIENT') OR
+         (id=$2 AND status='RUNNING' AND lease=$3))`, [retry, held, abandoned.lease]), 2);
+      await db.query("UPDATE claim_jobs SET locked_at=now()-interval '2 minutes' WHERE id=$1", [held]);
+      await due(delayed);
+      assert.equal((await store.runnableLocalBatch())[0].id, delayed);
+      await tick();
+      assert.equal((await store.runnableLocalBatch())[0].id, leased);
+      await tick();
+      await assert.rejects(jobs.complete(abandoned, async () => assert.fail('stale write')), /STALE_LEASE/);
+      await due(leased);
+      await tick();
+      assert.deepEqual(await store.pending(), []);
+      for (const id of [delayed, leased, fresh]) {
+        const [run] = await store.list(undefined, id);
+        assert.equal(run.ready, true);
+        assert.equal(run.problem, null);
+        assert.equal(run.claims.length, 14);
+        assert.equal(await count(`SELECT j.id FROM claim_jobs j JOIN local_claims c ON j.id=c.job_id
+          WHERE c.batch_id=$1 AND j.status='DONE' AND j.attempts=CASE WHEN j.id IN ($2,$3) THEN 2 ELSE 1 END
+          AND (SELECT count(*) FROM audit_events WHERE entity_id=j.id AND action='JOB_DONE')=1`,
+          [id, retry, held]), 11);
+      }
+      assert.equal(await count("SELECT id FROM audit_events WHERE entity_id=$1 AND action='JOB_RECOVERED'", [held]), 1);
+      console.log('Delayed and leased batches yielded to fresh intake and recovered once after restart.');
+    } finally {
+      await jobs.close();
     }
     console.log(
       'Concurrent intake and 835 rollback recovered once with original bytes and payment history.',
