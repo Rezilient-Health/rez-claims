@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { buildTestRemittance } from '@rez-claims/x12';
-import { publishTest835, testDeliveryStatus } from '@rez-claims/worker';
+import { publishTest835, testDeliveryStatus, trackTest835 } from '@rez-claims/worker';
 
 for (const form of ['837P', '837I'] as const)
   test(form + ' release, pickup, response, retry and late evidence', async () => {
@@ -74,6 +74,7 @@ for (const form of ['837P', '837I'] as const)
       } as const;
       await assert.rejects(publishTest835(files, batch, profile), /RELEASE_HELD/);
       for (const patch of [
+        { revoked: true },
         { digest: 'bad' },
         { revision: 'SYN-V2' },
         { milestone: 'INITIATED' as const },
@@ -94,6 +95,19 @@ for (const form of ['837P', '837I'] as const)
       for (const result of race)
         if (result.status === 'rejected') assert.match(result.reason.message, /VERIFY_PUBLICATION/);
       const receipt = await send();
+      const clock = { sent: 1, due: 6 };
+      const event = { key: receipt.key, digest, trace, at: 3 };
+      const ack = { ...event, at: 7, response: form === '837P' ? '999_ACCEPTED' : 'TA1_REJECTED' };
+      const track = (change?: Parameters<typeof trackTest835>[3]) => trackTest835(files, receipt, 10, change);
+      await assert.rejects(track(event), /DELIVERY/);
+      assert.equal((await track(clock)).status, 'Awaiting pickup');
+      await assert.rejects(track({ ...clock, due: 9 }), /CONFLICT/);
+      await assert.rejects(track(ack), /DELIVERY/);
+      await assert.rejects(track({ ...event, trace: 'SYN-OTHER' }), /DELIVERY/);
+      assert.equal(testDeliveryStatus(receipt, 1, 6, 10, ack, ack).status, 'Verify exchange evidence');
+      const contradictory = { ...ack, rejected: true };
+      await assert.rejects(track(contradictory), /DELIVERY/);
+      await assert.rejects(trackTest835(files, { ...receipt, employee: 'SYN-OTHER' }, 10), /PUBLICATION/);
       let traceReads = 0;
       const reread = { ...batch, get trace() { return traceReads++ ? 'SYN-OTHER' : trace; } };
       assert.deepEqual(await publishTest835(files, reread, profile, approved), receipt);
@@ -167,6 +181,27 @@ for (const form of ['837P', '837I'] as const)
       assert.deepEqual((await readdir(join(root, 'archive'))).sort(), beforeConflict);
       assert.deepEqual(await readdir(join(root, 'outbound')), [receipt.key]);
       // A legacy approval remains authoritative even after pickup and index loss.
+      await rm(join(root, 'outbound', receipt.key));
+      assert.equal((await track()).status, 'Awaiting pickup');
+      assert.equal((await track(event)).status, 'Awaiting acknowledgment');
+      await assert.rejects(track(contradictory), /DELIVERY/);
+      await assert.rejects(track({ ...ack, at: 2 }), /DELIVERY/);
+      await assert.rejects(track({ ...ack, response: 'UNKNOWN' }), /DELIVERY/);
+      const history = await track(ack);
+      assert.equal(history.status, form === '837P' ? 'Acknowledged' : 'Rejected');
+      assert.equal(history.late, true);
+      assert.deepEqual(history.reply, ack);
+      assert.deepEqual(await track(ack), history);
+      assert.deepEqual(await trackTest835(await LocalFolderExchangeAdapter.create(root), receipt, 10), history);
+      await assert.rejects(track({ ...ack, at: 8 }), /CONFLICT/);
+      const pickupPath = join(root, 'archive', 'delivery-' + control + '-pickup.json');
+      const savedPickup = await readFile(pickupPath);
+      await rm(pickupPath);
+      await assert.rejects(track(event), /VERIFY_DELIVERY/);
+      await assert.rejects(track(), /VERIFY_DELIVERY/);
+      await writeFile(pickupPath, savedPickup);
+      assert.deepEqual(await track(), history);
+      assert.deepEqual(await readdir(join(root, 'outbound')), []);
       await rm(
         join(
           root,
@@ -174,7 +209,7 @@ for (const form of ['837P', '837I'] as const)
           'trace-' + createHash('sha256').update(trace).digest('hex') + '.json',
         ),
       );
-      await rm(join(root, 'outbound', receipt.key));
+      await assert.rejects(track(), /VERIFY_DELIVERY/);
       await assert.rejects(reissue('000000105', trace), /OBJECT_CONTENT_CONFLICT/);
       // A legacy approval can be the last surviving trace after pickup.
       const proofPath = join(root, 'archive', 'approval-' + control + '.json');

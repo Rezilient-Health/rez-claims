@@ -23,7 +23,8 @@ Proof -->|Verified or first release| N{Payment trace and interchange control sti
 N -->|New pair| C[Rezilient places 835 in outbound S3]
 N -->|Existing release| L
 N -->|Conflicting pair| O[Finance checks archived approval and holds delivery]
-C --> D{Verified FinThrive pickup?}
+C --> Clock[Record release and reply deadline against verified file]
+Clock --> D{Separate pickup evidence matches file, digest and trace?}
 D -->|Missing or late| L[Operations checks the original delivery without resending]
 L --> D
 D -->|Yes| E{Response matches?}
@@ -33,6 +34,7 @@ E -->|Accepted| F[Record acknowledgment]
 E -->|Unmatched| U[Verify exchange evidence and keep the response clock running]
 U --> E
 E -->|Rejected| G[Review TA1 or 999 and preserve original]
-G --> H[Verify corrected response before reconciliation]
-H --> F
+G --> H[Retain rejection and route corrections for fresh authorization]
+H --> J
+F --> Posting[Check independent Epic posting evidence]
 ```
