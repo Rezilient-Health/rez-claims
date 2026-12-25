@@ -62,7 +62,7 @@ APPROVE -->|Approve once| QUAR[Record authorization only and retain payment hold
 QUAR -->|Posting only| POSTCHECK{Enabled and new verified posting matches claim, bank, 835 and approved schedule?}
 POSTCHECK -->|No| POSTWAIT[Hold for fresh evidence]
 POSTCHECK -->|Yes| SIGNPOST[Finance confirms posting once without sending another 835]
-SIGNPOST --> POSTGAP{Schedule difference remains?}
+PROOFCHECK -->|Verified posting| POSTGAP{Schedule difference remains?}
 POSTGAP -->|Yes| POSTREVIEW[Separate Finance review with payment held]
 POSTGAP -->|No| POSTDONE[Record confirmation only]
 QUAR -->|Remittance correction| LINK{Current authorization and exact 835 fields for all three files?}
@@ -75,7 +75,10 @@ PAID835 --> STAGE[Finance confirms original, reversal and replacement 835]
 STAGE --> UNIQUE835{All traces and interchange controls unused across voids and replacements for this group?}
 UNIQUE835 -->|No| FH
 UNIQUE835 -->|Yes| ONCE[Store one linked chain with no delivery or ledger movement]
-ONCE --> EXPORT{Finance scope and complete history verified?}
+ONCE --> PROOFCHECK{Finance signature, approval, signed comparison and posting reference or six 835 controls verified?}
+SIGNPOST --> PROOFCHECK
+PROOFCHECK -->|Missing result or conflicting proof| CASEHOLD
+PROOFCHECK -->|Verified 835 chain or posting| EXPORT{Finance scope and complete history verified?}
 EXPORT -->|No| BLOCKCSV[Withhold export and check original records]
 EXPORT -->|Yes| AUDITHISTORY{Historical employer policies and independent decisions match?}
 AUDITHISTORY -->|No| BLOCKCSV

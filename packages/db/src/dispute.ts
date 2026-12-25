@@ -1,3 +1,4 @@
+import { correctionEvidence, verifyCorrection } from './correctionAudit.js';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Adjustment, ScheduleCommand, type EmployeeAudit } from '@rez-claims/contracts';
@@ -22,7 +23,7 @@ const successors: Record<string, string[]> = {
   PROPOSE: ['DECLINE', 'AUTHORIZE'],
   DECLINE: ['ESCALATE', 'NO_CHANGE'],
 };
-const taskFields = { policy_hash: true, receipt_id: true, ordinal: true, evidence: true, revision: true } as const;
+
 
 // Verify closed cases too. A no-change event must have the same ownership
 // and evidence checks as an open dispute before the claim can move on.
@@ -31,22 +32,52 @@ export async function disputeHistory(tx: Prisma.TransactionClient, scopes: Scope
   const reviews = await tx.local_schedule_reviews.findMany({
     where: { outcome: 'DISPUTE', task: { receipt_id: { in: [...new Set(scopes.map(s => s.receipt))] } } },
     orderBy: { task: { revision: 'asc' } },
-    include: {
-      task: { select: taskFields },
-      dispute_events: {
-        orderBy: { sequence: 'asc' },
-        include: { event: true, task: { select: taskFields } },
-      },
-    },
+    include: correctionEvidence,
   });
+  const authorized = reviews.filter(r => r.dispute_events.some(e => e.decision === 'AUTHORIZE'));
+  // Read historical policies once for the batch, including earlier revisions.
+  const policies = authorized.length ? await tx.local_schedule_policies.findMany({
+    where: {
+      organization: { in: [...new Set(scopes.map(s => s.organization))] },
+      employer_group: { in: [...new Set(scopes.map(s => s.group))] },
+      revision: { in: [...new Set(authorized.flatMap(r =>
+        r.dispute_events.map(e => e.task.policy_revision)))] },
+    },
+    select: { organization: true, employer_group: true, revision: true, policy_hash: true },
+  }) : [];
   const active = new Map<string, (typeof reviews)[number]>();
   const invalid = new Set<string>();
+  // An audit event can survive a partial restore without its result. Never
+  // offer a second confirmation just because the result row is missing.
+  if (authorized.length) {
+    const receipts = [...new Set(authorized.map(r => r.task.receipt_id))];
+    const orphans = await tx.$queryRaw<Array<{ claim: string }>>`
+      SELECT t.receipt_id::text || '/' || t.ordinal AS claim
+      FROM local_schedule_tasks t JOIN audit_events a
+        ON a.entity = 'schedule_task' AND a.entity_id = t.id
+      WHERE t.receipt_id = ANY(${receipts}::uuid[])
+        AND ((a.action = 'CONFIRM_POSTING' AND NOT EXISTS (
+          SELECT 1 FROM local_posting_confirmations pc WHERE pc.event_id = a.id AND pc.task_id = t.id
+        )) OR (a.action = 'STAGE_CORRECTION' AND NOT EXISTS (
+          SELECT 1 FROM local_correction_chains c JOIN local_dispute_events d
+            ON d.event_id = c.authorization_id WHERE c.event_id = a.id AND d.task_id = t.id
+        )))`;
+    for (const row of orphans) if (index.has(row.claim)) invalid.add(row.claim);
+  }
   for (const review of reviews) {
     const key = review.task.receipt_id + '/' + review.task.ordinal;
     const scope = index.get(key);
     if (!scope) continue;
     const owner = (review.task.evidence as { owner?: string }).owner;
     const events = review.dispute_events;
+    if (events.some(e => e.correction_chain || e.posting_confirmation)) {
+      try {
+        verifyCorrection(review, scope, policies.filter(p =>
+          p.organization === scope.organization && p.employer_group === scope.group));
+      } catch {
+        invalid.add(key);
+      }
+    }
     const first = events[0];
     let escalator: string | null = null;
     if (!owner || !review.confirmed || active.has(key) || !first?.deadline || !first.reason ||
