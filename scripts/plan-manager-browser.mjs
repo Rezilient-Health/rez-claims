@@ -178,6 +178,25 @@ await browserSandbox((lab) =>
           assert.equal(different.comparison.afterCents,0);
           assert.equal(firstPreview.rows.filter((r) => !r.linked && r.status === 'held').length, 2);
           await assert.rejects(store.planImpact(proposal.id, 'finance'), /FORBIDDEN/);
+          // A wrong registry link cannot supply another person's plan or payable.
+          for (const entry of [claim,second]) {
+            try {
+              await lab.db.query('UPDATE local_claims SET person_id=$1 WHERE id=$2',[professional.personId,entry.id]);
+              const blocked = await store.planImpact(proposal.id,'sandbox');
+              const affected = blocked.rows.find(r=>r.claim===entry.id);
+              assert.equal(affected.status,'unresolved');
+              assert.equal(affected.reason,'Patient link needs verification');
+              assert.equal(affected.payableCents,null);
+              assert.equal(affected.enrollment,undefined);
+              assert.equal(affected.comparison.afterCents,null);
+              assert.equal(blocked.conflicts.length>0,entry===claim);
+              await assert.rejects(store.planFinding(entry.id,'reviewer'),/STALE/);
+              await assert.rejects(store.planChange({action:'publish',confirmed:true,target:proposal.id,
+                digest:firstPreview.digest},'sandbox'),/STALE/);
+            } finally {
+              await lab.db.query('UPDATE local_claims SET person_id=$1 WHERE id=$2',[entry.personId,entry.id]);
+            }
+          }
           // An inconsistent adjustment cannot be treated as a verified zero or enter a recheck.
           for(const id of [claim.id,second.id]){
             const {review}=(await lab.db.query('SELECT review FROM local_claims WHERE id=$1',[id])).rows[0];
@@ -538,8 +557,13 @@ await browserSandbox((lab) =>
             await past.getByText('View decision v4').waitFor();
             await past.getByText(/^At publication ·/).waitFor();
             await past.getByText(/^Before v3/).waitFor();
+            await past.getByText('Enrollment at review · '+group+' · '+start+' to '+end).waitFor();
             await past.getByText(/^Proposal source .*SYN-AMEND/).waitFor();
-            if(process.env.PLAN_SHOTS)await past.screenshot({path:process.env.PLAN_SHOTS+'restore-'+width+'.png'});
+            const comparison = past.locator('.history-list > div').filter({hasText:'Enrollment at review'});
+            assert.ok(await comparison.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            assert.ok(await comparison.locator('time').count()>=3);
+            assert.ok(await comparison.locator('time').evaluateAll(els=>els.every(el=>el.getClientRects().length===1)));
+            if(process.env.PLAN_SHOTS) await comparison.screenshot({path:process.env.PLAN_SHOTS+'restore-'+width+'.png'});
             assert.equal(await past.locator('option').count(),3);
             await past.getByLabel('Compared version').selectOption({index:2});
             await past.getByText('View decision v1').waitFor();
@@ -649,6 +673,20 @@ await browserSandbox((lab) =>
             return queue.filter(r=>r.service==='ZERO');
           };
           // Alter disposable records only after verifying the entire financial fingerprint.
+          // Both patients have the same plan and service period, but the signed review was for one person.
+          assert.notEqual(claim.personId,professional.personId);
+          assert.equal((await zeroRechecks()).length,3);
+          try {
+            await lab.db.query('UPDATE local_claims SET person_id=$1 WHERE id=$2',[professional.personId,claim.id]);
+            const held = await zeroRechecks();
+            assert.ok(!held.some(r=>r.claim===claim.id),'A different patient on the same plan inherited the original finding');
+            assert.equal(held.length,2);
+            assert.deepEqual(await store.planHistory(claim.id,'reviewer'),history);
+          } finally {
+            await lab.db.query('UPDATE local_claims SET person_id=$1 WHERE id=$2',[claim.personId,claim.id]);
+          }
+          assert.equal((await zeroRechecks()).length,3);
+          assert.deepEqual(await fingerprint(financial),afterReturn.slice(0,financial.length));
           const person = {name:'Alex Example',birthDate:'1990-01-01',sex:'Male',
             address:'100 Example Lane, Sample City, NC 00000'};
           const parties = {patient:person,subscriber:person,relationship:'Self',subscriberId:'SYN-SUB-1',

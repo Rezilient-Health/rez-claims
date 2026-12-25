@@ -161,6 +161,7 @@ export const PlanFinding = z.object({
 export type PlanFinding = z.infer<typeof PlanFinding>;
 export const PlanImpactRow = z.object({
   // Historical snapshots predate service evidence binding.
+  enrollmentDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   pricingDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   serviceDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   claim: id,
@@ -435,6 +436,7 @@ export const ClaimPlanHistory = z.object({
       reference: PlanReference,
       prior: PlanReference.optional(),
       priorVersion: z.int().positive().optional(),
+      reviewedEnrollment: z.object({group:scope, period:z.string(), bound:z.boolean()}).optional(),
       proposalSource: WrittenReply.optional(),
       nextCheck: z.string().optional(),
       recordedCents: z.int().nullable(),

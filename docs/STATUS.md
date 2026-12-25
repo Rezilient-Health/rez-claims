@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1788 · 3.5–3.6 Impact and independent review · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1788 · 3.7–3.8 Enrollment and plan history · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Enrollment and plan history · RP-1788
+
+Reproduced a patient reassignment retaining the previous finding when both people shared the same plan and period. A registry mismatch now withholds the lookup and the affected line in the impact preview. Each new held comparison records a claim-specific enrollment check. A changed patient, group or coverage removes the stale comparison from active work without changing the underlying hold or historical finding. Older decisions without that check are historical only.
+
+Lane 3.9 · RP-1730 · R06, R07 and R09 remain open. The [contract evidence matrix](DECISIONS.md#contract-evidence) separates rate review from payment authority. Signed terms and approved examples are still required. Continue with the patient registry while awaiting external evidence.
 
 ## December 23 · Impact and independent review · RP-1788
 
@@ -231,6 +237,12 @@ A changed service or claim status could leave a previously opened visit history 
 A matching service could supply a zero amount even when claim totals disagreed. Compare every line and the billed and payable totals. Bind the full pricing evidence to new previews and recheck it before publication and queue display. Prior signed decisions retain their original evidence. Verified missing and mismatched sibling lines, linked and unlinked holds, independent review, stale decisions, two scoped findings, paid cases, rejection, amendments and rollback with unchanged claim balances. Six impact checks and the manager and approval drills passed.
 
 RP-1730 · 3.9 still requires the [contract evidence](DECISIONS.md#contract-evidence) under R06, R07 and R09. Rehearsal does not authorize production publication. Next independent item is RP-1732.
+
+## December 23 · Enrollment and plan history · RP-1788
+
+Reproduced a patient reassignment retaining the previous finding when both people shared the same plan and period. A registry mismatch now withholds the lookup and the affected line in the impact preview. Each new held comparison records a claim-specific enrollment check. A changed patient, group or coverage removes the stale comparison from active work without changing the underlying hold or historical finding. Older decisions without that check are historical only.
+
+Lane 3.9 · RP-1730 · R06, R07 and R09 remain open. The [contract evidence matrix](DECISIONS.md#contract-evidence) separates rate review from payment authority. Signed terms and approved examples are still required. Continue with the patient registry while awaiting external evidence.
 
 ## December 23 · Impact and independent review · RP-1788
 
@@ -825,17 +837,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.4 Shared rule confirmation · PR #361 |
-| Current item | 3.5–3.6 Impact and independent review · RP-1788 |
+| Previous item | 3.5–3.6 Impact and independent review · PR #362 |
+| Current item | 3.7–3.8 Enrollment and plan history · RP-1788 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-impact-access / 4774aa5 |
-| Scope / paths | Plan impact, attribution and independent approval · D2 and E1 |
-| Next concrete step | Verify read-only comparisons, contributor checks and independent decisions. |
-| Next item in phase | 3.7 Activation and reassessment · RP-1788 |
-| Next queued package | 3.7 Activation and reassessment · RP-1788 |
+| Branch / base | work/rp-1788-recheck-enrollment / 18c50ae |
+| Scope / paths | Reassessment and historical comparison · D5 and D3 |
+| Next concrete step | Review patient and dependent identity safeguards while awaiting the signed terms. |
+| Next item in phase | 4.1 Patient registry · RP-1732 |
+| Next queued package | 4.1 Patient registry · RP-1732 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 539 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 540 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

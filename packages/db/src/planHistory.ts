@@ -95,6 +95,9 @@ export async function planHistory(tx: Prisma.TransactionClient, claim: string, r
       prior: row.current,
       nextCheck: row.comparison?.nextCheck,
       priorVersion: row.currentVersion,
+      ...(row.group && row.enrollment && {reviewedEnrollment:{
+        group:row.group, period:row.enrollment, bound:!!row.enrollmentDigest,
+      }}),
       // Linked claims may cite different replies. Only expose the governing proposal.
       proposalSource: impact.sources?.find((s) => s.event === impact.target)?.written,
       recordedCents: row.payableCents,

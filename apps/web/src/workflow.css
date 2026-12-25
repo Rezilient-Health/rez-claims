@@ -241,6 +241,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.plan-shadow .history-list small {
+  margin: 0;
+  line-height: 1.45;
+}
+.plan-shadow .history-list time {
+  white-space: nowrap;
+}
 .plan-shadow .history-list > div {
   background: #f2f7ff;
   padding: 12px;

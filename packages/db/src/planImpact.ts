@@ -1,3 +1,4 @@
+import { patientLinkIssues } from './patientLinkIssues.js';
 import { createHash } from 'node:crypto';
 import {
   CanonicalClaim,
@@ -16,6 +17,22 @@ import { isDeepStrictEqual } from 'node:util';
 import { Prisma } from './generated/prisma/client.js';
 
 type Library = { events: PlanEvent[]; coverage: Enrollment[] };
+
+// Pin the enrolled person and the specific dated enrollment without projecting a patient ID.
+function enrollmentDigest(claim: string, entry: Enrollment, submittedGroup: string | undefined) {
+  return createHash('sha256').update(JSON.stringify([
+    claim, entry.personId, entry.group, entry.plan, entry.start, entry.end, entry.recordedAt,
+    submittedGroup ?? null,
+  ])).digest('hex');
+}
+
+export function sameEnrollment(claim: string, digest: string | undefined, coverage: Enrollment[],
+  personId: string | null, group: string | undefined, date: string, asOf: string) {
+  if (!digest || !personId) return false;
+  const active = coverage.filter(e=>e.personId===personId && e.start<=date && date<=e.end &&
+    Date.parse(e.recordedAt)<=Date.parse(asOf));
+  return active.length === 1 && enrollmentDigest(claim,active[0]!,group) === digest;
+}
 
 // Both inputs are schema-normalized so JSONB key order cannot change the result.
 export function serviceDigest(
@@ -140,6 +157,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
     },
     orderBy: { id: 'asc' },
   });
+  const invalidLinks = await patientLinkIssues(tx,[...new Set(claims.map(c=>c.batch_id))]);
   const asOf = new Date().toISOString();
   const evidence: unknown[] = [];
   for (const c of claims) {
@@ -158,23 +176,24 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
     };
     if (linked && links.get(c.id) !== c.version)
       conflicts.push('Linked claim revision changed · ' + c.id.slice(0, 8));
-    const canonical = CanonicalClaim.safeParse(c.canonical).data;
+    const unverified = invalidLinks.has(c.id);
+    const canonical = unverified ? undefined : CanonicalClaim.safeParse(c.canonical).data;
     if (!canonical || !canonical.lines.some((l) => l.code === line.service)) {
       rows.push({
         ...base,
         date: null,
         service: null,
         status: 'unresolved',
-        reason: 'Service evidence unavailable',
+        reason: unverified ? 'Patient link needs verification' : 'Service evidence unavailable',
         payableCents: null,
         comparison: {
           afterCents: null,
           payment: c.payment_state,
           financial,
-          nextCheck: 'Retrieve the service line before comparison.',
+          nextCheck: unverified ? 'Operations must verify the patient link and original submission before comparison.' : 'Retrieve the service line before comparison.',
         },
       });
-      if (linked) conflicts.push('Linked service unavailable · ' + c.id.slice(0, 8));
+      if (linked) conflicts.push((unverified ? 'Linked patient unavailable · ' : 'Linked service unavailable · ') + c.id.slice(0, 8));
       continue;
     }
     const review = LocalReview.safeParse(c.review).data;
@@ -238,6 +257,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           row.reason = 'Missing or inconsistent service pricing';
         } else if (c.claim_state === 'HELD') {
           row.status = 'held';
+          row.enrollmentDigest = enrollmentDigest(c.id,active,canonical.syntheticParties?.groupNumber);
           row.reason = linked
             ? 'Linked hold matches the proposed provision'
             : 'Additional hold matches the proposed provision';

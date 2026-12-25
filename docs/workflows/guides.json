@@ -252,7 +252,7 @@
       ]
     ],
     "question": "Is the applicable provision verified?",
-    "yes": "Link the confirmed version and recheck the claim before a separate disposition.",
+    "yes": "Recheck the original patient and dated enrollment before using the finding. Keep prior versions in history.",
     "no": "Request clarification or withdraw the request. Preserve the original hold and decision history.",
     "evidence": [
       "Enrollment",
