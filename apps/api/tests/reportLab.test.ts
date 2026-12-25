@@ -1,3 +1,4 @@
+import { reportAgreement } from '@rez-claims/contracts';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
@@ -182,7 +183,11 @@ test('download scope matches the inclusive period, site and ledger, including re
         const rows = lines.map((l) =>
           Object.fromEntries(l.split(',').map((v, i) => [fields[i]!, v])),
         );
-        const preview = await (await fetch(root + query)).json();
+        const result = await fetch(root + query);
+        const preview = await result.json();
+        const expected = createHash('sha256').update(JSON.stringify(reportAgreement(preview))).digest('hex');
+        assert.equal(result.headers.get('X-Report-Agreement'), expected);
+        assert.equal(response.headers.get('X-Report-Agreement'), expected);
         assert.equal(preview.ledgerNet, net);
         assert.equal(
           rows.reduce((sum, r) => sum + Number(r.net), 0),

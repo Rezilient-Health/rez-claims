@@ -6,6 +6,7 @@ type Props = {
   confirmation?: { body: string; checked: boolean; onComplete: (headers: Headers) => void };
   filename: string;
   expected?: string;
+  expectedAgreement?: string;
   validate?: (contents: string, response: Headers, blob: Blob) => boolean | Promise<boolean>;
   label: string;
   className?: string;
@@ -26,6 +27,7 @@ function DownloadButton({
   notify,
   refresh,
   expected,
+  expectedAgreement,
   validate,
   className,
 }: Props) {
@@ -67,6 +69,11 @@ function DownloadButton({
             ? 'The report changed. Review the refreshed evidence before downloading again.'
             : 'Download unavailable. Check your access and the latest report.',
         );
+        refresh();
+        return;
+      }
+      if (expectedAgreement !== undefined && res.headers.get('X-Report-Agreement') !== expectedAgreement) {
+        notify('Reporting scope changed. Review the refreshed agreement before downloading again.');
         refresh();
         return;
       }

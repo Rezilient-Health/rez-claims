@@ -29,6 +29,7 @@ import {
   RegisteredQuery,
   RegisteredComparison,
   RegisteredReport,
+  reportAgreement,
   ReportRequest,
   mayPreviewReport,
   createFrameworkStatus,
@@ -663,6 +664,8 @@ export function createApiServer(
         const q = parsed.data;
         const report = sampleReport(q);
         if (!(await currentAccess())) return send(401, { error: 'unauthorized' });
+        const agreement = JSON.stringify(reportAgreement(report));
+        response.setHeader('X-Report-Agreement', createHash('sha256').update(agreement).digest('hex'));
         if (path === '/api/sample-report.csv') {
           if (!report.totals.claims) return send(404, { error: 'empty_report' });
           const name = ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join(
