@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.4 Overdue document evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1735 · D1 Identity comparison · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · D1 Identity comparison · RP-1735
+
+The [nine-case evaluation](READINESS.md#identity-comparison) exposed two ways to link a dependent to the wrong person. A unique subscriber can mask a missing dependent. A claim can also carry the wrong individual ID. Record conflicting evidence for manual review. No production matching or MPI behavior changed.
+
+Lanes 8.5–8.8 passed local rollback, restore, contention, mobile and Demo checks. The main worker and candidate retained one simulated settlement and one 835. The load exercise processed 210 submissions with 180 stale commands rejected. All 24 Demo cases passed. Lane 9.1 local role checks passed with assistance disabled. Lane 8.9 awaits approval and merged validation. Live Okta remains last.
 
 ## December 25 · 8.4 Overdue document evidence · RP-1755
 
@@ -1215,17 +1221,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.2 Suspended service clocks · PR #442 |
-| Current item | 8.4 Overdue document evidence · RP-1755 |
+| Previous item | 8.4 Overdue document evidence · PR #443 |
+| Current item | D1 Identity comparison · RP-1735 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-overdue-documents / 8efb8171 |
-| Scope / paths | H2 · Carry overdue document types from operational alerts to service follow-up |
-| Next concrete step | Confirm notification destinations and review recovery limits before release. |
-| Next item in phase | 8.5 Disaster recovery · RP-1755 |
+| Branch / base | work/rp-1735-identity-comparison / ea3439bd |
+| Scope / paths | D1 · Compare eligibility, individual identity and corroborating evidence |
+| Next concrete step | Confirm identifier authority and obtain independently labeled examples. |
+| Next item in phase | D2 Pricing and benefit evidence · RP-1736 and RP-1737 |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 582 workspace tests passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

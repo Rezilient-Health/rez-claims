@@ -1,4 +1,4 @@
-# Local readiness review · December 24, 2026
+# Local readiness review · December 25, 2026
 
 [Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
 
@@ -127,7 +127,7 @@ This review includes updated local evidence for signed synthetic sessions, audit
 | B5 | intake.ts and the 14-case baseline distinguish exact and possible duplicates | Validate edits and 277CA against approved samples |
 | C1 | ScheduleStore, stage-schedules.py and schedulePreview.ts | Private proposals staged. Confirm signed versions, effective dates, rate bases and rounding |
 | C2 | Dated enrollment, patient histories and read-only routing comparisons across plans and funding accounts (C2.10, C2.20–25) | Confirm identity ownership, field mappings, group identifiers and future MPI authority |
-| D1 | eligibility.ts and roster tests | Compare eligibility-only matching with trusted individual and dependent identifiers |
+| D1 | eligibility.ts, roster tests and [identity comparison](#identity-comparison) | Confirm authoritative identifiers and repeat against independently labeled partner examples |
 | D2 | localPricing, schedulePreview and benefitLab | Confirm independent cent expectations, assignment of benefit responsibility and accumulator source |
 | D3 | reviewGate and synthetic duplicate holds | The local hold console covers 13 reasons. Approved adjustments, denial evidence and reasons remain external |
 | D4 | [Signed schedule comparison](../scripts/schedule-parity.mjs) after disabled, unavailable, declined and interrupted guidance. Offline fee schedule comparison against the same service ranges, settings and modifiers as local pricing ([D4 checks](../packages/domain/tests/advice.test.ts)). Synthetic investigation drafts, reviewer confirmation, preservation of manual notes and unresolved follow-up (E2.35) | Codex CLI examples use fixed fictional issues. Live model use requires separate approval |
@@ -142,6 +142,26 @@ This review includes updated local evidence for signed synthetic sessions, audit
 | G3 | SettlementReview, return handling and scoped site reports with period journal checks | Bank contract, reference format and finance reconciliation review |
 | H1 | [14-case walkthrough](LOCAL_EVIDENCE.md#following-a-scenario-after-intake), scoped employer and carrier downloads, independent Demo | Verify partner scenarios separately from the 14 generated baseline cases |
 | H2 | [Runbook](OPERATIONS.md), recovery.mjs and local-health.mjs | Confirm alert owners, employee pilot, security and launch sign-offs |
+
+## Identity comparison
+
+**RP-1735 · ID-04 · December 25**. Run `npm test -w @rez-claims/domain` for the [offline comparison](../packages/domain/tests/syntheticRouting.test.ts). The first three rows repeat the [original family and group exercise](EMPLOYER_SCENARIOS.md). Each row is a separate synthetic encounter. The expected person is scored only after lookup. No candidate is stored or merged.
+
+| Scenario | Eligibility only | With individual ID | With individual ID and independent confirmation |
+| --- | --- | --- | --- |
+| Subscriber | Ambiguous | Correct | Correct |
+| Dependent | Ambiguous | Correct | Correct |
+| Same number in another group | Correct | Correct | Correct |
+| Renewed eligibility ID | Correct | Correct | Correct |
+| Missing individual ID, one active record | Correct | Missed | Missed |
+| Family number only | Ambiguous | Missed | Missed |
+| Dependent submitted with subscriber ID | Ambiguous | Wrong | Conflict |
+| Independent confirmation disagrees with a correct match | Correct | Correct | Conflict |
+| Unenrolled dependent | Wrong | Held | Held |
+
+The eligibility comparison filters by group, issuer, eligibility number and service date. A single active subscriber can still be the wrong person for a dependent. The individual ID separates the two enrolled family members, but a misattributed ID can select the subscriber. Independent confirmation catches that conflict and can also block a correct link. A conflict needs manual review of both sources. A missed link means the person was enrolled but required evidence was absent. A held result correctly withheld a link for an unenrolled person.
+
+The nine selected cases establish failure modes. They cannot estimate population accuracy. Obtain independently labeled subscriber, dependent and renewal examples and agree who can verify an identity conflict before enabling any automated linkage. MPI and identity ownership remain open.
 
 ## Pilot handoff
 
