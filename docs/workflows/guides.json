@@ -306,7 +306,7 @@
       [
         "Finance",
         "Check prior exposure",
-        "Compare bank, 835 and posting records. Require independent approval before any correction or recovery."
+        "Verify a positive obligation and settlement before comparing the 835 and posting. Require independent approval for corrections and recoveries."
       ]
     ],
     "question": "Can the correction be recorded once?",

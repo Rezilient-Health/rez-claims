@@ -21,7 +21,11 @@ export function compareAdjustment(
     report.issues.length ||
     acknowledged !== true ||
     !Number.isSafeInteger(financial.expected) ||
-    financial.expected < 0 ||
+    // A zero obligation or zero bank entry needs Finance review before a
+    // replacement can be treated as an adjustment to a paid claim.
+    financial.expected <= 0 ||
+    !Number.isSafeInteger(bank.amount) ||
+    bank.amount <= 0 ||
     // A disagreement alone cannot establish that the 835 is wrong.
     (bank.amount !== remit.paid && bank.amount !== financial.expected) ||
     post.trace !== bank.trace ||

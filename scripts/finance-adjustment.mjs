@@ -44,6 +44,27 @@ export async function verifyAdjustment({
     reference: 'SYN-POST',
   };
   const snapshot = structuredClone(history.settlement);
+  history.settlement.expected = 0;
+  history.settlement.bank.amount = 0;
+  history.settlement.posting.amount = 0;
+  history.settlement.report.evidence.payment = 0;
+  history.settlement.report.evidence.paid = 0;
+  const zero = await review();
+  assert.equal(zero.reason, 'CHECK_UNEXPECTED_PAYMENT');
+  assert.equal(zero.exposure.adjustment, undefined);
+  assert.equal(zero.exposure.chain, undefined);
+  selectActor(finance);
+  await page.reload();
+  await panel.locator('.schedule-row').filter({ hasText: zero.taskId.slice(0, 8) }).click();
+  await panel.getByText(/Verify why a bank entry exists/).waitFor();
+  assert.equal(await panel.getByText(/Replacement · Supplement/).count(), 0);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    if (process.env.SCOPE_SHOTS)
+      await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'zero-' + width + '.png' });
+  }
+  history.settlement = structuredClone(snapshot);
   history.settlement.bank.amount = 900;
   const conflict = await review();
   assert.equal(conflict.reason, 'MATCH_BANK_TRACE');
