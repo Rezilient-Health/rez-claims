@@ -38,6 +38,7 @@ const guidance: Record<string, string> = {
   PROCESSING_DISABLED: 'Check whether this service is in scope',
   REVIEW_REVERSAL_AND_835: 'Review the prior settlement and 835 before reversal',
   CHECK_PENDING_PAYMENT: 'Check the original payment with the bank',
+  VERIFY_PROVIDER_HISTORY: 'Verify Benefits sign-off',
   VERIFY_DISPUTE_HISTORY: 'Verify the dispute history',
   VERIFY_VOID_HISTORY: 'Verify the void history',
   VERIFY_PRIOR_FINANCES: 'Obtain consistent original payment and 835 records',
@@ -391,7 +392,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <small>
                     {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
                   </small>
-                  {row.reason === 'VERIFY_DISPUTE_HISTORY' ? null : row.handoffTeam ? (
+                  {row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? null : row.handoffTeam ? (
                     <small>Next team · {teamNames[row.handoffTeam]} · Payment held</small>
                   ) : <small>
                     {row.lines.length} {row.lines.length === 1 ? 'line' : 'lines'} ·{' '}
@@ -413,6 +414,14 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
               </button>
               {selected === row.fingerprint && (query.isPlaceholderData ? (
                 <p role="status">Loading task…</p>
+              ) : row.reason === 'VERIFY_PROVIDER_HISTORY' ? (
+                <div className="schedule-proof" role="alert">
+                  <strong>Benefits sign-off could not be verified</strong>
+                  <p>Ask Operations to compare the dated provider findings with the original Benefits audit record.
+                    Pricing and payment stay on hold.</p>
+                  <button className="claim-button" type="button" disabled={disabled}
+                    onClick={() => void query.refetch()}>Recheck sign-off</button>
+                </div>
               ) : row.reason === 'VERIFY_VOID_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? (
                 <div className="schedule-proof" role="alert">
                   <strong>{row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'Dispute' : 'Void'} history could not be verified</strong>

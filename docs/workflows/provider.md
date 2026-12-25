@@ -26,7 +26,10 @@ HISTORY --> CA
 E -->|Managed matches| SIGN{Benefits confirms all dated roles?}
 SIGN -->|Clarification| F
 SIGN -->|Confirmed| AUDIT[Link employee decision to roster and claim revision]
-AUDIT --> PRICE[Queue Pricing separately with payment held]
+AUDIT --> VERIFIED{One Benefits sign-off matches the archived claim and dated findings?}
+VERIFIED -->|No| INVESTIGATE[Operations reconciles the audit record. Withhold rates and assisted actions]
+INVESTIGATE -->|Recheck sign-off| VERIFIED
+VERIFIED -->|Yes| PRICE[Queue Pricing separately with payment held]
 PRICE -->|Service range| HOLD[Pricing checks dated rates. Keep comparison and payment blocked]
 E -->|Local claim match| G[Confirm finding and sign return]
 G --> H[Claims Review receives finding with payment held]

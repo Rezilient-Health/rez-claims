@@ -602,6 +602,34 @@ await browserSandbox(async ({ url, root, db }) => {
         benefits: ['Verify Benefits review', /UNVERIFIED_PROVIDER_REVIEW/, 'held'],
         pricing: ['Verify Pricing review', /UNVERIFIED_PRICING_REVIEW/, 'signoff'],
       }[actor];
+      if (actor === 'benefits') {
+        const professional = priced.find(r => r.form === '837P');
+        const result = await w.inbox(pricing, professional.fingerprint);
+        const invalid = result.rows.find(r => r.taskId === professional.taskId);
+        assert.equal(invalid.reason, 'VERIFY_PROVIDER_HISTORY');
+        assert.equal(invalid.comparable, false);
+        assert.deepEqual(invalid.matches, []);
+        assert.ok(!invalid.guidance && !invalid.submittedCoding && !invalid.confirmedRoster);
+        assert.equal(result.rows.find(r => r.form === '837I').confirmedRoster, 'SYN-R2');
+        await assert.rejects(w.process(assignments[0].id, 1), /UNVERIFIED_PROVIDER_REVIEW/);
+        if (!alternate) await withControlBrowser(root, receipts, async (page, origin) => {
+          await page.goto(origin + '/operations?tab=Claims');
+          const panel = page.getByRole('region', { name: 'Schedule review' });
+          await panel.getByRole('button', { name: /Verify Benefits sign-off/ }).click();
+          const proof = panel.locator('.schedule-proof');
+          await proof.getByText('Benefits sign-off could not be verified').waitFor();
+          assert.deepEqual(await proof.locator('button').allTextContents(), ['Recheck sign-off']);
+          await proof.getByRole('button').click();
+          for (const width of [1440,320]) {
+            await page.setViewportSize({width,height:900});
+            await proof.getByText('Benefits sign-off could not be verified').waitFor();
+            assert.ok(await proof.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if (process.env.PROVIDER_SHOTS)
+              await panel.screenshot({path:process.env.PROVIDER_SHOTS+'provider-signoff-'+width+'.png'});
+          }
+        }, local, 'dist', { access: async () => pricing,
+          schedule: e => e.workspaceKey === pricing.workspaceKey ? w : undefined });
+      }
       const list = await w.payees(first, authorized);
       assert.deepEqual(list.find(r => r.form === '837I'), facilityReview);
       const held = list.find(r => r.task === task);
@@ -648,6 +676,12 @@ await browserSandbox(async ({ url, root, db }) => {
       'CONFIRM_PROVIDER', prior.evidence);
     const downstream = await appendFinding(task, prior.revision + 3, pricing,
       'CONFIRM_COMPARISON', { ...originalTask, providerEvent: changed.event });
+    const altered = (await w.inbox(pricing, priced.find(r=>r.form==='837P').fingerprint))
+      .rows.find(r => r.taskId === downstream.id);
+    assert.equal(altered.reason, 'VERIFY_PROVIDER_HISTORY');
+    assert.equal(altered.comparable, false);
+    assert.ok(!altered.guidance && !altered.submittedCoding && !altered.confirmedRoster);
+    await assert.rejects(w.process(assignments[0].id, 1), /UNVERIFIED_PROVIDER_REVIEW/);
     const held = await w.payees(first, authorized);
     assert.equal(held.length, 2);
     assert.equal(held.find(r => r.form === '837I').reason, facilityReason);
@@ -664,6 +698,13 @@ await browserSandbox(async ({ url, root, db }) => {
       /UNVERIFIED_PROVIDER_REVIEW/,
     );
     assert.equal((await db.query('SELECT count(*)::int AS n FROM local_payee_history')).rows[0].n, 3);
+    const { providerEvent, confirmedRoster, ...unlinked } = originalTask;
+    const missingSignoff = await appendFinding(task, prior.revision + 4, pricing,
+      'CONFIRM_COMPARISON', unlinked);
+    const missing = (await rows(pricing)).find(r=>r.taskId===missingSignoff.id);
+    assert.equal(missing.reason, 'VERIFY_PROVIDER_HISTORY');
+    assert.equal(missing.comparable, false);
+    assert.deepEqual(missing.lines, []);
     console.log(
       'Verified dated PB and HB roles, request, recheck, concurrent sign-off, audit and separate Pricing tasks.',
     );

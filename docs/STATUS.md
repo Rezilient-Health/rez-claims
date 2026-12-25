@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 and RP-1735 · 4.2–4.3 Mixed claims and eligibility · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1731 · 4.4 Provider participation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · 4.4 Benefits sign-off · RP-1731
+
+Managed Pricing checks for one recorded Benefits decision on the original claim and roster revision. Opening the comparison rechecks the findings against the archived service lines. If verification fails, Operations must reconcile the original record before manual or assisted review can resume. Rechecking does not approve or release payment. Other claims remain available.
 
 ## December 23 · 4.2–4.3 Mixed-file assignments · RP-1733 and RP-1735
 
@@ -845,15 +849,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.1 Patient registry · PR #364 |
-| Current item | 4.2–4.3 Mixed claims and eligibility · RP-1733 and RP-1735 |
+| Previous item | 4.2–4.3 Mixed claims and eligibility · PR #365 |
+| Current item | 4.4 Provider participation · RP-1731 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-mixed-assignments / b4f7a28 |
-| Scope / paths | Mixed-file assignments and eligibility · B2 and D1 |
-| Next concrete step | Check billing, rendering and attending participation against dated roster evidence. |
-| Next item in phase | 4.4 Provider participation · RP-1731 |
-| Next queued package | 4.4 Provider participation · RP-1731 |
+| Branch / base | work/rp-1731-provider-signoff / 24ae9c4 |
+| Scope / paths | Benefits sign-off and pricing access · C2 |
+| Next concrete step | Review dated payee mapping and independent enrollment safeguards. |
+| Next item in phase | 4.5 Payee matching · RP-1735 |
+| Next queued package | 4.5 Payee matching · RP-1735 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 540 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
