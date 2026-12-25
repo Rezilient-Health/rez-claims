@@ -270,6 +270,43 @@ export function inspectReleaseEvidence(result, rows, environment, configurationR
   };
 }
 
+// A package can contain multiple items and a ticket can span multiple packages.
+// Keep independent decisions even when they share an evidence document.
+const stages = ['implementation', 'local', 'sandbox', 'human', 'partner', 'production'];
+const blockers = ['defect', 'policy', 'access', 'partner', 'evidence', 'approval'];
+
+export function inspectItemEvidence(result, rows, environment, configurationRevision, now) {
+  if (!Array.isArray(rows)) throw Error('Invalid evidence context');
+  const items = result.packages.flatMap(pkg => pkg.references.map(ref => ({
+    item: ref.id, ticket: ref.ticket, package: pkg.id,
+  })));
+  const assignments = new Map(items.map(item => [item.item, item]));
+  const decisions = items.flatMap(({ item }) => stages.map(stage => ({ name: item + '/' + stage })));
+  const reasons = new Map();
+  const records = rows.map((row, index) => {
+    const target = assignments.get(row?.item);
+    if (!target || target.ticket !== row.ticket || target.package !== row.package ||
+        !stages.includes(row.stage) || Object.hasOwn(row, 'name') ||
+        !(row.decision === 'approved' ? row.blocker === null : blockers.includes(row.blocker)))
+      throw Error('Invalid scope evidence at row ' + (index + 1));
+    const { item, stage, ticket, package: pkg, blocker, ...record } = row;
+    const name = item + '/' + stage;
+    reasons.set(name, blocker);
+    return { name, ...record };
+  });
+  const checked = inspectEvidence({ commit: result.commit, decisions }, records, environment, configurationRevision, now);
+  const statuses = new Map(checked.map(row => [row.name, row.status]));
+  return items.map(item => ({
+    ...item,
+    checks: stages.map(stage => {
+      const key = item.item + '/' + stage;
+      const status = statuses.get(key);
+      const blocker = status === 'pending' || status === 'declined' ? reasons.get(key) : null;
+      return { stage, status, blocker };
+    }),
+  }));
+}
+
 function readEvidence() {
   try {
     return JSON.parse(readFileSync(0, 'utf8'));
@@ -288,10 +325,10 @@ function snapshot() {
 if (import.meta.main) {
   const [mode, ...extra] = process.argv.slice(2);
   assert.ok(
-    mode === '--evidence'
+    ['--evidence', '--items'].includes(mode)
       ? extra.length === 2
       : !extra.length && (mode === undefined || mode === '--github'),
-    'Expected --github or --evidence ENVIRONMENT CONFIG_REVISION',
+    'Expected --github, --items or --evidence ENVIRONMENT CONFIG_REVISION',
   );
   const commit = snapshot();
   assert.equal(git('rev-parse', '--show-prefix'), '', 'Run from the repository root');
@@ -304,14 +341,16 @@ if (import.meta.main) {
     await workflows(),
     JSON.parse(read('workflows/approvals.json')),
   );
-  if (mode === '--evidence') {
+  if (['--evidence', '--items'].includes(mode)) {
     const [environment, configurationRevision] = extra;
     const checkedAt = Date.now();
     result.evidenceReview = {
       environment,
       configurationRevision,
       checkedAt: new Date(checkedAt).toISOString(),
-      ...inspectReleaseEvidence(result, readEvidence(), environment, configurationRevision, checkedAt),
+      ...(mode === '--items'
+        ? { items: inspectItemEvidence(result, readEvidence(), environment, configurationRevision, checkedAt) }
+        : inspectReleaseEvidence(result, readEvidence(), environment, configurationRevision, checkedAt)),
     };
   }
   if (mode === '--github') {
