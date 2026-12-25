@@ -139,6 +139,38 @@ export async function verifyAdjustment({
   await reopen(independent, 'Review the proposed adjustment');
   await panel.getByLabel('Dispute decision').waitFor();
   await workspace.command(independent, decline);
+  // A partial restore can leave the signed decline without its result.
+  // The earlier proposal must not become available for authorization again.
+  await db.query('ALTER TABLE local_dispute_events DISABLE TRIGGER preserve_dispute_events');
+  try {
+    const removed = await db.query(
+      "DELETE FROM local_dispute_events WHERE task_id=$1 AND decision='DECLINE' RETURNING row_to_json(local_dispute_events)::text AS saved",
+      [recovery.taskId],
+    );
+    assert.equal(removed.rowCount, 1);
+    try {
+      const held = (await workspace.inbox(independent)).rows.find(r => r.taskId === recovery.taskId);
+      assert.equal(held.reason, 'VERIFY_DISPUTE_HISTORY');
+      assert.deepEqual(held.disputes, []);
+      await page.reload();
+      await panel.locator('.schedule-row').filter({ hasText: 'Verify the dispute history' }).click();
+      await panel.getByText('Dispute history could not be verified').waitFor();
+      assert.equal(await panel.getByLabel('Dispute decision').count(), 0);
+      if (process.env.SCOPE_SHOTS)
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+          await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'held-' + width + '.png' });
+        }
+      await assert.rejects(workspace.command(independent, { ...decline, decision: 'AUTHORIZE' }),
+        /UNVERIFIED_DISPUTE/);
+    } finally {
+      await db.query('INSERT INTO local_dispute_events SELECT * FROM json_populate_record(NULL::local_dispute_events,$1)',
+        [removed.rows[0].saved]);
+    }
+  } finally {
+    await db.query('ALTER TABLE local_dispute_events ENABLE TRIGGER preserve_dispute_events');
+  }
   await reopen(finance, 'Independent review due 2099-01-01');
   await panel.getByText(/Another member of your team/).waitFor();
   assert.equal(await panel.getByLabel('Dispute decision').count(), 0);

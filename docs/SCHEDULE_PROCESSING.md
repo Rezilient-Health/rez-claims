@@ -176,6 +176,8 @@ The worker verifies the current archive, employer assignment, task fingerprint, 
 
 ## Disputed findings
 
+Before showing a proposal or accepting a decision, match each signed dispute action to a result on the same task and claim across revisions. If a restore loses a decline, keep the proposal unavailable. Operations must reconcile the original records before Finance rechecks the case. Restoring a decline leaves the proposal declined.
+
 The assigned team selects Dispute finding, records the reason, disputed dollars, response deadline and a synthetic evidence reference, then confirms the decision. The opening task fixes the contract version and owner. The user enters the deadline because contractual response times are unconfirmed. Dates use UTC. The same team can inspect the history after a revision for the same archived submission and employer group.
 
 When reprocessing changes the team during an open dispute, the opening team keeps the case, its original contract and its deadline. The case shows the next team without that team's claim or financial fields. Escalation and decline remain available under the original independence requirements. Confirmation of no change records the decision and routes the held claim together. An authorized adjustment cannot be staged against changed evidence.
