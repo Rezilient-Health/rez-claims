@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 8.6–8.8 Queue recovery and regression · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.9 Launch evidence and 9.1 internal access · deployment held** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Launch review and employee access · RP-1755 and RP-1744
+
+The [review packet](READINESS.md) tracks all 77 outcomes, 24 packages, 15 risks and eight launch gates. Scope links include PRs through #347. Recheck each head and resulting main commit before crediting a change. No package or workflow has been accepted by this review.
+
+Signed employee, offline expiry, mobile sign-out and audit drills passed. Revocation stopped approval, grouped reservation and initiation. A second session could not bypass Finance separation. Verify the actual identity provider only after registration and approval. Partners remain file-only.
 
 ## December 23 · Queue recovery and regression · RP-1720, RP-1743 and RP-1757
 
@@ -755,15 +761,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.5 Disaster recovery · awaiting review |
-| Current item | 8.6–8.8 Queue recovery and regression · RP-1743 |
-| Current status | Awaiting review · synthetic checks passed |
+| Previous item | 8.6–8.8 Queue recovery and regression · awaiting review |
+| Current item | 8.9 Launch evidence and 9.1 internal access · RP-1755, RP-1744 |
+| Current status | Local rehearsal passed · deployment held for evidence and approval |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-review-queue-recovery / 1f7d6cb |
-| Scope / paths | Review queue and regression · E2, A1, H1 |
-| Next concrete step | Reconcile candidate evidence against the 77 work items and open launch decisions. |
-| Next item in phase | 8.9 Launch evidence · RP-1755 |
-| Next queued package | 8.9 Launch evidence · RP-1755 |
+| Branch / base | work/rp-1755-candidate-scope-evidence / 2c88f33 |
+| Scope / paths | Launch evidence and employee access · H2, E1 |
+| Next concrete step | Verify PR and main checks against the release candidate and collect missing gate evidence. |
+| Next item in phase | 9.2 Registration · RP-1744 · deferred |
+| Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 525 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

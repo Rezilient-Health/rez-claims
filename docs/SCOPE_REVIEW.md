@@ -2,11 +2,11 @@
 
 [Detailed work items by lane](SCOPE_LANES.md)
 
-December 21, 2026 · **Engineering scope active. Business decisions remain open.** [Risk register](RISK_REGISTER.md) · [Build order](BUILD_GOAL.md) · [Phase criteria](PHASES.md)
+December 23, 2026 · **Engineering scope active. Business decisions remain open.** [Risk register](RISK_REGISTER.md) · [Build order](BUILD_GOAL.md) · [Phase criteria](PHASES.md)
 
 ## Decision requested
 
-Confirm the service boundary, owners and partner acceptance tests below. These five additions are in the engineering backlog. Their inclusion does not authorize deployment, business policy or new operational commitments. Ticket links identify related scope only.
+Confirm the service boundary, owners and partner acceptance tests below. All five additions have local implementation or rehearsal evidence. The scope lanes link each item to its review. Their inclusion does not authorize deployment, business policy or new operational commitments. Ticket links identify related scope only.
 
 ## Current pilot proposal
 
