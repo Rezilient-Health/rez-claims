@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 6.1 Employer setup · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1723 · 6.2 Partner profiles · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 6.2 Partner profiles · RP-1723
+
+[Partner revision history](EDI_EXCHANGE_DRAFT.md#partner-revision-history) now protects the profile behind a test result. Admin can review the original version after a correction. The migration preserves earlier timestamps. New profile saves use one timestamp for the revision and its audit event. No partner connection or live direction is enabled.
 
 ## December 24 · 6.1 Employer setup · RP-1733
 
@@ -921,15 +925,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.10 Finance decisions · PR #382 |
-| Current item | 6.1 Employer setup · RP-1733 |
+| Previous item | 6.1 Employer setup · PR #383 |
+| Current item | 6.2 Partner profiles · RP-1723 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-enrollment-conflicts / 345f58f |
-| Scope / paths | Employer setup · C2 |
-| Next concrete step | Verify partner profile revisions, identifier scope and environment isolation. |
-| Next item in phase | 6.2 Partner profiles · RP-1723 |
-| Next queued package | 6.2 Partner profiles · RP-1723 |
+| Branch / base | work/rp-1723-preserve-partner-revisions / c701d5b |
+| Scope / paths | Partner profiles · B1 |
+| Next concrete step | Check connector permissions, retry controls and environment boundaries offline. |
+| Next item in phase | 6.3 Connector administration · RP-1728 |
+| Next queued package | 6.3 Connector administration · RP-1728 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 554 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

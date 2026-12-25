@@ -4,6 +4,12 @@
 
 **Working draft for partner review.** No production identifiers, approved payer designation or partner sign-off are recorded here.
 
+## Partner revision history
+
+In Operations → Settings → EDI templates, Admin saves a correction as a new revision for that partner, employer and environment. Review the earlier version before copying its settings. Verify the identifiers and routes again. A Test result stays with its original profile, settings revision and direction. Start a new plan after a revision change. Production drafts cannot authorize a connection.
+
+Apply the application and partner revision migration together with writes paused. Earlier saves can have different profile and event timestamps. Preserve both. New saves share one timestamp. If a duplicate audit event prevents migration, retain both records and refer the discrepancy to Operations for investigation. For missing revision evidence, stop using the affected history until Operations can verify it against the original backup. Never recreate sign-off from a draft.
+
 ## Who sets the format?
 
 [CMS lists the adopted X12 Version 5010 transactions](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/hipaa/adopted-standards-operating-rules). The applicable X12 implementation guides define the transaction structure and usage rules. A companion guide adds partner-specific details within those constraints. [CMS explains the distinction in its companion guide overview](https://www.cms.gov/medicare/coding-billing/electronic-billing/medicare-fee-for-service-compainion-guides). Medicare-specific settings do not govern this project.

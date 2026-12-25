@@ -2,7 +2,9 @@
 
 ```mermaid
 flowchart TD
-A[Admin checks each direction on the saved Test version and selects one] --> P[Check IDs, routes, acknowledgment issuers, windows and release timing]
+A[Admin selects the saved Test profile and direction] --> REV{Revision and audit history verified?}
+REV -->|No| STOP[Withhold history. Operations verifies the original records]
+REV -->|Yes| P[Check IDs, routes, acknowledgment issuers, windows and release timing]
 P --> SOURCE{Selected test file readable and within limits?}
 SOURCE -->|Pending or invalid| WAIT[Withhold example results. Wait or choose another file]
 WAIT --> SOURCE
@@ -31,7 +33,9 @@ OPEN -->|Yes| GAP[Show outstanding sections beside written reply. Recheck change
 GAP --> B
 OPEN -->|No| G[Preserve test evidence only. Epic posting and live release remain gated]
 G -->|Explicit retest resets written status| S
-G -->|New profile, settings revision or test plan| B
+G -->|Correct profile| SAVE[Admin saves a new version. Keep earlier evidence on its original revision]
+SAVE --> A
+G -->|New settings revision or test plan| B
 C -->|Settings changed| H[Keep previous results as history. Start a new plan for the current revision]
 H --> B
 ```
