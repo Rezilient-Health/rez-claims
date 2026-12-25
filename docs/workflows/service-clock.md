@@ -79,7 +79,7 @@ AC -->|No verified recovery path| C
 AD --> R
 AE --> R
 R -->|No| C
-R -->|Yes| QA{Same employee and workspace at commit?}
+R -->|Yes| QA{Session, employer, employee, role and workspace still valid at commit?}
 QA -->|No| QB[Roll back action and audit together]
 QA -->|Yes| Q[Record employee, source digest and evidence]
 Q -->|Save response received| D
@@ -100,3 +100,5 @@ Verify the originating alert team before applying queue assignments. A missing 8
 Open **Service clock** for the calendar, target, reminder, waiting policy, revision and last check. Elapsed minutes round down for display only. A transfer preserves service time. Overdue status survives a later pause. Verify the calendar before relying on a deadline.
 
 For a delayed 835, the trusted internal host identifies the original document and, for an unconfirmed response, the specific archived receipt. Recording a response requires separate review. Operations can close a rejection follow-up only after documenting the rejection review. The original rejection remains in history. Finance verifies settlement and reconciliation separately. Neither action establishes Epic posting. A missing alert, changed evidence or unverified outcome cannot close a case.
+
+If access changes during a save, the service discards the action and its paired audit entry together. Check the current employer and reopen the queue with a fresh grant before reviewing the case again. A valid browser session alone cannot authorize a changed assignment. The same grant check protects preparation of posting history exports.

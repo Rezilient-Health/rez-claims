@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.5 Disaster recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1720 · 8.6 Performance and isolation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 8.6 Performance and isolation · RP-1720
+
+Reproduced a delayed service action committing after the employee changed employers. Service actions and posting history exports now recheck the full grant and session inside the transaction. Verified rollback of both records, twelve concurrent board reads, mixed receipt role separation and 210 synthetic claims with 180 stale attempts rejected. These local checks establish no production throughput target. [Service guide](workflows/service-clock.md).
 
 ## December 24 · 8.5 Disaster recovery · RP-1755
 
@@ -993,15 +997,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.4 Monitoring · PR #399 |
-| Current item | 8.5 Disaster recovery · RP-1755 |
+| Previous item | 8.5 Disaster recovery · PR #400 |
+| Current item | 8.6 Performance and isolation · RP-1720 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-restore-alert-evidence / 68a231d |
-| Scope / paths | Disaster recovery · H2 |
-| Next concrete step | Exercise concurrent reviewers, mixed files, delayed responses, revoked sessions and employer isolation under load. |
-| Next item in phase | 8.6 Performance and isolation · RP-1720 |
-| Next queued package | 8.6 Performance and isolation · RP-1720 |
+| Branch / base | work/rp-1720-reviewer-isolation / 069db34 |
+| Scope / paths | Performance and isolation · A1 |
+| Next concrete step | Check keyboard and touch navigation, dialogs, evidence and interrupted reviews at phone, tablet and desktop widths. |
+| Next item in phase | 8.7 UI and accessibility · RP-1743 |
+| Next queued package | 8.7 UI and accessibility · RP-1743 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 564 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

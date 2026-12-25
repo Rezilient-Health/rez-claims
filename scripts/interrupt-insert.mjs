@@ -10,6 +10,7 @@ export async function interruptInsert(db, table, submit, interrupt) {
       'local_schedule_steps',
       'local_schedule_reviews',
       'local_coding_events',
+      'local_service_log',
       'local_service_sites',
       'local_mixed_requests',
       'local_mixed_replies',

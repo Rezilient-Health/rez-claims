@@ -105,6 +105,13 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
       )
         throw Error('SERVICE_DENIED');
       const employee = VerifiedEmployee.parse(access.employee);
+      // A session can stay active while its employer, role or workspace changes.
+      // Recheck the pinned grant inside the transaction after any blocked writes.
+      const confirmAccess = async () => {
+        if (sessionActive && !(await sessionActive())) throw Error('SERVICE_DENIED');
+        if (!isDeepStrictEqual(access, await authorize()) || employee.expiresAt <= Date.now())
+          throw Error('SERVICE_DENIED');
+      };
       const rows = await tx.local_service_log.findMany({
         where: { employer: item.employer, case_key: item.key },
         include: { audit: true },
@@ -199,10 +206,13 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
               ].join(','),
             ),
           ].join('\r\n') + '\r\n';
-        if (sessionActive && !(await sessionActive())) throw Error('SERVICE_DENIED');
+        await confirmAccess();
         return { clock: before, history, csv, request };
       }
-      if (!command) return { clock: before, history };
+      if (!command) {
+        await confirmAccess();
+        return { clock: before, history };
+      }
       if (command.base !== history.length) throw Error('SERVICE_CHANGED');
       if (pendingHandoff(history) && command.step === 'transfer') throw Error('HANDOFF_PENDING');
       // A read may have waited behind another employee or a delayed source response.
@@ -250,7 +260,7 @@ export function createServiceDesk(url: string, authorize: () => Promise<Access |
       });
       // A pilot grant may outlive the browser session while source checks or writes wait.
       // Reject inside the transaction so the signed entry and its audit roll back together.
-      if (sessionActive && !(await sessionActive())) throw Error('SERVICE_DENIED');
+      await confirmAccess();
       return { clock, history };
     });
   }

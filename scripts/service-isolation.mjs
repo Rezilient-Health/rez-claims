@@ -1,3 +1,5 @@
+import { interruptInsert } from './interrupt-insert.mjs';
+import { serviceDigest } from './service-clock-backup.mjs';
 import { randomUUID } from 'node:crypto';
 import { createServiceDesk, missedFeed, serviceMonitor } from '@rez-claims/db';
 import { serviceFixture } from './service-clock-drill.mjs';
@@ -18,7 +20,7 @@ export async function checkServiceIsolation({ db, url }) {
     const signal = feed(false);
     const bind = (read) => serviceMonitor(desk, grant, { ...policy, employer }, read);
     const review = bind(async () => [signal]);
-    return { review, bind, signal, feed, revoke: () => (active = null) };
+    return { review, bind, signal, feed, switchEmployer: employer => (active = { ...grant, employer }), revoke: () => (active = null) };
   }
   const a = host('SYN-LEFT'),
     b = host('SYN-RIGHT');
@@ -44,6 +46,22 @@ export async function checkServiceIsolation({ db, url }) {
       alertDigest: feed.digest,
     });
     await assert.rejects(b.review(command(left)), /SERVICE_CHANGED/);
+    // The browser session remains valid while the underlying employer grant changes.
+    // Block the journal insert after the paired audit insert and read both boards under load.
+    const before = await serviceDigest(db);
+    const interrupted = host(left.employer);
+    await assert.rejects(interruptInsert(db, 'local_service_log',
+      () => interrupted.review(command(left), async () => true),
+      async () => {
+        interrupted.switchEmployer(right.employer);
+        await Promise.all(Array.from({ length: 12 }, async (_, i) => {
+          const [row] = await (i % 2 ? a : b).review();
+          assert.equal(row.key, i % 2 ? left.key : right.key);
+          assert.deepEqual(row.history, []);
+        }));
+      }), /SERVICE_DENIED/);
+    assert.equal(await serviceDigest(db), before);
+    await assert.rejects(interrupted.review(), /SERVICE_DENIED/);
     const compete = async (host, row) => {
       const outcomes = await Promise.allSettled(
         Array.from({ length: 6 }, () => host.review(command(row))),
