@@ -41,6 +41,8 @@ mkdir -p .local
 node scripts/release-review.mjs --github > .local/release-evidence.json
 ```
 
+Read `ci.openHeads` for all open PR numbers in the repository, including work outside the candidate. Each PR appears once. A pass requires a matching successful run and completed, successful job evidence at the exact head. Missing, cancelled or conflicting checks stay unverified. If a successful run conflicts with the job evidence, `headCheck.runResult` preserves the original run outcome and `headCheck.result` shows `unverified`. Check the linked run before relying on it. A pass does not establish a merge, acceptance or authority to deploy.
+
 Read `ci.candidateReviews` for the exact checkout, `ci.mainCheck` for current main and `ci.candidateMainCheck` for a push of this candidate on main. A branch can pass its PR check and still lack a main result. The collector expands a full PR window and reads all available validation pages. It stops on overlapping pages, a changed run count or a short result. Missing or expired results remain unverified. Regenerate if reviews change. The command stops if main moves during collection.
 
 Use `ci.integrations` to review one result per first main landing across the collected reviews. Check the exact merge SHA and its main run. Stacked PRs may share one landing. Linked and unlinked PRs remain separate, and a later pass cannot erase an earlier failure.

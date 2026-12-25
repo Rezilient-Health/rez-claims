@@ -66,7 +66,8 @@ export function reconcile({ links, candidate, main, ancestors, landed, pulls, ru
     if (!pr) return { number, state: 'UNKNOWN', gaps: ['Missing PR'] };
     const head = pr.headRefOid;
     assert.match(head, sha);
-    const jobs = pr.statusCheckRollup
+    const checks = pr.statusCheckRollup ?? [];
+    const jobs = checks
       .filter(
         (j) =>
           j.name === 'check' &&
@@ -82,7 +83,7 @@ export function reconcile({ links, candidate, main, ancestors, landed, pulls, ru
     const latest = jobs[0];
     // Unmatched jobs may be newer than the retained history window.
     // A previous green run cannot substitute for an unverified job.
-    const incomplete = pr.statusCheckRollup.some((j) => {
+    const incomplete = checks.some((j) => {
       if (j.name !== 'check' || j.workflowName !== 'Validate framework') return false;
       const id =
         j.detailsUrl?.startsWith(prefix) && Number(j.detailsUrl.slice(prefix.length).split('/')[0]);
@@ -90,6 +91,15 @@ export function reconcile({ links, candidate, main, ancestors, landed, pulls, ru
       return !run || run.headSha !== head;
     });
     const headCheck = proof(latest?.run);
+    // Reruns can leave multiple job observations for the same workflow run.
+    // Keep the run for investigation, but never present a contested pass.
+    if (headCheck?.result === 'success' && (incomplete || jobs.some(({ run, job }) =>
+      run.databaseId === latest.run.databaseId &&
+      (job.status !== 'COMPLETED' || job.conclusion !== 'SUCCESS')
+    ))) {
+      headCheck.runResult = headCheck.result;
+      headCheck.result = 'unverified';
+    }
     const merge = pr.state === 'MERGED' ? (pr.mergeCommit?.oid ?? null) : null;
     const landedAt = merge ? (landed.get(merge) ?? null) : null;
     const mainCheck = landedAt && push(landedAt);
@@ -97,13 +107,7 @@ export function reconcile({ links, candidate, main, ancestors, landed, pulls, ru
     const laterPassingMain =
       landedAt && mainCheck?.result !== 'success' ? nextGreen.get(landedAt) : null;
     const gaps = [];
-    if (
-      incomplete ||
-      headCheck?.result !== 'success' ||
-      latest.job.status !== 'COMPLETED' ||
-      latest.job.conclusion !== 'SUCCESS'
-    )
-      gaps.push('PR check unverified');
+    if (headCheck?.result !== 'success') gaps.push('PR check unverified');
     if (!merge) gaps.push('No confirmed merge');
     else if (!landedAt) gaps.push('Merge outside main history');
     else {
@@ -152,7 +156,16 @@ export function reconcile({ links, candidate, main, ancestors, landed, pulls, ru
     const group = integrations.get(row.landedAt);
     (linked.has(row.number) ? group.linked : group.unlinked).push(row.number);
   }
+  // Count each repository PR once, even when multiple scope items cite it.
+  const openHeads = { passed: [], failed: [], pending: [], unverified: [] };
+  for (const number of pulls.filter(p => p.state === 'OPEN').map(p => p.number).sort((a, b) => a - b)) {
+    const result = review(number).headCheck?.result;
+    const bucket = result === 'success' ? 'passed' : result === 'failure' ? 'failed' :
+      result === 'pending' ? 'pending' : 'unverified';
+    openHeads[bucket].push(number);
+  }
   return {
+    openHeads,
     integrations: [...integrations.values()],
     candidateReviews,
     unlinkedReviews,
