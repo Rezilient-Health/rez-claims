@@ -25,9 +25,17 @@ function requireIndependentPosting(batch: TestRemittance, ...reports: Report[]) 
       reserved.add(row.claim);
       reserved.add(row.control);
       reserved.add(row.line);
-      if (row.workqueue) reserved.add(row.workqueue);
     }
   }
+  const queues = new Set<string>();
+  for (const report of reports) {
+    for (const row of report.rows) {
+      if (!row.workqueue) continue;
+      if (reserved.has(row.workqueue)) throw Error('POSTING_IDENTITY');
+      queues.add(row.workqueue);
+    }
+  }
+  for (const queue of queues) reserved.add(queue);
   for (const report of reports) {
     if (reserved.has(report.source)) throw Error('POSTING_IDENTITY');
     reserved.add(report.source);
@@ -57,7 +65,7 @@ export async function inspectTestPosting(
   )
     throw Error('POSTING_DISABLED');
   const scope = auth.data;
-  const { bytes, batch, revision, form } = prepareTestRemittance(input, profile);
+  const { bytes, batch, locations, revision, form } = prepareTestRemittance(input, profile);
   if (scope.revision !== revision) throw Error('POSTING_DISABLED');
   if (createHash('sha256').update(bytes).digest('hex') !== scope.digest)
     throw Error('POSTING_SOURCE');
@@ -166,12 +174,16 @@ export async function inspectTestPosting(
   } else if (data) requireIndependentPosting(batch, data);
   // Keep the original archive format stable across retries. Derive the
   // comparison from the same observations used to classify every line.
-  const comparisons = expected.map((e) => {
+  const comparisons = expected.map((e, index) => {
     const id = key(e.claim, e.control, e.line);
     const row = rows.get(id);
     rows.delete(id);
     let outcome: Outcome = 'MISSING';
     const serviceVerified = !!row && isDeepStrictEqual(row.service, e.service);
+    const serviceDifferences = !row ? null : !row.service ? ['service'] :
+      (['procedure', 'modifiers', 'revenue', 'date', 'units'] as const).filter(
+        field => !isDeepStrictEqual(row.service?.[field], e.service[field]),
+      );
     if (row && !serviceVerified) outcome = 'UNMATCHED';
     else if (row) {
       if (row.reversedEvent) {
@@ -212,6 +224,10 @@ export async function inspectTestPosting(
       line,
       detail: {
         ...line,
+        // The verifier walked every emitted service in allocation order. Never
+        // use the posting report's row position or a line ID alone as a key.
+        segments: locations[index]!,
+        serviceDifferences,
         decision: `posting/${outcome}` as const,
         observedCo45: row?.co45 ?? null,
         observedPr3: row?.pr3 ?? null,

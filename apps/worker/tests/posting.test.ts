@@ -113,9 +113,26 @@ for (const form of ['837I', '837P'] as const)
       assert.deepEqual(full.lines[0]?.differences, { payment: 0, co45: 0, pr3: 0 });
       assert.equal(full.lines[0]?.decision, 'posting/FULL');
       assert.ok(full.matched);
+      const segments = new TextDecoder().decode(bytes).split('~');
+      for (const [i, detail] of full.lines.entries()) {
+        const refs = detail.segments;
+        const row = rows[i]!;
+        assert.deepEqual(detail.serviceDifferences, []);
+        assert.equal(segments[refs.trace - 1], 'TRN*1*' + trace);
+        assert.equal(segments[refs.claim - 1]?.split('*')[1], row.claim);
+        assert.equal(segments[refs.claim - 1]?.split('*')[7], row.control);
+        assert.equal(segments[refs.line - 1], 'REF*6R*' + row.line);
+        assert.equal(segments[refs.service - 1]?.split('*')[3], '70.00');
+        assert.equal(segments[refs.date - 1], 'DTM*472*20261208');
+        assert.equal(segments[refs.co45! - 1], 'CAS*CO*45*25.00');
+        assert.equal(segments[refs.pr3! - 1], 'CAS*PR*3*5.00');
+      }
+      assert.notEqual(full.lines[0]!.segments.line, full.lines[2]!.segments.line);
       assert.equal(full.billing, report.billing);
       assert.equal(full.lines[0]?.allowed, 7500);
       assert.deepEqual(await check(report), full);
+      const shuffled = await check({ ...report, source: 'SYN-SHUFFLED', rows: [...rows].reverse() });
+      assert.deepEqual(shuffled.lines, full.lines);
       const first = rows[0]!;
       const change = (patch: object) => [{ ...first, ...patch }, ...rows.slice(1)];
       await assert.rejects(
@@ -172,9 +189,11 @@ for (const form of ['837I', '837P'] as const)
         assert.equal(line.differences, null);
         assert.equal(result.variances, null);
         assert.deepEqual(line.observedService, service ?? null);
+        assert.deepEqual(line.serviceDifferences,
+          [['service'], ['modifiers'], ['procedure'], ['revenue'], ['date'], ['units']][index]);
         assert.equal(result.lines[1]?.outcome, 'FULL');
       }
-      for (const workqueue of [first.event, rows[2]!.event, 'SYN-QUEUE-REPORT'])
+      for (const workqueue of [first.claim, first.control, first.line, trace, payee, revision, employer, first.event, rows[2]!.event, 'SYN-QUEUE-REPORT'])
         await assert.rejects(check({
           ...report, source: 'SYN-QUEUE-REPORT', rows: change({ workqueue }),
         }), /POSTING_IDENTITY/);

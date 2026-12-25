@@ -6,11 +6,11 @@ A[Finance retrieves archived 835 and separate HB or PB report] --> B{Authorized 
 B -->|Missing or conflicting| C[Request corrected posting evidence]
 B -->|Yes| Refs{One observation time per report with independent report, workqueue and event IDs?}
 Refs -->|No| C
-Refs -->|Yes| D[Confirm dated report and compare claim and service references]
+Refs -->|Yes| D[Match TRN02, CLP01, CLP07 and REF 6R to the dated report]
 D --> Service{Procedure, ordered modifiers, date, units and applicable revenue match?}
-Service -->|No| Seen[Keep observed cents separate and leave service balance unknown]
+Service -->|No| Seen[Identify SVC or DTM differences and keep observed cents unallocated]
 Seen --> F
-Service -->|Yes| V[Compare payment, CO 45 and PR 3 separately without netting differences]
+Service -->|Yes| V[Compare SVC03 payment with each CO 45 and PR 3 adjustment separately]
 V --> E{All services and adjustments match?}
 E -->|Missing or unmatched| F[Preserve unmatched rows, withhold totals and trace the Epic workqueue]
 E -->|Partial, zero or excess| G[Investigate payment discrepancy]

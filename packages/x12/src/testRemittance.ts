@@ -289,12 +289,12 @@ export function prepareTestRemittance(input: TestRemittance, authority?: Profile
     '',
   ].join('~');
   const bytes = new TextEncoder().encode(text);
-  checkTest835Output(bytes, {
+  const locations = checkTest835Output(bytes, {
     control: profile.payment.control,
     trace: profile.payment.trace,
     amount: profile.payment.cents,
     payee: profile.payee,
     claims: profile.payment.claims,
   });
-  return { bytes, batch, revision: profile.revision, form: profile.form };
+  return { bytes, batch, locations, revision: profile.revision, form: profile.form };
 }
