@@ -252,6 +252,7 @@ export const ServiceBoard = z.array(
     reference: ref,
     reason: z.enum(serviceReasons),
     feed: z.strictObject({
+      reused: z.literal(true).optional(),
       matches: z.int().nonnegative(),
       verified: z.int().nonnegative(),
       digest,
@@ -459,7 +460,8 @@ export const ServiceBoard = z.array(
     }
     return !!row.feed && !row.alert && !row.posting &&
       row.feed.verified <= row.feed.matches &&
-      row.resolved === (row.feed.matches === 1 && row.feed.verified === 1);
+      (!row.feed.reused || row.feed.matches > 0) &&
+      row.resolved === (!row.feed.reused && row.feed.matches === 1 && row.feed.verified === 1);
   }),
 ).refine(rows => {
   const keys = new Set<string>();
