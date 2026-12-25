@@ -162,7 +162,9 @@ export async function inspectTestPosting(
       linked.set(service, previous.posted);
     }
   } else if (data) requireIndependentPosting(batch, data);
-  const lines = expected.map((e) => {
+  // Keep the original archive format stable across retries. Derive the
+  // comparison from the same observations used to classify every line.
+  const comparisons = expected.map((e) => {
     const id = key(e.claim, e.control, e.line);
     const row = rows.get(id);
     rows.delete(id);
@@ -178,7 +180,7 @@ export async function inspectTestPosting(
       else if (row.posted < e.paid) outcome = 'PARTIAL';
       else outcome = row.workqueue ? 'UNMATCHED' : 'FULL';
     }
-    return {
+    const line = {
       ...e,
       outcome,
       ...(row?.reversedEvent &&
@@ -197,7 +199,25 @@ export async function inspectTestPosting(
       event: row?.event,
       workqueue: row?.workqueue,
     };
+    // Positive differences mean Epic reported more than the 835. A reversed
+    // posting is an observation, never a fresh adjustment or recovery amount.
+    const differences = serviceVerified && !row.reversedEvent ? {
+      payment: row.posted - e.paid,
+      co45: row.co45 - e.co45,
+      pr3: row.pr3 - e.pr3,
+    } : null;
+    return {
+      line,
+      detail: {
+        ...line,
+        decision: `posting/${outcome}` as const,
+        observedCo45: row?.co45 ?? null,
+        observedPr3: row?.pr3 ?? null,
+        differences,
+      },
+    };
   });
+  const lines = comparisons.map((entry) => entry.line);
   const unmatched = [...rows.values()].map((row) => row.event);
   const matched = !unmatched.length && lines.every((l) => l.outcome === 'FULL');
   const result = {
@@ -213,6 +233,23 @@ export async function inspectTestPosting(
   };
   if (!(await files.readVerifiedArchive(scope.digest))?.equals(bytes))
     throw Error('POSTING_SOURCE');
+  // Preserve unmatched workqueue evidence without allocating its amounts
+  // to a service. Never net opposite discrepancies within a batch.
+  const details = comparisons.map((entry) => entry.detail);
+  function split(field: 'payment' | 'co45' | 'pr3') {
+    let above = 0, below = 0;
+    for (const entry of details) {
+      if (!entry.differences) throw Error('INCOMPLETE_POSTING');
+      const delta = entry.differences[field];
+      if (delta > 0) above += delta;
+      else below -= delta;
+      if (!Number.isSafeInteger(above) || !Number.isSafeInteger(below)) throw Error('UNSAFE_TOTAL');
+    }
+    return { above, below };
+  }
+  const variances = unmatched.length || details.some((entry) => !entry.differences)
+    ? null
+    : { payment: split('payment'), co45: split('co45'), pr3: split('pr3') };
   // Save the complete observation and derived comparison. An amended report
   // requires a new source ID and cannot overwrite the original finding.
   if (data)
@@ -220,5 +257,12 @@ export async function inspectTestPosting(
       'posting-' + data.source + '.json',
       Buffer.from(JSON.stringify({ data, result })),
     );
-  return result;
+  return {
+    ...result,
+    lines: details,
+    variances,
+    unlinked: [...rows.values()].map((row) => ({
+      ...row, decision: 'posting/UNMATCHED' as const,
+    })),
+  };
 }
