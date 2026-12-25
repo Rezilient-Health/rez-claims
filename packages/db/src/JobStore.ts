@@ -55,7 +55,17 @@ export function createJobStore(url: string, policy: Policy) {
   )
     throw new Error('INVALID_JOB_POLICY');
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
-  const unlock = { locked_at: null, locked_by: null, lease: null };
+  async function lockCurrent(tx: Tx, job: Lease) {
+    // Compare with the database clock after acquiring the lock, including any lock wait.
+    const [locked] = await tx.$queryRaw<Job[]>`
+      WITH owned AS MATERIALIZED (
+        SELECT * FROM claim_jobs WHERE id=${job.id}::uuid AND lease=${job.lease}::uuid
+          AND status='RUNNING' FOR UPDATE
+      )
+      SELECT * FROM owned WHERE locked_at > clock_timestamp() - ${staleMs} * interval '1 millisecond'`;
+    if (!locked) throw Error('STALE_LEASE');
+    return locked;
+  }
   async function retry(tx: Tx, job: Job, reason: 'LEASE_EXPIRED' | 'TRANSIENT') {
     const dead = job.attempts === job.max_attempts;
     const delay = Math.min(maxDelayMs, backoffMs * 2 ** (job.attempts - 1));
@@ -96,22 +106,23 @@ export function createJobStore(url: string, policy: Policy) {
     async complete<T>(input: Lease, persist: (tx: Tx) => Promise<T>) {
       const job = captureLease(input);
       return db.$transaction(async (tx) => {
-        const result = await tx.claim_jobs.updateMany({
-          where: { id: job.id, lease: job.lease, status: 'RUNNING' },
-          data: { ...unlock, status: 'DONE', last_error: null },
-        });
-        if (!result.count) throw new Error('STALE_LEASE');
+        await lockCurrent(tx, job);
         const output = await persist(tx);
         await audit(tx, job.id, 'JOB_DONE');
+        // A long callback can cross its deadline. Roll back the effects and
+        // completion audit together and leave the attempt for recovery.
+        const changed = await tx.$executeRaw`
+          UPDATE claim_jobs SET status='DONE',last_error=NULL,locked_at=NULL,locked_by=NULL,lease=NULL
+          WHERE id=${job.id}::uuid AND lease=${job.lease}::uuid AND status='RUNNING'
+            AND locked_at > clock_timestamp() - ${staleMs} * interval '1 millisecond'`;
+        if (changed !== 1) throw Error('STALE_LEASE');
         return output;
       });
     },
     async fail(input: Lease) {
       const job = captureLease(input);
       return db.$transaction(async (tx) => {
-        const [locked] = await tx.$queryRaw<Job[]>`SELECT * FROM claim_jobs WHERE id=${job.id}::uuid
-          AND lease=${job.lease}::uuid AND status='RUNNING' FOR UPDATE`;
-        if (!locked) throw new Error('STALE_LEASE');
+        const locked = await lockCurrent(tx, job);
         return retry(tx, locked, 'TRANSIENT');
       });
     },

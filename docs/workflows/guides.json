@@ -107,7 +107,7 @@
       ]
     ],
     "question": "Can the claim enter processing?",
-    "yes": "Carry its receipt and acknowledgment history into the next checks.",
+    "yes": "Keep the receipt and acknowledgments. Roll back interrupted pricing if the worker lease expires.",
     "no": "Isolate the failure. Preserve the rejected file and link any corrected submission.",
     "evidence": [
       "Receipt and controls",
