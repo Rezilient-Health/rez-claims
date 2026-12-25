@@ -240,14 +240,23 @@ try {
   // An invalid export invalidates the preview. Keep the refresh under test
   // until the scoped response is verified, before installing another CSV route.
   async function rejectCarrierExport(message) {
-    const refresh = p.waitForResponse(response => {
-      const url = new URL(response.url());
-      return url.pathname === '/api/sample-report' && url.searchParams.get('audience') === 'carrier';
-    });
     const button = lab.getByRole('button', { name: 'Download carrier sample CSV' });
-    await button.tap();
-    await lab.getByText(message).waitFor();
-    const response = await refresh;
+    // A date edit can still be moving the mobile viewport. Activate the focused
+    // control and check the rejected CSV before accepting its preview refresh.
+    await button.focus();
+    assert.equal(await button.isEnabled(), true);
+    const matches = (response, pathname) => {
+      const url = new URL(response.url());
+      return url.pathname === pathname && url.searchParams.get('audience') === 'carrier';
+    };
+    const [csv, response] = await Promise.all([
+      p.waitForResponse(r => matches(r, '/api/sample-report.csv')),
+      p.waitForResponse(r => matches(r, '/api/sample-report')),
+      button.press('Enter'),
+      lab.getByText(message).waitFor(),
+    ]);
+    assert.equal(csv.status(), 200);
+    assert.equal(new URL(csv.url()).search, new URL(response.url()).search);
     assert.equal(response.status(), 200);
     const data = await response.json();
     assert.deepEqual([data.group, data.site, data.basis, data.from, data.through],
