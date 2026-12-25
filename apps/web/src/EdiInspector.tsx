@@ -38,7 +38,7 @@ export function EdiInspector({ profile, identify, evidence }: {
 }) {
   const [format, select] = useState<Format>(profile?.professional ? '837P' : profile?.institutional ? '837I' : '835');
   const [file, setFile] = useState<ReturnType<typeof tokenize>>();
-  const [error, warn] = useState('');
+  const [readState, setReadState] = useState<'ready' | 'reading' | 'invalid'>('ready');
   const [query, search] = useState('');
   const [index, jump] = useState(evidence ? evidence.point.segment - 1 : 0);
   const [field, inspect] = useState(evidence?.point.element ?? 6);
@@ -109,30 +109,52 @@ export function EdiInspector({ profile, identify, evidence }: {
   });
   const [cursor, setCursor] = useState<number>();
   const tabStop = matches.find(match => match.i === (cursor ?? index))?.i ?? matches[0]?.i;
-  function reset() { jump(0); inspect(6); search(''); warn(''); setFile(undefined); }
+  function reset() {
+    id.current++;
+    pendingFocus.current = false;
+    setCursor(undefined);
+    jump(0);
+    inspect(6);
+    search('');
+    setReadState('ready');
+    setFile(undefined);
+  }
   async function open(input: HTMLInputElement) {
     const f = input.files?.[0];
     if (!f) return;
     input.value = '';
-    const token = ++id.current;
     reset();
+    const token = id.current;
+    setReadState('reading');
     try {
       if (f.size > 524288) throw Error();
       const parsed = readTest(new Uint8Array(await f.arrayBuffer()));
-      if (id.current === token) setFile(parsed);
+      if (id.current === token) {
+        setFile(parsed);
+        setReadState('ready');
+      }
     } catch {
-      if (id.current === token) warn('Choose one synthetic X12 test interchange with an 837 or 835, up to 512 KB and 3,000 segments.');
+      if (id.current === token) setReadState('invalid');
     }
   }
   const composite = value.includes(component) && detail.id !== 'ISA16';
-  return <section className="x12-viewer" aria-label="X12 field explorer">
-    {!evidence && <div className="edi-tabs">
-      {formats.map(f => <button key={f} className="claim-button" aria-pressed={!file && f === format}
-        onClick={() => { id.current++; reset(); select(f); }}>{f}</button>)}
+  const controls = !evidence && <div className="edi-tabs">
+      {formats.map(f => <button key={f} className="claim-button" aria-pressed={readState === 'ready' && !file && f === format}
+        onClick={() => { reset(); select(f); }}>{f}</button>)}
       <button className="claim-button" onClick={() => picker.current?.click()}>Open test file</button>
       <input hidden ref={picker} type="file" accept=".edi,.x12,.txt,.837,.835" onChange={e => void open(e.target)} />
       {file && <button className="claim-button" onClick={reset}>Clear file</button>}
-    </div>}
+    </div>;
+  if (!evidence && readState !== 'ready') {
+    return <section className="x12-viewer" aria-label="X12 field explorer">
+      {controls}
+      {readState === 'reading'
+        ? <p role="status">Reading the test file locally…</p>
+        : <p role="alert">Unable to inspect this file. Choose one synthetic 837 or 835 test interchange up to 512 KB and 3,000 segments, or select an example above.</p>}
+    </section>;
+  }
+  return <section className="x12-viewer" aria-label="X12 field explorer">
+    {controls}
     <p>{evidence?.sourceLabel ?? <>{evidence ? evidence.point.format + ' · Generated evidence' : file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile?.partner || 'partner') : (profile?.partner || 'Partner') + ' → Rezilient'}</>} · {segments.length} segments</p>
     {!envelope ? <p>Demo fields only · Envelope checks apply to complete test files.</p> : envelope.message
       ? <p role="alert">Envelope needs review · {envelope.message}</p>
@@ -148,7 +170,6 @@ export function EdiInspector({ profile, identify, evidence }: {
       onClick={() => {
       navigate(evidence.point.segment - 1, evidence.point.element);
     }}>Return to {position(evidence.point.tag,evidence.point.element)}</button></div> : <p>Synthetic data only. Files stay in this browser view. Select a segment, then a field to translate it. Empty positions are shown as ∅.</p>}
-    {error && <p role="alert">{error}</p>}
     <div className="x12-layout">
       <div>
         <label>Find a segment or field

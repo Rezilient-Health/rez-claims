@@ -143,6 +143,8 @@ The test adapter assumes one authorized prior report for the reversals in each c
 
 In Operations → File intake, expand an indexed claim in a generated mixed file. The response preview separates the fixture transaction syntax check (999) from the claim intake decision (277CA). Held claims await human review. A repeated file points back to the original receipt. The preview cannot issue responses or clear a hold.
 
+Opening a local test file clears the example results. While reading or after a file fails the test input checks, the explorer withholds segment values and comparisons. Choose another file or explicitly select an example. A delayed read cannot replace a later selection.
+
 The shared field explorer compares envelope counts and paired controls. On a mismatch the file remains inspectable with a warning and no inferred navigation links. For a supported structure, the transaction, claim and service buttons jump to the owning segment by position. These checks do not validate partner coding or establish acceptance.
 
 Search a field ID such as SV205 to inspect a required position even if the submitted segment ended before it. An empty position (∅) has a separator in the original segment. An omitted position appears only in the field list as **Not present**. Neither view fills in a value. The raw view retains the original positions and masks protected fields.

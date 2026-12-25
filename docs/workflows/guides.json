@@ -586,7 +586,7 @@
       [
         "Administrator",
         "Choose the route",
-        "Identify the test profile, transaction type, direction and current configuration version."
+        "Verify the test profile, direction and version. Inspect the selected file separately from examples."
       ],
       [
         "Integrations",

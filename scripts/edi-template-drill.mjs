@@ -139,6 +139,33 @@ await browserSandbox(async ({ url, root, db }) => {
       page.on('request', r => requests.push(r.url() + (r.postData() ?? '')));
       await load(data.replace('*T*:', '*P*:'));
       await viewer.getByRole('alert').waitFor();
+      const noExample = async () => {
+        assert.equal(await viewer.locator('.x12-layout, pre, button[aria-pressed=true]').count(), 0);
+        assert.equal(await viewer.getByText(/Envelope counts and controls match/).count(), 0);
+      };
+      await noExample();
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 880 });
+        assert.ok(await viewer.evaluate(el => el.scrollWidth <= el.clientWidth));
+        if (process.env.CERT_SHOTS) await viewer.screenshot({path:process.env.CERT_SHOTS+'invalid-'+width+'.png'});
+      }
+      // Hold the first file read while the reviewer chooses a different source.
+      await page.evaluate(() => {
+        const read = File.prototype.arrayBuffer;
+        File.prototype.arrayBuffer = function() {
+          File.prototype.arrayBuffer = read;
+          return new Promise(resolve => {
+            window.finishLocalRead = async () => resolve(await read.call(this));
+          });
+        };
+      });
+      await load(data);
+      await viewer.getByRole('status').waitFor();
+      await noExample();
+      await viewer.getByRole('button', {name: '835', exact: true}).click();
+      await page.evaluate(() => window.finishLocalRead());
+      await viewer.getByText(/Abbreviated 835 example/).waitFor();
+      assert.equal(await viewer.getByText(/TEST-LOCAL-ONLY/).count(), 0);
       await load(data.replace('SE*', 'SE*99'));
       await viewer.getByText(/trailer count differs/).waitFor();
       assert.equal(await viewer.locator('.x12-context').count(), 0);
