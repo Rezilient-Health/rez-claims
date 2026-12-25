@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1756 · 7.4 Carrier and stop-loss · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · 7.5–7.6 Claim history and export · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Claim history and export · RP-1721
+
+Review and lifecycle downloads check recorded results, reasons, required review digests and posting types before saving. A changed outcome or missing required digest blocks the download. Legacy notes without evidence stay unverified. No additional note text, patient fields or bank references are exported.
+
+Lane 7 internal checks covered all 14 scenarios, assisted and manual review, decline and reopening, ledger restore, bank returns and restricted audit access. Finance reconstructed original, reversal and subsequent amounts from a scoped correction export. An unrelated workspace and an unauthorized role could not obtain it. Verified 524 tests, phone, tablet and desktop export and all five guide modes. Lane 7.7 · RP-1756 remains open for the written agreement under R14 and R15. See [reporting decisions](DECISIONS.md#reporting-agreement--lane-77--r14-and-r15).
 
 ## December 23 · Carrier and stop-loss · RP-1756
 
@@ -717,15 +723,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.3 Employer reporting · awaiting review |
-| Current item | 7.4 Carrier and stop-loss · RP-1756 |
+| Previous item | 7.4 Carrier and stop-loss · awaiting review |
+| Current item | 7.5–7.6 Claim history and export · RP-1721 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1756-recipient-grants / da6b26f |
-| Scope / paths | Recipient and purpose checks for internal previews · H2 |
-| Next concrete step | Verify claim history and export against receipt, sign-off, escalation and financial evidence. |
-| Next item in phase | 7.5 Claim audit · RP-1721 |
-| Next queued package | 7.5 Claim audit · RP-1721 |
+| Branch / base | work/rp-1721-verify-claim-history / 91620ba |
+| Scope / paths | Audit export and lifecycle evidence · A2 |
+| Next concrete step | Verify ownership, backup routing and clock behavior across Operations queues. |
+| Next item in phase | 7.7 Reporting agreement · RP-1756 · written approvals outstanding |
+| Next queued package | 8.1 Queue ownership · RP-1804 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 524 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
