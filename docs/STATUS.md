@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1736 · 4.6 Service reference checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1803 · 5.7 Remittance reference checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 5.7 Remittance reference checks · RP-1803
+
+Matching blanks could link services and a blank trace could pass the generated payment comparison. The comparison now stops on empty or padded identifiers, duplicate modifiers and more than four modifiers. Valid differences remain available for manual investigation. Epic posting requires separate evidence.
 
 ## December 25 · 4.6 Service reference checks · RP-1736
 
@@ -1181,14 +1185,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Launch evidence · PR #436 |
-| Current item | 4.6 Service reference checks · RP-1736 |
+| Previous item | 4.6 Service reference checks · PR #437 |
+| Current item | 5.7 Remittance reference checks · RP-1803 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1736-service-references / 0de9b64a |
-| Scope / paths | D2 · 837 service references before rate comparison |
-| Next concrete step | Verify service references against partner examples and check main after merge. |
-| Next item in phase | 4.7 Duplicate prevention · RP-1727 · partner review |
+| Branch / base | work/rp-1803-remittance-references / 495152b2 |
+| Scope / paths | F3 · Generated 837 and 835 comparisons |
+| Next concrete step | Confirm HB and PB posting evidence and check main after merge. |
+| Next item in phase | 5.8 Posting exceptions · RP-1803 · partner review |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |

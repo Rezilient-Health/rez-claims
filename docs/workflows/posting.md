@@ -2,6 +2,9 @@
 
 ```mermaid
 flowchart TD
+Examples[Generated 837 and 835 comparison only] --> Keys{Valid references and distinct modifiers within the limit of four?}
+Keys -->|No| Stop[Stop comparison and inspect source fields]
+Keys -->|Yes| Compare[Compare references and amounts without inferring Epic posting]
 A[Finance retrieves archived 835 and separate HB or PB report] --> B{Authorized source and matching batch?}
 B -->|Missing or conflicting| C[Request corrected posting evidence]
 B -->|Yes| Refs{One observation time per report with independent report, workqueue and event IDs?}

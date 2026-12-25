@@ -309,3 +309,34 @@ test('service jumps stay inside one claim even with reused codes and line number
     assert.deepEqual(claimServices(remit, 0, true), [{segment:1,field:1},{segment:3,field:1}]);
   }
 });
+
+test('matching blank or padded references never establish a claim or service match', () => {
+  for (const type of ['837P','837I'] as const) {
+    const pair = generatedPair(type);
+    for (const value of ['   ', ' SYN', 'SYN ']) {
+      for (const pattern of [/(CLM|CLP)\*[^*]+/, /(REF\*6R)\*[^~]+/]) {
+        const change = (s: string) => s.replace(pattern, '$1*' + value);
+        assert.throws(() => compareGeneratedPair({ claim: change(pair.claim), remit: change(pair.remit) }), /reference/);
+      }
+    }
+  }
+});
+
+test('balanced payment totals cannot validate malformed trace, payer or service references', () => {
+  const batch = generatedBatch('balanced');
+  for (const pattern of [/(TRN\*1)\*[^~]+/, /(REF\*2U)\*[^~]+/, /(REF\*6R)\*[^~]+/]) {
+    for (const value of ['   ', ' SYN', 'SYN ']) {
+      const remit = batch.remit.replace(pattern, '$1*' + value);
+      assert.throws(() => compareGeneratedBatch({ ...batch, remit }), /reference/);
+    }
+  }
+});
+
+test('matching invalid modifier lists cannot substantiate service identity', () => {
+  const pair = generatedPair('837P');
+  for (const suffix of [':25:25', ':25:59:AA:BB:CC']) {
+    const change = (s: string) => s.replace('HC:99213', 'HC:99213' + suffix);
+    assert.throws(() => compareGeneratedPair({ claim: change(pair.claim), remit: change(pair.remit) }), /service details/);
+    assert.throws(() => compareGeneratedPair({ ...pair, remit: change(pair.remit) }), /service details/);
+  }
+});

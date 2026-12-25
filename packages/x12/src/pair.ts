@@ -1,6 +1,10 @@
 import { inspectEnvelope } from './envelope.js';
 
 // Restricted to the abbreviated generated examples. No uploads or partner transactions.
+function validReference(value?: string): value is string {
+  return !!value && value === value.trim();
+}
+
 function cents(value?: string) {
   if (!value || !/^\d{1,9}(\.\d{1,2})?$/.test(value)) throw Error('Invalid test amount');
   const [whole, fraction = ''] = value.split('.');
@@ -96,14 +100,14 @@ function read(text: string, inbound: boolean, document = 0) {
   if (!inbound) take('N1','PR');
   const payer = submitted?.payer ?? take('REF','2U')[2];
   const provider = submitted?.provider ?? party('PE');
-  if (!payer || (!inbound && !trace)) throw Error('Missing reference');
+  if (!validReference(payer) || (!inbound && !validReference(trace))) throw Error('Missing reference');
   const claims = [];
   do {
     const claim = take(inbound ? 'CLM' : 'CLP');
     const reference = point(cursor, 1);
     const charge = point(cursor, inbound ? 2 : 3);
     const paidField = inbound ? undefined : point(cursor, 4);
-    if (!claim[1]) throw Error('Missing reference');
+    if (!validReference(claim[1])) throw Error('Missing reference');
     const patient = submitted?.patient ?? party('QC');
     const subscriber = submitted?.subscriber ?? party('IL');
     const lines = new Map<string, {
@@ -122,8 +126,10 @@ function read(text: string, inbound: boolean, document = 0) {
       if (!inbound) fields.push(point(cursor, 3));
       const code = line[facility ? 2 : 1];
       const revenue = inbound ? (facility ? line[1] : '') : (line[4] ?? '');
-      if (!code || !/^HC:[A-Z0-9]{5}(:[A-Z0-9]{2})*$/.test(code) || revenue === undefined ||
+      if (!code || !/^HC:[A-Z0-9]{5}(:[A-Z0-9]{2}){0,4}$/.test(code) || revenue === undefined ||
           ((facility || revenue) && !/^\d{4}$/.test(revenue))) throw Error('Unsupported service details');
+      const modifiers = code.split(':').slice(2);
+      if (new Set(modifiers).size !== modifiers.length) throw Error('Unsupported service details');
       serviceFields.push(point(cursor, facility ? 2 : 1));
       if (revenue) serviceFields.push(point(cursor, inbound ? 1 : 4));
       const quantity = facility ? 5 : 4;
@@ -146,7 +152,7 @@ function read(text: string, inbound: boolean, document = 0) {
         else throw Error('Unexpected adjustment group');
       }
       const id = take('REF','6R')[2];
-      if (!id || lines.has(id)) throw Error('Missing or repeated service reference');
+      if (!validReference(id) || lines.has(id)) throw Error('Missing or repeated service reference');
       serviceFields.push(point(cursor, 2));
       lines.set(id, { fields, serviceFields, units: original, paidUnits, code, date, revenue, billed: cents(line[facility ? 3 : 2]),
         paid: inbound ? 0 : cents(line[3]), costShare, adjusted });

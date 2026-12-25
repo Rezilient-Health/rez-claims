@@ -80,6 +80,10 @@ For this synthetic comparison only, the boundary is one interchange. **One claim
 
 Finance and Integrations must confirm the actual grouping boundary, trace conventions, payee identifiers and treatment of zero payments with FinThrive. If the archive conflicts with the draft, preserve the original file and verify the saved version before retesting.
 
+### Generated 837 and 835 examples
+
+Before comparing amounts, require nonblank payer, claim, payment trace and service references without surrounding whitespace. Never trim identifiers to force a match. Within each claim the service references must be unique. Compare up to four distinct modifiers in submitted order. Stop on malformed input even when totals agree. A valid reference mismatch requires manual investigation. These abbreviated examples cannot establish Epic posting or authorize payment.
+
 ### Isolated remittance batch comparison
 
 [Generated 835 checks](../packages/x12/tests/testRemittance.test.ts) use a fixed test envelope and informational BPR. Each batch contains either professional or institutional services for one fictional payee. The test profile pins the control, payment trace and amount. Claim and line references identify each service. Benefits supplies a separate copay record for the approved revision, payee, claim form, claim reference, control and service line. Compare date, procedure, ordered modifiers, revenue code, units, billed amount, contractual adjustment, payment and copay. A corrected service requires a new Benefits decision even when the amount is unchanged. Finance holds generation until the records agree. CO 45 and PR 3 are fixture conventions only. A failed comparison produces no document.
