@@ -50,7 +50,10 @@ await sandbox(async source => {
           // Lose the sibling's valid attribution after startup and preflight.
           const actor = value => target.db.query('UPDATE audit_events SET actor=$2 WHERE ' + audit,
             [sibling.id, value]);
+          await store.sent(sibling.id, sibling.sha256);
+          assert.equal((await store.unsent()).length, 1);
           assert.equal((await actor('unexpected')).rowCount, 1);
+          await assert.rejects(store.sent(sibling.id, sibling.sha256), /INVALID_ACKNOWLEDGMENT/);
           await assert.rejects(store.sent(doc.id, pending.sha256), /INVALID_ACKNOWLEDGMENT/);
           await assert.rejects(store.verifyOutbound(doc), /INVALID_ACKNOWLEDGMENT/);
           await worker.tick();

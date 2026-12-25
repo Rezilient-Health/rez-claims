@@ -12,7 +12,7 @@ export async function verifyAcknowledgments(
   claimId: string,
   exchangeId?: string,
   pending?: Response,
-  confirming = false,
+  phase: 'pending' | 'confirming' | 'replay' = 'pending',
 ) {
   const claim = await tx.local_claims.findFirst({
     where: {
@@ -56,9 +56,13 @@ export async function verifyAcknowledgments(
   let documents = row.documents;
   if (pending) {
     const current = documents.find(d => d.id === pending.id);
-    if (!current || !!current.sent_at !== confirming || audits.some(a => a.entity_id === current.id))
+    if (!current || !!current.sent_at !== (phase !== 'pending'))
       throw Error('INVALID_ACKNOWLEDGMENT');
-    if (confirming) documents = documents.filter(d => d.id !== current.id);
+    // On a replay the original audit must already exist. Keep this document
+    // in the digest and audit checks even when its sibling is still queued.
+    if (phase !== 'replay' && audits.some(a => a.entity_id === current.id))
+      throw Error('INVALID_ACKNOWLEDGMENT');
+    if (phase === 'confirming') documents = documents.filter(d => d.id !== current.id);
   }
   if (publicationProblems(documents, audits, !!exchangeId, !!pending).length)
     throw Error('INVALID_ACKNOWLEDGMENT');

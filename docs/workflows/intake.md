@@ -19,6 +19,9 @@ C -->|Yes| REV{Managed schedule still matches the quarantine check at evaluation
 REV -->|Changed| BB
 REV -->|Same or unmanaged| F[Check transaction syntax and identify claims]
 F --> G[Check duplicates and identity]
+C -->|Recorded TA1, 999 or 277CA confirmation retried| ACK{Original receipt, content, digest and worker audit match?}
+ACK -->|Yes| KEEP[Keep one publication. Verify any pending sibling separately]
+ACK -->|No| HOLD[Hold for Operations investigation. Do not republish]
 G -->|Individual run| H[Queue accepted claims]
 G -->|Mixed file| P1[Verify original and index. Compare 999 by transaction]
 P1 --> P2{Claim intake on hold?}
