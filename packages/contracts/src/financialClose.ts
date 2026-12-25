@@ -82,11 +82,16 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
   if (!evidence.success) throw Error('INVALID_POSTING');
   const data = evidence.data;
   const sent = Date.parse(doc.sentAt);
-  const upstream = new Set([run.id.toLowerCase(), row.reference.toLowerCase()]);
+  const upstream = new Set([run.id.toLowerCase(), row.reference.toLowerCase(), auth.employee.toLowerCase()]);
   for (const item of run.claims) {
     upstream.add(item.id.toLowerCase());
+    upstream.add(item.receipt.toLowerCase());
+    if (item.personId) upstream.add(item.personId.toLowerCase());
+    if (item.bankDispatch && item.bankDispatch.state !== 'PENDING')
+      upstream.add(item.bankDispatch.reference.toLowerCase());
     for (const document of item.documents) upstream.add(document.id.toLowerCase());
     for (const event of item.events) {
+      if (event.actor_id) upstream.add(event.actor_id.toLowerCase());
       if (event.bank_reference) upstream.add(event.bank_reference.toLowerCase());
       if (event.action === 'PAYMENT_RETURNED' && event.evidence_ref)
         upstream.add(event.evidence_ref.toLowerCase());
@@ -106,6 +111,12 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
     upstream.has(data.source.toLowerCase())
   )
     throw Error('POSTING_MISMATCH');
+  for (const line of data.lines) {
+    if (!line.workqueue) continue;
+    const queue = line.workqueue.toLowerCase();
+    if (queue === data.source.toLowerCase() || upstream.has(queue)) throw Error('INVALID_POSTING');
+  }
+  for (const line of data.lines) if (line.workqueue) upstream.add(line.workqueue.toLowerCase());
   const observations = new Map(data.lines.map((l) => [l.line, l]));
   const events = data.lines.flatMap((l) => (l.reversalOf ? [l.event, l.reversalOf] : [l.event]));
   if (
@@ -181,7 +192,8 @@ export function postingPosition(
   const viewer = scope.safeParse(selected[0]!.grant).data?.employee;
   if (!viewer) throw Error('CLOSE_DISABLED');
   const seen = new Set<string>(),
-    sources = new Set<string>(),
+    sources = new Map<string, string>(),
+    queues = new Set<string>(),
     events = new Set<string>();
   const register = paymentRegister(run);
   const linked: PostingAmounts[] = [];
@@ -229,11 +241,21 @@ export function postingPosition(
             : 'Settlement or remittance pending',
       };
     const source = check.evidence.source.toLowerCase();
-    if (events.has(source)) throw Error('DUPLICATE_POSTING_EVENT');
-    sources.add(source);
+    if (events.has(source) || queues.has(source)) throw Error('DUPLICATE_POSTING_EVENT');
+    // A shared report is one dated observation, even when split across claims.
+    const observed = check.evidence.observedAt
+      .replace(/(\.\d*?)0+Z$/, '$1Z').replace(/\.Z$/, 'Z');
+    if (sources.has(source) && sources.get(source) !== observed) throw Error('POSTING_MISMATCH');
+    sources.set(source, observed);
+    for (const line of check.evidence.lines) {
+      if (!line.workqueue) continue;
+      const queue = line.workqueue.toLowerCase();
+      if (events.has(queue) || sources.has(queue)) throw Error('DUPLICATE_POSTING_EVENT');
+      queues.add(queue);
+    }
     for (const line of check.evidence.lines) {
       for (const event of line.reversalOf ? [line.event, line.reversalOf] : [line.event]) {
-        if (events.has(event.toLowerCase()) || sources.has(event.toLowerCase()))
+        if (events.has(event.toLowerCase()) || sources.has(event.toLowerCase()) || queues.has(event.toLowerCase()))
           throw Error('DUPLICATE_POSTING_EVENT');
         events.add(event.toLowerCase());
       }

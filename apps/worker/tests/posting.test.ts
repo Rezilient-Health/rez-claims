@@ -174,6 +174,10 @@ for (const form of ['837I', '837P'] as const)
         assert.deepEqual(line.observedService, service ?? null);
         assert.equal(result.lines[1]?.outcome, 'FULL');
       }
+      for (const workqueue of [first.event, rows[2]!.event, 'SYN-QUEUE-REPORT'])
+        await assert.rejects(check({
+          ...report, source: 'SYN-QUEUE-REPORT', rows: change({ workqueue }),
+        }), /POSTING_IDENTITY/);
       const variants: [object, string][] = [
         [{ posted: 6000 }, 'PARTIAL'],
         [{ posted: 0 }, 'ZERO'],

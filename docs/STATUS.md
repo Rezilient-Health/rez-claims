@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1803 · 5.7 Epic crosswalk and 5.8 Posting exceptions · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 5.9 Financial close · awaiting review · 5.10 decisions open** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Financial close and Finance decisions · RP-1752 and RP-1750
+
+Local comparison requires one observation time per shared report. A workqueue ID cannot stand in for a posting, reversal or source across claims or linked corrections. Finance must recover independent evidence before closure. Reviewed the [decision table](DECISIONS.md) for payees, grouping, bank and release controls, timing, zero payments and Epic sign-off. Written approvals and live recovery remain open.
 
 ## December 23 · Epic crosswalk and posting exceptions · RP-1803
 
@@ -667,15 +671,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.6 Release and delivery · awaiting review |
-| Current item | 5.7 Epic crosswalk and 5.8 Posting exceptions · RP-1803 |
+| Previous item | 5.7–5.8 Epic posting · awaiting review |
+| Current item | 5.9 Financial close · RP-1752 and 5.10 Finance decisions · RP-1750 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1803-posting-variances / 5a3d7c6 |
-| Scope / paths | HB and PB adjustment comparisons · F3 and H1 |
-| Next concrete step | Verify financial close and dispute routing across ledger, bank, 835 and posting evidence. |
-| Next item in phase | 5.9 Financial close · RP-1752 |
-| Next queued package | 5.9 Financial close · RP-1752 |
+| Branch / base | work/rp-1752-posting-source-integrity / 040c7b0 |
+| Scope / paths | Posting source integrity and Finance decisions · G3 and G1 |
+| Next concrete step | Check employer setup, dated network and fee assignments, funding and default-off processing. |
+| Next item in phase | 6.1 Employer setup · RP-1733 |
+| Next queued package | 6.1 Employer setup · RP-1733 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 509 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

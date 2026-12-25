@@ -221,6 +221,25 @@ await sandbox(async (lab) => {
     };
     // Two claims may share a report, but a line event cannot identify that report.
     assert.equal(postingPosition(reconciled, [first, second]).totals.posted, 52500);
+    // Report slices for two claims must describe one observation. A queue
+    // entry can be shared but cannot serve as independent report evidence.
+    const equivalent = { ...second, posting: { ...second.posting, observedAt: posting.observedAt.replace('Z', '0Z') } };
+    assert.equal(postingPosition(reconciled, [first, equivalent]).totals.discrepancies, 0);
+    const later = new Date(Date.parse(posting.observedAt) + 1).toISOString();
+    const inconsistent = {
+      grant: { ...second.grant, reviewedAt: later },
+      posting: { ...second.posting, observedAt: later },
+    };
+    for (const picks of [[first, inconsistent], [inconsistent, first]])
+      assert.throws(() => postingPosition(reconciled, picks), /POSTING_MISMATCH/);
+    const queue = randomUUID();
+    const queued = (pick, workqueue) => ({
+      ...pick, posting: { ...pick.posting, lines: [{ ...pick.posting.lines[0], workqueue }] },
+    });
+    assert.equal(postingPosition(reconciled, [queued(first, queue), queued(second, queue)]).totals.discrepancies, 2);
+    const conflict = queued(second, first.posting.lines[0].event.toUpperCase());
+    for (const picks of [[first, conflict], [conflict, first]])
+      assert.throws(() => postingPosition(reconciled, picks), /DUPLICATE_POSTING_EVENT/);
     const offset = (pick, delta) => {
       const { lines: [line] } = pick.posting;
       return { ...pick, posting: { ...pick.posting, lines: [{ ...line,
@@ -235,7 +254,8 @@ await sandbox(async (lab) => {
     for (const picks of [[first, mixed], [mixed, first]])
       assert.throws(() => postingPosition(reconciled, picks), /DUPLICATE_POSTING_EVENT/);
     // Matching amounts cannot turn a bank or remittance identifier into posting evidence.
-    for (const id of [batch, settle.id, settle.bankReference, remit.id, other.id, otherDoc.id, otherBank]) {
+    for (const id of [batch, settle.id, settle.bankReference, remit.id, other.id, otherDoc.id, otherBank,
+      grant.employee, paidClaim.receipt, other.receipt, paidClaim.personId, other.personId]) {
       assert.throws(() => compare({ source: id.toUpperCase() }), /POSTING_MISMATCH/);
       assert.throws(() => compare({ lines: [{ ...posting.lines[0], event: id.toUpperCase() }] }), /INVALID_POSTING/);
       assert.throws(() => compare({ lines: [{ ...posting.lines[0], posted: 0, reversalOf: id, workqueue: randomUUID() }] }), /INVALID_POSTING/);

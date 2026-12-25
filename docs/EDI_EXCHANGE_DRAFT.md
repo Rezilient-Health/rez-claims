@@ -111,7 +111,7 @@ This is a local test safeguard. Confirm trace uniqueness, partner control scope,
 
 The test worker reports each difference in cents as the posted amount minus the 835 amount. A positive amount is above the 835. Finance checks payment, CO 45 and PR 3 separately. A zero payment difference cannot clear a copay discrepancy. The comparison sums excesses and shortfalls separately for each category. If any service is missing, disputed, reversed or unlinked, withhold aggregate variances. Preserve unmatched observations and workqueue references for follow-up. These comparisons are derived from the archived report and never authorize recovery.
 
-One report can cover multiple claims. Keep its source identifier separate from every posting and reversal event across the selection. Reject claim, bank and document identifiers from the same batch as posting evidence.
+One local report can cover multiple claims with the same observation time. A workqueue reference can recur across claims but cannot identify a report, posting or reversal. Check earlier reports as well as the latest correction. Request independent evidence before closing any conflict. Keep its source identifier separate from every posting and reversal event across the selection. Reject claim, bank and document identifiers from the same batch as posting evidence.
 
 If service evidence is missing or disputed, Finance retains the observation and workqueue reference but leaves posted and outstanding amounts unassigned for that line. Pricing compares the submitted modifiers against the approved service before any correction. Confirm the available report fields and normalization rules with WakeMed before accepting an Epic result.
 

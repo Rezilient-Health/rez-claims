@@ -25,6 +25,7 @@ function requireIndependentPosting(batch: TestRemittance, ...reports: Report[]) 
       reserved.add(row.claim);
       reserved.add(row.control);
       reserved.add(row.line);
+      if (row.workqueue) reserved.add(row.workqueue);
     }
   }
   for (const report of reports) {
