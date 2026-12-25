@@ -2,6 +2,7 @@ import { syntheticPreparer } from '@rez-claims/domain/reservation-evidence';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  routingOwner,
   fundingCheck,
   registeredRoute,
   previewRouting,
@@ -54,6 +55,42 @@ test('routing exceptions propose owners without exposing a partial funding route
     assert.ok(!('lines' in result));
   }
 });
+test('recorded claim checks the whole site assignment between submitted lines', () => {
+  const personId = crypto.randomUUID();
+  const group = 'SYN-A';
+  const site = { system: 'SYN-X', location: 'SYN-NORTH' };
+  const term = { start: '2026-06-29', end: '2026-07-01', plan: 'SYN-A' };
+  const route = { ...site, ...term, action: 'add_route', contract: 'SYN-C', schedule: 'SYN-V', funding: 'SYN-F' };
+  const middle = '2026-06-30';
+  const claim = { ...rows[0]!, personId, submission: { lines: [{ serviceDate: term.end }, { serviceDate: term.start }] } };
+  for (const [change, reason] of [
+    [{}, null], [null, 'ROUTE_MISSING'], [{ location: 'SYN-OTHER' }, 'ROUTE_MISSING'],
+    [{ schedule: 'SYN-V2' }, 'SCHEDULE_CHANGED'], [{ contract: 'SYN-C2' }, 'CONTRACT_CHANGED'],
+    [{ funding: 'SYN-F2' }, 'FUNDING_CHANGED'],
+  ] as const) {
+    const { history } = EmployerDirectory.parse({
+      people: [],
+      history: [
+        { action: 'register_employer', issuer: 'SYN-R', roster: 'SYN-V' },
+        { ...route, start: term.end }, { ...route, end: term.start },
+        ...(change ? [{ ...route, ...change, start: middle, end: middle }] : []),
+        { ...term, action: 'add_coverage', personId, individual: 'SYN-IND', eligibilityId: 'SYN-OLD' },
+      ].map((entry, revision) => ({
+        id: crypto.randomUUID(), at: new Date().toISOString(), change: { ...entry, group, revision },
+      })),
+    });
+    const result = registeredRoute(history, group, site, claim);
+    if (!reason) assert.equal(result.status, 'matched');
+    else {
+      assert.deepEqual(result, { status: 'held', reason, date: middle });
+      assert.equal(routingOwner(reason), reason === 'ROUTE_MISSING' ? 'Pricing' : 'Finance');
+    }
+    assert.equal(registeredRoute(history, group, site, {
+      ...claim, submission: { lines: claim.submission.lines.slice(0, 1) },
+    }).status, 'matched');
+  }
+});
+
 test('registered routes use each dated enrollment and never borrow coverage from another group', () => {
   const personId = crypto.randomUUID();
   const group = 'SYN-A';

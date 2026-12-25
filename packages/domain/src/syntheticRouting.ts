@@ -89,7 +89,7 @@ export function routingOwner(reason: string) {
     'DUPLICATE_EVIDENCE_MISMATCH'].includes(reason)) return 'Operations';
   return reason === 'SCHEDULE_MISMATCH' || reason.startsWith('ROUTE_')
     ? 'Pricing'
-    : reason === 'FUNDING_CHANGED'
+    : ['FUNDING_CHANGED', 'CONTRACT_CHANGED', 'SCHEDULE_CHANGED'].includes(reason)
       ? 'Finance'
       : 'Benefits';
 }
