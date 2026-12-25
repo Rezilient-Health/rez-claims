@@ -161,6 +161,7 @@ export async function inspectTestPosting(
       if (
         !previous ||
         previous.reversedEvent ||
+        previous.workqueue ||
         previous.posted <= 0 ||
         key(previous.claim, previous.control, previous.line) !== service ||
         !services.has(service) ||

@@ -17,7 +17,7 @@ Queue -->|No| V[Compare SVC03 payment with each CO 45 and PR 3 adjustment separa
 V --> E{All services and adjustments match?}
 E -->|Missing or unmatched| F[Preserve unmatched rows, withhold totals and trace the Epic workqueue]
 E -->|Partial, zero or excess| G[Investigate payment discrepancy]
-T{Verified earlier report for this service and event?}
+T{Verified earlier posting for this service and event with no open workqueue?}
 T -->|No| C
 T -->|Yes| H[Compare original posted amount and independent bank return]
 E -->|Full| History{Approval, reservation, settlement, 835 release and acknowledgment verified before reconciliation?}

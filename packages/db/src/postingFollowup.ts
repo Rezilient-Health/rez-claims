@@ -132,7 +132,9 @@ export function postingFollowup(
         reversed.set(target, id);
         reversals.push({
           line: line.line,
-          originalCents: original && line.line <= first.lines.length ? original.posted : null,
+          // A disputed amount is observable but cannot substantiate a reversal.
+          originalCents:
+            original && !original.workqueue && line.line <= first.lines.length ? original.posted : null,
         });
       }
       for (const [id, line] of incoming) {

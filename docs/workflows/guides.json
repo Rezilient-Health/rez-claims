@@ -509,7 +509,7 @@
       [
         "Finance",
         "Document the finding",
-        "Trace any reversal to its original posting. Keep disputed amounts out of totals until the workqueue issue is resolved."
+        "Trace reversals to an undisputed original. Request corrected evidence for open workqueue items and exclude their amounts from totals."
       ]
     ],
     "question": "Is the posting independently verified?",
