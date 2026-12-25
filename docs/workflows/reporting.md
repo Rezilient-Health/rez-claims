@@ -25,8 +25,7 @@ VALID -->|No| STOP[Withhold inconsistent report and close action. Recheck the so
 VALID -->|Yes| G1{All service lines linked?}
 G1 -->|No| G2[Withhold posting differences until matched]
 G1 -->|Yes| G3[Show shortfalls and excesses separately for payments and adjustments]
-D -->|Registered payments| U[Verify run, group, plan, site and service period]
-U --> M
+D -->|Registered payments| U[Verify full ledger, group, plan, site and first service period]
 D -->|Audience preview| H[Hide prior detail while verifying recipient, group, period and site]
 H --> H1{Group sources have valid dates, lines, unique posting evidence and consistent encounter ownership?}
 H1 -->|No| C
@@ -36,11 +35,16 @@ I -->|Employer| J[Aggregate utilization and plan funding. Withhold incomplete sa
 I -->|Carrier| K[Authorized claim detail only]
 I -->|Stop loss| L[Authorized person totals only]
 J --> J1[Separate unpaid plan liability from returned payments. Exclude member cost share]
-J1 --> P{Unique dated reference for every assigned service?}
+J1 --> M
+V --> P{Unique dated reference for every assigned service?}
 P -->|Yes| Q[Compare synthetic benchmark with approved amount by plan]
 P -->|No| R[Withhold savings. Show missing or conflicting references and site gaps]
 R --> M
-Q --> M{Session and scope still valid?}
+U --> V[Exclude unresolved assignments from employer totals. Keep all lines of each selected claim]
+Q --> W{All plans for this employer use one complete reference revision within safe totals?}
+W -->|No| R
+W -->|Yes| X[Show employer reference less approved amount. Returns affect funding only]
+X --> M{Session and scope still valid?}
 K --> M
 L --> M
 M -->|No| C

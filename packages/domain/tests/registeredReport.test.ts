@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { firstServiceInPeriod, registeredReport, coverageLookup } from '@rez-claims/domain';
-import { EmployerChange, RegisteredReport } from '@rez-claims/contracts';
+import { EmployerChange, RegisteredReport, employerSavings } from '@rez-claims/contracts';
 
 const batch = crypto.randomUUID(),
   personId = crypto.randomUUID();
@@ -300,4 +300,43 @@ test('benchmark evidence is scoped to one dated service and incomplete plans wit
   r.groups[0]!.benchmark!.amount = 1000;
   assert.equal(RegisteredReport.safeParse(r).success, false);
   assert.ok(!JSON.stringify(r).includes(source.digest));
+});
+
+test('employer savings require every plan in one revision and exclude other employers and unmatched claims', () => {
+  const site = { system: 'SYN-SYSTEM', location: 'SYN-NORTH' };
+  const source = { digest: 'a'.repeat(64), lines: [1] };
+  const claims = ['SYN-X', 'SYN-Y', 'SYN-Z', 'SYN-U'].map(() => ({
+    ...claim, dates: ['2026-01-01'], personId: crypto.randomUUID(), id: crypto.randomUUID(), site, source,
+  }));
+  const history = claims.slice(0, 3).flatMap(({ personId }, i) => {
+    const group = i === 2 ? 'SYN-B' : 'SYN-A';
+    const plan = 'SYN-' + ['X', 'Y', 'Z'][i];
+    return [
+      EmployerChange.parse({ ...term, personId, group, plan }),
+      EmployerChange.parse({
+        action: 'add_route', revision: 1, group, plan, ...site,
+        contract: 'SYN-C', funding: 'SYN-F', schedule: 'SYN-S', start: term.start, end: term.end,
+      }),
+    ];
+  });
+  const report = registeredReport(batch, claims, history, { settled: 24000, returned: 0 }, {
+    mode: 'synthetic-reference', source: 'SYN-BASE', revision: 2, confirmed: true,
+    entries: claims.slice(0, 2).map(({ id }, i) => ({
+      batch, claim: id, digest: source.digest, group: 'SYN-A', plan: i ? 'SYN-Y' : 'SYN-X',
+      ...site, line: 1, date: '2026-01-01', amount: i ? 8000 : 2000,
+    })),
+  });
+  assert.equal(report.excluded, 1);
+  assert.deepEqual(employerSavings(report, 'SYN-A'), {
+    source: 'SYN-BASE', revision: 2, amount: 10000, savings: -2000,
+  });
+  assert.equal(employerSavings(report, 'SYN-B'), null);
+  assert.equal(employerSavings(report, 'SYN-C'), null);
+  for (const patch of [{ revision: 1 }, { source: 'SYN-OTHER' }, { amount: Number.MAX_SAFE_INTEGER }]) {
+    const copy = structuredClone(report);
+    Object.assign(copy.groups.find(p => p.plan === 'SYN-X')!.benchmark!, patch);
+    assert.equal(employerSavings(RegisteredReport.parse(copy), 'SYN-A'), null);
+  }
+  delete report.groups.find(p => p.plan === 'SYN-Y')!.benchmark;
+  assert.equal(employerSavings(report, 'SYN-A'), null);
 });

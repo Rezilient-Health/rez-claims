@@ -872,6 +872,10 @@ await browserSandbox((lab) =>
       assert.equal(await panel.getByText('SYN-B · SYN-B-PLAN').count(), 0);
       const references = panel.getByRole('region', { name: 'Plan benchmarks' });
       await references.getByText('Sample savings $25.00').waitFor();
+      const employer = references.locator('.op-line').filter({ hasText: 'SYN-A · Employer savings' });
+      await employer.getByText('$25.00', { exact: true }).waitFor();
+      assert.match(await employer.innerText(), /SYN-COMPARISON · Revision 2/);
+      assert.doesNotMatch(await references.innerText(), /SYN-B/);
       await checkPhonePanel(page, references);
       if (process.env.BENCHMARK_SHOTS) {
         const previous = page.viewportSize();
