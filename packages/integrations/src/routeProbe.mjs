@@ -1,3 +1,4 @@
+import { webhookProbe } from './webhookProbe.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { submitReserved } from '@rez-claims/domain';
@@ -8,7 +9,7 @@ import { sftpLab } from './sftp-lab.mjs';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 
 // Never resolve a configured hostname or alias. Every probe has a fresh receiver.
-export async function routeProbe(flow, { transport, path }) {
+export async function routeProbe(flow, { transport, path, authentication }) {
   const inbound = ['inbound', 'response', 'roster', 'rates', 'status', 'funding'].includes(flow);
   const id = randomUUID(),
     key = id + '.json';
@@ -34,6 +35,31 @@ export async function routeProbe(flow, { transport, path }) {
     response: reply ? path : root + 'response/',
   };
   const results = ['Validated test path and authentication selection'];
+  if (authentication === 'Signed webhook') {
+    assert.ok(flow === 'status' ? transport === 'Bank API' :
+      (flow === 'response' || flow === 'inbound') && transport === 'HTTPS');
+    const payload = flow === 'status'
+      ? Buffer.from(JSON.stringify({ synthetic: true, clientReference: id, state: 'SETTLED' }))
+      : bytes;
+    const event = JSON.parse(webhookProbe(flow, path, id, payload).toString());
+    results.push(
+      'Verified one signed test event on the selected path',
+      'Rejected unsigned, altered, misrouted and out-of-window events',
+      'Ignored an identical retry and blocked conflicting reuse of its event ID',
+    );
+    if (reply) {
+      assert.deepEqual(event, acknowledgment);
+      results.push('Matched the 835 document, trace and checksum to the test acknowledgment');
+    } else if (flow === 'status') {
+      assert.equal(event.clientReference, id);
+      assert.equal(event.state, 'SETTLED');
+      results.push('Matched the settlement notice to a test reference without submitting a payment');
+    } else {
+      assert.equal(event.id, id);
+      results.push('Matched the inbound test receipt without polling for files');
+    }
+    return results;
+  }
   const storage = new Map();
   if (transport === 'Bank API') {
     const lab = await mockBank();

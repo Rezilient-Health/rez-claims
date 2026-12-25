@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1723 · 6.2 Partner profiles · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1728 · 6.3 Connector administration · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Connector administration · RP-1728
+
+Admin route checks now exercise signed callbacks for inbound receipts, 835 acknowledgments and settlement notices. Each test uses a fresh key. Changed content, invalid routes and stale or future events fail. An identical retry retains one receipt. A conflicting retry cannot replace it. No partner endpoint, bank instruction or credential lookup is involved. Production signing, retry storage, partner approval and workflow sign-off remain open.
 
 ## December 23 · Partner profiles · RP-1723
 
@@ -679,15 +683,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.1 Employer setup · awaiting review |
-| Current item | 6.2 Partner profiles · RP-1723 |
+| Previous item | 6.2 Partner profiles · awaiting review |
+| Current item | 6.3 Connector administration · RP-1728 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1723-remittance-grouping / 340d3f0 |
-| Scope / paths | Test profile grouping and archived 835 comparison · B1 |
-| Next concrete step | Verify connector settings, test isolation, route permissions and recovery behavior. |
-| Next item in phase | 6.3 Connector administration · RP-1728 |
-| Next queued package | 6.3 Connector administration · RP-1728 |
+| Branch / base | work/rp-1728-webhook-checks / 63c814c |
+| Scope / paths | Offline signed event checks and retry protection · B3 |
+| Next concrete step | Verify receipt recovery, archive integrity and safe replay across file lifecycle boundaries. |
+| Next item in phase | 6.4 File lifecycle · RP-1725 |
+| Next queued package | 6.4 File lifecycle · RP-1725 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 511 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
