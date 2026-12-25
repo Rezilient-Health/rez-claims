@@ -27,4 +27,10 @@ H -->|No| I[Finance verifies both disputed postings and holds affected balances]
 I --> A
 H -->|Yes| F[Finance confirms the return without reissuing payment]
 F --> G[Retain payment and return history]
+Demo[Demo only · Return confirmation interrupted] --> Fresh{Can Finance refresh the claim?}
+Fresh -->|No| Offline[Pause decisions and refresh without posting]
+Offline --> Fresh
+Fresh -->|Yes| Proof{Same run and revision, verified return and zero net paid?}
+Proof -->|Yes| Done[Show recorded outcome and do not resubmit]
+Proof -->|No| Inspect[Inspect the latest action before deciding again]
 ```

@@ -480,7 +480,7 @@
       [
         "Finance",
         "Review a return",
-        "Check the full return against its settlement. Hold both affected balances if any bank reference is reused."
+        "Check the full return against its settlement. Hold both balances for a reused reference. If Demo loses confirmation, refresh and verify the recorded return before acting again."
       ]
     ],
     "question": "Does the bank record agree with the ledger?",
