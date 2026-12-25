@@ -138,7 +138,10 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
       remitted: line.paid,
       posted: item?.posted ?? null,
       postedAdjustment: item?.adjustment ?? null,
-      outstanding: item ? allowed - item.posted : null,
+      // Preserve observed cents for Finance even when application is disputed.
+      workqueue: !!item?.workqueue,
+      reversed: !!item?.reversalOf,
+      outstanding: item && !item.workqueue ? allowed - item.posted : null,
       matched:
         !!item &&
         !item.workqueue &&
@@ -164,13 +167,14 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
 // Compare mapped lines before summing. Opposite differences must remain
 // visible even when the report total agrees with the remittance.
 type PostingAmounts = {
+  workqueue?: boolean; reversed?: boolean;
   allowed: number; adjusted: number; posted: number | null; postedAdjustment: number | null;
 };
 export function postingVariances(lines: readonly PostingAmounts[], unlinked: number) {
   if (unlinked || !lines.length) return null;
   const totals = { below: 0, above: 0, adjustmentBelow: 0, adjustmentAbove: 0 };
   for (const line of lines) {
-    if (line.posted === null || line.postedAdjustment === null) return null;
+    if (line.workqueue || line.reversed || line.posted === null || line.postedAdjustment === null) return null;
     const payment = line.posted - line.allowed;
     const adjustment = line.postedAdjustment - line.adjusted;
     totals.below += Math.max(0, -payment);
@@ -263,7 +267,7 @@ export function postingPosition(
     for (const line of check.lines)
       linked.push({ ...line, adjusted: line.adjustment! });
     const posted =
-      check.unlinked.length || check.lines.some((l) => l.posted === null)
+      check.unlinked.length || check.lines.some((l) => l.workqueue || l.posted === null)
         ? null
         : check.lines.reduce((n, l) => n + l.posted!, 0);
     return {

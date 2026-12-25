@@ -10,11 +10,14 @@ Refs -->|Yes| D[Match TRN02, CLP01, CLP07 and REF 6R to the dated report]
 D --> Service{Procedure, ordered modifiers, date, units and applicable revenue match?}
 Service -->|No| Seen[Identify SVC or DTM differences and keep observed cents unallocated]
 Seen --> F
-Service -->|Yes| V[Compare SVC03 payment with each CO 45 and PR 3 adjustment separately]
+Service -->|Yes| Queue{Open Epic workqueue entry?}
+Queue -->|Reversal| T
+Queue -->|Other dispute| F
+Queue -->|No| V[Compare SVC03 payment with each CO 45 and PR 3 adjustment separately]
 V --> E{All services and adjustments match?}
 E -->|Missing or unmatched| F[Preserve unmatched rows, withhold totals and trace the Epic workqueue]
 E -->|Partial, zero or excess| G[Investigate payment discrepancy]
-E -->|Reversed| T{Verified earlier report for this service and event?}
+T{Verified earlier report for this service and event?}
 T -->|No| C
 T -->|Yes| H[Compare original posted amount and independent bank return]
 E -->|Full| I[Compare bank, ledger and payment trace]
@@ -23,7 +26,7 @@ Independent -->|No| C
 Independent -->|Yes| J{All amounts agree?}
 J -->|No| G
 J -->|Yes| K[Present comparison for independent Finance review]
-H --> G
+H --> L
 G --> L[Finance acknowledges discrepancy and retains original posting]
 L --> M[Request corrected report and record wait]
 M --> N{Newer report matches all lines, trace and adjustments?}
