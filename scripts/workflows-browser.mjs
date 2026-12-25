@@ -1,7 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createLocalClaims, createReceiptStore } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
 import { withControlBrowser } from './control-browser.mjs';
+
+// Render the same graph and guide components without rewriting the reviewed files.
+execFileSync(process.execPath, ['scripts/workflow-guide/export.mjs', '--check'], { stdio: 'inherit' });
 
 await browserSandbox(async ({ root, url }) => {
   const store = createLocalClaims(url),
