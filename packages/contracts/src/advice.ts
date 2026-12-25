@@ -4,8 +4,9 @@ const text = z.string().trim().min(1).max(500);
 const token = z.string().regex(/^SYN-[A-Z0-9_-]{1,40}$/);
 const setting = z.enum(['PROFESSIONAL', 'OUTPATIENT', 'INPATIENT']);
 const code = z.string().regex(/^[A-Z0-9]{1,20}$/);
-const entry = z.strictObject({ entryId: token, codeStart: code, codeEnd: code });
-const line = z.strictObject({ code, setting, modifiers: z.array(code).max(8) });
+const modifiers = z.array(code).max(8).refine(values => new Set(values).size === values.length);
+const entry = z.strictObject({ entryId: token, codeStart: code, codeEnd: code, setting, modifiers });
+const line = z.strictObject({ code, setting, modifiers });
 export const AdviceInput = z.discriminatedUnion('purpose', [
   z.strictObject({ purpose: z.literal('map'), line, candidates: z.array(entry).min(1).max(50) }),
   z.strictObject({
