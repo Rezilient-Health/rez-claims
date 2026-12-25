@@ -212,6 +212,17 @@ function Enrollment({
           </span>
         </p>
       )}
+      {e && (
+        <details key={e.revision}>
+          <summary>Enrollment history · {e.revision}</summary>
+          {e.decisions.map(({ step, at, evidence }) => (
+            <p key={step}>
+              <strong>{{ prepare: 'Prepared', approve: 'Independently approved', revoke: 'Revoked' }[step]}</strong>
+              <span><time dateTime={at}>{at.slice(0, 16).replace('T', ' ')} UTC</time> · {evidence}</span>
+            </p>
+          ))}
+        </details>
+      )}
       {outside && !stale && (step === 'prepare' || e?.status !== 'revoked') && (
         <p role="status">
           {period.start > row.enrollmentAsOf ? 'Enrollment starts after' : 'Enrollment ended before'} the
