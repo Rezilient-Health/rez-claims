@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · PR validation evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1805 · Correction evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 6.8 Correction evidence · RP-1805
+
+Previous · #460 passed CI. Current · Admin records separate original, corrected and result IDs for passing corrections. Missing corrections can still be recorded as failures. Review both references in [certification history](EDI_EXCHANGE_DRAFT.md#certification-by-direction). Unpaired historical passes require a retest and fresh reply on the affected direction only. The earlier records remain visible. Verified all three formats and restored a legacy reply in the local database.
+
+Next · Review [certification](workflows/certification.md) revision c5fc6ae840. Confirm partner correction and trace conventions separately under R10 and R11. Then check receipt recovery under RP-1725. No external verification or launch authorization is implied.
 
 ## December 25 · 8.9 PR validation evidence · RP-1755
 

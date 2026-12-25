@@ -26,7 +26,7 @@ const scope = {
   // Only historical evidence may omit the settings revision.
   settingsRevision: z.int().nonnegative().optional(),
 };
-export const Certification = z.discriminatedUnion('action', [
+export const CertificationRecord = z.discriminatedUnion('action', [
   z.strictObject({
     ...scope,
     action: z.literal('prepare'),
@@ -42,6 +42,8 @@ export const Certification = z.discriminatedUnion('action', [
     ...scope,
     action: z.literal('test'),
     scenario: z.enum(certificationCases),
+    original: ref.optional(),
+    corrected: ref.optional(),
     result: z.enum(['Pass', 'Fail']),
     reference: ref,
     date: z.iso.date(),
@@ -53,11 +55,21 @@ export const Certification = z.discriminatedUnion('action', [
     reference: ref,
     date: z.iso.date(),
   }),
-]);
+]).refine(entry => {
+  if (entry.action !== 'test' || (!entry.original && !entry.corrected)) return true;
+  return entry.scenario === 'Correction' && !!entry.original && !!entry.corrected &&
+    new Set([entry.reference, entry.original, entry.corrected]).size === 3;
+});
+
+// Keep unpaired historical observations readable. New passing observations
+// require both synthetic record IDs in addition to the independent result.
+export const Certification = CertificationRecord.refine(entry =>
+  entry.action !== 'test' || entry.scenario !== 'Correction' || entry.result !== 'Pass' ||
+  !!entry.original);
 export type Certification = z.infer<typeof Certification>;
 export const CertificationLog = z.array(
   z.strictObject({
-    entry: Certification,
+    entry: CertificationRecord,
     actor: z.enum(['admin', 'sandbox']),
     at: z.iso.datetime(),
   }),
@@ -79,8 +91,14 @@ export function progressFor(entries: Certification[]) {
     }
     response = e.action === 'response' ? e.result : '';
   }
+  const correction = evidence.get('Correction');
+  const missingPair = correction?.result === 'Pass' && !correction.original;
+  if (missingPair) {
+    results.delete('Correction');
+    if (response === 'Accepted') response = '';
+  }
   const passed = certificationCases.filter((x) => results.get(x) === 'Pass').length;
-  return { results, evidence, passed, response, complete: passed === certificationCases.length };
+  return { results, evidence, passed, response, missingPair, complete: passed === certificationCases.length };
 }
 
 // One stream per saved template version and direction. Old plans stay visible
@@ -117,6 +135,7 @@ export function certificationStream(
   const nextCase = failed[0] ?? certificationCases.find(c => !state.results.has(c));
   const summary = stale ? 'New plan needed'
     : !last ? 'Plan needed'
+    : state.missingPair ? 'Correction proof needed'
     : state.response ? 'Reply ' + state.response.toLowerCase()
     : state.complete ? 'Awaiting reply'
     : failed.length ? failed.length + ' to retest'
@@ -134,6 +153,7 @@ export function certificationFollowUp(
   if (stream.conflict) return 'Evidence ID reused. Record a new plan with independent evidence.';
   if (!plan) return stale ? 'Replace the plan for the current settings.' : 'Confirm enrollment and record a test plan.';
   if (plan.date > today) return 'Wait for the agreed test date or record a revised plan.';
+  if (state.missingPair) return 'Retest Correction with the original and corrected records.';
   if (last?.action === 'response')
     return last.result === 'Declined'
       ? 'Review the decline and select the case to retest.'
@@ -147,7 +167,9 @@ export function verifyEntry(
   entries: Certification[],
   next: Certification,
   today: string,
+  mode: 'record' | 'history' = 'record',
 ) {
+  if (mode === 'record' && !Certification.safeParse(next).success) throw Error('INVALID_EVIDENCE');
   if (
     draft.profile.environment !== 'Test' ||
     !draft.profile[formats[next.format]] ||
@@ -169,11 +191,13 @@ export function verifyEntry(
     entries.some((e) => e.action !== 'prepare' && e.reference === next.reference)
   )
     throw Error('INVALID_EVIDENCE');
-  if (
-    next.action === 'response' &&
-    (last.action !== 'test' || (next.result === 'Accepted' && !progressFor(entries).complete))
-  )
-    throw Error('INVALID_EVIDENCE');
+  if (next.action === 'response') {
+    const state = progressFor(entries);
+    const priorComplete = mode === 'history' && state.missingPair &&
+      state.passed === certificationCases.length - 1;
+    if (last.action !== 'test' || (next.result === 'Accepted' && !state.complete && !priorComplete))
+      throw Error('INVALID_EVIDENCE');
+  }
 }
 
 // Compare only the saved test template and saved connection settings. A written

@@ -94,7 +94,7 @@ export function CertificationPanel({
                   <div><dt>Agreed date</dt><dd>{plan.date}</dd></div>
                   {Object.entries(refs).map(([key, label]) =>
                     <div key={key}><dt>{label}</dt><dd>{plan[key as keyof typeof refs]}</dd></div>)}
-                  {last?.action === 'response' && <div>
+                  {last?.action === 'response' && item.state.response && <div>
                     <dt>Written reply</dt><dd>{last.reference} · {last.date}</dd>
                   </div>}
                 </dl>}
@@ -173,7 +173,7 @@ function RecordPanel({
   const [action, choose] = useState(
     !last ? 'prepare' : state.complete && !state.response ? 'response' : 'test',
   );
-  const initialScenario = state.response ? '' : nextCase ?? '';
+  const initialScenario = state.missingPair ? 'Correction' : state.response ? '' : nextCase ?? '';
   const [scenario, setScenario] = useState<Scenario | ''>(initialScenario);
   const [error, setError] = useState('');
   const mutation = useMutation({
@@ -215,6 +215,8 @@ function RecordPanel({
                 ? 'Record the test plan first.'
                 : scheduled
                   ? 'Evidence opens on ' + plan.date + ' UTC. Reload on that date or record a revised plan.'
+                : state.missingPair
+                  ? 'Retest Correction with both record IDs. Earlier results and replies remain in history.'
                 : state.response === 'Declined'
                   ? 'Written test response · Declined. Review the reply and record a retest.'
                 : state.response
@@ -230,7 +232,7 @@ function RecordPanel({
         {older ? 'Read only' : 'Settings revision ' + settingsRevision} · Test evidence only. Live exchange and Epic posting
         require separate approval.
       </p>
-      {!older && last?.action === 'response' && (
+      {!older && state.response && last?.action === 'response' && (
         <div className="cert-reply">
           <strong>Written evidence · {last.reference} · {last.date}</strong>
           {accepted && preparation.gaps.length > 0 &&
@@ -273,8 +275,10 @@ function RecordPanel({
               const proof = state.evidence.get(c);
               return <div className="edi-comparison cert-case" key={c}>
                 <strong>{c}</strong>
-                <span>{proof ? proof.result + ' · ' + proof.date : 'Pending'}</span>
+                <span>{c === 'Correction' && state.missingPair ? 'Retest needed'
+                  : proof ? proof.result + ' · ' + proof.date : 'Pending'}</span>
                 {proof && <span>{proof.reference}</span>}
+                {proof?.original && <span>Original · {proof.original} → Corrected · {proof.corrected}</span>}
               </div>;
             })}
           </>}
@@ -297,6 +301,10 @@ function RecordPanel({
                         .join(' / ')
                     : e.reference}
                 </p>
+                {e.action === 'test' && e.scenario === 'Correction' && (
+                  <p>{e.original ? 'Original · ' + e.original + ' → Corrected · ' + e.corrected
+                    : 'No record pair attached'}</p>
+                )}
                 <p>
                   Settings {e.settingsRevision ?? 'unverified'} · {actor} ·{' '}
                   {new Date(at).toLocaleString()}
@@ -325,6 +333,15 @@ function RecordPanel({
           onSubmit={(event) => {
             event.preventDefault();
             const data = Object.fromEntries(new FormData(event.currentTarget));
+            if (data.original === '' && data.corrected === '') {
+              delete data.original;
+              delete data.corrected;
+            }
+            if (data.scenario === 'Correction' &&
+                (data.result === 'Pass' || data.original || data.corrected) &&
+                (!data.original || !data.corrected ||
+                  new Set([data.original, data.corrected, data.reference]).size !== 3))
+              return setError('Enter separate IDs for the original, correction and test result.');
             const parsed = Certification.safeParse({
               ...data,
               action,
@@ -416,6 +433,14 @@ function RecordPanel({
                       ))}
                     </select>
                   </label>
+                  {action === 'test' && scenario === 'Correction' && <>
+                    <label>Original {format === '835' ? 'trace' : 'claim'} ID
+                      <input name="original" placeholder="SYN-ORIGINAL" maxLength={40} />
+                    </label>
+                    <label>Corrected {format === '835' ? 'trace' : 'claim'} ID
+                      <input name="corrected" placeholder="SYN-CORRECTED" maxLength={40} />
+                    </label>
+                  </>}
                   <label>
                     Evidence ID
                     <input key={scenario} required name="reference" maxLength={40} />
@@ -439,6 +464,7 @@ function RecordPanel({
               <p className="cert-plan" role="status">
                 <strong>{format} · {scenario} · {plan.criteria}</strong><br />
                 {testChecks(format)[scenario]}
+                {scenario === 'Correction' && ' A pass requires both record IDs. If the correction is missing, record a failure with just the evidence ID.'}
               </p>
             )}
             <label className="cert-confirm" key={'confirm-' + action + scenario}>
