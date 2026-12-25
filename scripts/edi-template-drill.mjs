@@ -400,6 +400,33 @@ await browserSandbox(async ({ url, root, db }) => {
       await evidence.getByRole('button', { name: /^CLP04 / }).first().click();
       await evidence.getByRole('button', { name: 'Return to CLP01' }).click();
       assert.equal(await evidence.locator('.x12-slots button[aria-label^="CLP01 "]:focus').count(), 1);
+      for (const width of [1440, 768, 320]) {
+        await page.setViewportSize({width, height: 800});
+        const raw = evidence.getByRole('toolbar', { name: 'Segment values' });
+        const descriptions = evidence.getByRole('toolbar', { name: 'Field descriptions' });
+        for (const group of [raw, descriptions])
+          assert.equal(await group.locator('button[tabindex="0"]').count(), 1);
+        const dimensions = await evidence.boundingBox();
+        await raw.locator('button').first().focus();
+        await page.keyboard.press('ArrowRight');
+        await raw.locator('button[aria-label^="CLP02 "]:focus').waitFor();
+        await page.keyboard.press('Tab');
+        await descriptions.locator('button:focus').getByText('CLP02').waitFor();
+        await page.keyboard.press('ArrowDown');
+        await descriptions.locator('button:focus').getByText('CLP03').waitFor();
+        await page.keyboard.press('End');
+        assert.ok(await descriptions.locator('button').last().evaluate(el => el === document.activeElement));
+        await page.keyboard.press('Home');
+        await descriptions.locator('button:focus').getByText('CLP01').waitFor();
+        await page.keyboard.press('Shift+Tab');
+        await raw.locator('button[aria-label^="CLP01 "]:focus').waitFor();
+        assert.deepEqual(await evidence.boundingBox(), dimensions);
+        if (process.env.FIELD_SHOTS) await page.screenshot({path: process.env.FIELD_SHOTS + width + '.png'});
+        await raw.locator('button').nth(1).tap();
+        await evidence.locator('.x12-detail strong').filter({hasText:'CLP02'}).waitFor();
+        await raw.locator('button').first().tap();
+      }
+      await page.setViewportSize(initialSize);
       const firstPosition = await evidence.locator('.x12-inspect > strong').innerText();
       await sourceField.selectOption('2');
       assert.notEqual(await evidence.locator('.x12-inspect > strong').innerText(), firstPosition);
@@ -701,6 +728,12 @@ await sandbox(async ({ db, url }) => {
     await assert.rejects(local.saveEdi({profile, base:1}, 'admin'), /INVALID_PROFILE_HISTORY/);
     await db.query("UPDATE audit_events SET actor='admin' WHERE entity='edi_draft'");
     await apply(upgrade);
+    assert.deepEqual(await history(), before);
+    await assert.rejects(db.query('DELETE FROM edi_drafts WHERE version=1'), /append only/);
+    // The current client expects all subsequent audit columns on INSERT RETURNING.
+    for (const name of (await readdir(root)).sort()) {
+      if (name > upgrade && /^\d{14}_/.test(name)) await apply(name);
+    }
     assert.equal((await local.saveEdi({profile:{...profile, payerId:'SYN-NEW'}, base:1}, 'admin')).version, 2);
     assert.deepEqual((await local.ediVersions()).map(v => v.profile.payerId), ['SYN-NEW', '']);
     assert.deepEqual(await history(), before);

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
 import { claimServices, generatedPair, reviewEnvelope, segmentLinks, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
 import { explain, fieldUsage, segmentName, position } from './ediFields.js';
@@ -23,6 +23,24 @@ export function readTest(bytes: Uint8Array) {
     for (const n of mask) if (r[n]?.trim()) r[n] = '[hidden]';
   }
   return file;
+}
+
+// One tab stop for each representation. The raw segment never includes absent fields.
+function moveField(event: KeyboardEvent<HTMLDivElement>, previous: string, next: string) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
+  const index = buttons.findIndex(button => button === event.target);
+  if (index < 0) return;
+  const last = buttons.length - 1;
+  const target = event.key === 'Home' ? 0 : event.key === 'End' ? last :
+    event.key === previous ? Math.max(0, index - 1) :
+    event.key === next ? Math.min(last, index + 1) : undefined;
+  if (target === undefined) return;
+  event.preventDefault();
+  const button = buttons[target]!;
+  button.focus({ preventScroll: true });
+  button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  button.click();
 }
 
 export function EdiInspector({ profile, identify, evidence }: {
@@ -93,6 +111,9 @@ export function EdiInspector({ profile, identify, evidence }: {
     return fields;
   }
   const row = segments[index]!;
+  const fields = positions(row);
+  const rawStop = field > 0 && field < row.length ? field : 1;
+  const fieldStop = fields.includes(field) ? field : fields[0];
   const value = row[field] ?? '';
   const detail = explain(row,field,outbound,profile);
   const { usage, missing } = fieldUsage(row, field, outbound);
@@ -232,9 +253,11 @@ export function EdiInspector({ profile, identify, evidence }: {
             })}
           </select>
         </label>}
-        <div className="x12-slots" ref={slots}>
+        <div className="x12-slots" ref={slots} role="toolbar" aria-label="Segment values"
+          onKeyDown={event => moveField(event, 'ArrowLeft', 'ArrowRight')}>
           <b>{row[0]}</b>
           {row.slice(1).map((v,k) => <span key={k}>{element}<button
+            type="button" tabIndex={rawStop === k+1 ? 0 : -1}
             aria-label={position(row[0],k+1) + ' ' + (v.trim() || 'Empty')} aria-pressed={field === k+1}
             onClick={() => inspect(k+1)}>{v.trim() || '∅'}</button></span>)}
           <b>{terminator}</b>
@@ -256,8 +279,9 @@ export function EdiInspector({ profile, identify, evidence }: {
             {identify && <button className="claim-button" onClick={identify}>View identifiers</button>}
           </>}
         </div>
-        <div className="x12-fields">
-          {positions(row).map(n => <button key={n} aria-pressed={field === n}
+        <div className="x12-fields" role="toolbar" aria-label="Field descriptions" aria-orientation="vertical"
+          onKeyDown={event => moveField(event, 'ArrowUp', 'ArrowDown')}>
+          {fields.map(n => <button key={n} type="button" tabIndex={fieldStop === n ? 0 : -1} aria-pressed={field === n}
             onClick={() => inspect(n)}><b>{position(row[0],n)}</b>
             <span>{explain(row,n,outbound,profile).title}</span><code>{n >= row.length ? 'Not present' : row[n].trim() || '∅'}</code></button>)}
         </div>
