@@ -77,6 +77,9 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.deepEqual(await outcomes(), {
       initial: 'UNVERIFIED', repeat: 'UNVERIFIED', changed: 'UNVERIFIED', distinct: 'STRUCTURE',
     });
+    await assert.rejects(receipts.archiveMetadata(conflict.id), /INVALID_CONTROL_SOURCE/);
+    await assert.rejects(receipts.archiveMetadata(duplicate.id), /INVALID_DUPLICATE_RECEIPT/);
+    assert.ok(await receipts.archiveMetadata(distinct.id));
     if (process.argv.includes('--browser')) {
       const { withControlBrowser } = await import('./control-browser.mjs');
       await withControlBrowser(root, receipts, async (page, origin) => {
@@ -94,6 +97,20 @@ await browserSandbox(async ({ url, db, root }) => {
     await db.query("UPDATE test_interchange_controls SET sha256=repeat('0',64) WHERE receipt_id=$1", [conflict.id]);
     assert.deepEqual(await outcomes(), { ...expected, changed: 'UNVERIFIED' });
     await db.query('UPDATE test_interchange_controls SET sha256=$1 WHERE receipt_id=$2', [hash(samples[2].bytes), conflict.id]);
+    for (const action of ['FILE_ARCHIVED', 'TEST_837_CONTROL_REGISTERED']) {
+      const attribute = (employee) => db.query(
+        `UPDATE audit_events SET employee_id=$1,employee_role=$2 WHERE entity_id=$3 AND action=$4`,
+        [employee, employee ? 'admin' : null, duplicate.duplicateOf, action]);
+      assert.equal((await attribute('00000000-0000-4000-8000-000000000010')).rowCount, 1);
+      assert.deepEqual(await outcomes(), {
+        initial: 'UNVERIFIED', repeat: 'UNVERIFIED', changed: 'UNVERIFIED', distinct: 'STRUCTURE',
+      });
+      await assert.rejects(receipts.archiveMetadata(conflict.id), /INVALID_CONTROL_SOURCE/);
+      await assert.rejects(receipts.archiveMetadata(duplicate.id), /INVALID_DUPLICATE_RECEIPT/);
+      await attribute(null);
+      assert.ok(await receipts.archiveMetadata(conflict.id));
+      assert.deepEqual(await outcomes(), expected);
+    }
     assert.equal(duplicate.testControl, undefined);
     const registered = rows.find((r) => r.id === duplicate.duplicateOf);
     assert.deepEqual(registered.receiptHistory.map((e) => e.step), ['ARCHIVED', 'REGISTERED']);
@@ -118,6 +135,16 @@ await browserSandbox(async ({ url, db, root }) => {
       const { reviewControls } = await import('./control-browser.mjs');
       await reviewControls(root, receipts, duplicate.duplicateOf, conflict.id, duplicate.id, duplicate.duplicateOf, true);
     }
+    // A copy of the reused submission depends on both earlier receipts.
+    await pickup([{ key: 'changed-copy.837', bytes: samples[2].bytes }]);
+    const copy = (await receipts.list()).find(r => r.duplicateOf === conflict.id);
+    assert.equal((await receipts.archiveMetadata(copy.id)).duplicate_of, conflict.id);
+    await db.query("UPDATE audit_events SET actor='unknown' WHERE id=$1", [archiveEvent.id]);
+    await assert.rejects(receipts.archiveMetadata(copy.id), /INVALID_DUPLICATE_RECEIPT/);
+    await assert.rejects(receipts.testControlEvidence(), /INVALID_CONTROL_EVIDENCE/);
+    await db.query("UPDATE audit_events SET actor='system' WHERE id=$1", [archiveEvent.id]);
+    assert.equal((await receipts.archiveMetadata(copy.id)).duplicate_of, conflict.id);
+    assert.equal((await receipts.testControlEvidence()).length, 3);
     console.log('Archived pickup resumed after interruption. Two controls, one conflict, one duplicate and one transport-only receipt.');
   } finally {
     await receipts.close();
