@@ -7,7 +7,9 @@ B --> BQ{Managed receipt already quarantined for this revision?}
 BQ -->|Yes, including after restart| BC
 BQ -->|Journal unavailable| BB
 BQ -->|No| BA[Record private work reference]
-BA --> C{Valid interchange and controls?}
+BA --> PIN{Same receipt, digest, archive, size and duplicate link on reopen?}
+PIN -->|Changed| BC
+PIN -->|Verified| C{Valid interchange and controls?}
 BA -->|Temporary failure| BB[Record error and retry the same verified receipt]
 BB --> BQ
 BA -->|Source changed or duplicate| BC[Quarantine reference for Operations review]
