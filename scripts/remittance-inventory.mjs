@@ -104,6 +104,16 @@ const cases = [
     },
   ],
   [
+    'Corrected service with prior copay',
+    'COPAY_AUTHORITY',
+    'Benefits',
+    'Compare the corrected service to the original approval and obtain a new decision before release',
+    ({ batch, profile }) => {
+      batch.claims[0].lines[0].date = '2026-12-09';
+      profile.payment.claims = structuredClone(batch.claims);
+    },
+  ],
+  [
     'Stale copay',
     'COPAY_AUTHORITY',
     'Benefits',

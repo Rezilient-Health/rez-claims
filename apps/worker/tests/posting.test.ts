@@ -64,7 +64,9 @@ for (const form of ['837I', '837P'] as const)
         payee,
         revision,
         payment: { trace, control, revision, claims: structuredClone(claims), cents: 28000 },
-        approvedCopay: rows.map(({ claim, line }) => ({ claim, line, revision, cents: 500 })),
+        approvedCopay: claims.flatMap((c) => c.lines.map((line) => ({
+          claim: c.reference, control: c.control, form, payee, revision, service: structuredClone(line),
+        }))),
       };
       const bytes = buildTestRemittance(batch, profile);
       const digest = createHash('sha256').update(bytes).digest('hex');

@@ -6,7 +6,7 @@ A[Agreed payment milestone] --> B{Trace, payee, claims and services balance?}
 B -->|No| I[Finance checks source evidence and liability revision]
 I --> B
 B -->|Yes| P{Every service matches the approved payment allocation and revision?}
-P -->|Copay moved| Copay[Benefits verifies service and approved revision]
+P -->|Copay moved or service corrected| Copay[Benefits checks the payee, form, claim control and dated service against the approved revision]
 Copay --> B
 P -->|Other mismatch| I
 P -->|Yes| Mods{Ordered service modifiers agree?}
