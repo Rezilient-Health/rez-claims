@@ -185,7 +185,7 @@
       [
         "Benefits",
         "Compare enrollment",
-        "Check the patient, subscriber relationship, group and dates. If a mixed visit fails verification, ask Operations to check the original segment before using that history."
+        "Check the patient, subscriber, group and dates. A change in ID case cannot start overlapping coverage. Ask Operations to check the original segment for an unverified mixed visit."
       ],
       [
         "Claims Review",

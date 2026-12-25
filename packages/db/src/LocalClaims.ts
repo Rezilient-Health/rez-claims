@@ -2395,22 +2395,24 @@ export function createLocalClaims(
             input.action === 'add_route' ||
             input.action === 'add_coverage'
           ) {
+            // Internal callers may supply typed commands without HTTP parsing.
+            const change = EmployerChange.parse(input);
             const previous = (await verifiedEmployerHistory(tx)).filter(
-              (e) => e.change.group === input.group,
+              (e) => e.change.group === change.group,
             );
             checkEmployerChange(
               previous.map((e) => e.change),
-              input,
+              change,
             );
             const record = await tx.local_employer_history.create({
               data: {
-                group_code: input.group,
-                revision: input.revision,
-                change: input,
-                person_id: input.action === 'add_coverage' ? input.personId : null,
+                group_code: change.group,
+                revision: change.revision,
+                change,
+                person_id: change.action === 'add_coverage' ? change.personId : null,
               },
             });
-            await audit(record.id, input.action.toUpperCase());
+            await audit(record.id, change.action.toUpperCase());
             return;
           }
           if (input.action === 'schedule') {

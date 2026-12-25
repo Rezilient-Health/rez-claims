@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1788 · 3.8 Historical correction · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 · 6.1 Employer setup · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 6.1 Employer setup · RP-1733
+
+Lane 4 checks covered patient links, family enrollment, roster changes, duplicate and pricing holds, cost sharing and finalization. Lane 5 checks covered shortfalls, returns, ledger recovery, both remittance timings and independent posting. Partner acceptance, coverage authority and Finance sign-off remain open.
+
+Employer coverage now compares patient UUIDs consistently across intake and restored history. A changed eligibility reference cannot create an overlapping enrollment for the same person. A restored conflict blocks setup and registered reporting while preserving claim review. No stored records were rewritten.
 
 ## December 24 · 3.8 Historical correction · RP-1788
 
@@ -1101,17 +1107,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 3.3 Written clarification · PR #421 |
-| Current item | 3.8 Historical correction · RP-1788 |
+| Previous item | 5.10 Finance gates checked on PR #422 |
+| Current item | 6.1 Employer setup · RP-1733 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-plan-impact-correspondence / 2d77eded |
-| Scope / paths | D2, E1, D5, D3 · Impact through historical correction |
-| Next concrete step | Check patient registry identity boundaries. Keep Lane 3.9 contract terms open under R06 and R07. Verify main after merge. |
-| Next item in phase | 4.1 Patient registry · RP-1732 |
-| Next queued package | 4.1 Patient registry · RP-1732 |
+| Branch / base | work/rp-1733-coverage-identity / a3c92345 |
+| Scope / paths | C2 · Employer coverage and patient identity |
+| Next concrete step | Verify versioned partner profiles and environment routing. Recheck main after merge. |
+| Next item in phase | 6.2 Partner profiles · RP-1723 |
+| Next queued package | 6.2 Partner profiles · RP-1723 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 569 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 571 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743
