@@ -151,3 +151,17 @@ Before a manual update or an assisted confirmation, the local claims service che
 Operations stores a review confirmation before presenting the suggestion. To trace the final save, match the review ID on the REVIEWED row to the referral or note in the same claim history CSV. A reviewed row alone proves evidence inspection was confirmed. A decline ends that review. An unlinked historical note cannot establish a prior sign-off. Edited findings use the manual path. A referral, note or return never releases funds.
 
 Apply the assisted sign-off migration with the updated API and web client before accepting new assisted writes. Refresh existing sessions. Older clients cannot save unlinked assisted actions. Keep manual review available. No historical review ID is inferred from timing.
+
+## Repeat a claim review
+
+After building, run `node scripts/review-parity.mjs` with the disposable PostgreSQL service available. The full investigation drill includes this check. It restores the same generated batch for manual review, accepted guidance, declined guidance and an interrupted session. The interrupted path requires a new session before manual completion. These tests use the local decision contract without invoking an external model.
+
+| Finding | Specialist | Evidence to obtain or check |
+| --- | --- | --- |
+| Missing rate | Pricing | Dated schedule and applicable service |
+| Charge below allowance | Pricing | Submitted amount, allowance and policy |
+| Zero payment | Pricing | Rate and plan provision |
+| Provider missing | Benefits | Provider roster for the service date |
+| Eligibility unconfirmed | Benefits | Dated enrollment |
+
+Check for one referral, one specialist note and one confirmed return per claim. The actor, role, claim revision and confirmation must agree across paths. Assisted evidence reviews and declines remain distinct audit events. The specialist returns the finding to Claims Review. The original hold remains until the missing evidence is verified. Payment and remittance must remain inactive.
