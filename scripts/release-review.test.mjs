@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { workflows } from '../apps/api/src/workflows.ts';
 import { arrivals, reconcile } from './release-ci.mjs';
-import { packet } from './release-review.mjs';
+import { inspectEvidence, packet } from './release-review.mjs';
 
 const read = (name) => readFileSync('docs/' + name + '.md', 'utf8');
 const checklist = read('READINESS');
@@ -225,4 +225,72 @@ test('release evidence flags a full history window without inferring a missing P
   assert.deepEqual(full.unlinkedReviews,[]);
   const shorter = reconcile({...history, pulls:history.pulls.slice(1), runs:history.runs.slice(1)});
   assert.deepEqual(shorter.historyWindow,{pulls:499,runs:999,pullLimitReached:false,runLimitReached:false});
+});
+
+const release = packet(candidate, checklist, scope, risks, diagrams, {});
+const sample = release.decisions.map(({ name }) => ({
+  name,
+  commit: candidate,
+  environment: 'pilot',
+  configurationRevision: 'config-4',
+  owner: 'owner-ref',
+  evidenceLocation: 'record-42',
+  decision: 'approved',
+  recordedAt: '2026-12-21T00:00:00Z',
+  expiresAt: '2026-12-24T00:00:00Z',
+}));
+const inspect = (rows) =>
+  inspectEvidence(release, rows, 'pilot', 'config-4', Date.UTC(2026, 11, 23));
+
+test('complete metadata never grants approval or discloses evidence identifiers', () => {
+  const report = inspect([...sample].reverse());
+  assert.equal(report.length, 8);
+  assert.ok(report.every((r) => r.status === 'verify source'));
+  assert.equal(report[0].name, sample[0].name);
+  assert.ok(!JSON.stringify(report).includes('record-42'));
+  assert.ok(release.decisions.every((r) => r.decision === 'unverified'));
+  assert.equal(release.deployment, 'HOLD');
+});
+
+test('reopen stale gates and distinguish missing, declined and pending replies', () => {
+  const rows = sample.slice(0, 7).map((r) => ({ ...r }));
+  rows[0].commit = 'b'.repeat(40);
+  rows[1].environment = 'live';
+  rows[2].configurationRevision = 'config-5';
+  rows[3].expiresAt = '2026-12-23T00:00:00Z';
+  rows[4].recordedAt = '2026-12-23T00:00:01Z';
+  rows[5].decision = 'declined';
+  rows[6].decision = 'pending';
+  assert.deepEqual(
+    inspect(rows).map((r) => r.status),
+    [
+      'candidate changed',
+      'environment changed',
+      'configuration changed',
+      'expired',
+      'future record',
+      'declined',
+      'pending',
+      'missing',
+    ],
+  );
+});
+
+test('reject duplicate, malformed and unexpected evidence without echoing content', () => {
+  for (const rows of [
+    [...sample, sample[0]],
+    null,
+    [null],
+    ...[
+      { name: 'unknown' },
+      { owner: '' },
+      { decision: 'yes' },
+      { expiresAt: '2026-02-30T00:00:00Z' },
+      { recordedAt: '2027-01-01T00:00:00Z' },
+      { evidenceLocation: 'https://example.test' },
+      { note: 'private' },
+    ].map((change) => [{ ...sample[0], ...change }]),
+  ]) {
+    assert.throws(() => inspect(rows), /^Error: Invalid evidence/);
+  }
 });

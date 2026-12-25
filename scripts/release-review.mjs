@@ -1,4 +1,5 @@
 // Build an offline review packet. This command cannot approve a deployment.
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { matchingApproval, workflows } from '../apps/api/src/workflows.ts';
@@ -153,6 +154,60 @@ export function packet(commit, readiness, scope, register, diagrams, signed) {
   return { commit, deployment: 'HOLD', decisions, risks, packages, revisions };
 }
 
+// Review references only. Never import a supplied decision into the checklist.
+export function inspectEvidence(
+  result,
+  rows,
+  environment,
+  configurationRevision,
+  now = Date.now(),
+) {
+  const ref = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(v);
+  const timestamp = (v) => {
+    if (typeof v !== 'string' || !Number.isFinite(Date.parse(v))) return false;
+    const iso = new Date(v).toISOString();
+    return iso === v || iso.replace('.000Z', 'Z') === v;
+  };
+  const records = new Map();
+  if (!ref(environment) || !ref(configurationRevision) || !Array.isArray(rows))
+    throw Error('Invalid evidence context');
+  for (const [i, row] of rows.entries()) {
+    if (
+      !row ||
+      Object.keys(row).length !== 9 ||
+      !result.decisions.some((g) => g.name === row.name) ||
+      records.has(row.name) ||
+      ![row.owner, row.environment, row.configurationRevision, row.evidenceLocation].every(ref) ||
+      typeof row.commit !== 'string' ||
+      !/^[0-9a-f]{40}$/.test(row.commit) ||
+      !['approved', 'declined', 'pending'].includes(row.decision) ||
+      !timestamp(row.recordedAt) ||
+      !timestamp(row.expiresAt) ||
+      Date.parse(row.recordedAt) >= Date.parse(row.expiresAt)
+    )
+      throw Error('Invalid evidence at row ' + (i + 1));
+    records.set(row.name, row);
+  }
+  function status(row) {
+    if (!row) return 'missing';
+    if (row.commit !== result.commit) return 'candidate changed';
+    if (row.environment !== environment) return 'environment changed';
+    if (row.configurationRevision !== configurationRevision) return 'configuration changed';
+    if (Date.parse(row.recordedAt) > now) return 'future record';
+    if (Date.parse(row.expiresAt) <= now) return 'expired';
+    return row.decision === 'approved' ? 'verify source' : row.decision;
+  }
+  return result.decisions.map(({ name }) => ({ name, status: status(records.get(name)) }));
+}
+
+function readEvidence() {
+  try {
+    return JSON.parse(readFileSync(0, 'utf8'));
+  } catch {
+    throw Error('Invalid evidence JSON on stdin');
+  }
+}
+
 function snapshot() {
   const commit = git('rev-parse', 'HEAD');
   if (git('status', '--porcelain', '--untracked-files=normal'))
@@ -163,8 +218,10 @@ function snapshot() {
 if (import.meta.main) {
   const [mode, ...extra] = process.argv.slice(2);
   assert.ok(
-    !extra.length && (mode === undefined || mode === '--github'),
-    'Expected optional --github',
+    mode === '--evidence'
+      ? extra.length === 2
+      : !extra.length && (mode === undefined || mode === '--github'),
+    'Expected --github or --evidence ENVIRONMENT CONFIG_REVISION',
   );
   const commit = snapshot();
   assert.equal(git('rev-parse', '--show-prefix'), '', 'Run from the repository root');
@@ -177,6 +234,16 @@ if (import.meta.main) {
     await workflows(),
     JSON.parse(read('workflows/approvals.json')),
   );
+  if (mode === '--evidence') {
+    const [environment, configurationRevision] = extra;
+    const checkedAt = Date.now();
+    result.evidenceReview = {
+      environment,
+      configurationRevision,
+      checkedAt: new Date(checkedAt).toISOString(),
+      gates: inspectEvidence(result, readEvidence(), environment, configurationRevision, checkedAt),
+    };
+  }
   if (mode === '--github') {
     const { collect } = await import('./release-ci.mjs');
     result.ci = collect(result);
