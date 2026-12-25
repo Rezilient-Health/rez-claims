@@ -354,9 +354,12 @@ await sandbox(async (lab) => {
     for (const picks of [[first, mixed], [mixed, first]])
       assert.throws(() => postingPosition(reconciled, picks), /DUPLICATE_POSTING_EVENT/);
     // Matching amounts cannot turn a bank or remittance identifier into posting evidence.
-    for (const id of [batch, settle.id, settle.bankReference, remit.id, other.id, otherDoc.id, otherBank,
+    const reservation = step(paidClaim, 'RESERVE').evidence_ref;
+    assert.ok(reservation && reconciled.reservationGroups.some(g => g.trace === reservation));
+    for (const id of [reservation, batch, settle.id, settle.bankReference, remit.id, other.id, otherDoc.id, otherBank,
       grant.employee, paidClaim.receipt, other.receipt, paidClaim.personId, other.personId]) {
       assert.throws(() => compare({ source: id.toUpperCase() }), /POSTING_MISMATCH/);
+      assert.throws(() => compare({ lines: [{ ...posting.lines[0], workqueue: id.toUpperCase() }] }), /INVALID_POSTING/);
       assert.throws(() => compare({ lines: [{ ...posting.lines[0], event: id.toUpperCase() }] }), /INVALID_POSTING/);
       assert.throws(() => compare({ lines: [{ ...posting.lines[0], posted: 0, reversalOf: id, workqueue: randomUUID() }] }), /INVALID_POSTING/);
     }
