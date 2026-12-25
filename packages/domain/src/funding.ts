@@ -18,6 +18,16 @@ type Run = {
   }[];
 };
 
+async function confirmApprover(
+  port: Parameters<typeof requireGrant>[0],
+  bearer: string | undefined,
+  employerId: string,
+  actorId: string,
+) {
+  const current = await requireGrant(port, bearer, employerId, 'payment_approver');
+  if (current.actorId !== actorId) throw Error('APPROVER_CHANGED');
+}
+
 // Read-only preflight. Finance must approve grouping and posting rules.
 // The future reservation transaction must re-read all balances and recheck these conditions.
 export async function checkFunding(
@@ -29,7 +39,9 @@ export async function checkFunding(
   const run = structuredClone(input);
   const account = structuredClone(balance);
   const actor = await requireGrant(port, bearer, run.employerId, 'payment_approver');
-  return assess(run, account, actor.actorId);
+  const result = assess(run, account, actor.actorId);
+  await confirmApprover(port, bearer, run.employerId, actor.actorId);
+  return result;
 }
 
 function assess(run: Run, account: Balance, actorId: string) {
@@ -38,9 +50,7 @@ function assess(run: Run, account: Balance, actorId: string) {
   if (
     account.employerId !== run.employerId ||
     account.id !== run.accountId ||
-    !run.accountId.trim() ||
-    !run.payeeId.trim() ||
-    !run.batchId.trim()
+    [run.accountId, run.payeeId, run.batchId].some((id) => !id || id.trim() !== id)
   )
     throw new Error('FUNDING_SCOPE_MISMATCH');
   if (
@@ -116,7 +126,9 @@ export async function checkEnrolledFunding(
   const evidence = structuredClone(snapshots);
   const balance = structuredClone(account);
   const actor = await requireGrant(port, bearer, proposal.employerId, 'payment_approver');
-  return enrolled(proposal, balance, evidence, actor.actorId);
+  const result = enrolled(proposal, balance, evidence, actor.actorId);
+  await confirmApprover(port, bearer, proposal.employerId, actor.actorId);
+  return result;
 }
 
 function enrolled(
@@ -129,6 +141,8 @@ function enrolled(
   const scope = PayeeScope.safeParse(proposal.scope);
   if (
     !scope.success ||
+    !PayeeEnrollment.shape.mapping.safeParse(proposal.mapping).success ||
+    !PayeeEnrollment.shape.revision.safeParse(proposal.enrollmentRevision).success ||
     scope.data.revision !== proposal.directoryRevision ||
     !PayeeEnrollment.shape.start.safeParse(proposal.asOf).success
   )
@@ -154,13 +168,11 @@ function enrolled(
     const match = current.enrollment;
     if (
       !match ||
+      match.owner !== 'Finance' ||
       match.reason !== 'Review funding group' ||
       !('enrollmentRevision' in match) ||
       !sameScope(match.scope) ||
       match.asOf !== proposal.asOf ||
-      !match.enrollmentRevision ||
-      !match.mapping ||
-      !match.revision ||
       match.paymentAllowed !== false ||
       match.enrollmentRevision !== proposal.enrollmentRevision ||
       match.mapping !== proposal.mapping ||
@@ -253,8 +265,7 @@ export async function compareFundingBatch(
   }
   if (approvals.size !== seen.size || accounts.size !== totals.size)
     throw Error('INCOMPLETE_BATCH');
-  const current = await requireGrant(port, bearer, employerId, 'payment_approver');
-  if (current.actorId !== actor.actorId) throw Error('APPROVER_CHANGED');
+  await confirmApprover(port, bearer, employerId, actor.actorId);
   const positions = balances.map(({ id, availableCents }) => {
     const requiredCents = totals.get(id)!;
     return {

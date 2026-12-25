@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.1 Funding and payees · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.2 Payment runs · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 5.2 Payment runs · RP-1750
+
+Single groups now recheck the independent Finance approver before returning either a balance or a shortfall result, consistent with batch checks. Reject padded grouping identifiers and malformed enrollment references even when supplied by both sides of a comparison. Refresh authority and evidence before retrying. A comparison does not reserve funds or authorize payment.
 
 ## December 24 · 5.1 Funding and payees · RP-1750
 
@@ -881,17 +885,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 4.11 Ownership and scope · decision review after #372 |
-| Current item | 5.1 Funding and payees · RP-1750 |
+| Previous item | 5.1 Funding and payees · PR #373 |
+| Current item | 5.2 Payment runs · RP-1750 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-enrollment-evidence / 2785fd2 |
-| Scope / paths | Finance enrollment evidence · G1 |
-| Next concrete step | Verify payment grouping, shortfall holds and independent authorization. |
-| Next item in phase | 5.2 Payment runs · RP-1750 |
-| Next queued package | 5.2 Payment runs · RP-1750 |
+| Branch / base | work/rp-1750-funding-authority / 180537b |
+| Scope / paths | Finance payment group checks · G1 |
+| Next concrete step | Verify sandbox bank authorization, retry safety and status lookup. |
+| Next item in phase | 5.3 Bank connector · RP-1750 |
+| Next queued package | 5.3 Bank connector · RP-1750 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 542 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 544 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743
