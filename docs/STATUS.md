@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.9 Merge validation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.9 Release history · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 8.9 Release history · RP-1755
+
+The GitHub collector verified 406 PRs and 982 available validation runs. The review lists a single main result per integration and separates linked work from unlinked changes. The #406 head passed. Main at bbbe6a30 still failed the signed employee drill fixed in #405. Regenerate after those changes land.
 
 ## December 24 · 8.9 Merge validation · RP-1755
 
@@ -1017,17 +1021,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 9.1 Internal access foundation · PR #405 |
-| Current item | 8.9 Merge validation · RP-1755 |
+| Previous item | 8.9 Merge validation · PR #406 |
+| Current item | 8.9 Release history · RP-1755 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-browser-validation / 2f89af99 |
-| Scope / paths | CI, mobile alerts and carrier exports |
-| Next concrete step | Verify the browser fixes on merged main. Await authorized registration before any live Okta work. |
+| Branch / base | work/rp-1755-complete-validation-history / 3dadc028 |
+| Scope / paths | H2 · Release review and CI evidence |
+| Next concrete step | Rebuild the release report after merge and inspect each main result. Await authorized registration before any live Okta work. |
 | Next item in phase | 9.2 Registration · RP-1744 |
 | Next queued package | 9.2 Registration · RP-1744 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 565 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 567 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

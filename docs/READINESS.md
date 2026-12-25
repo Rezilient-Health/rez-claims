@@ -41,7 +41,9 @@ mkdir -p .local
 node scripts/release-review.mjs --github > .local/release-evidence.json
 ```
 
-Read `ci.candidateReviews` for the exact checkout, `ci.mainCheck` for current main and `ci.candidateMainCheck` for a push of this candidate on main. A branch can pass its PR check and still lack a main result. The snapshot reads up to 500 PRs and 1,000 validation runs. Missing results remain unverified. Regenerate if reviews change. The command stops if main moves during collection.
+Read `ci.candidateReviews` for the exact checkout, `ci.mainCheck` for current main and `ci.candidateMainCheck` for a push of this candidate on main. A branch can pass its PR check and still lack a main result. The collector expands a full PR window and reads all available validation pages. It stops on overlapping pages, a changed run count or a short result. Missing or expired results remain unverified. Regenerate if reviews change. The command stops if main moves during collection.
+
+Use `ci.integrations` to review one result per first main landing across the collected reviews. Check the exact merge SHA and its main run. Stacked PRs may share one landing. Linked and unlinked PRs remain separate, and a later pass cannot erase an earlier failure.
 
 Inspect `ci.unlinkedReviews` for PRs whose head or recorded merge is in the candidate history but which have no scope link. This includes stacked work and squash merges. Check each diff against the acceptance criteria before linking it. Some earlier changes may be administrative or superseded. A provisional merge on an open PR does not count. These records stay separate from `ci.reviews` and its `withGaps` count. The exact candidate may also appear in `candidateReviews`.
 
