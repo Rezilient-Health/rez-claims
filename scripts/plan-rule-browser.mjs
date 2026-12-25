@@ -19,6 +19,21 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
       await assert.rejects(store.command(request,role));
     await assert.rejects(store.command({...request,planCheck:undefined},'reviewer'));
     await assert.rejects(store.command({...request,planCheck:{step:'VERIFY',confirmed:true},note:planNote('VERIFY')},'reviewer'));
+    // A balanced-looking zero total can hide a stale line. Reproduce a
+    // restored review without changing the original 837 or the signed rate.
+    const withStaleAdjustment = async (id, act) => {
+      const { review } = (await lab.db.query('SELECT review FROM local_claims WHERE id=$1', [id])).rows[0];
+      assert.notEqual(review.lines[0].adjustment, 1);
+      await lab.db.query("UPDATE local_claims SET review=jsonb_set(review,'{lines,0,adjustment}','1') WHERE id=$1", [id]);
+      try {
+        await act();
+      } finally {
+        await lab.db.query('UPDATE local_claims SET review=$1 WHERE id=$2', [review,id]);
+      }
+    };
+    await withStaleAdjustment(first.id, () =>
+      assert.rejects(store.command(request, 'reviewer'), /REPRICE_REQUIRED/));
+    assert.deepEqual(await current(ids[0]), first);
     const open = async batch => {
       const c = await current(batch);
       await page.goto(origin+'/runs?batch='+batch+'&claim='+c.id);
@@ -185,6 +200,17 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
       if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+width+'.png'});
     }
     await page.setViewportSize({width:1440,height:900});
+    const beforeVerification = await current(ids[0]);
+    await withStaleAdjustment(first.id, async () => {
+      await box.getByRole('checkbox').check();
+      await button('Use rule for this claim').click();
+      const alert = page.getByText(/The recorded decision could not be reproduced/).first();
+      await alert.waitFor({timeout:5000});
+      if (process.env.PLAN_SHOTS) await alert.screenshot({path:process.env.PLAN_SHOTS+'changed.png'});
+    });
+    assert.deepEqual(await current(ids[0]), beforeVerification);
+    await open(ids[0]);
+    await box.getByRole('combobox').selectOption('VERIFY');
     await click(ids[0],'Use rule for this claim','VERIFY');
     await page.getByText(/Plan reference verified/).waitFor();
     assert.equal(await page.locator('option[value=PLAN]').count(),0);
