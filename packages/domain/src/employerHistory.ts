@@ -99,23 +99,26 @@ export function verifyEmployerRoute(
     events.some((e, i) => e.revision !== i)
   )
     return 'Verify dated setup';
-  const routes = events.filter((e) => e.action === 'add_route');
+  let from = '', through = '';
   for (const line of item.lines) {
     const date = line.dates[0]?.replace(/^(....)(..)(..)$/, '$1-$2-$3');
     if (!date || line.dates.length !== 1 || !ServicePeriod.safeParse({ from: date, through: date }).success)
       return 'Verify service date';
-    const matched = routes.filter(
-      (r) =>
-        r.plan === scope.plan &&
-        r.system === scope.system &&
-        r.location === scope.location &&
-        r.start <= date &&
-        date <= r.end,
-    );
-    const route = matched[0];
+    if (!from || date < from) from = date;
+    if (date > through) through = date;
+  }
+  // Match Admin's inclusive comparison window, including renewals between
+  // nonconsecutive service dates. A gap calls for review, never a denial.
+  const routes = events.filter((e) => e.action === 'add_route')
+    .filter((r) => r.plan === scope.plan && r.system === scope.system &&
+      r.location === scope.location && r.start <= through && r.end >= from)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  let previous: string | undefined;
+  for (const route of routes) {
     if (
-      matched.length !== 1 ||
-      !route?.comparison?.confirmed ||
+      (previous === undefined ? route.start > from :
+        Date.parse(route.start) - Date.parse(previous) !== 86400000) ||
+      !route.comparison?.confirmed ||
       ![form, 'BOTH'].includes(route.comparison.forms) ||
       route.comparison.network !== scope.network ||
       route.schedule !== scope.schedule ||
@@ -123,6 +126,7 @@ export function verifyEmployerRoute(
       route.contract !== scope.contract
     )
       return 'Verify dated setup';
+    previous = route.end;
   }
-  return null;
+  return previous && previous >= through ? null : 'Verify dated setup';
 }

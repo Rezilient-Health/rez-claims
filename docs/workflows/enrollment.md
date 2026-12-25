@@ -11,7 +11,7 @@ HISTORY -->|Visit, source, claim status or enrollment changed| REFRESH[Clear sta
 REFRESH --> IDENTITY[Check individual ID and dated enrollment together]
 HISTORY -->|Unchanged| IDENTITY
 B --> SITE{Admin checks a required claim type at this site?}
-SITE -->|Yes| DATES{Claim type enabled with one matching network, contract, schedule and funding account across dates?}
+SITE -->|Yes| DATES{One continuous site, form, network, contract, schedule and funding assignment from first through last service?}
 DATES -->|No| GAP[Show affected dates. Admin checks each period with Finance]
 DATES -->|Yes| READY[Report setup only. Keep payment and processing disabled]
 SITE -->|No| BASE[Report group or site setup only]

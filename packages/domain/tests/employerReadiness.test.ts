@@ -186,3 +186,35 @@ test('a continuous membership can span renewals that require separate claim comp
     assert.equal(employerPeriod(same, group, period.start, period.end, group, 'admin', route, { form }).clear, true);
   }
 });
+
+test('claim and Admin comparisons agree on intervening site changes for both forms', () => {
+  const comparison = { forms: 'BOTH', network: 'SYN-N1', confirmed: true } as const;
+  const first = { ...route, comparison, end: '2026-06-29' };
+  const last = { ...route, comparison, revision: 2, start: '2026-07-01' };
+  // Registration order need not follow service dates.
+  const bridge = { ...route, comparison, revision: 3, start: '2026-06-30', end: '2026-06-30' };
+  const scope = {
+    ...route, network: comparison.network, roster: registration.roster, enabled: true as const,
+    organization: 'SYN-ORG', receipt: crypto.randomUUID(), ordinal: 1,
+  };
+  for (const form of ['PB', 'HB_OUTPATIENT'] as const) {
+    const item = {
+      group, form: form === 'PB' ? '837P' : '837I', facility: '13',
+      lines: [{ dates: ['20260701'] }, { dates: ['20260629'] }],
+    };
+    for (const middle of [
+      bridge, undefined, { ...bridge, location: 'SYN-OTHER' }, { ...bridge, funding: 'SYN-F2' },
+      { ...bridge, schedule: 'SYN-S2' }, { ...bridge, contract: 'SYN-C2' },
+      { ...bridge, comparison: undefined },
+      { ...bridge, comparison: { ...comparison, network: 'SYN-N2' } },
+      { ...bridge, comparison: { ...comparison, forms: form === 'PB' ? 'HB_OUTPATIENT' as const : 'PB' as const } },
+    ]) {
+      const rows: EmployerChange[] = [registration, first, last, ...(middle ? [middle] : [])];
+      const assignment = { ...scope, revision: rows.length };
+      const review = employerPeriod([...rows, member], group, first.end, last.start, group, 'admin', route, { form });
+      assert.equal(review.clear, middle === bridge);
+      assert.equal(verifyEmployerRoute(rows, assignment, item), review.clear ? null : 'Verify dated setup');
+      assert.equal(verifyEmployerRoute(rows, assignment, { ...item, lines: item.lines.slice(0, 1) }), null);
+    }
+  }
+});
