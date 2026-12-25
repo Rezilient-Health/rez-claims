@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · Comparison deadlines · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 835 discrepancy review · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · B2 835 discrepancy review · RP-1724
+
+The agreement of dollar totals previously hid changed payment instructions, reversals and changed adjustment reasons. The [test comparison](EDI_EXCHANGE_DRAFT.md#review-equal-totals-with-conflicting-fields) now identifies the exact field. A payment header discrepancy applies to the file. A status or reason discrepancy stays with its claim. The existing [remittance diagram](workflows/remit.md) covers the Finance and Benefits checks. No payment, delivery or adjustment authority changes.
+
+All 597 tests passed. The isolated browser drill verified the 835 source fields across professional, institutional and mixed examples. Desktop and phone screenshots confirmed that the expected and reported reasons fit. PR #449 passed. All 47 open heads passed at the previous snapshot. Main still requires a passing merged run.
 
 ## December 25 · D4 Comparison deadlines · RP-1790
 
@@ -1249,13 +1255,13 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Scope evidence · PR #448 |
-| Current item | D4 Comparison deadlines · RP-1790 |
+| Previous item | D4 Comparison deadlines · PR #449 |
+| Current item | B2 835 discrepancy review · RP-1724 |
 | Current status | Local tests and browser checks passed · awaiting review |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-comparison-timeouts / 6f08be7f |
-| Scope / paths | D4 · Reject late evidence and preserve manual schedule review |
-| Next concrete step | Verify canceled comparisons and manual review on the candidate. |
+| Branch / base | work/rp-1724-remittance-meaning / b78a9db2 |
+| Scope / paths | B2 · Inspect conflicting 835 fields in single and mixed examples |
+| Next concrete step | Check equal totals with changed payment direction, claim status and adjustment reason. |
 | Next item in phase | 8.9 Merged validation and release decisions · RP-1755 |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |

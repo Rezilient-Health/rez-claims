@@ -17,7 +17,8 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
   if (!profile.remittance || !(profile.professional || profile.institutional))
     return <p>Include an inbound 837 and outbound 835 under Transactions to compare a sample pair.</p>;
   const pair = generatedPair(kind === 'batch' ? '837P' : kind, scenario);
-  const { issues, evidence, parties, references, payments } = compareGeneratedPair(pair);
+  const { header, issues, evidence, parties, references, payments } = compareGeneratedPair(pair);
+  const conflicts = [...header, ...(evidence?.conflicts ?? [])];
   const sources = { profile, claims: [pair.claim], remit: pair.remit };
   return (
     <section className="edi-examples" aria-label="Sample remittance">
@@ -42,6 +43,9 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
             <option value="charge">Claim and line charges differ</option>
             <option value="adjustment">One cent missing</option>
             <option value="reference">Different claim reference</option>
+            <option value="direction">Debit instead of credit</option>
+            <option value="reversal">Reversal with positive payment</option>
+            <option value="reason">Adjustment reason differs</option>
             <option value="payment">Payment total differs</option>
           </select>
         </label>}
@@ -53,16 +57,17 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
         {evidence && <span>{evidence.claim} · {evidence.trace}</span>}
       </div>
       <div className="edi-actions">
+        {conflicts.length > 0 && <EdiEvidence {...sources} fields={conflicts.map(c => c.point)} title="Inspect 835 discrepancy" />}
         <EdiEvidence {...sources} fields={references} title="Inspect references" />
         <EdiEvidence {...sources} fields={payments} title="Inspect payment totals" />
       </div>
       {parties && <EdiParties {...sources} parties={parties} />}
       {evidence && <>
         <div className="edi-fields">
-          <strong>Claim paid · {money(evidence.paid)}</strong>
+          <strong>Reported claim payment · {money(evidence.paid)}</strong>
           <strong>835 payment · {money(evidence.payment)}</strong>
         </div>
-        <EdiServices {...sources} evidence={evidence} />
+        <EdiServices headerConflict={header.length > 0} {...sources} evidence={evidence} />
       </>}
       {([['837',pair.claim],['835',pair.remit]] as const).map(([name, text]) =>
         <details className="edi-result" key={name}>

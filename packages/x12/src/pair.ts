@@ -36,6 +36,15 @@ export type ExamplePosition = {
   value: string;
 };
 
+type Conflict = { point: ExamplePosition; message: string; line?: string };
+
+// Only these fixture lines and reasons are defined by the sample. Never infer
+// responsibility from a matching amount or use this table for a partner file.
+const sampleReasons = new Map([
+  ['SYN-P-A', ['CO/45']], ['SYN-I-A', ['CO/45', 'PR/3']],
+  ['SYN-I-B', ['CO/45']], ['SYN-Z-A', ['PR/1']],
+]);
+
 function read(text: string, inbound: boolean, document = 0) {
   const { segments, transactions } = inspectEnvelope(new TextEncoder().encode(text), {
     usage: 'T', versions: inbound ? ['005010X222A1','005010X223A2'] : ['005010X221A1'],
@@ -57,6 +66,18 @@ function read(text: string, inbound: boolean, document = 0) {
   };
   const payment = inbound ? undefined : cents(take('BPR')[2]);
   const paymentField = inbound ? undefined : point(cursor, 2);
+  const header: Conflict[] = [];
+  if (!inbound) {
+    for (const [field, expected, message] of [
+      [1, 'I', 'Expected a remittance information notice. Check payment handling.'],
+      [3, 'C', 'Expected a credit. Confirm the payment direction with Finance.'],
+      [4, 'NON', 'The sample carries no payment instruction. Verify the payment method.'],
+    ] as const) {
+      const position = point(cursor, field);
+      if (!validReference(position.value)) throw Error('Missing payment instructions');
+      if (position.value !== expected) header.push({point: position, message});
+    }
+  }
   const trace = inbound ? undefined : take('TRN','1')[2];
   function party(role: '85' | 'PE' | 'IL' | 'QC' | 'PR') {
     const payee = role === 'PE';
@@ -108,6 +129,12 @@ function read(text: string, inbound: boolean, document = 0) {
     const charge = point(cursor, inbound ? 2 : 3);
     const paidField = inbound ? undefined : point(cursor, 4);
     if (!validReference(claim[1])) throw Error('Missing reference');
+    const conflicts: Conflict[] = [];
+    if (!inbound && claim[2] !== '1') {
+      if (!validReference(claim[2])) throw Error('Missing claim status');
+      conflicts.push({ point: point(cursor, 2), message:
+        'Expected primary processing. Check the claim status before using the reported payment.' });
+    }
     const patient = submitted?.patient ?? party('QC');
     const subscriber = submitted?.subscriber ?? party('IL');
     const lines = new Map<string, {
@@ -142,11 +169,13 @@ function read(text: string, inbound: boolean, document = 0) {
       if (inbound && when[2] !== 'D8') throw Error('Unsupported service date format');
       const date = serviceDate(when[inbound ? 3 : 2]);
       serviceFields.push(point(cursor, inbound ? 3 : 2));
+      const reasons: {group: ExamplePosition; reason: ExamplePosition}[] = [];
       let adjusted = 0, costShare = 0;
       while (!inbound && segments[cursor]?.[0] === 'CAS') {
         const cas = take('CAS');
         fields.push(point(cursor, 3));
         if (cas.length !== 4 || !cas[2]) throw Error('Unsupported adjustment');
+        reasons.push({group: point(cursor, 1), reason: point(cursor, 2)});
         if (cas[1] === 'CO') adjusted += cents(cas[3]);
         else if (cas[1] === 'PR') costShare += cents(cas[3]);
         else throw Error('Unexpected adjustment group');
@@ -154,14 +183,30 @@ function read(text: string, inbound: boolean, document = 0) {
       const id = take('REF','6R')[2];
       if (!validReference(id) || lines.has(id)) throw Error('Missing or repeated service reference');
       serviceFields.push(point(cursor, 2));
+      if (!inbound) {
+        const expected = sampleReasons.get(id);
+        const remaining = new Set(expected);
+        for (const {group, reason} of reasons) {
+          if (!remaining.delete(group.value + '/' + reason.value)) {
+            const target = expected?.find(code => code.startsWith(group.value + '/'));
+            const label = group.value === 'PR' ? 'patient responsibility' : 'contractual adjustment';
+            conflicts.push({ point: target ? reason : group, line: id,
+              message: id + ' · Reported ' + group.value + '/' + reason.value + ' for ' + label +
+                '. ' + (target && remaining.has(target) ? 'The sample expects ' + target + '.' :
+                  'This adjustment is outside the sample allocation.') });
+          }
+        }
+        if (!expected || reasons.length < expected.length)
+          conflicts.push({ point: point(cursor, 2), line: id, message: id + ' · Check the expected adjustments for this service.' });
+      }
       lines.set(id, { fields, serviceFields, units: original, paidUnits, code, date, revenue, billed: cents(line[facility ? 3 : 2]),
         paid: inbound ? 0 : cents(line[3]), costShare, adjusted });
     }
     if (!lines.size) throw Error('Missing lines');
-    claims.push({ reference, charge, paidField, lines, payer, provider, patient, subscriber, self: submitted?.self, ref: claim[1], billed: cents(claim[inbound ? 2 : 3]),
+    claims.push({ conflicts, reference, charge, paidField, lines, payer, provider, patient, subscriber, self: submitted?.self, ref: claim[1], billed: cents(claim[inbound ? 2 : 3]),
       paid: inbound ? 0 : cents(claim[4]), costShare: inbound ? 0 : cents(claim[5]) });
   } while (!inbound && segments[cursor]?.[0] === 'CLP');
-  return { claims, payment, paymentField, trace };
+  return { header, claims, payment, paymentField, trace };
 }
 
 type Claim = ReturnType<typeof read>['claims'][number];
@@ -180,6 +225,7 @@ function compareClaim(source: Claim, result: Claim) {
     return { issues: ['Identity review needed. Service comparison is on hold.'], parties, evidence: null };
   if (source.lines.size !== result.lines.size || [...source.lines.keys()].some(k => !result.lines.has(k)))
     return { issues: ['Service references differ. Check the original line identifiers.'], parties, evidence: null };
+  issues.push(...result.conflicts.map(c => c.message));
   const rows = [...source.lines].map(([id, line]) => {
     const r = result.lines.get(id)!;
     const focus = new Set<string>();
@@ -212,7 +258,7 @@ function compareClaim(source: Claim, result: Claim) {
   if (sum('costShare') !== result.costShare) issues.push('Patient responsibility differs from the line adjustments.');
   if (sum('paid') !== result.paid)
     issues.push('Check the reported payment against the claim and service lines.');
-  return { issues, parties, evidence: { rows, charges, claim: source.ref, paid: result.paid, costShare: result.costShare } };
+  return { issues, parties, evidence: { conflicts: result.conflicts, rows, charges, claim: source.ref, paid: result.paid, costShare: result.costShare } };
 }
 
 export function compareGeneratedPair(pair: { claim: string; remit: string }) {
@@ -220,9 +266,10 @@ export function compareGeneratedPair(pair: { claim: string; remit: string }) {
   const result = read(pair.remit, false);
   if (result.claims.length !== 1) throw Error('Expected a single remittance claim');
   const { issues, parties, evidence } = compareClaim(source.claims[0]!, result.claims[0]!);
+  issues.unshift(...result.header.map(c => c.message));
   if (evidence && result.payment !== evidence.paid)
     issues.push('Check the reported payment against the claim total.');
-  return { issues, parties, references: [source.claims[0]!.reference, result.claims[0]!.reference],
+  return { header: result.header, issues, parties, references: [source.claims[0]!.reference, result.claims[0]!.reference],
     payments: [result.paymentField!, result.claims[0]!.paidField!],
     evidence: evidence && { ...evidence, trace: result.trace, payment: result.payment! } };
 }
@@ -230,7 +277,7 @@ export function compareGeneratedPair(pair: { claim: string; remit: string }) {
 // A match must be unique on both sides. Never break a tie by file order or charge.
 export function compareGeneratedBatch(batch: { claims: string[]; remit: string }) {
   const sources = batch.claims.map((text, i) => read(text, true, i).claims[0]!);
-  const { claims, payment, paymentField, trace } = read(batch.remit, false);
+  const { header, claims, payment, paymentField, trace } = read(batch.remit, false);
   const group = (items: Claim[]) => {
     const groups = new Map<string, Claim[]>();
     for (const claim of items) {
@@ -255,6 +302,6 @@ export function compareGeneratedBatch(batch: { claims: string[]; remit: string }
   });
   const total = claims.reduce((sum,c) => sum + c.paid, 0);
   if (!Number.isSafeInteger(total)) throw Error('Test total out of range');
-  return { trace, payments: [paymentField!, ...claims.map(c => c.paidField!)], payment: payment!, total, rows, count: claims.length,
-    balanced: total === payment && rows.every(row => !row.issues.length) };
+  return { header, trace, payments: [paymentField!, ...claims.map(c => c.paidField!)], payment: payment!, total, rows, count: claims.length,
+    balanced: !header.length && total === payment && rows.every(row => !row.issues.length) };
 }
