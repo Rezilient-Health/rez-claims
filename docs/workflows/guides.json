@@ -562,7 +562,7 @@
       [
         "Reporting team",
         "Reconcile the data",
-        "Compare claim counts, utilization, payments and unresolved amounts with source records."
+        "Match counts and balances to source records. Check return and reopening times before reporting team wait."
       ],
       [
         "Authorized reviewer",

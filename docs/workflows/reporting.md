@@ -10,7 +10,9 @@ E --> O1[Keep the review deadline with the assigned team during separate evidenc
 O1 --> O2{Initial review event present?}
 O2 -->|No| O3[Flag missing timing and label the run start estimate]
 O3 --> O5
-O2 -->|Yes| O{Escalation and handoffs in order since review began?}
+O2 -->|Yes| REOPEN{First escalation or valid prior return before reopening?}
+REOPEN -->|No| O5
+REOPEN -->|Yes| O{Escalation and handoffs in order since review began?}
 O -->|Yes| O4[Show verified team wait. Keep the original review deadline]
 O -->|No| O5[Show unknown team wait and flag incomplete timing]
 D -->|Approval timing| T1{Every approved claim has a receipt and subsequent or simultaneous approval?}

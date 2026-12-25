@@ -81,3 +81,23 @@ test('a later assignment cannot conceal invalid transfers in the active escalati
   assert.equal(escalationTiming(true, 'PRICING', [request, { ...transfer, revision: 1 }, back]).teamSince, null);
   assert.equal(escalationTiming(true, 'BENEFITS', [request, { ...transfer, at: 'bad' }, returned, reopened]).teamSince, reopened.at);
 });
+
+test('reopened escalations cannot overlap a previous reviewer handoff', () => {
+  const start = new Date(action(0, '', '').at);
+  const close = action(6, 'RETURN', 'REVIEWER');
+  for (const boundary of [
+    { ...returned, at: close.at },
+    { ...returned, at: 'invalid' },
+    { ...returned, owner: 'PRICING' },
+    { ...returned, revision: reopened.revision },
+  ]) {
+    const history = [request, boundary, reopened];
+    assert.deepEqual(escalationTiming(true, 'BENEFITS', history), unknown);
+    assert.equal(reviewerReturn('REVIEWER', [...history, close], start), null);
+  }
+  const tied = [request, returned, { ...reopened, at: returned.at }];
+  assert.deepEqual(escalationTiming(true, 'BENEFITS', tied), {
+    escalatedAt: returned.at, teamSince: returned.at,
+  });
+  assert.equal(reviewerReturn('REVIEWER', [...tied, close], start), close.at);
+});

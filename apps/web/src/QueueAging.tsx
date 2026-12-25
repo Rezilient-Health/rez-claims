@@ -86,8 +86,8 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
       </p>
       {unknown > 0 && (
         <p role="status">
-          {unknown} with incomplete timing. Check the audit trail for missing review or assignment
-          dates.
+          {unknown} with incomplete timing. Check the audit trail for missing or out-of-order review and
+          handoff dates.
         </p>
       )}
       <div className="op-fields">
