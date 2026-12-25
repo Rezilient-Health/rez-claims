@@ -422,7 +422,7 @@
       [
         "Finance approver",
         "Authorize the next step",
-        "Hold split runs for one account, payee and batch. Confirm the original claim, reviewer and amount. Check a pending payout without resending."
+        "Hold split runs for one account, payee and batch. Check the original claim and reviewer. The earlier approval must cover the full reserved amount. Hold payment if the record is missing or inconsistent. Check a pending payout without resending."
       ]
     ],
     "question": "Are funds and authority confirmed?",

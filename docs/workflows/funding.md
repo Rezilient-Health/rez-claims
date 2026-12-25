@@ -72,7 +72,9 @@ TraceCheck -->|No| Pause[Pause balances and reservations. Finance verifies the o
 TraceCheck -->|Yes| Add[Finance confirms test replenishment separately]
 Add --> C
 C -->|Yes| E[Recheck Finance session before committing the entire batch reservation]
-E --> F[Independent payment authorization]
+E --> ORDER{Earlier approval consumed once for this reservation and full payable amount?}
+ORDER -->|No| REVIEW[Hold payment and check original approval and reservation history]
+ORDER -->|Yes| F[Independent payment authorization]
 F -->|Approved| PIN[Keep the original claim, version, Finance reviewer, amount and pending status together]
 PIN --> R{Look up the original reference}
 R -->|Pending and no record yet| U
