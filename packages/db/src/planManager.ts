@@ -148,6 +148,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
       linked: visibleLink?.id,
       linkedVersion: visibleLink?.version,
       canLink: canSubmit && evidence?.step === 'VERIFY',
+      linkBase: canSubmit && evidence?.step === 'VERIFY' ? base : undefined,
       draftBase: canSubmit && evidence?.step !== 'VERIFY' ? base : undefined,
       linkedStatus: !visibleLink ? undefined : !visibleLink.decision ? 'Pending approval'
         : visibleLink.id === result.request ? 'Approved for comparison' : 'Historical comparison',
@@ -236,7 +237,6 @@ function requireIndependent(contributors: (string | null)[], reviewer: string | 
 
 export async function savePlanChange(
   tx: Tx, input: PlanChange, role: Operator, employee?: EmployeeAudit,
-  expected?: { group: string; base: number },
 ) {
   const change = PlanChange.parse(input);
   if (employee && role !== employee.role) throw Error('FORBIDDEN');
@@ -290,7 +290,7 @@ export async function savePlanChange(
       if (
         !proposal ||
         !finding.canLink ||
-        (expected && (expected.group !== finding.group || expected.base !== base)) ||
+        change.group !== finding.group || change.base !== base ||
         finding.revision !== change.revision ||
         finding.candidate !== change.target
       )
@@ -345,6 +345,7 @@ export async function savePlanChange(
       claim,
       batch,
       revision,
+      ...(change.action === 'link' && {confirmed_base: change.base}),
       ...(change.action === 'reject' && change.correction && {correction: change.correction}),
       ...(written && { written }),
       ...(snapshot && { impact_snapshot: snapshot }),

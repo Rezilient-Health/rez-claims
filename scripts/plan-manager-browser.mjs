@@ -81,6 +81,18 @@ await browserSandbox((lab) =>
           page.setDefaultTimeout(9000);
           const button = (name) => page.getByRole('button', { name, exact: true });
           const open = async (i) => page.goto(origin + '/runs?batch=' + ids[i] + '&claim=' + claims[i].id);
+          await open(1);
+          const shared = page.getByRole('region',{name:'Shared rule request'});
+          const consent = shared.getByRole('checkbox');
+          const create = button('Create plan change request');
+          await create.waitFor();
+          assert.ok(await create.isDisabled());
+          await consent.check();
+          assert.ok(await create.isEnabled());
+          await consent.uncheck();
+          assert.ok(await create.isDisabled());
+          assert.equal((await store.planLibrary()).events.length,0);
+
           await open(0);
           const verify = {
             action: 'review_update', operation: 'NOTE', id: claim.id, version: claim.version,
@@ -138,19 +150,25 @@ await browserSandbox((lab) =>
           const retained=await store.planFinding(conflict.id,'reviewer');
           assert.equal(retained.revision,conflict.version);
           assert.equal(retained.canLink,false);
-          await assert.rejects(store.planChange({action:'link',claim:conflict.id,
+          await assert.rejects(store.planChange({action:'link',group,base:1,confirmed:true,claim:conflict.id,
             revision:conflict.version,target:proposal.id},'reviewer'),/STALE/);
           assert.equal((await store.planLibrary()).events.length,1);
           const linkedFinding=await store.planFinding(second.id,'reviewer');
           assert.deepEqual(linkedFinding.pending,{version:1,reference,matches:true});
           assert.equal(linkedFinding.candidate,proposal.id);
           const link = {
-            action: 'link',
+            action: 'link', group, base:1, confirmed:true,
             claim: second.id,
             target: proposal.id,
             revision: second.version,
           };
-          await assert.rejects(store.planChange({ ...link, revision: 0 }, 'reviewer'));
+          assert.equal(linkedFinding.linkBase,1);
+          assert.equal(proposal.confirmed_base,0);
+          for(const override of [{confirmed:false},{confirmed:undefined},{base:undefined},{group:undefined}])
+            await assert.rejects(store.planChange({...link,...override},'reviewer'),{name:'ZodError'});
+          for(const override of [{base:0},{group:'SYN-DIFFERENT'},{revision:0},{target:undefined}])
+            await assert.rejects(store.planChange({...link,...override},'reviewer'),/STALE/);
+          assert.equal((await store.planLibrary()).events.length,1);
           await assert.rejects(store.planChange(link, 'finance'));
           const firstPreview = await store.planImpact(proposal.id, 'sandbox');
           const different = firstPreview.rows.find(row=>row.claim===conflict.id);
@@ -180,9 +198,20 @@ await browserSandbox((lab) =>
             }
           }
           assert.equal((await store.planImpact(proposal.id,'sandbox')).digest,firstPreview.digest);
-          await open(1);
-          await page.getByText(/Matching change request/).waitFor();
-          await button('Link existing change request').click();
+          const join = button('Link existing change request');
+          for(const width of [320,768,1440]) {
+            await page.setViewportSize({width,height:900});
+            await open(1);
+            if(width!==1440) await button('Claim actions').click();
+            await page.getByText(/Matching change request/).waitFor();
+            await join.waitFor();
+            assert.ok(await join.isDisabled());
+            await consent.check();
+            assert.ok(await join.isEnabled());
+            assert.ok(await shared.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(process.env.PLAN_SHOTS) await shared.screenshot({path:process.env.PLAN_SHOTS+'join-'+width+'.png'});
+          }
+          await join.click();
           await page.getByText('View linked request').click();
           await page.getByText('Linked claims · 2').waitFor();
           await assert.rejects(
@@ -687,7 +716,7 @@ await browserSandbox((lab) =>
           assert.deepEqual(competingFinding.conflicts.map(x => x.revision).sort(), [4,5]);
           assert.equal(competingFinding.canLink, false);
           await assert.rejects(store.planChange({
-            action: 'link', claim: claim.id, revision: competingFinding.revision,
+            action: 'link', group, base:5, confirmed:true, claim: claim.id, revision: competingFinding.revision,
           }, 'reviewer'), /STALE/);
           for (const key of ['request','reference','draftBase','linked','candidate']) assert.equal(competingFinding[key], undefined);
           assert.ok(!JSON.stringify(competingFinding.conflicts).includes(competingId));

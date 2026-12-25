@@ -25,6 +25,9 @@ export const PlanChange = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('link'),
+    group: scope,
+    base: z.int().nonnegative(),
+    confirmed: z.literal(true),
     claim: id,
     revision: z.int().nonnegative(),
     target: id.optional(),
@@ -46,6 +49,7 @@ export const PlanChange = z.discriminatedUnion('action', [
 export type PlanChange = z.infer<typeof PlanChange>;
 export const PlanEvent = z.object({
   correction: PlanCorrection.nullish(),
+  confirmed_base: z.int().nonnegative().nullish(),
   hasImpact: z.boolean().optional(),
   written: WrittenReply.nullish(),
   id,
@@ -149,6 +153,7 @@ export const PlanFinding = z.object({
   candidate: id.optional(),
   linked: id.optional(),
   canLink: z.boolean(),
+  linkBase: z.int().nonnegative().optional(),
   draftBase: z.int().nonnegative().optional(),
   linkedVersion: z.int().positive().optional(),
   linkedStatus: z.enum(['Pending approval', 'Approved for comparison', 'Historical comparison']).optional(),
@@ -190,7 +195,7 @@ export const PlanImpactRow = z.object({
 });
 export type PlanImpactRow = z.infer<typeof PlanImpactRow>;
 export const PlanImpact = z.object({
-  sources: z.array(z.object({ event: id, claim: id.nullable(), written: WrittenReply })).optional(),
+  sources: z.array(z.object({ event: id, claim: id.nullable(), confirmedBase: z.int().nonnegative().optional(), written: WrittenReply })).optional(),
   target: id,
   version: z.int(),
   line: PlanLine,
@@ -287,7 +292,8 @@ export function planDecisionCsv(evidence: PlanDecisionEvidence) {
     impact.line.reference.end,
     impact.conflicts.join(' | '),
     impact.sources
-      ?.map((s) => [s.event, s.claim ?? 'Plan', writtenSummary(s.written)].join(' · '))
+      ?.map((s) => [s.event, s.claim ?? 'Plan', writtenSummary(s.written),
+        ...(s.confirmedBase === undefined ? [] : ['Shared request confirmed against v'+s.confirmedBase])].join(' · '))
       .join(' | '),
   ];
   const rows = impact.rows.length ? impact.rows : [null];

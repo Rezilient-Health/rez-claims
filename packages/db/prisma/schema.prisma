@@ -490,6 +490,7 @@ model local_service_reviews {
 }
 
 model local_plan_events {
+  confirmed_base Int?
   correction String?
   written Json?
   impact_snapshot Json?
