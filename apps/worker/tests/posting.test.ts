@@ -299,6 +299,16 @@ for (const form of ['837I', '837P'] as const)
         inspect({ ...reverse, rows: [{ ...reverse.rows[0], event: rows[2]!.event }] }),
         /INVALID_REVERSAL_SOURCE/,
       );
+      await assert.rejects(
+        inspect({ ...reverse, observedAt: report.observedAt.replace('Z', '.0000Z') }),
+        /INVALID_REVERSAL_SOURCE/,
+      );
+      const precise = await inspect({
+        ...reverse, source: 'SYN-LATER', observedAt: report.observedAt.replace('Z', '.0001Z'),
+      });
+      assert.equal(precise.lines[0]?.originalPosting?.posted, first.posted);
+      assert.equal(precise.lines[0]?.decision, 'posting/REVERSED');
+      assert.equal(precise.matched, false);
       // Unchanged observations can carry forward. A correction needs a new event,
       // even on a different service from the one being reversed.
       for (const patch of [

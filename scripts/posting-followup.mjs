@@ -60,6 +60,10 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     assert.equal(disputed.posting.posted, null);
     prior = posting;
     assert.equal((await monitor())[0].posting.reversals[0].originalCents, 12500);
+    firstReport = { ...reversal, observedAt: posting.observedAt.replace('Z', '0Z') };
+    await assert.rejects(monitor(), /INVALID_ORIGINAL_POSTING/);
+    firstReport = { ...reversal, observedAt: posting.observedAt.replace('Z', '1Z') };
+    assert.equal((await monitor())[0].posting.reversals[0].originalCents, 12500);
     firstReport = { ...reversal, lines: [{ ...reversal.lines[0], event: posting.source.toUpperCase() }] };
     await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
     firstReport = { ...reversal, lines: [{ ...reversal.lines[0], reversalOf: posting.source }] };

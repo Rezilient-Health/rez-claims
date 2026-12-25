@@ -1,3 +1,4 @@
+import { postingTimeKey } from './posting.js';
 import { z } from 'zod';
 import type { LocalRuns } from './localRun.js';
 import { ledgerMatches, paymentRegister, registerOnHold } from './register.js';
@@ -45,14 +46,14 @@ function closeHistoryAgrees(
   claim: LocalRuns[number]['claims'][number],
   reviewedAt: string,
 ) {
-  const cutoff = Date.parse(reviewedAt);
+  const cutoff = postingTimeKey(reviewedAt);
   const doc = claim.documents.find(d => d.kind === '835');
   if (!['INITIATION', 'SETTLEMENT'].includes(run.trigger) ||
       !doc?.sentAt || !doc.respondedAt || !doc.sha256 || !/^[a-f0-9]{64}$/.test(doc.sha256) || !doc.summary ||
       !remittanceLinesAgree(claim) || doc.requested || claim.pendingReply ||
       !z.iso.datetime().safeParse(doc.sentAt).success ||
       !z.iso.datetime().safeParse(doc.respondedAt).success ||
-      Date.parse(doc.sentAt) > Date.parse(doc.respondedAt) || Date.parse(doc.respondedAt) > cutoff)
+      postingTimeKey(doc.sentAt) > postingTimeKey(doc.respondedAt) || postingTimeKey(doc.respondedAt) > cutoff)
     return false;
   const unique = (action: string) => {
     const matches = claim.events.filter(e => e.action === action);
@@ -65,13 +66,13 @@ function closeHistoryAgrees(
       approval.actor !== 'simulated reviewer' || reserve.actor !== 'simulated approver' ||
       !approval.actor_id || !reserve.actor_id || approval.actor_id.toLowerCase() === reserve.actor_id.toLowerCase() ||
       approval.amount !== doc.summary.amount || !approval.consumedAt ||
-      !z.iso.datetime().safeParse(approval.consumedAt).success || Date.parse(approval.consumedAt) > cutoff ||
+      !z.iso.datetime().safeParse(approval.consumedAt).success || postingTimeKey(approval.consumedAt) > cutoff ||
       initiation.actor !== 'local bank' || settlement.actor !== 'local bank' ||
       release.actor !== 'worker' || reply.actor !== 'synthetic gateway' || close.actor !== 'simulated finance' ||
       claim.events.some(e => ['999_REJECTED', 'TA1_REJECTED'].includes(e.action))) return false;
   const history = [approval, reserve, initiation, settlement, release, reply, close];
   const revisions = history.map(e => e.revision ?? 0);
-  if (history.some(e => !z.iso.datetime().safeParse(e.at).success || Date.parse(e.at) > cutoff) ||
+  if (history.some(e => !z.iso.datetime().safeParse(e.at).success || postingTimeKey(e.at) > cutoff) ||
       new Set(revisions).size !== history.length ||
       revisions.some(r => !Number.isSafeInteger(r) || r <= 0 || r > claim.version)) return false;
   const milestone = run.trigger === 'SETTLEMENT' ? settlement : initiation;
@@ -139,7 +140,7 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
   const evidence = report.safeParse(input);
   if (!evidence.success) throw Error('INVALID_POSTING');
   const data = evidence.data;
-  const sent = Date.parse(doc.sentAt);
+  const sent = postingTimeKey(doc.sentAt);
   const upstream = new Set([run.id.toLowerCase(), row.reference.toLowerCase(), auth.employee.toLowerCase()]);
   // Internal reservation and payment evidence cannot corroborate an Epic
   // posting, even when Finance selects only one claim from a payment run.
@@ -166,9 +167,8 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
     data.bankReference !== row.reference ||
     data.document !== doc.id ||
     data.digest !== doc.sha256 ||
-    !Number.isFinite(sent) ||
-    Date.parse(data.observedAt) < sent ||
-    Date.parse(data.observedAt) > Date.parse(auth.reviewedAt) ||
+    postingTimeKey(data.observedAt) < sent ||
+    postingTimeKey(data.observedAt) > postingTimeKey(auth.reviewedAt) ||
     upstream.has(data.source.toLowerCase())
   )
     throw Error('POSTING_MISMATCH');
@@ -313,8 +313,7 @@ export function postingPosition(
     const source = check.evidence.source.toLowerCase();
     if (events.has(source) || queues.has(source)) throw Error('DUPLICATE_POSTING_EVENT');
     // A shared report is one dated observation, even when split across claims.
-    const observed = check.evidence.observedAt
-      .replace(/(\.\d*?)0+Z$/, '$1Z').replace(/\.Z$/, 'Z');
+    const observed = postingTimeKey(check.evidence.observedAt);
     if (sources.has(source) && sources.get(source) !== observed) throw Error('POSTING_MISMATCH');
     sources.set(source, observed);
     for (const line of check.evidence.lines) {

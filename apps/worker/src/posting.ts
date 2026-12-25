@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
-import { TestPostingScope, TestPostingReport, type postingOutcomes } from '@rez-claims/contracts';
+import { postingTimeKey, TestPostingScope, TestPostingReport, type postingOutcomes } from '@rez-claims/contracts';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { prepareTestRemittance, type TestRemittance } from '@rez-claims/x12';
 
@@ -127,7 +127,7 @@ export async function inspectTestPosting(
     const authority = TestPostingScope.parse(archived.result?.scope);
     if (
       prior.source !== original.source ||
-      Date.parse(prior.observedAt) >= Date.parse(data.observedAt) ||
+      postingTimeKey(prior.observedAt) >= postingTimeKey(data.observedAt) ||
       authority.employer !== scope.employer ||
       authority.digest !== scope.digest ||
       authority.revision !== scope.revision ||

@@ -247,6 +247,8 @@ await sandbox(async (lab) => {
     for (const patch of [{ role: 'reviewer' }, { batch: randomUUID() }, { version: 0 }])
       assert.throws(() => compareLocalClose(reconciled, { ...grant, ...patch }), /CLOSE_DISABLED|REFRESH_CLAIM/);
     assert.equal(compareLocalClose(reconciled, grant).route, 'REQUEST_POSTING');
+    // Finance cannot sign off on evidence recorded after review, even in the same millisecond.
+    assert.throws(() => compare({ observedAt: grant.reviewedAt.replace('Z', '1Z') }), /POSTING_MISMATCH/);
     const position=(patch={})=>postingPosition(reconciled,[{grant,posting:{...posting,...patch}}]);
     assert.deepEqual(position().totals,{billed:30000,allowed:12500,adjusted:17500,paid:12500,returned:0,remitted:12500,outstanding:0,unknown:0,posted:12500,postingDifference:0,variances:{below:0,above:0,adjustmentBelow:0,adjustmentAbove:0},discrepancies:0});
     assert.equal(postingPosition(reconciled,[{grant}]).totals.posted,null);

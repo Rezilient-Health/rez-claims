@@ -7,7 +7,9 @@ Keys -->|No| Stop[Stop comparison and inspect source fields]
 Keys -->|Yes| Compare[Compare references and amounts without inferring Epic posting]
 A[Finance retrieves archived 835 and separate HB or PB report] --> B{Authorized source and matching batch?}
 B -->|Missing or conflicting| C[Request corrected posting evidence]
-B -->|Yes| Refs{One observation time per report with independent report, workqueue and event IDs?}
+B -->|Yes| Window{Local observation from 835 send through Finance review, including fractional seconds?}
+Window -->|No| C
+Window -->|Yes| Refs{One observation time per report with independent report, workqueue and event IDs?}
 Refs -->|No| C
 Refs -->|Yes| D[Match TRN02, CLP01, CLP07 and REF 6R to the dated report]
 D --> Service{Procedure, ordered modifiers, date, units and applicable revenue match?}
