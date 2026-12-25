@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 5.9 Bank reference checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1805 · 6.7 Independent certification evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 6.7 Independent certification evidence · RP-1805
+
+One inbound result could be reused as outbound evidence. The Test profile now requires independent IDs across all directions and revisions for results and written replies. A historical conflict requires a new plan for each affected direction. Prior records remain available. Partner acceptance remains open.
+
+The employer history and route checks, local HTTP and SFTP exercises, archive recovery and mixed-file checks passed. The ten Finance decisions in 5.10 remain unverified. Require bank reference rules and separate HB and PB posting evidence before release.
 
 ## December 25 · 5.9 Bank reference checks · RP-1752
 
@@ -1193,14 +1199,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.8 Posting chronology · PR #439 |
-| Current item | 5.9 Bank reference checks · RP-1752 |
+| Previous item | 5.9 Bank reference checks · PR #440 |
+| Current item | 6.7 Independent certification evidence · RP-1805 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1752-bank-trace / d6c138bc |
-| Scope / paths | G3 · Local bank statement, settlement and return references |
-| Next concrete step | Confirm independent bank references with Finance and verify main after merge. |
-| Next item in phase | 5.10 Finance decisions · RP-1750 · owner confirmation |
+| Branch / base | work/rp-1805-independent-certification / 3511e695 |
+| Scope / paths | H1 · Separate test results and written replies for 837P, 837I and 835 |
+| Next concrete step | Obtain paired examples and test criteria per direction, then verify main after merge. |
+| Next item in phase | 6.8 Certification execution · RP-1805 · partner sign-off |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |

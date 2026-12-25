@@ -207,6 +207,8 @@ function RecordPanel({
           <p>
             {older
               ? 'Open the latest template to review current results or record a plan.'
+              : stream.conflict
+              ? 'Evidence ID reused. Record a new plan with independent evidence.'
               : stale
               ? 'Settings changed or were unverified. Record a new test plan for this direction.'
               : !last
@@ -314,7 +316,10 @@ function RecordPanel({
         <form
           onChange={(e) => {
             const box = e.currentTarget.querySelector<HTMLInputElement>('[name=confirmed]');
-            if (box && e.target !== box) box.checked = false;
+            if (box && e.target !== box) {
+              box.checked = false;
+              setError('');
+            }
           }}
           className="edi-examples"
           onSubmit={(event) => {
@@ -331,6 +336,8 @@ function RecordPanel({
               base: log.length,
             });
             if (!parsed.success) return setError('Check the date, references and confirmation.');
+            if (parsed.data.action !== 'prepare' && stream.references.has(parsed.data.reference))
+              return setError('This evidence ID was already recorded. Use a new ID for this result or reply.');
             setError('');
             mutation.mutate(parsed.data);
           }}
@@ -427,6 +434,7 @@ function RecordPanel({
                 />
               </label>
             </div>
+            {action !== 'prepare' && <p>Use a new evidence ID for each result and written reply across all directions and revisions.</p>}
             {action === 'test' && scenario && plan?.action === 'prepare' && (
               <p className="cert-plan" role="status">
                 <strong>{format} · {scenario} · {plan.criteria}</strong><br />
