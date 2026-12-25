@@ -102,7 +102,9 @@ def validate_scope_map():
 
 
 def select(event, paths):
-    full = event != "pull_request"
+    launch = bool(paths & {".github/workflows/validate.yml", "scripts/ci_scope.py",
+                           "scripts/ci_scope_test.py", "scripts/stack_check.py"})
+    full = event != "pull_request" or launch or not paths
     runtime = full or not paths
     flags = set()
     if paths and event in ("push", "pull_request"):
@@ -126,12 +128,19 @@ def select(event, paths):
                 flags.add("diagrams")
             else:
                 runtime = True
-    # Exercise isolated groups when changing their launch conditions.
-    launch = bool(paths & {".github/workflows/validate.yml", "scripts/ci_scope.py"})
+    schema = any(path.startswith("packages/db/prisma/") for path in paths) or bool(paths & {
+        "scripts/ci-schema.mjs", "scripts/lab-db.mjs", "scripts/recovery-lab.mjs",
+    })
+    recovery = schema or any(re.fullmatch(r"packages/db/src/\w*(?:Evidence|Ledger|Recovery|Audit)\.ts", p, re.I)
+                             for p in paths) or bool(paths & {
+        "scripts/recovery.mjs", "scripts/replay-restore.mjs", "scripts/service-review-restore.mjs",
+        "scripts/acknowledgment-restore.mjs", "scripts/worker-rollback.test.mjs",
+        "packages/db/src/ReceiptStore.ts", "apps/worker/src/localRuns.ts",
+    })
     ledger = "packages/db/src/localLedger.ts" in paths or any(
         re.search(r"^packages/db/prisma/migrations/[^/]*(ledger|funding)[^/]*/migration.sql$", p)
         for p in paths)
-    reports = runtime and (full or not paths or any(REPORT.search(p) for p in paths))
+    reports = runtime and (full or schema or not paths or any(REPORT.search(p) for p in paths))
     return dict(
         workbook=launch or not paths or event not in ("push", "pull_request") or bool(paths & WORKBOOK),
         runtime=runtime, full=runtime and full, reports=reports,
@@ -149,7 +158,8 @@ def select(event, paths):
         routes=(runtime and full) or "routes" in flags,
         schedule=runtime or "schedule" in flags,
         plans=(runtime and full) or "plans" in flags,
-        templates=(runtime and (full or bool(paths & {
+        restore=runtime and (full or recovery),
+        templates=(runtime and (full or schema or bool(paths & {
             "scripts/certification-drill.mjs", "apps/web/src/CertificationPanel.tsx",
             "packages/db/src/ediDrafts.ts", "packages/contracts/src/certification.ts",
             "apps/web/src/EdiTemplates.tsx",
@@ -173,7 +183,7 @@ def select(event, paths):
             "apps/web/src/ComparisonEvidence.tsx", "apps/web/src/priorClaims.css",
         }) or any("comparison" in path.lower() and path.startswith("packages/db/prisma/migrations/")
                   for path in paths),
-        signed_employee=runtime and (full or launch or not paths or bool(paths & {
+        signed_employee=runtime and (full or schema or launch or not paths or bool(paths & {
             "scripts/signed-employee-browser.mjs", "scripts/operator-lab.mjs",
             "apps/web/src/EmployeeSession.tsx", "apps/web/src/main.tsx",
             "apps/web/src/Operations.tsx", "packages/contracts/src/operations.ts",
