@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.9 Launch evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1736 · 4.6 Service reference checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 4.6 Service reference checks · RP-1736
+
+A supplied 6R could be empty, repeated on a service or shared by two lines and still reach rate comparison. Both medical profiles now hold the affected claim for source review. Omission on an original remains distinct from an ambiguous value. Stable controls remain required for replacement comparison. Confirm the partner profile and correction process before exchange.
 
 ## December 25 · 8.9 Launch evidence · RP-1755
 
@@ -1177,15 +1181,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.1 Ownership and 8.2 Service clocks · PR #435 |
-| Current item | 8.9 Launch evidence · RP-1755 |
+| Previous item | 8.9 Launch evidence · PR #436 |
+| Current item | 4.6 Service reference checks · RP-1736 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-release-check-evidence / e08a04cb |
-| Scope / paths | H2 · Release review and CI evidence |
-| Next concrete step | Check the exact main run after merge and reconcile outstanding evidence. |
-| Next item in phase | 9.2 Registration · RP-1744 · deferred |
-| Next queued package | 9.3 Employee login · RP-1744 · deferred |
+| Branch / base | work/rp-1736-service-references / 0de9b64a |
+| Scope / paths | D2 · 837 service references before rate comparison |
+| Next concrete step | Verify service references against partner examples and check main after merge. |
+| Next item in phase | 4.7 Duplicate prevention · RP-1727 · partner review |
+| Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

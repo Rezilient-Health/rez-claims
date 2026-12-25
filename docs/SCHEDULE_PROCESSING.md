@@ -4,6 +4,8 @@ RP-1724 and RP-1790 · Test worker only · [Routing diagram](workflows/schedule-
 
 ## Service evidence before pricing · RP-1736
 
+In the synthetic medical profile, an original bill may omit REF 6R. When provided, the line reference must be nonblank, occur once on that service and identify only one line in that claim. Operations requests a corrected source for ambiguous references. Keep the original archive and hold the entire affected claim. Never assign the first matching line, invent a reference or use assistance to choose between duplicates. A different claim may reuse the same reference. A replacement still needs verified stable controls for line comparison.
+
 For the synthetic medical profile, read the statement period (DTP 434) at claim level. Require the corresponding SV1 or SV2 before accepting a service date (DTP 472) or line control (REF 6R). A misplaced segment sends the claim to Operations for source verification. Preserve the original receipt and request corrected data. Do not move fields between lines, compare partial amounts or link a replacement using the disputed evidence.
 
 ## Dated provider participation · RP-1731

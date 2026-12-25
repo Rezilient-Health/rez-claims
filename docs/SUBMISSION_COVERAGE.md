@@ -2,13 +2,14 @@
 
 RP-1724 and RP-1790 · Synthetic review only · [Workflow](workflows/submission.md) · [Decision table](GUIDED_ASSISTANCE.md)
 
-Run `npm run build` and then `npm run replay:837` from the repository root. Each run creates a new directory under `.local` with 40 generated test interchanges and `tasks.json`. Use the filename and ordinal to locate a task. The report contains no member identifiers. Two files contain two claims apiece. The replay reads each file and uses the encoded segments to select work. File names and expected outcomes are only test metadata.
+Run `npm run build` and then `npm run replay:837` from the repository root. Each run creates a new directory under `.local` with 42 generated test interchanges and `tasks.json`. Use the filename and ordinal to locate a task. The report contains no member identifiers. Two files contain two claims apiece. The replay reads each file and uses the encoded segments to select work. File names and expected outcomes are only test metadata.
 
 ## What to check
 
 | Input | First decision and follow-up |
 | --- | --- |
 | Professional office, remote, modifier, time, unit, multiple services and date ranges | Claims Review establishes the provider and setting. Pricing checks the affected line numbers against the dated contract. |
+| A blank or repeated REF 6R, or two lines sharing one 6R | Operations requests a corrected source. Keep the entire claim on hold and preserve archived bytes. Check the professional and facility duplicate-line-control files in the replay. |
 | Product detail | Hold for confirmed drug conversion and effective ASP terms, even on an otherwise enabled professional claim. |
 | Independent lab, air and ground transport | Pricing verifies setting and supporting evidence. A setting alone does not establish coverage. |
 | Inpatient, outpatient and room revenue with no procedure | Review the statement interval and service dates. Pricing confirms whether revenue alone supports a rate. |

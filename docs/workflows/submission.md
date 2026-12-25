@@ -10,7 +10,9 @@ Shape -->|Yes| Repair[Hold for source verification before pricing or original li
 Repair --> F
 Shape -->|No| SCOPE{Statement in header and service dates and controls after the corresponding service?}
 SCOPE -->|No| Repair
-SCOPE -->|Yes| E{Complete and balanced?}
+SCOPE -->|Yes| Ref{Each supplied REF 6R nonblank, once per line and unique within the claim?}
+Ref -->|No| Repair
+Ref -->|Yes or omitted| E{Complete and balanced?}
 E -->|No| F[Operations requests corrected evidence]
 E -->|Yes| G{Identity and payer clear?}
 G -->|No| H[Benefits checks enrollment or payer order]

@@ -127,7 +127,7 @@
       [
         "Claims Operations",
         "Check supported scope",
-        "Check the employer, setting and enabled claim types before considering pricing."
+        "Check the employer, setting and enabled claim types. Request a corrected 837 if a supplied 6R is blank, repeated or shared by two lines on this claim."
       ],
       [
         "Claims Review",
