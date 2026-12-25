@@ -106,7 +106,7 @@ export async function responseIssues(
   scope?: { batches: string[] } | { claim: string },
   pending?: Map<string, PendingReply>,
 ) {
-  if (scope && 'claim' in scope) return checkResponses(tx, scope);
+  if (scope && 'claim' in scope) return checkResponses(tx, scope, pending);
   const batches =
     scope?.batches ??
     (

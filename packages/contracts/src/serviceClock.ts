@@ -228,7 +228,11 @@ export const DeliveryCase = z.strictObject({
 });
 export type DeliveryCase = z.infer<typeof DeliveryCase>;
 // Only the trusted host selects the original incident and any linked replay.
+const RemittanceCase = DeliveryCase.omit({ failure: true }).extend({ documentId: z.uuid() });
 export const RecoveryCase = z.discriminatedUnion('reason', [
+  RemittanceCase.extend({ reason: z.literal('Response overdue') }),
+  RemittanceCase.extend({ reason: z.literal('835 confirmation overdue'), receiptId: z.uuid() }),
+  RemittanceCase.extend({ reason: z.literal('Reconciliation overdue') }),
   DeliveryCase.extend({ reason: z.literal('Funding wait') }),
   DeliveryCase.extend({ reason: z.literal('Dead letter'), replay: z.uuid().optional() }),
 ]);
@@ -256,7 +260,9 @@ export const ServiceBoard = z.array(
       .strictObject({
         team: roles,
         documents: DeliveryDocuments.optional(),
-        recovery: z.enum(['SHORTFALL', 'REPLENISHED', 'RESERVED', 'EXHAUSTED', 'REPLAYED']).optional(),
+        recovery: z.enum(['SHORTFALL', 'REPLENISHED', 'RESERVED', 'EXHAUSTED', 'REPLAYED',
+          'WAITING_REPLY', 'CONFIRM_REPLY', 'REPLY_ACCEPTED', 'REPLY_REJECTED',
+          'REJECTION_REVIEWED', 'MATCH_REQUIRED', 'MATCH_VERIFIED']).optional(),
         job: Alerts.shape.rows.element.shape.job,
         digest,
         responseProblem: ResponseProblem.optional(),
@@ -403,7 +409,31 @@ export const ServiceBoard = z.array(
       return row.resolved === verified && (row.clock.status !== 'Closed' || verified);
     }
     if (row.posting) return false;
-    if (row.reason !== 'Missing feed') return !row.feed;
+    if (state.closed && row.alert && history.at(-1)?.alertDigest !== row.alert.digest) return false;
+    if (row.reason !== 'Missing feed') {
+      if (row.feed || !row.alert) return false;
+      const { documents, recovery, job } = row.alert;
+      if (documents) return row.reason === 'Pickup failed' && !recovery && !job;
+      if (row.reason === 'Job stalled' || row.reason === 'Dead letter') {
+        if (!job || job.attempts > job.limit) return false;
+        if (row.reason === 'Job stalled') return !row.resolved && !recovery && job.status !== 'DEAD';
+        if (job.status !== 'DEAD' || job.attempts !== job.limit) return false;
+      } else if (job) return false;
+      if (!recovery) return !row.resolved;
+      switch (recovery) {
+        case 'SHORTFALL': case 'REPLENISHED': case 'RESERVED':
+          return row.reason === 'Funding wait' && row.resolved === (recovery === 'RESERVED');
+        case 'EXHAUSTED': case 'REPLAYED':
+          return row.reason === 'Dead letter' && !!job?.deadLetterRecorded && row.resolved === (recovery === 'REPLAYED');
+        case 'MATCH_REQUIRED': case 'MATCH_VERIFIED':
+          return row.reason === 'Reconciliation overdue' && row.resolved === (recovery === 'MATCH_VERIFIED');
+        case 'WAITING_REPLY':
+          return row.reason === 'Response overdue' && !row.resolved;
+        default:
+          return (row.reason === 'Response overdue' || row.reason === '835 confirmation overdue') &&
+            row.resolved === (recovery === 'REPLY_ACCEPTED' || recovery === 'REJECTION_REVIEWED');
+      }
+    }
     return !!row.feed && !row.alert && !row.posting &&
       row.feed.verified <= row.feed.matches &&
       row.resolved === (row.feed.matches === 1 && row.feed.verified === 1);

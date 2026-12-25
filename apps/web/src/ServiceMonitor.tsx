@@ -25,6 +25,14 @@ function alertTitle(row: ServiceBoard[number]) {
   return row.alert?.documents ? 'Outbound publication failure' : row.reason;
 }
 const recoverySummary = {
+  WAITING_REPLY: 'Check with the clearinghouse for the response to this 835. Keep the original delivery on file.',
+  CONFIRM_REPLY: 'Operations needs to verify the archived response against this 835 and record the result.',
+  REPLY_ACCEPTED: '999 acceptance verified. Closing this follow-up does not confirm payment or Epic posting.',
+  REPLY_REJECTED: 'Review the rejection with Operations. Keep the 835 and its response intact.',
+  REJECTION_REVIEWED: 'Operations reviewed the rejection. The 835 remains rejected. Closing this follow-up records the response review only.',
+  MATCH_REQUIRED: 'Finance needs to match the settlement and accepted 835 against the ledger.',
+  MATCH_VERIFIED: 'Finance reconciliation verified. Confirm Epic posting separately.',
+
   SHORTFALL: 'Funding is short. Finance needs to verify the deposit and reserve the approved amount.',
   REPLENISHED: 'Funding received. The approved amount still needs a reservation.',
   RESERVED: 'Reservation verified against the approval and ledger. Closing this alert does not initiate payment.',

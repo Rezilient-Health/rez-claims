@@ -14,18 +14,20 @@ import { checkPhonePanel } from './phone-layout.mjs';
 // The test host, never the browser, supplies one authorized incident.
 export function followup({ url, root, db, name }, store, incident) {
   const funding = incident.reason === 'Funding wait';
+  const match = incident.reason === 'Reconciliation overdue';
+  const response = incident.reason === 'Response overdue';
   const { primary, backup, policy } = serviceFixture();
-  const grant = funding
+  const grant = funding || match
     ? {
         ...primary,
         team: 'Finance',
         employee: { ...primary.employee, role: 'finance' },
       }
-    : backup;
+    : response ? primary : backup;
   const team = grant.team;
-  policy.owners[funding ? 'Payment discrepancy' : 'Engineering'] = {
+  policy.owners[funding || match ? 'Payment discrepancy' : response ? 'External follow-up' : 'Engineering'] = {
     primary: team,
-    backup: 'Operations',
+    backup: response ? 'Engineering' : 'Operations',
   };
   const desk = createServiceDesk(url, async () => grant);
   const scope = { ...incident, employer: grant.employer };
@@ -52,7 +54,7 @@ export function followup({ url, root, db, name }, store, incident) {
       const open = await current();
       assert.equal(open.clock.primary, team);
       assert.equal(open.resolved, false);
-      assert.equal(open.alert.recovery, funding ? 'SHORTFALL' : 'EXHAUSTED');
+      assert.equal(open.alert.recovery, response ? 'WAITING_REPLY' : match ? 'MATCH_REQUIRED' : funding ? 'SHORTFALL' : 'EXHAUSTED');
       await decide(open, 'acknowledge');
       const signed = await current();
       await assert.rejects(decide(signed, 'close'), /SERVICE_CHANGED/);
@@ -62,7 +64,7 @@ export function followup({ url, root, db, name }, store, incident) {
       const ready = await current();
       assert.equal(ready.key, stale.key);
       assert.equal(ready.resolved, true);
-      assert.equal(ready.alert.recovery, funding ? 'RESERVED' : 'REPLAYED');
+      assert.equal(ready.alert.recovery, response ? 'REPLY_ACCEPTED' : match ? 'MATCH_VERIFIED' : funding ? 'RESERVED' : 'REPLAYED');
       assert.notEqual(ready.alert.digest, stale.alert.digest);
       await assert.rejects(decide(stale, 'close'), /SERVICE_CHANGED/);
       assert.doesNotMatch(
@@ -79,7 +81,7 @@ export function followup({ url, root, db, name }, store, incident) {
             const panel = page.getByRole('region', { name: 'Service follow-up' });
             await panel
               .getByText(
-                funding ? /Reservation verified against/ : /Pricing completed in a verified replay/,
+                response ? /999 acceptance verified/ : match ? /Finance reconciliation verified/ : funding ? /Reservation verified against/ : /Pricing completed in a verified replay/,
               )
               .waitFor();
             await checkPhonePanel(page, panel);
@@ -110,7 +112,7 @@ export function followup({ url, root, db, name }, store, incident) {
         ['acknowledge', 'close'],
       );
       assert.equal(closed.history[1].alertDigest, ready.alert.digest);
-      if (process.argv.includes('--restore')) {
+      if (!match && !response && process.argv.includes('--restore')) {
         const fingerprint = await serviceDigest(db);
         const dump = archiveDatabase('pg_dump', name, ['-Fc', '--no-owner', '--no-acl']);
         await sandbox(

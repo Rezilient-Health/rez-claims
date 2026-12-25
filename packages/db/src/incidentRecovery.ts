@@ -5,6 +5,7 @@ import { priceLocal } from '@rez-claims/domain';
 import { verifiedRoster, verifiedSchedule } from './localReference.js';
 import { bankFindings } from './bankEvidence.js';
 import { jobKey } from './JobStore.js';
+import { responseIssues, type PendingReply } from './responseEvidence.js';
 import { requireRunLedger } from './localLedger.js';
 import { requireOriginalSubmission } from './originalSubmission.js';
 import { identityEvidence } from './remittanceEvidence.js';
@@ -56,10 +57,70 @@ async function verifyEvent(tx: Tx, row: Awaited<ReturnType<typeof verifiedClaim>
   return event;
 }
 
+// Reconstruct the original alert even after the live overdue query drops it.
+// The trusted host pins the original document and, for pending replies, receipt.
+async function remittanceRecovery(tx: Tx, scope: Extract<RecoveryCase, { documentId: string }>) {
+  const { employer, batch, claim, documentId, reason } = scope;
+  const row = await verifiedClaim(tx, batch, claim);
+  const doc = await tx.local_documents.findFirstOrThrow({
+    where: { id: documentId, claim_id: claim, kind: '835' },
+  });
+  const pending = new Map<string, PendingReply>();
+  if (!doc.sent_at || !doc.sha256 || (await responseIssues(tx, { claim }, pending)).size)
+    throw Error('RESPONSE_EVIDENCE_MISMATCH');
+  const publication = await verifyEvent(tx, row, 'REMITTANCE_SENT');
+  const reply = doc.response_kind
+    ? await verifyEvent(tx, row, doc.response_kind + '_' + doc.response_result)
+    : null;
+  const receipt = pending.get(claim)?.receiptId ?? reply?.evidence_ref;
+  let opened = doc.sent_at;
+  const finance = reason === 'Reconciliation overdue';
+  let resolution: 'WAITING_REPLY' | 'CONFIRM_REPLY' | 'REPLY_ACCEPTED' | 'REPLY_REJECTED' |
+    'REJECTION_REVIEWED' | 'MATCH_REQUIRED' | 'MATCH_VERIFIED';
+  const facts = [documentId, doc.sha256, publication.id, receipt, reply?.id, doc.responded_at];
+  if (reason === '835 confirmation overdue') {
+    if (scope.receiptId !== receipt) throw Error('RESPONSE_EVIDENCE_MISMATCH');
+    const archived = await tx.inbound_files.findUniqueOrThrow({ where: { receipt_id: scope.receiptId } });
+    opened = archived.received_at;
+    facts.push(archived.sha256);
+  }
+  if (finance) {
+    if (reply?.action !== '999_ACCEPTED' || !doc.responded_at ||
+        !['SETTLED', 'RECONCILED'].includes(row.payment_state) || row.events.some(e => e.action === 'PAYMENT_RETURNED'))
+      throw Error('INVALID_RECONCILIATION');
+    const settled = await verifyEvent(tx, row, 'SETTLE');
+    const bank = await bankFindings(tx, { claim });
+    if (bank.approvalAudit.has(claim) || bank.issues.has(claim)) throw Error('INVALID_RECONCILIATION');
+    await requireRunLedger(tx, batch);
+    opened = new Date(Math.max(settled.at.getTime(), doc.responded_at.getTime()));
+    const match = row.payment_state === 'RECONCILED' ? await verifyEvent(tx, row, 'RECONCILE') : null;
+    facts.push(settled.id, match?.id);
+    resolution = match ? 'MATCH_VERIFIED' : 'MATCH_REQUIRED';
+  } else if (!reply) {
+    resolution = receipt ? 'CONFIRM_REPLY' : 'WAITING_REPLY';
+  } else if (reply.action === '999_ACCEPTED') {
+    resolution = 'REPLY_ACCEPTED';
+  } else {
+    const action = doc.response_kind + '_REJECTION_REVIEWED';
+    const review = row.events.some(e => e.action === action) ? await verifyEvent(tx, row, action) : null;
+    if (review && (review.evidence_ref !== documentId || review.revision <= reply.revision))
+      throw Error('RESPONSE_EVIDENCE_MISMATCH');
+    facts.push(review?.id);
+    resolution = review ? 'REJECTION_REVIEWED' : 'REPLY_REJECTED';
+  }
+  const signal = monitorAlert(employer, {
+    batch, claim, kind: reason, team: finance ? 'Finance' : 'Operations', since: opened.toISOString(),
+  });
+  const resolved = ['REPLY_ACCEPTED', 'REJECTION_REVIEWED', 'MATCH_VERIFIED'].includes(resolution);
+  return { ...signal, resolved, alert: { ...signal.alert!, recovery: resolution,
+    digest: digest([signal.alert!.digest, ...facts, resolution]) } };
+}
+
 // Preserve the original alert key after it disappears from the live alert list.
 // No monetary amounts, patient data or raw evidence leave the host.
 export async function incidentRecovery(tx: Tx, input: RecoveryCase) {
   const scope = RecoveryCase.parse(input);
+  if ('documentId' in scope) return remittanceRecovery(tx, scope);
   const { employer, batch, claim, failure } = scope;
   const row = await verifiedClaim(tx, batch, claim);
   if (scope.reason === 'Funding wait') {
