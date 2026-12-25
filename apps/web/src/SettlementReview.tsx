@@ -192,6 +192,9 @@ export function SettlementReview({
                     ? held.get(r.trace)
                     : r.status}
                 </b>
+                {r.status === 'Claim trace used as bank reference' && (
+                  <span>Use the bank statement reference and import the corrected row.</span>
+                )}
                 {r.status === 'Check bank history' && (
                   <span>
                     {held.get(r.trace) === 'Check run ledger'

@@ -477,6 +477,26 @@ await browserSandbox((lab) =>
         .waitFor({ timeout: 8000 });
       await lookupPanel.getByText(/Awaiting settlement/).waitFor();
       await page.getByLabel('Import synthetic settlement CSV').setInputFiles({
+        name: 'trace.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(
+          'trace,bankReference,amountCents\n' + first.id + ',' + first.id.toUpperCase() + ',12500',
+        ),
+      });
+      const copied = page.locator('.op-line').filter({ hasText: 'Claim trace used as bank reference' });
+      await copied.getByText(/Use the bank statement reference/).waitFor({ timeout: 8000 });
+      assert.equal(await button('Record settlement').count(), 0);
+      assert.equal(commands.length, beforeSearch);
+      await checkPhonePanel(page, copied);
+      if (process.env.TRACE_SHOTS) {
+        const originalSize = page.viewportSize();
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await copied.screenshot({ path: process.env.TRACE_SHOTS + width + '.png' });
+        }
+        await page.setViewportSize(originalSize);
+      }
+      await page.getByLabel('Import synthetic settlement CSV').setInputFiles({
         name: 'expected.csv',
         mimeType: 'text/csv',
         buffer: Buffer.from(

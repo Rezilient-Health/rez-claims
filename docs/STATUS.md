@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1803 · 5.8 Posting chronology · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 5.9 Bank reference checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 5.9 Bank reference checks · RP-1752
+
+Local settlement preview and write checks now reject claim traces used as bank references. A restored reference collision holds the affected bank history. Finance needs an independent statement reference before retry. The live bank format and return conventions still require confirmation.
 
 ## December 25 · 5.8 Posting chronology · RP-1803
 
@@ -1189,14 +1193,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.7 Remittance reference checks · PR #438 |
-| Current item | 5.8 Posting chronology · RP-1803 |
+| Previous item | 5.8 Posting chronology · PR #439 |
+| Current item | 5.9 Bank reference checks · RP-1752 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1803-posting-time / 4ac45377 |
-| Scope / paths | H1 · Finance review, correction and reversal times |
-| Next concrete step | Confirm partner timestamps and HB and PB reports, then verify main after merge. |
-| Next item in phase | 5.9 Financial close · RP-1752 · reconciliation review |
+| Branch / base | work/rp-1752-bank-trace / d6c138bc |
+| Scope / paths | G3 · Local bank statement, settlement and return references |
+| Next concrete step | Confirm independent bank references with Finance and verify main after merge. |
+| Next item in phase | 5.10 Finance decisions · RP-1750 · owner confirmation |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
