@@ -29,6 +29,7 @@ await browserSandbox(async ({ url, root, db }) => {
     readVerifiedArchive = async (hash) => files.get(hash);
   const assignments = [];
   const range = process.argv.includes('--periods');
+  const facilityTerms = process.argv.find(arg => arg.startsWith('--amendment='))?.split('=')[1];
   const alternate = process.argv.includes('--pay-to');
   const facilityReason = alternate ? 'Verify pay-to address' : 'Missing payee mapping';
   let runtime;
@@ -55,6 +56,15 @@ await browserSandbox(async ({ url, root, db }) => {
         archiveRef: sha256 + '.bin',
       });
       assignments.push({ id: (await receipts.list())[0].id, ordinal: 1, sha256 });
+    }
+    if (facilityTerms) {
+      const other = schedule.entries.find(e => e.setting === 'OUTPATIENT');
+      other.codeStart = other.codeEnd = '99284';
+      assignments[1].amendment = {
+        document: 'SYN-HB', digest: 'a'.repeat(64), setting: 'OUTPATIENT', service: '99283',
+        location: '13', modifier: null, from: '2026-01-01', through: '2026-12-31',
+        ...(facilityTerms !== 'missing' && { revenue: facilityTerms }),
+      };
     }
     const sid = await schedules.importProposal({ ...schedule, status: 'PROPOSED', signedBy: null });
     await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-TEST' WHERE id=$1", [
@@ -306,6 +316,46 @@ await browserSandbox(async ({ url, root, db }) => {
     await managedTick(runtime, receipts, { readVerifiedArchive })();
     const priced = await rows(pricing);
     assert.equal(priced.length, 2);
+    if (facilityTerms) {
+      const hb = priced.find(r => r.form === '837I');
+      const matches = facilityTerms === '0450';
+      assert.equal(hb.reason, 'RATE_MISSING');
+      assert.equal(hb.amendment.matches, matches);
+      assert.equal(hb.rateEvidence.basis, matches ? 'APPLICABLE' : 'CONFLICT');
+      assert.ok(!hb.comparable && priced.find(r => r.form === '837P').comparable);
+      await withControlBrowser(root, receipts, async (page, origin) => {
+        await page.goto(origin + '/operations?tab=Claims');
+        const panel = page.getByRole('region', { name: 'Schedule review' });
+        await panel.getByRole('button', { name: /837I/ }).click();
+        const proof = panel.locator('.rate-review');
+        await proof.getByText(/Revenue code 0450 ·/).waitFor({timeout:5000});
+        await proof.getByText('Revenue code ' + (facilityTerms === 'missing' ? 'not supplied' : facilityTerms),
+          { exact: true }).waitFor();
+        await proof.getByText(matches ? /Terms match this line/ : /Request dated terms/).waitFor();
+        await checkPhonePanel(page, panel);
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await proof.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.PROVIDER_SHOTS)
+            await proof.screenshot({ path: process.env.PROVIDER_SHOTS + 'hb-' + facilityTerms + '-' + width + '.png' });
+        }
+      }, local, 'dist', { access: async () => pricing,
+        schedule: e => e.workspaceKey === pricing.workspaceKey ? w : undefined });
+      // A legacy comparison cannot supply guidance or inspection actions.
+      await db.query(
+        `INSERT INTO local_schedule_tasks
+         (id,receipt_id,ordinal,revision,policy_revision,policy_hash,fingerprint,evidence)
+         SELECT $1,receipt_id,ordinal,revision+1,policy_revision,policy_hash,fingerprint,
+                evidence #- '{amendment,submittedRevenue}'
+         FROM local_schedule_tasks WHERE id=$2`,
+        [randomUUID(), hb.taskId],
+      );
+      const old = (await w.inbox(pricing, hb.fingerprint)).rows.find(r => r.form === '837I');
+      assert.equal(old.reason, 'VERIFY_AMENDMENT');
+      assert.ok(!old.amendment && !old.guidance && !old.rateEvidence && !old.comparable);
+      console.log('Verified facility amendment', facilityTerms);
+      return;
+    }
     assert.ok(
       priced.every((r) => r.confirmedRoster === 'SYN-R2' && r.comparable && !r.participation && !r.providerHistory),
     );

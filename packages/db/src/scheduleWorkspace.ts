@@ -1,3 +1,4 @@
+import { compareAmendment } from './managedEvidence.js';
 import { providerEvidence } from './providerEvidence.js';
 import { disputeHistory } from './dispute.js';
 import { invalidVoidHistory } from './voidHistory.js';
@@ -286,6 +287,8 @@ export function scheduleWorkspace(
                     submittedModifiers: string[];
                     location: string;
                     submittedLocation: string;
+                    revenue?: string;
+                    submittedRevenue?: string;
                     document: string;
                     from: string;
                     through: string;
@@ -438,8 +441,18 @@ export function scheduleWorkspace(
           : [];
         // Inspect the approval for each row without fetching the entire archive
         // queue. Rebuild the selected claim's exact Benefits evidence on open.
+        const invalidAmendments = new Set<string>();
         const invalidProviders = new Set<string>();
         for (const {signature, data, taskId, receipt, ordinal} of rows) {
+          if (employee.role === 'pricing' && data.amendment && data.form === '837I') {
+            // Earlier facility comparisons did not check revenue. Never reuse
+            // their conclusion. Rebuild selected evidence from the verified 837.
+            const assignment = host.assignments?.get(receipt + '/' + ordinal);
+            if (!data.amendment.submittedRevenue || (verified?.task === taskId && (
+              !p || !isDeepStrictEqual(data.amendment,
+                compareAmendment(verified.item, data.gate.line, p, assignment?.amendment))
+            ))) invalidAmendments.add(taskId);
+          }
           // Original Pricing comparisons under a roster policy always need
           // a Benefits decision, even when both restored pointers are missing.
           const required = employee.role === 'pricing' && p?.providerRoster && !data.followup;
@@ -488,10 +501,11 @@ export function scheduleWorkspace(
                     r.data.assignmentHash),
             )
             .map(({ data, receipt, requested, guidanceDecided, providerHistory, signature: _signature, ...row }) =>
-              invalidProviders.has(row.taskId) || damagedDisputes.has(receipt + '/' + row.ordinal) ? {
+              invalidProviders.has(row.taskId) || invalidAmendments.has(row.taskId) || damagedDisputes.has(receipt + '/' + row.ordinal) ? {
                 taskId: row.taskId, ordinal: row.ordinal, fingerprint: row.fingerprint,
                 revision: row.revision, form: data.form,
-                reason: invalidProviders.has(row.taskId) ? 'VERIFY_PROVIDER_HISTORY' : 'VERIFY_DISPUTE_HISTORY',
+                reason: invalidProviders.has(row.taskId) ? 'VERIFY_PROVIDER_HISTORY' :
+                  invalidAmendments.has(row.taskId) ? 'VERIFY_AMENDMENT' : 'VERIFY_DISPUTE_HISTORY',
                 steps: [], inspected: false, line: null, comparable: false, outcome: null,
                 disputes: [], matches: [], lines: [], guidance: null, amendment: null,
                 settlement: null, codingHistory: [], pricingHistory: [],
@@ -534,6 +548,7 @@ export function scheduleWorkspace(
                     submitted: data.amendment.submitted,
                     submittedModifiers: data.amendment.submittedModifiers,
                     location: data.amendment.location,
+                    ...(data.amendment.revenue && { revenue: data.amendment.revenue }),
                     submittedLocation: data.amendment.submittedLocation,
                     service: data.amendment.service,
                     modifier: data.amendment.modifier,

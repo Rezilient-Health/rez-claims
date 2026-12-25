@@ -8,7 +8,11 @@ READ -->|Yes| SHOW[Show submitted code, modifiers and place of service or facili
 SHOW --> A[Check service dates, codes, units and modifiers]
 A --> B{Unique contract rate?}
 B -->|No| C[Pricing checks schedule and effective dates]
-C --> R[Admin imports a versioned reference draft]
+C -->|Outpatient amendment| REV{Same four-digit revenue code as the archived line?}
+REV -->|Missing or different| CLARIFY[Keep on hold. Request dated terms for this revenue code]
+CLARIFY -->|Corrected evidence| C
+REV -->|Yes| R[Admin imports a versioned reference draft]
+C -->|Other schedule correction| R
 R --> CHECK{All draft files valid?}
 CHECK -->|No| FIX[Correct each failed file or explicitly retain its prior data]
 FIX --> CHECK

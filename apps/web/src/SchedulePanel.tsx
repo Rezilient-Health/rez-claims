@@ -38,6 +38,7 @@ const guidance: Record<string, string> = {
   PROCESSING_DISABLED: 'Check whether this service is in scope',
   REVIEW_REVERSAL_AND_835: 'Review the prior settlement and 835 before reversal',
   CHECK_PENDING_PAYMENT: 'Check the original payment with the bank',
+  VERIFY_AMENDMENT: 'Recheck facility amendment',
   VERIFY_PROVIDER_HISTORY: 'Verify Benefits sign-off',
   VERIFY_DISPUTE_HISTORY: 'Verify the dispute history',
   VERIFY_VOID_HISTORY: 'Verify the void history',
@@ -392,7 +393,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <small>
                     {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
                   </small>
-                  {row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? null : row.handoffTeam ? (
+                  {row.reason === 'VERIFY_AMENDMENT' || row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? null : row.handoffTeam ? (
                     <small>Next team · {teamNames[row.handoffTeam]} · Payment held</small>
                   ) : <small>
                     {row.lines.length} {row.lines.length === 1 ? 'line' : 'lines'} ·{' '}
@@ -414,6 +415,14 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
               </button>
               {selected === row.fingerprint && (query.isPlaceholderData ? (
                 <p role="status">Loading task…</p>
+              ) : row.reason === 'VERIFY_AMENDMENT' ? (
+                <div className="schedule-proof" role="alert">
+                  <strong>Facility amendment needs a new comparison</strong>
+                  <p>Ask Operations to reprocess the original 837 against dated revenue code evidence.
+                    Pricing and payment stay on hold.</p>
+                  <button className="claim-button" type="button" disabled={disabled}
+                    onClick={() => void query.refetch()}>Check comparison again</button>
+                </div>
               ) : row.reason === 'VERIFY_PROVIDER_HISTORY' ? (
                 <div className="schedule-proof" role="alert">
                   <strong>Benefits sign-off could not be verified</strong>
@@ -903,6 +912,9 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
           <span>
             {amendment.from} – {amendment.through}
           </span>
+          {source.setting === 'OUTPATIENT' && (
+            <span>Revenue code {amendment.revenue ?? 'not supplied'}</span>
+          )}
           <span>
             {source.basis === 'APPLICABLE'
               ? 'Terms match this line. The active schedule still lacks a rate.'
@@ -929,7 +941,9 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
               : source.basis === 'APPLICABLE'
                 ? 'Obtain a signed schedule revision covering this amendment.'
                 : source.basis === 'CONFLICT'
-                  ? 'Ask the schedule owner for corrected terms covering this line.'
+                  ? amendment?.differences?.includes('revenue code')
+                    ? 'Request dated terms for the submitted revenue code from the schedule owner.'
+                    : 'Ask the schedule owner for corrected terms covering this line.'
                   : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
           </span>
           {row.outcome && (
