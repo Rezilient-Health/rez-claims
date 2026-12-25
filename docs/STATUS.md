@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1756 · Reporting agreement revisions · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · Stacked PR checkout evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · H2 Stacked PR checkout evidence · RP-1755
+
+Previous · #454 passed GitHub validation. Current · The [optional checkout review](READINESS.md#check-the-base-before-merging-a-stack) compares recorded merge parents with each open PR. For #403 the runner checked a different base commit with identical files. A green head alone cannot establish current merge coverage. Next · Review outstanding differences before merging and check each resulting main commit. Release decisions and written approval remain open.
 
 ## December 25 · H2 Reporting agreement revisions · RP-1756
 
@@ -1284,7 +1288,7 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 | Branch / base | work/rp-1755-feed-receipt-reuse / 7de87fab |
 | Scope / paths | H2 · Verify receipt assignment and preserve closure history |
 | Next concrete step | Verify receipt ownership across expected deliveries before closure. |
-| Next item in phase | 8.9 Merged validation and release decisions · RP-1755 |
+| Next item in phase | 8.9 Main validation and release decisions · RP-1755 |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 582 workspace tests passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |

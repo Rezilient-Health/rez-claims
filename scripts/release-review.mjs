@@ -327,8 +327,8 @@ if (import.meta.main) {
   assert.ok(
     ['--evidence', '--items'].includes(mode)
       ? extra.length === 2
-      : !extra.length && (mode === undefined || mode === '--github'),
-    'Expected --github, --items or --evidence ENVIRONMENT CONFIG_REVISION',
+      : !extra.length && (mode === undefined || mode === '--github' || mode === '--checkouts'),
+    'Expected --github, --checkouts, --items or --evidence ENVIRONMENT CONFIG_REVISION',
   );
   const commit = snapshot();
   assert.equal(git('rev-parse', '--show-prefix'), '', 'Run from the repository root');
@@ -353,9 +353,9 @@ if (import.meta.main) {
         : inspectReleaseEvidence(result, readEvidence(), environment, configurationRevision, checkedAt)),
     };
   }
-  if (mode === '--github') {
+  if (mode === '--github' || mode === '--checkouts') {
     const { collect } = await import('./release-ci.mjs');
-    result.ci = collect(result);
+    result.ci = collect(result, mode === '--checkouts');
   }
   assert.equal(snapshot(), commit, 'Candidate changed during review');
   console.log(JSON.stringify(result, null, 2));

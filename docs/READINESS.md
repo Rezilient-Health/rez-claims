@@ -43,6 +43,18 @@ node scripts/release-review.mjs --github > .local/release-evidence.json
 
 Read `ci.openHeads` for all open PR numbers in the repository, including work outside the candidate. Each PR appears once. A pass requires a matching successful run and completed, successful job evidence at the exact head. Missing, cancelled or conflicting checks stay unverified. If a successful run conflicts with the job evidence, `headCheck.runResult` preserves the original run outcome and `headCheck.result` shows `unverified`. Check the linked run before relying on it. A pass does not establish a merge, acceptance or authority to deploy.
 
+### Check the base before merging a stack
+
+Run `node scripts/release-review.mjs --checkouts` from the clean candidate when reviewing a stack. This adds `ci.openBases` to the GitHub snapshot. It reads the existing job log for each passing open head with a single matching job and PR association. It retains only commit references and the job URL. No Actions run is started. Log access is optional. Use `--github` for the metadata-only report.
+
+- **Exact** means the checkout recorded the same base and head commits. Check the actual diff and target branch before merging.
+- **Same files** means the base commit changed but its Git tree matches. Review the changed history and any base-dependent checks. This remains in `needsReview`.
+- **Base changed** means different files. Revalidate the new proposed merge. A different head, ambiguous job, missing association, unavailable log or unknown Git tree also needs review. Fetch missing history before repeating a tree comparison.
+
+The current base shown in PR metadata can differ from the checkout used at test time. The optional check identifies the runner's recorded merge parents. It cannot prove a merge was accepted or the current target branch was tested by name. Refresh if a PR changes. Recheck the actual main push separately.
+
+### Review landed changes
+
 Read `ci.candidateReviews` for the exact checkout, `ci.mainCheck` for current main and `ci.candidateMainCheck` for a push of this candidate on main. A branch can pass its PR check and still lack a main result. The collector expands a full PR window and reads all available validation pages. It stops on overlapping pages, a changed run count or a short result. Missing or expired results remain unverified. Regenerate if reviews change. The command stops if main moves during collection.
 
 Use `ci.integrations` to review one result per first main landing across the collected reviews. Check the exact merge SHA and its main run. Stacked PRs may share one landing. Linked and unlinked PRs remain separate, and a later pass cannot erase an earlier failure.
