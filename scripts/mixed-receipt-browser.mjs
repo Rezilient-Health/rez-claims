@@ -34,10 +34,40 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.equal(queueResponse.status(),200);
       const snapshot = await queueResponse.json();
       assert.equal(snapshot.role,paging.specialist);
-      assert.equal(snapshot.rows.length,1);
+      const multiple = paging.isolated === 'roster' || paging.assignments;
+      assert.equal(snapshot.rows.length,multiple ? 3 : 1);
       assert.equal(snapshot.rows[0].receipt,original.id);
       assert.doesNotMatch(JSON.stringify(snapshot),/fingerprint|source|location|system|claimsPatientId/);
       const detail = await (await page.request.get(origin+'/api/intake/'+original.id)).json();
+      if (paging.assignments) {
+        const reviewer = paging.specialist === 'reviewer';
+        const reason = reviewer ? 'Site required' : 'No coverage';
+        if (reviewer) assert.equal((await page.request.post(queueUrl,{
+          headers:{'x-synthetic-run':'1'},data:{}})).status(),403);
+        const queue = page.getByRole('region',{name:'Mixed-file holds'});
+        for (const width of [1440,320]) {
+          await page.setViewportSize({width,height:900});
+          await page.goto(origin+'/operations?tab=Claims');
+          const buttons = queue.getByRole('button',{name:'Review hold'});
+          await buttons.first().waitFor();
+          assert.equal(await buttons.count(), snapshot.rows.length);
+          const option = page.getByLabel('Team view').locator('option:checked');
+          assert.equal(await option.textContent(), (reviewer ? 'Claims Review' : 'Benefits')+' · 3');
+          assert.equal(await page.getByText(/No claims currently need/).count(),0);
+          assert.ok(await queue.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          if (process.env.PLAN_SHOTS) await page.screenshot({path:process.env.PLAN_SHOTS+paging.specialist+'-'+width+'.png'});
+          await buttons.nth(reviewer ? 0 : 1).click();
+          const finding = page.locator('details[data-focused][open]').getByRole('region',{name:'Dated eligibility'});
+          await finding.getByText(reason,{exact:true}).waitFor();
+          if (reviewer) await finding.getByRole('button',{name:'Verify service site'}).waitFor();
+          else await finding.getByText(/Operations administrator/).waitFor();
+          if (process.env.PLAN_SHOTS) await finding.screenshot({path:process.env.PLAN_SHOTS+paging.specialist+'-hold-'+width+'.png'});
+          await page.goto(origin+'/operations?tab=Claims&view=Integration');
+          await page.getByLabel('Team view').waitFor();
+          assert.equal(await queue.count(),0);
+        }
+        return;
+      }
       if (paging.isolated) {
         const follow = paging.isolated === 'followup';
         const employer = paging.isolated === 'employer';
@@ -47,7 +77,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
           employer ? 'History unavailable' :
           follow ? 'Follow-up history unavailable' : 'Site history unavailable');
         await page.goto(origin+'/');
-        await page.getByRole('region',{name:'Mixed-file holds'}).getByRole('button',{name:'Review hold'}).click();
+        await page.getByRole('region',{name:'Mixed-file holds'}).getByRole('button',{name:'Review hold'}).first().click();
         const held = page.locator('details[data-focused][open]').getByRole('region',{name:'Dated eligibility'});
         if (roster) {
           await held.getByText(/Benefits must obtain an updated roster and verify provider participation/).waitFor();
@@ -105,7 +135,8 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.equal(login.status(),200);
       assert.equal((await page.request.post(queueUrl,{headers,data:command})).status(),403);
       await page.reload();
-      await queue.getByRole('button',{name:'Review hold'}).tap();
+      const assigned = queue.locator('div').filter({hasText:snapshot.rows[0].claim.slice(0,8)});
+      await assigned.getByRole('button',{name:'Review hold'}).tap();
       await card.getByText(/Requested by/).waitFor();
       assert.equal(await card.getByRole('button',{name:/Send to/}).count(),0);
       if (paging.recipient==='admin') {
@@ -129,7 +160,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         }
         await card.getByRole('checkbox').check();
         await save.click();
-        await queue.waitFor({state:'detached'});
+        await assigned.waitFor({state:'detached'});
         await page.request.post(origin+'/api/session',{headers:{...headers,'x-synthetic-operator':paging.specialist}});
         await page.reload();
         await queue.getByRole('button',{name:'Review hold'}).click();

@@ -37,6 +37,16 @@ export async function checkMixedRates(root, url, db, receipts, first) {
       eligibilityId:'SYN-POLICY',individual:'SYN-IND',personId:claim.claimsPatientId});
   } finally { await directory.close(); }
 
+  // The other two claims still require enrollment, independent of the
+  // current specialist exchange. Neither should disappear during handoffs.
+  const siblings = (await receipts.mixedQueue('benefits')).rows;
+  assert.deepEqual(siblings.map(r=>[r.reference,r.outcome]), [['A','No coverage'],['C','No coverage']]);
+  const assigned = async role => {
+    const {rows} = await receipts.mixedQueue(role);
+    if (role !== 'benefits') return rows;
+    assert.deepEqual(rows.filter(r=>r.claim!==claim.claimId), siblings);
+    return rows.filter(r=>r.claim===claim.claimId);
+  };
   const save = async (lineNo, location) => {
     const {date, site} = (await read()).eligibility.lines[lineNo-1];
     const command = {action:site.history.length ? 'correct_site' : 'confirm_site',
@@ -61,7 +71,7 @@ export async function checkMixedRates(root, url, db, receipts, first) {
     } else assert.deepEqual(specialist.specialistHold.lines.map(l=>l.location),['SYN-NORTH','SYN-SOUTH']);
     for (const other of ['observer', role === 'finance' ? 'pricing' : 'finance'])
       assert.equal((await read(other)).specialistHold,undefined);
-    const task = (await receipts.mixedQueue(role)).rows;
+    const task = (await assigned(role));
     assert.deepEqual(task.map(t=>[t.claim,t.receipt]),[[claim.claimId,original]]);
     const work = specialist.work;
     const action = role==='finance' ? 'verify_site' : reason==='ZERO_PAY_REVIEW' ? 'verify_policy' : 'verify_rate';
@@ -87,8 +97,8 @@ export async function checkMixedRates(root, url, db, receipts, first) {
       assert.equal(attempts.filter(a=>a.status==='fulfilled').length,1);
     }
     await assert.rejects(receipts.requestMixed(command,role));
-    assert.equal((await receipts.mixedQueue(role)).rows.length,0);
-    assert.deepEqual((await receipts.mixedQueue(recipient)).rows.map(r=>r.action),[action]);
+    assert.equal((await assigned(role)).length,0);
+    assert.deepEqual((await assigned(recipient)).map(r=>r.action),[action]);
     const received = (await read(recipient)).work;
     assert.equal(received.requests.filter(r=>r.current).length,1);
     assert.equal(received.options.length,0);
@@ -107,15 +117,15 @@ export async function checkMixedRates(root, url, db, receipts, first) {
     assert.equal(racing.filter(r=>r.status==='fulfilled').length,1);
     const accept={...base,action:'accept_reply',revision:revision+1};
     await assert.rejects(receipts.requestMixed(accept,role));
-    assert.equal((await receipts.mixedQueue(role)).rows[0].stage,'review');
+    assert.equal((await assigned(role))[0].stage,'review');
     await receipts.requestMixed({...accept,action:'clarify_reply',reason:'dates'},role);
-    assert.equal((await receipts.mixedQueue(recipient)).rows[0].stage,'clarify');
+    assert.equal((await assigned(recipient))[0].stage,'clarify');
     await receipts.requestMixed({...reply,revision:revision+2,end:'2026-12-31',finding:'correction',source:'SYN-UPDATE'},recipient);
     const final=reason?{...accept,revision:revision+3}:{...accept,revision:revision+3,action:'withdraw_reply',reason:'incorrect'};
     await assert.rejects(receipts.requestMixed(final,recipient));
     await receipts.requestMixed(final,role);
     await assert.rejects(receipts.requestMixed(final,role));
-    assert.equal((await receipts.mixedQueue(reason?recipient:role)).rows[0].stage,reason?'correct':'manual');
+    assert.equal((await assigned(reason?recipient:role))[0].stage,reason?'correct':'manual');
     assert.equal((await read()).eligibility.outcome,outcome);
     assert.equal((await read()).eligibility.outcome,outcome);
   };
@@ -154,7 +164,7 @@ export async function checkMixedRates(root, url, db, receipts, first) {
   assert.equal(result.lines[1].site.history.length,7);
   for (const role of ['pricing','finance']) assert.equal((await read(role)).specialistHold,undefined);
   for (const role of ['pricing','finance','admin','benefits']) {
-    assert.equal((await receipts.mixedQueue(role)).rows.length,0);
+    assert.equal((await assigned(role)).length,0);
     const prior = (await read(role)).priorRequests;
     assert.ok(prior.length && prior.every(r=>!r.current));
   }
@@ -181,7 +191,7 @@ export async function checkMixedRates(root, url, db, receipts, first) {
   assert.equal((await db.query('SELECT count(*)::int n FROM local_service_sites WHERE claim_id=$1 AND line_no=2',[claim.claimId])).rows[0].n,site.history.length);
   assert.equal((await read('admin', first.duplicate)).work,undefined);
   assert.equal((await read('admin')).priorRequests,undefined);
-  for (const role of ['pricing','finance','benefits']) assert.equal((await receipts.mixedQueue(role)).rows.length,0);
+  for (const role of ['pricing','finance','benefits']) assert.equal((await assigned(role)).length,0);
   assert.deepEqual((await receipts.mixedQueue('admin')).rows.map(r=>r.claim),[claim.claimId]);
   if (process.argv.includes('--browser')) {
     const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');

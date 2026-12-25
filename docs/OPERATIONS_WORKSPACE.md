@@ -6,6 +6,10 @@ Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](h
 
 Choose **Team view** to open assigned claims. The number beside a team counts distinct claims with work for that team before search and status filters. A claim can have separate tasks for two teams. Operational alerts have their own count and owner filter. The schedule inbox is separate. A direct link to a run shows that run across teams.
 
+In **Operations → Claims**, the signed-in team’s total includes its mixed-file holds. Other team counts cover run assignments only. Switching views cannot retrieve another team’s mixed-file work. **Review hold** opens the assigned claim in its original receipt. Run filters apply to the run list only.
+
+Benefits checks missing, conflicting or expired coverage and failed eligibility checks. Operations checks an unavailable roster version. Claims Review confirms the dated system and location. A completed rate comparison leaves the site queue without releasing payment. Specialist requests move with the current handoff. Each claim is counted independently, even when two encounters share a patient or claim reference.
+
 | View | Work shown | Default session |
 | --- | --- | --- |
 | Integration | Intake and remittance work assigned to the administrator, including file delivery | Select explicitly |

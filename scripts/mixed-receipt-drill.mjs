@@ -264,6 +264,10 @@ await browserSandbox(async ({ url, root: base, db }) => {
         await directory.operate({ action:'add_coverage', revision:2, group, plan, ...period,
           eligibilityId:'SYN-FAMILY', individual:'SYN-IND-' + i, personId:detail.claims[i].claimsPatientId });
         assert.equal((await compare())[i].outcome, 'Roster unavailable');
+        const unavailable = await receipts.mixedQueue('admin');
+        assert.deepEqual(unavailable.rows.map(r=>r.claim), i ? [detail.claims[1].claimId] :
+          [detail.claims[0], nextDetail.claims[0], nextDetail.claims[1]].map(c=>c.claimId));
+        assert.ok(unavailable.rows.every(r=>r.outcome==='Roster unavailable'));
         const draft = structuredClone(referenceTemplate);
         draft.version = roster;
         draft.roster.members = draft.roster.members.replaceAll('SYN-E', group);
@@ -280,6 +284,17 @@ await browserSandbox(async ({ url, root: base, db }) => {
       await directory.importReference(south);
       const comparisons = await compare();
       assert.deepEqual(comparisons.map(c => c.outcome), ['Site required',process.argv.includes('--stale') ? 'Roster update required' : 'Eligibility check failed','No coverage']);
+      const assignments = async role => (await receipts.mixedQueue(role)).rows.map(r => [r.claim, r.outcome]);
+      assert.deepEqual(await assignments('benefits'), [
+        [detail.claims[1].claimId, comparisons[1].outcome], [detail.claims[2].claimId, 'No coverage'],
+        [nextDetail.claims[2].claimId, 'No coverage'],
+      ]);
+      assert.deepEqual(await assignments('reviewer'), [detail.claims[0],nextDetail.claims[0],nextDetail.claims[1]].map(c=>[c.claimId,'Site required']));
+      if (process.argv.includes('--browser')) {
+        const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
+        for (const specialist of ['reviewer','benefits'])
+          await reviewMixedFiles(base,receipts,original,duplicate,null,directory,{specialist,assignments:true});
+      }
       const duplicateAudit = await db.query(`
         INSERT INTO audit_events(actor,entity,entity_id,action)
         SELECT 'simulated admin','local_operations',id,'ADD_ROUTE' FROM local_employer_history
@@ -305,7 +320,7 @@ await browserSandbox(async ({ url, root: base, db }) => {
       assert.deepEqual(await compare(), comparisons);
       if (process.argv.includes('--stale')) {
         assert.deepEqual(comparisons[1].lines.map(l => l.providerReview), [true,true]);
-        assert.deepEqual((await receipts.mixedQueue('benefits')).rows.map(r=>r.claim), [detail.claims[1].claimId]);
+        assert.equal((await assignments('benefits'))[0][1], 'Roster update required');
         if (process.argv.includes('--browser')) {
           const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
           await reviewMixedFiles(base,receipts,original,duplicate,null,directory,{specialist:'benefits',isolated:'roster'});
@@ -355,6 +370,7 @@ await browserSandbox(async ({ url, root: base, db }) => {
     const corrected = await readSite();
     assert.equal(corrected.history.length,command.revision+1);
     assert.equal(corrected.comparison.amount,13500);
+    assert.deepEqual((await receipts.mixedQueue('reviewer')).rows.map(r=>r.claim), nextDetail.claims.slice(0,2).map(c=>c.claimId));
     assert.equal(corrected.comparison.contract,'SYN-C2');
     assert.equal(corrected.comparison.schedule,'SYN-LAB-SOUTH');
     const duplicateSite = (await receipts.detail(duplicate.id,true,'reviewer')).claims[0].eligibility.lines[0].site;

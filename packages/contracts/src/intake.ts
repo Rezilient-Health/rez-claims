@@ -159,11 +159,13 @@ export const MixedWork = z.strictObject({
   })),
 });
 export type MixedWork = z.infer<typeof MixedWork>;
+// Reviewers can read site assignments. Specialist requests and replies
+// retain their narrower role schema.
 export const MixedQueue = z.strictObject({
-  role: mixedRole,
+  role: mixedRole.or(z.literal('reviewer')),
   rows: z.array(z.strictObject({
     claim:z.uuid(), receipt:z.uuid(), reference:z.string(), received:z.iso.datetime(),
-    outcome:SpecialistHold.shape.outcome.or(z.enum(['Roster update required', 'History unavailable', 'Site history unavailable', 'Follow-up history unavailable'])), action:FollowupAction.optional(), stage:MixedStage.optional(),
+    outcome:MixedEligibility.shape.outcome.exclude(['Rate comparison']), action:FollowupAction.optional(), stage:MixedStage.optional(),
   })),
 });
 export type MixedQueue = z.infer<typeof MixedQueue>;

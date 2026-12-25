@@ -47,13 +47,14 @@ export function teamCounts(rows: CaseRow[]) {
   return counts;
 }
 
-export function OperationsTeams({ view, tab, visible, reset, navigate, counts, stale }: {
+export function OperationsTeams({ view, tab, visible, reset, navigate, counts, stale, pendingTeam }: {
   view: TeamView;
   tab: string;
   visible: string[];
   reset: () => void;
   navigate: (params: URLSearchParams) => void;
   counts: Map<TeamView, number>;
+  pendingTeam: TeamView | undefined;
   stale: boolean;
 }) {
   const primary = ['Overview', ...sections[view]].filter(t => visible.includes(t));
@@ -72,7 +73,7 @@ export function OperationsTeams({ view, tab, visible, reset, navigate, counts, s
         <select value={view} onChange={e => select('Claims', e.target.value as TeamView)}>
           {teamViews.map(team => (
             <option key={team} value={team}>
-              {team}{team !== 'All teams' && !stale ? ' · ' + (counts.get(team) ?? 0) : ''}
+              {team}{team !== 'All teams' && team !== pendingTeam && !stale ? ' · ' + (counts.get(team) ?? 0) : ''}
             </option>
           ))}
         </select>

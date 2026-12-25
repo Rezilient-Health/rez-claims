@@ -11,7 +11,7 @@ const next: Record<MixedEligibility['outcome'], string> = {
   'History unavailable': 'Admin must reconcile employer changes with the audit trail before coverage can be checked. This claim remains on hold.',
   'Missing identity': 'Verify the patient link before checking enrollment.',
   'Overlapping coverage': 'Confirm which enrollment applied on the service date.',
-  'No coverage': 'Obtain dated enrollment for this patient and confirm it in Employers.',
+  'No coverage': 'Obtain enrollment evidence for the service date. Ask an Operations administrator to record verified coverage in Employers, then recheck this claim.',
   'Group or plan changed': 'Review the plan change across service dates before routing the claim.',
   'Group conflict': 'Compare the submitted group with the registered enrollment.',
   'Roster update required': 'Benefits must obtain a roster that covers this service date before review can continue.',
@@ -89,7 +89,12 @@ function ServiceSite({site, receipt, claim, lineNo, date}: Origin & {site: SiteR
   const [checked, confirm] = useState(false);
   const latest = site.history.at(-1);
   const rate = site.comparison;
-  const refresh = () => cache.invalidateQueries({ queryKey: ['received-file', receipt] });
+  const refresh = async () => {
+    await Promise.all([
+      cache.invalidateQueries({ queryKey: ['received-file', receipt] }),
+      cache.invalidateQueries({ queryKey: ['mixed-queue'] }),
+    ]);
+  };
   const save = useMutation({
     retry: false,
     mutationFn: async (command: SiteConfirmation) => {

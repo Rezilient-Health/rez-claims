@@ -190,7 +190,7 @@
       [
         "Claims Review",
         "Recheck eligibility",
-        "Use the verified individual record and retain the claim’s separate identifier."
+        "Open the assigned claim in Mixed-file holds. Verify the service site against the encounter before comparing rates."
       ]
     ],
     "question": "Is there one effective match?",

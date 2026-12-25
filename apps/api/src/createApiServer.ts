@@ -1116,7 +1116,8 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());
       if (path === '/api/mixed-queue') {
-        if (!MixedQueue.shape.role.safeParse(role).success) return send(403,{error:'permission_denied'});
+        if (!MixedQueue.shape.role.safeParse(role).success || (role === 'reviewer' && request.method !== 'GET'))
+          return send(403,{error:'permission_denied'});
         if (request.method === 'GET') {
           if (!intake?.mixedQueue) return send(503,{error:'intake_unavailable'});
           try {
