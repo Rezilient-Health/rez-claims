@@ -472,6 +472,7 @@ export function scheduleWorkspace(
         }
         const damagedCoding = p && employee.role === 'pricing'
           ? await invalidCodingHistory(tx, p, rows.map(r => ({
+              ...(verified?.task === r.taskId && verified.hash === r.data.archive && { submitted: verified.item }),
               receipt: r.receipt, ordinal: r.ordinal, archive: r.data.archive, assignmentHash: r.data.assignmentHash,
             })))
           : new Set<string>();

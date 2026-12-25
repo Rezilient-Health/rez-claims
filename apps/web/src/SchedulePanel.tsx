@@ -228,7 +228,8 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
     const current = new Map<string, string>();
     if (role === 'pricing') for (const row of query.data.rows) {
       const key = row.taskId + '/' + row.fingerprint;
-      if (row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_AMENDMENT')
+      if (row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_AMENDMENT' ||
+          row.reason === 'VERIFY_CODING_HISTORY')
         current.set(key, row.reason);
       else if (holds.has(key) && row.archiveCheck !== 'VERIFIED')
         current.set(key, holds.get(key)!);
@@ -480,7 +481,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <strong>{row.reason === 'VERIFY_CODING_HISTORY' ? 'Coding' : row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'Dispute' : 'Void'} history could not be verified</strong>
                   <p>Ask Operations to reconcile this task with the original audit records.
                     Keep the claim on hold until {row.reason === 'VERIFY_CODING_HISTORY'
-                      ? 'the service line, response and Pricing signatures match.'
+                      ? 'the service line matches the archived 837 and the response and Pricing signatures agree.'
                       : 'the recorded actions and amounts match.'}</p>
                   <button className="claim-button" type="button" disabled={disabled}
                     onClick={event => {

@@ -165,9 +165,11 @@ LC -->|Yes| LD[Prepare request for separate confirmation]
 LD --> N
 N --> PH{Prior Pricing decisions for the same assigned submission?}
 PH -->|Yes| HIST[Compare prior requests and confirmations with current line evidence]
-HIST --> CHAIN{Coding request, response sequence, service and Pricing signatures agree?}
+HIST --> ORIGINAL{Request matches the verified 837 service, modifiers, dates, location, units and charges?}
+ORIGINAL -->|No| RECOVER
+ORIGINAL -->|Yes| CHAIN{Coding request, response sequence, service and Pricing signatures agree?}
 CHAIN -->|No| RECOVER[Operations reconciles original audit records. Keep claim held]
-RECOVER -->|Recheck history| CHAIN
+RECOVER -->|Recheck history| ORIGINAL
 CHAIN -->|Yes| NA[Assigned team inspects evidence]
 PH -->|No| NA
 NA --> O{Current revision and explicit employee confirmation?}

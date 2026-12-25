@@ -1,11 +1,41 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { Submission } from '@rez-claims/x12';
 import { codingRoutes, rejectedMapping, type MappingEvidence } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
-type Scope = { receipt: string; ordinal: number; archive: string; assignmentHash: string | undefined };
+type Scope = { receipt: string; ordinal: number; archive: string; assignmentHash: string | undefined; submitted?: Submission };
 type Evidence = MappingEvidence & {
   archive: string; assignmentHash: string; organization: string; group: string;
-  owner: string; rateEvidence?: { line: string }; gate: MappingEvidence['gate'] & { status: string; line?: string };
+  owner: string; form: string; lines: unknown; rateEvidence?: ReturnType<typeof submittedRateFields>;
+  gate: MappingEvidence['gate'] & { status: string; line?: string };
 };
+// Only the selected archive and command paths read the original 837. Never
+// use the latest fee schedule to reconstruct what the provider submitted.
+export function submittedRateFields(item: Submission, line: Submission['lines'][number]) {
+  return {
+    line: line.number,
+    service: line.code,
+    modifiers: line.modifiers,
+    date: line.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3'),
+    location: item.form === '837P' ? line.pos : item.facility,
+    setting: item.form === '837P' ? 'PROFESSIONAL' : 'OUTPATIENT',
+  };
+}
+
+function matchesSubmission(proof: Evidence, item: Submission) {
+  const rate = proof.rateEvidence;
+  if (!rate || item.form !== proof.form || item.frequency !== '1' ||
+      !(item.form === '837P' || (item.form === '837I' && item.facility === '13'))) return false;
+  const matches = item.lines.filter(l => l.number === rate.line);
+  const line = matches[0];
+  if (matches.length !== 1 || !line?.dates[0]) return false;
+  const { service, modifiers, date, location, setting } = rate;
+  return isDeepStrictEqual({line: rate.line, service, modifiers, date, location, setting},
+    submittedRateFields(item, line)) && isDeepStrictEqual(proof.lines, item.lines.map(l => ({
+      line: l.number, billedCents: l.cents, units: l.units, dates: l.dates,
+    })));
+}
+
 type Signature = {
   actor: string; employee_id: string | null; employee_role: string | null;
   entity: string; entity_id: string; action: string; at: Date;
@@ -58,9 +88,10 @@ export async function invalidCodingHistory(
     const inScope = (e: Evidence) => e.owner === 'pricing' && e.organization === policy.organization &&
       e.group === policy.group && e.archive === scope.archive && !!scope.assignmentHash &&
       e.assignmentHash === scope.assignmentHash;
-    const line = proof.rateEvidence?.line;
+    const line = proof?.rateEvidence?.line;
     const source = request.outcome === 'SOURCE_CODING';
     if (!line || proof.gate?.line !== line || !inScope(proof) || !request.confirmed || (!source && request.outcome !== 'INTERNAL_MAPPING') ||
+        (scope.submitted && !matchesSubmission(proof, scope.submitted)) ||
         !signed(request.event, original.id, request.outcome) ||
         !original.steps.some(s => signed(s.event, original.id, 'INSPECT') &&
           s.event.employee_id === request.event.employee_id && s.event.at <= request.event.at)) {

@@ -1771,6 +1771,47 @@ await browserSandbox(async ({ url, db, root }) => {
             assert.equal(inbox.rows.filter(r => r.reason === held.reason).length, 1);
             await assert.rejects(w.command(signer, request(row)), /REVIEW_NOT_ALLOWED/);
           };
+          // The request can predate the currently selected schedule revision.
+          // Keep the task and signatures intact while changing only its saved line evidence.
+          const saved = (await db.query(
+            'SELECT evidence FROM local_schedule_tasks WHERE id=$1', [requestId])).rows[0].evidence;
+          const replaceEvidence = evidence => db.query(
+            'UPDATE local_schedule_tasks SET evidence=$2 WHERE id=$1', [requestId, evidence]);
+          await db.query('ALTER TABLE local_schedule_tasks DISABLE TRIGGER preserve_schedule_tasks');
+          try {
+            for (const patch of [
+              {service: 'WRONG'}, {modifiers: ['XX']}, {date: '2000-01-01'},
+              {location: 'INVALID'}, {setting: saved.form === '837P' ? 'OUTPATIENT' : 'PROFESSIONAL'},
+            ]) {
+              await replaceEvidence({...saved, rateEvidence: {...saved.rateEvidence, ...patch}});
+              await verifyHold();
+              if (source && patch.service) {
+                await page.reload();
+                const selected = panel.locator('.schedule-row').filter({hasText: row.taskId.slice(0,8)});
+                await selected.click();
+                await panel.getByText('Coding history could not be verified').waitFor();
+                await selected.click();
+                await filter.selectOption('Waiting');
+                await selected.getByText(/Operations review needed/).waitFor();
+                assert.equal(await panel.getByLabel('Finding', {exact:true}).count(), 0);
+                await selected.click();
+                await panel.getByText('Coding history could not be verified').waitFor();
+              }
+            }
+            for (const patch of [{units:'9999'}, {billedCents: -1}, {dates: []}]) {
+              const lines = saved.lines.map(l => l.line === saved.rateEvidence.line ? {...l, ...patch} : l);
+              await replaceEvidence({...saved, lines});
+              await verifyHold();
+            }
+            await replaceEvidence({...saved, form: saved.form === '837P' ? '837I' : '837P'});
+            await verifyHold();
+          } finally {
+            await replaceEvidence(saved);
+            await db.query('ALTER TABLE local_schedule_tasks ENABLE TRIGGER preserve_schedule_tasks');
+          }
+          const restored = (await w.inbox(signer, row.fingerprint)).rows.find(r => r.taskId === row.taskId);
+          assert.deepEqual(restored.codingHistory, updated.codingHistory);
+          assert.equal(restored.archiveCheck, 'VERIFIED');
           await db.query('ALTER TABLE audit_events DISABLE TRIGGER preserve_schedule_audit');
           const changeRole = role => db.query(
             'UPDATE audit_events SET employee_role=$2 WHERE id=(SELECT event_id FROM local_coding_events WHERE request_id=$1 AND sequence=5)',
