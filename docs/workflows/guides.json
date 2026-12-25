@@ -388,7 +388,7 @@
       [
         "Assigned specialist",
         "Investigate the gap",
-        "Use verified evidence if assistance stops. If evidence is unavailable, keep the hold. Check a missing confirmation against signed history before continuing."
+        "Use verified evidence if assistance stops. Keep the hold if evidence is missing. If the assigned team or confirmation differs from signed history, ask Operations to verify the handoff."
       ],
       [
         "Claims Review",

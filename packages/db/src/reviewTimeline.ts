@@ -313,9 +313,28 @@ async function reviewActions(tx: Prisma.TransactionClient, claim: string) {
 
 // A restored claim flag alone cannot prove a specialist returned a finding.
 // Use the same signed records as the audit export, including manual handoffs.
+type ReviewState = { id: string; version: number; receipt: { sha256: string } };
+
 export async function requireClosedReview(
+  tx: Prisma.TransactionClient, claim: ReviewState, events: { revision: number }[],
+) {
+  if ((await verifiedRouting(tx, claim, events)).specialist) throw Error('REVIEW_BLOCKED');
+}
+
+// The current role check uses the claim projection. Before recording any new
+// decision, reconcile that projection with the signed chain under the same lock.
+export async function requireReviewRouting(
   tx: Prisma.TransactionClient,
-  claim: { id: string; version: number; receipt: { sha256: string } },
+  claim: ReviewState & { owner: string | null; escalated: boolean; events: { revision: number }[] },
+) {
+  const { owner, specialist } = await verifiedRouting(tx, claim, claim.events);
+  if (owner !== claim.owner || Boolean(specialist) !== claim.escalated)
+    throw Error('INVALID_HISTORY');
+}
+
+async function verifiedRouting(
+  tx: Prisma.TransactionClient,
+  claim: ReviewState,
   events: { revision: number }[],
 ) {
   const actions = await reviewActions(tx, claim.id);
@@ -342,8 +361,8 @@ export async function requireClosedReview(
       specialist = row.owner;
     } else if (specialist && row.owner !== specialist) throw Error('INVALID_HISTORY');
   }
-  if (specialist) throw Error('REVIEW_BLOCKED');
   await checkedInvestigationSteps(tx, [claim.id]);
+  return { specialist, owner: actions.at(-1)?.owner ?? null };
 }
 
 // One claim, one repeatable database snapshot. Never infer an employee by timestamp.

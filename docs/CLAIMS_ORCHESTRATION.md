@@ -146,6 +146,8 @@ Run the guided suite and managed processing drill with disposable inputs to chec
 
 ## Assisted referral and specialist note audit
 
+Before a manual update or an assisted confirmation, the local claims service checks the revision sequence, signed referrals, transfers, specialist findings and returns under the claim batch lock. The latest assignment and open referral must agree with the current claim. If history is incomplete or predates signed review links, Operations must verify the source records before another decision. A restored owner field alone cannot authorize a transfer. Keep the original hold and do not resend a decision after an uncertain response without checking its audit entry.
+
 Operations stores a review confirmation before presenting the suggestion. To trace the final save, match the review ID on the REVIEWED row to the referral or note in the same claim history CSV. A reviewed row alone proves evidence inspection was confirmed. A decline ends that review. An unlinked historical note cannot establish a prior sign-off. Edited findings use the manual path. A referral, note or return never releases funds.
 
 Apply the assisted sign-off migration with the updated API and web client before accepting new assisted writes. Refresh existing sessions. Older clients cannot save unlinked assisted actions. Keep manual review available. No historical review ID is inferred from timing.

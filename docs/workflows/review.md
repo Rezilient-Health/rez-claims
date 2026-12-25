@@ -21,7 +21,10 @@ Integrity --> N
 A --> Session{Same employee, role and workspace before each review write commits?}
 Session -->|No| Rollback[Roll back decision, claim changes and audit together. Reload current evidence]
 Rollback --> A
-Session -->|Yes| Save[Retain only the confirmed action and its audit history]
+Session -->|Yes| Route{Do signed actions account for each revision, owner and open referral?}
+Route -->|No| Repair[Stop the update. Operations checks the audit trail and assigned team]
+Repair --> Rollback
+Route -->|Yes| Save[Retain only the confirmed action and its audit history]
 Save --> History{Authorized claim history matches findings, reasons, signed reviews and ledger postings?}
 History -->|Yes| Export[Allow scoped audit CSV without notes or patient details]
 History -->|No| Stop[Withhold download and refresh the claim]
