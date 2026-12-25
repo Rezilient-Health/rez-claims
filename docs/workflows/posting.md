@@ -20,7 +20,10 @@ E -->|Partial, zero or excess| G[Investigate payment discrepancy]
 T{Verified earlier report for this service and event?}
 T -->|No| C
 T -->|Yes| H[Compare original posted amount and independent bank return]
-E -->|Full| I[Compare bank, ledger and payment trace]
+E -->|Full| History{Approval, reservation, settlement, 835 release and acknowledgment verified before reconciliation?}
+History -->|Missing, conflicting or reused| Conflict[Route disputed history to Finance under RP-1802 and withhold sign-off]
+Conflict --> C
+History -->|Yes| I[Compare submitted charges, allowance, ledger, bank, 835 and posted amounts]
 I --> Independent{Posting source and events independent of batch, claim, document and bank IDs?}
 Independent -->|No| C
 Independent -->|Yes| J{All amounts agree?}

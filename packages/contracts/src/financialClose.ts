@@ -38,6 +38,62 @@ const report = z.strictObject({
     .min(1),
 });
 
+// Recheck the snapshot at the Finance boundary. Revisions order the journal
+// because document and event timestamps can come from different clocks.
+function closeHistoryAgrees(
+  run: LocalRuns[number],
+  claim: LocalRuns[number]['claims'][number],
+  reviewedAt: string,
+) {
+  const cutoff = Date.parse(reviewedAt);
+  const doc = claim.documents.find(d => d.kind === '835');
+  if (!['INITIATION', 'SETTLEMENT'].includes(run.trigger) ||
+      !doc?.sentAt || !doc.respondedAt || !doc.sha256 || !/^[a-f0-9]{64}$/.test(doc.sha256) || !doc.summary ||
+      !remittanceLinesAgree(claim) || doc.requested || claim.pendingReply ||
+      !z.iso.datetime().safeParse(doc.sentAt).success ||
+      !z.iso.datetime().safeParse(doc.respondedAt).success ||
+      Date.parse(doc.sentAt) > Date.parse(doc.respondedAt) || Date.parse(doc.respondedAt) > cutoff)
+    return false;
+  const unique = (action: string) => {
+    const matches = claim.events.filter(e => e.action === action);
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  const approval = unique('APPROVE'), reserve = unique('RESERVE'), initiation = unique('INITIATE');
+  const settlement = unique('SETTLE'), release = unique('REMITTANCE_SENT');
+  const reply = unique('999_ACCEPTED'), close = unique('RECONCILE');
+  if (!approval || !reserve || !initiation || !settlement?.bank_reference || !release || !reply || !close ||
+      approval.actor !== 'simulated reviewer' || reserve.actor !== 'simulated approver' ||
+      !approval.actor_id || !reserve.actor_id || approval.actor_id.toLowerCase() === reserve.actor_id.toLowerCase() ||
+      approval.amount !== doc.summary.amount || !approval.consumedAt ||
+      !z.iso.datetime().safeParse(approval.consumedAt).success || Date.parse(approval.consumedAt) > cutoff ||
+      initiation.actor !== 'local bank' || settlement.actor !== 'local bank' ||
+      release.actor !== 'worker' || reply.actor !== 'synthetic gateway' || close.actor !== 'simulated finance' ||
+      claim.events.some(e => ['999_REJECTED', 'TA1_REJECTED'].includes(e.action))) return false;
+  const history = [approval, reserve, initiation, settlement, release, reply, close];
+  const revisions = history.map(e => e.revision ?? 0);
+  if (history.some(e => !z.iso.datetime().safeParse(e.at).success || Date.parse(e.at) > cutoff) ||
+      new Set(revisions).size !== history.length ||
+      revisions.some(r => !Number.isSafeInteger(r) || r <= 0 || r > claim.version)) return false;
+  const milestone = run.trigger === 'SETTLEMENT' ? settlement : initiation;
+  if (!(approval.revision! < reserve.revision! && reserve.revision! < initiation.revision! &&
+        initiation.revision! < settlement.revision! && settlement.revision! < close.revision! &&
+        milestone.revision! < release.revision! && release.revision! < reply.revision! &&
+        reply.revision! < close.revision!)) return false;
+
+  // Local releases have one bank reference and one document per claim.
+  // Check the entire run, even when Finance selected only one claim.
+  const bank = settlement.bank_reference.toLowerCase();
+  if (claim.bankDispatch && (claim.bankDispatch.state !== 'ACCEPTED' ||
+      claim.bankDispatch.reference.toLowerCase() !== bank)) return false;
+  return !run.claims.some(other =>
+    other.documents.some(d => d !== doc && (d.id.toLowerCase() === doc.id.toLowerCase() ||
+      (d.kind === '835' && d.sha256 === doc.sha256))) ||
+    other.events.some(e => (e !== settlement && e.bank_reference?.toLowerCase() === bank) ||
+      (e.action === 'PAYMENT_RETURNED' && e.evidence_ref?.toLowerCase() === bank)) ||
+    (other !== claim && other.bankDispatch && other.bankDispatch.state !== 'PENDING' &&
+      other.bankDispatch.reference.toLowerCase() === bank));
+}
+
 // Internal comparison only. The authenticated host supplies the fresh run and
 // claim grant. Local 835 summaries use ordinal lines and no member liability.
 export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input?: unknown) {
@@ -65,6 +121,8 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
     row.verification === 'Needs verification'
   )
     return hold('Verify ledger, payment approval and bank history');
+  if (row.verification === 'Verified' && !closeHistoryAgrees(run, claim, auth.reviewedAt))
+    return hold('Verify the settlement, 835 publication, acknowledgment and reconciliation history');
   if (row.returnedCents) return hold('Review the bank return and prior posting before recovery');
   if (
     !row.reference ||
@@ -217,6 +275,7 @@ export function postingPosition(
       !run.funded ||
       registerOnHold(run) ||
       !ledgerMatches(run) ||
+      (check.route === 'FINANCE_DISPUTE' && !item.returnedCents && !('evidence' in check)) ||
       item.verification === 'Needs verification'
     )
       throw Error('VERIFY_REGISTER');
@@ -229,6 +288,10 @@ export function postingPosition(
       billed,
       allowed,
       adjusted: billed - allowed,
+      // Show a verified remittance even before posting arrives. Never infer
+      // its amount from the bank or treat a pending release as zero.
+      remitted: item.verification === 'Verified'
+        ? claim.documents.find(d => d.kind === '835')!.summary!.amount : null,
       paid: item.paidCents,
       returned: item.returnedCents,
       outstanding: item.outstandingCents,
@@ -284,6 +347,7 @@ export function postingPosition(
       | 'allowed'
       | 'adjusted'
       | 'paid'
+      | 'remitted'
       | 'returned'
       | 'outstanding'
       | 'posted'
@@ -302,6 +366,7 @@ export function postingPosition(
       adjusted: sum('adjusted'),
       paid: sum('paid'),
       returned: sum('returned'),
+      remitted: rows.some(r => r.remitted === null) ? null : sum('remitted'),
       outstanding: sum('outstanding'),
       unknown,
       posted: unknown ? null : sum('posted'),
