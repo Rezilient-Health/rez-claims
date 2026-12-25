@@ -12,7 +12,7 @@ import {
   type PlanImpactRow,
   type PlanEvent,
 } from '@rez-claims/contracts';
-import { resolvePlan, type Enrollment } from '@rez-claims/domain';
+import { inconsistentPublications, resolvePlan, type Enrollment } from '@rez-claims/domain';
 import { isDeepStrictEqual } from 'node:util';
 import { Prisma } from './generated/prisma/client.js';
 
@@ -101,6 +101,10 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         ...(entry.confirmed_base != null && {confirmedBase:entry.confirmed_base}) }];
     });
   const rows: PlanImpactRow[] = [];
+  const asOf = new Date().toISOString();
+  if (inconsistentPublications(lib.events, asOf).some(other =>
+    samePlan(line, other) && other.reference.start <= rule.end && rule.start <= other.reference.end))
+    conflicts.push('Benefits must reconcile a publication with its original proposal before approval.');
   for (const prior of requests) {
     if (prior.id === target || prior.decision?.action === 'reject' || !samePlan(line, prior.line))
       continue;
@@ -158,7 +162,6 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
     orderBy: { id: 'asc' },
   });
   const invalidLinks = await patientLinkIssues(tx,[...new Set(claims.map(c=>c.batch_id))]);
-  const asOf = new Date().toISOString();
   const evidence: unknown[] = [];
   for (const c of claims) {
     const linked = links.has(c.id);
@@ -240,6 +243,9 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           row.reason = current.status;
         } else if (active.group !== line.group || active.plan !== rule.plan) {
           row.reason = 'Different employer group or plan';
+        } else if (current.publicationMismatch) {
+          row.status = 'unresolved';
+          row.reason = 'Publication does not match the original proposal';
         } else if (c.claim_state === 'REJECTED') {
           row.reason = 'Rejected at intake';
         } else if (

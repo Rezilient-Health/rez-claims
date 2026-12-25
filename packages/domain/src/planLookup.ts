@@ -8,6 +8,38 @@ export type Enrollment = {
   personId: string;
   recordedAt: string;
 };
+// A damaged decision can disagree on either side of the employer boundary.
+// Block only affected lines and never return the other party's terms.
+export function inconsistentPublications(events: PlanEvent[], asOf: string) {
+  const proposals = new Map(events.filter(e => e.action === 'propose').map(e => [e.id, e]));
+  const known = (at: string) => Date.parse(at) <= Date.parse(asOf);
+  const affected: PlanEvent['line'][] = [];
+  const decisions = new Map<string, PlanEvent[]>();
+  for (const event of events) {
+    if ((event.action !== 'publish' && event.action !== 'reject') || !known(event.at)) continue;
+    const list = decisions.get(event.request) ?? [];
+    list.push(event);
+    decisions.set(event.request, list);
+  }
+  for (const [id, rows] of decisions) {
+    const proposal = proposals.get(id);
+    if (proposal && !known(proposal.at)) continue;
+    for (const decision of rows) {
+      if (decision.action !== 'publish') continue;
+      const a = proposal?.line, b = decision.line;
+      if (proposal && a && rows.length === 1 && proposal.request === proposal.id &&
+          proposal.version === decision.version && Date.parse(proposal.at) <= Date.parse(decision.at) &&
+          a.group === b.group && a.service === b.service &&
+          a.reference.plan === b.reference.plan && a.reference.kind === b.reference.kind &&
+          a.reference.section === b.reference.section && a.reference.version === b.reference.version &&
+          a.reference.start === b.reference.start && a.reference.end === b.reference.end) continue;
+      if (a) affected.push(a);
+      affected.push(b);
+    }
+  }
+  return affected;
+}
+
 export function resolvePlan(
   events: PlanEvent[],
   coverage: Enrollment[],
@@ -30,7 +62,10 @@ export function resolvePlan(
   const { group, plan } = eligible[0]!;
   if (line.submittedGroup !== undefined && line.submittedGroup !== group)
     return { status: 'Group conflict' } as const;
-  const versions = planRequests(events).filter(
+  if (inconsistentPublications(events, asOf).some(line =>
+    line.group === group && line.service === service && line.reference.plan === plan && active(line.reference)))
+    return { group, plan, status: 'Conflicting provisions', publicationMismatch: true } as const;
+  const versions = planRequests(events.filter(e => known(e.at))).filter(
     (e) =>
       e.decision?.action === 'publish' &&
       known(e.at) &&
