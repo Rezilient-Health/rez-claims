@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 1.8 Role-specific review · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 2.1 Original claim linkage · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 2.1 Original claim linkage · RP-1724
+
+Reproduced a second receipt reaching void confirmation after a partial restore lost the original lookup. [Recorded original references](SCHEDULE_PROCESSING.md#restoring-original-links) now protect the same claim and F8 across files before creating a link. The existing [original verification route](workflows/schedule-gates.md) stays in force.
+
+## December 24 · 1.9 Coding ownership · RP-1801
+
+Reviewed the [coding ownership proposal](DECISIONS.md#coding-ownership-proposal--rp-1801--december-21-2026). Claims Operations still needs written agreement for R08. No automatic denial or external assignment is authorized.
 
 ## December 24 · 1.8 Role-specific review · RP-1743
 
@@ -1045,15 +1053,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.7 Revenue Integrity · PR #411 |
-| Current item | 1.8 Role-specific review · RP-1743 |
+| Previous item | 1.8 Role-specific review · PR #412 |
+| Current item | 2.1 Original claim linkage · RP-1724 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-queue-recheck / edf96206 |
-| Scope / paths | E2 · Role-specific review |
-| Next concrete step | Review coding ownership boundaries and the remaining approval questions. Verify replacement linkage independently of partner sign-off. |
-| Next item in phase | 1.9 Coding ownership · RP-1801 |
-| Next queued package | 1.9 Coding ownership · RP-1801 |
+| Branch / base | work/rp-1724-restored-originals / b39fe793 |
+| Scope / paths | B2 · Original claim linkage |
+| Next concrete step | Recheck frequency 7 fee schedule comparisons, including omitted and removed lines. Verify main after merge. |
+| Next item in phase | 2.2 Unpaid replacement comparison · RP-1736 |
+| Next queued package | 2.2 Unpaid replacement comparison · RP-1736 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 569 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

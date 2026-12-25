@@ -96,6 +96,14 @@ For managed corrections, match the verified 837 reference to the assigned origin
 
 A conflict routes to Claims Review for source confirmation. Retain the original, hold the incoming correction and obtain the verified original ID and payer reference before reprocessing. No comparison, void, reversal or payment is authorized by this check. Historical replacement and unpaid void evidence with both identifiers is carried forward. Older records missing the control still require verification against the archive. There is no automatic correction of an erroneous existing link.
 
+### Restoring original links
+
+When a lookup is missing, the managed processor checks prior task evidence under the same employer and group lock before creating a link. The original claim ID must remain unique across forms. The F8 payer control is scoped to its form. A conflicting pair or a second receipt using an existing pair goes to Claims Review. Prior financial activity keeps the Finance verification requirement.
+
+New managed tasks retain the verified F8 alongside the original ID, including paid cases. Existing signed evidence is unchanged. When an older task and the restored lookup both lack a control, the archived 837 is required to reconstruct it. Operations must reconcile missing historical controls against that archive before admitting a restored environment. An absent control cannot rule out reuse under a different original ID.
+
+Run `node scripts/managed-processing.mjs` with a disposable database. The test removes paid and unpaid lookups, retries the same pair from another receipt, changes each side independently and verifies that a held submission cannot establish a new link.
+
 ## Unpaid replacements
 
 Replacement comparisons are off unless an active profile explicitly sets `replacementComparison` to `true`. Omit that field to disable it. Professional or outpatient processing must also be enabled for the submitted setting. Supply an independently verified `unpaidOriginal` on the assigned receipt with original ID, payerControl, form, billed cents and explicit NONE values for payment and remit. Absence of a bank record alone cannot establish this status.

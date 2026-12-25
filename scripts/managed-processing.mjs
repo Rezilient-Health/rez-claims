@@ -1877,6 +1877,34 @@ await browserSandbox(async ({ url, db, root }) => {
       assert.ok(!result.evidence.unpaidVoid && !result.evidence.settlement);
       assert.deepEqual(result.evidence.gate.matches, []);
     }
+    // A partial restore can omit the lookup while preserving the immutable task.
+    // A second receipt must never take ownership of that historical pair.
+    const historical = await freshVoid('000009950', 'SYN-HIST', 'SYN-HIST-F8');
+    assert.equal(historical.evidence.followup, 'CONFIRM_VOID');
+    await db.query('ALTER TABLE local_original_links DISABLE TRIGGER preserve_original_links');
+    try {
+      assert.equal((await db.query('DELETE FROM local_original_links WHERE task_id=$1', [historical.taskId])).rowCount, 1);
+      assert.equal((await db.query(
+        "DELETE FROM local_original_links WHERE original='SYN-P' AND payer_control='SYN-ORIGINAL'",
+      )).rowCount, 1);
+    } finally {
+      await db.query('ALTER TABLE local_original_links ENABLE TRIGGER preserve_original_links');
+    }
+    for (const [serial, original, f8] of [
+      ['000009951', 'SYN-HIST', 'SYN-HIST-F8'],
+      ['000009952', 'SYN-HIST', 'SYN-NEW-F8'],
+      ['000009953', 'SYN-OTHER', 'SYN-HIST-F8'],
+      ['000009954', 'SYN-OTHER-PAID', 'SYN-ORIGINAL'],
+    ]) {
+      const held = await freshVoid(serial, original, f8);
+      assert.equal(held.evidence.followup, 'VERIFY_ORIGINAL');
+      assert.equal(held.evidence.owner, 'reviewer');
+      assert.ok(!held.evidence.unpaidVoid && !held.evidence.settlement);
+      assert.deepEqual(held.evidence.gate.matches, []);
+    }
+    assert.equal((await db.query(
+      "SELECT task_id FROM local_original_links WHERE original='SYN-HIST' OR payer_control='SYN-HIST-F8'",
+    )).rowCount, 0);
     const afterOffset = await freshVoid('000009946', 'SYN-VOID-OLD', 'SYN-VOID');
     assert.equal(afterOffset.evidence.followup, 'VERIFY_PRIOR_FINANCES');
     assert.equal(afterOffset.evidence.owner, 'finance');
