@@ -32,7 +32,19 @@ export function arrivals(main, history) {
   return landed;
 }
 
-export function reconcile({ links, candidate, main, ancestors, landed, pulls, runs, paginated = false }) {
+function validationJob(job) {
+  if (!job.detailsUrl?.startsWith(prefix)) return null;
+  const match = job.detailsUrl.slice(prefix.length).match(/^([1-9]\d*)\/job\/([1-9]\d*)$/);
+  return match && { run: Number(match[1]), id: match[2] };
+}
+
+function directReview(run) {
+  const ids = run?.pullNumbers;
+  return Array.isArray(ids) && ids.length === 1 && Number.isSafeInteger(ids[0]) && ids[0] > 0
+    ? ids[0] : undefined;
+}
+
+export function reconcile({ links, candidate, main, ancestors, landed, pulls, runs, paginated = false, readHistorical }) {
   assert.ok(ancestors.has(candidate) && landed.get(main) === main);
   const byNumber = new Map(pulls.map((p) => [p.number, p]));
   const byRun = new Map(runs.map((r) => [r.databaseId, r]));
@@ -61,44 +73,70 @@ export function reconcile({ links, candidate, main, ancestors, landed, pulls, ru
     nextGreen.set(id, next);
     if (push(id)?.result === 'success') next = push(id);
   }
+  // Check rollups belong to commits and may be identical for separate PRs.
+  const headCounts = new Map();
+  for (const { headRefOid } of pulls)
+    headCounts.set(headRefOid, (headCounts.get(headRefOid) ?? 0) + 1);
+  const newestReview = new Map();
+  for (const run of runs) {
+    const number = directReview(run);
+    if (run.event !== 'pull_request' || byNumber.get(number)?.headRefOid !== run.headSha) continue;
+    if (!newestReview.has(number) || newestReview.get(number).databaseId < run.databaseId)
+      newestReview.set(number, run);
+  }
+  const recovered = new Map();
   const review = (number) => {
     const pr = byNumber.get(number);
     if (!pr) return { number, state: 'UNKNOWN', gaps: ['Missing PR'] };
     const head = pr.headRefOid;
     assert.match(head, sha);
-    const checks = pr.statusCheckRollup ?? [];
-    const jobs = checks
-      .filter(
-        (j) =>
-          j.name === 'check' &&
-          j.workflowName === 'Validate framework' &&
-          j.detailsUrl?.startsWith(prefix),
-      )
-      .map((job) => ({
-        job,
-        run: byRun.get(Number(job.detailsUrl.slice(prefix.length).split('/')[0])),
-      }))
-      .filter(({ run }) => run?.event === 'pull_request' && run.headSha === head)
-      .sort((a, b) => b.run.databaseId - a.run.databaseId);
-    const latest = jobs[0];
-    // Unmatched jobs may be newer than the retained history window.
-    // A previous green run cannot substitute for an unverified job.
-    const incomplete = checks.some((j) => {
-      if (j.name !== 'check' || j.workflowName !== 'Validate framework') return false;
-      const id =
-        j.detailsUrl?.startsWith(prefix) && Number(j.detailsUrl.slice(prefix.length).split('/')[0]);
-      const run = byRun.get(id);
-      return !run || run.headSha !== head;
-    });
-    const headCheck = proof(latest?.run);
-    // Reruns can leave multiple job observations for the same workflow run.
-    // Keep the run for investigation, but never present a contested pass.
-    if (headCheck?.result === 'success' && (incomplete || jobs.some(({ run, job }) =>
-      run.databaseId === latest.run.databaseId &&
-      (job.status !== 'COMPLETED' || job.conclusion !== 'SUCCESS')
-    ))) {
-      headCheck.runResult = headCheck.result;
-      headCheck.result = 'unverified';
+    const checks = (pr.statusCheckRollup ?? []).filter(j =>
+      j.name === 'check' && j.workflowName === 'Validate framework');
+    const jobs = [];
+    let incomplete = false;
+    for (const job of checks) {
+      const run = byRun.get(validationJob(job)?.run);
+      if (!run || run.headSha !== head) {
+        incomplete = true;
+        continue;
+      }
+      // A main push can share the SHA. Its result belongs to mainCheck only.
+      const associated = directReview(run);
+      if (run.event !== 'pull_request' || (associated && associated !== number)) continue;
+      let tested;
+      if (readHistorical && pr.state !== 'OPEN' && headCounts.get(head) > 1 &&
+          Array.isArray(run.pullNumbers) && run.pullNumbers.length === 0) {
+        const { id } = validationJob(job);
+        if (!recovered.has(id)) recovered.set(id, readHistorical(id));
+        const recorded = recovered.get(id);
+        if (recorded?.head === head && recorded.pull) {
+          if (recorded.pull !== number) continue;
+          tested = recorded;
+        }
+      }
+      jobs.push({ job, run, tested });
+    }
+    // The run list can advance before the corresponding job appears in the rollup.
+    const latest = jobs.reduce((last, { run }) =>
+      !last || run.databaseId > last.databaseId ? run : last, newestReview.get(number));
+    const headCheck = proof(latest);
+    if (headCheck) {
+      const historical = ['MERGED', 'CLOSED'].includes(pr.state) && headCounts.get(head) === 1 &&
+        Array.isArray(latest.pullNumbers) && latest.pullNumbers.length === 0;
+      const selected = jobs.filter(({ run }) => run === latest);
+      const recoveredJob = selected.length === 1 && selected[0].tested;
+      headCheck.association = directReview(latest) === number ? 'direct' :
+        historical ? 'unique historical head' : recoveredJob ? 'checkout' : 'ambiguous';
+      if (recoveredJob) {
+        headCheck.tested = recoveredJob;
+        headCheck.job = selected[0].job.detailsUrl;
+      }
+      const contested = incomplete || !selected.length || selected.some(({ job }) =>
+        job.status !== 'COMPLETED' || job.conclusion !== 'SUCCESS');
+      if (headCheck.association === 'ambiguous' || (headCheck.result === 'success' && contested)) {
+        headCheck.runResult = headCheck.result;
+        headCheck.result = 'unverified';
+      }
     }
     const merge = pr.state === 'MERGED' ? (pr.mergeCommit?.oid ?? null) : null;
     const landedAt = merge ? (landed.get(merge) ?? null) : null;
@@ -233,7 +271,14 @@ export function checkoutRevision(log) {
   const merge = step[at + 2];
   if (step[at + 1] !== '[command]/usr/bin/git log -1 --format=%H' ||
       !sha.test(merge) || !merge.startsWith(match[1])) return null;
-  return { merge, head: match[2], base: match[3] };
+  const tested = { merge, head: match[2], base: match[3] };
+  const fetches = step.filter(line => line.startsWith('[command]/usr/bin/git ') &&
+    line.includes(' fetch ') && line.includes('refs/remotes/pull/'));
+  if (!fetches.length) return tested;
+  const fetch = fetches[0].match(/ origin \+([a-f0-9]{40}):refs\/remotes\/pull\/([1-9]\d*)\/merge$/);
+  if (fetches.length !== 1 || step.indexOf(fetches[0]) >= at || !fetch ||
+      fetch[1] !== merge || !Number.isSafeInteger(Number(fetch[2]))) return null;
+  return { ...tested, pull: Number(fetch[2]) };
 }
 
 export function checkOpenBases(report, pulls, runs, readJob, tree) {
@@ -244,18 +289,24 @@ export function checkOpenBases(report, pulls, runs, readJob, tree) {
     const pr = open.get(number);
     const row = { number, base: pr.baseRefOid, head: pr.headRefOid };
     if (!passed.has(number)) return { ...row, status: 'head unverified' };
-    const jobs = (pr.statusCheckRollup ?? []).filter(j =>
-      j.name === 'check' && j.workflowName === 'Validate framework');
+    const jobs = (pr.statusCheckRollup ?? []).filter(j => {
+      if (j.name !== 'check' || j.workflowName !== 'Validate framework') return false;
+      const run = byRun.get(validationJob(j)?.run);
+      if (run && run.event !== 'pull_request') return false;
+      const associated = directReview(run);
+      return !associated || associated === number;
+    });
+    if (!jobs.length) return { ...row, status: 'PR association unverified' };
     const url = jobs[0]?.detailsUrl;
-    const job = url?.startsWith(prefix) && url.slice(prefix.length).match(/^[1-9]\d*\/job\/([1-9]\d*)$/);
+    const job = jobs[0] && validationJob(jobs[0]);
     if (!sha.test(row.base) || jobs.length !== 1 || !job)
       return { ...row, status: 'job unverified' };
-    const run = byRun.get(Number(job[0].split('/')[0]));
-    if (!run?.pullNumbers?.includes(number))
+    if (directReview(byRun.get(job.run)) !== number)
       return { ...row, job: url, status: 'PR association unverified' };
-    const tested = readJob(job[1]);
+    const tested = readJob(job.id);
     if (!tested) return { ...row, job: url, status: 'checkout unavailable' };
     const evidence = { ...row, job: url, tested };
+    if (tested.pull && tested.pull !== number) return { ...evidence, status: 'PR association unverified' };
     if (tested.head !== row.head) return { ...evidence, status: 'head changed' };
     if (tested.base === row.base) return { ...evidence, status: 'exact' };
     const before = tree(tested.base), current = tree(row.base);
@@ -305,20 +356,21 @@ export function collect(packet, checkouts = false) {
   );
   const runs = validationPages(output);
   const links = packet.packages.flatMap((p) => p.references.flatMap((r) => r.reviewLinks));
+  const job = id => {
+    try {
+      const log = execFileSync('gh', ['api', 'repos/' + repo + '/actions/jobs/' + id + '/logs'], {
+        encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      return checkoutRevision(log);
+    } catch {
+      return null;
+    }
+  };
   const report = reconcile({
     links, candidate: packet.commit, main, ancestors, landed, pulls, runs, paginated: true,
+    readHistorical: checkouts ? job : undefined,
   });
   if (checkouts) {
-    const job = id => {
-      try {
-        const log = execFileSync('gh', ['api', 'repos/' + repo + '/actions/jobs/' + id + '/logs'], {
-          encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
-        });
-        return checkoutRevision(log);
-      } catch {
-        return null;
-      }
-    };
     const tree = id => {
       try {
         return execFileSync('git', ['rev-parse', '--verify', id + '^{tree}'], {

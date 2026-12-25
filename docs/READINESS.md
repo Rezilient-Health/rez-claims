@@ -43,9 +43,16 @@ node scripts/release-review.mjs --github > .local/release-evidence.json
 
 Read `ci.openHeads` for all open PR numbers in the repository, including work outside the candidate. Each PR appears once. A pass requires a matching successful run and completed, successful job evidence at the exact head. Missing, cancelled or conflicting checks stay unverified. If a successful run conflicts with the job evidence, `headCheck.runResult` preserves the original run outcome and `headCheck.result` shows `unverified`. Check the linked run before relying on it. A pass does not establish a merge, acceptance or authority to deploy.
 
+GitHub can show the same checks on several PRs that share a commit. Read `headCheck.association` alongside the result.
+
+- **Direct** means the validation run identifies just that PR. Open reviews require this match. A newer linked run takes precedence even while its job is absent from the check list. A successful run still needs a completed, successful job.
+- **Unique historical head** means GitHub returned an empty PR list on a closed or merged review and only that PR has the commit as its head in the collected history. This preserves historical evidence without asserting a direct link.
+- **Checkout** applies to historical shared heads in the optional log review. The initial fetch must name the PR and the exact merge commit printed by Git. Confirm the recorded head and base in `headCheck.tested`. This evidence does not establish a successful main push.
+- **Ambiguous** means the run cannot establish a result for that PR. Preserve the original outcome in `runResult` and obtain independent evidence before relying on it. A run explicitly linked to another PR is excluded.
+
 ### Check the base before merging a stack
 
-Run `node scripts/release-review.mjs --checkouts` from the clean candidate when reviewing a stack. This adds `ci.openBases` to the GitHub snapshot. It reads the existing job log for each passing open head with a single matching job and PR association. It retains only commit references and the job URL. No Actions run is started. Log access is optional. Use `--github` for the metadata-only report.
+Run `node scripts/release-review.mjs --checkouts` from the clean candidate when reviewing a stack. This adds `ci.openBases` to the GitHub snapshot. It reads the existing job log for each passing open head with a single matching job and PR association. It also checks historical jobs when multiple reviews share one head and the run has an empty PR list. It retains only the PR number, commit references and the job URL. No Actions run is started. Log access is optional. Use `--github` for the metadata-only report.
 
 - **Exact** means the checkout recorded the same base and head commits. Check the actual diff and target branch before merging.
 - **Same files** means the base commit changed but its Git tree matches. Review the changed history and any base-dependent checks. This remains in `needsReview`.

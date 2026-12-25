@@ -132,7 +132,7 @@ test('review distinguishes a stacked source from its first integration and prese
     mergeCommit: { oid: merge },
     statusCheckRollup: [job(1)],
   };
-  const runs = [run(1, head, 'pull_request'), run(2, landing, 'push', 'failure'), run(3, main)];
+  const runs = [{ ...run(1, head, 'pull_request'), pullNumbers: [11] }, run(2, landing, 'push', 'failure'), run(3, main)];
   const link = 'https://github.com/Rezilient-Health/rez-claims/pull/11';
   const collect = (patch = {}) =>
     reconcile({
@@ -158,6 +158,11 @@ test('review distinguishes a stacked source from its first integration and prese
   assert.equal(report.reviews[0].landedAt, landing);
   assert.equal(report.candidateMainCheck.result, 'success');
   assert.equal(collect({ runs: [...runs, run(4, landing)] }).withGaps, 0);
+  const integrated = collect({
+    pulls: [{ ...pr, statusCheckRollup: [job(1), job(6)] }],
+    runs: [...runs, run(6, head, 'push', 'failure')],
+  });
+  assert.equal(integrated.reviews[0].headCheck.result, 'success');
   const branch = collect({ candidate: head, ancestors: new Set([base, head]) });
   assert.equal(branch.candidateMainCheck, null);
   assert.equal(branch.includesCurrentMain, false);
@@ -186,13 +191,62 @@ test('review distinguishes a stacked source from its first integration and prese
     pulls: [{ ...pr, state: 'OPEN' }, { ...pr, number: 12, state: 'OPEN', statusCheckRollup: [failed] }],
   });
   assert.deepEqual(open.openHeads, { passed: [11], failed: [], pending: [], unverified: [12] });
+  // GitHub returns the same check rollup for two PRs sharing a head.
+  const shared = [11, 12].map(number => ({
+    ...pr, number, state: 'OPEN', statusCheckRollup: [job(1), job(7)],
+  }));
+  const second = { ...run(7, head, 'pull_request', 'failure'), pullNumbers: [12] };
+  const pair = collect({ pulls: shared, runs: [...runs, second] });
+  assert.deepEqual(pair.openHeads, { passed: [11], failed: [12], pending: [], unverified: [] });
+  assert.equal(pair.reviews[0].headCheck.association, 'direct');
+  for (const pullNumbers of [undefined, [], [12], [11, 12]]) {
+    const ambiguous = collect({ pulls: [{ ...pr, state: 'OPEN' }],
+      runs: [{ ...runs[0], pullNumbers }] });
+    assert.deepEqual(ambiguous.openHeads.unverified, [11]);
+  }
+  const archived = [{ ...runs[0], pullNumbers: [] }, ...runs.slice(1)];
+  assert.equal(collect({ runs: archived }).reviews[0].headCheck.association, 'unique historical head');
+  const repeated = collect({ runs: archived, pulls: [pr, { ...pr, number: 12 }] });
+  for (const row of [...repeated.reviews, ...repeated.unlinkedReviews]) {
+    assert.equal(row.headCheck.result, 'unverified');
+    assert.equal(row.headCheck.runResult, 'success');
+    assert.equal(row.headCheck.association, 'ambiguous');
+  }
+  const historical = shared.map(row => ({
+    ...row, state: 'MERGED', statusCheckRollup: [
+      job(1), { ...job(7), detailsUrl: job(7).detailsUrl.replace('/job/91', '/job/92') },
+    ],
+  }));
+  const reads = [];
+  const recovered = collect({
+    pulls: historical, runs: [...archived, { ...second, pullNumbers: [] }],
+    readHistorical(id) {
+      reads.push(id);
+      return { head, base, merge, pull: id === '91' ? 11 : 12 };
+    },
+  });
+  assert.deepEqual(reads, ['91', '92']);
+  assert.equal(recovered.reviews[0].headCheck.association, 'checkout');
+  assert.equal(recovered.reviews[0].headCheck.result, 'success');
+  assert.equal(recovered.unlinkedReviews[0].headCheck.result, 'failure');
+  for (const tested of [null, { head, base, merge }, { head: base, pull: 11 }]) {
+    const missing = collect({ pulls: historical, runs: archived, readHistorical: () => tested });
+    assert.equal(missing.reviews[0].headCheck.result, 'unverified');
+  }
+  for (const [status, conclusion, expected] of [
+    ['queued', null, 'pending'], ['completed', 'failure', 'failure'], ['completed', 'success', 'unverified'],
+  ]) {
+    const stale = collect({ runs: [...runs, { ...runs[0], databaseId: 8, status, conclusion }] });
+    assert.equal(stale.reviews[0].headCheck.result, expected);
+    assert.match(stale.reviews[0].headCheck.run, /runs\/8$/);
+  }
   const unrelated = 'f'.repeat(40);
   const separate = collect({
     pulls: [3, 4, 5, 6].map(number => ({
       ...pr, number, headRefOid: unrelated, state: 'OPEN', statusCheckRollup: [job(number + 10)],
     })),
-    runs: [...runs, run(13, unrelated, 'pull_request', 'failure'),
-      { ...run(14, unrelated, 'pull_request'), status: 'in_progress' },
+    runs: [...runs, { ...run(13, unrelated, 'pull_request', 'failure'), pullNumbers: [3] },
+      { ...run(14, unrelated, 'pull_request'), pullNumbers: [4], status: 'in_progress' },
       run(15, unrelated, 'pull_request', 'cancelled')],
   });
   assert.deepEqual(separate.openHeads, { passed: [], failed: [3], pending: [4], unverified: [5, 6] });
@@ -524,11 +578,22 @@ test('only the original checkout records the tested merge and both parents', () 
   ]) assert.equal(checkoutRevision(lines.join('\n')), null);
 });
 
+test('the initial fetch must identify the exact tested merge for historical attribution', () => {
+  const fetch = '[command]/usr/bin/git -c protocol.version=2 fetch --depth=2 origin +' +
+    merge + ':refs/remotes/pull/217/merge';
+  const read = (...lines) => checkoutRevision([checkout[0], ...lines, ...checkout.slice(1)].join('\n'));
+  assert.deepEqual(read(fetch), { head, base, merge, pull: 217 });
+  assert.equal(read(fetch, fetch), null);
+  assert.equal(read(fetch.replace(merge, head)), null);
+  assert.deepEqual(checkoutRevision([...checkout, '##[group]Run next', fetch].join('\n')),
+    { head, base, merge });
+});
+
 test('base review never credits a matching tree as an exact checkout', () => {
   const report = {openHeads: {passed: [1]}};
   const tested = { base, head, merge };
   const check = (patch, result = tested, tree = s => s) =>
-    checkOpenBases(report, [{ ...pull, ...patch }], [{databaseId:42,pullNumbers:[1]}], id => {
+    checkOpenBases(report, [{ ...pull, ...patch }], [{databaseId:42,event:'pull_request',pullNumbers:[1]}], id => {
       assert.equal(id, '71');
       return result;
     }, tree);
@@ -539,6 +604,7 @@ test('base review never credits a matching tree as an exact checkout', () => {
     [check({baseRefOid: merge}, tested, () => head), 'same files'],
     [check({baseRefOid: merge}, tested, () => null), 'tree unavailable'],
     [check({}, null), 'checkout unavailable'],
+    [check({}, { ...tested, pull: 2 }), 'PR association unverified'],
     [check({}, { ...tested, head: merge }), 'head changed'],
     [check({statusCheckRollup:[job,job]}), 'job unverified'],
     [check({statusCheckRollup:[{...job,detailsUrl:'other'}]}), 'job unverified'],
@@ -547,8 +613,13 @@ test('base review never credits a matching tree as an exact checkout', () => {
     assert.deepEqual(input.needsReview,[1]);
   }
   assert.deepEqual(report.openHeads.passed, [1]);
-  for (const pullNumbers of [undefined, [], [2]]) {
-    const other = checkOpenBases(report, [pull], [{databaseId:42, pullNumbers}], () => assert.fail(), () => assert.fail());
+  const foreign = { ...job, detailsUrl: job.detailsUrl.replace('42/job/71', '53/job/72') };
+  const shared = checkOpenBases(report, [{ ...pull, statusCheckRollup: [foreign, job] }],
+    [{databaseId:42, event:'pull_request', pullNumbers:[1]}, {databaseId:53, event:'pull_request', pullNumbers:[2]}],
+    id => { assert.equal(id, '71'); return tested; }, () => assert.fail());
+  assert.equal(shared.rows[0].status, 'exact');
+  for (const pullNumbers of [undefined, [], [2], [1, 2]]) {
+    const other = checkOpenBases(report, [pull], [{databaseId:42, event:'pull_request', pullNumbers}], () => assert.fail(), () => assert.fail());
     assert.equal(other.rows[0].status, 'PR association unverified');
   }
   const skipped = checkOpenBases({openHeads:{passed:[]}}, [pull,{...pull,number:2,state:'MERGED'}], [],
