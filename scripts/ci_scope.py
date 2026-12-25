@@ -160,6 +160,11 @@ def select(event, paths):
         diagrams=runtime or "diagrams" in flags,
         alerts=runtime or "alerts" in flags,
         managed=runtime or "managed" in flags,
+        signed_employee=runtime and (full or launch or not paths or bool(paths & {
+            "scripts/signed-employee-browser.mjs", "scripts/operator-lab.mjs",
+            "apps/web/src/EmployeeSession.tsx", "apps/web/src/main.tsx",
+            "apps/web/src/Operations.tsx", "packages/contracts/src/operations.ts",
+        }) or any("employeeaccess" in p.lower() for p in paths)),
         workspace=(runtime and full) or launch or "workspace" in flags,
         exchange=runtime or "exchange" in flags,
         return_first=(runtime and full) or launch or "exchange" in flags,
