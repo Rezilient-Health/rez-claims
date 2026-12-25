@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.5 Disaster recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 8.6–8.8 Queue recovery and regression · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 23, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 23 · Queue recovery and regression · RP-1720, RP-1743 and RP-1757
+
+An empty filtered list could imply that a specialist had no work while mixed-file holds were unavailable. Show the hold lookup separately and limit the empty result to the filtered list. A Pricing reviewer retried a failed read with Enter at 390 and 1440 pixels. The hold returned without a filter reset or claim write.
+
+The local contention run processed 210 claims, 240 competing attempts and 180 stale attempts with no dead jobs. Mixed-file checks covered delayed revocation, transfer, duplicate and roster holds. Verified keyboard and touch, the original receipt and return controls at five widths, 525 local tests, all 24 Demo scenarios, manual and assisted returns in both settlement orders, grouped pilot reconciliation and interrupted synthetic payment recovery. These timings and outcomes do not establish production service levels.
 
 ## December 23 · Disaster recovery · RP-1755
 
@@ -749,15 +755,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.4 Monitoring · awaiting review |
-| Current item | 8.5 Disaster recovery · RP-1755 |
+| Previous item | 8.5 Disaster recovery · awaiting review |
+| Current item | 8.6–8.8 Queue recovery and regression · RP-1743 |
 | Current status | Awaiting review · synthetic checks passed |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-restore-verification / 3ae20a8 |
-| Scope / paths | Rollback and exchange integrity · H2 |
-| Next concrete step | Verify concurrent reviews, delayed responses, revocation and employer isolation with mixed files. |
-| Next item in phase | 8.6 Performance and isolation · RP-1720 |
-| Next queued package | 8.6 Performance and isolation · RP-1720 |
+| Branch / base | work/rp-1743-review-queue-recovery / 1f7d6cb |
+| Scope / paths | Review queue and regression · E2, A1, H1 |
+| Next concrete step | Reconcile candidate evidence against the 77 work items and open launch decisions. |
+| Next item in phase | 8.9 Launch evidence · RP-1755 |
+| Next queued package | 8.9 Launch evidence · RP-1755 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 525 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

@@ -383,7 +383,7 @@
       [
         "Claims Review",
         "Identify the issue",
-        "Compare the source and reference evidence. Confirm what was reviewed."
+        "Check mixed-file holds separately. Retry unavailable holds. Compare the source and confirm what was reviewed."
       ],
       [
         "Assigned specialist",

@@ -36,6 +36,7 @@ try {
     let status = 200;
     let hold;
     let writes = 0;
+    let mixedAttempts = 0;
     await page.route('**/api/**', async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (route.request().method() !== 'GET') {
@@ -47,6 +48,14 @@ try {
         return route.fulfill({ json: { mode: 'simulation', role: sessionRole, expiresAt: null } });
       if (path === '/api/operator') return route.fulfill({ json: { role: 'sandbox' } });
       if (path === '/api/local-alerts') return route.fulfill({ json: { total: 0, rows: [] } });
+      if (path === '/api/mixed-queue') {
+        if (role !== 'pricing') return route.fulfill({json: {role, rows: []}});
+        if (!mixedAttempts++) return route.fulfill({status:503, json:{}});
+        return route.fulfill({json:{role,rows:[{
+          claim:randomUUID(),receipt:randomUUID(),reference:'SYN-MIXED',received:'2026-12-17T18:00:00.000Z',
+          outcome:'Rate review'
+        }]}});
+      }
       if (path !== '/api/operations') return route.fulfill({ json: [] });
       if (status !== 200) return route.fulfill({ status, json: {} });
       const json = Overview.parse({ role, version: 1, settings: defaults, runs: [], rows: [row] });
@@ -160,6 +169,15 @@ try {
       await team.waitFor();
       assert.equal(await team.inputValue(), employee === 'observer' ? '' : employee);
       if (employee === 'pricing') {
+        const retry = page.getByRole('button', { name: 'Retry holds' });
+        await retry.waitFor();
+        await page.getByText('No matching claims in this list.').waitFor();
+        if (process.env.CLAIMS_ROLE_SHOTS) await page.screenshot({path:process.env.CLAIMS_ROLE_SHOTS+'retry'+width+'.png'});
+        await retry.press('Enter');
+        await page.getByRole('button', {name:'Review hold'}).waitFor();
+        assert.equal(await team.inputValue(), 'pricing');
+        assert.equal(await retry.count(), 0);
+        assert.equal(mixedAttempts, 2);
         if (process.env.CLAIMS_ROLE_SHOTS) await page.screenshot({path:process.env.CLAIMS_ROLE_SHOTS+'queue'+width+'.png'});
         await page.getByRole('button', {name:'View all teams'}).click();
         await queue.getByText('SYN-AFTER').waitFor();

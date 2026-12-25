@@ -3,6 +3,12 @@
 ```mermaid
 flowchart TD
 A[Check role and claim revision] --> B[Select question and affected lines]
+A --> Scope{Specialist viewing their own mixed-file holds?}
+Scope -->|Yes| Read{Current hold list available?}
+Read -->|No| Retry[Show unavailable. Retry without changing team or claim state]
+Retry --> Read
+Read -->|Yes| Holds[Show verified holds separately from filtered claims]
+Holds --> B
 A --> Prior[Check for independent evidence tasks]
 Prior -->|Prior claim changed while held| Reassess[Claims reviewer reassesses the prior finding]
 Reassess --> B

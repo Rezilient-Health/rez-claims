@@ -10,7 +10,8 @@ export function MixedQueuePanel({role,team}: {role:Operator;team:string}) {
   const {read,confirm} = useWorkspaceEvidence();
   const [selected,select] = useState<MixedQueue['rows'][number]>();
   const [page,setPage] = useState(0);
-  const allowed = MixedQueue.shape.role.safeParse(role).success && (!team || team===role);
+  const specialist = MixedQueue.shape.role.safeParse(role);
+  const allowed = specialist.success && (!team || team===role);
   const query = useQuery({
     queryKey:['mixed-queue',role], enabled:allowed, gcTime:0, retry:false,
     queryFn:async ({signal})=>{
@@ -23,16 +24,21 @@ export function MixedQueuePanel({role,team}: {role:Operator;team:string}) {
     },
     refetchInterval:60000,
   });
-  if (!allowed) return null;
+  if (!allowed || !specialist.success) return null;
   const data = query.data;
   const offset = Math.min(page,Math.max(0,Math.ceil((data?.rows.length ?? 0)/5)-1))*5;
   return <>
     {selected && <FileDetail row={{id:selected.receipt}} focusClaim={selected.claim}
       canBrowse={false} dismiss={()=>{select(undefined); void query.refetch();}} />}
-    {query.isError ? <div className="panel tools" role="alert">
+    {query.isPending ? <div className="panel mixed-queue" role="status">Checking mixed-file holds…</div>
+      : query.isError ? <section className="panel mixed-queue" role="alert">
+      <div><span><b>{teams[specialist.data]} · Mixed-file holds</b><small>
       Could not verify mixed-file holds.
-      <button className="claim-button" onClick={()=>void query.refetch()}>Retry holds</button>
-    </div> : data && data.rows.length>0 && <section className="panel mixed-queue" aria-label="Mixed-file holds">
+      </small></span>
+      <button className="claim-button" disabled={query.isFetching} onClick={()=>void query.refetch()}>
+        {query.isFetching ? 'Checking holds…' : 'Retry holds'}
+      </button></div>
+    </section> : data && data.rows.length>0 && <section className="panel mixed-queue" aria-label="Mixed-file holds">
       <h2>{teams[data.role]} · Mixed-file holds · {data.rows.length}</h2>
       {data.rows.slice(offset,offset+5).map(row=><div key={row.claim}>
         <span><b>{row.action ? task[row.action] : row.outcome}</b>
