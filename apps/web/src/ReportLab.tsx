@@ -1,3 +1,4 @@
+import { ReportAgreement } from './ReportAgreement.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { CsvDownload } from './CsvDownload.js';
 import { useState } from 'react';
@@ -73,11 +74,12 @@ export function ReportLab({ role }: { role: Operator }) {
       if ((Object.keys(q) as (keyof ReportRequest)[]).some((key) => parsed[key] !== q[key]))
         throw new ReportMismatch();
       await confirm(signal);
-      return parsed;
+      return { parsed, version, csv: reportCsv(parsed) };
     },
   });
   if (!permitted) return null;
-  const data = valid && !result.isFetching && !result.isError ? result.data : undefined;
+  const preview = valid && !result.isFetching && !result.isError ? result.data : undefined;
+  const data = preview?.parsed;
   const t = data?.totals;
   return (
     <section className="panel audience-report" aria-label="Audience preview">
@@ -85,7 +87,7 @@ export function ReportLab({ role }: { role: Operator }) {
         <h2>Audience preview</h2>
         {data && t && t.claims > 0 && (
           <CsvDownload className="claim-button"
-            expected={reportCsv(data)}
+            expected={preview.csv}
             path={'/api/sample-report.csv?' + new URLSearchParams(q)}
             filename={
               ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join('-') +
@@ -183,6 +185,7 @@ export function ReportLab({ role }: { role: Operator }) {
             <strong>{data.disclosure.recipient}</strong>
             <span>{data.disclosure.purpose} · Internal preview only</span>
           </div>
+          <ReportAgreement key={preview.version} data={data} version={preview.version} csv={preview.csv} />
           <p aria-label="Download scope">
             {data.audience === 'carrier'
               ? 'Claim detail includes person, encounter and claim IDs, service and payment dates, and amounts.'

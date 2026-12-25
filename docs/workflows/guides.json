@@ -567,7 +567,7 @@
       [
         "Authorized reviewer",
         "Check disclosure",
-        "Check the recipient, group and purpose. Verify each carrier claim or stop-loss person total against its source before preview or export. Keep delivery disabled."
+        "Check the recipient, group and purpose. Verify each carrier claim or stop-loss person total against its source before preview or export. Compare fields, revision and totals in Reporting agreement. Keep delivery disabled."
       ]
     ],
     "question": "Is access appropriate for this report?",
