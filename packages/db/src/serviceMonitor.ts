@@ -177,7 +177,6 @@ export function serviceMonitor(
           confirmed,
         })),
       };
-      const row = ServiceBoard.parse([raw])[0]!;
       const digest = signal.feed?.digest ?? signal.alert?.digest;
       // Pre-count feed closures retain their history only while the source
       // still verifies recovery. Never attach a new digest to an old action.
@@ -189,6 +188,7 @@ export function serviceMonitor(
           (!legacyFeed && history.at(-1)?.alertDigest !== digest))
       )
         throw Error('RECOVERY_DISPUTED');
+      const row = ServiceBoard.parse([raw])[0]!;
       if (signal.fingerprints) {
         let index = 0;
         for (const event of history) {

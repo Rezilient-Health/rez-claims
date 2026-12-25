@@ -46,6 +46,17 @@ function guidance(row: ServiceBoard[number]) {
   if (!row.alert) return 'Verify the source alert before proceeding.';
   return nextStep({ ...row.alert, kind: row.reason });
 }
+function PostingSummary({ posting }: { posting: NonNullable<ServiceBoard[number]['posting']> }) {
+  const diff = postingVariances(posting.services, posting.unlinked);
+  if (!diff) return <p>Match the missing or unlinked services before comparing the posting.</p>;
+  const offset = posting.posted === posting.remitted && diff.below > 0 && diff.above > 0;
+  const adjustment = diff.adjustmentBelow > 0 || diff.adjustmentAbove > 0;
+  return <>
+    {offset && <p>Payment totals agree, but differences between services cancel out.</p>}
+    {adjustment && <p>Posted adjustments differ from the 835. Review the affected services.</p>}
+  </>;
+}
+
 function PostingBalances({ posting }: { posting: NonNullable<ServiceBoard[number]['posting']> }) {
   const { billed, allowed, adjusted, paid, returned, outstanding } = posting.balances;
   const variances = postingVariances(posting.services, posting.unlinked);
@@ -494,6 +505,7 @@ export function ServiceMonitor() {
                       </strong>
                     </p>
                   )}
+                  <PostingSummary posting={row.posting} />
                   {row.posting.reversals?.map(({ line, originalCents }, index) => (
                     <p key={index}>
                       <strong>Reversal · Line {line}</strong>

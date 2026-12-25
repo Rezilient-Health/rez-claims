@@ -562,7 +562,7 @@
       [
         "Reporting team",
         "Reconcile the data",
-        "Match counts and balances to source records. Check return and reopening times before reporting team wait."
+        "Verify reopening times for team waits. Match bank and 835 totals to services. Review offsetting differences."
       ],
       [
         "Authorized reviewer",
