@@ -57,6 +57,14 @@ In the test profile a billing-level NM1*87 places the claim on hold with Finance
 - [ ] Confirm 835 aggregation, adjustment and remark codes, claim and service-line references, payment trace matching, rejection handling and whether release depends on initiation or settlement. See [CMS payment and remittance operating rules](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/operating-rules/eft-remittance-advice).
 - [ ] Retain test results for pickup, validation, posting, reconciliation and replay. Record who accepted each direction and which version of the requirements they approved.
 
+### Comparing a draft grouping with an 835
+
+In Settings → EDI templates → Delivery, choose a grouping and open Compare 835 → Mixed batch. Check the grouping result separately from the financial balance. The fixed sample includes three claims, one payment trace and one payee. A zero payment still counts as a claim.
+
+For this synthetic comparison only, the boundary is one interchange. **One claim** expects exactly one CLP. **By payment** expects one payment trace. **By payee** allows distinct payments for the same qualified payee ID. Each transaction requires a payment header, a unique trace, a payee and at least one claim. **Confirm** leaves grouping unresolved. No result permits delivery.
+
+Finance and Integrations must confirm the actual grouping boundary, trace conventions, payee identifiers and treatment of zero payments with FinThrive. If the archive conflicts with the draft, preserve the original file and verify the saved version before retesting.
+
 ### Isolated remittance batch comparison
 
 [Generated 835 checks](../packages/x12/tests/testRemittance.test.ts) use a fixed test envelope and informational BPR. Each batch contains either professional or institutional services for one fictional payee. The test profile pins the control, payment trace and amount. Claim and line references identify each service. Benefits supplies a separate copay record for the approved revision, payee, claim form, claim reference, control and service line. Compare date, procedure, ordered modifiers, revenue code, units, billed amount, contractual adjustment, payment and copay. A corrected service requires a new Benefits decision even when the amount is unchanged. Finance holds generation until the records agree. CO 45 and PR 3 are fixture conventions only. A failed comparison produces no document.

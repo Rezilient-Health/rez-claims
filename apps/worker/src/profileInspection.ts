@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Connections, EdiVersion, certificationPreparation, ediKey, wakeMedDraft } from '@rez-claims/contracts';
-import { indexClaimArchive, inspectTestSubmissions, tokenize } from '@rez-claims/x12';
+import { compareRemittanceGrouping, indexClaimArchive, inspectTestSubmissions, tokenize } from '@rez-claims/x12';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import type { createLocalClaims } from '@rez-claims/db';
 
@@ -120,6 +120,8 @@ export async function inspectProfileArchive(
         throw Error('PAYER_UNVERIFIED');
     }
   }
+  const grouping = outbound ? compareRemittanceGrouping(bytes, p.batching) : undefined;
+  if (grouping?.matches === false) throw Error('GROUPING_MISMATCH');
   const snapshot = JSON.stringify(before);
   if (JSON.stringify((await load()).snapshot) !== snapshot) throw Error('PROFILE_CHANGED');
   return {
@@ -128,6 +130,7 @@ export async function inspectProfileArchive(
     digest,
     format,
     transactions: index.entries.length,
+    ...(grouping && { grouping }),
     fingerprint: createHash('sha256').update(snapshot).digest('hex'),
     direction: before.direction,
     // A valid file can still have unresolved test-plan checks.

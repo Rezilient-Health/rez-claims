@@ -8,7 +8,10 @@ X --> Envelope{Envelope counts and controls match?}
 Envelope -->|No| Raw[Review original segments without inferred links. Request corrected test file]
 Raw --> X
 Envelope -->|Yes| Field[Trace transaction, claim and service. Distinguish empty and omitted positions]
-Field --> Y{Separate transport for expected replies?}
+Field --> Group{835 claim count, payment traces and payees match the test grouping?}
+Group -->|Missing or conflicting| Hold[Finance and Integrations verify grouping before proceeding]
+Hold --> P
+Group -->|Matched or inbound 837| Y{Separate transport for expected replies?}
 Y -->|Yes| Z[Flag reply transport for confirmation with partner]
 Z --> B
 Y -->|No| B[Confirm enrollment contacts guide paired files test date and criteria]

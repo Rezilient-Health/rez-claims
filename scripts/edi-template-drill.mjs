@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {LocalFolderExchangeAdapter} from '@rez-claims/integrations';
 import {inspectProfileArchive} from '@rez-claims/worker';
-import { generatedPair,exampleIds } from '@rez-claims/x12/examples';
+import { generatedBatch,generatedPair,exampleIds } from '@rez-claims/x12/examples';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createLocalClaims, createReceiptStore } from '@rez-claims/db';
@@ -275,6 +275,20 @@ await browserSandbox(async ({ url, root, db }) => {
       await pair.getByLabel('Claim type').selectOption('batch');
       const batch = pair.getByRole('region', { name: 'Batch comparison' });
       await batch.getByText('Batch balances').waitFor();
+      await batch.getByText(/Grouping pending/).waitFor();
+      for (const [rule, expected] of [['One claim', /Review grouping/], ['By payment', /Grouping matches/], ['Confirm', /Grouping pending/]]) {
+        await click('Delivery');
+        await field('835 grouping').selectOption(rule);
+        await click('Compare 835');
+        await pair.getByLabel('Claim type').selectOption('batch');
+        await batch.getByText(expected).waitFor();
+        if (rule === 'One claim' && process.env.GROUP_SHOTS) {
+          for (const width of [1440, 320]) {
+            await page.setViewportSize({ width, height: 850 });
+            await batch.locator('.edi-summary').first().screenshot({path:process.env.GROUP_SHOTS+'batch-'+width+'.png'});
+          }
+        }
+      }
       await batch.getByText('Zero payment', { exact: true }).click();
       await batch.getByText('Patient share · $100.00').waitFor();
       await batch.getByLabel('Batch scenario').selectOption('patient');
@@ -527,6 +541,16 @@ await browserSandbox(async ({ url, root, db }) => {
     assert.notEqual(aligned.fingerprint, mismatched.fingerprint);
     assert.equal(aligned.deliveryAllowed, false);
     assert.equal(aligned.preparation.liveAllowed, false);
+    const mixed = generatedBatch('balanced').remit;
+    const terms = { revision:3, settingsRevision:5 };
+    const grouped = await inspect(mixed, '835', terms);
+    assert.deepEqual(grouped.grouping, { rule:'By payee', claims:3, payments:1, payees:1, matches:true });
+    await assert.rejects(inspect(mixed.replace('N1*PE','N1*ZZ'),'835',terms), /GROUPING_UNVERIFIED/);
+    await local.saveEdi({profile:{...agreed, batching:'One claim'},base:3},'admin');
+    const single = { ...terms, revision:4 };
+    await assert.rejects(inspect(mixed,'835',single),/GROUPING_MISMATCH/);
+    assert.equal((await inspect(pair.remit,'835',single)).grouping.matches,true);
+    assert.equal((await inspect(pair.claim,'837P',single)).grouping,undefined);
     console.log('Partner draft creation, mobile, download, restore, copy, role denial, stale saves and isolated settings passed.');
   } finally {
     await Promise.all([local.close(), receipts.close()]);

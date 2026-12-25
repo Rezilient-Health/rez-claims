@@ -3,7 +3,7 @@ import { EdiServices } from './EdiServices.js';
 import type { EdiProfile } from '@rez-claims/contracts';
 import { EdiEvidence } from './EdiEvidence.js';
 import { useState } from 'react';
-import { compareGeneratedBatch, generatedBatch } from '@rez-claims/x12/examples';
+import { compareGeneratedBatch, compareRemittanceGrouping, generatedBatch } from '@rez-claims/x12/examples';
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const money = (value: number) => currency.format(value / 100);
@@ -12,6 +12,7 @@ export function EdiBatch({ profile }: { profile: EdiProfile }) {
   const [scenario, change] = useState<Parameters<typeof generatedBatch>[0]>('balanced');
   const batch = generatedBatch(scenario);
   const { rows, payments, total, payment, trace, count, balanced } = compareGeneratedBatch(batch);
+  const grouping = compareRemittanceGrouping(new TextEncoder().encode(batch.remit), profile.batching);
   const exceptions = rows.filter(row => row.issues.length);
   return <section className="edi-examples" aria-label="Batch comparison">
     <label>Batch scenario
@@ -30,8 +31,13 @@ export function EdiBatch({ profile }: { profile: EdiProfile }) {
       </select>
     </label>
     <div className="edi-summary" role="status">
-      <strong>{balanced ? 'Batch balances' : 'Review needed'}</strong>
+      <strong>{!balanced ? 'Review needed' : grouping.matches === false ? 'Review grouping' : 'Batch balances'}</strong>
       <span>{count} claims on 835 · {trace}</span>
+      <p>
+        {grouping.matches === null ? 'Grouping pending. Choose a rule under Delivery.' :
+          grouping.matches ? 'Grouping matches the draft · ' + grouping.rule :
+            'This draft allows one claim per file. Check the grouping under Delivery.'}
+      </p>
       {exceptions.length > 0 && <p>Claims needing review · {exceptions.length}</p>}
       {total !== payment && <p>Finance · Compare the 835 payment header with the sum of claim payments.</p>}
     </div>

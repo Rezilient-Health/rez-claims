@@ -273,3 +273,27 @@ test('field context follows the exact claim and service occurrence and clears at
     assert.match(reviewEnvelope(segments, 0).message!, /count/);
   }
 });
+
+import { compareRemittanceGrouping } from '@rez-claims/x12/examples';
+test('835 grouping counts all claims, independent traces and qualified payees in a test file', () => {
+  const one = generatedPair('837P').remit;
+  const multiple = generatedBatch('balanced').remit;
+  const next = generatedPair('837I').remit.split('~').slice(2, -3).join('~').replaceAll('0001','0002');
+  const both = one.replace('GE*1*', next + '~GE*2*');
+  const compare = (text: string, rule: Parameters<typeof compareRemittanceGrouping>[1]) =>
+    compareRemittanceGrouping(new TextEncoder().encode(text), rule);
+  assert.equal(compare(one, 'One claim').matches, true);
+  assert.equal(compare(multiple, 'Confirm').matches, null);
+  assert.equal(compare(multiple, 'One claim').matches, false);
+  assert.equal(compare(multiple, 'By payment').matches, true);
+  assert.deepEqual(compare(both, 'By payee'), {
+    rule: 'By payee', claims: 2, payments: 2, payees: 1, matches: true,
+  });
+  assert.equal(compare(both, 'By payment').matches, false);
+  assert.equal(compare(both.replace('XX*SYN-PROVIDER','XX*SYN-OTHER'), 'By payee').matches, false);
+  assert.equal(compare(both.replace('XX*SYN-PROVIDER','FI*SYN-PROVIDER'), 'By payee').matches, false);
+  for (const file of [both.replace('TRACE-SYN-I','TRACE-SYN-P'), both.replace('TRN*1','TRN*2'),
+    one.replace('N1*PE','N1*XX'), one.replace('BPR*','ZZZ*'), one.replace('CLP*','ZZZ*'),
+    one.replace('XX*SYN-PROVIDER','XX*'), one.replace('TRACE-SYN-P','TRACE^OTHER')])
+    assert.throws(() => compare(file, 'By payee'), /GROUPING_UNVERIFIED/);
+});
