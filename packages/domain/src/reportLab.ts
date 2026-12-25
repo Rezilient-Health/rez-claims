@@ -1,5 +1,5 @@
 import {
-  consistentEncounterOwners, ReportClaimSource, ReportJournalEntry,
+  sampleDisclosure, consistentEncounterOwners, ReportClaimSource, ReportJournalEntry,
   ReportResult, ReportRequest, ReportLine,
 } from '@rez-claims/contracts';
 type Source = Omit<ReportLine, 'gross' | 'returned' | 'net' | 'payment' | 'returnDate'> & {
@@ -123,7 +123,7 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
     ...pair,
     totals: summarize(detail.filter((d) => d.site === pair.site && d.system === pair.system)),
   }));
-  const common = { ...q, benchmarkSource: 'SYN-REFERENCE-2026', totals, bySite, ledgerNet };
+  const common = { ...q, disclosure: sampleDisclosure(q), benchmarkSource: 'SYN-REFERENCE-2026', totals, bySite, ledgerNet };
   if (q.audience === 'stop-loss') {
     const people = new Map<
       string,
