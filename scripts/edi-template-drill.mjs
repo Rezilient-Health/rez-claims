@@ -133,6 +133,11 @@ await browserSandbox(async ({ url, root, db }) => {
       await viewer.getByText('NM109 · Payer · Party identifier').waitFor();
       await viewer.getByRole('button', { name: 'NM104 Empty' }).click();
       await viewer.getByText('Empty position', { exact: true }).waitFor();
+      const services = viewer.getByRole('combobox', {name:'Claim services'});
+      await find.fill('CLM01');
+      await viewer.locator('.x12-list button').first().click();
+      await services.selectOption('0');
+      assert.equal(await viewer.locator('.x12-slots button:focus').getAttribute('aria-label'), 'SV101 HC:99213');
       await find.fill('SV101');
       await viewer.locator('.x12-list button').first().click();
       await viewer.getByText(/Procedure · 99213/).waitFor();
@@ -147,6 +152,9 @@ await browserSandbox(async ({ url, root, db }) => {
       await find.fill('SVC07');
       await viewer.locator('.x12-list button').first().click();
       await viewer.getByText('Optional for the local 837 and 835 comparison').waitFor();
+      await services.selectOption('1');
+      assert.equal(await find.inputValue(), '');
+      assert.equal(await viewer.locator('.x12-slots button:focus').getAttribute('aria-label'), 'SVC01 HC:71046');
       await find.fill('CAS02');
       await viewer.locator('.x12-list button').first().click();
       await viewer.getByText(/Charge above the applicable allowance/).waitFor();
@@ -186,7 +194,10 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.equal(await viewer.getByText(/TEST-LOCAL-ONLY/).count(), 0);
       await load(data.replace('SE*', 'SE*99'));
       await viewer.getByText(/trailer count differs/).waitFor();
+      await find.fill('SV202');
+      await viewer.locator('.x12-list button').last().click();
       assert.equal(await viewer.locator('.x12-context').count(), 0);
+      assert.equal(await services.count(), 0);
       await load(data.replace('SYN-PARTNER','SYN-CHANGED').replace('SV2*0450*HC:99283*100*UN*1','SV2*0450*HC:99283**UN'));
       await viewer.getByText('Differs from draft identifier').waitFor();
       await find.fill('SV202');
@@ -229,7 +240,13 @@ await browserSandbox(async ({ url, root, db }) => {
       await viewer.getByRole('button',{name:'LX01 2',exact:true}).first().waitFor();
       await trail.getByRole('button',{name:/Claim · CLM/}).click();
       await viewer.locator('.x12-detail').getByText('TEST-LOCAL-ONLY', { exact: true }).waitFor();
+      await services.selectOption('1');
+      assert.equal(await viewer.locator('.x12-slots button:focus').getAttribute('aria-label'), 'SV202 HC:71046');
+      await services.selectOption('0');
+      assert.equal(await viewer.locator('.x12-slots button:focus').getAttribute('aria-label'), 'SV202 HC:99283');
+      assert.equal(await viewer.locator('.x12-missing').count(), 0);
       await click('Clear file');
+      assert.equal(await services.count(), 0);
       assert.equal(await viewer.getByText(/TEST-LOCAL-ONLY/).count(), 0);
       assert.equal(requests.some(r => r.includes('TEST-LOCAL-ONLY')), false);
       await click('Identifiers');

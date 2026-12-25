@@ -12,7 +12,7 @@ SOURCE -->|Yes| X[Inspect test segments and compare draft identifiers and requir
 X --> Envelope{Envelope counts and controls match?}
 Envelope -->|No| Raw[Review original segments without inferred links. Request corrected test file]
 Raw --> X
-Envelope -->|Yes| Field[Trace transaction, claim and service. Distinguish empty and omitted positions]
+Envelope -->|Yes| Field[Select claim and jump to the original service field or companion line. Check empty and omitted positions]
 Field --> Group{835 claim count, payment traces and payees match the test grouping?}
 Group -->|Missing or conflicting| Hold[Finance and Integrations verify grouping before proceeding]
 Hold --> P

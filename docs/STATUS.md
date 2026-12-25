@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1726 · 6.5 Intake and acknowledgments · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · 6.6 EDI inspection · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 6.6 EDI inspection · RP-1724
+
+Claim services in the shared inspector links the selected claim to its original SV101, SV202 or SVC01 field. Companion-only receipts retain LX links. An invalid envelope allows raw inspection without inferred jumps. The picker changes no claim, payment or partner settings.
 
 ## December 24 · 6.5 Intake and acknowledgments · RP-1726
 
@@ -937,17 +941,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.4 File lifecycle · PR #386 |
-| Current item | 6.5 Intake and acknowledgments · RP-1726 |
+| Previous item | 6.5 Intake and acknowledgments · PR #387 |
+| Current item | 6.6 EDI inspection · RP-1724 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1726-acknowledgment-conflicts / 8f177ed |
-| Scope / paths | Intake and acknowledgments · B4 |
-| Next concrete step | Verify segment translation, original fields and claim-line navigation across intake, evidence and Settings. |
-| Next item in phase | 6.6 EDI inspection · RP-1724 |
-| Next queued package | 6.6 EDI inspection · RP-1724 |
+| Branch / base | work/rp-1724-service-navigation / e690448 |
+| Scope / paths | EDI inspection · B2 |
+| Next concrete step | Verify direction-specific enrollment, owners, test dates, guide revisions and certification evidence. |
+| Next item in phase | 6.7 Certification preparation · RP-1805 |
+| Next queued package | 6.7 Certification preparation · RP-1805 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 555 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 556 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

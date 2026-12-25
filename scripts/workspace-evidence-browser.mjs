@@ -111,6 +111,10 @@ await browserSandbox((lab) =>
       const inspector = page.getByRole('dialog', { name: 'Received 837' });
       const field = inspector.locator('.x12-detail').getByText(/CLM01 · Claim reference/);
       await field.waitFor();
+      await inspector.getByRole('combobox', { name: 'Claim services' }).selectOption('0');
+      await inspector.locator('.x12-detail').getByText(/LX01 · Line number/).waitFor();
+      await inspector.getByRole('button', { name: 'Return to CLM01' }).tap();
+      await field.waitFor();
       const pending = Promise.withResolvers();
       const release = Promise.withResolvers();
       await transition('pagehide');

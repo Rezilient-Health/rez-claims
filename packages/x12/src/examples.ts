@@ -238,6 +238,30 @@ export function segmentLinks(segments: string[][], selected: number, outbound: b
   return { transaction, claim, service };
 }
 
+// Use positions, never service codes or line numbers, as navigation keys.
+// A companion-only 837 has LX markers without SV1/SV2 procedure fields.
+export function claimServices(segments: string[][], claim: number, outbound: boolean) {
+  const services: { segment: number; field: number }[] = [];
+  if (segments[claim]?.[0] !== (outbound ? 'CLP' : 'CLM')) return services;
+  for (let i = claim + 1; i < segments.length; i++) {
+    const tag = segments[i]![0];
+    if (['ISA','GS','ST','SE','GE','IEA','HL','PLB','CLP','CLM'].includes(tag!) ||
+        (outbound && tag === 'LX')) break;
+    if (outbound) {
+      if (tag === 'SVC') services.push({ segment: i, field: 1 });
+    } else if (tag === 'LX') {
+      services.push({ segment: i, field: 1 });
+    } else if (tag === 'SV1' || tag === 'SV2') {
+      const last = services.at(-1);
+      if (last && segments[last.segment]![0] === 'LX') {
+        last.segment = i;
+        last.field = tag === 'SV2' ? 2 : 1;
+      }
+    }
+  }
+  return services;
+}
+
 // Read-only structural evidence. Keep malformed test files inspectable without
 // treating a segment from a neighboring transaction as a claim or service.
 export function reviewEnvelope(segments: string[][], selected: number) {

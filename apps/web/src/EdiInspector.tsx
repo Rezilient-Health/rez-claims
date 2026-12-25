@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
-import { generatedPair, reviewEnvelope, segmentLinks, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
+import { claimServices, generatedPair, reviewEnvelope, segmentLinks, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
 import { explain, fieldUsage, segmentName, position } from './ediFields.js';
 
 const formats = ['837P','837I','835'] as const;
@@ -82,6 +82,7 @@ export function EdiInspector({ profile, identify, evidence }: {
   const projection = evidence?.projection;
   const envelope = projection ? undefined : reviewEnvelope(segments, index);
   const context = envelope ?? segmentLinks(segments, index, outbound);
+  const services = context.claim === undefined ? [] : claimServices(segments, context.claim, outbound);
   // Include omitted trailing positions only in the field index. Never pad
   // or rewrite the received segment, its separators or the raw file view.
   function positions(r: string[]) {
@@ -215,6 +216,22 @@ export function EdiInspector({ profile, identify, evidence }: {
               {name} · {segments[at]![0]} {at + 1}
             </button>)}
         </div>}
+        {services.length > 0 && <label className="x12-services">
+          <span>Claim services</span>
+          <select value="" onChange={event => {
+            const target = services[Number(event.currentTarget.value)];
+            if (event.currentTarget.value && target) navigate(target.segment, target.field);
+          }}>
+            <option value="" disabled>Jump to service ({services.length})</option>
+            {services.map(({segment, field}, n) => {
+              const service = segments[segment]!;
+              const code = service[field]?.split(component)[1] || service[field];
+              return <option key={segment} value={n}>
+                {n + 1} · {service[0] === 'LX' ? 'Line ' : ''}{code || 'Missing value'} · {position(service[0], field)} · Segment {segment + 1}
+              </option>;
+            })}
+          </select>
+        </label>}
         <div className="x12-slots" ref={slots}>
           <b>{row[0]}</b>
           {row.slice(1).map((v,k) => <span key={k}>{element}<button
