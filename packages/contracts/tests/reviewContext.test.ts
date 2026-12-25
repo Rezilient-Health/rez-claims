@@ -55,7 +55,7 @@ test('only an unexamined, distinct, applicable record enables another comparison
 
 function snapshot() {
   return { organization:'sample', workspace:'lab', claim:'a', revision:1, session:'one', employee:'reviewer-a',
-    role:'REVIEWER', policy:'sandbox', enabled:true, decision:reviewDecision(input),
+    role:'REVIEWER', policy:'sandbox', enabled:true, assistanceAllowed:true, decision:reviewDecision(input),
     available:[{read:'UPDATED_ROSTER' as const, version:'updated'}], inspected:[] };
 }
 const facts = [{line:17, date, matches:1, version:'updated', citation:'entry-a'}];
@@ -353,3 +353,74 @@ for (const [reason, source, owner, matched, missing] of [
     }
   });
 }
+
+test('comparison access alone cannot enable an adapter and policy changes invalidate proposals', async () => {
+  const state: Omit<ReturnType<typeof snapshot>, 'assistanceAllowed'> & {assistanceAllowed?:boolean} = snapshot();
+  delete state.assistanceAllowed;
+  const compare = comparisonSession(() => state);
+  let calls = 0;
+  const advisor = async () => { calls++; return response; };
+  const read = async () => facts;
+  const manual = await compare(read);
+  assert.equal(manual.kind, 'MANUAL');
+  assert.deepEqual(await compare(read, advisor), manual);
+  state.assistanceAllowed = false;
+  assert.deepEqual(await compare(read, advisor), manual);
+  assert.equal(calls, 0);
+  state.assistanceAllowed = true;
+  assert.equal((await compare(read, advisor)).kind, 'PROPOSAL');
+  state.assistanceAllowed = false;
+  assert.deepEqual(await compare(read, advisor), manual);
+  assert.equal(calls, 1);
+});
+
+test('stalled reads withhold lines and stalled analysis retains only verified evidence', {timeout:2000}, async () => {
+  for (const limit of [0,-1,0.5,NaN,Infinity,2147483648]) {
+    assert.throws(() => comparisonSession(snapshot,{readMs:limit}), /INVALID_COMPARISON_LIMIT/);
+    assert.throws(() => comparisonSession(snapshot,{analysisMs:limit}), /INVALID_COMPARISON_LIMIT/);
+  }
+  const stuck = () => new Promise<never>(() => {});
+  let aborts = 0;
+  const monitor = (signal: AbortSignal) => signal.addEventListener('abort', () => aborts++);
+  const compare = comparisonSession(snapshot, {readMs:10, analysisMs:10});
+  let calls = 0;
+  const task = () => compare(async (_, signal) => { monitor(signal); return stuck(); },
+    async () => { calls++; return response; });
+  const pair = await Promise.all([task(), task()]);
+  assert.deepEqual(pair, Array(2).fill({kind:'MANUAL',owner:'BENEFITS'}));
+  assert.equal(calls,0);
+  assert.equal(aborts,1);
+  const assisted = comparisonSession(snapshot,{analysisMs:10});
+  const fallback = await assisted(async () => facts, async (_,signal) => {
+    monitor(signal);
+    return stuck();
+  });
+  assert.deepEqual(fallback,await comparisonSession(snapshot)(async () => facts));
+  assert.equal(aborts,2);
+});
+
+test('manual switch and session close release in-flight work without waiting for the provider', {timeout:2000}, async () => {
+  const compare = comparisonSession(snapshot);
+  let started!: () => void;
+  const startedSignal = new Promise<void>(resolve => { started = resolve; });
+  let aborted = false;
+  const pending = compare(async () => facts, async (_,signal) => {
+    signal.addEventListener('abort', () => { aborted = true; });
+    started();
+    return new Promise<never>(() => {});
+  });
+  await startedSignal;
+  assert.equal((await compare(async () => facts)).kind,'MANUAL');
+  assert.equal(aborted,true);
+  assert.deepEqual(await pending,{kind:'STALE'});
+  let reading!: () => void;
+  const readingSignal = new Promise<void>(resolve => { reading = resolve; });
+  const stalled = compare(async () => {
+    reading();
+    return new Promise<never>(() => {});
+  },async () => response);
+  await readingSignal;
+  compare.close();
+  assert.deepEqual(await stalled,{kind:'STALE'});
+  assert.deepEqual(await compare(async () => facts),{kind:'SKIP'});
+});

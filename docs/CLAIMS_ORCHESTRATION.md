@@ -69,9 +69,15 @@ Every lab adapter returns one JSON object with scalar fields and optional lists 
 
 The single-line Benefits roster inspection uses its own stored instruction version. A lab protocol change must leave pending inspections usable while preserving the original source, revision, provider and role checks.
 
+## Comparison recovery
+
+The isolated comparison session allows ten seconds for an evidence read and sixty-five seconds for analysis by default. The host can supply shorter limits. A failed read leaves the specialist with the hold and no suggested lines. Obtain the missing source and start a fresh review. A failed adapter returns the verified line checks for manual follow-up. No automatic retry or claim write occurs.
+
+Switching mode or scope cancels the prior request when the session is queried again. The host closes the session at sign-out. Late results cannot restore a draft. A change to the employee, policy, source or claim invalidates a result before display. The roster example passes cancellation to the provider without adding employee or session data to the prompt. The stored Benefits roster inspection retains its original version.
+
 ## Running a second comparison in the lab
 
-The [comparison session](../packages/contracts/src/comparison.ts) takes a trusted snapshot and a read-only inspection function. It checks the current decision before inspection and again before releasing a result. Concurrent requests for the same decision share one inspection. The key includes organization, workspace, claim revision, role, session, policy, instruction version, operation, owner, question, affected lines and both source versions. Keep this key inside the service. Each session remembers only its most recent decision in memory. Discard the session on sign-out. Rebuild inspected history from authorized records when integrating a persistent source.
+The [comparison session](../packages/contracts/src/comparison.ts) takes a trusted snapshot and a read-only inspection function. It checks the current decision before inspection and again before releasing a result. Concurrent requests for the same decision share one inspection. The key includes organization, workspace, claim revision, role, session, policy, instruction version, operation, owner, question, affected lines and both source versions. Keep this key inside the service. Each session remembers only its most recent decision in memory. Call `close()` on sign-out to cancel pending work and retire the session. Rebuild inspected history from authorized records when integrating a persistent source.
 
 For a mixed result, keep each service date and citation with its own next step. Both manual and assisted review use `comparisonEvidence`. A match on one line cannot resolve another. The claim stays on hold. Run `node scripts/analysis/compare-roster.mjs partial` after building the contracts. Exit code 1 indicates manual review.
 
@@ -104,7 +110,7 @@ The [roster exercise](../scripts/analysis/compare-roster.mjs) accepts only fixed
 | active | One | Propose a dated provider recheck for Benefits |
 | expired | One | Propose requesting updated roster evidence |
 
-Only a trusted reader can supply the number of effective matches per line. The verifier requires one citation per affected line and checks the proposed action against those counts. In comparison v3, an authorized caller can omit the analyzer for manual review. A timeout, abstention or unsupported answer returns the same verified service dates, citations and next steps as manual review. Switching modes invalidates pending results. Incomplete or ambiguous input yields no line recommendations. Keep access controls in force in both modes. A late response is discarded. A proposal cannot clear a hold, send a request or establish a provider match.
+Only a trusted reader can supply the number of effective matches per line. The verifier requires one citation per affected line and checks the proposed action against those counts. In comparison v4, the employee must have comparison access. Only an explicit organization allowance and a selected analyzer enable assistance. Otherwise authorized staff compare the same lines manually. A timeout, abstention or unsupported answer returns the same verified service dates, citations and next steps as manual review. Switching modes invalidates pending results. Incomplete or ambiguous input yields no line recommendations. Keep access controls in force in both modes. A late response is discarded. A proposal cannot clear a hold, send a request or establish a provider match.
 
 ## Retrieval and model contract for the next integration
 

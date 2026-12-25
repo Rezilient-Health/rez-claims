@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { writeFile } from 'node:fs/promises';
-import { analyze, version } from './analysis/framework.mjs';
+import { analyze, runAnalysis, version } from './analysis/framework.mjs';
 import { complete } from './analysis/codex.mjs';
 import { reviewLab, summarize } from './review-lab.mjs';
 import cases from '../apps/web/src/reviewCases.json' with { type:'json' };
@@ -303,4 +303,22 @@ test('multi-date roster keeps the same evidence for manual review, timeouts and 
       async ()=>JSON.stringify({finding:'UNSURE',action:'MANUAL',citations})])
       assert.deepEqual(await compareRoster(example,{complete},10),manual);
   }
+});
+
+test('closing the comparison cancels a stalled provider without disclosing the failure', {timeout:2000}, async () => {
+  const controller = new AbortController();
+  let calls = 0, signal;
+  const provider = { complete(request) {
+    calls++;
+    signal = request.signal;
+    return new Promise(() => {});
+  } };
+  const run = () => runAnalysis(provider, {}, 60000, () => assert.fail(), controller.signal);
+  const pending = run();
+  assert.equal(calls,1);
+  controller.abort(Error('private context'));
+  await assert.rejects(pending, {message:'analysis_unavailable'});
+  assert.equal(signal.aborted,true);
+  await assert.rejects(run(), {message:'analysis_unavailable'});
+  assert.equal(calls,1);
 });

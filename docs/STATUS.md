@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1733 · 6.1 Employer setup · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.4 AI instructions and adapters · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 1.4 AI instructions and adapters · RP-1790
+
+The offline comparison requires explicit permission for assistance. A stalled reader returns the responsible team without unverified evidence. A stalled adapter keeps verified lines available for manual review. Closing the session or changing mode discards pending recommendations. No automatic decisions or live requests. Review diagram approval remains open.
+
+The preceding local checks through 9.1 covered partner routing, reporting, recovery, concurrent actions, mobile Demo and workforce sign-out. All 21 open heads through #423 passed hosted checks. Main at bbbe6a30 failed the signed employee browser test. That test passed on #416. Recheck the merged commit before release.
 
 ## December 24 · 6.1 Employer setup · RP-1733
 
@@ -1107,17 +1113,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.10 Finance gates checked on PR #422 |
-| Current item | 6.1 Employer setup · RP-1733 |
+| Previous item | 6.1 Employer setup · PR #423 |
+| Current item | 1.4 AI instructions and adapters · RP-1790 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1733-coverage-identity / a3c92345 |
-| Scope / paths | C2 · Employer coverage and patient identity |
-| Next concrete step | Verify versioned partner profiles and environment routing. Recheck main after merge. |
-| Next item in phase | 6.2 Partner profiles · RP-1723 |
-| Next queued package | 6.2 Partner profiles · RP-1723 |
+| Branch / base | work/rp-1790-comparison-recovery / d3b16793 |
+| Scope / paths | D4 · Comparison contract and offline adapters |
+| Next concrete step | Check manual resolution after interrupted investigations. Verify main after merge. |
+| Next item in phase | 1.5 Manual parity · RP-1739 |
+| Next queued package | 1.5 Manual parity · RP-1739 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 571 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 575 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743
