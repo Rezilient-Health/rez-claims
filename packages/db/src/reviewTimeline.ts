@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { fixture } from './fixture.js';
 import {
   InvestigationEvidence,
+  reviewStatements,
   reviewEvidenceText,
   pricingReturnEvidenceText,
   PlanRecord,
@@ -272,6 +273,71 @@ export async function checkedInvestigationSteps(tx: Prisma.TransactionClient, id
   return steps;
 }
 
+async function reviewActions(tx: Prisma.TransactionClient, claim: string) {
+  return tx.$queryRaw<(Item & { operation: string })[]>`
+    SELECT r.action AS operation,r.revision,r.at,coalesce(e.action,'LEGACY_'||r.action) AS action,
+      r.acting_role AS role,r.owner,e.id AS event,e.employee_id AS employee,e.employee_role,
+      CASE WHEN f.event_id IS NOT NULL THEN 'Return confirmed'
+        WHEN r.action='RETURN' THEN 'Confirmation unavailable'
+        WHEN r.action='NOTE' THEN 'Note recorded'
+        WHEN e.action='ESCALATION_TRANSFERRED' THEN 'Transferred'
+        WHEN r.action='ESCALATE' THEN 'Escalated'
+        ELSE 'Assigned' END AS result,
+      r.review_id AS review,r.investigation->>'source' AS source,
+      r.investigation->>'roster' AS roster,r.investigation->>'schedule' AS schedule,
+      CASE WHEN r.audit_expected THEN r.plan_record END AS plan_record,
+      CASE WHEN r.audit_expected THEN r.roster_record END AS roster_record,
+      CASE WHEN r.audit_expected THEN r.support_record END AS support_record,
+      e.review_digest AS fingerprint,
+      CASE WHEN r.audit_expected THEN e.id IS NOT NULL AND e.review_digest=review_fingerprint(r,e)
+        AND e.at=r.at AND e.entity='local_claim' AND (f.event_id IS NULL OR f.event_id=e.id)
+        AND CASE WHEN r.action='RETURN' THEN e.action='REVIEW_RETURN' AND f.event_id=e.id
+          AND (f.statement=${reviewStatements.CLAIM_EVIDENCE}
+            OR (r.acting_role='PRICING' AND f.statement=${reviewStatements.SERVICE_RATE}))
+          ELSE f.event_id IS NULL END
+      ELSE e.review_revision IS NULL AND (e.id IS NULL OR (e.entity_id=r.claim_id AND e.entity='local_claim' AND e.at=r.at)) END AS valid
+    FROM local_review_actions r
+    LEFT JOIN local_review_confirmations f ON f.claim_id=r.claim_id AND f.revision=r.revision
+    LEFT JOIN audit_events e ON (r.audit_expected AND e.entity_id=r.claim_id AND e.review_revision=r.revision)
+      OR (NOT r.audit_expected AND e.id=f.event_id)
+    WHERE r.claim_id=${claim}::uuid ORDER BY r.revision`;
+}
+
+// A restored claim flag alone cannot prove a specialist returned a finding.
+// Use the same signed records as the audit export, including manual handoffs.
+export async function requireClosedReview(
+  tx: Prisma.TransactionClient,
+  claim: { id: string; version: number; receipt: { sha256: string } },
+  events: { revision: number }[],
+) {
+  const actions = await reviewActions(tx, claim.id);
+  const revisions = [...actions, ...events].map(r => r.revision).sort((a,b) => a-b);
+  if (revisions.length !== claim.version + 1 || revisions.some((revision, i) => revision !== i))
+    throw Error('INVALID_HISTORY');
+  const linked = await tx.audit_events.count({
+    where: { entity_id: claim.id, review_revision: { not: null } },
+  });
+  if (linked !== actions.length) throw Error('INVALID_HISTORY');
+  let specialist: string | undefined;
+  for (const row of actions) {
+    projectFinding(row);
+    if (!row.valid || !row.fingerprint || (row.source && row.source !== claim.receipt.sha256) ||
+        (row.employee === null) !== (row.employee_role === null) ||
+        row.role !== (specialist ?? 'REVIEWER'))
+      throw Error('INVALID_HISTORY');
+    if (row.operation === 'RETURN') {
+      if (!specialist || row.owner !== 'REVIEWER') throw Error('INVALID_HISTORY');
+      specialist = undefined;
+    } else if (row.operation === 'ESCALATE' || (specialist && row.operation === 'ASSIGN')) {
+      if ((specialist && row.operation === 'ESCALATE') || !['PRICING','BENEFITS'].includes(row.owner))
+        throw Error('INVALID_HISTORY');
+      specialist = row.owner;
+    } else if (specialist && row.owner !== specialist) throw Error('INVALID_HISTORY');
+  }
+  if (specialist) throw Error('REVIEW_BLOCKED');
+  await checkedInvestigationSteps(tx, [claim.id]);
+}
+
 // One claim, one repeatable database snapshot. Never infer an employee by timestamp.
 // Free-text notes and patient, bank and raw EDI fields stay outside the projection.
 export async function reviewTimeline(
@@ -309,30 +375,7 @@ export async function reviewTimeline(
     c.receipt.archive_ref !== c.receipt.sha256 + '.bin'
   )
     throw Error('INVALID_HISTORY');
-  const actions = await tx.$queryRaw<Item[]>`
-    SELECT r.revision,r.at,coalesce(e.action,'LEGACY_'||r.action) AS action,
-      r.acting_role AS role,r.owner,e.id AS event,e.employee_id AS employee,e.employee_role,
-      CASE WHEN f.event_id IS NOT NULL THEN 'Return confirmed'
-        WHEN r.action='RETURN' THEN 'Confirmation unavailable'
-        WHEN r.action='NOTE' THEN 'Note recorded'
-        WHEN e.action='ESCALATION_TRANSFERRED' THEN 'Transferred'
-        WHEN r.action='ESCALATE' THEN 'Escalated'
-        ELSE 'Assigned' END AS result,
-      r.review_id AS review,r.investigation->>'source' AS source,
-      r.investigation->>'roster' AS roster,r.investigation->>'schedule' AS schedule,
-      CASE WHEN r.audit_expected THEN r.plan_record END AS plan_record,
-      CASE WHEN r.audit_expected THEN r.roster_record END AS roster_record,
-      CASE WHEN r.audit_expected THEN r.support_record END AS support_record,
-      e.review_digest AS fingerprint,
-      CASE WHEN r.audit_expected THEN e.id IS NOT NULL AND e.review_digest=review_fingerprint(r,e)
-        AND e.at=r.at AND e.entity='local_claim' AND (f.event_id IS NULL OR f.event_id=e.id)
-        AND (r.action<>'RETURN' OR f.event_id IS NOT NULL)
-      ELSE e.review_revision IS NULL AND (e.id IS NULL OR (e.entity_id=r.claim_id AND e.entity='local_claim' AND e.at=r.at)) END AS valid
-    FROM local_review_actions r
-    LEFT JOIN local_review_confirmations f ON f.claim_id=r.claim_id AND f.revision=r.revision
-    LEFT JOIN audit_events e ON (r.audit_expected AND e.entity_id=r.claim_id AND e.review_revision=r.revision)
-      OR (NOT r.audit_expected AND e.id=f.event_id)
-    WHERE r.claim_id=${q.claim}::uuid ORDER BY r.revision`;
+  const actions = await reviewActions(tx, q.claim);
   const steps = await checkedInvestigationSteps(tx, [q.claim]);
   const linked = await tx.audit_events.count({
     where: { entity_id: q.claim, review_revision: { not: null } },
