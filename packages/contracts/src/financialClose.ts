@@ -1,3 +1,4 @@
+import { syntheticPreparer, syntheticApprover } from './reservationActors.js';
 import { postingTimeKey } from './posting.js';
 import { z } from 'zod';
 import type { LocalRuns } from './localRun.js';
@@ -64,7 +65,7 @@ function closeHistoryAgrees(
   const reply = unique('999_ACCEPTED'), close = unique('RECONCILE');
   if (!approval || !reserve || !initiation || !settlement?.bank_reference || !release || !reply || !close ||
       approval.actor !== 'simulated reviewer' || reserve.actor !== 'simulated approver' ||
-      !approval.actor_id || !reserve.actor_id || approval.actor_id.toLowerCase() === reserve.actor_id.toLowerCase() ||
+      approval.actor_id !== syntheticPreparer || reserve.actor_id !== syntheticApprover ||
       approval.amount !== doc.summary.amount || !approval.consumedAt ||
       !z.iso.datetime().safeParse(approval.consumedAt).success || postingTimeKey(approval.consumedAt) > cutoff ||
       initiation.actor !== 'local bank' || settlement.actor !== 'local bank' ||

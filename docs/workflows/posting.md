@@ -11,7 +11,9 @@ B -->|Yes| Window{Local observation from 835 send through Finance review, includ
 Window -->|No| C
 Window -->|Yes| Refs{One observation time per report with independent report, workqueue and event IDs?}
 Refs -->|No| C
-Refs -->|Yes| D[Match TRN02, CLP01, CLP07 and REF 6R to the dated report]
+Refs -->|Yes| Staff{Posting IDs distinct from current and prior Finance staff IDs?}
+Staff -->|No| C
+Staff -->|Yes| D[Match TRN02, CLP01, CLP07 and REF 6R to the dated report]
 D --> Service{Procedure, ordered modifiers, date, units and applicable revenue match?}
 Service -->|No| Seen[Identify SVC or DTM differences and keep observed cents unallocated]
 Seen --> F
@@ -28,7 +30,9 @@ T -->|Yes| H[Compare original posted amount and independent bank return]
 E -->|Full| History{Approval, reservation, settlement, 835 release and acknowledgment verified before reconciliation?}
 History -->|Missing, conflicting or reused| Conflict[Route disputed history to Finance under RP-1802 and withhold sign-off]
 Conflict --> C
-History -->|Yes| I[Compare submitted charges, allowance, ledger, bank, 835 and posted amounts]
+History -->|Yes| Actors{Designated reviewer approved before designated approver reserved funds?}
+Actors -->|No| Conflict
+Actors -->|Yes| I[Compare submitted charges, allowance, ledger, bank, 835 and posted amounts]
 I --> Independent{Posting report, workqueue and events independent of batch, claim, document, reservation and payment evidence IDs?}
 Independent -->|No| C
 Independent -->|Yes| J{All amounts agree?}

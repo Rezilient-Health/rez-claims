@@ -294,6 +294,12 @@ await sandbox(async (lab) => {
     disputedClose(c => { step(c, 'APPROVE').consumedAt = null; });
     disputedClose(c => { step(c, 'APPROVE').amount = null; });
     disputedClose(c => { step(c, 'RESERVE').actor_id = step(c, 'APPROVE').actor_id; });
+    disputedClose(c => {
+      const a = step(c, 'APPROVE'), r = step(c, 'RESERVE');
+      [a.actor_id, r.actor_id] = [r.actor_id, a.actor_id];
+    });
+    for (const action of ['APPROVE', 'RESERVE'])
+      disputedClose(c => { step(c, action).actor_id = randomUUID(); });
     disputedClose(c => { c.bankDispatch = { state: 'ACCEPTED', authorizedAt: grant.reviewedAt, reference: randomUUID() }; });
     disputedClose(c => { step(c, '999_ACCEPTED').actor = 'local bank'; });
     disputedClose(c => { file(c).respondedAt = '2020-01-01T00:00:00Z'; });

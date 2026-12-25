@@ -499,12 +499,12 @@
       [
         "Finance",
         "Match the report",
-        "Match the trace, claim, control and dated service. Verify that Epic report, workqueue and event IDs are separate from reservation and bank records."
+        "Match the trace, claim, control and dated service. Keep report, queue and event IDs separate from staff IDs, reservations and bank records."
       ],
       [
         "Finance",
         "Compare amounts",
-        "Verify approval, bank settlement and 835 acknowledgment. Compare each service, adjustment and copay without offsetting differences."
+        "Verify who approved and reserved funds, bank settlement and 835 acknowledgment. Compare each service, adjustment and copay without offsetting differences."
       ],
       [
         "Finance",
