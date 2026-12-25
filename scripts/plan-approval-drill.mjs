@@ -113,6 +113,14 @@ await browserSandbox((lab) =>
     const linked = await store.planImpact(draft.id, 'admin', admin);
     assert.equal(linked.rows.filter((r) => r.linked).length, 2);
     assert.notEqual(linked.digest, preview.digest);
+    assert.equal(linked.decisionAccess,'eligible');
+    for (const person of [author,recorder,verifier,linker]) {
+      const view = await store.planImpact(draft.id,'admin',{...admin,employeeId:person.employeeId.toUpperCase()});
+      assert.equal(view.decisionAccess,'contributor');
+      assert.equal(view.digest,linked.digest);
+      assert.deepEqual(view.rows,linked.rows);
+    }
+    assert.equal((await store.planImpact(draft.id,'sandbox')).decisionAccess,'session');
     const approve = {
       action: 'publish',
       confirmed: true,
@@ -192,6 +200,18 @@ await browserSandbox((lab) =>
         claims: await fingerprint(),
       });
       const original = await snapshot();
+      const inspect = async () => {
+        const response = await fetch('http://127.0.0.1:'+server.address().port+'/api/plan-manager?impact='+draft.id);
+        assert.equal(response.status,200);
+        return response.json();
+      };
+      reviewers.add(recorder.employeeId);
+      active = {...employee,employeeId:recorder.employeeId};
+      assert.equal((await inspect()).decisionAccess,'contributor');
+      active = employee;
+      reviewers.delete(recorder.employeeId);
+      assert.equal((await inspect()).decisionAccess,'eligible');
+      assert.deepEqual(await snapshot(),original);
       for (const action of ['publish','reject']) {
         const publishing = action === 'publish';
         const response = await interruptInsert(lab.db,
@@ -283,6 +303,7 @@ await browserSandbox((lab) =>
     );
     assert.deepEqual(await store.planDecision(decision.id, 'admin', admin), saved);
     assert.equal(saved.impact.digest, linked.digest);
+    assert.ok(!('decisionAccess' in saved.impact));
     assert.deepEqual(saved.impact.sources.map(s=>s.confirmedBase).sort(),[0,1]);
     assert.match(planDecisionCsv(saved),/Shared request confirmed against v1/);
     assert.equal(saved.rechecks.length, 2);

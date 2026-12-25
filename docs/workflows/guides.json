@@ -248,7 +248,7 @@
       [
         "Authorized reviewer",
         "Review the revision",
-        "Compare the proposed rule with the source and inspect affected claims before activation."
+        "Contributors can inspect impact. A separate authorized reviewer verifies the evidence and confirms the exact revision."
       ]
     ],
     "question": "Is the applicable provision verified?",

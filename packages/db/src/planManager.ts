@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import {
   CanonicalClaim, LocalReview, PlanEvent, PlanReassessments, PlanImpact,
-  PlanDecisionEvidence,
+  PlanDecisionEvidence, PlanPreview,
   PlanLibrary,
   PlanRecord,
   PlanFinding,
@@ -229,10 +229,24 @@ async function evidenceContributors(tx: Tx, events: PlanEvent[]) {
 }
 
 // PostgreSQL returns UUIDs in lowercase, regardless of how the session supplied them.
+function decisionAccess(contributors: (string | null)[], reviewer: string | null): PlanPreview['decisionAccess'] {
+  if (!contributors.length) return 'unverified';
+  if (reviewer && contributors.some(author=>author?.toLowerCase() === reviewer.toLowerCase()))
+    return 'contributor';
+  if (contributors.some(author=>Boolean(author) !== Boolean(reviewer))) return 'session';
+  return 'eligible';
+}
+
 function requireIndependent(contributors: (string | null)[], reviewer: string | null) {
-  if (!contributors.length || contributors.some((author) =>
-    reviewer ? !author || author.toLowerCase() === reviewer.toLowerCase() : !!author,
-  )) throw Error('FORBIDDEN');
+  if (decisionAccess(contributors,reviewer) !== 'eligible') throw Error('FORBIDDEN');
+}
+
+async function checkRequest(tx: Tx, events: PlanEvent[], reviewer: string | null) {
+  const audit = await planAttribution(tx, events);
+  return decisionAccess([
+    ...[...audit.values()].map(a=>a.employee_id),
+    ...await evidenceContributors(tx,events),
+  ],reviewer);
 }
 
 export async function savePlanChange(
@@ -265,11 +279,8 @@ export async function savePlanChange(
   if (change.action === 'publish' || change.action === 'reject') {
     const row = requests.find((e) => e.id === change.target);
     if (!row || row.decision) throw Error('STALE');
-    const contributors = await planAttribution(tx, lib.events.filter((e) => e.request === row.id));
-    requireIndependent([
-      ...[...contributors.values()].map((a) => a.employee_id),
-      ...await evidenceContributors(tx, row.links),
-    ], employee?.employeeId ?? null);
+    const access = await checkRequest(tx,lib.events.filter(e=>e.request===row.id),employee?.employeeId ?? null);
+    if (access !== 'eligible') throw Error('FORBIDDEN');
     snapshot = await impact(tx, lib, change.target);
     if (change.digest !== snapshot.digest) throw Error('STALE');
     if (change.action === 'publish' && snapshot.conflicts.length) throw Error('STALE');
@@ -407,9 +418,18 @@ export function planManager(db: PrismaClient) {
     },
     async planImpact(target: string, role: Operator, employee?: EmployeeAudit) {
       if (!comparisonAccess(role, employee)) throw Error('FORBIDDEN');
-      return db.$transaction(async (tx) => impact(tx, await library(tx), target), {
-        isolationLevel: 'RepeatableRead',
-      });
+      return db.$transaction(async (tx) => {
+        const lib = await library(tx);
+        const snapshot = await impact(tx,lib,target);
+        let access: PlanPreview['decisionAccess'];
+        try {
+          access = await checkRequest(tx,lib.events.filter(e=>e.request===target),employee?.employeeId ?? null);
+        } catch (error) {
+          if (!(error instanceof Error && error.message === 'FORBIDDEN')) throw error;
+          access = 'unverified';
+        }
+        return PlanPreview.parse({...snapshot, decisionAccess:access});
+      }, { isolationLevel:'RepeatableRead' });
     },
     async planReassessments(role: Operator) {
       if (!['admin', 'sandbox', 'reviewer', 'benefits'].includes(role)) throw Error('FORBIDDEN');

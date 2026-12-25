@@ -358,6 +358,23 @@ await browserSandbox((lab) =>
           const approver = { employeeId: randomUUID(), role: 'admin' };
           const amendment = await store.planChange({ ...next, base: 2 }, 'benefits', author);
           const proposed = await store.planImpact(amendment.id, 'admin', approver);
+          assert.equal(proposed.decisionAccess,'eligible');
+          assert.equal((await store.planImpact(amendment.id,'admin',{...author,role:'admin'})).decisionAccess,'contributor');
+          const beforeReadOnly=await fingerprint(all);
+          await page.goto(origin+'/operations?tab=Benefits&section=requests&request='+amendment.id);
+          await button('Preview impact').click();
+          await preview.getByText('Read-only comparison').waitFor();
+          await preview.getByText(/different approval modes/).waitFor();
+          assert.equal(await preview.locator('input,select').count(),0);
+          for(const label of ['Publish for comparison','Request changes','Reject proposal'])
+            assert.equal(await button(label).count(),0);
+          for(const width of [320,1440]) {
+            await page.setViewportSize({width,height:900});
+            assert.ok(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(process.env.PLAN_SHOTS) await preview.screenshot({path:process.env.PLAN_SHOTS+'readonly-'+width+'.png'});
+          }
+          await button('Close preview').click();
+          assert.deepEqual(await fingerprint(all),beforeReadOnly);
           const approve = {
             action: 'publish',
             target: amendment.id,
@@ -707,6 +724,7 @@ await browserSandbox((lab) =>
             `INSERT INTO local_plan_events (id,request,version,actor,action,line)
              VALUES ($1,$1,5,'benefits','propose',$2)`, [competingId, competingLine]);
           const competingImpact = await store.planImpact(competingId, 'sandbox');
+          assert.equal(competingImpact.decisionAccess,'unverified');
           // Model inconsistent historical data only. Normal publication may not bypass impact checks.
           await lab.db.query(
             `INSERT INTO local_plan_events (request,version,actor,action,line,impact_snapshot)

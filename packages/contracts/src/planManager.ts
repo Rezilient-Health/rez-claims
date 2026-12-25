@@ -204,6 +204,11 @@ export const PlanImpact = z.object({
   conflicts: z.array(z.string()),
 });
 export type PlanImpact = z.infer<typeof PlanImpact>;
+// Decision access belongs to the current session, never to the historical snapshot.
+export const PlanPreview = PlanImpact.extend({
+  decisionAccess: z.enum(['eligible','contributor','session','unverified']),
+});
+export type PlanPreview = z.infer<typeof PlanPreview>;
 function recheckKey(row: { claim: string; revision: number; lineNo: number }) {
   return [row.claim, row.revision, row.lineNo].join('/');
 }

@@ -12,7 +12,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
-  MixedQueue, MixedCommand, SiteConfirmation, Certification, CertificationLog, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, ClaimPlanHistory, PlanReassessments, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
+  MixedQueue, MixedCommand, SiteConfirmation, Certification, CertificationLog, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, ClaimPlanHistory, PlanReassessments, PlanLibrary, PlanFinding, PlanPreview, PlanDecisionEvidence, planDecisionCsv,
   ScheduleBatch,
   PaymentAuditQuery,
   localPaymentAuditCsv, reviewAuditCsv,
@@ -132,7 +132,7 @@ export function createApiServer(
   },
   local?: {
     planDecision?(id:string,role:Operator,employee?:EmployeeAudit):Promise<PlanDecisionEvidence>;
-    planImpact?(target:string,role:Operator,employee?:EmployeeAudit):Promise<PlanImpact>;
+    planImpact?(target:string,role:Operator,employee?:EmployeeAudit):Promise<PlanPreview>;
     planHistory?(claim:string,role:Operator):Promise<ClaimPlanHistory>;
     planReassessments?(role:Operator):Promise<PlanReassessments>;
     planLibrary?():Promise<PlanLibrary>;
@@ -902,7 +902,7 @@ export function createApiServer(
               }
               if(!local.planImpact) return send(503,{error:'unavailable'});
               const result=await readForSession(local.planImpact(target.data,role,attribution));
-              if(result) return send(200,PlanImpact.parse(result.data));
+              if(result) return send(200,PlanPreview.parse(result.data));
               return;
             }catch{return send(409,{error:'unavailable'});}
           }
