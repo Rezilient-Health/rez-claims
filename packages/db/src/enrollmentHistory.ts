@@ -102,6 +102,21 @@ export async function reviewEnrollment(
   const { organization, group, contract, plan, location } = scope;
   const stream = [organization, group, contract, plan, location, mapping].join('/');
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('payee_history'),hashtext(${stream}))`;
+  const scopeKey = createHash('sha256').update(stream).digest('hex');
+  // A missing tail leaves an apparently complete sequence. Check from
+  // the audit side too, before reads or writes can reuse an older approval.
+  // A legacy orphan has no trustworthy scope, so Finance must reconcile
+  // it before any enrollment can be relied on.
+  const orphan = await tx.$queryRaw<{ id: string }[]>`
+    SELECT a.id FROM audit_events a
+    WHERE a.entity = 'payee_history'
+      AND (a.enrollment_scope = ${scopeKey} OR a.enrollment_scope IS NULL)
+      AND NOT EXISTS (
+        SELECT 1 FROM local_payee_history h WHERE h.id = a.entity_id
+          AND (a.enrollment_scope IS NULL OR h.stream = ${stream})
+      )
+    LIMIT 1`;
+  if (orphan.length) throw Error('INVALID_ENROLLMENT_HISTORY');
   const events = await tx.local_payee_history.findMany({
     where: { stream },
     orderBy: { sequence: 'asc' },
@@ -138,6 +153,7 @@ export async function reviewEnrollment(
     const { revision, ...oldScope } = record.scope;
     if (
       sequence !== history.length + 1 ||
+      (audit.enrollment_scope !== null && audit.enrollment_scope !== scopeKey) ||
       audit.actor !== 'Finance' ||
       audit.entity !== 'payee_history' ||
       audit.entity_id !== id ||
@@ -197,6 +213,7 @@ export async function reviewEnrollment(
       data: {
         id,
         actor: 'Finance',
+        enrollment_scope: scopeKey,
         entity: 'payee_history',
         entity_id: id,
         employee_id: employee.employeeId,

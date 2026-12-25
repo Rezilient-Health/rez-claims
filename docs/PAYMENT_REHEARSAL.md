@@ -36,3 +36,9 @@ See [Connect transfers](https://docs.stripe.com/api/transfers/create) and [test 
 ## Signed claim payment review
 
 The separate signed employee workflow hides the standalone $1 test. Run `node scripts/bank-review-browser.mjs` after building the web app, with disposable PostgreSQL available. The drill starts a temporary preview and uses three generated claims, a temporary signed Finance session and a loopback bank. It verifies that a rejected instruction cannot be repeated, an uncertain result can be checked without submitting, and an accepted instruction cannot settle before the bank confirms it. A browser-only shared bank reference must withhold disputed daily totals and show both claims without issuing a payment command. The final manual return must put $125 back into the outstanding balance. See [Finance operating steps](OPERATIONS.md#test-bank-confirmation-and-rejection).
+
+## Restoring payee enrollment
+
+Finance must match each signed enrollment decision to a saved result before relying on a recipient. A missing final revocation can leave an apparently valid sequence ending in approval. New audit events identify the employer, contract, plan, site and mapping together by a digest. A missing result blocks that mapping across directory revisions, including new enrollment decisions. Other verified mappings remain available.
+
+Older records keep their original signatures. If a legacy audit event has no matching result and no scope, hold all enrollment checks in that database. Operations must recover the original result and verify the backup before Finance rechecks. Never replace a missing decision with a new approval. A restored revocation keeps funding blocked.
