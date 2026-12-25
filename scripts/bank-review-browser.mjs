@@ -92,7 +92,7 @@ await browserSandbox((lab) =>
       let sharedRef, detachedRef;
       let stalePayment = false;
       let stale835 = false;
-      let disputedOverview = false;
+      let disputedOverview = false, excessApproval = false;
       let changedReturn = false;
       let overviewDown = false;
       let activeJwt = finance.jwt;
@@ -118,13 +118,17 @@ await browserSandbox((lab) =>
           body = JSON.stringify(runs);
         }
         if (
-          (detachedRef || sharedRef || stalePayment || disputedOverview || stale835) &&
+          (detachedRef || sharedRef || stalePayment || disputedOverview || excessApproval || stale835) &&
           url.pathname === '/api/operations' &&
           !cmd &&
           response.ok
         ) {
           const overview = JSON.parse(body);
           if (detachedRef) overview.rows.find(r => r.id === first.id).detachedReferences = [detachedRef];
+          if (excessApproval) {
+            const row = overview.rows.find(r => r.id === first.id);
+            row.billed = row.amount - 1;
+          }
           if (disputedOverview) overview.rows.find((r) => r.id === first.id).ledgerIssue = true;
           if (stale835)
             overview.rows.find(r => r.id === first.id).docs.find(d => d.kind === '835').state = 'Failed';
@@ -313,6 +317,22 @@ await browserSandbox((lab) =>
       await alterRejection('MISSING', 'PAYOUT_REVIEWED');
       const holds = page.getByRole('region', { name: 'Bank holds' });
       const daily = page.getByRole('button', { name: 'Download daily CSV' });
+      excessApproval = true;
+      await page.goto(root + '/operations?tab=Reports');
+      const proof = page.getByRole('region', { name: 'Payment evidence' });
+      await proof.locator('strong').filter({hasText:'Approved amount exceeds billed charges'}).waitFor({timeout:8000});
+      await proof.getByLabel('Filter payment evidence').selectOption('Approved amount exceeds billed charges');
+      await proof.getByText('Billed $124.99 · Approved $125.00 · Excess $0.01').waitFor({timeout:8000});
+      assert.equal(await daily.count(), 0);
+      assert.equal(await page.getByRole('region', {name:'Payment follow-up'}).count(), 0);
+      const size = page.viewportSize();
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({width, height: 850});
+        await checkPhonePanel(page, proof);
+        if (process.env.CHARGE_SHOTS) await proof.screenshot({path:process.env.CHARGE_SHOTS+width+'.png'});
+      }
+      await page.setViewportSize(size);
+      excessApproval = false;
       await page.goto(root + '/operations?tab=Reports');
       await holds.getByText('Awaiting bank confirmation · 1').waitFor({ timeout: 8000 });
       await holds.getByText('Reviewed rejection · 1').tap();
