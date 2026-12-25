@@ -5,6 +5,7 @@ import {
   ServiceCommand,
   ServicePolicy,
   serviceChoices,
+  serviceQueue,
   Alerts,
   type ServiceCase,
   type VerifiedEmployee,
@@ -75,21 +76,6 @@ export function monitorAlert(employer: string, input: Alerts['rows'][number]): O
   };
 }
 
-function queueFor(signal: Observation): ServiceCase['queue'] {
-  if (signal.reason === 'Missing feed') return 'Failed file';
-  if (signal.reason === 'Posting discrepancy') return 'Payment discrepancy';
-  if (!signal.alert) throw Error('INVALID_SOURCE');
-  if (signal.reason === 'Response overdue' || signal.reason === '835 confirmation overdue')
-    return 'External follow-up';
-  if (
-    signal.reason === 'Delivery overdue' ||
-    signal.reason === 'Pickup failed' ||
-    signal.reason === 'Response failed'
-  )
-    return 'Failed file';
-  return signal.alert.team === 'Finance' ? 'Payment discrepancy' : signal.alert.team;
-}
-
 // Source reconciliations remain visible after the alert disappears. Absence from a page
 // never constitutes resolution. The host supplies only evidence for this employer.
 export function serviceMonitor(
@@ -118,7 +104,7 @@ export function serviceMonitor(
           .digest('hex')
           .slice(0, 32)
           .toUpperCase();
-      const queue = queueFor(signal);
+      const queue = serviceQueue(signal.reason, signal.alert?.team);
       if (
         !!signal.posting !== (reason === 'Posting discrepancy') ||
         (signal.posting && (grant.team !== 'Finance' || grant.employee.role !== 'finance'))
@@ -151,6 +137,7 @@ export function serviceMonitor(
       const raw = {
         ...item,
         team: grant.team,
+        initialOwners: rules.owners[item.queue],
         reference:
           signal.reason === 'Missing feed'
             ? signal.source

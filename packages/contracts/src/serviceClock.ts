@@ -67,55 +67,11 @@ const Event = z.strictObject({
 export type ServiceEvent = z.infer<typeof Event>;
 export type ServiceCase = z.infer<typeof Case>;
 
-// Read-only replay of trusted employee events. Routing never grants access to claim actions.
-export function serviceClock(
-  policy: ServicePolicy,
-  record: ServiceCase,
-  history: readonly ServiceEvent[],
-  asOf: string,
-) {
-  const rules = ServicePolicy.parse(policy);
-  const item = Case.parse(record);
-  const now = Date.parse(stamp.parse(asOf));
-  let cursor = Date.parse(item.opened);
-  if (item.employer !== rules.employer || item.revision !== rules.revision || cursor > now)
-    throw Error('SERVICE_SCOPE');
-  const timing = rules.queueClocks?.[item.queue] ?? rules;
-  const shifts = timing.shifts.map(([s, e]) => ({ start: Date.parse(s), end: Date.parse(e) }));
-  const target = timing.targetMinutes * 60000;
-  let active = 0,
-    waiting = false,
-    closed = false,
-    acknowledged = false;
-  let { primary, backup } = rules.owners[item.queue];
-  let due: number | null = null;
-  function advance(until: number) {
-    if (!closed && !(waiting && timing.pauseExternal)) {
-      for (const { start, end } of shifts) {
-        const from = Math.max(cursor, start);
-        const elapsed = Math.max(0, Math.min(until, end) - from);
-        if (active < target && active + elapsed >= target) due = from + target - active;
-        active += elapsed;
-      }
-    }
-    cursor = until;
-  }
-  for (const [index, raw] of history.entries()) {
-    const e = Event.parse(raw);
-    const at = Date.parse(e.at);
-    if (
-      closed ||
-      e.key !== item.key ||
-      e.employer !== item.employer ||
-      e.revision !== item.revision ||
-      e.sequence !== index + 1 ||
-      e.role !== primary ||
-      at < cursor ||
-      at > now
-    )
-      throw Error('INVALID_SERVICE_HISTORY');
-    advance(at);
-    switch (e.step) {
+// Apply the same transitions to the full log and to the redacted board history.
+function serviceAssignment({ primary, backup }: z.infer<typeof owner>) {
+  let waiting = false, closed = false, acknowledged = false;
+  function apply(step: ServiceEvent['step']) {
+    switch (step) {
       case 'acknowledge':
         if (acknowledged) throw Error('ALREADY_ACKNOWLEDGED');
         acknowledged = true;
@@ -138,7 +94,59 @@ export function serviceClock(
         break;
     }
   }
+  return { apply, current: () => ({ primary, backup, waiting, closed, acknowledged }) };
+}
+
+// Read-only replay of trusted employee events. Routing never grants access to claim actions.
+export function serviceClock(
+  policy: ServicePolicy,
+  record: ServiceCase,
+  history: readonly ServiceEvent[],
+  asOf: string,
+) {
+  const rules = ServicePolicy.parse(policy);
+  const item = Case.parse(record);
+  const now = Date.parse(stamp.parse(asOf));
+  let cursor = Date.parse(item.opened);
+  if (item.employer !== rules.employer || item.revision !== rules.revision || cursor > now)
+    throw Error('SERVICE_SCOPE');
+  const timing = rules.queueClocks?.[item.queue] ?? rules;
+  const shifts = timing.shifts.map(([s, e]) => ({ start: Date.parse(s), end: Date.parse(e) }));
+  const target = timing.targetMinutes * 60000;
+  let active = 0;
+  const assignment = serviceAssignment(rules.owners[item.queue]);
+  let due: number | null = null;
+  function advance(until: number) {
+    const { waiting, closed } = assignment.current();
+    if (!closed && !(waiting && timing.pauseExternal)) {
+      for (const { start, end } of shifts) {
+        const from = Math.max(cursor, start);
+        const elapsed = Math.max(0, Math.min(until, end) - from);
+        if (active < target && active + elapsed >= target) due = from + target - active;
+        active += elapsed;
+      }
+    }
+    cursor = until;
+  }
+  for (const [index, raw] of history.entries()) {
+    const e = Event.parse(raw);
+    const at = Date.parse(e.at);
+    if (
+      assignment.current().closed ||
+      e.key !== item.key ||
+      e.employer !== item.employer ||
+      e.revision !== item.revision ||
+      e.sequence !== index + 1 ||
+      e.role !== assignment.current().primary ||
+      at < cursor ||
+      at > now
+    )
+      throw Error('INVALID_SERVICE_HISTORY');
+    advance(at);
+    assignment.apply(e.step);
+  }
   advance(now);
+  const { primary, backup, closed, acknowledged, waiting } = assignment.current();
   const suspended = waiting && timing.pauseExternal;
   if (!closed && !suspended && active < target) {
     let left = target - active;
@@ -222,6 +230,15 @@ export const RecoveryCase = z.discriminatedUnion('reason', [
   DeliveryCase.extend({ reason: z.literal('Dead letter'), replay: z.uuid().optional() }),
 ]);
 export type RecoveryCase = z.infer<typeof RecoveryCase>;
+export function serviceQueue(reason: typeof serviceReasons[number], team?: ServiceEvent['role']): ServiceCase['queue'] {
+  if (reason === 'Missing feed') return 'Failed file';
+  if (reason === 'Posting discrepancy') return 'Payment discrepancy';
+  if (!team) throw Error('INVALID_SOURCE');
+  if (reason === 'Response overdue' || reason === '835 confirmation overdue') return 'External follow-up';
+  if (['Delivery overdue', 'Pickup failed', 'Response failed'].includes(reason)) return 'Failed file';
+  return team === 'Finance' ? 'Payment discrepancy' : team;
+}
+
 export const ServiceBoard = z.array(
   z.strictObject({
     ...Case.shape,
@@ -290,6 +307,7 @@ export const ServiceBoard = z.array(
       .optional(),
     resolved: z.boolean(),
     team: roles,
+    initialOwners: owner,
     history: z.array(Event.omit({ actor: true, employer: true, key: true, revision: true })),
     clock: z.strictObject({
       primary: roles,
@@ -305,6 +323,33 @@ export const ServiceBoard = z.array(
       notify: roles.nullable(),
     }),
   }).refine(row => {
+    const { clock, history, team, initialOwners } = row;
+    if (!row.alert && row.reason !== 'Posting discrepancy' && row.reason !== 'Missing feed') return false;
+    if (row.queue !== serviceQueue(row.reason, row.alert?.team)) return false;
+    const assignment = serviceAssignment(initialOwners);
+    let last = row.opened;
+    for (const [index, event] of history.entries()) {
+      const current = assignment.current();
+      if (event.sequence !== index + 1 || event.at < last || current.closed || event.role !== current.primary)
+        return false;
+      try {
+        assignment.apply(event.step);
+      } catch {
+        return false;
+      }
+      last = event.at;
+    }
+    const state = assignment.current();
+    const suspended = state.waiting && clock.pauseExternal;
+    const notification = clock.status === 'Reminder' ? state.primary : clock.status === 'Overdue' ? state.backup : null;
+    if (clock.primary !== state.primary || clock.backup !== state.backup ||
+        (team !== state.primary && team !== state.backup) ||
+        clock.acknowledged !== state.acknowledged || clock.waiting !== state.waiting ||
+        clock.suspended !== suspended || clock.notify !== notification ||
+        state.closed !== (clock.status === 'Closed') || (state.closed && !row.resolved) ||
+        (clock.status === 'Suspended') !== (suspended && clock.status !== 'Overdue') ||
+        (!state.closed && (clock.dueAt === null) !== ['Calendar needed', 'Suspended'].includes(clock.status)) ||
+        (clock.dueAt !== null && clock.dueAt < row.opened)) return false;
     if (row.reason === 'Posting discrepancy') {
       const p = row.posting;
       if (!p || row.team !== 'Finance' || row.feed || row.alert) return false;
@@ -343,7 +388,9 @@ export const ServiceBoard = z.array(
       row.feed.verified <= row.feed.matches &&
       row.resolved === (row.feed.matches === 1 && row.feed.verified === 1);
   }),
-);
+).refine(rows => new Set(rows.map(row => row.key)).size === rows.length &&
+  rows.every(row => row.team === rows[0]?.team && row.employer === rows[0]?.employer &&
+    row.revision === rows[0]?.revision), 'Inconsistent service board scope');
 export type ServiceBoard = z.infer<typeof ServiceBoard>;
 // Apply to new actions only. Existing transfers must remain replayable.
 export function pendingHandoff(history: readonly Pick<ServiceEvent, 'step'>[]) {

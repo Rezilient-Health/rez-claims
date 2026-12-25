@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ServicePolicy, serviceClock, type ServiceEvent } from '@rez-claims/contracts';
+import { ServiceBoard, ServicePolicy, serviceClock, type ServiceEvent } from '@rez-claims/contracts';
 const at = (hours: number) => new Date(Date.UTC(2026, 11, 18, hours)).toISOString();
 const scope = { employer: 'SYN-A', revision: 2 };
 const item = { ...scope, key: 'SYN-X', queue: 'External follow-up' as const, opened: at(16) };
@@ -146,4 +146,38 @@ test('a pending transfer routes reminders to the recipient without extending the
   const prior = serviceClock(policy, item, [...pending, entry('transfer', 2, 83, 'Reviewer')], at(84));
   assert.equal(prior.primary, 'Benefits');
   assert.equal(prior.dueAt, reminder.dueAt);
+});
+
+test('queue projections replay suspended transfers and reject stale owners, notifications and scope', () => {
+  const feed = { ...item, queue: 'Failed file' as const };
+  const project = (events: ServiceEvent[], hour: number) => ({
+    ...feed, team: 'Reviewer', initialOwners: policy.owners[feed.queue],
+    reason: 'Missing feed', reference: 'SYN-FEED', resolved: false,
+    feed: { matches: 0, verified: 0, digest: 'a'.repeat(64) },
+    clock: serviceClock(policy, feed, events, at(hour)),
+    history: events.map(({ sequence, at, role, step, evidence, confirmed }) =>
+      ({ sequence, at, role, step, evidence, confirmed })),
+  });
+  const row = project(transfer.slice(0, 3), 82);
+  assert.equal(row.clock.primary, 'Reviewer');
+  assert.equal(row.clock.acknowledged, false);
+  assert.ok(ServiceBoard.safeParse([row]).success);
+  for (const patch of [
+    { team: 'Finance' }, { queue: 'External follow-up' },
+    { history: row.history.slice(1) }, { history: row.history.slice(0, 2) },
+    { history: [...row.history, { ...row.history[0], sequence: 4, at: at(82) }] },
+    { clock: { ...row.clock, acknowledged: true } },
+    { clock: { ...row.clock, suspended: false } },
+    { clock: { ...row.clock, dueAt: at(85) } },
+  ]) assert.equal(ServiceBoard.safeParse([{ ...row, ...patch }]).success, false);
+  for (const hour of [84, 85]) {
+    const active = project(resume, hour);
+    assert.ok(ServiceBoard.safeParse([active]).success);
+    assert.equal(ServiceBoard.safeParse([{ ...active, clock: { ...active.clock, notify: null } }]).success, false);
+  }
+  const overdueWait = project([ack, entry('wait', 2, 84)], 85);
+  assert.ok(ServiceBoard.safeParse([overdueWait]).success);
+  assert.equal(ServiceBoard.safeParse([row, row]).success, false);
+  for (const patch of [{ revision: 4 }, { employer: 'SYN-B' }, { team: 'Benefits' }])
+    assert.equal(ServiceBoard.safeParse([row, { ...row, key: 'SYN-Y', ...patch }]).success, false);
 });
