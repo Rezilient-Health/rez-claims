@@ -3,6 +3,6 @@ export { S3ExchangeAdapter } from './files/S3ExchangeAdapter.js';
 export { SyntheticApiExchange } from './files/SyntheticApiExchange.js';
 export { SyntheticBank } from './SyntheticBank.js';
 export { sftpLab } from './sftp-lab.mjs';
-export { mockBank } from './mock-bank.mjs';
+export { mockBank, bankRouteLab } from './mock-bank.mjs';
 export { routeProbe } from './routeProbe.mjs';
 export { stripeSandbox } from './StripeSandbox.js';

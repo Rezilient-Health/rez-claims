@@ -53,6 +53,23 @@ test('only admins can exercise isolated adapters and all test routes verify thei
       assert.match(steps.at(-1), flow === 'response' ? /835 document/ :
         flow === 'status' ? /settlement notice/ : /inbound test receipt/);
     }
+    for (const flow of ['status', 'funding', 'payout'] as const) {
+      for (const authentication of ['Mutual TLS', 'OAuth 2.0 client credentials']) {
+        const path = 'rez-claims-demo/alternate/' + flow + '/';
+        const res = await check(flow, {
+          ...defaults.connections, [flow]: { ...template(flow, 'Bank API'), path, authentication },
+        });
+        assert.equal(res.status, 200);
+        const { steps, offline } = await res.json();
+        assert.equal(offline, true);
+        const summary = steps.join(' ');
+        if (flow === 'status') assert.match(summary, /Read status only/);
+        if (flow === 'funding') assert.match(summary, /USD balance only/);
+        if (flow === 'payout') assert.match(summary, /without resubmitting/);
+        else assert.doesNotMatch(summary, /instruction by reference/);
+        assert.ok(!summary.includes(path));
+      }
+    }
     changeAfterRead = true;
     assert.equal((await check('inbound', defaults.connections)).status, 409);
     changeAfterRead = false;

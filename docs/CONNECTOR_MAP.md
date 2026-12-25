@@ -12,6 +12,15 @@ flowchart TD
   W -->|Identical retry| X[Keep one receipt]
   W -->|Verified| S
   X --> S
+  R -->|Bank API without callback| BANK{Selected bank operation?}
+  BANK -->|Balance| BAL[Read available funds only]
+  BANK -->|Settlement or return| STATUS[Read one existing test payment through return]
+  BANK -->|Payout| PAY[Check funds and reference. Submit once and recover lost reply by lookup]
+  BAL --> CHECK{Only expected requests on the selected test path?}
+  STATUS --> CHECK
+  PAY --> CHECK
+  CHECK -->|No| C
+  CHECK -->|Yes| LOCAL[Record offline result only. Confirm bank authority separately]
   R -->|Other methods| S{Same profile and settings revisions, format, primary route, reply and archive?}
   S -->|No or edited| C
   S -->|Yes| D[Verify addresses, guide and each subscriber or 835 payer]
@@ -36,6 +45,18 @@ Offline route checks compare the saved settings revision before and after the pr
 The isolated worker compares archived test bytes only. Each inspection keeps the original file digest separate from the configuration fingerprint. The fingerprint binds the format, guide, direction, test environment, partner profile, both revisions, request, reply and archive routes, and outbound release timing for an 835. Recheck the file after a settings save even if the values appear unchanged. A changed reply or archive path during inspection invalidates the result. It rereads the saved test profile and connection revision before returning a finding. An invalid audit chain, disabled form, conflicting partner alias, wrong direction or changed payer blocks a match. For generated 837P and 837I files, verify each subscriber’s NM1 PR with qualifier PI before the claims and dependent loops. A dependent inherits only that subscriber’s payer. For each generated 835, compare REF 2U within the N1 PR header. A matching value under the payee or a service cannot substitute. Hold ambiguous payer layouts for Admin review against the partner guide. The result grants no release rights. Use `node scripts/edi-template-drill.mjs` for the disposable PostgreSQL rehearsal.
 
 An archived file can match while the saved exchange settings still need work. The inspection returns the same preparation checks as Settings → EDI templates → Certification. Admin verifies the selected direction, reply route and response rules. For an 835, Finance must confirm grouping and release timing. A timing mismatch stays visible even when the archived bytes match. Clearing the checklist does not certify the route or authorize delivery.
+
+## Offline bank route checks
+
+Admin selects one route under Operations → Settings → Integration routes. Only the selected path goes to a disposable loopback server. The server uses a temporary local credential. No configured host, port or credential alias is resolved. OAuth and mutual TLS selections are configuration checks only. Confirm actual authentication, permissions and endpoint health with the bank separately.
+
+| Bank API route | Expected evidence |
+| --- | --- |
+| Account funding and balances | One balance read. Reject status reads and payout requests. |
+| Settlement and returns | Read an existing fictional payment through acceptance, settlement and return. Require the same bank reference. Reject balance and payout requests. |
+| ACH instructions | Use isolated balance and status records for the authorization checks. Submit one fictional dollar on the selected path. Recover the lost reply by reference and verify a retry does not submit again. |
+
+A signed settlement callback uses the separate event checks above. Changing any route invalidates the displayed result. A failed check requires Admin review. No test grants Finance approval.
 
 ## Employee permissions
 

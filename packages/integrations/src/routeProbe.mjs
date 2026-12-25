@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { submitReserved } from '@rez-claims/domain';
 import { S3ExchangeAdapter } from './files/S3ExchangeAdapter.js';
 import { SyntheticApiExchange } from './files/SyntheticApiExchange.js';
-import { mockBank } from './mock-bank.mjs';
+import { bankRouteLab } from './mock-bank.mjs';
 import { sftpLab } from './sftp-lab.mjs';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 
@@ -62,24 +62,39 @@ export async function routeProbe(flow, { transport, path, authentication }) {
   }
   const storage = new Map();
   if (transport === 'Bank API') {
-    const lab = await mockBank();
+    const lab = await bankRouteLab(flow, path);
     try {
-      assert.equal(await lab.client.availableCents(), 500000);
-      results.push('Read simulated USD balance');
-      if (flow !== 'funding') {
+      if (flow === 'funding') {
+        assert.equal(await lab.client.availableCents(), 500000);
+        assert.deepEqual(lab.requests, [['GET', '/' + path]]);
+        results.push('Read the simulated USD balance only. No payout was submitted.');
+      } else if (flow === 'status') {
+        const request = lab.existing;
+        const ref = request.clientReference;
+        const accepted = await lab.client.lookup(request);
+        assert.equal(accepted.state, 'ACCEPTED');
+        lab.settle(ref);
+        const settled = await lab.client.lookup(request);
+        assert.equal(settled.state, 'SETTLED');
+        assert.equal(settled.bankReference, accepted.bankReference);
+        lab.returnFunds(ref);
+        const returned = await lab.client.lookup(request);
+        assert.equal(returned.state, 'RETURNED');
+        assert.equal(returned.bankReference, accepted.bankReference);
+        assert.deepEqual(lab.requests, Array(3).fill(['GET', '/' + path + ref]));
+        results.push('Matched settlement and return to the same test payment.',
+          'Read status only. No balance request or payout was submitted.');
+      } else {
         const request = { clientReference: id, amountCents: 100 };
         const accepted = await submitReserved(lab.client, request);
         assert.equal(accepted.state, 'ACCEPTED');
+        assert.deepEqual(await submitReserved(lab.client, request), accepted);
         assert.equal(lab.submissions(), 1);
-        results.push('Confirmed a simulated $1 instruction by reference after timeout');
-        if (flow === 'status') {
-          lab.settle(id);
-          assert.equal((await lab.client.lookup(request)).state, 'SETTLED');
-          lab.returnFunds(id);
-          assert.equal((await lab.client.lookup(request)).state, 'RETURNED');
-          results.push('Matched settlement and return');
-        }
+        assert.deepEqual(lab.requests.filter(([method]) => method === 'POST'), [['POST', '/' + path]]);
+        results.push('Confirmed a simulated $1 instruction by reference after timeout',
+          'Verified the retry reused the original payment without resubmitting.');
       }
+      if (flow !== 'payout') assert.equal(lab.submissions(), 0);
     } finally {
       lab.close();
     }
