@@ -11,6 +11,7 @@ The required `check` job runs on every PR and every push to main. The job summar
 | Private workbook staging script or its regression test alone | Generate synthetic workbooks and test staging in an isolated Python environment. Mixed changes retain their other checks. |
 | Workflow diagrams, catalog, approvals | Core checks plus local PostgreSQL, Chromium and role-restricted workflow rendering. |
 | Listed standalone Demo, service alert, ledger and posting or managed Finance drills | Core checks plus the relevant browser tests. Only database-backed drills need PostgreSQL. |
+| Signed employee handoff, test issuer, employee access, web session, app entry, Operations screen or workspace contract | Include the signed mobile handoff on the PR and on full runs. Verify a fresh session response at the test gateway, the workspace actually used by the browser, prior workspace rejection, revocation and offline expiry. |
 | Workspace action or evidence browser drill only | Core plus both mobile workspace checks on disposable PostgreSQL with their own web servers. The employee session and audit scripts need the app on port 4311 and retain broad validation. |
 | API exchange drill, reply audit browser or reply restore only | Core plus both 835 event orders on disposable PostgreSQL and Chromium. |
 | Application, shared logic, migration, model instructions, CI, unrecognized paths or unavailable comparison | Broad PR regression. Main runs the full suite. Employee session and report changes also run report drills on PRs. |
