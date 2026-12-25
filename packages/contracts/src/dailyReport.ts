@@ -34,6 +34,8 @@ export function paymentEvidenceIssues(row: CaseRow, shared?: ReadonlyMap<string,
   if (row.claim !== 'APPROVED' && row.referenceIssues?.includes('SUBMISSION_MISMATCH'))
     issues.push(referenceLabels.SUBMISSION_MISMATCH);
   if (row.claim === 'APPROVED') {
+    if (row.amount === null || row.amount < 0 || row.billed === null || row.billed < 0)
+      issues.push('Billed or approved amount');
     for (const issue of row.referenceIssues ?? []) issues.push(referenceLabels[issue]);
     if (row.acknowledgmentIssue) issues.push('837 acknowledgments');
     if (row.responseIssue) issues.push('835 history');
@@ -143,6 +145,11 @@ export function queueTiming(row: CaseRow, now: number, reviewMinutes: number) {
 // require a separate, authorized postingPosition evidence selection.
 export function paymentFollowUp(rows: CaseRow[]) {
   const counts = { settlement: 0, remittance: 0, reconciliation: 0, posting: 0, exceptions: 0 };
+  type Stage = keyof typeof counts;
+  type Item = { row: CaseRow; reasons: string[] };
+  const groups: Record<Stage, Item[]> = {
+    settlement: [], remittance: [], reconciliation: [], posting: [], exceptions: [],
+  };
   const reasons = {
     'Funding shortfall': 0,
     'Ledger verification': 0,
@@ -158,10 +165,10 @@ export function paymentFollowUp(rows: CaseRow[]) {
     if (r.claim !== 'APPROVED') continue;
     // Count a claim once in the stage summary, but retain simultaneous
     // bank and clearinghouse issues for the follow-up breakdown.
-    let blocked = false;
+    const issues: string[] = [];
     const flag = (label: keyof typeof reasons) => {
       reasons[label]++;
-      blocked = true;
+      issues.push(label);
     };
     if (r.payment === 'AWAITING_FUNDS') flag('Funding shortfall');
     if (r.ledgerIssue || r.ledgerWait) flag('Ledger verification');
@@ -172,13 +179,19 @@ export function paymentFollowUp(rows: CaseRow[]) {
     if (r.remit === 'REJECTED') flag('835 rejected');
     if (r.responseIssue || r.missingAcceptance) flag('835 evidence');
     if (r.serviceWork) flag('Service review');
-    if (blocked) counts.exceptions++;
-    else if (!['SETTLED', 'RECONCILED'].includes(r.payment)) counts.settlement++;
-    else if (r.remit !== 'ACKNOWLEDGED') counts.remittance++;
-    else if (r.payment !== 'RECONCILED') counts.reconciliation++;
-    else counts.posting++;
+    const stage: Stage = issues.length ? 'exceptions'
+      : !['SETTLED', 'RECONCILED'].includes(r.payment) ? 'settlement'
+      : r.remit !== 'ACKNOWLEDGED' ? 'remittance'
+      : r.payment !== 'RECONCILED' ? 'reconciliation' : 'posting';
+    groups[stage].push({row: r, reasons: issues});
+    counts[stage]++;
   }
-  return { counts, reasons: Object.entries(reasons).filter(([, count]) => count > 0) };
+  const stages = (Object.keys(groups) as Stage[]).map(stage => {
+    const items = groups[stage];
+    const totals = claimTotals(items.map(item => item.row));
+    return { stage, items, totals, unsettled: totals.outstanding - totals.returned };
+  });
+  return { counts, stages, reasons: Object.entries(reasons).filter(([, count]) => count > 0) };
 }
 
 export function paymentTiming(rows: CaseRow[]) {

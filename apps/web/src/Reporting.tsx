@@ -1,3 +1,4 @@
+import { PaymentStages } from './PaymentStages.js';
 import {QueueAging} from './QueueAging.js';
 import { ComparisonEvidence } from './ComparisonEvidence.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
@@ -30,7 +31,7 @@ export function Reports({ data }: { data: Overview }) {
     valid ? data : { runs: [], rows: [] },
     parsed.data ?? {},
   );
-  const { counts: timing, reasons } = paymentFollowUp(rows);
+  const { counts: timing, reasons, stages } = paymentFollowUp(rows);
   const finance = allowed(data.role, 'reserve') || allowed(data.role, 'register_employer');
   return (
     <>
@@ -192,15 +193,7 @@ export function Reports({ data }: { data: Overview }) {
         <section className="panel" aria-label="Payment follow-up">
           <div className="tools"><h2>Payment follow-up</h2><strong>{totals.approved} approved</strong></div>
           <p>Each approved claim appears once. Settlement and 835 acknowledgment cannot confirm Epic posting.</p>
-          {Object.entries({
-            'Awaiting settlement': timing.settlement,
-            'Awaiting 835 delivery or response': timing.remittance,
-            'Ready for reconciliation': timing.reconciliation,
-            'Reconciled · posting unverified': timing.posting,
-            'Review return or exception': timing.exceptions,
-          }).map(([name, count]) => (
-            <div key={name} className="op-line">{name}<strong>{count}</strong></div>
-          ))}
+          <PaymentStages key={params.toString()} stages={stages} />
           {timing.exceptions > 0 && (
             <details className="edi-result">
               <summary>Exception reasons · {timing.exceptions} {timing.exceptions === 1 ? 'claim' : 'claims'}</summary>
