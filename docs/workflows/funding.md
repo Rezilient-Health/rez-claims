@@ -55,7 +55,9 @@ Scope -->|No| K
 Scope -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
 T1 -->|No| K
 T1 -->|Yes| B[Group eligible payments by verified account, payee and batch]
-B --> GRANT{Same independent Finance approver still authorized at comparison?}
+B --> SINGLE{One run per employer account, payee and batch across mappings?}
+SINGLE -->|No| SPLIT[Finance checks the grouping conflict without combining or paying claims] --> K
+SINGLE -->|Yes| GRANT{Same independent Finance approver still authorized at comparison?}
 GRANT -->|No| Q
 GRANT -->|Yes| C{Each account covers all its groups in the batch?}
 C -->|No| D[Hold batch and confirm replenishment per account]
@@ -71,7 +73,7 @@ TraceCheck -->|Yes| Add[Finance confirms test replenishment separately]
 Add --> C
 C -->|Yes| E[Recheck Finance session before committing the entire batch reservation]
 E --> F[Independent payment authorization]
-F -->|Approved| PIN[Capture reference, amount and pending status together]
+F -->|Approved| PIN[Keep the original claim, version, Finance reviewer, amount and pending status together]
 PIN --> R{Look up the original reference}
 R -->|Pending and no record yet| U
 R -->|New instruction and explicit matching absence| Check{Unique reply fields and sufficient confirmed integer cents?}
