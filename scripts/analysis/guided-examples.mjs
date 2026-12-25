@@ -167,14 +167,15 @@ export function exampleTask(key, input, variant) {
 
 // Only injected test doubles are used by the suite. Recheck the current decision
 // after completion. The independent fixture verdict is never included in the prompt.
-export async function rehearse(key, snapshot, provider, timeout = 1000, variant) {
+export async function rehearse(key, snapshot, provider, timeout = 1000, variant, signal) {
   const initial = structuredClone(snapshot());
   const task = exampleTask(key, initial.state, variant);
   if (!task) return guide(key, initial.state);
   let answer;
   try {
-    answer = await runAnalysis(provider, task, timeout, (value) => value);
+    answer = await runAnalysis(provider, task, timeout, (value) => value, signal);
   } catch {
+    signal?.throwIfAborted();
     // Even transport failure needs fresh authorization before returning manual work.
   }
   const current = snapshot();

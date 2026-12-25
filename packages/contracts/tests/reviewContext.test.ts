@@ -424,3 +424,26 @@ test('manual switch and session close release in-flight work without waiting for
   assert.deepEqual(await stalled,{kind:'STALE'});
   assert.deepEqual(await compare(async () => facts),{kind:'SKIP'});
 });
+
+test('a delayed timer cannot authorize stale lines or a late comparison', async () => {
+  const stall = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  let analyzed = 0;
+  const lateRead = comparisonSession(snapshot, {readMs: 5});
+  const result = await lateRead(async () => { stall(); return facts; }, async () => {
+    analyzed++;
+    return response;
+  });
+  assert.deepEqual(result, {kind: 'MANUAL', owner: 'BENEFITS'});
+  assert.equal(analyzed, 0);
+
+  const lateReply = comparisonSession(snapshot, {analysisMs: 5});
+  const compare = () => lateReply(async () => facts, async () => {
+    analyzed++;
+    stall();
+    return response;
+  });
+  const manual = await comparisonSession(snapshot)(async () => facts);
+  assert.deepEqual(await compare(), manual);
+  assert.deepEqual(await compare(), manual);
+  assert.equal(analyzed, 1);
+});

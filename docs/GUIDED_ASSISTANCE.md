@@ -228,3 +228,9 @@ Keep [partner validation](EDI_EXCHANGE_DRAFT.md) separate. The corresponding exp
 ### Expired roster with a missing provider
 
 When the roster cutoff predates a service and the provider check also fails, both review paths show the affected lines and dates. Benefits obtains a roster covering those dates and rechecks coverage and provider participation. Keep the claim held. The assistant offers a manual handoff without proposing a denial, changing ownership or submitting a referral.
+
+## Interrupted comparisons
+
+Check elapsed time before using evidence and again before accepting advice. If the evidence read expires, stop before sending it to an advisor. If advice expires, keep only the authorized evidence for manual review. Recheck permissions and revision before any decision.
+
+In the optional local pricing lab, review the fictional source facts and confirm the scenario. Choose **Review manually** to skip or cancel analysis. A failed comparison or a mismatch in sources, citations, gaps or action leaves the original facts available for the same check. Closing the lab cancels pending analysis. Neither path saves a claim decision or activates a rate.

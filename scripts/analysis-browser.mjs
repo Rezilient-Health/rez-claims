@@ -100,6 +100,8 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
         await pricing.getByRole('checkbox').check();
         await investigate.click();
         await pricing.getByText(expected).waitFor();
+        if (topic==='competing') await pricing.getByText(/No tie-breaking rule/).waitFor();
+        else await pricing.getByText(/Cited evidence/).waitFor();
         assert.deepEqual(calls.at(-1),{topic});
         assert.equal(await investigate.count(),0);
         for (const width of [1440,768,320]) {
@@ -116,6 +118,24 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       await run.click();
       await section.getByRole('alert').waitFor();
       assert.deepEqual(calls.at(-1), {topic:'PROVIDER_NOT_ON_LIST'});
+      await page.reload();
+      await pricing.getByRole('checkbox').check();
+      const count = calls.length;
+      await pricing.getByRole('button',{name:'Review manually'}).click();
+      await pricing.getByText(/Manual review needed/).waitFor();
+      assert.equal(calls.length,count);
+      await page.route('http://127.0.0.1:4312/rate',async route=>{
+        const {investigateRate} = await import('./analysis/rate-lab.mjs');
+        const result = await investigateRate('signed',{complete:async()=>JSON.stringify({
+          finding:'SUPPORTS',citations:[1,2,3],gaps:[]})});
+        return route.fulfill({json:{...result,citations:[]}});
+      });
+      await pricing.getByRole('combobox').selectOption('signed');
+      await pricing.getByRole('checkbox').check();
+      await investigate.click();
+      await pricing.getByText(/Manual review needed/).waitFor();
+      await pricing.getByText(/An authorized amendment/).waitFor();
+      assert.equal(await pricing.getByText(/Amendment ready/).count(),0);
     }
     assert.deepEqual(await current(),before);
     assert.equal((await current()).payment,'NONE');
