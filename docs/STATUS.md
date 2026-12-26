@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.4 AI instructions and adapters · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1739 · 1.5 Manual parity · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 1.5 Manual parity · RP-1739
+
+The [schedule replay](../scripts/schedule-parity.mjs) compares the same archived service, rate evidence and signed decision with guidance enabled, disabled, unavailable, declined or interrupted after inspection. Only the employee can confirm the evidence request and the later schedule comparison. See [D4 verification](READINESS.md).
 
 ## December 24 · 1.4 AI instructions and adapters · RP-1790
 
@@ -1029,15 +1033,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Baseline evidence · PR #408 |
-| Current item | 1.4 AI instructions and adapters · RP-1790 |
+| Previous item | 1.4 AI instructions and adapters · PR #409 |
+| Current item | 1.5 Manual parity · RP-1739 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-advisor-candidates / 0dd630d1 |
-| Scope / paths | D4 · Offline schedule candidate validation |
-| Next concrete step | Verify manual fallback and decline with unchanged fee schedule evidence. Recheck main after merge. |
-| Next item in phase | 1.5 Manual parity · RP-1739 |
-| Next queued package | 1.5 Manual parity · RP-1739 |
+| Branch / base | work/rp-1739-decision-parity / f282aab2 |
+| Scope / paths | D4 · Manual parity |
+| Next concrete step | Verify specialist ownership and resumption after a handoff. Recheck main after merge. |
+| Next item in phase | 1.6 Specialist handoff · RP-1742 |
+| Next queued package | 1.6 Specialist handoff · RP-1742 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 569 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
