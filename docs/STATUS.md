@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1804 · 8.1 Ownership and 8.2 Service clocks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.9 Launch evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 8.9 Launch evidence · RP-1755
+
+The release report separates open PR heads by result. Conflicting observations of the same job now withhold a pass regardless of order. Check the latest main push separately. The previous candidate at #435 had 33 passing open heads and a failed main push at bbbe6a30. The mobile employee session regression passed locally with #405 and #416. A new main check is required after merge.
+
+Checks for 8.3 through 8.8 and 9.1 covered worker restart, 52 queued deliveries, alert recovery, isolated backup restoration, six mixed claim outcomes, mobile employee handoff, all 24 Demo claims, revocation and independent Finance review. Release remains on hold. Live employee registration, sign-in, tenant authorization tests and cutover remain last and require Security coordination.
 
 ## December 25 · 8.1 Ownership and 8.2 Service clocks · RP-1804
 
@@ -1171,15 +1177,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.5 Claim audit and 7.6 Audit export · PR #434 |
-| Current item | 8.1 Ownership and 8.2 Service clocks · RP-1804 |
+| Previous item | 8.1 Ownership and 8.2 Service clocks · PR #435 |
+| Current item | 8.9 Launch evidence · RP-1755 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1804-service-closure / 8e19c26c |
-| Scope / paths | E2 · Service board closure and source evidence |
-| Next concrete step | Verify worker retries, backlog recovery and restart. Check main after merge. |
-| Next item in phase | 8.3 Worker reliability · RP-1721 |
-| Next queued package | 8.4 Monitoring · RP-1755 |
+| Branch / base | work/rp-1755-release-check-evidence / e08a04cb |
+| Scope / paths | H2 · Release review and CI evidence |
+| Next concrete step | Check the exact main run after merge and reconcile outstanding evidence. |
+| Next item in phase | 9.2 Registration · RP-1744 · deferred |
+| Next queued package | 9.3 Employee login · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

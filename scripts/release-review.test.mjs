@@ -174,6 +174,30 @@ test('review distinguishes a stacked source from its first integration and prese
   const [outside] = collect({ pulls: [{ ...pr, mergeCommit: { oid: candidate } }] }).reviews;
   assert.equal(outside.sourceArrived, landing);
   assert.deepEqual(outside.gaps, ['Merge outside main history']);
+  const failed = { ...job(1), conclusion: 'FAILURE' };
+  for (const jobs of [[job(1), failed], [failed, job(1)], [failed], [job(1), job(99)]]) {
+    const evidence = collect({ pulls: [{ ...pr, statusCheckRollup: jobs }] }).reviews[0];
+    assert.ok(evidence.gaps.includes('PR check unverified'));
+    assert.equal(evidence.headCheck.result, 'unverified');
+    assert.equal(evidence.headCheck.runResult, 'success');
+  }
+  const open = collect({
+    candidate: head,
+    pulls: [{ ...pr, state: 'OPEN' }, { ...pr, number: 12, state: 'OPEN', statusCheckRollup: [failed] }],
+  });
+  assert.deepEqual(open.openHeads, { passed: [11], failed: [], pending: [], unverified: [12] });
+  const unrelated = 'f'.repeat(40);
+  const separate = collect({
+    pulls: [3, 4, 5, 6].map(number => ({
+      ...pr, number, headRefOid: unrelated, state: 'OPEN', statusCheckRollup: [job(number + 10)],
+    })),
+    runs: [...runs, run(13, unrelated, 'pull_request', 'failure'),
+      { ...run(14, unrelated, 'pull_request'), status: 'in_progress' },
+      run(15, unrelated, 'pull_request', 'cancelled')],
+  });
+  assert.deepEqual(separate.openHeads, { passed: [], failed: [3], pending: [4], unverified: [5, 6] });
+  assert.equal(open.mainCheck.result, 'success');
+  assert.equal(open.candidateMainCheck, null);
   for (const patch of [
     { pulls: [{ ...pr, statusCheckRollup: [job(1), job(99)] }] },
     { runs: [run(1, base, 'pull_request')] },
@@ -228,6 +252,7 @@ test('release evidence flags a full history window without inferring a missing P
   assert.deepEqual(full.historyWindow,{pulls:500,runs:1000,pullLimitReached:true,runLimitReached:true});
   assert.deepEqual(full.reviews[0].gaps,['Missing PR']);
   assert.deepEqual(full.unlinkedReviews,[]);
+  assert.equal(full.openHeads.unverified.length, 500);
   const shorter = reconcile({...history, pulls:history.pulls.slice(1), runs:history.runs.slice(1)});
   assert.deepEqual(shorter.historyWindow,{pulls:499,runs:999,pullLimitReached:false,runLimitReached:false});
 });
