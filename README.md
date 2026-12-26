@@ -12,7 +12,7 @@ Download the HTML and open it in a browser to explore handoffs, fee calculations
 
 **Acceptance gap review · Partner decisions open** · [Current scope](docs/SCOPE_REVIEW.md) · [Open risk register](docs/RISK_REGISTER.md)
 
-**RP-1787 · 3.2 Plan resolution · awaiting review** · [Schedule controls](docs/SCHEDULE_PROCESSING.md) · [837 coverage](docs/SUBMISSION_COVERAGE.md) · [Scenario instructions](docs/GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**RP-1738 · 3.3 Written clarification · awaiting review** · [Schedule controls](docs/SCHEDULE_PROCESSING.md) · [837 coverage](docs/SUBMISSION_COVERAGE.md) · [Scenario instructions](docs/GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -22,7 +22,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| 3.1 Schedule intake · PR #419 | RP-1787 · 3.2 Plan resolution · awaiting review | Verify written clarification, withdrawal and continued holds. R09 awaits Finance authority and deadlines. Verify main after merge. | 3.3 Written clarification · RP-1738 |
+| 3.2 Plan resolution · PR #420 | RP-1738 · 3.3 Written clarification · awaiting review | Verify claim-only references, dated links and shared changes. R09 awaits Finance authority and deadlines. Verify main after merge. | 3.4 Rule authoring · RP-1787 |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

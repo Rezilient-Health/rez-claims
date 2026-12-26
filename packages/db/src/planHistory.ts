@@ -1,10 +1,40 @@
 import { PlanLine, ClaimPlanHistory, PlanImpact, PlanRecord, type Operator } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
+// Check both directions so a partial restore cannot silently drop a response.
+// Legacy evidence predates revision digests. Its event ID still has to match.
+export async function requirePlanCorrespondence(tx: Prisma.TransactionClient, claims: string[]) {
+  if (!claims.length) return;
+  const invalid = await tx.$queryRaw<{invalid:boolean}[]>`
+    WITH records AS (
+      SELECT r AS update_row, r.plan_record->>'event' AS event
+      FROM local_review_actions r
+      WHERE r.claim_id=ANY(${claims}::uuid[]) AND r.plan_record IS NOT NULL
+    ), events AS (
+      SELECT e AS audit_row, e.id::text AS event
+      FROM audit_events e
+      WHERE e.entity_id=ANY(${claims}::uuid[]) AND e.entity='local_claim'
+        AND starts_with(e.action,'PLAN_EVIDENCE_')
+    )
+    SELECT true AS invalid FROM records FULL JOIN events USING(event)
+    WHERE (
+      (audit_row).entity_id=(update_row).claim_id
+      AND (audit_row).action='PLAN_EVIDENCE_' || ((update_row).plan_record->>'step')
+      AND (audit_row).employee_id::text IS NOT DISTINCT FROM lower((update_row).plan_record->>'employee')
+      AND ((audit_row).employee_id IS NULL)=((audit_row).employee_role IS NULL)
+      AND CASE WHEN (update_row).audit_expected THEN
+        (audit_row).review_revision=(update_row).revision AND (audit_row).at=(update_row).at
+        AND (audit_row).review_digest=review_fingerprint(update_row,audit_row)
+      ELSE (audit_row).review_revision IS NULL END
+    ) IS NOT TRUE LIMIT 1`;
+  if (invalid.length) throw Error('INVALID_HISTORY');
+}
+
 // Read only evidence captured on the claim or its immutable decision snapshots.
 // Today's enrollment, fee schedule and most recent comparison cannot reconstruct a past finding.
 export async function planHistory(tx: Prisma.TransactionClient, claim: string, role: Operator) {
   if (!['reviewer', 'benefits', 'sandbox', 'admin'].includes(role)) throw Error('FORBIDDEN');
+  await requirePlanCorrespondence(tx, [claim]);
   const record = await tx.local_claims.findUniqueOrThrow({
     where: { id: claim },
     select: {

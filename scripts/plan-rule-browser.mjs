@@ -600,6 +600,28 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     assert.equal(trailAfter[0].reason,'CONFLICT');
     assert.equal(trailAfter[2].ruleId,proposal.id);
     assert.deepEqual(trailAfter[2].written,written);
+    // A readable clarification is insufficient if its audit link did not survive restore.
+    const auditId = trailAfter[0].event;
+    const priorDigest = (await lab.db.query('SELECT review_digest FROM audit_events WHERE id=$1',[auditId])).rows[0].review_digest;
+    const heldPlan = await current(ids[4]);
+    const cancel = {id:pending.id,version:heldPlan.version,action:'review_update',operation:'NOTE',
+      owner:'REVIEWER',note:planNote('CANCEL'),planCheck:{step:'CANCEL',reason:'WRONG_SOURCE',confirmed:true}};
+    await lab.db.query('ALTER TABLE audit_events DISABLE TRIGGER preserve_review_link, DISABLE TRIGGER preserve_plan_event');
+    try {
+      await lab.db.query("UPDATE audit_events SET review_digest=repeat('0',64) WHERE id=$1",[auditId]);
+      await assert.rejects(store.planHistory(pending.id,'reviewer'), /INVALID_HISTORY/);
+      await assert.rejects(store.planFinding(pending.id,'reviewer'), /INVALID_HISTORY/);
+      await assert.rejects(store.command(cancel,'reviewer'), /INVALID_HISTORY/);
+      assert.equal((await current(ids[4])).version,heldPlan.version);
+    } finally {
+      await lab.db.query('UPDATE audit_events SET review_digest=$2 WHERE id=$1',[auditId,priorDigest]);
+      await lab.db.query('ALTER TABLE audit_events ENABLE TRIGGER preserve_review_link, ENABLE TRIGGER preserve_plan_event');
+    }
+    assert.deepEqual((await store.planHistory(pending.id,'reviewer')).correspondence,trailAfter);
+    await store.command(cancel,'reviewer');
+    const withdrawn = await current(ids[4]);
+    assert.deepEqual([withdrawn.claim,withdrawn.payment,withdrawn.remit],['HELD','NONE','NONE']);
+    assert.equal((await store.planHistory(pending.id,'reviewer')).correspondence[0].step,'CANCEL');
     console.log('Two internal paths, audit, source correction, role checks and held return verified.');
   },store).finally(()=>receipts.close());
 }));

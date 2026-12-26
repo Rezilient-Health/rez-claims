@@ -364,7 +364,7 @@
       [
         "Benefits or Claims Review",
         "Check plan authority",
-        "Compare the publication with its proposal. Ask Admin to reconcile a mismatch. If terms are missing, confirm the request for written clarification. Keep the hold."
+        "Check prior replies against the audit trail and publication against the proposal. Ask Admin to reconcile discrepancies. Keep the hold during written clarification."
       ]
     ],
     "question": "Is zero payment supported by a verified rule?",

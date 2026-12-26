@@ -1,5 +1,5 @@
 import { patientLinkIssues, patientLinkFindings } from './patientLinkIssues.js';
-import { planHistory } from './planHistory.js';
+import { planHistory, requirePlanCorrespondence } from './planHistory.js';
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import {
@@ -48,6 +48,7 @@ async function library(tx: Tx) {
 }
 
 async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: string, role: Operator) {
+  await requirePlanCorrespondence(tx, [id]);
   const c = await tx.local_claims.findUniqueOrThrow({
     where: { id },
     include: { updates: { orderBy: { revision: 'desc' } } },
@@ -194,6 +195,7 @@ async function evidenceContributors(tx: Tx, events: PlanEvent[]) {
   const links = events.filter(e => e.claim !== null);
   if (links.some(e => !e.revision)) throw Error('FORBIDDEN');
   if (!links.length) return [];
+  await requirePlanCorrespondence(tx, links.map(link => link.claim!));
   const rows = await tx.local_review_actions.findMany({
     where: { claim_id: { in: links.map(e => e.claim!) } },
     select: { claim_id: true, revision: true, plan_record: true },
