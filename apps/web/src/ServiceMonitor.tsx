@@ -44,6 +44,8 @@ function guidance(row: ServiceBoard[number]) {
     return 'Check the delivery log and archived source. The worker handles retries. Do not resend manually.';
   if (row.reason === 'Missing feed') {
     if (!row.feed) return 'Check the delivery manifest before continuing.';
+    if (row.feed.reused)
+      return 'Compare the delivery times and original files. Correct the receipt assignment before closing.';
     if (row.feed.matches > 1)
       return 'Compare the receipts and resolve duplicates before accepting a delivery.';
     return row.feed.matches ? 'Check the receipt against the original file and manifest.'
@@ -486,7 +488,8 @@ export function ServiceMonitor() {
               )}
               {row.feed && (
                 <p>
-                  <strong>{row.feed.matches === 0 ? 'No matching receipt'
+                  <strong>{row.feed.reused ? 'Receipt linked to another delivery'
+                    : row.feed.matches === 0 ? 'No matching receipt'
                     : row.feed.matches > 1 ? row.feed.matches + ' matching receipts · ' + row.feed.verified + ' verified'
                     : row.resolved ? 'One verified receipt' : 'One receipt needs verification'}</strong>
                   {row.feed.matches > 0 && <><br />Evidence ID · {row.feed.digest.slice(0, 12)}</>}

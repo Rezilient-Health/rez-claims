@@ -528,7 +528,7 @@
       [
         "Claims Operations",
         "Identify the case",
-        "Verify the alert team and one primary and backup pair per queue revision. Match the feed by employer, source and due time. Check receipt identity and file hash."
+        "Verify the alert team and one primary and backup pair per queue revision. Match the feed by employer, source and due time. Check the file hash and confirm that the receipt belongs to this delivery alone."
       ],
       [
         "Team owner",

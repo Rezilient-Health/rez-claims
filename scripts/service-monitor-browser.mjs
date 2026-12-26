@@ -7,6 +7,7 @@ import {
   createServiceDesk,
   serviceMonitor,
   missedFeed,
+  monitorFeeds,
   monitorAlert,
 } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
@@ -67,6 +68,22 @@ await browserSandbox(async ({ url, root }) => {
       assert.throws(() => observe({ ...receipt, [field]: undefined }), /INVALID_RECEIPT/);
     assert.deepEqual(observe(receipt, alternate), observe(alternate, receipt));
     assert.notEqual(observe(receipt).feed.digest, observe({ ...receipt, digest: 'b'.repeat(64) }).feed.digest);
+    const otherTime = { ...receipt, due: at(-80) };
+    const otherSource = { ...receipt, source: 'SYN-837I-NORTH' };
+    for (const second of [otherTime, otherSource]) {
+      const slots = [expected, second];
+      const current = monitorFeeds(employer, slots, [receipt, second], Date.now());
+      assert.deepEqual(current.map(r => [r.resolved, r.feed.reused]), [[false, true], [false, true]]);
+      assert.deepEqual(current, monitorFeeds(employer, slots, [second, receipt], Date.now()));
+      assert.deepEqual(observe(receipt, second), current[0]);
+      assert.notEqual(observe(receipt, {...second, verified:false}).feed.digest, current[0].feed.digest);
+      assert.notEqual(observe(receipt, {...second, digest:'d'.repeat(64)}).feed.digest, current[0].feed.digest);
+      assert.deepEqual(observe(receipt, {...second, employer:'SYN-OTHER'}), observe(receipt));
+      const separate = monitorFeeds(employer, slots, [receipt, {...second,receipt:randomUUID()}], Date.now());
+      assert.ok(separate.every(r => r.resolved));
+    }
+    assert.throws(() => monitorFeeds(employer,[expected,expected],[],Date.now()), /INVALID_MANIFEST/);
+    assert.throws(() => monitorFeeds(employer,[{...expected,employer:'SYN-OTHER'}],[],Date.now()), /INVALID_MANIFEST/);
     const received = [];
     const feed = () => missedFeed(expected, received, Date.now());
     assert.equal(missedFeed({ ...expected, due: at(60) }, [], Date.now()), undefined);
@@ -373,16 +390,36 @@ await browserSandbox(async ({ url, root }) => {
             await panel.screenshot({path:process.env.MONITOR_SHOTS+'feed-'+width+'.png'});
         }
         received.shift();
+        received.push(otherTime);
+        await page.reload();
+        await panel.getByText('Receipt linked to another delivery').waitFor();
+        assert.equal(await panel.getByText('Close alert', {exact:true}).count(), 0);
+        assert.ok(!(await panel.innerText()).includes(receipt.receipt));
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({ width, height: 850 });
+          await checkPhonePanel(page, panel);
+          if (process.env.MONITOR_SHOTS)
+            await panel.screenshot({path:process.env.MONITOR_SHOTS+'reuse-'+width+'.png'});
+        }
+        received.pop();
         await page.reload();
         await panel.getByText(/Recovery verified. Resume work before closing/).waitFor();
         await act('Resume work', 3);
         const before = (await monitor()).find(r => r.key === key);
+        received.push(otherSource);
+        await assert.rejects(monitor({ ...prior, key, base: 3, step: 'close',
+          alertDigest: before.feed.digest }), /SERVICE_CHANGED/);
+        assert.deepEqual((await monitor()).find(r => r.key === key).history, before.history);
+        received.pop();
         received[0] = alternate;
         await assert.rejects(monitor({ ...prior, key, base: 3, step: 'close',
           alertDigest: before.feed.digest }), /SERVICE_CHANGED/);
         assert.deepEqual((await monitor()).find(r => r.key === key).history, before.history);
         received[0] = receipt;
         await act('Close alert', 4);
+        received.push(otherTime);
+        await assert.rejects(monitor(), /RECOVERY_DISPUTED/);
+        received.pop();
         received[0] = alternate;
         await assert.rejects(monitor(), /RECOVERY_DISPUTED/);
         received[0] = receipt;

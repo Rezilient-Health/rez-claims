@@ -63,7 +63,7 @@ AF -->|Yes| R
 AC -->|Dead letter| AJ{Original held and linked replay pricing verified?}
 AJ -->|No| C
 AJ -->|Yes| R
-AC -->|Expected feed| TT{Exactly one verified receipt and no other matches?}
+AC -->|Expected feed| TT{One verified receipt exclusive to this delivery and no other matches?}
 TT -->|No| C
 TT -->|Yes| R
 AC -->|Late 835 reply or confirmation| LATE{Original 835 and matching response verified?}
