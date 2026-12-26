@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { workflows } from '../apps/api/src/workflows.ts';
-import { allPulls, arrivals, reconcile, validationPages } from './release-ci.mjs';
+import { allPulls, arrivals, reconcile, validationPages, checkOpenBases, checkoutRevision, verifyOpenSnapshot } from './release-ci.mjs';
 import { inspectItemEvidence, inspectEvidence, inspectReleaseEvidence, packet } from './release-review.mjs';
 
 const read = (name) => readFileSync('docs/' + name + '.md', 'utf8');
@@ -494,4 +494,75 @@ test('even a fully populated scope review cannot grant deployment or substitute 
     const local = result.find(r => r.item === '5.5').checks.find(c => c.stage === 'local');
     assert.deepEqual(local, { stage: 'local', status: expected, blocker: null });
   }
+});
+
+const base = '1'.repeat(40);
+const head = '2'.repeat(40);
+const merge = '3'.repeat(40);
+const checkout = [
+  '##[group]Run actions/checkout@v7.0.1',
+  'HEAD is now at 3333333 Merge ' + head + ' into ' + base,
+  '##[endgroup]',
+  '[command]/usr/bin/git log -1 --format=%H',
+  merge,
+];
+const job = {
+  name: 'check', workflowName: 'Validate framework', status: 'COMPLETED', conclusion: 'SUCCESS',
+  detailsUrl: 'https://github.com/Rezilient-Health/rez-claims/actions/runs/42/job/71',
+};
+const pull = { number: 1, state: 'OPEN', headRefOid: head, baseRefOid: base, baseRefName: 'main',
+  statusCheckRollup: [job] };
+
+test('only the original checkout records the tested merge and both parents', () => {
+  const steps = [...checkout, '##[group]Run tests', 'private text', ...checkout];
+  const log = steps.map(line => '2026-12-25T13:15:11.5101378Z ' + line).join('\r\n');
+  assert.deepEqual(checkoutRevision(log), { merge, head, base });
+  for (const lines of [
+    [], checkout.slice(1), checkout.slice(0,-1), [...checkout.slice(0,-1), head],
+    [...checkout, checkout[1]], ['##[group]Run tests', ...checkout],
+    [checkout[0], '##[group]Run tests', ...checkout.slice(1)],
+  ]) assert.equal(checkoutRevision(lines.join('\n')), null);
+});
+
+test('base review never credits a matching tree as an exact checkout', () => {
+  const report = {openHeads: {passed: [1]}};
+  const tested = { base, head, merge };
+  const check = (patch, result = tested, tree = s => s) =>
+    checkOpenBases(report, [{ ...pull, ...patch }], [{databaseId:42,pullNumbers:[1]}], id => {
+      assert.equal(id, '71');
+      return result;
+    }, tree);
+  assert.deepEqual(check({}).needsReview, []);
+  assert.equal(check({}).rows[0].status, 'exact');
+  for (const [input, expected] of [
+    [check({baseRefOid: merge}), 'base changed'],
+    [check({baseRefOid: merge}, tested, () => head), 'same files'],
+    [check({baseRefOid: merge}, tested, () => null), 'tree unavailable'],
+    [check({}, null), 'checkout unavailable'],
+    [check({}, { ...tested, head: merge }), 'head changed'],
+    [check({statusCheckRollup:[job,job]}), 'job unverified'],
+    [check({statusCheckRollup:[{...job,detailsUrl:'other'}]}), 'job unverified'],
+  ]) {
+    assert.equal(input.rows[0].status, expected);
+    assert.deepEqual(input.needsReview,[1]);
+  }
+  assert.deepEqual(report.openHeads.passed, [1]);
+  for (const pullNumbers of [undefined, [], [2]]) {
+    const other = checkOpenBases(report, [pull], [{databaseId:42, pullNumbers}], () => assert.fail(), () => assert.fail());
+    assert.equal(other.rows[0].status, 'PR association unverified');
+  }
+  const skipped = checkOpenBases({openHeads:{passed:[]}}, [pull,{...pull,number:2,state:'MERGED'}], [],
+    () => assert.fail(), () => assert.fail());
+  assert.deepEqual(skipped.needsReview,[1]);
+  assert.equal(skipped.rows[0].status,'head unverified');
+});
+
+test('changes to PR targets, heads or selected jobs invalidate a checkout snapshot', () => {
+  const another = { ...pull, number: 2 };
+  verifyOpenSnapshot([pull, another],[another, pull]);
+  for (const patch of [
+    {state:'MERGED'}, {baseRefOid: merge}, {headRefOid: merge}, {baseRefName:'other'},
+    {statusCheckRollup: []}, {statusCheckRollup:[{ ...job, conclusion:'FAILURE' }]},
+  ]) assert.throws(() => verifyOpenSnapshot([pull], [{...pull,...patch}]), /Open PRs changed/);
+  assert.throws(() => verifyOpenSnapshot([pull], [pull, another]), /Open PRs changed/);
 });
