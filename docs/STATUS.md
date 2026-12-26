@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1735 · D1 Identity comparison · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1746 · 5.5 Paid 835 safeguards · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 5.5 Paid 835 safeguards · RP-1746
+
+Both 837P and 837I examples accepted a denied claim in a paid batch. The test writer now stops on unsupported fields in the draft, Finance allocation, profile or Benefits approval. Independent readback also rejects unsupported evidence. The [scenario inventory](SCENARIO_INVENTORY.md) routes a denied claim to Finance for disposition review with Claims Review and a conflicting copay to Benefits. A reviewer can compare the original evidence and rebuild from a corrected allocation. No new adjustment, denial or delivery policy is active.
+
+D2 verification covered 3,456 line comparisons and 2,688 household examples against independent calculations. The D3 review confirmed that denial and override remain gated. Signed examples and policy approval remain open.
 
 ## December 25 · D1 Identity comparison · RP-1735
 
@@ -1221,14 +1227,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.4 Overdue document evidence · PR #443 |
-| Current item | D1 Identity comparison · RP-1735 |
+| Previous item | D1 Identity comparison · PR #444 |
+| Current item | 5.5 Paid 835 safeguards · RP-1746 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1735-identity-comparison / ea3439bd |
-| Scope / paths | D1 · Compare eligibility, individual identity and corroborating evidence |
-| Next concrete step | Confirm identifier authority and obtain independently labeled examples. |
-| Next item in phase | D2 Pricing and benefit evidence · RP-1736 and RP-1737 |
+| Branch / base | work/rp-1746-remittance-scope / 3aa3ebca |
+| Scope / paths | F1 · Validate payment, disposition and adjustment evidence before emission |
+| Next concrete step | Obtain approved disposition and adjustment mappings before extending the test profile. |
+| Next item in phase | D4 Assisted and manual review · RP-1790 |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 582 workspace tests passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |

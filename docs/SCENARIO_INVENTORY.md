@@ -85,6 +85,8 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | Source | Case | Result | Owner | Manual next check |
 | --- | --- | --- | --- | --- |
 | 837P | Balanced batch | Ready for review | Finance | Compare payment, two claims and three service lines before release |
+| 837P | Denied claim in paid batch | UNSUPPORTED_OUTCOME | Finance | Hold the batch and ask Claims Review to verify the disposition before rebuilding |
+| 837P | Deductible submitted as copay | UNSUPPORTED_OUTCOME | Benefits | Verify the plan provision and return a corrected allocation to Finance without changing liability |
 | 837P | Changed copay reason in output | OUTPUT_MISMATCH | Finance | Hold the file and compare the 835 adjustment group, reason and amount with Benefits approval |
 | 837P | No profile | TEST_SCOPE_REQUIRED | Admin | Confirm the authorized profile and payee before retrying |
 | 837P | Zero payment | TEST_SCOPE_REQUIRED | Pricing | Obtain a zero-payment decision and keep release disabled |
@@ -103,6 +105,8 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | 837P | Trace mismatch | PAYMENT_EVIDENCE | Finance | Verify the original bank trace without resubmitting payment |
 | 837P | Batch variance | PAYMENT_BALANCE | Finance | Compare the approved batch amount to all claim payments |
 | 837I | Balanced batch | Ready for review | Finance | Compare payment, two claims and three service lines before release |
+| 837I | Denied claim in paid batch | UNSUPPORTED_OUTCOME | Finance | Hold the batch and ask Claims Review to verify the disposition before rebuilding |
+| 837I | Deductible submitted as copay | UNSUPPORTED_OUTCOME | Benefits | Verify the plan provision and return a corrected allocation to Finance without changing liability |
 | 837I | Changed copay reason in output | OUTPUT_MISMATCH | Finance | Hold the file and compare the 835 adjustment group, reason and amount with Benefits approval |
 | 837I | No profile | TEST_SCOPE_REQUIRED | Admin | Confirm the authorized profile and payee before retrying |
 | 837I | Zero payment | TEST_SCOPE_REQUIRED | Pricing | Obtain a zero-payment decision and keep release disabled |

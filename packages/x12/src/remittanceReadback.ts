@@ -1,3 +1,4 @@
+import { supportedBatch } from './remittanceScope.js';
 import { inspectEnvelope } from './envelope.js';
 import type { TestRemittance } from './testRemittance.js';
 
@@ -10,6 +11,7 @@ export function checkTest835Output(bytes: Uint8Array, approved: Omit<TestRemitta
     usage: 'T', versions: ['005010X221A1'],
   });
   const fail = (): never => { throw Error('OUTPUT_MISMATCH'); };
+  if (!supportedBatch(approved)) fail();
   if (transactions !== 1 || groups !== 1 || segments[0]?.[13] !== approved.control ||
       segments[1]?.[1] !== 'HP' || segments[1]?.[6] !== '1') fail();
   // One-based segment numbers include ISA and GS, matching the file analyzer.

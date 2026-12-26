@@ -11,6 +11,20 @@ const cases = [
     'Compare payment, two claims and three service lines before release',
   ],
   [
+    'Denied claim in paid batch',
+    'UNSUPPORTED_OUTCOME',
+    'Finance',
+    'Hold the batch and ask Claims Review to verify the disposition before rebuilding',
+    ({ batch }) => { batch.claims[0].status = 'DENIED'; },
+  ],
+  [
+    'Deductible submitted as copay',
+    'UNSUPPORTED_OUTCOME',
+    'Benefits',
+    'Verify the plan provision and return a corrected allocation to Finance without changing liability',
+    ({ profile }) => { profile.approvedCopay[0].service.adjustments = [{ group: 'PR', reason: '1', cents: 1000 }]; },
+  ],
+  [
     'Changed copay reason in output',
     'OUTPUT_MISMATCH',
     'Finance',
