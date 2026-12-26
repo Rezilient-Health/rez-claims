@@ -72,6 +72,19 @@ In the test profile a billing-level NM1*87 places the claim on hold with Finance
 - [ ] Confirm 835 aggregation, adjustment and remark codes, claim and service-line references, payment trace matching, rejection handling and whether release depends on initiation or settlement. See [CMS payment and remittance operating rules](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/operating-rules/eft-remittance-advice).
 - [ ] Retain test results for pickup, validation, posting, reconciliation and replay. Record who accepted each direction and which version of the requirements they approved.
 
+### Review equal totals with conflicting fields
+
+In **Settings → EDI templates → Compare 835**, use a Test profile and choose a professional claim, institutional claim or mixed batch. Select **Inspect 835 discrepancy** to open the source segment and field. Closing the viewer preserves the selected scenario.
+
+| Test scenario | Evidence | Review owner and next action |
+| --- | --- | --- |
+| Debit instead of credit | BPR03 differs for the whole transaction | Finance checks direction, handling and method against the payment record. |
+| Reversal with positive payment | CLP02 differs for one claim | Finance locates the original remittance and checks the reversal before posting. |
+| Adjustment reason differs | CAS02 differs for one service | Finance compares the reported contractual adjustment with the approved allocation. |
+| Zero payment reason differs in a mixed batch | The patient share stays at $100 while the reported reason changes from PR/1 to PR/3 | Benefits verifies the responsibility against the applicable plan before Finance reconciles it. |
+
+The examples have fixed expected codes. A zero dollar difference cannot clear a conflicting field. These read-only checks illustrate the [remittance review](workflows/remit.md) and do not supply partner mappings or authorize any posting.
+
 ### Comparing a draft grouping with an 835
 
 In Settings → EDI templates → Delivery, choose a grouping and open Compare 835 → Mixed batch. Check the grouping result separately from the financial balance. The fixed sample includes three claims, one payment trace and one payee. A zero payment still counts as a claim.

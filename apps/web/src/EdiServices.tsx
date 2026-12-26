@@ -6,8 +6,9 @@ const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: '
 const money = (amount: number) => currency.format(amount / 100);
 type Comparison = NonNullable<ReturnType<typeof compareGeneratedPair>['evidence']>;
 
-export function EdiServices({ evidence, ...sources }: {
-  evidence: Pick<Comparison, 'claim' | 'rows' | 'charges'>;
+export function EdiServices({ evidence, headerConflict, ...sources }: {
+  evidence: Pick<Comparison, 'claim' | 'rows' | 'charges' | 'conflicts'>;
+  headerConflict: boolean;
   profile: EdiProfile;
   claims: string[];
   remit: string;
@@ -27,6 +28,7 @@ export function EdiServices({ evidence, ...sources }: {
       <EdiEvidence {...sources} fields={charges.fields} title={'Inspect charges · ' + claim} />
     </div>
     {rows.map(({ id, line, r, difference, fields }) => {
+      const review = headerConflict || evidence.conflicts.some(c => !c.line || c.line === id);
       const different = line.units !== r.units || line.date !== r.date || line.code !== r.code ||
         line.revenue !== r.revenue || line.billed !== r.billed;
       return <div className="edi-result edi-service" key={id}>
@@ -42,8 +44,8 @@ export function EdiServices({ evidence, ...sources }: {
           <span>835 billed · {money(r.billed)}</span>
           <span>Contract adjustment · {money(r.adjusted)}</span>
           <span>Patient share · {money(r.costShare)}</span>
-          <span>Paid · {money(r.paid)}</span>
-          <b data-result={difference ? 'Different' : different ? undefined : 'Match'}>Difference · {money(difference)}</b>
+          <span>{review ? 'Reported payment' : 'Paid'} · {money(r.paid)}</span>
+          <b data-result={difference ? 'Different' : different || review ? undefined : 'Match'}>Difference · {money(difference)}</b>
           <EdiEvidence {...sources} fields={fields} title={'Inspect line · ' + id} />
         </div>
       </div>;

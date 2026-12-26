@@ -18,7 +18,7 @@ type Profile = Record<keyof typeof exampleIds, string> & {
 export { compareGeneratedPair, type ExamplePosition } from './pair.js';
 
 type CommonScenario = 'balanced' | 'adjustment' | 'payment' | 'units' | 'date' | 'charge'
-  | 'provider' | 'subscriber' | 'patient';
+  | 'provider' | 'subscriber' | 'patient' | 'direction' | 'reversal' | 'reason';
 
 export function generatedPair(kind: '837P' | '837I', scenario: CommonScenario | 'reference' = 'balanced') {
   const remit = sample('835', kind === '837I');
@@ -27,6 +27,9 @@ export function generatedPair(kind: '837P' | '837I', scenario: CommonScenario | 
     remit: scenario === 'provider' ? remit.replace('SYN-PROVIDER', 'SYN-OTHER-PROVIDER')
       : scenario === 'subscriber' ? remit.replace(subscriber, subscriber.replace('SYN-SUB', 'SYN-OTHER-SUB'))
       : scenario === 'patient' ? remit.replace(patient(kind === '837I'), 'NM1*QC*1*EXAMPLE*CASEY****MI*SYN-OTHER-PATIENT')
+      : scenario === 'direction' ? remit.replace('*C*NON~', '*D*NON~')
+      : scenario === 'reversal' ? remit.replace(/(CLP[*]SYN-[PI][*])1[*]/, (_, prefix) => prefix + '22*')
+      : scenario === 'reason' ? remit.replace('CAS*CO*45*25~', 'CAS*CO*97*25~')
       : scenario === 'adjustment' ? remit.replace('CAS*CO*45*25~', 'CAS*CO*45*24.99~')
       : scenario === 'units' ? remit.replace('*1**1~DTM', '*1**2~DTM')
       : scenario === 'date' ? remit.replace('DTM*472*20261208', 'DTM*472*20261209')
@@ -125,19 +128,20 @@ export { tokenize } from './envelope.js';
 
 export { compareGeneratedBatch } from './pair.js';
 
-export function generatedBatch(scenario: CommonScenario | 'duplicate' | 'missing') {
+export function generatedBatch(scenario: CommonScenario | 'duplicate' | 'missing' | 'zeroReason') {
   const professional = generatedPair('837P');
-  const facility = generatedPair('837I', scenario === 'duplicate' || scenario === 'missing' || scenario === 'payment' ? 'balanced' : scenario);
+  const facility = generatedPair('837I', scenario === 'zeroReason' || scenario === 'duplicate' || scenario === 'missing' || scenario === 'payment' ? 'balanced' : scenario);
   const zero = professional.claim.replaceAll('SYN-P*100','SYN-Z*100').replace('SYN-P-A','SYN-Z-A')
     .replaceAll('000000101','000000105');
   const extract = (text: string) => text.slice(text.indexOf('CLP*'), text.indexOf('SE*')).split('~').slice(0,-1);
   const header = professional.remit.split('~').slice(0,8);
   header[0] = header[0]!.replace('000000103','000000106');
-  header[3] = 'BPR*I*' + (scenario === 'payment' ? '194.99' : '195') + '*C*NON';
+  header[3] = 'BPR*I*' + (scenario === 'payment' ? '194.99' : '195') + (scenario === 'direction' ? '*D*NON' : '*C*NON');
   header[4] = 'TRN*1*TRACE-SYN-BATCH';
   const segments = [...header, ...extract(facility.remit),
     'CLP*' + (scenario === 'duplicate' ? 'SYN-P' : scenario === 'missing' ? 'SYN-OTHER' : 'SYN-Z') + '*1*100*0*100',
-    patient(false), subscriber, 'SVC*HC:99213*100*0****1','DTM*472*20261208','CAS*PR*1*100','REF*6R*SYN-Z-A', ...extract(professional.remit)];
+    patient(false), subscriber, 'SVC*HC:99213*100*0****1','DTM*472*20261208',
+    scenario === 'zeroReason' ? 'CAS*PR*3*100' : 'CAS*PR*1*100', 'REF*6R*SYN-Z-A', ...extract(professional.remit)];
   // One payee covers the batch. Challenge just the facility's billing provider.
   const institutional = scenario === 'provider'
     ? facility.claim.replace('SYN-PROVIDER', 'SYN-OTHER-PROVIDER') : facility.claim;
