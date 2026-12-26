@@ -233,11 +233,19 @@ export function createScheduleTasks(
             const scope = { organization: policy.organization, employer_group: policy.group };
             const control = { form: item.form, payer_control: candidate.payerControl };
             const links = await tx.local_original_links.findMany({
-              where: { ...scope, OR: [control, { original: linkedOriginal }] },
-              select: { form: true, payer_control: true, original: true,
+              // Check every revision of this receipt too. A restored link can
+              // disagree on both keys and still occupy the original task ID.
+              where: { OR: [
+                { ...scope, OR: [control, { original: linkedOriginal }] },
+                { task: { receipt_id: receiptId, ordinal } },
+              ] },
+              select: { organization: true, employer_group: true,
+                form: true, payer_control: true, original: true,
                 task: { select: { receipt_id: true, ordinal: true } } },
             });
-            if (links.some(link => link.original !== linkedOriginal || link.form !== control.form ||
+            if (links.some(link => link.organization !== scope.organization ||
+                link.employer_group !== scope.employer_group ||
+                link.original !== linkedOriginal || link.form !== control.form ||
                 link.payer_control !== control.payer_control)) {
               followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
             } else if (!links.length) {

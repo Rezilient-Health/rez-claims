@@ -296,7 +296,7 @@
       [
         "Administrator",
         "Validate the version",
-        "Verify dates, scope and stored rates against the signed proposal. If entry order is missing, replay the verified original before activation."
+        "Verify dates, scope and rates against signed terms. Restore missing entry order before activation. Refer conflicting original IDs or F8 controls on the same receipt to Claims Review."
       ],
       [
         "Finance · Rate review",
