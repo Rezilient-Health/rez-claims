@@ -2,6 +2,16 @@
 
 The required `check` job runs on every PR and every push to main. The job summary lists the selected checks. Manual dispatch always exercises the complete suite. Only superseded runs of the same PR are cancelled. Main commits retain independent results.
 
+## Before merging a stack
+
+1. Fetch origin and check out the clean, published branch at the top of the proposed stack. Check that the constituent PRs have passed their required checks.
+2. Run `python3 -B scripts/stack_check.py`. The command reads GitHub and computes the proposed merge tree locally. It never merges or starts Actions.
+3. If full validation is missing, run `gh workflow run validate.yml --ref "$(git branch --show-current)"` once on that branch. Wait for completion and repeat the check. Workflow or selector changes already trigger full PR validation. Reuse that result when the tree matches.
+4. Stop routine merges on a failed, pending or missing main check. For a broken baseline, identify the failing run, reproduce it and have the repository owner review a fully tested repair. Verify the resulting main push before resuming. The check is advisory and cannot enforce GitHub branch protection.
+5. Recheck after changes to main or the candidate. A successful stack tip covers its exact tree only. A smaller prefix may contain an intermediate failure. Keep each main push result and inspect the first failing step before further merges.
+
+Schema and migration changes exercise EDI templates, signed employee sessions, reporting and restore on PRs. Evidence and ledger changes run the restore suite. Its dispatch drill runs once. An unavailable comparison selects all checks. A failed assertion remains a failure.
+
 ## Choosing checks
 
 | Change | Checks |

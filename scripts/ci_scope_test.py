@@ -95,7 +95,7 @@ class ValidationScope(unittest.TestCase):
             self.assertEqual(plan["browser"], key != "dispatch_restore")
             self.assertEqual(plan["postgres"], key != "demo")
             self.assertFalse(plan["runtime"])
-        plan = select("pull_request", set(DRILLS) | {"apps/web/src/main.tsx", "scripts/stage-schedules.py"})
+        plan = select("pull_request", set(DRILLS) | {"scripts/recovery.mjs", "apps/web/src/main.tsx", "scripts/stage-schedules.py"})
         self.assertTrue(all(enabled for key, enabled in plan.items() if key != "full"))
 
     def test_dispatch_restore(self):
@@ -106,7 +106,7 @@ class ValidationScope(unittest.TestCase):
             self.assertFalse(plan["full"])
         self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["dispatch_restore"])
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/validate.yml").read_text()
-        self.assertIn("steps.scope.outputs.full != 'true' && steps.scope.outputs.dispatch_restore == 'true'", workflow)
+        self.assertIn("steps.scope.outputs.restore != 'true' && steps.scope.outputs.dispatch_restore == 'true'", workflow)
         import json
         scripts = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text())["scripts"]
         self.assertEqual(scripts["test:restore"].count("scripts/dispatch-restore.mjs"), 1)
@@ -114,7 +114,7 @@ class ValidationScope(unittest.TestCase):
     def test_selector_outputs_match_workflow(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/validate.yml").read_text()
         used = set(re.findall(r"steps\.scope\.outputs\.(\w+)", workflow))
-        self.assertEqual(used, set(select("push", set())))
+        self.assertEqual(used, set(select("push", set())) | {"tree"})
 
     def test_isolation_boundaries(self):
         for event in ("push", "pull_request"):
@@ -146,6 +146,22 @@ class ValidationScope(unittest.TestCase):
             self.assertTrue(select("pull_request", paths)["runtime"])
         self.assertTrue(all(select("workflow_dispatch", {"docs/STATUS.md"}).values()))
         self.assertTrue(select("pull_request", set())["reports"])
+
+    def test_stack_and_schema_regressions(self):
+        for path in (".github/workflows/validate.yml", "scripts/ci_scope.py", "scripts/ci_scope_test.py"):
+            self.assertTrue(all(select("pull_request", {path}).values()), path)
+        self.assertTrue(all(select("pull_request", set()).values()))
+        for path in ("packages/db/prisma/migrations/added/migration.sql", "packages/db/prisma/schema.prisma",
+                     "scripts/lab-db.mjs", "scripts/ci-schema.mjs"):
+            plan = select("pull_request", {path})
+            for key in ("templates", "restore", "reports", "signed_employee", "browser", "postgres"):
+                self.assertTrue(plan[key], (path, key))
+            self.assertFalse(plan["full"])
+        for path in ("packages/db/src/responseEvidence.ts", "packages/db/src/localLedger.ts",
+                     "scripts/recovery.mjs", "scripts/replay-restore.mjs"):
+            self.assertTrue(select("pull_request", {path})["restore"])
+        self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["restore"])
+        self.assertFalse(select("pull_request", {"scripts/dispatch-restore.mjs"})["restore"])
 
     def test_database_setup(self):
         for path in ("scripts/ci-schema.mjs", "scripts/lab-db.mjs"):
@@ -206,7 +222,7 @@ class ValidationScope(unittest.TestCase):
                      "scripts/ci_scope.py"):
             plan = select("pull_request", {path, "docs/STATUS.md"})
             self.assertTrue(plan["signed_employee"] and plan["browser"] and plan["postgres"])
-            self.assertFalse(plan["full"])
+            self.assertEqual(plan["full"], path in {".github/workflows/validate.yml", "scripts/ci_scope.py"})
         unrelated = {"packages/domain/src/adjustment.ts"}
         self.assertFalse(select("pull_request", unrelated)["signed_employee"])
         self.assertTrue(select("push", unrelated)["signed_employee"])

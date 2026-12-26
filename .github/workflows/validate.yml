@@ -22,6 +22,8 @@ jobs:
         id: scope
         run: |
           python3 -B scripts/ci_scope_test.py
+          python3 -B scripts/stack_check_test.py
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           python3 -B scripts/ci_scope.py >> "$GITHUB_OUTPUT"
       - name: Check synthetic schedule workbooks
         if: steps.scope.outputs.workbook == 'true'
@@ -180,9 +182,9 @@ jobs:
       - if: steps.scope.outputs.full == 'true'
         run: npm run test:remittance -- --browser
       # The full restore suite already includes this drill.
-      - if: steps.scope.outputs.full != 'true' && steps.scope.outputs.dispatch_restore == 'true'
+      - if: steps.scope.outputs.restore != 'true' && steps.scope.outputs.dispatch_restore == 'true'
         run: node scripts/dispatch-restore.mjs
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.restore == 'true'
         run: npm run test:restore
       - if: steps.scope.outputs.full == 'true'
         run: npm run test:handoff
@@ -274,3 +276,7 @@ jobs:
         run: test "$(docker compose exec -T api id -u)" != 0
       - if: always() && steps.scope.outputs.postgres == 'true'
         run: docker compose --profile app down --volumes
+
+      - name: Full validation tree ${{ steps.scope.outputs.tree }}
+        if: steps.scope.outputs.full == 'true'
+        run: test "$(git rev-parse 'HEAD^{tree}')" = "${{ steps.scope.outputs.tree }}"
