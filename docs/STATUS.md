@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · E2 Prior comparison checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.9 Scope evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 8.9 Scope evidence · RP-1755
+
+The [item review](READINESS.md#check-individual-scope-items) separates six readiness checks for each of 77 items across 24 packages. Missing, stale and declined records stay visible. No result grants release authority. Scope links now include PRs #441–447.
+
+PR #447 passed both the prior comparison and signed session checks. Both release timings reconciled six synthetic claims with one 835 each, five holds and three rejections. Restore and handoff rejected altered records. All 20 manual packet checks remain open. Recheck main after merge.
 
 ## December 25 · E2 Prior comparison checks · RP-1743
 
@@ -1237,14 +1243,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.4 Advisor deadlines · PR #446 |
-| Current item | E2 Prior comparison checks · RP-1743 |
+| Previous item | E2 Prior comparison checks · PR #447 |
+| Current item | 8.9 Scope evidence · RP-1755 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-prior-audit / 271cdea0 |
-| Scope / paths | E2 · Verify prior-claim history and blocked updates on mobile |
-| Next concrete step | Verify the comparison and session checks on the resulting main commit. |
-| Next item in phase | F2 Delivery and reply evidence · RP-1747 |
+| Branch / base | work/rp-1755-item-readiness / 287de702 |
+| Scope / paths | H2 · Separate item evidence from launch decisions |
+| Next concrete step | Review missing and stale item records against the exact release candidate. |
+| Next item in phase | 8.9 Merged validation and release decisions · RP-1755 |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 582 workspace tests passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |

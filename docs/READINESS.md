@@ -97,6 +97,39 @@ Check `evidenceReview.finance` for all ten items. A Money movement record leaves
 
 Review `evidenceReview.gates` for missing or stale records. An approved entry that matches the candidate, environment, configuration and time shows **verify source**. Independently check the decision, signer authority, exceptions and supporting material in the controlled system. Owner and record references stay out of the output. A successful command only means the report was generated. Deployment stays on hold.
 
+### Check individual scope items
+
+Use this review to distinguish a working implementation from local verification, sandbox verification, human acceptance, partner validation and production readiness. Each of the 77 items has six independent checks. Start with an empty array to list every expected record in `evidenceReview.items`.
+
+```sh
+printf '[]' | node scripts/release-review.mjs --items pilot config-4
+node scripts/release-review.mjs --items pilot config-4 < /path/to/controlled-item-references.json
+```
+
+Use the current scope ID, ticket and acceptance package. Copy the full commit from the candidate. The example below shows how to record an outstanding partner decision.
+
+```json
+[{
+  "item": "5.5",
+  "ticket": "RP-1746",
+  "package": "F1",
+  "stage": "partner",
+  "blocker": "partner",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "environment": "pilot",
+  "configurationRevision": "config-4",
+  "owner": "owner-ref",
+  "evidenceLocation": "record-42",
+  "decision": "pending",
+  "recordedAt": "2026-12-21T00:00:00Z",
+  "expiresAt": "2026-12-24T00:00:00Z"
+}]
+```
+
+Supply at most one current record per item and stage. Use `implementation`, `local`, `sandbox`, `human`, `partner` or `production`. A pending or declined decision needs a blocker from `defect`, `policy`, `access`, `partner`, `evidence` or `approval`. An approved record requires a null blocker. Preserve prior versions, source evidence and follow-up details in the controlled record. Keep identifiers opaque and follow the same reference and date rules as the gate review.
+
+Missing rows remain missing. Stale records show why they need replacement and cannot supply a current blocker. Reviewers must verify every reported approval against its source. A complete report still leaves deployment on hold. Check diagram revisions, release gates, Finance and Operations decisions separately.
+
 ## Non-Demo build
 
 **Local integration testing is underway. Partner acceptance and production release are pending.** The Review queue and Operations use a database, API and worker. They run independently of the presentation walkthrough under Demo.

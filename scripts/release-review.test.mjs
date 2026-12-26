@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { workflows } from '../apps/api/src/workflows.ts';
 import { allPulls, arrivals, reconcile, validationPages } from './release-ci.mjs';
-import { inspectEvidence, inspectReleaseEvidence, packet } from './release-review.mjs';
+import { inspectItemEvidence, inspectEvidence, inspectReleaseEvidence, packet } from './release-review.mjs';
 
 const read = (name) => readFileSync('docs/' + name + '.md', 'utf8');
 const checklist = read('READINESS');
@@ -430,4 +430,68 @@ test('release review refuses shifted or duplicate validation pages', () => {
   assert.throws(() => validationPages(page(2, 1) + '\n' + page(2, 1)), /Overlapping/);
   assert.throws(() => validationPages(page(1, null)));
   assert.deepEqual(validationPages('{"total_count":0,"runs":[]}'), []);
+});
+
+const { name: gateName, ...metadata } = sample[0];
+const itemSample = {
+  ...metadata, item: '5.5', ticket: 'RP-1746', package: 'F1', stage: 'local', blocker: null,
+};
+const inspectItems = rows =>
+  inspectItemEvidence(release, rows, 'pilot', 'config-4', Date.UTC(2026, 11, 23));
+
+test('scope evidence stays separate for every item and readiness stage', () => {
+  const report = inspectItems([
+    itemSample,
+    { ...itemSample, stage: 'partner', decision: 'pending', blocker: 'partner' },
+    { ...itemSample, stage: 'sandbox', decision: 'declined', blocker: 'defect' },
+    { ...itemSample, stage: 'human', commit: 'b'.repeat(40) },
+    { ...itemSample, stage: 'production', environment: 'another' },
+  ]);
+  assert.equal(report.length, 77);
+  assert.equal(new Set(report.map(r => r.item)).size, 77);
+  assert.equal(report.filter(r => r.item !== '5.5')
+    .flatMap(r => r.checks).filter(c => c.status === 'missing').length, 76 * 6);
+  assert.deepEqual(report.find(r => r.item === '5.5').checks, [
+    { stage: 'implementation', status: 'missing', blocker: null },
+    { stage: 'local', status: 'verify source', blocker: null },
+    { stage: 'sandbox', status: 'declined', blocker: 'defect' },
+    { stage: 'human', status: 'candidate changed', blocker: null },
+    { stage: 'partner', status: 'pending', blocker: 'partner' },
+    { stage: 'production', status: 'environment changed', blocker: null },
+  ]);
+  assert.doesNotMatch(JSON.stringify(report), /record-42|owner-ref/);
+  assert.equal(release.deployment, 'HOLD');
+  assert.ok(release.financeDecisions.every(d => d.decision === 'unverified'));
+});
+
+test('reject misplaced, ambiguous or sensitive scope records without echoing them', () => {
+  for (const patch of [
+    { item: '5.55' }, { stage: 'finance' }, { package: 'F2' }, { ticket: 'RP-1750' },
+    { decision: 'pending' }, { blocker: 'private-value' }, { blocker: 'defect' },
+    { name: gateName }, { note: 'private-value' }, { stage: ['local'] },
+  ]) assert.throws(() => inspectItems([{ ...itemSample, ...patch }]), /^Error: Invalid .*row 1$/);
+  assert.throws(() => inspectItems([itemSample, itemSample]), /Invalid evidence at row 2/);
+  assert.throws(() => inspectItems([null]), /row 1/);
+  assert.throws(() => inspectItems({}), /Invalid evidence context/);
+});
+
+test('even a fully populated scope review cannot grant deployment or substitute for a gate', () => {
+  const rows = inspectItems([]).flatMap(({ item, ticket, package: pkg, checks }) =>
+    checks.map(({ stage }) => ({ ...itemSample, item, ticket, package: pkg, stage })));
+  assert.equal(rows.length, 462);
+  const results = inspectItems(rows.reverse()).flatMap(r => r.checks);
+  assert.equal(results.filter(r => r.status === 'verify source').length, 462);
+  assert.equal(release.deployment, 'HOLD');
+  assert.ok(release.decisions.every(gate => gate.decision === 'unverified'));
+  assert.throws(() => inspect(rows), /Invalid evidence/);
+  assert.throws(() => inspectItems(sample), /Invalid scope evidence/);
+  for (const [patch, expected] of [
+    [{ configurationRevision: 'other' }, 'configuration changed'],
+    [{ expiresAt: '2026-12-23T00:00:00Z' }, 'expired'],
+    [{ recordedAt: '2026-12-23T12:00:00Z' }, 'future record'],
+  ]) {
+    const result = inspectItems([{ ...itemSample, decision: 'pending', blocker: 'policy', ...patch }]);
+    const local = result.find(r => r.item === '5.5').checks.find(c => c.stage === 'local');
+    assert.deepEqual(local, { stage: 'local', status: expected, blocker: null });
+  }
 });
