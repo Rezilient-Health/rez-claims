@@ -30,6 +30,7 @@ DRILLS = {
     "scripts/edi-template-drill.mjs": "templates",
     "scripts/bank-review-browser.mjs": "bank",
     "scripts/dispatch-restore.mjs": "dispatch_restore",
+    "scripts/prior-browser.mjs": "prior",
     "scripts/workspace-action-browser.mjs": "workspace",
     "scripts/workspace-evidence-browser.mjs": "workspace",
     "scripts/api-exchange-drill.mjs": "exchange",
@@ -120,7 +121,7 @@ def select(event, paths):
                 flags.add("diagrams")
             else:
                 runtime = True
-    # Exercise both isolated groups when changing their launch conditions.
+    # Exercise isolated groups when changing their launch conditions.
     launch = bool(paths & {".github/workflows/validate.yml", "scripts/ci_scope.py"})
     ledger = "packages/db/src/localLedger.ts" in paths or any(
         re.search(r"^packages/db/prisma/migrations/[^/]*(ledger|funding)[^/]*/migration.sql$", p)
@@ -160,6 +161,13 @@ def select(event, paths):
         diagrams=runtime or "diagrams" in flags,
         alerts=runtime or "alerts" in flags,
         managed=runtime or "managed" in flags,
+        prior=(runtime and full) or "prior" in flags or launch or not paths or bool(paths & {
+            "scripts/isolated-operations.mjs", "packages/db/src/reviewTimeline.ts",
+            "packages/db/src/LocalClaims.ts", "packages/db/src/priorClaims.ts",
+            "packages/contracts/src/comparison.ts", "apps/web/src/PriorClaims.tsx",
+            "apps/web/src/ComparisonEvidence.tsx", "apps/web/src/priorClaims.css",
+        }) or any("comparison" in path.lower() and path.startswith("packages/db/prisma/migrations/")
+                  for path in paths),
         signed_employee=runtime and (full or launch or not paths or bool(paths & {
             "scripts/signed-employee-browser.mjs", "scripts/operator-lab.mjs",
             "apps/web/src/EmployeeSession.tsx", "apps/web/src/main.tsx",
