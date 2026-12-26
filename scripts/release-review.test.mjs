@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { workflows } from '../apps/api/src/workflows.ts';
-import { arrivals, reconcile } from './release-ci.mjs';
+import { allPulls, arrivals, reconcile, validationPages } from './release-ci.mjs';
 import { inspectEvidence, inspectReleaseEvidence, packet } from './release-review.mjs';
 
 const read = (name) => readFileSync('docs/' + name + '.md', 'utf8');
@@ -146,6 +146,11 @@ test('review distinguishes a stacked source from its first integration and prese
       ...patch,
     });
   const report = collect();
+  const stacked = collect({ pulls: [pr, { ...pr, number: 12, mergeCommit: { oid: landing } }] });
+  assert.deepEqual(stacked.integrations, [{
+    sha: landing, mainCheck: report.reviews[0].mainCheck, inCandidate: true, linked: [11], unlinked: [12],
+  }]);
+  assert.equal(stacked.integrations[0].mainCheck.result, 'failure');
   assert.equal(report.reviews.length, 1);
   assert.equal(report.withGaps, 1);
   assert.equal(report.reviews[0].mainCheck.result, 'failure');
@@ -363,4 +368,41 @@ test('directional partner decisions cannot satisfy posting, operational readines
   assert.throws(() => packet(candidate, checklist, scope.replace(
     '| 6.8 Certification execution | RP-1805', '| 6.8 Certification execution | RP-9999'),
     risks, diagrams, {}), /Operations scope/);
+});
+
+test('release history retains older reviews and validation runs beyond both original windows', () => {
+  const requested = [];
+  const all = Array.from({ length: 1000 }, (_, i) => ({ number: 1000 - i }));
+  const pulls = allPulls(limit => {
+    requested.push(limit);
+    return all.slice(0, limit);
+  });
+  assert.deepEqual(requested, [500, 1000, 2000]);
+  assert.equal(pulls.at(-1).number, 1);
+  const runs = Array.from({ length: 1001 }, (_, i) => ({
+    databaseId: 1001 - i, headSha: candidate, event: 'push', headBranch: 'main',
+    status: 'completed', conclusion: i ? 'success' : 'failure',
+  }));
+  const pages = [];
+  for (let i = 0; i < runs.length; i += 100)
+    pages.push(JSON.stringify({ total_count: runs.length, runs: runs.slice(i, i + 100) }));
+  assert.deepEqual(validationPages(pages.join('\n')), runs);
+  assert.throws(() => validationPages(pages.slice(0, -1).join('\n')), /Incomplete/);
+  const result = reconcile({
+    candidate, main: candidate, ancestors: new Set([candidate]), landed: new Map([[candidate, candidate]]),
+    links: [], pulls, runs, paginated: true,
+  });
+  assert.deepEqual(result.historyWindow, {
+    pulls: 1000, runs: 1001, pullLimitReached: false, runLimitReached: false,
+  });
+  assert.equal(result.mainCheck.result, 'failure');
+});
+
+test('release review refuses shifted or duplicate validation pages', () => {
+  const page = (total_count, databaseId) =>
+    JSON.stringify({ total_count, runs: [{ databaseId, headSha: candidate }] });
+  assert.throws(() => validationPages(page(2, 1) + '\n' + page(3, 2)), /changed/);
+  assert.throws(() => validationPages(page(2, 1) + '\n' + page(2, 1)), /Overlapping/);
+  assert.throws(() => validationPages(page(1, null)));
+  assert.deepEqual(validationPages('{"total_count":0,"runs":[]}'), []);
 });
