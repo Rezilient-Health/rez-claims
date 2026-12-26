@@ -542,6 +542,9 @@ test('signed replacement amounts separate true differences from posting and 835 
     assert.equal(run(500, 500, 500, patch), undefined);
   for (const expected of [100, 500])
     assert.equal(run(900, 100, 100, { expected }), undefined);
+  assert.equal(run(0), undefined);
+  assert.equal(run(900, 900, 900, { expected: 0 }), undefined);
+  assert.equal(run(0, 0, 0, { expected: 900 }), undefined);
   assert.equal(run(900, 100, 100, { expected: 900 }).kind, 'CORRECT_835');
   assert.equal(ProcessingPolicy.parse(policy).adjustmentReview, undefined);
 });

@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1736 · 2.2 Unpaid replacement comparison · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 2.4 Prior financial exposure · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 2.4 Prior financial exposure · RP-1752
+
+A zero original obligation or zero bank entry could yield a proposed supplement. Finance now verifies those records before any adjustment. Confirmed the hold at 320 and 1440 px, 569 workspace tests, 15 schedule checks, the Finance browser drill and 22 diagrams. Revision approval remains open.
+
+## December 24 · 2.3 Corrected line disposition · RP-1736
+
+Verified on #414. The managed drill compared changed, added and removed services, a $10.25 billed increase and $30.00 signed allowance. The confirmation retained both versions and the payment hold. No additional implementation needed for this case.
 
 ## December 24 · 2.2 Unpaid replacement comparison · RP-1736
 
@@ -1057,15 +1065,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.1 Original claim linkage · PR #413 |
-| Current item | 2.2 Unpaid replacement comparison · RP-1736 |
+| Previous item | 2.3 Corrected line disposition · verified after PR #414 |
+| Current item | 2.4 Prior financial exposure · RP-1752 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1736-replacement-setting / 61d27577 |
-| Scope / paths | D2 · Unpaid replacements |
-| Next concrete step | Verify corrected line dispositions and recalculation for added, removed and changed services. Verify main after merge. |
-| Next item in phase | 2.3 Corrected line disposition · RP-1736 |
-| Next queued package | 2.3 Corrected line disposition · RP-1736 |
+| Branch / base | work/rp-1752-zero-exposure / f3fef317 |
+| Scope / paths | G3 · Prior financial exposure |
+| Next concrete step | Recheck void and reversal evidence for a repeated or failed offset. Verify main after merge. |
+| Next item in phase | 2.5 Voids and reversals · RP-1751 |
+| Next queued package | 2.5 Voids and reversals · RP-1751 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 569 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

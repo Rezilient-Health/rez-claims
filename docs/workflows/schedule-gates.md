@@ -39,7 +39,7 @@ SHIFT -->|Yes| RETAIN[Opening team keeps the dispute, original contract and dead
 RETAIN -->|Escalate or decline stale proposal| RETAIN
 RETAIN -->|Independent review when required, confirm no change| ROUTE[Close case and route held claim under current evidence in one transaction]
 RETAIN -->|Already authorized| FH
-OWNER -->|Paid replacement| AMTS{Signed lines and verified trace, 835 and posting?}
+OWNER -->|Paid replacement| AMTS{Positive obligation and settlement, signed lines and verified trace, 835 and posting?}
 AMTS -->|No| FH
 AMTS -->|Yes| GAP{Which amounts differ?}
 GAP -->|Bank versus 835| BANKCHECK{Bank matches original expected amount?}
