@@ -240,7 +240,32 @@ export function createScheduleTasks(
                 link.payer_control !== control.payer_control)) {
               followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
             } else if (!links.length) {
-              pendingLink = { ...scope, ...control, original: linkedOriginal };
+              // A partial restore may retain the immutable task without its lookup.
+              // Do not let a new receipt claim either side of a prior association.
+              const [prior] = await tx.$queryRaw<Array<{ conflict: boolean; reused: boolean }>>`
+                WITH history AS (
+                  SELECT receipt_id, ordinal, evidence->>'form' AS form,
+                    COALESCE(evidence->>'linkedOriginal', evidence#>>'{replacement,original}',
+                      evidence#>>'{unpaidVoid,original}', evidence#>>'{settlement,original}',
+                      evidence#>>'{exposure,adjustment,original}') AS original,
+                    COALESCE(evidence->>'linkedControl', evidence#>>'{replacement,payerControl}',
+                      evidence#>>'{unpaidVoid,payerControl}') AS control
+                  FROM local_schedule_tasks
+                  WHERE evidence->>'organization' = ${policy.organization}
+                    AND evidence->>'group' = ${policy.group}
+                )
+                SELECT bool_or(original IS DISTINCT FROM ${linkedOriginal} OR
+                         form IS DISTINCT FROM ${item.form} OR
+                         (control IS NOT NULL AND control <> ${candidate.payerControl})) AS conflict,
+                       bool_or(receipt_id <> ${receiptId}::uuid OR ordinal <> ${ordinal}) AS reused
+                FROM history
+                WHERE original = ${linkedOriginal}
+                   OR (form = ${item.form} AND control = ${candidate.payerControl})
+                HAVING count(*) > 0`;
+              if (prior?.conflict)
+                followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
+              else if (prior?.reused) reusedOriginal = true;
+              else pendingLink = { ...scope, ...control, original: linkedOriginal };
             } else {
               reusedOriginal = links.some(({ task }) =>
                 task.receipt_id !== receiptId || task.ordinal !== ordinal);
@@ -619,7 +644,15 @@ export function createScheduleTasks(
             gate,
             plan,
           };
-          let fingerprint = digest({ receiptId, policyHash, evidence });
+          // Older paid tasks stored the payer control only in the link table.
+          // Keep signed tasks stable and retain F8 independently on new tasks.
+          const previousShape = digest({ receiptId, policyHash, evidence });
+          if (linkedOriginal && candidate && followup?.step !== 'VERIFY_ORIGINAL' &&
+              !replacement && !unpaidVoid && previousShape !== latest?.fingerprint)
+            Object.assign(evidence, { linkedControl: candidate.payerControl });
+          let fingerprint = 'linkedControl' in evidence
+            ? digest({ receiptId, policyHash, evidence })
+            : previousShape;
           // JSONB reorders object keys. Rebuild the prior advisory fields in their
           // original order and use the freshly verified claim facts for every other field.
           if (latest && rateEvidence && latest.fingerprint !== fingerprint) {
