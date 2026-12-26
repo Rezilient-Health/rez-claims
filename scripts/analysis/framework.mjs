@@ -42,13 +42,17 @@ function parseDecision(text) {
   return value;
 }
 
-export async function runAnalysis(provider, task, timeout, verify) {
+export async function runAnalysis(provider, task, timeout, verify, parentSignal) {
   const controller = new AbortController();
-  let timer;
+  let timer, cancel;
+  const signal = parentSignal ? AbortSignal.any([parentSignal, controller.signal]) : controller.signal;
   try {
-    const request = { ...task, signal: controller.signal };
+    signal.throwIfAborted();
+    const request = { ...task, signal };
     const deadline = new Promise((_, reject) => {
-      timer = setTimeout(() => { controller.abort(); reject(Error()); }, timeout);
+      cancel = () => reject(Error());
+      signal.addEventListener('abort', cancel, { once: true });
+      timer = setTimeout(() => controller.abort(), timeout);
     });
     const text = await Promise.race([provider.complete(request), deadline]);
     if (typeof text !== 'string' || Buffer.byteLength(text) > 512) throw Error();
@@ -57,5 +61,6 @@ export async function runAnalysis(provider, task, timeout, verify) {
     throw Error('analysis_unavailable');
   } finally {
     clearTimeout(timer);
+    if (cancel) signal.removeEventListener('abort', cancel);
   }
 }

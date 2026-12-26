@@ -23,7 +23,7 @@ export async function compareRoster(example, provider, timeout = 65000) {
   const version = example === 'unchanged' ? 'original' : 'updated';
   const compare = comparisonSession(() => ({
     organization: 'sample', workspace: 'lab', employee: 'fixture', role: 'BENEFITS', session: 'test',
-    policy: 'fictional', claim: example, revision: 1, enabled: true, decision,
+    policy: 'fictional', claim: example, revision: 1, enabled: true, assistanceAllowed: provider != null, decision,
     available: [{read: 'UPDATED_ROSTER', version}], inspected: [],
   }));
   const services = days.map((serviceDate,i) => ({serviceDate,citation:'roster-v2-line-'+(i+1)}));
@@ -32,7 +32,7 @@ export async function compareRoster(example, provider, timeout = 65000) {
     const matches = entries.filter(e => e.start <= date && date <= e.end).length;
     if (matches > 1) throw Error('ambiguous_roster');
     return {line:index + 1, date, version, matches, citation: services[index].citation};
-  }), provider == null ? undefined : async next => {
+  }), provider == null ? undefined : async (next, signal) => {
     const schema = {
       type: 'object', additionalProperties: false, required: ['finding','action','citations'],
       properties: {
@@ -48,7 +48,7 @@ export async function compareRoster(example, provider, timeout = 65000) {
         'For none suggest MISSING and REQUEST_ROSTER. Otherwise use UNSURE and MANUAL. ' +
         'Cite every service comparison identifier exactly once. Never approve a claim. Return only the requested JSON.',
       evidence: { question: next.question, ...(services.length === 1 ? {serviceDate:day,entries,citation:services[0].citation} : {services,entries}) },
-    }, timeout, value => value);
+    }, timeout, value => value, signal);
   });
 }
 

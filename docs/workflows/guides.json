@@ -388,7 +388,7 @@
       [
         "Assigned specialist",
         "Investigate the gap",
-        "Check facts manually or with permitted assistance. If the response is lost, check the signed evidence before continuing. Do not resend."
+        "Use verified evidence if assistance stops. If evidence is unavailable, keep the hold. Check a missing confirmation against signed history before continuing."
       ],
       [
         "Claims Review",

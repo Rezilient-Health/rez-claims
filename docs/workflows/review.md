@@ -37,9 +37,12 @@ N --> W{New evidence available}
 W -->|No| P[Keep held for internal follow-up]
 W -->|Yes| A
 Q -->|Established check| D[Confirm review and inspect cited recommendation]
-Q -->|Interpretation needed| R{New authorized comparison with assistance enabled?}
+Q -->|Interpretation needed| Source{New comparison evidence verified in time?}
+Source -->|No| N
+Source -->|Yes| R{Organization permits assistance and reviewer selected it?}
+R -->|Session closed or access changed| A
 R -->|Manual or assistance unavailable| C[Review same sources and record finding]
-T -->|Invalid or timed out| C
+T -->|Invalid, timed out or switched to manual| C
 T -->|Revision changed| A
 R -->|Synthetic evaluation only| T{Validated finding}
 T -->|Insufficient or conflicting| N
