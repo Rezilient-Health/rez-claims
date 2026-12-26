@@ -141,6 +141,9 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
   const data = evidence.data;
   const sent = Date.parse(doc.sentAt);
   const upstream = new Set([run.id.toLowerCase(), row.reference.toLowerCase(), auth.employee.toLowerCase()]);
+  // Internal reservation and payment evidence cannot corroborate an Epic
+  // posting, even when Finance selects only one claim from a payment run.
+  for (const group of run.reservationGroups ?? []) upstream.add(group.trace.toLowerCase());
   for (const item of run.claims) {
     upstream.add(item.id.toLowerCase());
     upstream.add(item.receipt.toLowerCase());
@@ -151,7 +154,7 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
     for (const event of item.events) {
       if (event.actor_id) upstream.add(event.actor_id.toLowerCase());
       if (event.bank_reference) upstream.add(event.bank_reference.toLowerCase());
-      if (event.action === 'PAYMENT_RETURNED' && event.evidence_ref)
+      if (event.evidence_ref)
         upstream.add(event.evidence_ref.toLowerCase());
     }
   }

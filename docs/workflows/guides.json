@@ -499,7 +499,7 @@
       [
         "Finance",
         "Match the report",
-        "Match the trace, claim, control and line to the hospital or professional report. Check the dated service before allocating payments."
+        "Match the trace, claim, control and dated service. Verify that Epic report, workqueue and event IDs are separate from reservation and bank records."
       ],
       [
         "Finance",

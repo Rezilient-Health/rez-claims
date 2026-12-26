@@ -24,7 +24,7 @@ E -->|Full| History{Approval, reservation, settlement, 835 release and acknowled
 History -->|Missing, conflicting or reused| Conflict[Route disputed history to Finance under RP-1802 and withhold sign-off]
 Conflict --> C
 History -->|Yes| I[Compare submitted charges, allowance, ledger, bank, 835 and posted amounts]
-I --> Independent{Posting source and events independent of batch, claim, document and bank IDs?}
+I --> Independent{Posting report, workqueue and events independent of batch, claim, document, reservation and payment evidence IDs?}
 Independent -->|No| C
 Independent -->|Yes| J{All amounts agree?}
 J -->|No| G
