@@ -94,7 +94,7 @@ export function ReportLab({ role }: { role: Operator }) {
         {data && t && t.claims > 0 && (
           <CsvDownload className="claim-button"
             expected={preview.csv}
-            expectedAgreement={preview.agreementId}
+            preview={{ agreement: preview.agreementId, version: preview.version }}
             path={'/api/sample-report.csv?' + new URLSearchParams(q)}
             filename={
               ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join('-') +

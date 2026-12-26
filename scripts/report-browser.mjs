@@ -244,7 +244,7 @@ try {
   }
   // An invalid export invalidates the preview. Keep the refresh under test
   // until the scoped response is verified, before installing another CSV route.
-  async function rejectCarrierExport(message) {
+  async function rejectCarrierExport(message, status = 200) {
     const button = lab.getByRole('button', { name: 'Download carrier sample CSV' });
     // A date edit can still be moving the mobile viewport. Activate the focused
     // control and check the rejected CSV before accepting its preview refresh.
@@ -260,7 +260,7 @@ try {
       button.press('Enter'),
       lab.getByText(message).waitFor(),
     ]);
-    assert.equal(csv.status(), 200);
+    assert.equal(csv.status(), status);
     assert.equal(new URL(csv.url()).search, new URL(response.url()).search);
     assert.equal(response.status(), 200);
     const data = await response.json();
@@ -282,6 +282,15 @@ try {
     { times: 1 },
   );
   await rejectCarrierExport(/Download unavailable/);
+  // Exercise the real server refusal before any CSV bytes leave the API.
+  for (const key of ['x-report-version', 'x-report-agreement']) {
+    await p.route('**/api/sample-report.csv?*', route => {
+      const headers = route.request().headers();
+      assert.match(headers[key], /^[0-9a-f]{64}$/);
+      return route.continue({ headers: { ...headers, [key]: '0'.repeat(64) } });
+    }, { times: 1 });
+    await rejectCarrierExport(/Review the refreshed evidence/, 412);
+  }
   // Identical CSV bytes do not prove the scope is unchanged.
   for (const revision of [undefined, '0'.repeat(64)]) {
     await p.route('**/api/sample-report.csv?*', async route => {

@@ -6,7 +6,7 @@ type Props = {
   confirmation?: { body: string; checked: boolean; onComplete: (headers: Headers) => void };
   filename: string;
   expected?: string;
-  expectedAgreement?: string;
+  preview?: { agreement: string; version: string };
   validate?: (contents: string, response: Headers, blob: Blob) => boolean | Promise<boolean>;
   label: string;
   className?: string;
@@ -16,7 +16,7 @@ type Props = {
 
 // Replacing the selection cancels any response still in transit.
 export function CsvDownload(props: Props) {
-  return <DownloadButton key={props.path} {...props} />;
+  return <DownloadButton key={JSON.stringify([props.path, props.preview])} {...props} />;
 }
 
 function DownloadButton({
@@ -27,7 +27,7 @@ function DownloadButton({
   notify,
   refresh,
   expected,
-  expectedAgreement,
+  preview,
   validate,
   className,
 }: Props) {
@@ -53,6 +53,10 @@ function DownloadButton({
           })
         : await read(path, {
             signal: controller.signal,
+            headers: preview && {
+              'X-Report-Agreement': preview.agreement,
+              'X-Report-Version': preview.version,
+            },
           });
       if (controller.signal.aborted) return;
       if (res.status === 503 && path.startsWith('/api/payment-')) {
@@ -72,7 +76,8 @@ function DownloadButton({
         refresh();
         return;
       }
-      if (expectedAgreement !== undefined && res.headers.get('X-Report-Agreement') !== expectedAgreement) {
+      if (preview && (res.headers.get('X-Report-Agreement') !== preview.agreement ||
+        res.headers.get('X-Report-Version') !== preview.version)) {
         notify('Reporting scope changed. Review the refreshed agreement before downloading again.');
         refresh();
         return;

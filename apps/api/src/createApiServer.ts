@@ -665,15 +665,24 @@ export function createApiServer(
         const report = sampleReport(q);
         if (!(await currentAccess())) return send(401, { error: 'unauthorized' });
         const agreement = JSON.stringify(reportAgreement(report));
-        response.setHeader('X-Report-Agreement', createHash('sha256').update(agreement).digest('hex'));
+        const scope = createHash('sha256').update(agreement).digest('hex');
+        const version = createHash('sha256').update(JSON.stringify(report)).digest('hex');
         if (path === '/api/sample-report.csv') {
           if (!report.totals.claims) return send(404, { error: 'empty_report' });
+          // These preconditions identify a snapshot. They never grant access.
+          if (
+            request.headers['x-report-agreement'] !== scope ||
+            request.headers['x-report-version'] !== version
+          ) return send(412, { error: 'report_changed' });
+          response.setHeader('X-Report-Agreement', scope);
+          response.setHeader('X-Report-Version', version);
           const name = ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join(
             '-',
           );
           return csv(name, reportCsv(report));
         }
-        response.setHeader('X-Report-Version', createHash('sha256').update(JSON.stringify(report)).digest('hex'));
+        response.setHeader('X-Report-Agreement', scope);
+        response.setHeader('X-Report-Version', version);
         return send(200, report);
       }
       if (local?.audit && request.method === 'GET' && request.url?.split('?')[0] === '/api/audit') {

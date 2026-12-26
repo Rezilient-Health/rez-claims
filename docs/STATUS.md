@@ -8,11 +8,21 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · Remittance audit · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1756 · Report download checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 26, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 26 · 7.7 Reporting agreement · RP-1756
+
+Previous · #465 covered remittance recovery. #466 passed stack validation. #467 independently restored signed employee checks on main at 070a9c14. Preserve the newer browser test when integrating #405 and #416.
+
+Current · `work/rp-1756-preview-export` · Internal sample downloads require the current recipient agreement and exact preview version. The API rechecks access before comparing both references. A stale request returns no file. These checks establish consistency only. Written authorization and delivery remain open under R14.
+
+Validation · 604 local tests passed. The isolated browser verified stale requests, changed responses, role changes and valid downloads. Review [reporting](workflows/reporting.md) revision 5ed1f94bc1 on mobile and desktop. Confirm a Finance carrier preview refreshes after a mismatch and requires a fresh download action.
+
+Next · Reporting and Privacy must confirm written terms per audience. Continue independently with 8.1 queue ownership and backup roles under RP-1804, then 8.2 service clocks.
 
 ## December 25 · 7.5–7.6 Remittance audit · RP-1721
 
