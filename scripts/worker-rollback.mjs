@@ -1,3 +1,5 @@
+import { beforePublication, pilotDigest, pilotSnapshot } from './pilot-backup.mjs';
+import { stageFamily } from './registry-backup.mjs';
 import { inventory } from './recovery-inventory.mjs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -29,6 +31,7 @@ export async function rehearseRollback(prior) {
     });
     const store = createLocalClaims(lab.url);
     try {
+      await stageFamily(lab);
       await prepareServiceRecovery(lab);
       const signouts = await stageSignouts(lab);
       await stageQueue(lab);
@@ -39,6 +42,21 @@ export async function rehearseRollback(prior) {
       const file = join('rehearsal', 'outbound', pending.id + '.json');
       const payload = Buffer.from(JSON.stringify(pending.payload));
       const hash = createHash('sha256').update(payload).digest('hex');
+      const baseline = pilotDigest(await pilotSnapshot(lab.db));
+      let published;
+      async function verifyPilot() {
+        const snapshot = await pilotSnapshot(lab.db);
+        const current = pilotDigest(snapshot);
+        if (published === undefined) {
+          // Only the first poll may publish the pending 835. Pin generated IDs and
+          // timestamps too, so a second publication cannot replace the original.
+          const before = beforePublication(snapshot, { document: pending.id, content: hash });
+          assert.equal(before, baseline, 'Unexpected pilot record change on publication');
+          published = current;
+        } else {
+          assert.equal(current, published, 'Unexpected pilot record change after publication');
+        }
+      }
       const original = await inventory(lab.root);
       assert.ok(!original.some(([path]) => path === file));
       const expected = [...original, [file, payload.length, hash]]
@@ -47,15 +65,18 @@ export async function rehearseRollback(prior) {
         const worker = await start(lab.url, lab.root);
         try {
           await worker.tick();
+          await verifyPilot();
           assert.equal(await serviceDigest(lab.db), digest, 'Service history changed during poll');
           assert.deepEqual(await inventory(lab.root), expected, 'Unexpected exchange after poll');
           await worker.tick();
+          await verifyPilot();
           assert.equal(await serviceDigest(lab.db), digest, 'Service history changed during poll');
           assert.deepEqual(await inventory(lab.root), expected, 'Unexpected exchange after poll');
         } finally {
           await worker.close();
         }
         assert.deepEqual(await inventory(lab.root), expected, 'Unexpected exchange after shutdown');
+        await verifyPilot();
         const audit = await lab.db.query(
           "SELECT actor FROM audit_events WHERE entity='local_document' AND entity_id=$1 AND action='LOCAL_PUBLICATION'",
           [pending.id],

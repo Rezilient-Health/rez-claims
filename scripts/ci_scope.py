@@ -135,6 +135,7 @@ def select(event, paths):
                              for p in paths) or bool(paths & {
         "scripts/recovery.mjs", "scripts/replay-restore.mjs", "scripts/service-review-restore.mjs",
         "scripts/acknowledgment-restore.mjs", "scripts/worker-rollback.test.mjs",
+        "scripts/worker-rollback.mjs", "scripts/pilot-backup.mjs", "scripts/registry-backup.mjs",
         "packages/db/src/ReceiptStore.ts", "apps/worker/src/localRuns.ts",
     })
     ledger = "packages/db/src/localLedger.ts" in paths or any(
