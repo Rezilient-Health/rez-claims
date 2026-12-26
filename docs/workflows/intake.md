@@ -24,7 +24,7 @@ C -->|Yes| REV{Managed schedule still matches the quarantine check at evaluation
 REV -->|Changed| BB
 REV -->|Same or unmanaged| F[Check transaction syntax and identify claims]
 F --> G[Check duplicates and identity]
-C -->|Recorded TA1, 999 or 277CA confirmation retried| ACK{Receipt, content and digest match exactly one worker publication for this document?}
+C -->|Recorded TA1, 999 or 277CA confirmation retried| ACK{Verified receipt history and source digest? Content matches one worker publication without employee attribution?}
 ACK -->|Yes| KEEP[Keep one publication. Verify any pending sibling separately]
 ACK -->|No| HOLD[Hold for Operations investigation. Do not republish]
 G -->|Individual run| H[Queue accepted claims]
