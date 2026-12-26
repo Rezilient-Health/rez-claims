@@ -111,6 +111,8 @@ Admin opens Operations → Settings → EDI templates → Review template → Ce
 
 Open **Compare test plans** to compare enabled directions without changing the selected form. Each card uses the current Test profile and settings revision. Check the agreed date, enrollment, owner, partner contact, companion guide, file pair and criteria against authorized records. Review configuration gaps even after a written acceptance. On a scheduled plan, reload on the agreed date (UTC) to enter results. If the date changed, record a revised plan.
 
+Use a separate synthetic evidence ID for each test result and each written reply across all directions and revisions of one partner, employer and environment. An ID already used on an inbound test cannot certify an outbound result. If earlier records conflict, retain the original history and start a new plan for each affected direction. A new plan cannot reuse old result IDs. Enrollment, contact and guide references can remain shared.
+
 Each direction displays its own plan, test or reply status. The form suggests a failed scenario before a pending one. When retesting after a written reply, choose the scenario from the partner evidence. Changing it clears the confirmation.
 
 Open **Saved configuration** for the selected direction. Check payer, interchange and application identifiers, the saved transport and alias, test environment, response rules, and the file and reply directories. For the outbound 835, also reconcile grouping and release timing with Finance. The checklist compares saved values only. A field match does not verify folder access or external approval. A written test result can remain in history with unresolved configuration work.

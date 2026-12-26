@@ -114,6 +114,27 @@ export async function checkCertification(page, panel, local, origin, headers, db
   const scenario = region.locator('[name=scenario]');
   assert.equal(await scenario.inputValue(), '');
   assert.equal(await scenario.evaluate(el => el.validity.valueMissing), true);
+  await scenario.selectOption('Replay');
+  await region.locator('[name=result]').selectOption('Pass');
+  await region.locator('[name=reference]').fill('SYN-WRITTEN');
+  await region.locator('[name=date]').fill(plan.date);
+  await region.getByRole('checkbox').check();
+  await click('Record test result');
+  await region.getByText(/This evidence ID was already recorded/).waitFor();
+  await checkPhonePanel(page, region);
+  if (process.env.CERT_SHOTS) {
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({width, height:840});
+      await region.locator('form').screenshot({path:process.env.CERT_SHOTS+'reuse-'+width+'.png'});
+    }
+    await page.setViewportSize(original);
+  }
+  await region.locator('[name=reference]').fill('SYN-NEW-PROOF');
+  assert.equal(await region.getByText(/This evidence ID was already recorded/).count(), 0);
+  assert.equal(await region.getByRole('checkbox').isChecked(), false);
+  assert.equal(await scenario.inputValue(), 'Replay');
+  assert.equal(await region.locator('[name=result]').inputValue(), 'Pass');
+  assert.equal(await region.locator('[name=date]').inputValue(), plan.date);
   await click('Cancel retest');
   assert.equal((await local.certificationLog()).length, 10);
   await review.locator('summary').click();
@@ -144,7 +165,11 @@ export async function checkCertification(page, panel, local, origin, headers, db
   }
   assert.equal((await local.certificationLog()).length, 12);
   const outbound = {...test, format:'835', reference:'SYN-OUT'};
+  // An inbound result or written reply cannot certify an outbound test.
+  for (const reference of ['SYN-A', 'SYN-WRITTEN'])
+    assert.equal(await post({ ...outbound, reference }), 400);
   assert.equal(await post(outbound),200);
+  assert.equal(await post({...response, format:'835', result:'Declined', base:2}),400);
   assert.equal(await post({...response, format:'835', result:'Declined', base:2, reference:'SYN-DECLINE'}),200);
   assert.equal(await post({...outbound, base:3}),400);
   await page.reload();

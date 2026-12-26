@@ -95,7 +95,21 @@ export function certificationStream(
   const log = history.filter(({ entry: e }) =>
     e.key === key && e.version === draft.version && e.format === format);
   const previous = log.at(-1)?.entry;
-  const stale = !!previous && previous.settingsRevision !== settingsRevision;
+  // Results and replies need independent proof across the profile's full
+  // history. Preserve legacy conflicts for review without counting them.
+  const references = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { entry } of history) {
+    if (entry.key !== key || entry.action === 'prepare') continue;
+    if (references.has(entry.reference)) duplicates.add(entry.reference);
+    references.add(entry.reference);
+  }
+  let conflict = false;
+  for (const { entry } of log) {
+    if (entry.action === 'prepare') conflict = false;
+    else if (duplicates.has(entry.reference)) conflict = true;
+  }
+  const stale = conflict || (!!previous && previous.settingsRevision !== settingsRevision);
   const last = stale ? undefined : previous;
   const plan = stale ? undefined : log.slice().reverse().find(x => x.entry.action === 'prepare')?.entry;
   const state = progressFor(stale ? [] : log.map(({ entry }) => entry));
@@ -107,7 +121,7 @@ export function certificationStream(
     : state.complete ? 'Awaiting reply'
     : failed.length ? failed.length + ' to retest'
     : state.passed + ' / ' + certificationCases.length + ' passed';
-  return { log, previous, stale, last, state, nextCase, summary,
+  return { log, previous, stale, conflict, references, last, state, nextCase, summary,
     plan: plan?.action === 'prepare' ? plan : undefined };
 }
 
@@ -117,6 +131,7 @@ export function certificationFollowUp(
   today: string,
 ) {
   const { plan, stale, last, state, nextCase } = stream;
+  if (stream.conflict) return 'Evidence ID reused. Record a new plan with independent evidence.';
   if (!plan) return stale ? 'Replace the plan for the current settings.' : 'Confirm enrollment and record a test plan.';
   if (plan.date > today) return 'Wait for the agreed test date or record a revised plan.';
   if (last?.action === 'response')

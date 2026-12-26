@@ -2,6 +2,7 @@ import {
   Certification,
   CertificationLog,
   verifyEntry,
+  certificationStream,
   Settings,
   EdiChange,
   EdiVersion,
@@ -128,14 +129,13 @@ export function ediDrafts(db: PrismaClient) {
           const settings = await tx.local_settings.findUnique({ where: { id: 1 } });
           if (entry.settingsRevision !== (settings?.version ?? 0)) throw Error('STALE_EDI_DRAFT');
           const log = await evidence(tx, drafts);
-          const entries = log
-            .map((e) => e.entry)
-            .filter(
-              (e) =>
-                e.key === entry.key && e.version === entry.version && e.format === entry.format,
-            );
+          // The advisory lock covers every direction and revision of this profile.
+          const stream = certificationStream(log, draft, entry.format, entry.settingsRevision);
+          const entries = stream.log.map(e => e.entry);
           const timestamps = await tx.$queryRaw<{ now: Date }[]>`SELECT CURRENT_TIMESTAMP AS now`;
           verifyEntry(draft, entries, entry, timestamps[0]!.now.toISOString().slice(0, 10));
+          if (entry.action !== 'prepare' && (stream.conflict || stream.references.has(entry.reference)))
+            throw Error('INVALID_EVIDENCE');
           const row = await tx.edi_certification.create({
             data: {
               profile_key: entry.key,

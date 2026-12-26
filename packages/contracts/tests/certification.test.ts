@@ -101,6 +101,19 @@ test('certification summaries isolate revisions and prioritize failed cases over
   assert.equal(stream().state.passed, 0);
   assert.equal(stream().state.evidence.size, 0);
   assert.equal(stream().log.length, 4);
+  const passed = { ...failure, base: 4, result: 'Pass' as const, reference: 'SYN-REUSED' };
+  history.push({ actor: 'admin', at, entry: passed });
+  const other = { ...passed, format: '835' as const, version: 2 };
+  history.push({ actor: 'admin', at, entry: { ...other, key: 'other' } });
+  assert.equal(stream().state.passed, 1);
+  history.push({ actor: 'admin', at, entry: other });
+  assert.equal(stream().conflict, true);
+  assert.equal(stream().state.passed, 0);
+  assert.equal(stream().log.length, 5);
+  assert.match(certificationFollowUp(stream(), plan.date), /independent evidence/);
+  history.push({ actor: 'admin', at, entry: { ...plan, base: 5 } });
+  assert.equal(stream().conflict, false);
+  assert.equal(stream().references.has('SYN-REUSED'), true);
 });
 
 test('confirm a different reply transport only for the active response route', () => {
