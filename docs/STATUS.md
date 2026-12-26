@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · 8.9 Release history · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.9 Baseline evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 8.9 Baseline evidence · RP-1755
+
+Reviewed 54 earlier PRs missing from the [scope map](SCOPE_LANES.md#reading-the-implementation-history). Linked 48 to implementation or regression coverage and kept six setup, validation and reference changes separate. Historical links do not change the baseline state, approval status or acceptance criteria. Recheck the PR head, first integration and exact main result in the release report.
 
 ## December 24 · 8.9 Release history · RP-1755
 
@@ -1021,11 +1025,11 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.9 Merge validation · PR #406 |
-| Current item | 8.9 Release history · RP-1755 |
+| Previous item | 8.9 Release history · PR #407 |
+| Current item | 8.9 Baseline evidence · RP-1755 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1755-complete-validation-history / 3dadc028 |
+| Branch / base | work/rp-1755-baseline-evidence / 656d641d |
 | Scope / paths | H2 · Release review and CI evidence |
 | Next concrete step | Rebuild the release report after merge and inspect each main result. Await authorized registration before any live Okta work. |
 | Next item in phase | 9.2 Registration · RP-1744 |
