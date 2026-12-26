@@ -69,7 +69,9 @@ PERSON -->|Yes| VERSION
 VERSION -->|No| C
 VERSION -->|Yes| M
 M -->|No| C
-M -->|Yes| T{Ledger, site counts, agreement and CSV match the verified preview?}
+M -->|Yes| SNAP{Do both submitted references match the current scope and preview on the server?}
+SNAP -->|No| REFRESH[Withhold file and refresh evidence for employee review]
+SNAP -->|Yes| T{Ledger, site counts, agreement and CSV match the verified preview?}
 T -->|No| C
 T -->|Yes| N[Allow internal sample review and scoped CSV only]
 N --> A1[Compare exact fields, scope revision and worked totals for this recipient]
@@ -104,6 +106,6 @@ Under **Operations → Reports → Audience preview**, open **Reporting agreemen
 - **Review scope** identifies the definition revision, recipient, purpose, employer, site, period, basis, fields, row grouping, units and calculation terms. Obtain a new decision when it changes.
 - **Verified preview** identifies the selected data. Reconcile the totals again if the rows change within the same scope.
 
-The browser checks the agreement on both preview and download. A missing or mismatched reference blocks the affected result even if the CSV bytes match. An unchanged agreement still requires an exact CSV comparison.
+The CSV request sends both preview references. After checking employee access, the server recomputes both references and withholds the file if either differs or is absent. Review the refreshed evidence before retrying. The browser checks both references again on download. A missing or mismatched reference blocks the affected result even if the CSV bytes match. An unchanged agreement still requires an exact CSV comparison.
 
 Record each outstanding decision in the [reporting approval record](../DECISIONS.md#rp-1756--reporting-approval-record). Keep the report definition revision and the preview fingerprint together. An authorized employee must obtain written confirmation outside the platform. No external user access or delivery is available.
