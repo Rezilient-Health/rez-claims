@@ -40,6 +40,7 @@ const guidance: Record<string, string> = {
   CHECK_PENDING_PAYMENT: 'Check the original payment with the bank',
   VERIFY_AMENDMENT: 'Recheck facility amendment',
   VERIFY_PROVIDER_HISTORY: 'Verify Benefits sign-off',
+  VERIFY_CODING_HISTORY: 'Verify the coding history',
   VERIFY_DISPUTE_HISTORY: 'Verify the dispute history',
   VERIFY_VOID_HISTORY: 'Verify the void history',
   VERIFY_PRIOR_FINANCES: 'Obtain consistent original payment and 835 records',
@@ -393,7 +394,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <small>
                     {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
                   </small>
-                  {row.reason === 'VERIFY_AMENDMENT' || row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? null : row.handoffTeam ? (
+                  {row.reason === 'VERIFY_AMENDMENT' || row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_CODING_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? null : row.handoffTeam ? (
                     <small>Next team · {teamNames[row.handoffTeam]} · Payment held</small>
                   ) : <small>
                     {row.lines.length} {row.lines.length === 1 ? 'line' : 'lines'} ·{' '}
@@ -431,16 +432,18 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <button className="claim-button" type="button" disabled={disabled}
                     onClick={() => void query.refetch()}>Recheck sign-off</button>
                 </div>
-              ) : row.reason === 'VERIFY_VOID_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? (
+              ) : row.reason === 'VERIFY_CODING_HISTORY' || row.reason === 'VERIFY_VOID_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? (
                 <div className="schedule-proof" role="alert">
-                  <strong>{row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'Dispute' : 'Void'} history could not be verified</strong>
+                  <strong>{row.reason === 'VERIFY_CODING_HISTORY' ? 'Coding' : row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'Dispute' : 'Void'} history could not be verified</strong>
                   <p>Ask Operations to reconcile this task with the original audit records.
-                    Keep the claim on hold until the recorded actions and amounts match.</p>
+                    Keep the claim on hold until {row.reason === 'VERIFY_CODING_HISTORY'
+                      ? 'the service line, response and Pricing signatures match.'
+                      : 'the recorded actions and amounts match.'}</p>
                   <button className="claim-button" type="button" disabled={disabled}
                     onClick={event => {
                       event.currentTarget.closest('article')?.querySelector<HTMLButtonElement>('.schedule-row')?.focus();
                       void query.refetch();
-                    }}>Recheck {row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'dispute' : 'void'} history</button>
+                    }}>Recheck {row.reason === 'VERIFY_CODING_HISTORY' ? 'coding' : row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'dispute' : 'void'} history</button>
                 </div>
               ) : role === 'pricing' && row.archiveCheck !== 'VERIFIED' ? (
                 <div className="schedule-proof" role="alert">
