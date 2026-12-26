@@ -3,6 +3,7 @@ export const syntheticApprover = '00000000-0000-4000-8000-000000000002';
 type Posting = {
   actor_id: string | null;
   action: string;
+  revision?: number | undefined;
   amount: number | null;
   consumedAt: string | Date | null;
 };
@@ -25,8 +26,7 @@ export function reservationEvidence(
     !total ||
     !Number.isSafeInteger(total) ||
     total < 0 ||
-    (pending && approval.amount === null) ||
-    (approval.amount !== null && approval.amount !== total)
+    approval.amount !== total
   )
     return { valid: false, label: 'Approval needs review' };
   if (pending) {
@@ -41,7 +41,13 @@ export function reservationEvidence(
     !approval.consumedAt ||
     reservations.length !== 1 ||
     reserved?.actor_id !== syntheticApprover ||
-    reserved?.amount !== total
+    reserved?.amount !== total ||
+    // Journal revisions survive unordered reads and tied timestamps.
+    approval.revision === undefined || reserved.revision === undefined ||
+    !Number.isSafeInteger(approval.revision) ||
+    !Number.isSafeInteger(reserved.revision) ||
+    approval.revision < 0 ||
+    approval.revision >= reserved.revision
   )
     return { valid: false, label: 'Reservation needs review' };
   return { valid: true, label: 'Reservation matched' };

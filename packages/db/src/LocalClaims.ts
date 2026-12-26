@@ -464,7 +464,7 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod, be
   const rows = await tx.local_claims.findMany({
     where: { batch_id: batch, claim_state: 'APPROVED' },
     include: {
-      events: { select: { action: true, amount: true, actor_id: true, consumed_at: true } },
+      events: { select: { action: true, revision: true, amount: true, actor_id: true, consumed_at: true } },
     },
     orderBy: { id: 'asc' },
   });
@@ -1983,6 +1983,7 @@ export function createLocalClaims(
                 claim_id: true,
                 amount: true,
                 actor_id: true,
+                revision: true,
                 consumed_at: true,
                 bank_reference: true,
                 evidence_ref: true,

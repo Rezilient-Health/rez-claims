@@ -40,6 +40,8 @@ Search by reference, receipt, trace or scenario. Filter by status, hold reason, 
 
 Approval repeats pricing against the pinned proposal and roster. A changed price blocks the command even if the arithmetic still balances. The approval event doubles as the pending result. Reserving consumes it once in the same transaction. A distinct encounter decision records the synthetic reviewer and original receipt.
 
+After reservation, Finance needs the original positive approval amount, an earlier approval revision and a reservation for the same payable amount. If the approval amount is missing, the claim stays reserved and leaves the initiation queue. Check the approval audit and original records. Do not infer an amount from the reservation or create a second payment. After authorized recovery, refresh the queue and verify the original claim before proceeding.
+
 ## Rehearse exceptions
 
 | Start with | Action | Expected result |

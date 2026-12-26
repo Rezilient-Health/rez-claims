@@ -9,7 +9,9 @@ export const reservationAudit = Prisma.sql`
   AND (a.id IS NULL OR (a.actor='simulated reviewer' AND a.actor_id=${syntheticPreparer}::uuid
     AND a.revision<=c.version))
   AND (r.id IS NULL OR (r.actor='simulated approver' AND r.actor_id=${syntheticApprover}::uuid
-    AND a.revision<r.revision AND r.revision<=c.version))
+    AND a.consumed_at IS NOT NULL AND a.amount>0 AND a.amount=r.amount
+    AND to_jsonb(a.amount)=c.review->'total'
+    AND a.revision>=0 AND a.revision<r.revision AND r.revision<=c.version))
   AND (
     SELECT count(*)=num_nonnulls(a.id,r.id)
       AND count(DISTINCT t.action)=count(*)
