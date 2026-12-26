@@ -198,7 +198,7 @@ export function payeeWorkspace(
             return { ...base, reason: 'Verify Benefits review', base: 0 };
           }
         }
-        const schedule = await lockedSchedule(tx, policy.scheduleVersion);
+        const schedule = await lockedSchedule(tx, policy.scheduleVersion, host.sourceKey);
         const gate = submissionGate(item, submissionTasks(item, library), policy, schedule);
         const lines = item.lines.map((l) => ({
           line: l.number,

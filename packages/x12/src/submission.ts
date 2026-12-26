@@ -314,6 +314,17 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
     }
     seen.set(item.reference, item);
     if (item.form === '837D') continue;
+    // A supplied 6R must identify one service within this claim. Empty also
+    // represents a repeated segment on one line. Absence is a separate case.
+    const controls = new Set<string>();
+    for (const { control } of item.lines) {
+      if (control === undefined) continue;
+      if (!control || controls.has(control)) {
+        item.issues.push('AMBIGUOUS_SERVICE_CONTROL');
+        break;
+      }
+      controls.add(control);
+    }
     // Check the whole archive before routing any ordinal. Assigning history to
     // just one sibling cannot settle competing instructions for an original.
     if (item.frequency === '7' || item.frequency === '8') {

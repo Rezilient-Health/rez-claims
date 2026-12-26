@@ -44,6 +44,8 @@ function guidance(row: ServiceBoard[number]) {
     return 'Check the delivery log and archived source. The worker handles retries. Do not resend manually.';
   if (row.reason === 'Missing feed') {
     if (!row.feed) return 'Check the delivery manifest before continuing.';
+    if (row.feed.reused)
+      return 'Compare the delivery times and original files. Correct the receipt assignment before closing.';
     if (row.feed.matches > 1)
       return 'Compare the receipts and resolve duplicates before accepting a delivery.';
     return row.feed.matches ? 'Check the receipt against the original file and manifest.'
@@ -192,6 +194,8 @@ function ClosedPosting({
     </div>
   );
 }
+class StaleAssignment extends Error {}
+
 function Decision({
   row,
   refresh,
@@ -224,6 +228,8 @@ function Decision({
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
         body: JSON.stringify(change),
       });
+      if (result.status === 409 && (await result.json()).error === 'stale')
+        throw new StaleAssignment();
       if (!result.ok) throw Error();
       await refresh();
     },
@@ -251,25 +257,31 @@ function Decision({
         </p>
       </div>
     );
-  if (save.isError || save.isSuccess)
+  if (save.isError || save.isSuccess) {
+    const stale = save.error instanceof StaleAssignment;
     return (
-      <p role="alert">
-        Save status unknown. Refresh history before trying again.{' '}
+      <div role="alert" className="service-recheck">
+        <strong>{stale ? 'Action not saved' : 'Save status unknown'}</strong>
+        <p>{stale
+          ? 'The assignment or evidence changed. Check the current owner and evidence before confirming again.'
+          : 'Refresh history before trying again.'}</p>
         <button
           ref={retry}
           className="claim-button"
           onClick={async () => {
             confirm(false);
+            if (stale) set('');
             await refresh();
             // Only the unchanged case retains this form after a refresh.
             setReviewDraft(true);
             save.reset();
           }}
         >
-          Refresh history
+          {stale ? 'Review latest evidence' : 'Refresh history'}
         </button>
-      </p>
+      </div>
     );
+  }
   return (
     <form
       onSubmit={(e) => {
@@ -486,11 +498,15 @@ export function ServiceMonitor() {
               )}
               {row.feed && (
                 <p>
-                  <strong>{row.feed.matches === 0 ? 'No matching receipt'
+                  <strong>{row.feed.reused ? 'Receipt linked to another delivery'
+                    : row.feed.matches === 0 ? 'No matching receipt'
                     : row.feed.matches > 1 ? row.feed.matches + ' matching receipts · ' + row.feed.verified + ' verified'
                     : row.resolved ? 'One verified receipt' : 'One receipt needs verification'}</strong>
                   {row.feed.matches > 0 && <><br />Evidence ID · {row.feed.digest.slice(0, 12)}</>}
                 </p>
+              )}
+              {row.alert?.delivery && (
+                <p>Awaiting publication · {row.alert.delivery.join(' and ')}</p>
               )}
               {row.alert?.documents && (
                 <p>
@@ -522,7 +538,7 @@ export function ServiceMonitor() {
                     <p key={index}>
                       <strong>Reversal · Line {line}</strong>
                       {originalCents === null
-                        ? ' · Request the original posting report before closing.'
+                        ? ' · Request the original posting report. Confirm this line has no open workqueue dispute before closing.'
                         : ' · Original posting verified for ' + money(originalCents)}
                     </p>
                   ))}
@@ -623,7 +639,10 @@ export function ServiceMonitor() {
                 const updated = result.data.find((r) => r.key === row.key);
                 if (
                   updated?.revision === row.revision &&
-                  updated.history.length > row.history.length
+                  (updated.history.length > row.history.length ||
+                    updated.feed?.digest !== row.feed?.digest ||
+                    updated.alert?.digest !== row.alert?.digest ||
+                    updated.posting?.digest !== row.posting?.digest)
                 ) {
                   requestFocus({
                     key: row.key,

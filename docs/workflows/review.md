@@ -21,7 +21,10 @@ Integrity --> N
 A --> Session{Same employee, role and workspace before each review write commits?}
 Session -->|No| Rollback[Roll back decision, claim changes and audit together. Reload current evidence]
 Rollback --> A
-Session -->|Yes| Save[Retain only the confirmed action and its audit history]
+Session -->|Yes| Route{Do signed actions account for each revision, owner and open referral?}
+Route -->|No| Repair[Stop the update. Operations checks the audit trail and assigned team]
+Repair --> Rollback
+Route -->|Yes| Save[Retain only the confirmed action and its audit history]
 Save --> History{Authorized claim history matches findings, reasons, signed reviews and ledger postings?}
 History -->|Yes| Export[Allow scoped audit CSV without notes or patient details]
 History -->|No| Stop[Withhold download and refresh the claim]
@@ -37,9 +40,12 @@ N --> W{New evidence available}
 W -->|No| P[Keep held for internal follow-up]
 W -->|Yes| A
 Q -->|Established check| D[Confirm review and inspect cited recommendation]
-Q -->|Interpretation needed| R{New authorized comparison with assistance enabled?}
+Q -->|Interpretation needed| Source{New comparison evidence verified in time?}
+Source -->|No| N
+Source -->|Yes| R{Organization permits assistance and reviewer selected it?}
+R -->|Session closed or access changed| A
 R -->|Manual or assistance unavailable| C[Review same sources and record finding]
-T -->|Invalid or timed out| C
+T -->|Invalid, timed out or switched to manual| C
 T -->|Revision changed| A
 R -->|Synthetic evaluation only| T{Validated finding}
 T -->|Insufficient or conflicting| N
@@ -92,7 +98,9 @@ AC -->|Yes| V
 AC -->|No| X
 V -->|No| X[Withhold download and refresh]
 V -->|Yes| VerifyFinding[Verify roster, plan and supporting evidence against the linked audit event]
-VerifyFinding --> PREPARE[Record scope, actor, claim revision, row count and file digest with preparation]
+VerifyFinding --> Attribution{Worker actions separate from employee decisions?}
+Attribution -->|No| Stop
+Attribution -->|Yes| PREPARE[Record scope, actor, claim revision, row count and file digest with preparation]
 PREPARE --> Y{Current session, confirmation, claim, receipt digest and row count match?}
 Y -->|Yes| Match{Revisions, actions, roles, amounts and linked decisions match the selected history?}
 Match -->|No| X

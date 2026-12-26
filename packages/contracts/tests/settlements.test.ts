@@ -14,6 +14,12 @@ test('settlement preview refuses conflicting, unknown or ineligible payments', (
     ).map((x) => x.status);
   const row = [trace, ref, 12500].join(',');
   assert.deepEqual(check([row]), ['Matched']);
+  assert.deepEqual(check([row.replace(ref, trace.toUpperCase())]), ['Claim trace used as bank reference']);
+  assert.equal(matchSettlements(
+    [settlementHeader, row].join('\n'),
+    [{ trace, payment: 'INITIATED', reference: '', approvedCents: 12500 }],
+    [], [{ id: ref.toUpperCase() }],
+  )[0]?.status, 'Claim trace used as bank reference');
   assert.deepEqual(check([row, row.toUpperCase()]), ['Repeated trace', 'Repeated trace']);
   assert.deepEqual(check([row, row.replace(trace, other)]), [
     'Repeated reference',

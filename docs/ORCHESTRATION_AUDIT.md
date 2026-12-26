@@ -8,6 +8,12 @@ The most valuable result of an investigation may be a precise explanation of why
 
 **December 21 · RP-1721 / RP-1790** — New assisted referrals and specialist notes require the signed investigation ID. Under the batch lock, the server checks the employee or simulation, team, claim revision and exact source, roster and schedule. It recalculates the hold and validates the submitted action, destination and note against the current proposal. A decline invalidates that review. The final save consumes the ID and records the link in the review history CSV. Older actions remain unlinked. A manual decision can proceed separately. A preview is local UI state. Model-backed execution stays disabled.
 
+## December 24 · Synthetic schedule comparison
+
+The offline D4 evaluator accepts fictional entries from a caller responsible for selecting the dated schedule. Each entry carries its setting, ordered modifiers and code interval. The adapter receives only the unique most specific eligible entry. An exact match takes precedence over a range. Among compatible ranges the narrowest wins. Equal widths, a missing match, duplicate entry IDs or an unsupported inpatient setting leave the decision with the reviewer. An adapter returning a different ID cannot replace the selected entry. A proposed check must also match the submitted service.
+
+The [parity tests](../packages/domain/tests/advice.test.ts) compare this selection to local pricing. This check does not verify contract authority, enrollment or the schedule signature. Those checks remain upstream. No amount, payment, live inference or approval is enabled by this evaluation.
+
 ## What ran at the audited revision
 
 | Layer | Evidence in the repository | Finding |

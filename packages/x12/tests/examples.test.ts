@@ -309,3 +309,79 @@ test('service jumps stay inside one claim even with reused codes and line number
     assert.deepEqual(claimServices(remit, 0, true), [{segment:1,field:1},{segment:3,field:1}]);
   }
 });
+
+test('matching blank or padded references never establish a claim or service match', () => {
+  for (const type of ['837P','837I'] as const) {
+    const pair = generatedPair(type);
+    for (const value of ['   ', ' SYN', 'SYN ']) {
+      for (const pattern of [/(CLM|CLP)\*[^*]+/, /(REF\*6R)\*[^~]+/]) {
+        const change = (s: string) => s.replace(pattern, '$1*' + value);
+        assert.throws(() => compareGeneratedPair({ claim: change(pair.claim), remit: change(pair.remit) }), /reference/);
+      }
+    }
+  }
+});
+
+test('balanced payment totals cannot validate malformed trace, payer or service references', () => {
+  const batch = generatedBatch('balanced');
+  for (const pattern of [/(TRN\*1)\*[^~]+/, /(REF\*2U)\*[^~]+/, /(REF\*6R)\*[^~]+/]) {
+    for (const value of ['   ', ' SYN', 'SYN ']) {
+      const remit = batch.remit.replace(pattern, '$1*' + value);
+      assert.throws(() => compareGeneratedBatch({ ...batch, remit }), /reference/);
+    }
+  }
+});
+
+test('matching invalid modifier lists cannot substantiate service identity', () => {
+  const pair = generatedPair('837P');
+  for (const suffix of [':25:25', ':25:59:AA:BB:CC']) {
+    const change = (s: string) => s.replace('HC:99213', 'HC:99213' + suffix);
+    assert.throws(() => compareGeneratedPair({ claim: change(pair.claim), remit: change(pair.remit) }), /service details/);
+    assert.throws(() => compareGeneratedPair({ ...pair, remit: change(pair.remit) }), /service details/);
+  }
+});
+
+test('matching dollars cannot clear conflicting payment instructions or dispositions', () => {
+  const batch = generatedBatch('balanced');
+  for (const [from, to, field, claim] of [
+    ['*C*NON','*D*NON','BPR03',''],
+    ['BPR*I*','BPR*C*','BPR01',''],
+    ['*C*NON','*C*ACH','BPR04',''],
+    ['SYN-I*1*170','SYN-I*22*170','CLP02','SYN-I'],
+    ['SYN-P*1*100','SYN-P*4*100','CLP02','SYN-P'],
+    ['CAS*PR*3','CAS*PR*1','CAS02','SYN-I'],
+    ['CAS*PR*1','CAS*PR*3','CAS02','SYN-Z'],
+    ['CAS*CO*45','CAS*CO*97','CAS02','SYN-I'],
+  ] as const) {
+    const remit = batch.remit.replace(from,to);
+    const actual = compareGeneratedBatch({...batch,remit});
+    assert.equal(actual.total,actual.payment);
+    assert.equal(actual.balanced,false,field);
+    assert.deepEqual(actual.rows.filter(r => r.issues.length).map(r => r.ref),claim ? [claim] : []);
+    const findings = claim ? actual.rows.find(r => r.ref === claim)!.evidence!.conflicts : actual.header;
+    assert.equal(findings.length,1);
+    const {point} = findings[0]!;
+    assert.equal(point.tag+'0'+point.element,field);
+    assert.equal(remit.split('~')[point.segment-1]!.split('*')[point.element],point.value);
+  }
+});
+
+test('comparison preserves source evidence when the 835 meaning changes without a price change', () => {
+  for (const format of ['837P','837I'] as const) {
+    for (const scenario of ['direction','reversal','reason'] as const) {
+      const pair = generatedPair(format,scenario);
+      const result = compareGeneratedPair(pair);
+      assert.equal(result.issues.length,1);
+      assert.equal(result.evidence!.payment,result.evidence!.paid);
+      const [conflict] = [...result.header,...result.evidence!.conflicts];
+      assert.equal(conflict!.point.value,{direction:'D',reversal:'22',reason:'97'}[scenario]);
+      if (scenario==='reason') assert.match(conflict!.message,/expects CO\/45/);
+    }
+  }
+  const result = compareGeneratedBatch(generatedBatch('zeroReason'));
+  assert.equal(result.balanced,false);
+  const [affected] = result.rows.filter(row => row.issues.length);
+  assert.equal(affected!.ref,'SYN-Z');
+  assert.equal(affected!.evidence!.paid,0);
+  assert.match(affected!.issues[0]!,/expects PR\/1/);
+});

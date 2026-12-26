@@ -304,6 +304,21 @@ test('compare an entire batch without reusing a balance, claim or approval', asy
   Object.assign(stale.approvals.get(yesterday.claims[0]!.id)!.enrollment, { asOf: yesterday.asOf });
   await assert.rejects(compare(stale), /MIXED_PAYMENT_GROUP/);
   await assert.rejects(compare({ groups: [b, c] }), /INCOMPLETE_BATCH/);
+  // Two independently enrolled billing mappings can name the same payee.
+  // Do not count them as separate runs or combine them without authority.
+  const split = structuredClone(batch);
+  const sameRecipient = split.groups[1]!;
+  sameRecipient.payeeId = a.payeeId;
+  const claim = sameRecipient.claims[0]!;
+  const approval = split.approvals.get(claim.id)!;
+  Object.assign(claim, { payeeId: a.payeeId });
+  Object.assign(approval.enrollment, { payee: a.payeeId });
+  assert.notEqual(sameRecipient.mapping, a.mapping);
+  for (const availableCents of [0, 2350]) {
+    split.balances[0]!.availableCents = availableCents;
+    await assert.rejects(compare(split), /SPLIT_PAYMENT_GROUP/);
+    await assert.rejects(compare({ ...split, groups: [...split.groups].reverse() }), /SPLIT_PAYMENT_GROUP/);
+  }
   await assert.rejects(compare({ groups: [a, a, c] }), /SPLIT_PAYMENT_GROUP/);
   await assert.rejects(
     compare({ balances: [...batch.balances, account] }),

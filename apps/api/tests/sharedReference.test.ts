@@ -72,6 +72,13 @@ test('daily CSV rejects cross-source reference conflicts even when filters hide 
     assert.deepEqual(await response.json(), { error: 'unverified_totals' });
   }
   rows[1]!.bank = [randomUUID()];
+  // An excess approval blocks every selection containing the affected row.
+  rows[1]!.billed = 12499;
+  for (const query of ['', '?source=s3', '?from=2026-04-11']) {
+    const response = await download(query);
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: 'unverified_totals' });
+  }
   const clean = await download('?source=local');
   assert.equal(clean.status, 200);
   assert.match(await clean.text(), /2026-04-10,1,1,0,0,30000,12500,12500/);

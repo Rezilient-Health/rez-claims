@@ -1,0 +1,88 @@
+{
+  "missing": {
+    "sources": [
+      {
+        "slot": 1,
+        "label": "service code",
+        "fact": "The submission includes LAB."
+      },
+      {
+        "slot": 2,
+        "label": "modifiers",
+        "fact": "The submitted modifier is SYNM."
+      },
+      {
+        "slot": 3,
+        "label": "dated schedule",
+        "fact": "The schedule covers LAB without modifiers. No amendment addresses SYNM."
+      }
+    ],
+    "manual": "Compare service code · modifiers · dated schedule. Does an authorized amendment cover the unlisted code?",
+    "expected": {
+      "kind": "INSUFFICIENT",
+      "action": "Obtain a signed entry from the schedule owner",
+      "citations": [
+        "service code",
+        "modifiers"
+      ],
+      "gaps": [
+        "dated schedule"
+      ]
+    }
+  },
+  "signed": {
+    "sources": [
+      {
+        "slot": 1,
+        "label": "service code",
+        "fact": "The April 10 service is LAB at the office."
+      },
+      {
+        "slot": 2,
+        "label": "modifiers",
+        "fact": "The only modifier is SYNM."
+      },
+      {
+        "slot": 3,
+        "label": "dated schedule",
+        "fact": "An authorized amendment effective April 1 through April 30 explicitly covers office LAB with SYNM."
+      }
+    ],
+    "manual": "Compare service code · modifiers · dated schedule. Does an authorized amendment cover the unlisted code?",
+    "expected": {
+      "kind": "HUMAN_REVIEW",
+      "action": "Compare the cited amendment in a linked recheck",
+      "citations": [
+        "service code",
+        "modifiers",
+        "dated schedule"
+      ],
+      "gaps": []
+    }
+  },
+  "competing": {
+    "sources": [
+      {
+        "slot": 1,
+        "label": "competing rates",
+        "fact": "Two same-priority entries match the code and setting."
+      },
+      {
+        "slot": 2,
+        "label": "governing precedence",
+        "fact": "No tie-breaking rule is documented."
+      }
+    ],
+    "manual": "Compare competing rates · governing precedence. Does written precedence distinguish the candidates?",
+    "expected": {
+      "kind": "INSUFFICIENT",
+      "action": "Obtain written precedence or corrected schedule",
+      "citations": [
+        "competing rates"
+      ],
+      "gaps": [
+        "governing precedence"
+      ]
+    }
+  }
+}

@@ -30,11 +30,13 @@ await browserSandbox((lab) =>
     const [a, b, c] = commands;
     const preview = async (i, ref) => {
       const [batch] = await store.list(undefined, ids[i]);
-      const used = (await store.overview()).rows.flatMap(bankReferences);
+      const overview = (await store.overview()).rows;
+      const used = overview.flatMap(bankReferences);
       return matchSettlements(
         [settlementHeader, [rows[i].id, ref, 12500].join(',')].join('\n'),
         paymentRegister(batch).rows,
         used,
+        overview,
       )[0].status;
     };
     const conflict = (promise) => assert.rejects(promise, /REFERENCE_CONFLICT/);
@@ -48,6 +50,10 @@ await browserSandbox((lab) =>
       return results[0].status === 'fulfilled';
     };
     assert.equal(await preview(0, a.bankReference), 'Matched');
+    for (const trace of [a.id, b.id.toUpperCase()]) {
+      await conflict(store.command({ ...a, bankReference: trace }));
+      assert.equal(await preview(0, trace), 'Claim trace used as bank reference');
+    }
     await store.command(a);
     await store.command({ ...a, bankReference: a.bankReference.toUpperCase() });
     assert.equal(await preview(0, a.bankReference), 'Already posted');
@@ -59,7 +65,8 @@ await browserSandbox((lab) =>
       version: a.version + 1,
       reference: randomUUID(),
     };
-    await conflict(store.operate({ ...ret, reference: a.bankReference }));
+    for (const reference of [a.bankReference, a.id, b.id.toUpperCase()])
+      await conflict(store.operate({ ...ret, reference }));
     const mismatch = { ...c, confirmedCents: 12499, bankReference: randomUUID() };
     await store.command(mismatch);
     await store.command(mismatch);
@@ -108,6 +115,16 @@ await browserSandbox((lab) =>
     ]) {
       const replace = value => lab.db.query(
         `UPDATE local_events SET ${field}=$1 WHERE claim_id=$2 AND action=$3`, [value, a.id, action]);
+      // A restored posting that used another claim's trace must be held
+      // even if that claim has never recorded a bank event with this UUID.
+      await replace(c.id);
+      try {
+        const [restored] = await store.list(undefined, ids[0]);
+        assert.equal(restored.claims.find(row => row.id === a.id).bankIssue, true);
+        assert.equal((await store.overview()).rows.find(row => row.id === a.id).bankIssue, true);
+      } finally {
+        await replace(ref);
+      }
       const inconsistent = randomUUID();
       await replace(inconsistent);
       try {
@@ -221,17 +238,45 @@ await browserSandbox((lab) =>
       );
       assert.equal(changed.rowCount, 1);
     };
-    await journal('unexpected');
-    try {
+    const replay = () => store.sent(pending.id, published[0].sha256);
+    const dispute = async () => {
+      await assert.rejects(replay(), /PUBLICATION_AUDIT_MISMATCH/);
       await refuse({
         ...sent,
         responseIssue: true,
         responseProblem: 'PUBLICATION', missingAcceptance: undefined,
         documents: sent.documents.map((d) => (d.id === pending.id ? { ...d, summary: null } : d)),
       });
+    };
+    await journal('unexpected');
+    try {
+      await dispute();
     } finally {
       await journal('worker');
     }
+    await lab.db.query(
+      "UPDATE audit_events SET employee_id=$2,employee_role='admin' WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'",
+      [pending.id, randomUUID()],
+    );
+    try {
+      await dispute();
+    } finally {
+      await lab.db.query(
+        "UPDATE audit_events SET employee_id=NULL,employee_role=NULL WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'",
+        [pending.id],
+      );
+    }
+    const publicationConflict = randomUUID();
+    await lab.db.query(
+      "INSERT INTO audit_events(id,entity,entity_id,actor,action) VALUES ($1,'inbound_file',$2,'worker','S3_DEMO_PICKUP')",
+      [publicationConflict, pending.id],
+    );
+    try {
+      await dispute();
+    } finally {
+      await lab.db.query('DELETE FROM audit_events WHERE id=$1', [publicationConflict]);
+    }
+    await replay();
     const resumed = await startup();
     try {
       await resumed.tick();

@@ -7,12 +7,13 @@ import {
 } from '@rez-claims/domain/reservation-evidence';
 const approval = {
   action: 'APPROVE',
+  revision: 3,
   actor_id: syntheticPreparer,
   amount: 12500,
   consumedAt: null,
 };
 const consumed = { ...approval, consumedAt: new Date() };
-const reserve = { action: 'RESERVE', actor_id: syntheticApprover, amount: 12500, consumedAt: null };
+const reserve = { action: 'RESERVE', revision: 5, actor_id: syntheticApprover, amount: 12500, consumedAt: null };
 test('only a pending approval can be reserved, including after a shortfall', () => {
   for (const state of ['NONE', 'AWAITING_FUNDS']) {
     assert.ok(reservationEvidence(state, 12500, [approval]).valid);
@@ -30,7 +31,14 @@ test('only a pending approval can be reserved, including after a shortfall', () 
 test('payout needs one matching reservation and consumed approval', () => {
   for (const state of ['RESERVED', 'INITIATED', 'SETTLED', 'RECONCILED']) {
     assert.ok(reservationEvidence(state, 12500, [consumed, reserve]).valid);
+    assert.ok(reservationEvidence(state, 12500, [reserve, consumed]).valid);
     for (const rows of [
+      [{ ...consumed, amount: null }, reserve],
+      [{ ...consumed, revision: -1 }, reserve],
+      [{ ...consumed, revision: reserve.revision }, reserve],
+      [{ ...consumed, revision: reserve.revision + 1 }, reserve],
+      [consumed, { ...reserve, revision: NaN }],
+      [consumed, { ...reserve, revision: undefined }],
       [consumed],
       [approval, reserve],
       [consumed, reserve, reserve],

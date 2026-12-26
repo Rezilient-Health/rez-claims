@@ -353,6 +353,16 @@ await browserSandbox(async ({ url, root, db }) => {
       const old = (await w.inbox(pricing, hb.fingerprint)).rows.find(r => r.form === '837I');
       assert.equal(old.reason, 'VERIFY_AMENDMENT');
       assert.ok(!old.amendment && !old.guidance && !old.rateEvidence && !old.comparable);
+      if (facilityTerms === 'missing') await withControlBrowser(root, receipts, async (page, origin) => {
+        await page.goto(origin + '/operations?tab=Claims');
+        const panel = page.getByRole('region', { name: 'Schedule review' });
+        await panel.getByLabel('Filter schedule work').selectOption('Waiting');
+        await panel.getByText(/Operations must recheck the original 837/).click();
+        await panel.getByText('Facility amendment needs a new comparison').waitFor();
+        assert.equal(await panel.getByRole('button', { name: 'Check comparison again' }).count(), 1);
+        await checkPhonePanel(page, panel);
+      }, local, 'dist', { access: async () => pricing,
+        schedule: e => e.workspaceKey === pricing.workspaceKey ? w : undefined });
       console.log('Verified facility amendment', facilityTerms);
       return;
     }
@@ -786,6 +796,40 @@ await browserSandbox(async ({ url, root, db }) => {
     const altered = (await w.inbox(pricing, priced.find(r=>r.form==='837P').fingerprint))
       .rows.find(r => r.taskId === downstream.id);
     assert.equal(altered.reason, 'VERIFY_PROVIDER_HISTORY');
+    // The queue can only detect this mismatch after re-reading the selected archive.
+    const summary = (await rows(pricing)).find(r => r.taskId === downstream.id);
+    assert.equal(summary.outcome, 'CONFIRM_COMPARISON');
+    await withControlBrowser(root, receipts, async (page, origin) => {
+      await page.goto(origin + '/operations?tab=Claims');
+      const panel = page.getByRole('region', { name: 'Schedule review' });
+      const filter = panel.getByLabel('Filter schedule work');
+      await filter.selectOption('Recorded');
+      const selectedTask = panel.locator('.schedule-row').filter({ hasText: downstream.id.slice(0, 8) });
+      await selectedTask.click();
+      const warning = panel.getByText('Benefits sign-off could not be verified');
+      await warning.waitFor();
+      assert.equal(await filter.inputValue(), '');
+      assert.equal(await selectedTask.getAttribute('aria-expanded'), 'true');
+      await selectedTask.getByText(/Operations review needed/).waitFor();
+      assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.PROVIDER_SHOTS) await panel.screenshot({
+          path: process.env.PROVIDER_SHOTS + 'reclassified-' + width + '.png',
+        });
+      }
+      await filter.selectOption('Recorded');
+      assert.equal(await warning.count(), 0);
+      await panel.getByText(/1 waiting · 1 recorded/).waitFor();
+      assert.equal(await selectedTask.count(), 0);
+      await filter.selectOption('Waiting');
+      await selectedTask.click();
+      await warning.waitFor();
+      assert.equal(await filter.inputValue(), 'Waiting');
+    }, local, 'dist', { access: async () => pricing,
+      schedule: e => e.workspaceKey === pricing.workspaceKey ? w : undefined });
+
     assert.equal(altered.comparable, false);
     assert.ok(!altered.guidance && !altered.submittedCoding && !altered.confirmedRoster);
     await assert.rejects(w.process(assignments[0].id, 1), /UNVERIFIED_PROVIDER_REVIEW/);

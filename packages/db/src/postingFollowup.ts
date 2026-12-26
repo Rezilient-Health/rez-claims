@@ -4,6 +4,7 @@ import {
   PostingAuditRequest,
   compareLocalClose,
   postingPosition,
+  postingTimeKey,
   type LocalRuns,
   type ServicePolicy,
 } from '@rez-claims/contracts';
@@ -68,7 +69,7 @@ export function postingFollowup(
       if (
         !current.evidence ||
         reports.some((r) => r.source.toLowerCase() === current.evidence?.source.toLowerCase()) ||
-        Date.parse(current.evidence.observedAt) <= Date.parse(reports.at(-1)!.observedAt)
+        postingTimeKey(current.evidence.observedAt) <= postingTimeKey(reports.at(-1)!.observedAt)
       )
         throw Error('FRESH_POSTING_REQUIRED');
       reports.push(current.evidence);
@@ -79,7 +80,7 @@ export function postingFollowup(
       prior !== undefined &&
       (!earlier ||
         reports.some((r) => r.source.toLowerCase() === earlier.source.toLowerCase()) ||
-        Date.parse(earlier.observedAt) >= Date.parse(first.evidence.observedAt))
+        postingTimeKey(earlier.observedAt) >= postingTimeKey(first.evidence.observedAt))
     )
       throw Error('INVALID_ORIGINAL_POSTING');
 
@@ -132,7 +133,9 @@ export function postingFollowup(
         reversed.set(target, id);
         reversals.push({
           line: line.line,
-          originalCents: original && line.line <= first.lines.length ? original.posted : null,
+          // A disputed amount is observable but cannot substantiate a reversal.
+          originalCents:
+            original && !original.workqueue && line.line <= first.lines.length ? original.posted : null,
         });
       }
       for (const [id, line] of incoming) {

@@ -63,7 +63,7 @@ AF -->|Yes| R
 AC -->|Dead letter| AJ{Original held and linked replay pricing verified?}
 AJ -->|No| C
 AJ -->|Yes| R
-AC -->|Expected feed| TT{Exactly one verified receipt and no other matches?}
+AC -->|Expected feed| TT{One verified receipt exclusive to this delivery and no other matches?}
 TT -->|No| C
 TT -->|Yes| R
 AC -->|Late 835 reply or confirmation| LATE{Original 835 and matching response verified?}
@@ -78,11 +78,15 @@ REC -->|No| C
 AC -->|No verified recovery path| C
 AD --> R
 AE --> R
-R -->|No| C
+R -->|Changed| STALE[Reject stale action and discard prior confirmation]
+STALE --> REVIEW[Review current owner and latest evidence before choosing again]
+REVIEW --> S
 R -->|Yes| QA{Session, employer, employee, role and workspace still valid at commit?}
 QA -->|No| QB[Roll back action and audit together]
 QA -->|Yes| Q[Record employee, source digest and evidence]
-Q -->|Save response received| D
+Q -->|Save response received| Proof{For closed cases, does the signed event match the feed, alert or posting evidence?}
+Proof -->|Yes or still open| D
+Proof -->|No| Disputed[Withhold the board and verify the source history]
 Q -->|Response lost| S[Refresh history before another decision]
 K -->|Request interrupted| S
 S --> SA{History refreshed?}

@@ -23,7 +23,10 @@ DETAIL --> VERIFY[Directory owner verifies scope, dates, overlaps or approval ou
 VERIFY --> K
 L -->|Full service range in archive review| SPAN[Check the first gap or competing mapping. Hold even an exact match until range processing is approved]
 L -->|Yes for individual dates| M[Finance independently verifies payee and separate bank enrollment]
-M --> HISTORY{Can Finance verify each enrollment decision in order?}
+M --> RESULT{Every enrollment signature has its original result?}
+RESULT -->|Missing result with known scope| EH
+RESULT -->|Unknown legacy scope| LEGACY[Finance holds all enrollment checks until Operations restores the missing evidence] --> K
+RESULT -->|Yes| HISTORY{Can Finance verify each enrollment decision in order?}
 HISTORY -->|No| EH[Hold affected mapping. Withhold recipient and funding details. Verify original approvals] --> K
 HISTORY -->|New, changed or withdrawn| LOCK{Does the displayed enrollment evidence still match the locked history?}
 LOCK -->|No| REFRESH[Discard stale confirmation. Refresh and review the current enrollment]
@@ -52,7 +55,9 @@ Scope -->|No| K
 Scope -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
 T1 -->|No| K
 T1 -->|Yes| B[Group eligible payments by verified account, payee and batch]
-B --> GRANT{Same independent Finance approver still authorized at comparison?}
+B --> SINGLE{One run per employer account, payee and batch across mappings?}
+SINGLE -->|No| SPLIT[Finance checks the grouping conflict without combining or paying claims] --> K
+SINGLE -->|Yes| GRANT{Same independent Finance approver still authorized at comparison?}
 GRANT -->|No| Q
 GRANT -->|Yes| C{Each account covers all its groups in the batch?}
 C -->|No| D[Hold batch and confirm replenishment per account]
@@ -67,8 +72,10 @@ TraceCheck -->|No| Pause[Pause balances and reservations. Finance verifies the o
 TraceCheck -->|Yes| Add[Finance confirms test replenishment separately]
 Add --> C
 C -->|Yes| E[Recheck Finance session before committing the entire batch reservation]
-E --> F[Independent payment authorization]
-F -->|Approved| PIN[Capture reference, amount and pending status together]
+E --> ORDER{Earlier approval consumed once for this reservation and full payable amount?}
+ORDER -->|No| REVIEW[Hold payment and check original approval and reservation history]
+ORDER -->|Yes| F[Independent payment authorization]
+F -->|Approved| PIN[Keep the original claim, version, Finance reviewer, amount and pending status together]
 PIN --> R{Look up the original reference}
 R -->|Pending and no record yet| U
 R -->|New instruction and explicit matching absence| Check{Unique reply fields and sufficient confirmed integer cents?}

@@ -304,9 +304,29 @@ await browserSandbox(async ({ url, root, db }) => {
       await pair.getByText(/CAS[*]CO[*]45[*]24.99/).waitFor();
       await checkResizing(page, panel);
       await checkPhonePanel(page, panel);
+      async function inspectConflict(region, label, scenario, field, message) {
+        await region.getByLabel(label).selectOption(scenario);
+        await region.getByText(message).first().waitFor();
+        await region.getByRole('button',{name:'Inspect 835 discrepancy'}).click();
+        await evidence.locator('.x12-detail strong').filter({hasText:field}).waitFor();
+        await checkPhonePanel(page,evidence);
+        await evidence.getByRole('button',{name:'Close evidence'}).click();
+        await evidence.waitFor({state:'hidden'});
+      }
       for (const format of ['837P','837I']) {
         await pair.getByLabel('Claim type').selectOption(format);
         const id = format === '837P' ? 'SYN-P' : 'SYN-I';
+        await inspectConflict(pair,'Test scenario','direction','BPR03',/Expected a credit/);
+        await inspectConflict(pair,'Test scenario','reversal','CLP02',/Expected primary processing/);
+        await inspectConflict(pair,'Test scenario','reason','CAS02',/Reported CO\/97/);
+        if (process.env.MEANING_SHOTS && format === '837I') {
+          for (const width of [1440,320]) {
+            await page.setViewportSize({width,height:900});
+            await checkPhonePanel(page,panel);
+            await pair.locator('.edi-summary').first().screenshot({path:process.env.MEANING_SHOTS+width+'.png'});
+          }
+          await page.setViewportSize({width:1440,height:900});
+        }
         for (const [role, submitted, reported] of [
           ['provider','Billing provider','Payee'],
           ['subscriber','Subscriber','Subscriber'],
@@ -353,6 +373,11 @@ await browserSandbox(async ({ url, root, db }) => {
       const batch = pair.getByRole('region', { name: 'Batch comparison' });
       await batch.getByText('Batch balances').waitFor();
       await batch.getByText(/Grouping pending/).waitFor();
+      await inspectConflict(batch,'Batch scenario','direction','BPR03',/Expected a credit/);
+      await inspectConflict(batch,'Batch scenario','reversal','CLP02',/Expected primary processing/);
+      await inspectConflict(batch,'Batch scenario','zeroReason','CAS02',/The sample expects PR\/1/);
+      await inspectConflict(batch,'Batch scenario','reason','CAS02',/Reported CO\/97/);
+      await batch.getByLabel('Batch scenario').selectOption('balanced');
       for (const [rule, expected] of [['One claim', /Review grouping/], ['By payment', /Grouping matches/], ['Confirm', /Grouping pending/]]) {
         await click('Delivery');
         await field('835 grouping').selectOption(rule);

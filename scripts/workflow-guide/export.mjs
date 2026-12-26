@@ -6,6 +6,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { workflows } from '../../apps/api/src/workflows.ts';
 
+const checkOnly = process.argv.length === 3 && process.argv[2] === '--check';
+assert.ok(process.argv.length === 2 || checkOnly, 'Expected --check or no arguments');
 const read = (file) => readFileSync(file, 'utf8');
 const out = 'docs/references/claims-workflow-catalog';
 const template = read('scripts/workflow-guide/walkthrough.template');
@@ -57,7 +59,15 @@ try {
     .replace('<!--GUIDE_PAGES-->', () => sections.join('\n'))
     .replace('/*GUIDE_NAV*/', () => read('scripts/workflow-guide/navigation.js'));
   const file = 'docs/references/wakemed-claims-workflow.html';
-  writeFileSync(file, html);
+  if (checkOnly) {
+    assert.ok(
+      read(file).replaceAll('\r\n', '\n') === html.replaceAll('\r\n', '\n'),
+      'The participant walkthrough differs from the workflow catalog. Run node scripts/workflow-guide/export.mjs and review both files.',
+    );
+    console.log(all.length + ' published workflow guides match the current catalog.');
+  } else {
+    writeFileSync(file, html);
+  }
   await page.goto(new URL('../../' + file, import.meta.url).href);
   assert.equal(await page.locator('main article').count(), 9);
   assert.equal(await page.locator('.related button').count(), all.length);
@@ -77,7 +87,7 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
         id,
       );
-      if (process.env.FLOW_SHOTS && ['platform', 'schedule-gates'].includes(id))
+      if (!checkOnly && process.env.FLOW_SHOTS && ['platform', 'schedule-gates', 'reporting'].includes(id))
         await article.screenshot({
           path: process.env.FLOW_SHOTS + id + width + '.png',
         });
@@ -100,17 +110,19 @@ try {
       await article.locator('summary').click();
     }
   }
-  await page.setViewportSize({ width: 1200, height: 840 });
-  const makePdf = async (choice, path) => {
-    await page.selectOption('#scope', choice);
-    await page.pdf({ path, printBackground: true, preferCSSPageSize: true, outline: true });
-  };
-  if (process.env.FLOW_SHOTS) {
-    for (const choice of ['overview', 'section', 'workflow', 'full'])
-      await makePdf(choice, process.env.FLOW_SHOTS + choice + '.pdf');
+  if (!checkOnly) {
+    await page.setViewportSize({ width: 1200, height: 840 });
+    const makePdf = async (choice, path) => {
+      await page.selectOption('#scope', choice);
+      await page.pdf({ path, printBackground: true, preferCSSPageSize: true, outline: true });
+    };
+    if (process.env.FLOW_SHOTS) {
+      for (const choice of ['overview', 'section', 'workflow', 'full'])
+        await makePdf(choice, process.env.FLOW_SHOTS + choice + '.pdf');
+    }
+    await makePdf('catalog', out + '.pdf');
+    console.log(all.length + ' workflow guides exported.');
   }
-  await makePdf('catalog', out + '.pdf');
-  console.log(all.length + ' workflow guides exported.');
 } finally {
   await browser.close();
   await server.close();

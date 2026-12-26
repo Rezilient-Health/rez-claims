@@ -123,9 +123,51 @@ async function walkthrough(assisted) {
       await page.screenshot({
         path: process.env.PARITY_SHOTS + (assisted ? 'assisted' : 'manual') + '.png',
       });
+    // A request that never arrived must not look like a verified return.
+    const drop = route => route.request().method() === 'POST' ? route.abort('failed') : route.continue();
+    await page.route('**/api/preview', drop);
     await button('Resolve bank return', drawer).tap();
+    await drawer.getByText(/Last recorded action · Record return review/).waitFor();
+    assert.deepEqual(demo.list(), beforeRecovery);
+    assert.equal(await drawer.getByText('Return confirmed in payment history').count(), 0);
+    await page.unroute('**/api/preview', drop);
+    // The server records the return, but the response and first refresh are lost.
+    const beforePosts = submissions;
+    let offline = false;
+    const interrupt = async route => {
+      if (route.request().method() === 'POST') {
+        const reply = await route.fetch();
+        assert.equal(reply.status(), 200);
+        offline = true;
+        return route.abort('failed');
+      }
+      if (offline) return route.fulfill({ status: 503, json: { error: 'offline' } });
+      return route.continue();
+    };
+    await page.route('**/api/preview', interrupt);
+    await button('Resolve bank return', drawer).tap();
+    await drawer.getByText('Claim status unavailable').waitFor();
+    assert.ok(await button('Resolve bank return', drawer).isDisabled());
+    demo = createPreview(dir);
+    await page.unroute('**/api/preview', interrupt);
+    await button('Refresh claim', drawer).tap();
+    await drawer.getByText('Return confirmed in payment history').waitFor();
+    assert.equal(await button('Resolve bank return', drawer).count(), 0);
+    assert.equal(submissions, beforePosts + 1);
+    assert.ok(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    if (process.env.PARITY_SHOTS)
+      await page.screenshot({path: process.env.PARITY_SHOTS + (assisted ? 'verified-ai' : 'verified-manual') + '.png'});
+    await button('Close claim actions', drawer).tap();
     await drawer.waitFor({ state: 'detached' });
     await page.getByText('Resolved · Unpaid').waitFor();
+    await page.setViewportSize({width: 1440, height: 940});
+    const confirmation = page.getByText('Return confirmed in payment history');
+    await confirmation.waitFor();
+    if (process.env.PARITY_SHOTS)
+      await page.locator('aside.workflow-panel').screenshot({
+        path: process.env.PARITY_SHOTS + (assisted ? 'desktop-ai' : 'desktop-manual') + '.png',
+      });
+    await page.setViewportSize({width: 320, height: 740});
     await balances.getByText('$5,000.00').waitFor();
     assert.equal(await balances.getByText('$0.00').count(), 2);
     const claim = demo.list().find((c) => c.id === 'WM-10481');

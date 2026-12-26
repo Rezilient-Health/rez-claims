@@ -52,6 +52,7 @@ type Claim = Identity & {
     actor_id: string | null;
     action: string;
     amount: number | null;
+    revision: number;
     consumed_at: Date | null;
   }[];
 };

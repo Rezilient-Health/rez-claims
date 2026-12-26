@@ -36,6 +36,7 @@ export function paymentEvidenceIssues(row: CaseRow, shared?: ReadonlyMap<string,
   if (row.claim === 'APPROVED') {
     if (row.amount === null || row.amount < 0 || row.billed === null || row.billed < 0)
       issues.push('Billed or approved amount');
+    else if (row.amount > row.billed) issues.push('Approved amount exceeds billed charges');
     for (const issue of row.referenceIssues ?? []) issues.push(referenceLabels[issue]);
     if (row.acknowledgmentIssue) issues.push('837 acknowledgments');
     if (row.responseIssue) issues.push('835 history');

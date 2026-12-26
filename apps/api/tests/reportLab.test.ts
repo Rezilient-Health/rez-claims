@@ -1,3 +1,4 @@
+import { reportAgreement } from '@rez-claims/contracts';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
@@ -72,16 +73,18 @@ test('CSV repeats role and group checks at download time even after role change 
       assert.equal(response.status, 200);
       cookie = response.headers.get('set-cookie')!.split(';')[0]!;
     };
-    const get = (audience: string, group = 'SYN-A', suffix = '') =>
-      fetch(
-        root +
-          'sample-report.csv?from=2026-01-01&through=2026-12-31&basis=service&site=all&group=' +
+    const get = async (audience: string, group = 'SYN-A', suffix = '') => {
+      const query = '?from=2026-01-01&through=2026-12-31&basis=service&site=all&group=' +
           group +
           '&audience=' +
           audience +
-          suffix,
-        { headers: { cookie, 'x-role': 'admin' } },
-      );
+          suffix;
+      const headers = { cookie, 'x-role': 'admin' };
+      const preview = await fetch(root + 'sample-report' + query, { headers });
+      return fetch(root + 'sample-report.csv' + query, {
+        headers: { ...headers, ...references(preview) },
+      });
+    };
     for (const role of [
       'admin',
       'observer',
@@ -175,14 +178,30 @@ test('download scope matches the inclusive period, site and ledger, including re
         ['service', '2026-02-01', '2026-02-28', 'south', 0, 1],
       ] as const) {
         const query = '?' + new URLSearchParams({ ...base, audience, basis, from, through, site });
-        const response = await fetch(root + '.csv' + query);
+        const result = await fetch(root + query);
+        const headers = references(result);
+        for (const invalid of [
+          {},
+          { ...headers, 'X-Report-Version': '0'.repeat(64) },
+          { ...headers, 'X-Report-Agreement': '0'.repeat(64) },
+        ]) {
+          const withheld = await fetch(root + '.csv' + query, { headers: invalid });
+          assert.equal(withheld.status, 412);
+          assert.equal(withheld.headers.get('content-disposition'), null);
+          assert.deepEqual(await withheld.json(), { error: 'report_changed' });
+        }
+        const response = await fetch(root + '.csv' + query, { headers });
+        assert.equal(response.headers.get('X-Report-Version'), headers['X-Report-Version']);
         assert.equal(response.status, 200);
         const [header, ...lines] = (await response.text()).trim().split('\r\n');
         const fields = header!.split(',');
         const rows = lines.map((l) =>
           Object.fromEntries(l.split(',').map((v, i) => [fields[i]!, v])),
         );
-        const preview = await (await fetch(root + query)).json();
+        const preview = await result.json();
+        const expected = createHash('sha256').update(JSON.stringify(reportAgreement(preview))).digest('hex');
+        assert.equal(result.headers.get('X-Report-Agreement'), expected);
+        assert.equal(response.headers.get('X-Report-Agreement'), expected);
         assert.equal(preview.ledgerNet, net);
         assert.equal(
           rows.reduce((sum, r) => sum + Number(r.net), 0),
@@ -219,3 +238,10 @@ test('download scope matches the inclusive period, site and ledger, including re
     server.closeAllConnections();
   }
 });
+
+function references(preview: Response) {
+  return {
+    'X-Report-Agreement': preview.headers.get('X-Report-Agreement') ?? '',
+    'X-Report-Version': preview.headers.get('X-Report-Version') ?? '',
+  };
+}

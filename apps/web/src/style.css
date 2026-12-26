@@ -936,3 +936,12 @@ body[data-check-access]::before {
   border-bottom: 1px solid #dce6ef;
 }
 .mixed-responses b { color: var(--rez-action-blue) }
+
+.command-alert[role='status'] {
+  color: #123d75;
+  background: #eef5ff;
+  border: 1px solid #d4e3fa;
+  padding: 14px;
+  margin-block: 12px;
+  border-radius: 10px;
+}

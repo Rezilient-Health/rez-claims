@@ -97,6 +97,32 @@ await sandbox((lab) =>
     await worker.tick();
     await worker.tick();
     assert.equal((await store.unsent()).length, 0);
+    // A response cannot prove its own receipt. Damage only the disposable audit.
+    for (const scenario of ['bad-isa', 'facility', 'professional', 'exact-duplicate']) {
+      const doc = item(scenario, scenario === 'bad-isa' ? 'TA1' : '999');
+      const damaged = await lab.db.query(
+        "UPDATE audit_events SET actor='other' WHERE entity_id=$1 AND action='FILE_ARCHIVED' RETURNING id",
+        [doc.payload.receipt],
+      );
+      assert.equal(damaged.rowCount, 1);
+      await assert.rejects(store.sent(doc.id, doc.sha256), /INVALID_ACKNOWLEDGMENT/);
+      const affected = (await mismatches()).items.map(row => row.claim);
+      // Matching claims in distinct envelopes have independent archive events.
+      assert.deepEqual(affected, [doc.claim_id]);
+      await lab.db.query("UPDATE audit_events SET actor='system' WHERE id=$1", [damaged.rows[0].id]);
+      await store.sent(doc.id, doc.sha256);
+      assert.equal((await mismatches()).total, 0);
+    }
+    const facility = item('facility', '277CA');
+    const original = await lab.db.query('SELECT canonical FROM local_claims WHERE id=$1', [facility.claim_id]);
+    const canonical = original.rows[0].canonical;
+    await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1', [
+      facility.claim_id, { ...canonical, source: { ...canonical.source, sha256: '0'.repeat(64) } },
+    ]);
+    await assert.rejects(store.sent(facility.id, facility.sha256), /INVALID_ACKNOWLEDGMENT/);
+    await verifyMismatch(facility.claim_id);
+    await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1', [facility.claim_id, canonical]);
+    await store.sent(facility.id, facility.sha256);
     // A lost confirmation can be retried, but it must still prove the original
     // delivery and must never create a second publication record.
     for (const { id, sha256, claim_id } of targets) {
@@ -107,6 +133,16 @@ await sandbox((lab) =>
       await lab.db.query("UPDATE audit_events SET actor='other' WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'", [id]);
       await assert.rejects(store.sent(id, sha256), /INVALID_ACKNOWLEDGMENT/);
       await lab.db.query("UPDATE audit_events SET actor='worker' WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'", [id]);
+      await lab.db.query(
+        "UPDATE audit_events SET employee_id=$2, employee_role='admin' WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'",
+        [id, randomUUID()],
+      );
+      await assert.rejects(store.sent(id, sha256), /INVALID_ACKNOWLEDGMENT/);
+      await verifyMismatch(claim_id);
+      await lab.db.query(
+        "UPDATE audit_events SET employee_id=NULL, employee_role=NULL WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'",
+        [id],
+      );
       // The expected worker audit must not mask a contradictory publication.
       const conflict = randomUUID();
       await lab.db.query(

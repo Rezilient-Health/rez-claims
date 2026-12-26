@@ -116,6 +116,9 @@ export function originalLineHold(prior: NonNullable<Assignment['unpaidOriginal']
     return 'DUPLICATE_CONTROL';
   if (source.lines.some(l => (l.revenue !== null) !== (prior.form === '837I')))
     return 'REVENUE';
+  // Removed services also belong to the original institutional setting.
+  if (prior.form === '837I' && source.lines.some(l => l.location !== '13'))
+    return 'ORIGINAL_SETTING';
   if (source.lines.reduce((sum, l) => sum + l.billed, 0) !== prior.billed)
     return 'TOTAL';
   return undefined;

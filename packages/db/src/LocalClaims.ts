@@ -1,8 +1,10 @@
+import { publicationFields, workerPublication } from './publicationAudit.js';
+import { requirePlanCorrespondence } from './planHistory.js';
 import { incidentRecovery } from './incidentRecovery.js';
 import type { RecoveryCase } from '@rez-claims/contracts';
 import { deliveryRecovery } from './deliveryRecovery.js';
 import { isDeepStrictEqual } from 'node:util';
-import { checkedInvestigationSteps, requireClosedReview, receiptAuditEvents, reviewTimeline } from './reviewTimeline.js';
+import { checkedInvestigationSteps, requireClosedReview, requireReviewRouting, receiptAuditEvents, reviewTimeline } from './reviewTimeline.js';
 import { localFundingExample, type DeliveryCase, type TimelineRequest } from '@rez-claims/contracts';
 import { clarificationRequest, clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
@@ -463,7 +465,7 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod, be
   const rows = await tx.local_claims.findMany({
     where: { batch_id: batch, claim_state: 'APPROVED' },
     include: {
-      events: { select: { action: true, amount: true, actor_id: true, consumed_at: true } },
+      events: { select: { action: true, revision: true, amount: true, actor_id: true, consumed_at: true } },
     },
     orderBy: { id: 'asc' },
   });
@@ -608,9 +610,8 @@ export function createLocalClaims(
     // A publication and its audit event commit together. Conflicting evidence
     // must never cause a second transport call or a second success record.
     if (
-      !exchangeId &&
       (await tx.audit_events.findFirst({
-        where: { entity: 'local_document', entity_id: doc.id, action: 'LOCAL_PUBLICATION' },
+        where: { entity_id: doc.id, action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] } },
         select: { id: true },
       }))
     )
@@ -728,6 +729,7 @@ export function createLocalClaims(
         batch_id,
         'reviewer',
       );
+      await requireReviewRouting(tx, c);
       const { operation, owner, note, confirmedReview } = command;
       if (operation === 'RETURN' ? !ReviewConfirmation.safeParse(confirmedReview).success :
           confirmedReview !== undefined) throw Error('INVALID_REVIEW_UPDATE');
@@ -742,6 +744,9 @@ export function createLocalClaims(
         throw Error('INVALID_REVIEW_UPDATE');
       // A recorded plan response is evidence for this specific zero-priced
       // service. Rebuild it before any plan or supporting evidence write.
+      if (c.reasons.includes('ZERO_PAY_REVIEW') &&
+          (command.planCheck || command.supportCheck || operation === 'RETURN' || owner === 'PRICING'))
+        await requirePlanCorrespondence(tx, [id]);
       const zeroEvidence = async () => {
         await requireOriginalSubmission(tx, c);
         await verifyAcknowledgments(tx, id, c.batch.s3_demo ? batch_id : undefined);
@@ -1978,6 +1983,7 @@ export function createLocalClaims(
                 claim_id: true,
                 amount: true,
                 actor_id: true,
+                revision: true,
                 consumed_at: true,
                 bank_reference: true,
                 evidence_ref: true,
@@ -2391,22 +2397,24 @@ export function createLocalClaims(
             input.action === 'add_route' ||
             input.action === 'add_coverage'
           ) {
+            // Internal callers may supply typed commands without HTTP parsing.
+            const change = EmployerChange.parse(input);
             const previous = (await verifiedEmployerHistory(tx)).filter(
-              (e) => e.change.group === input.group,
+              (e) => e.change.group === change.group,
             );
             checkEmployerChange(
               previous.map((e) => e.change),
-              input,
+              change,
             );
             const record = await tx.local_employer_history.create({
               data: {
-                group_code: input.group,
-                revision: input.revision,
-                change: input,
-                person_id: input.action === 'add_coverage' ? input.personId : null,
+                group_code: change.group,
+                revision: change.revision,
+                change,
+                person_id: change.action === 'add_coverage' ? change.personId : null,
               },
             });
-            await audit(record.id, input.action.toUpperCase());
+            await audit(record.id, change.action.toUpperCase());
             return;
           }
           if (input.action === 'schedule') {
@@ -3393,6 +3401,19 @@ export function createLocalClaims(
       sha256: string | null;
     }) {
       await checkOutbound(db, doc);
+      if (doc.kind === '835') {
+        // The delivery page can predate a correction or a competing publication.
+        // Compare the exact bytes the worker will serialize, not just the total.
+        const queued = await db.local_documents.findFirst({
+          where: {
+            id: doc.id, claim_id: doc.claim_id, kind: '835', sent_at: null, sha256: null,
+            ...(exchangeId ? { failed_at: null } : {}),
+          },
+          select: { payload: true },
+        });
+        if (!queued || doc.sha256 !== null || JSON.stringify(queued.payload) !== JSON.stringify(doc.payload))
+          throw Error('INVALID_REMITTANCE');
+      }
     },
     // Separate capacity keeps both fresh work and older retries moving.
     // Host S3 exchanges use unsent() and explicit operator retries instead.
@@ -3435,6 +3456,16 @@ export function createLocalClaims(
             where: { id: doc.claim_id }, select: { batch_id: true },
           });
           await lock(tx, claim.batch_id);
+          // Recheck after waiting for the batch. Keep the original row stable
+          // through confirmation, including an idempotent concurrent retry.
+          const [current] = await tx.$queryRaw<{ sha256: string | null; failed_at: Date | null }[]>`
+            SELECT sha256, failed_at FROM local_documents
+            WHERE id=${id}::uuid AND claim_id=${doc.claim_id}::uuid AND kind='835'
+              AND payload=${JSON.stringify(doc.payload)}::jsonb
+            FOR UPDATE`;
+          if (exchangeId && current?.failed_at) throw Error('EXCHANGE_RETRY_REQUIRED');
+          if (!current || (current.sha256 !== null && current.sha256 !== sha256))
+            throw Error('PUBLICATION_DIGEST_MISMATCH');
         }
         if (createHash('sha256').update(JSON.stringify(doc.payload)).digest('hex') !== sha256)
           throw Error('PUBLICATION_DIGEST_MISMATCH');
@@ -3450,8 +3481,15 @@ export function createLocalClaims(
           data: { sent_at: new Date(), sha256, failed_at: null },
         });
         if (!changed.count) {
-          if (doc.kind !== '835')
+          if (doc.kind !== '835') {
             await verifyAcknowledgments(tx, doc.claim_id, exchangeId, doc, 'replay');
+          } else {
+            const records = await tx.audit_events.findMany({
+              where: { entity_id: id, action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] } },
+              select: publicationFields,
+            });
+            if (!workerPublication(records, !!exchangeId)) throw Error('PUBLICATION_AUDIT_MISMATCH');
+          }
           return;
         }
         // Revalidate on the committing transaction. If evidence changed after
@@ -3512,9 +3550,14 @@ export function createLocalClaims(
         return;
       }
       if (bank && command.action === 'initiate') {
+        // The caller can refresh the selected claim during bank I/O. Keep
+        // inspection, authorization and the receipt on the original request.
+        // The live grant and persisted claim are still checked at each gate.
+        const instruction = { ...command };
+        const signer = employee && { ...employee };
         await dispatchReserved(bank, (step) =>
           db.$transaction(async (tx) => {
-            const result = await applyClaim(tx, command, undefined, role, employee, step);
+            const result = await applyClaim(tx, instruction, undefined, role, signer, step);
             // Access may change during lookup or balance retrieval. Roll back an
             // unsigned authorization before any POST. Once authorized, retain
             // the bank response even if the initiating session has ended.

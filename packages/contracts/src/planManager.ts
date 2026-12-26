@@ -127,6 +127,7 @@ export const PlanFinding = z.object({
     ])
     .optional(),
   status: z.string(),
+  publicationMismatch: z.literal(true).optional(),
   conflicts: z.array(z.strictObject({
     revision: z.int().positive(),
     kind: PlanReference.shape.kind,
@@ -214,6 +215,13 @@ function recheckKey(row: { claim: string; revision: number; lineNo: number }) {
   return [row.claim, row.revision, row.lineNo].join('/');
 }
 
+// Use the same publication boundary in claim history, current holds and export.
+export function matchesDecision(decision: Pick<PlanEvent,'request'|'version'|'line'|'action'>, impact: PlanImpact) {
+  return decision.request === impact.target && decision.version === impact.version &&
+    JSON.stringify(decision.line) === JSON.stringify(impact.line) &&
+    (decision.action === 'reject' || (decision.action === 'publish' && !impact.conflicts.length));
+}
+
 export const PlanDecisionEvidence = z
   .object({
     decision: PlanEvent,
@@ -230,14 +238,8 @@ export const PlanDecisionEvidence = z
     ),
   })
   .refine(({ decision, impact, rechecks }) => {
-    if (
-      decision.request !== impact.target ||
-      decision.version !== impact.version ||
-      JSON.stringify(decision.line) !== JSON.stringify(impact.line)
-    )
-      return false;
+    if (!matchesDecision(decision, impact)) return false;
     if (decision.action === 'reject') return rechecks.length === 0;
-    if (decision.action !== 'publish' || impact.conflicts.length) return false;
     const expected = new Set<string>();
     for (const row of impact.rows) {
       if (row.status !== 'held') continue;

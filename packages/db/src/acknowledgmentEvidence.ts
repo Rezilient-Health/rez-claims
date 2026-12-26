@@ -1,7 +1,15 @@
+import { publicationFields, workerPublication, type PublicationAudit as Audit } from './publicationAudit.js';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { type AcknowledgmentProblem, parseCanonicalClaim } from '@rez-claims/contracts';
 import { Prisma } from './generated/prisma/client.js';
+
+// Apply the same archive and original-owner checks to the queue and every write.
+const receiptProof = Prisma.sql`EXISTS (
+  SELECT 1 FROM intake_history h
+  WHERE h.receipt_id=c.receipt_id AND h.verified AND h.linked
+    AND (c.canonical IS NULL OR h.sha256=c.canonical #>> '{source,sha256}')
+)`;
 
 type Response = { id: string; kind: string; payload: unknown };
 
@@ -28,7 +36,10 @@ export async function verifyAcknowledgments(
     },
   });
   if (!claim) throw Error('INVALID_ACKNOWLEDGMENT');
+  const [proof] = await tx.$queryRaw<{ verified: boolean }[]>`
+    SELECT ${receiptProof} AS verified FROM local_claims c WHERE c.id=${claimId}::uuid`;
   const row = {
+    verified: proof?.verified === true,
     ...claim,
     events: await tx.local_events.findMany({
       where: { claim_id: claimId, revision: 0 },
@@ -49,7 +60,7 @@ export async function verifyAcknowledgments(
       entity_id: { in: row.documents.map((d) => d.id) },
       action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] },
     },
-    select: { entity: true, entity_id: true, actor: true, action: true },
+    select: publicationFields,
   });
   // During confirmation only this document has just been marked sent inside
   // the transaction. Its audit follows this check. Never exempt its sibling.
@@ -73,8 +84,8 @@ type Document = Response & {
   failed_at: Date | string | null;
   sha256: string | null;
 };
-type Audit = { entity: string; entity_id: string; actor: string; action: string };
 type Intake = {
+  verified: boolean;
   job_id: string | null;
   claim_state: string;
   receipt_id: string;
@@ -97,6 +108,7 @@ function intakeProblems(
   const expected: AcknowledgmentProblem['kind'][] = envelope ? ['TA1'] : ['999', '277CA'];
   const initial = row.events[0];
   if (
+    !row.verified ||
     initial?.actor !== 'worker' ||
     initial.action !== (accepted ? 'ACCEPTED_AND_QUEUED' : 'INTAKE_REJECTED') ||
     accepted === (row.claim_state === 'REJECTED') ||
@@ -151,7 +163,6 @@ function publicationProblems(
   s3: boolean,
   allowPending: boolean,
 ) {
-  const action = s3 ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION';
   const issues: AcknowledgmentProblem[] = [];
   for (const d of documents) {
     const records = audits.filter((a) => a.entity_id === d.id);
@@ -160,10 +171,7 @@ function publicationProblems(
     if (
       !d.sent_at ||
       d.failed_at ||
-      records.length !== 1 ||
-      records[0]?.entity !== 'local_document' ||
-      records[0]?.actor !== 'worker' ||
-      records[0]?.action !== action
+      !workerPublication(records, s3)
     )
       issues.push({ kind, reason: 'DELIVERY' });
     else if (d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex'))
@@ -192,7 +200,7 @@ export async function acknowledgmentIssues(
   let after: string | null = null;
   for (;;) {
     const rows: Snapshot[] = await tx.$queryRaw`
-      SELECT c.id,c.claim_state,c.job_id,c.receipt_id,c.reasons,b.s3_demo,
+      SELECT c.id,c.claim_state,c.job_id,c.receipt_id,c.reasons,b.s3_demo,${receiptProof} AS verified,
       CASE WHEN c.canonical IS NOT NULL THEN jsonb_build_object('receiptId',c.canonical #>> '{source,receiptId}') END source,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('actor',e.actor,'action',e.action))
         FROM local_events e WHERE e.claim_id=c.id AND e.revision=0),'[]') events,
@@ -200,7 +208,8 @@ export async function acknowledgmentIssues(
         'failed_at',d.failed_at,'sha256',d.sha256,'payload',
         CASE WHEN jsonb_typeof(d.payload)='object' THEN CASE WHEN d.payload - ARRAY['kind','synthetic','receipt','accepted','errors']='{}'::jsonb THEN d.payload END END))
         FROM local_documents d WHERE d.claim_id=c.id AND d.kind<>'835'),'[]') documents,
-      COALESCE((SELECT jsonb_agg(jsonb_build_object('entity',a.entity,'entity_id',a.entity_id,'actor',a.actor,'action',a.action))
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('entity',a.entity,'entity_id',a.entity_id,'actor',a.actor,'action',a.action,
+        'employee_id',a.employee_id,'employee_role',a.employee_role))
         FROM local_documents d JOIN audit_events a ON a.entity_id=d.id
         WHERE d.claim_id=c.id AND d.kind<>'835' AND a.action IN ('LOCAL_PUBLICATION','S3_DEMO_PICKUP')),'[]') audits
       FROM local_claims c JOIN local_batches b ON b.id=c.batch_id

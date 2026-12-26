@@ -227,7 +227,7 @@ Prepare a separate record for each recipient and revision. Use **Operations → 
 
 | Decision | Evidence required |
 | --- | --- |
-| Scope | Employer, sites, recipient identity, authorized purpose, report revision and verified preview fingerprint |
+| Scope | Employer, sites, recipient identity, authorized purpose, report definition revision, review scope fingerprint and verified preview fingerprint |
 | Data | Exact column list, definitions, cents convention, sample gross less returns, allowed less member share and reconciliation result |
 | Audience | Employer suppression thresholds, carrier authority for claim detail or stop-loss authority for person totals and accumulation terms |
 | Schedule | Period basis, timezone, cadence, correction cutoff and return treatment |
@@ -235,4 +235,4 @@ Prepare a separate record for each recipient and revision. Use **Operations → 
 | Retention | Retention duration, access audit owner and deletion proof |
 | Outcome | Pending, declined or approved, written authority reference, approver, decision date and conditions |
 
-Reopen the decision on any recipient, purpose, field, scope or definition change. A completed worksheet does not activate delivery.
+Increment the definition revision when calculation or cutoff semantics change. Reopen the decision on any recipient, purpose, field, scope or definition change. A completed worksheet does not activate delivery.

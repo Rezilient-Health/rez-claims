@@ -17,54 +17,37 @@ function cell(x: string | number) {
   return x;
 }
 
-// Open disputes can span contract revisions. Restrict every event to the
-// original receipt, ordinal and employer and verify the independent approval.
-export async function correctionAudit(
-  tx: Prisma.TransactionClient,
-  actor: EmployeeAudit,
-  policy: ProcessingPolicy,
-  requestId: string,
-) {
-  if (
-    actor.role !== 'finance' ||
-    !actor.employeeId ||
-    (!policy.correctionStaging && !policy.postingConfirmation)
-  )
-    throw Error('FORBIDDEN');
-  const review = await tx.local_schedule_reviews.findFirst({
-    where: {
-      task_id: requestId,
-      task: {
-        AND: [
-          { evidence: { path: ['organization'], equals: policy.organization } },
-          { evidence: { path: ['group'], equals: policy.group } },
-          { evidence: { path: ['owner'], equals: 'finance' } },
-        ],
-      },
-    },
+export const correctionEvidence = {
+  task: { include: { receipt: { select: { sha256: true } } } },
+  dispute_events: {
+    orderBy: { sequence: 'asc' },
     include: {
-      task: { include: { receipt: true } },
-      dispute_events: {
-        orderBy: { sequence: 'asc' },
-        include: {
-          task: true,
-          event: true,
-          posting_confirmation: { include: { event: true, task: true } },
-          correction_chain: { include: { event: true, controls: true } },
-        },
-      },
+      task: true,
+      event: true,
+      posting_confirmation: { include: { event: true, task: true } },
+      correction_chain: { include: { event: true, controls: true } },
     },
-  });
-  if (!review) throw Error('INVALID_SCOPE');
+  },
+} as const;
+type Review = Prisma.local_schedule_reviewsGetPayload<{ include: typeof correctionEvidence }>;
+
+// Shared by the inbox, reprocessing and audit export. Verification never
+// writes an export event or grants permission to read a financial report.
+export function verifyCorrection(
+  review: Review,
+  policy: Pick<ProcessingPolicy, 'organization' | 'group'>,
+  policies: readonly { revision: number; policy_hash: string }[],
+) {
+  const requestId = review.task_id;
   const events = review.dispute_events;
   const first = events[0],
     auth = events.at(-1),
     proposed = events.at(-2);
   const staged = auth?.correction_chain;
   const proof = auth?.posting_confirmation;
-  if (proof ? !policy.postingConfirmation : !policy.correctionStaging) throw Error('FORBIDDEN');
   if (
     !review.confirmed ||
+    events.slice(0, -1).some(e => e.correction_chain || e.posting_confirmation) ||
     !['OPEN,PROPOSE,AUTHORIZE', 'OPEN,ESCALATE,PROPOSE,AUTHORIZE'].includes(
       events.map((e) => e.decision).join(','),
     ) ||
@@ -91,13 +74,6 @@ export async function correctionAudit(
   )
     throw Error('INVALID_HISTORY');
   const { receipt_id, ordinal, receipt } = review.task;
-  const policies = await tx.local_schedule_policies.findMany({
-    where: {
-      organization: policy.organization,
-      employer_group: policy.group,
-      revision: { in: events.map((e) => e.task.policy_revision) },
-    },
-  });
   if (
     events.some(
       ({ task }) =>
@@ -187,6 +163,77 @@ export async function correctionAudit(
     )
       throw Error('INVALID_HISTORY');
   }
+  function verifySigner(
+    task: (typeof events)[number]['task'],
+    event: (typeof events)[number]['event'],
+    action: string,
+  ) {
+    const data = task.evidence as Partial<Record<'archive' | 'group' | 'organization' | 'owner', string>>;
+    if (
+      task.receipt_id !== receipt_id ||
+      task.ordinal !== ordinal ||
+      data.archive !== receipt.sha256 ||
+      data.group !== policy.group ||
+      data.organization !== policy.organization ||
+      data.owner !== 'finance' ||
+      event.entity !== 'schedule_task' ||
+      event.entity_id !== task.id ||
+      event.actor !== 'finance' ||
+      event.employee_role !== 'finance' ||
+      !event.employee_id ||
+      event.action !== action
+    )
+      throw Error('INVALID_SCOPE');
+  }
+  for (const [i, e] of events.entries()) {
+    if (e.sequence !== i + 1) throw Error('INVALID_SEQUENCE');
+    verifySigner(e.task, e.event, i ? 'DISPUTE_' + e.decision : 'DISPUTE');
+  }
+  if (proof) verifySigner(proof.task, proof.event, 'CONFIRM_POSTING');
+  if (staged) verifySigner(auth.task, staged.event, 'STAGE_CORRECTION');
+  return { events, first, auth, staged, adjustment, chain };
+}
+
+// Open disputes can span contract revisions. Restrict every event to the
+// original receipt, ordinal and employer and verify the independent approval.
+export async function correctionAudit(
+  tx: Prisma.TransactionClient,
+  actor: EmployeeAudit,
+  policy: ProcessingPolicy,
+  requestId: string,
+) {
+  if (
+    actor.role !== 'finance' ||
+    !actor.employeeId ||
+    (!policy.correctionStaging && !policy.postingConfirmation)
+  )
+    throw Error('FORBIDDEN');
+  const review = await tx.local_schedule_reviews.findFirst({
+    where: {
+      task_id: requestId,
+      task: {
+        AND: [
+          { evidence: { path: ['organization'], equals: policy.organization } },
+          { evidence: { path: ['group'], equals: policy.group } },
+          { evidence: { path: ['owner'], equals: 'finance' } },
+        ],
+      },
+    },
+    include: correctionEvidence,
+  });
+  if (!review) throw Error('INVALID_SCOPE');
+  const proof = review.dispute_events.at(-1)?.posting_confirmation;
+  if (proof ? !policy.postingConfirmation : !policy.correctionStaging) throw Error('FORBIDDEN');
+  const policies = await tx.local_schedule_policies.findMany({
+    where: {
+      organization: policy.organization,
+      employer_group: policy.group,
+      revision: { in: review.dispute_events.map((e) => e.task.policy_revision) },
+    },
+  });
+  const { events, first, auth, staged, adjustment, chain } = verifyCorrection(review, policy, policies);
+  const { receipt_id, ordinal, receipt } = review.task;
+  const { entries, expected, paid, remitted, posted, kind } = adjustment;
   const rows = [
     'request,receipt,ordinal,archive_sha256,task,revision,policy_revision,policy_sha256,schedule,sequence,event,recorded_utc,role,employee,action,reason,evidence,result,amount_cents,adjustment_kind,expected_cents,bank_paid_cents,remitted_cents,posted_cents,authorization_event,original_scope_sha256,posting_scope_sha256,line_count,delivery_status',
   ];
@@ -206,21 +253,6 @@ export async function correctionAudit(
       archive: string;
       schedule: string;
     };
-    if (
-      task.receipt_id !== receipt_id ||
-      task.ordinal !== ordinal ||
-      data.archive !== receipt.sha256 ||
-      data.group !== policy.group ||
-      data.organization !== policy.organization ||
-      data.owner !== 'finance' ||
-      event.entity !== 'schedule_task' ||
-      event.entity_id !== task.id ||
-      event.actor !== 'finance' ||
-      event.employee_role !== 'finance' ||
-      !event.employee_id ||
-      event.action !== action
-    )
-      throw Error('INVALID_SCOPE');
     rows.push(
       [
         requestId,
@@ -265,7 +297,6 @@ export async function correctionAudit(
     );
   }
   for (const [i, e] of events.entries()) {
-    if (e.sequence !== i + 1) throw Error('INVALID_SEQUENCE');
     append(
       e.task,
       e.event,

@@ -6,6 +6,10 @@ Use the December 22 claims Q&A for proposed testing windows and operating respon
 
 The [standalone HTML workflow](references/wakemed-claims-workflow.html) is the maintained participant reference. Open it locally in Chrome. After a change, select **Full guide** and **Export PDF**, save the [PDF preview](references/wakemed-claims-workflow.pdf) with browser headers and footers disabled, and verify the internal-use footer on every page. Update the Confluence attachments from the same revision.
 
+After editing a workflow, guide, approval record or template, run `node scripts/workflow-guide/export.mjs` with the local browser installed. It rebuilds the standalone HTML and [workflow catalog PDF](references/claims-workflow-catalog.pdf). Check the affected workflow and its approval state in Operations and both exports. Preserve the original nine walkthrough pages. The nine-page preview only needs replacement when those pages change.
+
+Use `node scripts/workflow-guide/export.mjs --check` for a read-only comparison. The existing workflow browser drill compares the generated HTML with the committed file, including role guidance, diagram steps, revision and approval status. Guide-only changes use that drill to exercise standalone navigation at phone, tablet and desktop widths. Runtime changes still run the application checks. Check PDF page counts, revision labels and footers separately. A matching export does not grant approval.
+
 Prepared December 16, 2026 for the documentation-only repository setup requested by Richard. Richard subsequently authorized implementation on December 16, 2026; see STATUS.md for current work.
 
 | Repository document | Source and treatment |

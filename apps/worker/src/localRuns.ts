@@ -201,8 +201,8 @@ export async function localRuns(
         evidenceByClaim.set(row.id, row.evidence);
       for (const d of page) {
         try {
-          await claims.verifyOutbound(d);
           await verifyArchive(evidenceByClaim.get(d.claim_id));
+          await claims.verifyOutbound(d);
           const bytes = Buffer.from(JSON.stringify(d.payload));
           const result = await files.publishOutbound(d.id + '.json', bytes, d.kind);
           if (result.sha256 !== digest(bytes) || result.size !== bytes.length)

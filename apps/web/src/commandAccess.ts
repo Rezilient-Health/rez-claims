@@ -97,6 +97,10 @@ export async function checkCommandAccess(response: Response) {
       throw new VerificationError(
         'The recorded claim could not be verified against the original 837. Ask Operations to compare the receipt and service lines before retrying.',
       );
+    case 'review_history':
+      throw new VerificationError(
+        'The review history could not be verified. Ask Operations to check the audit trail and assigned team before retrying.',
+      );
     case 'reprice':
       throw new VerificationError(
         'The recorded decision could not be reproduced. Review eligibility and line amounts with Benefits and Pricing before retrying.',

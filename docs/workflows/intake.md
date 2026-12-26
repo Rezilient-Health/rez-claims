@@ -6,7 +6,9 @@ A[Receive 837 from FinThrive] --> B[Archive original and verify receipt]
 B --> HISTORY{Receipt, original and control events agree in order?}
 HISTORY -->|No| VERIFY[Operations verifies original evidence before retry or restart]
 VERIFY --> HISTORY
-HISTORY -->|Yes| BQ{Managed receipt already quarantined for this revision?}
+HISTORY -->|Yes| Owner{System events unattributed to staff and original control owner verified on reuse?}
+Owner -->|No| VERIFY
+Owner -->|Yes| BQ{Managed receipt already quarantined for this revision?}
 BQ -->|Yes, including after restart| BC
 BQ -->|Journal unavailable| BB
 BQ -->|No| BA[Record private work reference]
@@ -22,7 +24,7 @@ C -->|Yes| REV{Managed schedule still matches the quarantine check at evaluation
 REV -->|Changed| BB
 REV -->|Same or unmanaged| F[Check transaction syntax and identify claims]
 F --> G[Check duplicates and identity]
-C -->|Recorded TA1, 999 or 277CA confirmation retried| ACK{Receipt, content and digest match exactly one worker publication for this document?}
+C -->|Recorded TA1, 999 or 277CA confirmation retried| ACK{Verified receipt history and source digest? Content matches one worker publication without employee attribution?}
 ACK -->|Yes| KEEP[Keep one publication. Verify any pending sibling separately]
 ACK -->|No| HOLD[Hold for Operations investigation. Do not republish]
 G -->|Individual run| H[Queue accepted claims]
@@ -99,7 +101,10 @@ ROLLBACK --> RECOVER[Recover the expired attempt once]
 STALE -->|Expired and still running| RECOVER
 RECOVER --> RETRY
 FRESH -->|Yes| PRICED[Commit pricing with the job completion audit]
-MATCH -->|Mismatch or processing error| RETRY{Attempts left?}
+MATCH -->|Mismatch or processing error| FAIL{Same active lease after audit and any dead letter write?}
+FAIL -->|No| ABORT[Roll back retry, audit and dead letter together]
+ABORT --> STALE
+FAIL -->|Yes| RETRY{Attempts left?}
 RETRY -->|Yes| I[Retry with the same receipt after backoff]
 I --> H
 RETRY -->|No| DEAD[Retain holds and record dead letter]

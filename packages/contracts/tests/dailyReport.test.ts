@@ -324,3 +324,14 @@ test('missing or negative approved financial evidence blocks totals and daily ex
     assert.deepEqual(report.evidence[0]?.reasons, ['Billed or approved amount']);
   }
 });
+
+test('daily reporting holds an approval above charges even when another claim offsets it', () => {
+  const over = { ...current, billed: 12499 };
+  const peer = { ...row(local.id, current.at), billed: 12501 };
+  const report = dailyReport({ runs: [local], rows: [over, peer] }, {});
+  assert.equal(report.csv, null);
+  assert.equal(report.conflicts, 1);
+  assert.equal(report.daily[0]?.disputed, true);
+  assert.deepEqual(report.evidence[0]?.reasons, ['Approved amount exceeds billed charges']);
+  assert.ok(dailyReport({ runs: [local], rows: [{ ...over, billed: 12500 }, peer] }, {}).csv);
+});

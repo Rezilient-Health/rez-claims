@@ -1,7 +1,7 @@
 import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { codingAge, openCodingRequest, reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp } from './CodingFollowUp.js';
-import { Fragment, createContext, useContext, useEffect, useState } from 'react';
+import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   codingRoutes,
@@ -16,6 +16,9 @@ import './schedulePanel.css';
 export const ScheduleEnabled = createContext(false);
 const path = '/api/schedule-inbox';
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const historyHold = (reason: string) => [
+  'VERIFY_AMENDMENT', 'VERIFY_PROVIDER_HISTORY', 'VERIFY_CODING_HISTORY', 'VERIFY_DISPUTE_HISTORY',
+].includes(reason);
 const labels = {
   CONFIRM_COMPARISON: 'Confirm comparison',
   REQUEST_EVIDENCE: 'Request evidence',
@@ -40,6 +43,7 @@ const guidance: Record<string, string> = {
   CHECK_PENDING_PAYMENT: 'Check the original payment with the bank',
   VERIFY_AMENDMENT: 'Recheck facility amendment',
   VERIFY_PROVIDER_HISTORY: 'Verify Benefits sign-off',
+  VERIFY_CODING_HISTORY: 'Verify the coding history',
   VERIFY_DISPUTE_HISTORY: 'Verify the dispute history',
   VERIFY_VOID_HISTORY: 'Verify the void history',
   VERIFY_PRIOR_FINANCES: 'Obtain consistent original payment and 835 records',
@@ -204,7 +208,35 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
       }
     },
   });
-  const data = query.data;
+  // A summary refresh does not read the archive. Remember only failed checks
+  // for this mounted Pricing workspace, never the underlying claim evidence.
+  const [holds, setHolds] = useState(new Map<string, string>());
+  const data = useMemo(() => {
+    const inbox = query.data;
+    if (!inbox || role !== 'pricing' || !holds.size) return inbox;
+    const rows = inbox.rows.map(row => {
+      const reason = holds.get(row.taskId + '/' + row.fingerprint);
+      if (!reason || row.archiveCheck === 'VERIFIED' || historyHold(row.reason))
+        return row;
+      const { exposure: _exposure, ...summary } = row;
+      return { ...summary, reason, codingHistory: [] };
+    });
+    return { ...inbox, rows };
+  }, [query.data, role, holds]);
+  useEffect(() => {
+    if (query.isPlaceholderData || !query.data) return;
+    const current = new Map<string, string>();
+    if (role === 'pricing') for (const row of query.data.rows) {
+      const key = row.taskId + '/' + row.fingerprint;
+      if (row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_AMENDMENT' ||
+          row.reason === 'VERIFY_CODING_HISTORY')
+        current.set(key, row.reason);
+      else if (holds.has(key) && row.archiveCheck !== 'VERIFIED')
+        current.set(key, holds.get(key)!);
+    }
+    if (holds.size !== current.size || [...current].some(([key, reason]) => holds.get(key) !== reason))
+      setHolds(current);
+  }, [query.data, query.isPlaceholderData, role, holds]);
   useEffect(() => {
     // A returning adapter must not replace an in-progress manual finding.
     if (guidedTask && (!data?.active?.assistance ||
@@ -212,6 +244,19 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
       setGuidedTask('');
     }
   }, [data, guidedTask]);
+  useEffect(() => {
+    // Selecting an archive can reveal a hold that changes the row's queue.
+    // Keep the verified row in view, even if the previous filter would hide it.
+    if (controls || !selected || !data || query.isPlaceholderData) return;
+    const index = data.rows.findIndex(row => row.fingerprint === selected);
+    if (index < 0) return;
+    const inFilter = filter && scheduleQueueItem(data.rows[index]!).state === filter;
+    if (filter && !inFilter) filterBy('');
+    const position = inFilter
+      ? data.rows.slice(0, index).filter(row => scheduleQueueItem(row).state === filter).length
+      : index;
+    setPage(Math.floor(position / 5));
+  }, [controls, selected, data, filter, query.isPlaceholderData]);
   if (!enabled) return null;
   if (query.isError || save.isError)
     return (
@@ -393,7 +438,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <small>
                     {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
                   </small>
-                  {row.reason === 'VERIFY_AMENDMENT' || row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? null : row.handoffTeam ? (
+                  {historyHold(row.reason) ? null : row.handoffTeam ? (
                     <small>Next team · {teamNames[row.handoffTeam]} · Payment held</small>
                   ) : <small>
                     {row.lines.length} {row.lines.length === 1 ? 'line' : 'lines'} ·{' '}
@@ -431,16 +476,18 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                   <button className="claim-button" type="button" disabled={disabled}
                     onClick={() => void query.refetch()}>Recheck sign-off</button>
                 </div>
-              ) : row.reason === 'VERIFY_VOID_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? (
+              ) : row.reason === 'VERIFY_CODING_HISTORY' || row.reason === 'VERIFY_VOID_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY' ? (
                 <div className="schedule-proof" role="alert">
-                  <strong>{row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'Dispute' : 'Void'} history could not be verified</strong>
+                  <strong>{row.reason === 'VERIFY_CODING_HISTORY' ? 'Coding' : row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'Dispute' : 'Void'} history could not be verified</strong>
                   <p>Ask Operations to reconcile this task with the original audit records.
-                    Keep the claim on hold until the recorded actions and amounts match.</p>
+                    Keep the claim on hold until {row.reason === 'VERIFY_CODING_HISTORY'
+                      ? 'the service line matches the archived 837 and the response and Pricing signatures agree.'
+                      : 'the recorded actions and amounts match.'}</p>
                   <button className="claim-button" type="button" disabled={disabled}
                     onClick={event => {
                       event.currentTarget.closest('article')?.querySelector<HTMLButtonElement>('.schedule-row')?.focus();
                       void query.refetch();
-                    }}>Recheck {row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'dispute' : 'void'} history</button>
+                    }}>Recheck {row.reason === 'VERIFY_CODING_HISTORY' ? 'coding' : row.reason === 'VERIFY_DISPUTE_HISTORY' ? 'dispute' : 'void'} history</button>
                 </div>
               ) : role === 'pricing' && row.archiveCheck !== 'VERIFIED' ? (
                 <div className="schedule-proof" role="alert">
@@ -558,6 +605,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                         MISSING_LINES: 'Request the original service lines with stable line references.',
                         DUPLICATE_CONTROL: 'Multiple original lines share a reference. Request unique references before matching services.',
                         REVENUE: 'Verify the original revenue codes against the claim type.',
+                        ORIGINAL_SETTING: 'Verify the original bill type. Only 13x outpatient claims can be compared here. Keep other settings on hold.',
                         TOTAL: 'Original service lines do not add up to the billed amount. Verify the original charges.',
                         REPLACEMENT_CONTROL: 'Verify the replacement total and a unique reference for each replacement service.',
                         REPLACEMENT_LINE: 'Verify service dates, codes, modifiers, units and billing location on the replacement.',

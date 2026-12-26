@@ -53,6 +53,10 @@ export function matchSettlements(
     }
     return dup;
   };
+  const claimTraces = new Set([
+    ...payments.map(p => p.trace.toLowerCase()),
+    ...dispatches.map(d => d.id.toLowerCase()),
+  ]);
   const traces = duplicate('trace'),
     refs = duplicate('bankReference'),
     holds = new Set(
@@ -66,6 +70,7 @@ export function matchSettlements(
       if (refs.has(bankReference)) return 'Repeated reference';
       if (holds.has(bankReference)) return 'Authorization on hold';
       if (!payment) return 'Unknown trace';
+      if (claimTraces.has(bankReference)) return 'Claim trace used as bank reference';
       if (payment.bankIssue) return 'Check bank history';
       if (payment.approvedCents !== amountCents) return 'Amount mismatch';
       if (payment.reference) {

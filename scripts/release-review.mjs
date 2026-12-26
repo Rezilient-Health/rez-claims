@@ -66,6 +66,25 @@ const finance = [
     'Obtain separate ' + form + ' posting results, adjustment mappings, unresolved workqueues and named Epic sign-off.']),
 ];
 
+// An internal coordinator records each external decision. An acknowledgment
+// never stands in for the separate Finance posting or release record.
+const operations = [
+  ...['837P inbound', '837I inbound', '835 outbound'].map(stream => [
+    'FinThrive ' + stream, '6.8', 'RP-1805', 'certification', ['R10'], 'Integrations',
+    'Verify the ' + stream + ' guide, enrollment, test plan and settings revisions, all seven results and dated written partner response.',
+  ]),
+  ['Support coverage', '8.1', 'RP-1804', 'service-clock', ['R13'], 'Operations',
+    'Confirm primary and backup contacts, escalation route, handoff coverage and incident response drill.'],
+  ['Service targets', '8.2', 'RP-1804', 'service-clock', ['R13'], 'Operations',
+    'Confirm calendars, response windows, pause policy, reminders, destinations and overdue handling.'],
+  ['Reporting permissions', '7.7', 'RP-1756', 'reporting', ['R14'], 'Reporting and Privacy',
+    'Verify approved recipients, disclosure limits, retention, schedule and delivery controls by audience.'],
+  ['Restore objectives', '8.5', 'RP-1755', 'recovery', [], 'Engineering',
+    'Compare measured recovery time and data loss with agreed targets. Verify journal, archive, sign-outs and replay.'],
+  ['Rollback authority', '8.5', 'RP-1755', 'recovery', [], 'Engineering and Operations',
+    'Identify the prior build, stop conditions and authorized decision maker. Reconcile external effects before restart.'],
+];
+
 export function packet(commit, readiness, scope, register, diagrams, signed) {
   assert.match(commit, /^[0-9a-f]{40}$/);
   const checklist = rows(readiness);
@@ -174,16 +193,20 @@ export function packet(commit, readiness, scope, register, diagrams, signed) {
         ? 'revision changed'
         : 'missing record',
   }));
-  const financeDecisions = finance.map(([name, item, ticket, workflow, riskIds, proposedCoordinator, required]) => {
-    const revision = revisions.find(r => r.id === workflow);
-    assert.ok(revision, 'Missing Finance workflow');
-    assert.equal(items.find(i => i.id === item)?.ticket, ticket, 'Unexpected Finance scope assignment');
-    assert.ok(riskIds.every(id => risks.some(r => r.id === id)), 'Unknown Finance risk');
-    return { name, item, ticket, workflow, workflowRevision: revision.revision, riskIds,
-      proposedCoordinator, required, decision: 'unverified' };
-  });
-  unique(financeDecisions.map(d => d.name), 10);
-  return { commit, deployment: 'HOLD', decisions, financeDecisions, risks, packages, revisions };
+  function scoped(group, definitions) {
+    return definitions.map(([name, item, ticket, workflow, riskIds, proposedCoordinator, required]) => {
+      const revision = revisions.find(r => r.id === workflow);
+      assert.ok(revision, 'Missing ' + group + ' workflow');
+      assert.equal(items.find(i => i.id === item)?.ticket, ticket, 'Unexpected ' + group + ' scope assignment');
+      assert.ok(riskIds.every(id => risks.some(r => r.id === id)), 'Unknown ' + group + ' risk');
+      return { name, item, ticket, workflow, workflowRevision: revision.revision, riskIds,
+        proposedCoordinator, required, decision: 'unverified' };
+    });
+  }
+  const financeDecisions = scoped('Finance', finance);
+  const operationalDecisions = scoped('Operations', operations);
+  unique([...decisions, ...financeDecisions, ...operationalDecisions].map(d => d.name), 26);
+  return { commit, deployment: 'HOLD', decisions, financeDecisions, operationalDecisions, risks, packages, revisions };
 }
 
 // Review references only. Never import a supplied decision into the checklist.
@@ -237,9 +260,51 @@ export function inspectEvidence(
 }
 
 export function inspectReleaseEvidence(result, rows, environment, configurationRevision, now) {
-  const decisions = [...result.decisions, ...result.financeDecisions];
+  const financeEnd = result.decisions.length + result.financeDecisions.length;
+  const decisions = [...result.decisions, ...result.financeDecisions, ...result.operationalDecisions];
   const checked = inspectEvidence({ commit: result.commit, decisions }, rows, environment, configurationRevision, now);
-  return { gates: checked.slice(0, result.decisions.length), finance: checked.slice(result.decisions.length) };
+  return {
+    gates: checked.slice(0, result.decisions.length),
+    finance: checked.slice(result.decisions.length, financeEnd),
+    operations: checked.slice(financeEnd),
+  };
+}
+
+// A package can contain multiple items and a ticket can span multiple packages.
+// Keep independent decisions even when they share an evidence document.
+const stages = ['implementation', 'local', 'sandbox', 'human', 'partner', 'production'];
+const blockers = ['defect', 'policy', 'access', 'partner', 'evidence', 'approval'];
+
+export function inspectItemEvidence(result, rows, environment, configurationRevision, now) {
+  if (!Array.isArray(rows)) throw Error('Invalid evidence context');
+  const items = result.packages.flatMap(pkg => pkg.references.map(ref => ({
+    item: ref.id, ticket: ref.ticket, package: pkg.id,
+  })));
+  const assignments = new Map(items.map(item => [item.item, item]));
+  const decisions = items.flatMap(({ item }) => stages.map(stage => ({ name: item + '/' + stage })));
+  const reasons = new Map();
+  const records = rows.map((row, index) => {
+    const target = assignments.get(row?.item);
+    if (!target || target.ticket !== row.ticket || target.package !== row.package ||
+        !stages.includes(row.stage) || Object.hasOwn(row, 'name') ||
+        !(row.decision === 'approved' ? row.blocker === null : blockers.includes(row.blocker)))
+      throw Error('Invalid scope evidence at row ' + (index + 1));
+    const { item, stage, ticket, package: pkg, blocker, ...record } = row;
+    const name = item + '/' + stage;
+    reasons.set(name, blocker);
+    return { name, ...record };
+  });
+  const checked = inspectEvidence({ commit: result.commit, decisions }, records, environment, configurationRevision, now);
+  const statuses = new Map(checked.map(row => [row.name, row.status]));
+  return items.map(item => ({
+    ...item,
+    checks: stages.map(stage => {
+      const key = item.item + '/' + stage;
+      const status = statuses.get(key);
+      const blocker = status === 'pending' || status === 'declined' ? reasons.get(key) : null;
+      return { stage, status, blocker };
+    }),
+  }));
 }
 
 function readEvidence() {
@@ -260,10 +325,10 @@ function snapshot() {
 if (import.meta.main) {
   const [mode, ...extra] = process.argv.slice(2);
   assert.ok(
-    mode === '--evidence'
+    ['--evidence', '--items'].includes(mode)
       ? extra.length === 2
-      : !extra.length && (mode === undefined || mode === '--github'),
-    'Expected --github or --evidence ENVIRONMENT CONFIG_REVISION',
+      : !extra.length && (mode === undefined || mode === '--github' || mode === '--checkouts'),
+    'Expected --github, --checkouts, --items or --evidence ENVIRONMENT CONFIG_REVISION',
   );
   const commit = snapshot();
   assert.equal(git('rev-parse', '--show-prefix'), '', 'Run from the repository root');
@@ -276,19 +341,21 @@ if (import.meta.main) {
     await workflows(),
     JSON.parse(read('workflows/approvals.json')),
   );
-  if (mode === '--evidence') {
+  if (['--evidence', '--items'].includes(mode)) {
     const [environment, configurationRevision] = extra;
     const checkedAt = Date.now();
     result.evidenceReview = {
       environment,
       configurationRevision,
       checkedAt: new Date(checkedAt).toISOString(),
-      ...inspectReleaseEvidence(result, readEvidence(), environment, configurationRevision, checkedAt),
+      ...(mode === '--items'
+        ? { items: inspectItemEvidence(result, readEvidence(), environment, configurationRevision, checkedAt) }
+        : inspectReleaseEvidence(result, readEvidence(), environment, configurationRevision, checkedAt)),
     };
   }
-  if (mode === '--github') {
+  if (mode === '--github' || mode === '--checkouts') {
     const { collect } = await import('./release-ci.mjs');
-    result.ci = collect(result);
+    result.ci = collect(result, mode === '--checkouts');
   }
   assert.equal(snapshot(), commit, 'Candidate changed during review');
   console.log(JSON.stringify(result, null, 2));

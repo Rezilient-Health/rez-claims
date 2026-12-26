@@ -3,9 +3,11 @@
 ```mermaid
 flowchart TD
 A[Admin registers employer and dated plan route] --> K{Compare claim types?}
-K -->|Off| B[Record dated coverage for the patient]
+K -->|Off| MATCH{Existing coverage for this patient and group on these dates?}
 K -->|Yes| L[Admin confirms network and forms for current group revision]
-L --> B
+L --> MATCH
+MATCH -->|Yes| REVIEW[Keep prior coverage and verify dates with Benefits even if ID casing differs]
+MATCH -->|No| B[Record dated coverage for the patient]
 B --> HISTORY{Patient directory or history changed during review?}
 HISTORY -->|Visit, source, claim status or enrollment changed| REFRESH[Clear stale details and refresh the selected claim]
 REFRESH --> IDENTITY[Check individual ID and dated enrollment together]

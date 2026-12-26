@@ -53,7 +53,16 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     assert.equal(held.posting.posted, null);
     assert.equal(held.posting.services[0].posted, 0);
     assert.equal(ServiceBoard.safeParse([{ ...held, posting: { ...held.posting, posted: 0 } }]).success, false);
+    const queued = { ...posting, lines: [{ ...posting.lines[0], workqueue: randomUUID() }] };
+    prior = queued;
+    const [disputed] = await monitor();
+    assert.equal(disputed.posting.reversals[0].originalCents, null);
+    assert.equal(disputed.posting.posted, null);
     prior = posting;
+    assert.equal((await monitor())[0].posting.reversals[0].originalCents, 12500);
+    firstReport = { ...reversal, observedAt: posting.observedAt.replace('Z', '0Z') };
+    await assert.rejects(monitor(), /INVALID_ORIGINAL_POSTING/);
+    firstReport = { ...reversal, observedAt: posting.observedAt.replace('Z', '1Z') };
     assert.equal((await monitor())[0].posting.reversals[0].originalCents, 12500);
     firstReport = { ...reversal, lines: [{ ...reversal.lines[0], event: posting.source.toUpperCase() }] };
     await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
@@ -160,14 +169,14 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
             assert.equal(await variance('Payments below allowance'), '$0.00');
             assert.equal(await panel.getByText(/Payment differs by/).count(), 0);
             firstReport = reversal;
-            for (const present of [false, true]) {
-              prior = present ? posting : undefined;
+            for (const [state, report] of [['missing', undefined], ['disputed', queued], ['verified', posting]]) {
+              prior = report;
               await page.reload();
               await panel
                 .getByText(
-                  present
+                  state === 'verified'
                     ? /Original posting verified for .125.00/
-                    : /Request the original posting report/,
+                    : /Request the original posting report.*no open workqueue dispute/,
                 )
                 .waitFor();
               await expand.click();
@@ -181,7 +190,7 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
                 assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
                 if (process.env.POSTING_SHOTS)
                   await panel.screenshot({
-                    path: process.env.POSTING_SHOTS + String(present) + '-' + width + '.png',
+                    path: process.env.POSTING_SHOTS + state + '-' + width + '.png',
                   });
               }
             }
@@ -234,6 +243,8 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     latest = correction;
     firstReport = reversal;
     assert.equal((await monitor())[0].resolved, false);
+    prior = queued;
+    assert.equal((await monitor())[0].resolved, false);
     prior = posting;
     assert.deepEqual(await monitor(), []); // Already matched before a case was opened.
     prior = undefined;
@@ -258,7 +269,12 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     await assert.rejects(monitor(), /POSTING_HISTORY_CHANGED/);
     intermediate = [reversal];
     await act('close', 3, updated.posting.digest);
-    assert.equal((await monitor())[0].clock.status, 'Closed');
+    const [closedCase] = await monitor();
+    assert.equal(closedCase.clock.status, 'Closed');
+    const changed = structuredClone(closedCase);
+    changed.posting.digest = 'f'.repeat(64);
+    assert.equal(ServiceBoard.safeParse([changed]).success, false, 'different posting at closure');
+    assert.equal(closedCase.history.at(-1).postingDigest, updated.posting.digest);
     const request = { ...scope, count: 4, digest: updated.posting.digest };
     await assert.rejects(monitor.prepareAudit({ ...request, confirmed: false }, employee));
     await assert.rejects(

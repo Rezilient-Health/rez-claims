@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+// Input has already passed z.iso.datetime() (UTC, seconds required).
+// Remove Z and insignificant zeros so string order retains sub-millisecond
+// precision. Keep original timestamps untouched in evidence and audit hashes.
+export function postingTimeKey(utc: string) {
+  const [seconds, fraction = ''] = utc.slice(0, -1).split('.');
+  let end = fraction.length;
+  while (end && fraction[end - 1] === '0') end--;
+  return seconds + '.' + fraction.slice(0, end);
+}
+
 const ref = z.string().regex(/^SYN-[A-Z0-9-]{1,32}$/);
 const cents = z.int().min(0).max(99999999999);
 export const postingOutcomes = [

@@ -24,48 +24,70 @@ type Observation = {
   feed?: ServiceBoard[number]['feed'];
   posting?: ServiceBoard[number]['posting'];
 };
-// A dated manifest from the host must identify exactly which feed was expected.
-export function missedFeed(
-  expected: { employer: string; source: string; due: string },
-  received: readonly { employer: string; source: string; due: string; receipt: string; digest: string; verified: boolean }[],
-  now: number,
-): Observation | undefined {
-  if (
-    !/^SYN-[A-Z0-9-]{1,40}$/.test(expected.source) ||
-    !Number.isFinite(now) ||
-    !Number.isFinite(Date.parse(expected.due)) ||
-    new Date(expected.due).toISOString() !== expected.due
-  )
-    throw Error('INVALID_MANIFEST');
-  if (Date.parse(expected.due) > now) return;
-  // Due identifies the manifest slot, independent of actual arrival time.
-  const matches = received.filter((r) => {
-    if (r.employer !== expected.employer || r.source !== expected.source) return false;
-    if (typeof r.due !== 'string' || !Number.isFinite(Date.parse(r.due)) ||
-        new Date(r.due).toISOString() !== r.due) throw Error('INVALID_RECEIPT');
-    if (r.due !== expected.due) return false;
-    if (
-      typeof r.receipt !== 'string' ||
-      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(r.receipt) ||
-      typeof r.digest !== 'string' || !/^[a-f0-9]{64}$/.test(r.digest) ||
-      typeof r.verified !== 'boolean'
-    ) throw Error('INVALID_RECEIPT');
-    return true;
+type FeedSlot = { employer: string; source: string; due: string };
+type FeedReceipt = FeedSlot & { receipt: string; digest: string; verified: boolean };
+
+function validSlot(slot: FeedSlot) {
+  const reference = (v: string) => typeof v === 'string' && /^SYN-[A-Z0-9-]{1,40}$/.test(v);
+  return reference(slot.employer) && reference(slot.source) && typeof slot.due === 'string' &&
+    Number.isFinite(Date.parse(slot.due)) && new Date(slot.due).toISOString() === slot.due;
+}
+
+const slotKey = (slot: FeedSlot) => JSON.stringify([slot.source, slot.due]);
+const fingerprint = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+// Read the employer's full receipt history in one snapshot, including slots
+// outside the current worklist. A receipt can establish only one delivery.
+export function monitorFeeds(
+  employer: string, manifest: readonly FeedSlot[], received: readonly FeedReceipt[], now: number,
+): Observation[] {
+  const slots = new Map<string, FeedReceipt[]>();
+  if (!Number.isFinite(now)) throw Error('INVALID_MANIFEST');
+  for (const slot of manifest) {
+    if (!validSlot(slot) || slot.employer !== employer || slots.has(slotKey(slot)))
+      throw Error('INVALID_MANIFEST');
+    slots.set(slotKey(slot), []);
+  }
+
+  const uses = new Map<string, FeedReceipt[]>();
+  for (const row of received) {
+    if (row.employer !== employer) continue;
+    if (!validSlot(row) || typeof row.receipt !== 'string' ||
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(row.receipt) ||
+        typeof row.digest !== 'string' || !/^[a-f0-9]{64}$/.test(row.digest) ||
+        typeof row.verified !== 'boolean') throw Error('INVALID_RECEIPT');
+    slots.get(slotKey(row))?.push(row);
+    const entries = uses.get(row.receipt) ?? [];
+    entries.push(row);
+    uses.set(row.receipt, entries);
+  }
+  const conflicts = new Map<string, string>();
+  for (const [id, entries] of uses) {
+    if (entries.some(row => slotKey(row) !== slotKey(entries[0]!))) {
+      conflicts.set(id, fingerprint(entries.map(row =>
+        JSON.stringify([row.source, row.due, row.digest, row.verified])).sort()));
+    }
+  }
+  return manifest.filter(slot => Date.parse(slot.due) <= now).map(({source, due}) => {
+    const matches = slots.get(slotKey({employer, source, due}))!;
+    const verified = matches.filter(row => row.verified).length;
+    const reused = matches.some(row => conflicts.has(row.receipt));
+    // Preserve earlier digests exactly unless a receipt crosses delivery slots.
+    const evidence = matches.map(row => {
+      const conflict = conflicts.get(row.receipt);
+      return JSON.stringify([row.receipt, row.digest, row.verified, ...(conflict ? [conflict] : [])]);
+    }).sort();
+    return {
+      employer, source, reason: 'Missing feed', opened: due,
+      feed: { matches: matches.length, verified, digest: fingerprint([employer, source, due, evidence]),
+        ...(reused && { reused: true as const }) },
+      resolved: !reused && matches.length === 1 && verified === 1,
+    };
   });
-  const verified = matches.filter(r => r.verified).length;
-  // Sorting preserves duplicates while ignoring storage read order.
-  const evidence = matches.map(r => JSON.stringify([r.receipt, r.digest, r.verified])).sort();
-  const digest = createHash('sha256')
-    .update(JSON.stringify([expected.employer, expected.source, expected.due, evidence]))
-    .digest('hex');
-  return {
-    employer: expected.employer,
-    source: expected.source,
-    feed: { matches: matches.length, verified, digest },
-    reason: 'Missing feed',
-    opened: expected.due,
-    resolved: matches.length === 1 && verified === 1,
-  };
+}
+
+export function missedFeed(expected: FeedSlot, received: readonly FeedReceipt[], now: number) {
+  return monitorFeeds(expected.employer, [expected], received, now)[0];
 }
 export function monitorAlert(employer: string, input: Alerts['rows'][number]): Observation {
   const row = Alerts.shape.rows.element.parse(input);
@@ -82,6 +104,7 @@ export function monitorAlert(employer: string, input: Alerts['rows'][number]): O
       missingAcceptance,
       missingApproval,
       sourceHold,
+      ...(row.delivery && { delivery: row.delivery }),
       ...(row.job && { job: row.job }),
       ...(row.missingActors && { missingActors: true as const }),
       digest: createHash('sha256').update(JSON.stringify(row)).digest('hex'),
@@ -167,7 +190,8 @@ export function serviceMonitor(
         ...(signal.posting && { posting: signal.posting }),
         resolved: signal.resolved,
         clock,
-        history: history.map(({ sequence, at, role, step, evidence, confirmed, alertDigest }) => ({
+        history: history.map(({ sequence, at, role, step, evidence, confirmed, alertDigest, postingDigest }) => ({
+          ...(postingDigest && { postingDigest }),
           ...(alertDigest && { alertDigest }),
           sequence,
           at,

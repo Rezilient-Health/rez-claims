@@ -4,6 +4,8 @@ RP-1724 and RP-1790 · Test worker only · [Routing diagram](workflows/schedule-
 
 ## Service evidence before pricing · RP-1736
 
+In the synthetic medical profile, an original bill may omit REF 6R. When provided, the line reference must be nonblank, occur once on that service and identify only one line in that claim. Operations requests a corrected source for ambiguous references. Keep the original archive and hold the entire affected claim. Never assign the first matching line, invent a reference or use assistance to choose between duplicates. A different claim may reuse the same reference. A replacement still needs verified stable controls for line comparison.
+
 For the synthetic medical profile, read the statement period (DTP 434) at claim level. Require the corresponding SV1 or SV2 before accepting a service date (DTP 472) or line control (REF 6R). A misplaced segment sends the claim to Operations for source verification. Preserve the original receipt and request corrected data. Do not move fields between lines, compare partial amounts or link a replacement using the disputed evidence.
 
 ## Dated provider participation · RP-1731
@@ -96,9 +98,21 @@ For managed corrections, match the verified 837 reference to the assigned origin
 
 A conflict routes to Claims Review for source confirmation. Retain the original, hold the incoming correction and obtain the verified original ID and payer reference before reprocessing. No comparison, void, reversal or payment is authorized by this check. Historical replacement and unpaid void evidence with both identifiers is carried forward. Older records missing the control still require verification against the archive. There is no automatic correction of an erroneous existing link.
 
+### Restoring original links
+
+Check links by receipt and claim ordinal across revisions as well as by scoped original ID and F8. A restored row can point to the correct task but carry two different identifiers or a different employer, group or form. Route that conflict to Claims Review without inserting a replacement link or authorizing a void. Operations verifies the archived submission and restores the original association before reprocessing.
+
+When a lookup is missing, the managed processor checks prior task evidence under the same employer and group lock before creating a link. The original claim ID must remain unique across forms. The F8 payer control is scoped to its form. A conflicting pair or a second receipt using an existing pair goes to Claims Review. Prior financial activity keeps the Finance verification requirement.
+
+New managed tasks retain the verified F8 alongside the original ID, including paid cases. Existing signed evidence is unchanged. When an older task and the restored lookup both lack a control, the archived 837 is required to reconstruct it. Operations must reconcile missing historical controls against that archive before admitting a restored environment. An absent control cannot rule out reuse under a different original ID.
+
+Run `node scripts/managed-processing.mjs` with a disposable database. The test removes paid and unpaid lookups, retries the same pair from another receipt, changes each side independently and verifies that a held submission cannot establish a new link.
+
 ## Unpaid replacements
 
 Replacement comparisons are off unless an active profile explicitly sets `replacementComparison` to `true`. Omit that field to disable it. Professional or outpatient processing must also be enabled for the submitted setting. Supply an independently verified `unpaidOriginal` on the assigned receipt with original ID, payerControl, form, billed cents and explicit NONE values for payment and remit. Absence of a bank record alone cannot establish this status.
+
+For unpaid institutional replacements, verify that every original service belongs to a 13x outpatient bill, including any removed services. If a different setting appears, Pricing checks the original 837I and keeps the comparison on hold. A corrected outpatient bill cannot establish the original setting. This restriction does not apply to professional places of service.
 
 The assigned original needs a verified `comparison` snapshot with `stableControls` set to true and original `lines` containing control, service, modifiers, ISO date, location, revenue (null for professional), units and billed cents. Use only where the source confirms stable REF 6R values. Check every original procedure and modifier against the supported syntax, including removed lines. An unsupported code or repeated modifier requires source verification before a comparison can be confirmed. Unique controls identify added, removed and retained lines regardless of order. A change in any service detail marks the retained line changed. Missing or duplicate controls or an unbalanced original prevent confirmation. Pricing can request evidence or dispute the result. R08 tracks partner confirmation.
 
@@ -134,6 +148,12 @@ On the Review queue, open an assigned schedule task and expand **Pricing history
 
 History includes confirmed evidence requests and comparisons signed by Pricing for the same employer, group, assignment, archive, receipt and claim ordinal. The newest decision appears first. No employee identifiers, drafts or model output are returned in this history. A colleague can read the old finding without inheriting a signature, finding selection or approval. Coding responses and disputes retain their separate histories.
 
+## Schedule review filters
+
+Select **Review**, **Waiting** or **Recorded** to narrow the schedule queue. Opening a Pricing task reads the archived 837. If that check moves the task outside the current filter, the panel switches to **All work** and keeps the same task open. An explicit filter change closes the task.
+
+A failed Benefits sign-off or facility amendment check stays under **Waiting** while the panel is open, including after the row is collapsed. Operations reconciles the source records. Use the recheck button to retrieve the current result. The panel remembers only the task key and reason in memory. Reloading clears that display state. A fresh summary cannot authorize a decision.
+
 ## Coding and mapping follow-up · RP-1801
 
 In the managed Pricing inbox, inspect the affected service and signed terms. A missing or competing rate alone cannot establish a coding error. Request signed terms if the cause is uncertain. The two additional findings require an assigned original claim, a current evidence inspection by the signing Pricing employee and a separate confirmation. A changed selection clears confirmation.
@@ -144,6 +164,8 @@ In the managed Pricing inbox, inspect the affected service and signed terms. A m
 Neither route edits the 837, approves payment or issues a denial. History follows the same organization, group, assignment, archive and claim ordinal within Pricing. Partner authentication and corrected 837 linkage remain open. R06–R08 and R13 govern channel, responsibilities and timing.
 
 ### Dated replies and request closure
+
+When Pricing opens a task or submits a decision, Claims checks the original employee inspection, confirmed request, ordered replies and closure against the same claim and service. On selection and before each Pricing decision, the service compares the original request with the verified 837 at the assigned claim ordinal. The form, line number, service code, ordered modifiers, service date, setting, location, units and billed amounts must agree even after a schedule change. Queue summaries alone cannot establish that match. A mapping confirmation requires one eligible match on a newer revision. A closure must follow a confirmation for the requested route. If the history fails verification, Operations reconciles the source records. Pricing uses **Recheck coding history** after repair. The recheck cannot change the original 837, close a request or release funds.
 
 1. Open the Pricing follow-up. Compare the archived service, modifiers, date and request revision with the response obtained outside Claims. The queue shows the line and elapsed time since Pricing recorded the request. Opening a follow-up rechecks the original 837 even after a new schedule matches the line. No service deadline is assumed.
 2. Enter the receipt date in UTC and a synthetic evidence reference. The employee attests to the reviewed source. This step stores an internal record and does not authenticate an outside document. Changing the date, reference or outcome clears the confirmation.
@@ -156,17 +178,25 @@ The worker verifies the current archive, employer assignment, task fingerprint, 
 
 ## Disputed findings
 
+Before showing a proposal or accepting a decision, match each signed dispute action to a result on the same task and claim across revisions. If a restore loses a decline, keep the proposal unavailable. Operations must reconcile the original records before Finance rechecks the case. Restoring a decline leaves the proposal declined.
+
 The assigned team selects Dispute finding, records the reason, disputed dollars, response deadline and a synthetic evidence reference, then confirms the decision. The opening task fixes the contract version and owner. The user enters the deadline because contractual response times are unconfirmed. Dates use UTC. The same team can inspect the history after a revision for the same archived submission and employer group.
 
 When reprocessing changes the team during an open dispute, the opening team keeps the case, its original contract and its deadline. The case shows the next team without that team's claim or financial fields. Escalation and decline remain available under the original independence requirements. Confirmation of no change records the decision and routes the held claim together. An authorized adjustment cannot be staged against changed evidence.
 
 A fresh response reference and confirmation are required to escalate or close without adjustment. After escalation, a different employee on the same team must review the response. This is a local safeguard pending R09. The team coordinates externally. No partner account or outbound message is created. Closure records the dispute decision only. The claim and any financial holds remain in place. Financial adjustments require separate authorization.
 
+After posting confirmation or staging, Finance can rely on the same checks in the queue, reprocessing and correction audit. Verify the employee signature, original claim, historical policy, adjustment and either the fresh posting reference or the three 835 traces and three interchange controls. If a signed result is missing or conflicts with the records, Operations must restore the original evidence before rechecking the dispute history. Do not repeat the financial action to recreate missing proof.
+
+Before staging a correction, verify the proposed amount against the opening dispute and saved comparison. Match the authorization to the employer, group and original claim. If a restored approval points elsewhere, hold the case for Operations to verify the original records.
+
 Before reprocessing, the service checks open and closed disputes against the archived claim, owning team, task revisions and employee audit events. A no-change closure signed by the escalator cannot clear the dispute. If the history fails verification, the queue hides its decisions and keeps the claim on hold. Operations verifies the source records before the assigned team selects **Recheck dispute history**. The recheck reads existing records without submitting another decision.
 
 ## Payment differences on paid replacements
 
 The controlled profile requires both `replacementComparison` and `adjustmentReview` explicitly enabled. The host supplies separately verified posting evidence for the original claim with the bank trace, a synthetic source reference and posted cents. An acknowledgment alone never proves posting. The replacement must have a complete dated comparison against the active signed schedule. Holds continue if evidence is missing, out of scope, pending, returned or inconsistent.
+
+A zero original obligation or zero bank entry cannot establish a paid original for an adjustment. Finance checks the original obligation, bank trace and remittance first. Suppress proposals and correction staging until the evidence establishes a positive obligation and settlement. A zero posting or zero remittance can still require correction when a positive settlement is verified.
 
 Finance compares the corrected schedule total with the settled amount, remitted amount and posting. Reconcile a bank versus 835 difference first, then a posting difference. A proposed 835 correction requires the settled amount to match the original expected amount. If they differ, Finance verifies the original amount and bank trace before choosing a correction. Expand Declined proposal to see the original schedule entries, payment, remittance, posting and evidence reference. This read-only comparison remains available after escalation and closure. A new task fingerprint resets an unfinished decision and its confirmation. Only matching payment records can support a supplemental payment or recovery proposal. The amount must equal the recorded dispute. An independent Finance employee can decline or authorize the proposal with fresh evidence. If one employee escalated the dispute and a second proposed the adjustment, a third Finance employee must decide. The escalator remains excluded from dispute decisions after a decline. A revision change blocks authorization. Declining preserves the dispute and its history. Authorization is unique per scoped original and records an internal decision only. No ledger delta, outbound transmission or bank instruction is issued. Actual authority, sequencing and external follow-up remain subject to R09.
 
@@ -198,9 +228,11 @@ The host constructs the store with an independently provisioned Ed25519 public k
 
 For the internal test format, supply source bytes plus a detached signature over the UTF-8 prefix `rez-claims/proposal/v1\n` followed by JSON.stringify of the parsed Schedule. This binds the source SHA-256, dates, version, reference, settings, modifiers and integer terms. The test format needs independent approval before any partner use.
 
+Signed lookup, profile activation and managed Pricing and Finance decisions reconstruct the original proposal from stored terms in signed order. The host must supply the trusted public key independently. Each check verifies the import event, digest and signature. A changed rate or missing proof blocks use. An older attested schedule without saved order requires replay of the exact verified proposal and source proof. Never infer order by sorting IDs. If unavailable, keep the schedule inactive and request the original from its owner.
+
 Pricing should obtain a corrected source for invalid settings, duplicate terms or inclusive overlaps within a setting, code system, code width and modifier sequence. Site-specific precedence cannot be inferred. Return source or signature mismatches to the source owner. A conflicting version requires a new version. Never edit accepted source evidence.
 
-The import transaction saves an inactive proposal, audit ID, public key fingerprint, normalized digest and signature. Replaying the same verified proposal returns the existing schedule ID, including after sign-off or supersession. It does not add another import event, change the signer or restore an inactive version. Database guards preserve its terms. Contract authority must separately approve use. Multiple signed versions covering a date remain ambiguous without a verified route. Run node scripts/schedule-tasks.postgres.mjs to verify these controls.
+The import transaction saves an inactive proposal, audit ID, public key fingerprint, normalized digest, original entry order and signature. Replaying the same verified proposal returns the existing schedule ID, including after sign-off or supersession. It does not add another import event, change the signer or restore an inactive version. Database guards preserve its terms. Contract authority must separately approve use. Multiple signed versions covering a date remain ambiguous without a verified route. Run node scripts/schedule-tasks.postgres.mjs to verify these controls.
 
 ## Mixed-file written responses · RP-1738
 

@@ -69,6 +69,36 @@ export async function checkCertification(page, panel, local, origin, headers, db
   assert.equal(await post({ ...response, base: 2 }), 400);
   for (const [i, scenario] of certificationCases.entries()) {
     if (i === 0) continue;
+    if (scenario === 'Correction') {
+      const data = { ...test, scenario, base: i + 1, reference: 'SYN-' + i };
+      assert.equal(await post(data), 400);
+      assert.equal(await post({ ...data, original: 'SYN-A1', corrected: 'SYN-A1' }), 400);
+      await page.reload();
+      await click('Review template');
+      await click('Certification');
+      await region.locator('[name=original]').waitFor();
+      await region.locator('[name=result]').selectOption('Pass');
+      await region.locator('[name=reference]').fill(data.reference);
+      await region.locator('[name=date]').fill(plan.date);
+      await region.getByRole('checkbox').check();
+      await click('Record test result');
+      await region.getByText(/Enter separate IDs/).waitFor();
+      await region.getByLabel('Original claim ID').fill('SYN-CLAIM-A');
+      assert.equal(await region.getByRole('checkbox').isChecked(), false);
+      await region.getByLabel('Corrected claim ID').fill('SYN-CLAIM-B');
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({width, height:840});
+        assert.ok(await region.evaluate(el => el.scrollWidth <= el.clientWidth));
+        if (process.env.CERT_SHOTS)
+          await region.locator('form').screenshot({path:process.env.CERT_SHOTS+'correction-'+width+'.png'});
+      }
+      await page.setViewportSize(original);
+      await region.getByRole('checkbox').check();
+      await click('Record test result');
+      await region.locator('[name=original]').waitFor({state:'detached'});
+      assert.equal((await local.certificationLog()).at(-1).entry.corrected, 'SYN-CLAIM-B');
+      continue;
+    }
     assert.equal(
       await post({
         ...test,
@@ -98,6 +128,7 @@ export async function checkCertification(page, panel, local, origin, headers, db
   const cases = region.locator('.cert-case');
   await region.getByText(/Results and history/).click();
   assert.equal(await cases.count(), 7);
+  assert.match(await cases.filter({hasText:'Correction'}).innerText(), /SYN-CLAIM-A.*SYN-CLAIM-B/s);
   const replay = cases.filter({hasText:'Replay'});
   assert.match(await replay.innerText(), /SYN-RETRY/);
   assert.doesNotMatch(await replay.innerText(), /SYN-6/);
@@ -114,6 +145,27 @@ export async function checkCertification(page, panel, local, origin, headers, db
   const scenario = region.locator('[name=scenario]');
   assert.equal(await scenario.inputValue(), '');
   assert.equal(await scenario.evaluate(el => el.validity.valueMissing), true);
+  await scenario.selectOption('Replay');
+  await region.locator('[name=result]').selectOption('Pass');
+  await region.locator('[name=reference]').fill('SYN-WRITTEN');
+  await region.locator('[name=date]').fill(plan.date);
+  await region.getByRole('checkbox').check();
+  await click('Record test result');
+  await region.getByText(/This evidence ID was already recorded/).waitFor();
+  await checkPhonePanel(page, region);
+  if (process.env.CERT_SHOTS) {
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({width, height:840});
+      await region.locator('form').screenshot({path:process.env.CERT_SHOTS+'reuse-'+width+'.png'});
+    }
+    await page.setViewportSize(original);
+  }
+  await region.locator('[name=reference]').fill('SYN-NEW-PROOF');
+  assert.equal(await region.getByText(/This evidence ID was already recorded/).count(), 0);
+  assert.equal(await region.getByRole('checkbox').isChecked(), false);
+  assert.equal(await scenario.inputValue(), 'Replay');
+  assert.equal(await region.locator('[name=result]').inputValue(), 'Pass');
+  assert.equal(await region.locator('[name=date]').inputValue(), plan.date);
   await click('Cancel retest');
   assert.equal((await local.certificationLog()).length, 10);
   await review.locator('summary').click();
@@ -144,7 +196,11 @@ export async function checkCertification(page, panel, local, origin, headers, db
   }
   assert.equal((await local.certificationLog()).length, 12);
   const outbound = {...test, format:'835', reference:'SYN-OUT'};
+  // An inbound result or written reply cannot certify an outbound test.
+  for (const reference of ['SYN-A', 'SYN-WRITTEN'])
+    assert.equal(await post({ ...outbound, reference }), 400);
   assert.equal(await post(outbound),200);
+  assert.equal(await post({...response, format:'835', result:'Declined', base:2}),400);
   assert.equal(await post({...response, format:'835', result:'Declined', base:2, reference:'SYN-DECLINE'}),200);
   assert.equal(await post({...outbound, base:3}),400);
   await page.reload();
@@ -180,7 +236,11 @@ export async function checkCertification(page, panel, local, origin, headers, db
   await region.getByLabel('Record type').selectOption('prepare');
   await region.locator('[name=owner]').waitFor();
   await click('835 · Outbound');
+  await scenario.selectOption('Correction');
+  await region.getByLabel('Original trace ID').fill('SYN-TRACE-A');
+  await region.getByLabel('Corrected trace ID').fill('SYN-TRACE-B');
   await scenario.selectOption('Replay');
+  assert.equal(await region.locator('[name=corrected]').count(), 0);
   await region.locator('[name=result]').selectOption('Pass');
   await region.locator('[name=reference]').fill('SYN-REPLAY');
   await region.locator('[name=date]').fill(plan.date);
@@ -242,7 +302,13 @@ export async function checkCertification(page, panel, local, origin, headers, db
     const ref = 'SYN-' + format + '-';
     for (const [index, name] of certificationCases.entries()) {
       if (!index && format === '837P') continue;
-      await save({ ...test, scenario: name, reference: ref + index });
+      const data = { ...test, scenario: name, reference: ref + index };
+      if (name === 'Correction') {
+        await save(data, 400);
+        await save({ ...data, result: 'Fail', reference: ref + 'NO-CORRECTION' });
+        assert.equal((await snapshot(format)).nextCase, 'Correction');
+        await save({ ...data, original: ref + 'ORIGINAL', corrected: ref + 'CORRECTED' });
+      } else await save(data);
     }
     const completed = await snapshot(format);
     assert.equal(completed.state.passed, 7);
@@ -266,9 +332,44 @@ export async function checkCertification(page, panel, local, origin, headers, db
     const final = await snapshot(format);
     assert.equal(final.last.reference, 'SYN-' + format + '-FINAL');
     assert.equal(final.state.response, 'Accepted');
+    assert.equal(final.state.evidence.get('Correction').original, 'SYN-' + format + '-ORIGINAL');
+    assert.equal(final.state.evidence.get('Correction').corrected, 'SYN-' + format + '-CORRECTED');
     assert.equal(final.state.evidence.get('Pickup').reference, 'SYN-' + format + '-RETEST');
   }
+  // Restore two pre-pair records without using the new-write API. The earlier
+  // acceptance must remain readable but cannot stand in for the missing IDs.
+  const base = (await snapshot('837P')).log.length;
+  const correction = { ...test, base, scenario: 'Correction', settingsRevision: 1,
+    reference: 'SYN-OLD-CORRECTION' };
+  for (const record of [correction, { ...response, base: base + 1, settingsRevision: 1,
+      reference: 'SYN-OLD-REPLY' }]) {
+    await db.query(`WITH old AS (
+      INSERT INTO edi_certification(profile_key,version,format,sequence,entry)
+      VALUES ($1,$2,$3,$4,$5) RETURNING id,entry)
+      INSERT INTO audit_events(entity,entity_id,actor,action)
+      SELECT 'edi_certification',id,'sandbox','CERTIFICATION_' || upper(entry->>'action') FROM old`,
+      [record.key, record.version, record.format, record.base, JSON.stringify(record)]);
+  }
+  const legacy = await snapshot('837P');
+  assert.equal(legacy.state.passed, 6);
+  assert.equal(legacy.state.response, '');
+  assert.equal(legacy.log.at(-1).entry.reference, 'SYN-OLD-REPLY');
+  assert.equal((await snapshot('835')).state.response, 'Accepted');
+  await page.reload();
+  await click('Review template');
+  await click('Certification');
+  await region.getByText(/Retest Correction with both/).waitFor();
+  assert.equal(await scenario.inputValue(), 'Correction');
+  await region.getByLabel('Original claim ID').fill('SYN-FIRST');
+  await region.getByLabel('Corrected claim ID').fill('SYN-SECOND');
+  await region.locator('[name=result]').selectOption('Pass');
+  await region.locator('[name=reference]').fill('SYN-PAIRED-RETEST');
+  await region.locator('[name=date]').fill(plan.date);
+  await region.getByRole('checkbox').check();
+  await click('Record test result');
+  await region.getByText('Written response pending.', {exact:true}).waitFor();
   const finalBase = (await snapshot('837P')).log.length;
+  assert.equal(finalBase, base + 3);
   await click('Responses');
   return async () => assert.equal(await post({ ...plan, base: finalBase, settingsRevision: 1 }), 409);
 }

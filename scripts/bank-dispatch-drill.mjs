@@ -33,7 +33,7 @@ if (process.send) {
   await browserSandbox((lab) =>
     stage(
       lab,
-      3,
+      5,
       async ({ store, rows, ids, worker }) => {
         const bank = await mockBank();
         let visibility = 'unavailable', onBalance, onSubmit;
@@ -64,7 +64,7 @@ if (process.send) {
         const api = await operatorLab(connected);
         try {
           const commands = [];
-          for (const row of rows) {
+          for (const row of rows.slice(0, 3)) {
             await api.run('reviewer', { action: 'approve', id: row.id, version: row.version });
             await api.run('finance', { action: 'reserve', id: row.id, version: row.version + 1 });
             commands.push({ action: 'initiate', id: row.id, version: row.version + 2 });
@@ -207,6 +207,49 @@ if (process.send) {
             /Check bank history/,
           );
           assert.equal(bank.submissions(), 3);
+          // A caller can reuse a selection object while the bank checks
+          // funds. Authorization, reply and audit must stay on one claim.
+          {
+            const pair = rows.slice(3);
+            const [original, next] = pair;
+            for (const item of pair) {
+              await api.run('reviewer', { action: 'approve', id: item.id, version: item.version });
+              await api.run('finance', { action: 'reserve', id: item.id, version: item.version + 1 });
+            }
+            const selection = { action: 'initiate', id: original.id, version: original.version + 2 };
+            const actor = { role: 'finance', employeeId: (await api.issue('finance')).employeeId };
+            const signer = actor.employeeId;
+            const alternate = await api.issue('finance');
+            const separate = await mockBank();
+            const session = createLocalClaims(lab.url, undefined, false, {
+              kind: 'loopback-claims-bank',
+              async availableCents() {
+                actor.employeeId = alternate.employeeId;
+                Object.assign(selection, { id: next.id, version: next.version + 2 });
+                return separate.client.availableCents();
+              },
+              lookup: payment => separate.client.lookup(payment),
+              submit: payment => separate.client.submit(payment),
+            });
+            try {
+              await session.command(selection, 'finance', actor);
+              assert.equal(selection.id, next.id);
+              const result = await lab.db.query(
+                'SELECT claim_id, outcome FROM local_bank_dispatch WHERE claim_id IN ($1, $2)',
+                [original.id, next.id],
+              );
+              assert.deepEqual(result.rows, [{ claim_id: original.id, outcome: 'ACCEPTED' }]);
+              const approvals = await lab.db.query(
+                "SELECT entity_id, employee_id FROM audit_events WHERE action='BANK_DISPATCH_AUTHORIZED' AND entity_id IN ($1,$2)",
+                [original.id, next.id],
+              );
+              assert.deepEqual(approvals.rows, [{ entity_id: original.id, employee_id: signer }]);
+              assert.equal(separate.submissions(), 1);
+            } finally {
+              await session.close();
+              separate.close();
+            }
+          }
           console.log(
             'Process loss, unavailable, delayed and mismatched replies, concurrent initiation and funds recovery passed. Three claims, three submissions and three 835s.',
           );

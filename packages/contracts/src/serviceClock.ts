@@ -252,6 +252,7 @@ export const ServiceBoard = z.array(
     reference: ref,
     reason: z.enum(serviceReasons),
     feed: z.strictObject({
+      reused: z.literal(true).optional(),
       matches: z.int().nonnegative(),
       verified: z.int().nonnegative(),
       digest,
@@ -259,6 +260,7 @@ export const ServiceBoard = z.array(
     alert: z
       .strictObject({
         team: roles,
+        delivery: Alerts.shape.rows.element.shape.delivery,
         documents: DeliveryDocuments.optional(),
         recovery: z.enum(['SHORTFALL', 'REPLENISHED', 'RESERVED', 'EXHAUSTED', 'REPLAYED',
           'WAITING_REPLY', 'CONFIRM_REPLY', 'REPLY_ACCEPTED', 'REPLY_REJECTED',
@@ -340,30 +342,45 @@ export const ServiceBoard = z.array(
         (!row.alert || !validAlertOwner(row.reason, row.alert))) return false;
     if (row.queue !== serviceQueue(row.reason, row.alert?.team)) return false;
     const assignment = serviceAssignment(initialOwners);
+    // The board omits calendar shifts, but signed waits still bound the time
+    // available to reach a deadline and the active time that can follow it.
+    const due = clock.dueAt === null ? null : Date.parse(clock.dueAt);
     let last = row.opened;
+    let available = 0;
+    let throughDue = 0;
+    function countInterval(until: string) {
+      const from = Date.parse(last);
+      const to = Date.parse(until);
+      if (clock.pauseExternal && assignment.current().waiting) {
+        if (due !== null && from < due && due <= to) return false;
+      } else {
+        available += to - from;
+        if (due !== null) throughDue += Math.max(0, Math.min(to, due) - from);
+      }
+      last = until;
+      return true;
+    }
     for (const [index, event] of history.entries()) {
       const current = assignment.current();
       if (event.sequence !== index + 1 || event.at < last || current.closed || event.role !== current.primary)
         return false;
+      if (!countInterval(event.at)) return false;
       try {
         assignment.apply(event.step);
       } catch {
         return false;
       }
-      last = event.at;
     }
     const state = assignment.current();
     const suspended = state.waiting && clock.pauseExternal;
     const target = clock.targetMinutes * 60000;
-    const due = clock.dueAt === null ? null : Date.parse(clock.dueAt);
-    const end = Date.parse(state.closed ? last : clock.asOf);
-    const start = Date.parse(row.opened);
+    const end = Date.parse(clock.asOf);
     if (clock.asOf < last || (state.closed && clock.asOf !== last) || clock.remindBefore >= clock.targetMinutes ||
-        clock.elapsedMs > end - start ||
+        !countInterval(clock.asOf) || clock.elapsedMs > available ||
         clock.status !== serviceStatus(state.closed, suspended, clock.elapsedMs, target, clock.remindBefore, due))
       return false;
     if (clock.elapsedMs >= target) {
-      if (due === null || due < start + target || due > end - (clock.elapsedMs - target)) return false;
+      if (due === null || due > end || throughDue < target || available - throughDue < clock.elapsedMs - target) return false;
     } else if (due !== null && (state.closed || suspended || due < end + target - clock.elapsedMs)) {
       return false;
     }
@@ -376,6 +393,11 @@ export const ServiceBoard = z.array(
         (clock.status === 'Suspended') !== (suspended && clock.status !== 'Overdue') ||
         (!state.closed && (clock.dueAt === null) !== ['Calendar needed', 'Suspended'].includes(clock.status)) ||
         (clock.dueAt !== null && clock.dueAt < row.opened)) return false;
+    if (state.closed) {
+      const closure = history.at(-1);
+      if (closure?.alertDigest !== (row.feed?.digest ?? row.alert?.digest) ||
+          closure?.postingDigest !== row.posting?.digest) return false;
+    }
     if (row.reason === 'Posting discrepancy') {
       const p = row.posting;
       if (!p || row.team !== 'Finance' || row.feed || row.alert) return false;
@@ -409,10 +431,12 @@ export const ServiceBoard = z.array(
       return row.resolved === verified && (row.clock.status !== 'Closed' || verified);
     }
     if (row.posting) return false;
-    if (state.closed && row.alert && history.at(-1)?.alertDigest !== row.alert.digest) return false;
     if (row.reason !== 'Missing feed') {
       if (row.feed || !row.alert) return false;
-      const { documents, recovery, job } = row.alert;
+      const { delivery, documents, recovery, job } = row.alert;
+      // A missed publication deadline is distinct from a recorded worker failure.
+      if (row.reason === 'Delivery overdue') return !!delivery && !documents && !recovery && !job && !row.resolved;
+      if (delivery) return false;
       if (documents) return row.reason === 'Pickup failed' && !recovery && !job;
       if (row.reason === 'Job stalled' || row.reason === 'Dead letter') {
         if (!job || job.attempts > job.limit) return false;
@@ -436,7 +460,8 @@ export const ServiceBoard = z.array(
     }
     return !!row.feed && !row.alert && !row.posting &&
       row.feed.verified <= row.feed.matches &&
-      row.resolved === (row.feed.matches === 1 && row.feed.verified === 1);
+      (!row.feed.reused || row.feed.matches > 0) &&
+      row.resolved === (!row.feed.reused && row.feed.matches === 1 && row.feed.verified === 1);
   }),
 ).refine(rows => {
   const keys = new Set<string>();

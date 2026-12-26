@@ -37,7 +37,7 @@ export async function receiptList(tx: Prisma.TransactionClient): Promise<Receipt
       entity_id: { in: [...samples.keys()] },
       action: { in: Object.keys(steps) },
     },
-    select: { entity_id: true, entity: true, actor: true, action: true, at: true },
+    select: { entity_id: true, entity: true, actor: true, employee_id: true, employee_role: true, action: true, at: true },
   }) : [];
 
   function history(row: Row): History | Issue {
@@ -56,7 +56,8 @@ export async function receiptList(tx: Prisma.TransactionClient): Promise<Receipt
     let previous = row.received_at;
     for (const action of actions) {
       const event = audit.find((e) => e.action === action);
-      if (!event || event.entity !== 'inbound_file' || event.actor !== 'system') return 'AUDIT';
+      if (!event || event.entity !== 'inbound_file' || event.actor !== 'system' ||
+          event.employee_id !== null || event.employee_role !== null) return 'AUDIT';
       if (event.at < previous) return 'ORDER';
       result.push({ step: steps[action], at: event.at.toISOString() });
       previous = event.at;

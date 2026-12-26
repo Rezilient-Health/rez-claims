@@ -50,6 +50,8 @@ All inputs default to disabled. The isolated profile below allows comparison onl
 | collision#1 | 837P | Held | INTAKE_REVIEW | repair, professional |
 | collision#2 | 837P | Held | INTAKE_REVIEW | repair, professional |
 | drug-detail#1 | 837P | Disabled | PROCESSING_DISABLED | drug, professional |
+| duplicate-line-control#1 | 837P | Held | INTAKE_REVIEW | repair, professional |
+| facility-duplicate-line-control#1 | 837I | Held | INTAKE_REVIEW | repair, outpatient |
 
 ## Intake checks · RP-1727 and RP-1790
 
@@ -83,6 +85,8 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | Source | Case | Result | Owner | Manual next check |
 | --- | --- | --- | --- | --- |
 | 837P | Balanced batch | Ready for review | Finance | Compare payment, two claims and three service lines before release |
+| 837P | Denied claim in paid batch | UNSUPPORTED_OUTCOME | Finance | Hold the batch and ask Claims Review to verify the disposition before rebuilding |
+| 837P | Deductible submitted as copay | UNSUPPORTED_OUTCOME | Benefits | Verify the plan provision and return a corrected allocation to Finance without changing liability |
 | 837P | Changed copay reason in output | OUTPUT_MISMATCH | Finance | Hold the file and compare the 835 adjustment group, reason and amount with Benefits approval |
 | 837P | No profile | TEST_SCOPE_REQUIRED | Admin | Confirm the authorized profile and payee before retrying |
 | 837P | Zero payment | TEST_SCOPE_REQUIRED | Pricing | Obtain a zero-payment decision and keep release disabled |
@@ -101,6 +105,8 @@ The [generation drill](../scripts/remittance-inventory.mjs) uses synthetic input
 | 837P | Trace mismatch | PAYMENT_EVIDENCE | Finance | Verify the original bank trace without resubmitting payment |
 | 837P | Batch variance | PAYMENT_BALANCE | Finance | Compare the approved batch amount to all claim payments |
 | 837I | Balanced batch | Ready for review | Finance | Compare payment, two claims and three service lines before release |
+| 837I | Denied claim in paid batch | UNSUPPORTED_OUTCOME | Finance | Hold the batch and ask Claims Review to verify the disposition before rebuilding |
+| 837I | Deductible submitted as copay | UNSUPPORTED_OUTCOME | Benefits | Verify the plan provision and return a corrected allocation to Finance without changing liability |
 | 837I | Changed copay reason in output | OUTPUT_MISMATCH | Finance | Hold the file and compare the 835 adjustment group, reason and amount with Benefits approval |
 | 837I | No profile | TEST_SCOPE_REQUIRED | Admin | Confirm the authorized profile and payee before retrying |
 | 837I | Zero payment | TEST_SCOPE_REQUIRED | Pricing | Obtain a zero-payment decision and keep release disabled |
@@ -191,11 +197,11 @@ Each row identifies the review owner and suggested check. The service validates 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
 | --- | --- | --- | --- | --- | --- | --- |
 | [posting/EXPORT_AUDIT](../docs/workflows/posting.md) | Finance | closed case, employee assignment, 837 and 835 fingerprints, signed actions | Confirm the internal audit export and verify the session | Withhold the file and refresh history and access | Human | [posting/EXPORT_AUDIT](../scripts/posting-followup.mjs) |
-| [posting/FULL](../docs/workflows/posting.md) | Finance | exact service, payment trace, adjustments | Compare the bank, ledger and 835 with the full approval and reconciliation history | Hold sign-off and route conflicting evidence to Finance under RP-1802 | Human | [posting/FULL](../scripts/../apps/worker/tests/posting.test.ts) |
+| [posting/FULL](../docs/workflows/posting.md) | Finance | exact service, payment trace, adjustments | Check independent posting IDs against reservation and payment records. Compare bank, ledger and 835 with approval and reconciliation history | Hold sign-off and route conflicting evidence to Finance under RP-1802 | Human | [posting/FULL](../scripts/../apps/worker/tests/posting.test.ts) |
 | [posting/PARTIAL](../docs/workflows/posting.md) | Finance | expected payment, applied amount, workqueue | Refer the difference for dispute review | Request itemized posting evidence | Check | [posting/PARTIAL](../scripts/../apps/worker/tests/posting.test.ts) |
 | [posting/ZERO](../docs/workflows/posting.md) | Finance | positive payment, zero posting, workqueue | Trace the unpaid service with the posting team | Request payment application details | Check | [posting/ZERO](../scripts/../apps/worker/tests/posting.test.ts) |
 | [posting/UNMATCHED](../docs/workflows/posting.md) | Finance | report, original references, workqueue | Compare TRN02, CLP01, CLP07 and REF 6R. Trace SVC and DTM differences in the workqueue and withhold disputed totals | Request corrected service references | Human | [posting/UNMATCHED](../scripts/../apps/worker/tests/posting.test.ts) |
-| [posting/REVERSED](../docs/workflows/posting.md) | Finance | reversal, original posting, bank return | Verify the original posting and bank activity. Withhold disputed totals and do not repeat payment | Retain each report and verify the earlier service event and independent return evidence before closure | Human | [posting/REVERSED](../scripts/../apps/worker/tests/posting.test.ts) |
+| [posting/REVERSED](../docs/workflows/posting.md) | Finance | reversal, original posting, bank return | Verify an undisputed original and bank activity. Exclude open workqueue amounts and do not repeat payment | Retain each report and verify the earlier service event and independent return evidence before closure | Human | [posting/REVERSED](../scripts/../apps/worker/tests/posting.test.ts) |
 | [posting/VARIANCE](../docs/workflows/posting.md) | Finance | applied amount, contractual adjustment, responsibility | Compare each service separately and refer differences for dispute review without netting | Request the adjustment breakdown and withhold incomplete totals | Check | [posting/VARIANCE](../scripts/../apps/worker/tests/posting.test.ts) |
 | [posting/MISSING](../docs/workflows/posting.md) | Finance | archived service, posting report | Check all references and request a matching row | Request a dated posting report | Human | [posting/MISSING](../scripts/../apps/worker/tests/posting.test.ts) |
 
@@ -255,7 +261,7 @@ Each row identifies the review owner and suggested check. The service validates 
 | [submission/revenue](../docs/workflows/submission.md) | Pricing | revenue code, statement dates, facility terms | Verify the revenue basis against the facility agreement | Request the missing rate basis | Human | [room#1](../scripts/submission.test.mjs) |
 | [submission/basis](../docs/workflows/submission.md) | Pricing | unit qualifier, rate unit | Verify the unit mapping before conversion | Request an approved conversion or correction | Human | [unmapped-basis#1](../scripts/submission.test.mjs) |
 | [submission/unsupported](../docs/workflows/submission.md) | Operations | guide version, bill type, frequency | Hold for partner scope review | Request the applicable companion guide | Human | [other-facility#1, unknown-frequency#1, dental#1](../scripts/submission.test.mjs) |
-| [submission/repair](../docs/workflows/submission.md) | Operations | claim header, service lines, control totals | Request corrected claim data and preserve the receipt | Hold until a corrected submission arrives | Human | [mismatch#1, collision#1, collision#2](../scripts/submission.test.mjs) |
+| [submission/repair](../docs/workflows/submission.md) | Operations | claim header, service lines, control totals | Request corrected claim data and preserve the receipt | Hold until a corrected submission arrives | Human | [mismatch#1, collision#1, collision#2, duplicate-line-control#1, facility-duplicate-line-control#1](../scripts/submission.test.mjs) |
 | [submission/identity](../docs/workflows/submission.md) | Benefits | subscriber, patient relationship | Check the dated enrollment and patient registry | Obtain corrected member evidence | Human | [unidentified#1](../scripts/submission.test.mjs) |
 | [submission/provider](../docs/workflows/submission.md) | Benefits | billing provider, service dates | Compare the provider with the roster | Obtain a dated provider record | Human | [missing-biller#1](../scripts/submission.test.mjs) |
 | [submission/coordination](../docs/workflows/submission.md) | Benefits | payer sequence, prior adjudication | Hold for coordination of benefits review | Request primary payer disposition | Human | [institutional-secondary#1, secondary#1](../scripts/submission.test.mjs) |
@@ -267,8 +273,8 @@ Each row identifies the review owner and suggested check. The service validates 
 | [submission/nonpayment](../docs/workflows/submission.md) | Claims Review | bill frequency, governing policy | Verify the reporting requirement and keep payment blocked | Request written nonpayment instructions | Human | [informational#1](../scripts/submission.test.mjs) |
 | [submission/dependent](../docs/workflows/submission.md) | Benefits | subscriber, dependent, service dates | Match the dependent against dated eligibility | Request dependent enrollment | Human | [institutional-dependent#1, dependent#1](../scripts/submission.test.mjs) |
 | [submission/inpatient](../docs/workflows/submission.md) | Claims Review | admission, statement interval, revenue lines | Check stay dates and applicable facility contract | Request the missing stay evidence | Human | [room#1, inpatient#1](../scripts/submission.test.mjs) |
-| [submission/outpatient](../docs/workflows/submission.md) | Claims Review | facility, revenue lines, service dates | Verify the outpatient encounter and contract | Request the dated facility agreement | Human | [institutional-dependent#1, institutional-secondary#1, authorization#1, outpatient#1](../scripts/submission.test.mjs) |
-| [submission/professional](../docs/workflows/submission.md) | Claims Review | billing provider, service location, service dates | Verify provider eligibility and contracted schedule | Obtain current provider and schedule evidence | Human | [anesthesia#1, air#1, ground#1, lab#1, unmapped-basis#1, office#1, dependent#1, remote#1, multiple#1, range#1, no-charge#1, unidentified#1, missing-biller#1, mismatch#1, secondary#1, siblings#1, collision#1, collision#2, drug-detail#1](../scripts/submission.test.mjs) |
+| [submission/outpatient](../docs/workflows/submission.md) | Claims Review | facility, revenue lines, service dates | Verify the outpatient encounter and contract | Request the dated facility agreement | Human | [institutional-dependent#1, institutional-secondary#1, authorization#1, outpatient#1, facility-duplicate-line-control#1](../scripts/submission.test.mjs) |
+| [submission/professional](../docs/workflows/submission.md) | Claims Review | billing provider, service location, service dates | Verify provider eligibility and contracted schedule | Obtain current provider and schedule evidence | Human | [anesthesia#1, air#1, ground#1, lab#1, unmapped-basis#1, office#1, dependent#1, remote#1, multiple#1, range#1, no-charge#1, unidentified#1, missing-biller#1, mismatch#1, secondary#1, siblings#1, collision#1, collision#2, drug-detail#1, duplicate-line-control#1](../scripts/submission.test.mjs) |
 | [submission/modifier](../docs/workflows/submission.md) | Pricing | procedure modifiers, dated fee schedule | Verify the exact modifier combination | Request written modifier terms | Human | [remote#1](../scripts/submission.test.mjs) |
 | [submission/units](../docs/workflows/submission.md) | Pricing | service units, unit rules | Verify the unit basis before pricing | Obtain unit limits and rounding terms | Human | [multiple#1](../scripts/submission.test.mjs) |
 | [submission/telehealth](../docs/workflows/submission.md) | Pricing | place of service, contract location terms | Check the remote service rate | Request the effective location terms | Human | [remote#1](../scripts/submission.test.mjs) |
