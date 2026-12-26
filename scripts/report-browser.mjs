@@ -105,7 +105,9 @@ try {
   assert.doesNotMatch(reduced,/SYN-[CE]\d|SYN-P[23]/);
   await checkPhonePanel(p,lab);
   const exportButton = lab.getByRole('button', { name: 'Download stop-loss sample CSV' });
+  await exportButton.evaluate(el => el.scrollIntoView({block: 'center', behavior: 'instant'}));
   await exportButton.hover();
+  await p.waitForFunction(el => el.matches(':hover'), await exportButton.elementHandle());
   assert.ok(await exportButton.evaluate(el => {
     const css = getComputedStyle(el);
     return el.getBoundingClientRect().height >= 44 &&
@@ -254,13 +256,24 @@ try {
       const url = new URL(response.url());
       return url.pathname === pathname && url.searchParams.get('audience') === 'carrier';
     };
-    const [csv, response] = await Promise.all([
+    // Hold the next preview until the old download control disappears. A fast
+    // response can otherwise make the prior button satisfy the next iteration.
+    const gate = Promise.withResolvers();
+    const preview = '**/api/sample-report?*';
+    await p.route(preview, route => gate.resolve(route), { times: 1 });
+    const [csv] = await Promise.all([
       p.waitForResponse(r => matches(r, '/api/sample-report.csv')),
-      p.waitForResponse(r => matches(r, '/api/sample-report')),
       button.press('Enter'),
-      lab.getByText(message).waitFor(),
     ]);
     assert.equal(csv.status(), status);
+    await lab.getByText(message).waitFor();
+    await lab.getByText('Loading preview…').waitFor();
+    assert.equal(await button.count(), 0);
+    const held = await gate.promise;
+    const [response] = await Promise.all([
+      p.waitForResponse(r => matches(r, '/api/sample-report')),
+      held.continue(),
+    ]);
     assert.equal(new URL(csv.url()).search, new URL(response.url()).search);
     assert.equal(response.status(), 200);
     const data = await response.json();
@@ -295,7 +308,10 @@ try {
   for (const revision of [undefined, '0'.repeat(64)]) {
     await p.route('**/api/sample-report.csv?*', async route => {
       const response = await route.fetch();
-      await route.fulfill({ response, headers: { ...response.headers(), 'x-report-agreement': revision } });
+      const headers = { ...response.headers() };
+      if (revision === undefined) delete headers['x-report-agreement'];
+      else headers['x-report-agreement'] = revision;
+      await route.fulfill({ response, headers });
     }, { times: 1 });
     await rejectCarrierExport(/Reporting scope changed/);
   }
