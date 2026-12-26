@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1726 · Intake acknowledgments · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · EDI inspection · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 6.6 EDI inspection · RP-1724
+
+Previous · #463 verified intake acknowledgments. Current · The received 837 viewer identifies the active service by its exact segment within the verified claim. Leaving that line hides the stored comparison. Returning to the original LX restores it. This changes inspection only and preserves the intake decision and audit history.
+
+Next · In a mixed receipt, switch from the second line to the first, then visit another claim with the same line number. Confirm the original heading clears. Return to LX01 and check the original comparison in claim review. Continue with certification preparation under RP-1805. External sign-off remains open.
 
 ## December 25 · 6.5 Intake acknowledgments · RP-1726
 

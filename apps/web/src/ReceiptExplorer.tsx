@@ -65,10 +65,11 @@ function Analysis({ title, children, line, action }: Selection & {
   </>;
 }
 
-function Fields({ source, segment, label, control, projection }: {
+function Fields({ source, segment, label, control, projection, segmentEvidence }: {
+  segmentEvidence?: (segment: number) => ReactNode;
   source: ReturnType<typeof readTest>; segment: number; label: string; control?: number; projection?: true;
 }) {
-  return <EdiInspector evidence={{ source, sourceLabel: label, control, projection, point: { segment, tag: source.segments[segment - 1]![0]!, element: 1 } }} />;
+  return <EdiInspector evidence={{ source, segmentEvidence, sourceLabel: label, control, projection, point: { segment, tag: source.segments[segment - 1]![0]!, element: 1 } }} />;
 }
 
 type SubmittedLine = NonNullable<LocalRuns[number]['claims'][number]['submission']>['lines'][number];
@@ -142,12 +143,19 @@ function Original({ file, segment, line, recorded }: ReceiptSelection) {
     return <>
       {file.format !== 'MIXED_837' && file.recordedClaimDiffers &&
         <p role="alert">The stored claim differs from the verified input. Review the original in File intake.</p>}
-      {selected && <p><strong>Claim {row[1]} · Line {selected.lineNo}</strong><br />
-        LX01 identifies the line. The companion record supplies the service code, date, units and charge.</p>}
-      {selected && recorded && <ServiceComparison original={selected} recorded={recorded} />}
       <p>CLM02 is in cents in this test file. Patient and service details are stored separately.
         {mixed && ' All claims in this receipt are visible below.'}</p>
       <Fields source={source} control={control} segment={selected?.sourceSegment ?? start}
+        segmentEvidence={segmentNumber => {
+          // Line numbers repeat. Only the verified segment in this claim owns its companion data.
+          const active = services.find(service => service.sourceSegment === segmentNumber);
+          if (!active) return null;
+          return <>
+            <p><strong>Claim {row[1]} · Line {active.lineNo}</strong><br />
+              LX01 identifies the line. The companion record supplies the service code, date, units and charge.</p>
+            {active === selected && recorded && <ServiceComparison original={active} recorded={recorded} />}
+          </>;
+        }}
         label={file.format === '837' ? 'Verified synthetic 837' : 'Verified synthetic receipt · Embedded 837'} />
     </>;
   } catch {

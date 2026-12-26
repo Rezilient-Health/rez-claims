@@ -445,7 +445,10 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.equal(await serviceJump.locator('option:not([disabled])').count(), 2);
       await serviceJump.selectOption('0');
       await viewer.getByText('7 · LX · Service line', {exact:true}).waitFor();
+      assert.equal(await viewer.getByText('Claim B · Line 1', {exact:true}).count(), 1);
+      assert.equal(await viewer.getByText('Claim B · Line 2').count(), 0);
       await serviceJump.selectOption('1');
+      await viewer.getByText('Claim B · Line 2', {exact:true}).waitFor();
       await viewer.getByText('8 · LX · Service line', {exact:true}).waitFor();
       await checkPhonePanel(page, viewer);
       const originalSize = page.viewportSize();
@@ -464,6 +467,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         for (const tag of ['ISA', 'CLM', 'LX']) {
           await viewer.locator('.x12-list button').filter({ has: page.getByText(tag, { exact: true }) }).first().tap();
           await viewer.locator('.x12-inspect > strong').filter({ hasText: ' · ' + tag + ' · ' }).waitFor();
+          assert.equal(await viewer.getByText(/Claim B · Line/).count(), 0);
           assert.deepEqual(await viewer.boundingBox(), frame);
           await viewer.evaluate((el) => { el.scrollTop = el.scrollHeight; });
           assert.deepEqual(await close.boundingBox(), anchor);
@@ -489,6 +493,9 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         await page.setViewportSize({ width, height: 780 });
         await openLine.press('Enter');
         await viewer.getByText('8 · LX · Service line').waitFor();
+        await viewer.getByText('Claim B · Line 2', {exact:true}).waitFor();
+        if (process.env.NAV_SHOTS)
+          await viewer.screenshot({ path: process.env.NAV_SHOTS + 'source-' + width + '.png' });
         const selected = viewer.locator('.x12-slots button[aria-pressed=true]');
         const focused = async (target) => assert.ok(await target.evaluate(el => {
           const r = el.getBoundingClientRect();
