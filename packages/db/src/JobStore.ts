@@ -69,16 +69,23 @@ export function createJobStore(url: string, policy: Policy) {
   async function retry(tx: Tx, job: Job, reason: 'LEASE_EXPIRED' | 'TRANSIENT') {
     const dead = job.attempts === job.max_attempts;
     const delay = Math.min(maxDelayMs, backoffMs * 2 ** (job.attempts - 1));
-    await tx.$executeRaw`UPDATE claim_jobs SET status=${dead ? 'DEAD' : 'READY'},last_error=${reason},
-      locked_at=NULL,locked_by=NULL,lease=NULL,
-      next_attempt_at=clock_timestamp()+${delay} * interval '1 millisecond'
-      WHERE id=${job.id}::uuid`;
     if (dead) await tx.dead_letters.create({ data: { job_id: job.id } });
     await audit(
       tx,
       job.id,
       dead ? 'JOB_DEAD' : reason === 'LEASE_EXPIRED' ? 'JOB_RECOVERED' : 'JOB_RETRY',
     );
+    // Audit or dead-letter storage can block past the worker deadline. Fence
+    // the final write so those records roll back with an expired attempt.
+    // Recovery alone may settle an expired lease, never a replacement lease.
+    const changed = await tx.$executeRaw`
+      UPDATE claim_jobs SET status=${dead ? 'DEAD' : 'READY'},last_error=${reason},
+        locked_at=NULL,locked_by=NULL,lease=NULL,
+        next_attempt_at=clock_timestamp()+${delay} * interval '1 millisecond'
+      WHERE id=${job.id}::uuid AND lease=${job.lease}::uuid AND status='RUNNING'
+        AND (locked_at <= clock_timestamp() - ${staleMs} * interval '1 millisecond')
+          = ${reason === 'LEASE_EXPIRED'}`;
+    if (changed !== 1) throw Error('STALE_LEASE');
     return dead ? 'DEAD' : 'READY';
   }
   return {
