@@ -99,7 +99,9 @@ class ValidationScope(unittest.TestCase):
         self.assertTrue(all(enabled for key, enabled in plan.items() if key != "full"))
 
     def test_dispatch_restore(self):
-        for path in ("packages/db/src/LocalClaims.ts", "packages/db/src/reviewTimeline.ts",
+        for path in ("apps/api/src/createApiServer.ts", "scripts/operator-lab.mjs",
+                     "packages/contracts/src/reportLab.ts", "packages/domain/src/reportLab.ts",
+                     "packages/db/src/LocalClaims.ts", "packages/db/src/reviewTimeline.ts",
                      "packages/domain/src/bank.ts", "packages/integrations/src/SyntheticBank.ts"):
             plan = select("pull_request", {path})
             self.assertTrue(plan["dispatch_restore"] and plan["postgres"])

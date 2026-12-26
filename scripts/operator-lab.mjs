@@ -59,10 +59,14 @@ export async function operatorLab(store) {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const endpoint = 'http://127.0.0.1:' + server.address().port + '/api/';
-    const request = (jwt, command, route = 'local-runs') =>
+    const request = (jwt, command, route = 'local-runs', preview) =>
       fetch(endpoint + route, {
         method: command ? 'POST' : 'GET',
         headers: {
+          ...(preview && {
+            'X-Report-Agreement': preview.agreement,
+            'X-Report-Version': preview.version,
+          }),
           ...(jwt ? { authorization: 'Bearer ' + jwt } : {}),
           'x-role': 'sandbox',
           'content-type': 'application/json',
