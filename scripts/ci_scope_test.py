@@ -27,6 +27,20 @@ class ValidationScope(unittest.TestCase):
         ]):
             self.assertTrue(select("push", changed("base", "head"))["diagrams"])
 
+    def test_participant_guides(self):
+        for event in ("pull_request", "push"):
+            for path in ("docs/references/wakemed-claims-workflow.html",
+                         "docs/references/claims-workflow-catalog.pdf", "docs/SOURCES.md",
+                         "scripts/workflow-guide/navigation.js", "scripts/workflow-guide/export.mjs",
+                         "scripts/workflow-guide/catalog.css", "scripts/workflow-guide/walkthrough.template"):
+                with self.subTest(event=event, path=path):
+                    plan = select(event, {path})
+                    for check in ("diagrams", "build", "postgres", "browser"):
+                        self.assertTrue(plan[check])
+                    self.assertFalse(plan["runtime"])
+                    for other in ("apps/web/src/main.tsx", "scripts/workflow-guide/unknown.js"):
+                        self.assertTrue(select(event, {path, other})["runtime"])
+
     def test_changed_diagram(self):
         with patch("ci_scope.git", side_effect=[
             b"README.md\0", b"old", b"new",

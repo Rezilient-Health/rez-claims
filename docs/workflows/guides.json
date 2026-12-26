@@ -567,11 +567,11 @@
       [
         "Authorized reviewer",
         "Check disclosure",
-        "Check the recipient, group and purpose. Verify each carrier claim or stop-loss person total against its source before preview or export. Compare fields, revision and totals in Reporting agreement. Keep delivery disabled."
+        "Check the recipient, group and purpose. Verify carrier claims and stop-loss totals against their sources. A changed scope needs a new decision. Reconcile changed preview totals again. Keep delivery disabled."
       ]
     ],
     "question": "Is access appropriate for this report?",
-    "yes": "Prepare the scoped output and retain evidence of the request.",
+    "yes": "Record the scope and preview references with the decision. Only the internal sample is available.",
     "no": "Withhold the report. Confirm the audience and permissions before using more detailed records.",
     "evidence": [
       "Report scope",

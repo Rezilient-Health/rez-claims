@@ -117,7 +117,11 @@ def select(event, paths):
                 flags.add("core")
             elif path.startswith("docs/workflows/") or path in {
                 "README.md", "docs/PLAN_MANAGER.md", "docs/CLAIMS_AUTOMATION.md",
-                "docs/CONNECTOR_MAP.md",
+                "docs/CONNECTOR_MAP.md", "docs/SOURCES.md",
+                "docs/references/wakemed-claims-workflow.html",
+                "docs/references/claims-workflow-catalog.pdf",
+                "scripts/workflow-guide/export.mjs", "scripts/workflow-guide/navigation.js",
+                "scripts/workflow-guide/catalog.css", "scripts/workflow-guide/walkthrough.template",
             }:
                 flags.add("diagrams")
             else:
