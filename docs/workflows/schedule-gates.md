@@ -100,7 +100,9 @@ AB -->|No| AC[Preserve active revision]
 AB -->|Yes| AD[Recheck terms and assigned archives before processing]
 AD --> A[Verified archive and registered control] --> B{Group and setting enabled?}
 B -->|No| C[Hold for scope review]
-B -->|Yes| D{Original bill?}
+B -->|Yes| ServiceRef{Blank, repeated or shared service reference within this claim?}
+ServiceRef -->|Yes| SourceReview[Hold for source correction before matching lines or assigning rates]
+ServiceRef -->|No| D{Original bill?}
 D -->|Replacement or void| E[Match one claim F8 by employer, group and form]
 E -->|Missing, conflicting or reused| ER[Hold for original claim evidence]
 E -->|Verified| Link{Same original across recorded revisions of this receipt and claim?}

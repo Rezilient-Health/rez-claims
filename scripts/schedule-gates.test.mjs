@@ -653,3 +653,41 @@ test('misplaced service dates and controls block pricing and correction linkage'
     }
   }
 });
+
+test('supplied service references must identify one line within one medical claim', async () => {
+  const { replacementGate } = await import('@rez-claims/domain');
+  for (const name of ['office', 'outpatient', 'P-replace', 'I-replace', 'P-void', 'I-void']) {
+    const source = file(name).toString();
+    const control = source.match(/REF\*6R\*[^~]+~/)[0];
+    const amend = (value, delta) => source.replace(control, value)
+      .replace(/SE\*(\d+)\*/, (_, count) => 'SE*' + (Number(count) + delta) + '*');
+    for (const [value, delta] of [['REF*6R*~', 0], ['REF*6R*  ~', 0],
+      [control + control, 1], [control + 'REF*6R*OTHER~', 1]]) {
+      const [item] = inspectTestSubmissions(Buffer.from(amend(value, delta)));
+      assert.ok(item.issues.includes('AMBIGUOUS_SERVICE_CONTROL'), name);
+      const plan = submissionTasks(item, library);
+      assert.equal(plan.primary.key, 'submission/repair');
+      assert.equal(plan.primary.owner, 'Operations');
+      const check = item.frequency === '7' ? replacementGate : submissionGate;
+      const result = check(item, plan, { ...policy, replacementComparison: true }, schedule);
+      assert.equal(result.status, 'HELD');
+      assert.deepEqual(result.matches, []);
+      assert.equal(result.paymentAllowed, false);
+      if (item.frequency !== '1') assert.equal(correctionReview(item, policy, []).step, 'VERIFY_SOURCE');
+    }
+    const [omitted] = inspectTestSubmissions(Buffer.from(amend('', -1)));
+    assert.deepEqual(omitted.issues, []);
+    if (omitted.frequency === '1')
+      assert.equal(submissionGate(omitted, submissionTasks(omitted, library), policy, schedule).reason, 'VERIFY_SCHEDULE');
+  }
+  const shared = file('siblings').toString().replace(/REF\*6R\*[^~]+~/g, 'REF*6R*SHARED~');
+  const siblings = inspectTestSubmissions(Buffer.from(shared));
+  assert.equal(siblings.length, 2);
+  assert.ok(siblings.every(item => !item.issues.includes('AMBIGUOUS_SERVICE_CONTROL')));
+  for (const name of ['duplicate-line-control', 'facility-duplicate-line-control']) {
+    const item = claim(name);
+    assert.deepEqual(item.issues, ['AMBIGUOUS_SERVICE_CONTROL']);
+    assert.equal(gate(name).reason, 'INTAKE_REVIEW');
+    assert.deepEqual(gate(name).matches, []);
+  }
+});
