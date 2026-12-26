@@ -22,7 +22,7 @@ D -->|Approval timing| T1{Every approved claim has a receipt and subsequent or s
 T1 -->|Yes| T2[Show mean time to approval]
 T1 -->|No| T3[Withhold the affected mean in the report and daily CSV]
 D -->|Finance| F[Count blocked claims once and show concurrent bank and 835 issues separately]
-F --> AMOUNTS{Approved amounts and payment evidence complete?}
+F --> AMOUNTS{Payment evidence complete and each approval within billed charges?}
 AMOUNTS -->|No| PAUSE[Withhold totals and daily export until verified]
 AMOUNTS -->|Yes| STAGE[Group each approved claim once. Compare net settlement, unsettled amounts and returns]
 STAGE --> TRACE[Open the payment record and verify all reported exceptions]

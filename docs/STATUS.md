@@ -8,11 +8,19 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 5.9 Financial close · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1752 · 7.2 Financial reporting · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 7.2 Financial reporting · RP-1752
+
+An approval one cent above billed charges was hidden by another claim one cent below. Daily reporting now pauses payment totals and CSV export for the affected selection. Finance can filter Payment evidence by Above billed charges and inspect the claim. No rate is changed and no lesser-of policy is assumed.
+
+## December 25 · 5.10 through 7.1 · Verification
+
+At #432, the release review kept all ten Finance decisions and three FinThrive directions unverified. Local checks covered employer setup, role and network restrictions, partner profile revisions, offline routes, receipt recovery and archive inspection. The mixed file exercise preserved six distinct outcomes across three transactions. The queue aging check separated review deadlines from team wait and disputed timing. R01–R05 and R09–R12 remain open. Internal tests cannot establish partner connectivity, Epic acceptance or release authority.
 
 ## December 25 · 5.9 Financial close · RP-1752
 
@@ -1153,17 +1161,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.7–5.8 Epic posting evidence · PR #431 |
-| Current item | 5.9 Financial close · RP-1752 |
+| Previous item | 5.9 Financial close · PR #432 |
+| Current item | 7.2 Financial reporting · RP-1752 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1752-posting-independence / 6368ff57 |
-| Scope / paths | G3 · Independent posting evidence at financial close |
-| Next concrete step | Confirm Finance decisions in R01–R05 and R09–R12. Continue employer setup independently. |
-| Next item in phase | 5.10 Finance decisions · RP-1750 |
-| Next queued package | 6.1 Employer setup · RP-1733 |
+| Branch / base | work/rp-1752-daily-charge-check / 7df90c87 |
+| Scope / paths | G3 · Daily payment evidence and export |
+| Next concrete step | Check approved employer periods, utilization and savings benchmarks. Verify main after merge. |
+| Next item in phase | 7.3 Employer reporting · RP-1756 |
+| Next queued package | 7.4 Carrier and stop-loss · RP-1756 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 575 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

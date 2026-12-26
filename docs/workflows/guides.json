@@ -562,7 +562,7 @@
       [
         "Reporting team",
         "Reconcile the data",
-        "Check receipt, review and handoff times. Separate disputed alerts from confirmed overdue work. Separate unsettled balances and returns. Verify bank, 835 and posting amounts by service. Compare employer savings only with complete coverage under the same reference revision in both runs."
+        "Check receipt, review and handoff times. Separate disputed alerts from confirmed overdue work. Hold the export if any approval exceeds billed charges. Separate unsettled balances and returns. Verify bank, 835 and posting amounts by service. Compare employer savings only with complete coverage under the same reference revision in both runs."
       ],
       [
         "Authorized reviewer",
