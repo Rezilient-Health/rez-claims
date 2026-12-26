@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1757 · 8.8 Demo and regression · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · 8.9 Launch evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 8.9 Launch evidence · RP-1755
+
+The offline launch packet separates three FinThrive directions, support coverage, service targets, reporting permissions, recovery objectives and rollback authority. Each requires evidence tied to the candidate and current workflow. Rehearsed both 835 timing policies and independent grouped responses. The release recommendation remains HOLD. [Readiness evidence](READINESS.md#operational-release-evidence--rp-1755).
 
 ## December 24 · 8.8 Demo and regression · RP-1757
 
@@ -1005,17 +1009,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.7 UI and accessibility · PR #402 |
-| Current item | 8.8 Demo and regression · RP-1757 |
+| Previous item | 8.8 Demo and regression · PR #403 |
+| Current item | 8.9 Launch evidence · RP-1755 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1757-demo-recovery-parity / 689dbf3 |
-| Scope / paths | Demo and regression · H1 |
-| Next concrete step | Assemble the release review and separate partner, operational and recovery evidence by candidate and workflow revision. |
-| Next item in phase | 8.9 Launch evidence · RP-1755 |
-| Next queued package | 8.9 Launch evidence · RP-1755 |
+| Branch / base | work/rp-1755-directional-evidence / 639bc52 |
+| Scope / paths | Launch evidence · H2 |
+| Next concrete step | Check the local employee access foundation, employer boundaries, revocation and persistent sign-out. Keep live Okta disabled. |
+| Next item in phase | 9.1 Internal access foundation · RP-1744 |
+| Next queued package | 9.1 Internal access foundation · RP-1744 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 564 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 565 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743
