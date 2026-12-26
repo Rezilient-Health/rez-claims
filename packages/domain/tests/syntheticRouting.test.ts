@@ -92,22 +92,70 @@ test('ID-02 and ID-03 shared family identifiers, conflicting evidence and reused
     'ENROLLMENT_AMBIGUOUS',
   );
 });
-test('ID-04 compare eligibility-only and individual evidence with independently labeled people', () => {
+test('ID-04 compare eligibility, individual and corroborated identity against labeled people', (t) => {
+  // Offline counterfactual only. Never pass the expected person to the router.
+  const groupB = { ...claim, group: 'SYN-B' };
   const cases = [
-    [claim, 'SYN-P1'],
-    [{ ...claim, individual: 'SYN-02' }, 'SYN-P2'],
-    [{ ...claim, group: 'SYN-B' }, 'SYN-P3'],
+    ['Subscriber', claim, 'SYN-P1', 'SYN-P1', ['ambiguous', 'correct', 'correct']],
+    ['Dependent', { ...claim, individual: 'SYN-02' }, 'SYN-P2', 'SYN-P2', ['ambiguous', 'correct', 'correct']],
+    ['Other group', groupB, 'SYN-P3', 'SYN-P3', ['correct', 'correct', 'correct']],
+    ['Renewal', { ...second, eligibilityId: 'SYN-NEW', serviceDates: ['2026-07-01'] },
+      'SYN-P1', 'SYN-P1', ['correct', 'correct', 'correct']],
+    ['Missing discriminator', { ...groupB, individual: undefined },
+      'SYN-P3', 'SYN-P3', ['correct', 'missed', 'missed']],
+    ['Family number only', { ...claim, individual: undefined },
+      'SYN-P2', 'SYN-P2', ['ambiguous', 'missed', 'missed']],
+    // The submitter supplied the subscriber discriminator on a dependent encounter.
+    ['Misattributed dependent', claim, 'SYN-P2', 'SYN-P2', ['ambiguous', 'wrong', 'conflict']],
+    // Independent evidence can also disagree with a correct roster link.
+    ['Conflicting confirmation', groupB, 'SYN-P3', 'SYN-P4', ['correct', 'correct', 'conflict']],
+    // A unique eligible subscriber cannot establish coverage for an unenrolled dependent.
+    ['Unenrolled dependent', { ...groupB, individual: 'SYN-02' },
+      null, 'SYN-P4', ['wrong', 'held', 'held']],
   ] as const;
-  const outcomes = cases.map(([request, truth]) => {
-    const result = matched(request);
-    assert.equal(result.person, truth);
-    return [result.rosterMatches, result.individualMatches];
-  });
-  assert.deepEqual(outcomes, [
-    [2, 1],
-    [2, 1],
-    [1, 1],
+  const originalCounts: number[][] = [];
+  const totals = Array.from({ length: 3 }, () => ({
+    correct: 0, wrong: 0, missed: 0, ambiguous: 0, conflict: 0, held: 0,
+  }));
+  for (const [label, input, truth, independent, expected] of cases) {
+    const date = input.serviceDates[0]!;
+    const eligible = enrollments.filter(e => e.group === input.group && e.issuer === input.issuer &&
+      e.eligibilityId === input.eligibilityId && e.start <= date && date <= e.end);
+    const score = (person?: string) => person === undefined
+      ? truth === null ? 'held' : 'missed'
+      : person === truth ? 'correct' : 'wrong';
+    const assess = (result: ReturnType<typeof resolve>) => {
+      const line = result.status === 'held' ? result.evidence[0]! : result.lines[0]!;
+      assert.equal(line.rosterMatches, eligible.length, label);
+      assert.equal(line.individualMatches, eligible.filter(e => e.individual === input.individual).length, label);
+      if (result.status === 'matched') return score(result.lines[0]!.person);
+      if (result.reason === 'IDENTITY_CONFLICT') return 'conflict';
+      if (result.reason === 'ENROLLMENT_AMBIGUOUS') return 'ambiguous';
+      assert.ok(['IDENTITY_INCOMPLETE', 'PERSON_UNVERIFIED'].includes(result.reason), label);
+      return score();
+    };
+    const individual = resolve(input);
+    if (originalCounts.length < 3) {
+      assert.equal(individual.status, 'matched');
+      const { rosterMatches, individualMatches } = individual.lines[0]!;
+      originalCounts.push([rosterMatches, individualMatches]);
+    }
+    const outcomes = [
+      eligible.length > 1 ? 'ambiguous' : score(eligible[0]?.person),
+      assess(individual),
+      assess(resolve({ ...input, verifiedPerson: independent })),
+    ] as const;
+    assert.deepEqual(outcomes, expected, label);
+    outcomes.forEach((outcome, index) => totals[index]![outcome]++);
+    t.diagnostic(label + ' · ' + outcomes.join(' / '));
+  }
+  assert.deepEqual(originalCounts, [[2, 1], [2, 1], [1, 1]]);
+  assert.deepEqual(totals, [
+    { correct: 4, wrong: 1, missed: 0, ambiguous: 4, conflict: 0, held: 0 },
+    { correct: 5, wrong: 1, missed: 2, ambiguous: 0, conflict: 0, held: 1 },
+    { correct: 4, wrong: 0, missed: 2, ambiguous: 0, conflict: 2, held: 1 },
   ]);
+  t.diagnostic(JSON.stringify({ eligibility: totals[0], individual: totals[1], corroborated: totals[2] }));
 });
 test('GR-01 mixed file selects independent contracts, funding and synthetic line prices', () => {
   const expectedRates: Record<string, number> = { 'SYN-V1': 100, 'SYN-V2': 200, 'SYN-V3': 300 };
