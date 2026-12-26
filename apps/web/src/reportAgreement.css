@@ -22,9 +22,18 @@
   border-radius: 8px;
 }
 .report-agreement details summary { padding-inline: 0; }
+.report-agreement .report-period { display: inline-block; }
 .report-agreement dt { font-weight: 600; }
 .report-agreement dd { margin: 2px 0 8px; }
-.report-agreement ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr)); gap: 6px; padding: 0; list-style: none; }
+.report-agreement ul { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.report-agreement ul li {
+  background: #f1f5fc;
+  padding: 4px 8px;
+  border-radius: 4px;
+  max-width: 100%;
+  font-size: 0.93em;
+  margin: 0;
+}
 .report-agreement code { display: block; padding-bottom: 12px; }
 .report-agreement ol { padding-left: 20px; margin-bottom: 0; }
 .report-agreement li { margin-bottom: 5px; }
