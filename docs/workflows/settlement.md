@@ -7,7 +7,9 @@ Pause --> Funding
 Funding -->|Yes| Chain{Same claim and full amount in order from reservation through each recorded step?}
 Chain -->|No| Pause
 Chain -->|Yes| A[Compare bank trace and amount]
-A --> Source{Do original ledger references agree with current settlement and return history?}
+A --> Independent{Local bank reference distinct from every claim trace?}
+Independent -->|No| C
+Independent -->|Yes| Source{Do original ledger references agree with current settlement and return history?}
 Source -->|No| Block[Keep both references unavailable. Finance checks original posting and source history]
 Block --> I
 Source -->|Yes| R{Reference already posted?}

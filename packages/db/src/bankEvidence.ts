@@ -15,6 +15,9 @@ export async function bankPosting(
   settlementClaim?: string,
 ) {
   await lockBankReference(tx, reference);
+  // Claim IDs are local payment traces. They cannot corroborate a bank posting.
+  if (await tx.local_claims.findUnique({ where: { id: reference }, select: { id: true } }))
+    throw Error('REFERENCE_CONFLICT');
   const dispatch = await tx.local_bank_dispatch.findUnique({
     where: { bank_reference: reference },
     select: { claim_id: true, outcome: true },
@@ -111,6 +114,8 @@ export async function bankFindings(
     ) evidence ON TRUE
     WHERE TRUE ${filter} AND (
       approval.valid AND
+      NOT EXISTS (SELECT FROM local_claims trace
+        WHERE trace.id IN (m.bank_reference,s.bank_reference,b.evidence_ref,d.bank_reference)) AND
       NOT EXISTS (SELECT FROM local_ledger_entries l
         WHERE l.bank_ref IN (m.bank_reference,s.bank_reference,b.evidence_ref,d.bank_reference)
           AND l.claim_id IS DISTINCT FROM c.id)
