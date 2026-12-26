@@ -110,6 +110,8 @@ function conflict(error: unknown, code: string) {
         return { error: code, reason: 'acknowledgment' };
       case 'SUBMISSION_MISMATCH':
         return { error: code, reason: 'submission' };
+      case 'INVALID_HISTORY':
+        return { error: code, reason: 'review_history' };
       case 'REPRICE_REQUIRED':
         return { error: code, reason: 'reprice' };
     }

@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · 1.4 AI instructions and adapters · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1742 · 1.6 Specialist handoff · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 1.6 Verify specialist ownership · RP-1742
+
+Reproduced a transfer after the saved referral no longer matched its audit event. Local claims now verify the review history and current team before saving manual or assisted work. Missing signed history stops the action for Operations verification. A valid transfer and confirmed return keep the provider hold in place. The updated diagram awaits approval.
+
+After #424 passed hosted validation, manual review passed with assistance disabled, declined or interrupted. The signed employee browser check passed locally on 5e2f09f6. Main still needs verification after merge.
 
 ## December 24 · 1.4 AI instructions and adapters · RP-1790
 
@@ -1113,15 +1119,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 6.1 Employer setup · PR #423 |
-| Current item | 1.4 AI instructions and adapters · RP-1790 |
+| Previous item | 1.5 Manual parity checked after PR #424 |
+| Current item | 1.6 Specialist handoff · RP-1742 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-comparison-recovery / d3b16793 |
-| Scope / paths | D4 · Comparison contract and offline adapters |
-| Next concrete step | Check manual resolution after interrupted investigations. Verify main after merge. |
-| Next item in phase | 1.5 Manual parity · RP-1739 |
-| Next queued package | 1.5 Manual parity · RP-1739 |
+| Branch / base | work/rp-1742-verified-handoffs / 5e2f09f6 |
+| Scope / paths | E1 · Specialist ownership and review history |
+| Next concrete step | Check source corrections and internal routing. Verify main after merge. |
+| Next item in phase | 1.7 Revenue Integrity · RP-1801 |
+| Next queued package | 1.7 Revenue Integrity · RP-1801 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 575 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

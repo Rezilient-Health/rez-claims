@@ -3,7 +3,7 @@ import { incidentRecovery } from './incidentRecovery.js';
 import type { RecoveryCase } from '@rez-claims/contracts';
 import { deliveryRecovery } from './deliveryRecovery.js';
 import { isDeepStrictEqual } from 'node:util';
-import { checkedInvestigationSteps, requireClosedReview, receiptAuditEvents, reviewTimeline } from './reviewTimeline.js';
+import { checkedInvestigationSteps, requireClosedReview, requireReviewRouting, receiptAuditEvents, reviewTimeline } from './reviewTimeline.js';
 import { localFundingExample, type DeliveryCase, type TimelineRequest } from '@rez-claims/contracts';
 import { clarificationRequest, clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { compareWrittenRate } from '@rez-claims/domain/schedule-preview';
@@ -729,6 +729,7 @@ export function createLocalClaims(
         batch_id,
         'reviewer',
       );
+      await requireReviewRouting(tx, c);
       const { operation, owner, note, confirmedReview } = command;
       if (operation === 'RETURN' ? !ReviewConfirmation.safeParse(confirmedReview).success :
           confirmedReview !== undefined) throw Error('INVALID_REVIEW_UPDATE');
