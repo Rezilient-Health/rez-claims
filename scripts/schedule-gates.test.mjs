@@ -323,7 +323,7 @@ test('competing corrections hold both siblings without affecting unrelated origi
 });
 test('unpaid corrections compare only signed rates with stable line evidence and retain the hold', async () => {
   const { replacementGate } = await import('@rez-claims/domain');
-  const { compareReplacementLines } = await import('../packages/db/dist/managedEvidence.js');
+  const { compareReplacementLines, originalLineHold } = await import('../packages/db/dist/managedEvidence.js');
   for (const prefix of ['I', 'P']) {
     const item = claim(prefix + '-replace');
     const plan = submissionTasks(item, library);
@@ -366,6 +366,16 @@ test('unpaid corrections compare only signed rates with stable line evidence and
     const original = snapshot([before]);
     const compare = (p, i = item) => compareReplacementLines(i, p, gate.matches);
     assert.equal(compare(original)[0].kind, 'Unchanged');
+    if (item.form === '837I') {
+      for (const location of ['11', '85']) {
+        const unsupported = { ...before, location };
+        for (const lines of [[unsupported], [before, { ...unsupported, control: 'REMOVED' }]]) {
+          const prior = snapshot(lines);
+          assert.equal(compare(prior), null);
+          assert.equal(originalLineHold(prior), 'ORIGINAL_SETTING');
+        }
+      }
+    }
     // The prior snapshot is independently supplied. A clean replacement
     // cannot make an invalid retained or removed line comparable.
     for (const defect of [

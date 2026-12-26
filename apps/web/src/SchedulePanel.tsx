@@ -604,6 +604,7 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
                         MISSING_LINES: 'Request the original service lines with stable line references.',
                         DUPLICATE_CONTROL: 'Multiple original lines share a reference. Request unique references before matching services.',
                         REVENUE: 'Verify the original revenue codes against the claim type.',
+                        ORIGINAL_SETTING: 'Verify the original bill type. Only 13x outpatient claims can be compared here. Keep other settings on hold.',
                         TOTAL: 'Original service lines do not add up to the billed amount. Verify the original charges.',
                         REPLACEMENT_CONTROL: 'Verify the replacement total and a unique reference for each replacement service.',
                         REPLACEMENT_LINE: 'Verify service dates, codes, modifiers, units and billing location on the replacement.',
