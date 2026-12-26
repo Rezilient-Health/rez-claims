@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { commandWorkspace } from '@rez-claims/contracts';
+import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
@@ -8,9 +10,9 @@ await browserSandbox((lab) =>
   stage(lab, 1, async ({ store }) => {
     const api = await operatorLab(store);
     const browser = await chromium.launch();
-    let page;
+    let web;
     try {
-      page = await browser.newPage({
+      const page = await browser.newPage({
         viewport: { width: 320, height: 760 },
         isMobile: true,
         hasTouch: true,
@@ -21,24 +23,39 @@ await browserSandbox((lab) =>
       const second = await api.issue('reviewer', { exp });
       let current = first;
       // Only the loopback test gateway sees synthetic credentials. Never place them in page state.
-      await page.route('**/api/**', async (route) => {
-        const request = route.request();
-        assert.equal(request.method(), 'GET');
-        const url = new URL(request.url());
-        const response = await fetch(
-          api.endpoint + url.pathname.slice('/api/'.length) + url.search,
-          {
-            headers: { authorization: 'Bearer ' + current.jwt },
+      // A real proxy lets Chromium cancel reads on navigation or offline transitions
+      // without leaving an intercepted browser route waiting for a late response.
+      web = await preview({
+        configFile: false,
+        root: 'apps/web',
+        preview: {
+          host: '127.0.0.1',
+          port: 0,
+          strictPort: true,
+          proxy: {
+            '/api/': {
+              target: new URL(api.endpoint).origin,
+              configure(proxy) {
+                proxy.on('proxyReq', (outgoing, incoming) => {
+                  assert.equal(incoming.method, 'GET');
+                  const token = current.jwt;
+                  outgoing.setHeader('authorization', 'Bearer ' + token);
+                  outgoing.on('response', (response) => {
+                    let body = '';
+                    response.on('data', (chunk) => { body += chunk; });
+                    response.on('end', () => assert.ok(!body.includes(token)));
+                  });
+                });
+              },
+            },
           },
-        );
-        const body = await response.text();
-        assert.ok(!body.includes(current.jwt));
-        await route.fulfill({ status: response.status, contentType: 'application/json', body });
+        },
       });
+      const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
       const session = () => page.waitForResponse((r) => r.url().endsWith('/api/session'));
       const search = page.getByLabel('Search across runs');
       const claim = (await store.list())[0].claims.find((c) => c.scenario === 'unlisted');
-      await page.goto('http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311) + '/?search=' + claim.id + '&unrelated=discard');
+      await page.goto(origin + '/?search=' + claim.id + '&unrelated=discard');
       await page.locator('.live-list tbody tr td a').first().tap();
       const back = page.locator('main.runs').getByRole('link', { name: 'Review queue' });
       await back.waitFor();
@@ -50,7 +67,7 @@ await browserSandbox((lab) =>
       assert.equal(await back.getAttribute('href'), '/');
       current = first;
       const start = session();
-      await page.goto('http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311) + '/operations?tab=Claims');
+      await page.goto(origin + '/operations?tab=Claims');
       const initial = await (await start).json();
       assert.deepEqual(Object.keys(initial).sort(), ['expiresAt', 'mode', 'role', 'workspaceKey']);
       assert.equal(initial.expiresAt, exp * 1000);
@@ -59,14 +76,27 @@ await browserSandbox((lab) =>
       await page.getByText(/Your identity provider manages/).waitFor();
       assert.equal(await page.getByLabel('Employee role').count(), 0);
       const replacement = session();
-      const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/operations'));
+      // The previous workspace can poll on the same tick as session renewal.
+      const prior = commandWorkspace(initial.role, initial.workspaceKey);
+      const refreshed = page.waitForResponse((r) =>
+        r.url().endsWith('/api/operations') &&
+        r.request().headers()['x-claims-workspace'] !== prior,
+      );
       current = second;
       await page.clock.fastForward(16000);
       const updated = await (await replacement).json();
       assert.equal(updated.role, initial.role);
       assert.equal(updated.expiresAt, initial.expiresAt);
       assert.notEqual(updated.workspaceKey, initial.workspaceKey);
-      assert.equal((await refreshed).status(), 200);
+      const read = await refreshed;
+      assert.equal(read.request().headers()['x-claims-workspace'],
+        commandWorkspace(updated.role, updated.workspaceKey));
+      assert.equal(read.status(), 200);
+      const stale = await page.request.get(origin + '/api/operations', {
+        headers: { 'X-Claims-Workspace': prior },
+      });
+      assert.equal(stale.status(), 401);
+      assert.deepEqual(await stale.json(), { error: 'workspace_changed' });
       await search.waitFor();
       assert.equal(await search.inputValue(), '');
       assert.equal(await page.getByRole('dialog').count(), 0);
@@ -78,9 +108,16 @@ await browserSandbox((lab) =>
       assert.equal(await search.count(), 0);
       assert.equal(await page.locator('.employee-trigger').count(), 0);
       current = await api.issue('reviewer', { exp });
+      // The search renders before its data arrives. Finish the new workspace
+      // read before going offline and expiring the session.
+      const restored = page.waitForResponse((r) => r.url().endsWith('/api/operations'));
       await page.getByRole('button', { name: 'Retry' }).tap();
+      const operations = await restored;
+      assert.equal(operations.status(), 200);
+      assert.equal(await operations.finished(), null);
       await search.waitFor();
       await page.context().setOffline(true);
+      await page.waitForFunction(() => !navigator.onLine);
       await page.clock.fastForward(241000);
       await page.getByText('Offline. Reconnect to verify employee access.').waitFor();
       assert.equal(await search.count(), 0);
@@ -90,9 +127,9 @@ await browserSandbox((lab) =>
     } finally {
       // Finish gateway reads before closing the disposable employee API.
       try {
-        await page?.unrouteAll({ behavior: 'wait' });
-      } finally {
         await browser.close();
+        await web?.close();
+      } finally {
         api.close();
       }
     }
