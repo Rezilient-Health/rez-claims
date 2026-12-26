@@ -323,7 +323,7 @@ test('competing corrections hold both siblings without affecting unrelated origi
 });
 test('unpaid corrections compare only signed rates with stable line evidence and retain the hold', async () => {
   const { replacementGate } = await import('@rez-claims/domain');
-  const { compareReplacementLines } = await import('../packages/db/dist/managedEvidence.js');
+  const { compareReplacementLines, originalLineHold } = await import('../packages/db/dist/managedEvidence.js');
   for (const prefix of ['I', 'P']) {
     const item = claim(prefix + '-replace');
     const plan = submissionTasks(item, library);
@@ -366,6 +366,16 @@ test('unpaid corrections compare only signed rates with stable line evidence and
     const original = snapshot([before]);
     const compare = (p, i = item) => compareReplacementLines(i, p, gate.matches);
     assert.equal(compare(original)[0].kind, 'Unchanged');
+    if (item.form === '837I') {
+      for (const location of ['11', '85']) {
+        const unsupported = { ...before, location };
+        for (const lines of [[unsupported], [before, { ...unsupported, control: 'REMOVED' }]]) {
+          const prior = snapshot(lines);
+          assert.equal(compare(prior), null);
+          assert.equal(originalLineHold(prior), 'ORIGINAL_SETTING');
+        }
+      }
+    }
     // The prior snapshot is independently supplied. A clean replacement
     // cannot make an invalid retained or removed line comparable.
     for (const defect of [
@@ -532,6 +542,9 @@ test('signed replacement amounts separate true differences from posting and 835 
     assert.equal(run(500, 500, 500, patch), undefined);
   for (const expected of [100, 500])
     assert.equal(run(900, 100, 100, { expected }), undefined);
+  assert.equal(run(0), undefined);
+  assert.equal(run(900, 900, 900, { expected: 0 }), undefined);
+  assert.equal(run(0, 0, 0, { expected: 900 }), undefined);
   assert.equal(run(900, 100, 100, { expected: 900 }).kind, 'CORRECT_835');
   assert.equal(ProcessingPolicy.parse(policy).adjustmentReview, undefined);
 });
@@ -638,5 +651,43 @@ test('misplaced service dates and controls block pricing and correction linkage'
       if (item.frequency === '7')
         assert.equal(correctionReview(item, policy, []).step, 'VERIFY_SOURCE');
     }
+  }
+});
+
+test('supplied service references must identify one line within one medical claim', async () => {
+  const { replacementGate } = await import('@rez-claims/domain');
+  for (const name of ['office', 'outpatient', 'P-replace', 'I-replace', 'P-void', 'I-void']) {
+    const source = file(name).toString();
+    const control = source.match(/REF\*6R\*[^~]+~/)[0];
+    const amend = (value, delta) => source.replace(control, value)
+      .replace(/SE\*(\d+)\*/, (_, count) => 'SE*' + (Number(count) + delta) + '*');
+    for (const [value, delta] of [['REF*6R*~', 0], ['REF*6R*  ~', 0],
+      [control + control, 1], [control + 'REF*6R*OTHER~', 1]]) {
+      const [item] = inspectTestSubmissions(Buffer.from(amend(value, delta)));
+      assert.ok(item.issues.includes('AMBIGUOUS_SERVICE_CONTROL'), name);
+      const plan = submissionTasks(item, library);
+      assert.equal(plan.primary.key, 'submission/repair');
+      assert.equal(plan.primary.owner, 'Operations');
+      const check = item.frequency === '7' ? replacementGate : submissionGate;
+      const result = check(item, plan, { ...policy, replacementComparison: true }, schedule);
+      assert.equal(result.status, 'HELD');
+      assert.deepEqual(result.matches, []);
+      assert.equal(result.paymentAllowed, false);
+      if (item.frequency !== '1') assert.equal(correctionReview(item, policy, []).step, 'VERIFY_SOURCE');
+    }
+    const [omitted] = inspectTestSubmissions(Buffer.from(amend('', -1)));
+    assert.deepEqual(omitted.issues, []);
+    if (omitted.frequency === '1')
+      assert.equal(submissionGate(omitted, submissionTasks(omitted, library), policy, schedule).reason, 'VERIFY_SCHEDULE');
+  }
+  const shared = file('siblings').toString().replace(/REF\*6R\*[^~]+~/g, 'REF*6R*SHARED~');
+  const siblings = inspectTestSubmissions(Buffer.from(shared));
+  assert.equal(siblings.length, 2);
+  assert.ok(siblings.every(item => !item.issues.includes('AMBIGUOUS_SERVICE_CONTROL')));
+  for (const name of ['duplicate-line-control', 'facility-duplicate-line-control']) {
+    const item = claim(name);
+    assert.deepEqual(item.issues, ['AMBIGUOUS_SERVICE_CONTROL']);
+    assert.equal(gate(name).reason, 'INTAKE_REVIEW');
+    assert.deepEqual(gate(name).matches, []);
   }
 });

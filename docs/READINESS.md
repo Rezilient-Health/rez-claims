@@ -1,4 +1,4 @@
-# Local readiness review · December 23, 2026
+# Local readiness review · December 25, 2026
 
 [Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
 
@@ -6,11 +6,11 @@
 
 Rebuild the review packet with `node scripts/release-review.mjs` in a clean checkout of the proposed commit. Confirm each referenced change is present, check the exact commit in CI and resolve the gates below with dated evidence. A link to an open review is insufficient.
 
-The December 23 isolated pilot exercised 14 baselines under each settlement order, interrupted replies, grouped remittances, rejected facility responses and returns. Restore preserved one simulated settlement and one pending 835 through restart. Rollback to worker `685b483` and redeployment preserved the exchange. The extra-file test stopped recovery. Repeat the exercise on the proposed release and obtain independent bank, partner and posting evidence before a live restart.
+The December 24 isolated pilot exercised 14 baselines under each settlement order, interrupted replies, grouped remittances, rejected facility responses and returns. Restore preserved one simulated settlement and one pending 835 through restart. Rollback to worker `685b483` and redeployment preserved the exchange. The extra-file test stopped recovery. Repeat the exercise on the proposed release and obtain independent bank, partner and posting evidence before a live restart.
 
 Signed local employee tests covered revoked and expired sessions, same-role workspace changes, independent Finance approval and persistent sign-out. Security still needs to confirm identity registration, grants, external-user exclusion and cutover evidence. Keep live Okta last.
 
-## Launch decision · RP-1755 · December 23, 2026
+## Launch decision · RP-1755 · December 24, 2026
 
 **Hold deployment.** Every gate below is open. Review the [77 scope items](SCOPE_LANES.md), [original acceptance packages](PHASES.md) and [15 risks](RISK_REGISTER.md) against the exact candidate commit. The coordinators are proposed internal roles. They retain written external replies without granting partner access.
 
@@ -41,7 +41,30 @@ mkdir -p .local
 node scripts/release-review.mjs --github > .local/release-evidence.json
 ```
 
-Read `ci.candidateReviews` for the exact checkout, `ci.mainCheck` for current main and `ci.candidateMainCheck` for a push of this candidate on main. A branch can pass its PR check and still lack a main result. The snapshot reads up to 500 PRs and 1,000 validation runs. Missing results remain unverified. Regenerate if reviews change. The command stops if main moves during collection.
+Read `ci.openHeads` for all open PR numbers in the repository, including work outside the candidate. Each PR appears once. A pass requires a matching successful run and completed, successful job evidence at the exact head. Missing, cancelled or conflicting checks stay unverified. If a successful run conflicts with the job evidence, `headCheck.runResult` preserves the original run outcome and `headCheck.result` shows `unverified`. Check the linked run before relying on it. A pass does not establish a merge, acceptance or authority to deploy.
+
+GitHub can show the same checks on several PRs that share a commit. Read `headCheck.association` alongside the result.
+
+- **Direct** means the validation run identifies just that PR. Open reviews require this match. A newer linked run takes precedence even while its job is absent from the check list. A successful run still needs a completed, successful job.
+- **Unique historical head** means GitHub returned an empty PR list on a closed or merged review and only that PR has the commit as its head in the collected history. This preserves historical evidence without asserting a direct link.
+- **Checkout** applies to historical shared heads in the optional log review. The initial fetch must name the PR and the exact merge commit printed by Git. Confirm the recorded head and base in `headCheck.tested`. This evidence does not establish a successful main push.
+- **Ambiguous** means the run cannot establish a result for that PR. Preserve the original outcome in `runResult` and obtain independent evidence before relying on it. A run explicitly linked to another PR is excluded.
+
+### Check the base before merging a stack
+
+Run `node scripts/release-review.mjs --checkouts` from the clean candidate when reviewing a stack. This adds `ci.openBases` to the GitHub snapshot. It reads the existing job log for each passing open head with a single matching job and PR association. It also checks historical jobs when multiple reviews share one head and the run has an empty PR list. It retains only the PR number, commit references and the job URL. No Actions run is started. Log access is optional. Use `--github` for the metadata-only report.
+
+- **Exact** means the checkout recorded the same base and head commits. Check the actual diff and target branch before merging.
+- **Same files** means the base commit changed but its Git tree matches. Review the changed history and any base-dependent checks. This remains in `needsReview`.
+- **Base changed** means different files. Revalidate the new proposed merge. A different head, ambiguous job, missing association, unavailable log or unknown Git tree also needs review. Fetch missing history before repeating a tree comparison.
+
+The current base shown in PR metadata can differ from the checkout used at test time. The optional check identifies the runner's recorded merge parents. It cannot prove a merge was accepted or the current target branch was tested by name. Refresh if a PR changes. Recheck the actual main push separately.
+
+### Review landed changes
+
+Read `ci.candidateReviews` for the exact checkout, `ci.mainCheck` for current main and `ci.candidateMainCheck` for a push of this candidate on main. A branch can pass its PR check and still lack a main result. The collector expands a full PR window and reads all available validation pages. It stops on overlapping pages, a changed run count or a short result. Missing or expired results remain unverified. Regenerate if reviews change. The command stops if main moves during collection.
+
+Use `ci.integrations` to review one result per first main landing across the collected reviews. Check the exact merge SHA and its main run. Stacked PRs may share one landing. Linked and unlinked PRs remain separate, and a later pass cannot erase an earlier failure.
 
 Inspect `ci.unlinkedReviews` for PRs whose head or recorded merge is in the candidate history but which have no scope link. This includes stacked work and squash merges. Check each diff against the acceptance criteria before linking it. Some earlier changes may be administrative or superseded. A provisional merge on an open PR does not count. These records stay separate from `ci.reviews` and its `withGaps` count. The exact candidate may also appear in `candidateReviews`.
 
@@ -63,7 +86,7 @@ The report compares each diagram revision with its recorded decision. A missing 
 
 ### Check controlled record references
 
-Use a clean candidate checkout. Supply the expected environment and configuration revision independently of the evidence. The release reviewer can compare a partial list against all eight gates offline.
+Use a clean candidate checkout. Supply the expected environment and configuration revision independently of the evidence. The release reviewer can compare a partial list against all eight gates, ten Finance decisions and eight operational decisions offline.
 
 ```sh
 node scripts/release-review.mjs --evidence pilot config-4 < /path/to/controlled-references.json
@@ -92,6 +115,39 @@ The same input array accepts optional Finance records. For each, copy the exact 
 Check `evidenceReview.finance` for all ten items. A Money movement record leaves the individual items open. HB and PB require independent payee and Epic records. The other six decisions cover grouping, bank method, release authority, 835 timing, zero payment and returns. Consult [Finance and posting authority](DECISIONS.md#finance-and-posting-authority) for coordinators and holds. Record external confirmation internally. No partner account is needed.
 
 Review `evidenceReview.gates` for missing or stale records. An approved entry that matches the candidate, environment, configuration and time shows **verify source**. Independently check the decision, signer authority, exceptions and supporting material in the controlled system. Owner and record references stay out of the output. A successful command only means the report was generated. Deployment stays on hold.
+
+### Check individual scope items
+
+Use this review to distinguish a working implementation from local verification, sandbox verification, human acceptance, partner validation and production readiness. Each of the 77 items has six independent checks. Start with an empty array to list every expected record in `evidenceReview.items`.
+
+```sh
+printf '[]' | node scripts/release-review.mjs --items pilot config-4
+node scripts/release-review.mjs --items pilot config-4 < /path/to/controlled-item-references.json
+```
+
+Use the current scope ID, ticket and acceptance package. Copy the full commit from the candidate. The example below shows how to record an outstanding partner decision.
+
+```json
+[{
+  "item": "5.5",
+  "ticket": "RP-1746",
+  "package": "F1",
+  "stage": "partner",
+  "blocker": "partner",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "environment": "pilot",
+  "configurationRevision": "config-4",
+  "owner": "owner-ref",
+  "evidenceLocation": "record-42",
+  "decision": "pending",
+  "recordedAt": "2026-12-21T00:00:00Z",
+  "expiresAt": "2026-12-24T00:00:00Z"
+}]
+```
+
+Supply at most one current record per item and stage. Use `implementation`, `local`, `sandbox`, `human`, `partner` or `production`. A pending or declined decision needs a blocker from `defect`, `policy`, `access`, `partner`, `evidence` or `approval`. An approved record requires a null blocker. Preserve prior versions, source evidence and follow-up details in the controlled record. Keep identifiers opaque and follow the same reference and date rules as the gate review.
+
+Missing rows remain missing. Stale records show why they need replacement and cannot supply a current blocker. Reviewers must verify every reported approval against its source. A complete report still leaves deployment on hold. Check diagram revisions, release gates, Finance and Operations decisions separately.
 
 ## Non-Demo build
 
@@ -123,10 +179,10 @@ This review includes updated local evidence for signed synthetic sessions, audit
 | B5 | intake.ts and the 14-case baseline distinguish exact and possible duplicates | Validate edits and 277CA against approved samples |
 | C1 | ScheduleStore, stage-schedules.py and schedulePreview.ts | Private proposals staged. Confirm signed versions, effective dates, rate bases and rounding |
 | C2 | Dated enrollment, patient histories and read-only routing comparisons across plans and funding accounts (C2.10, C2.20–25) | Confirm identity ownership, field mappings, group identifiers and future MPI authority |
-| D1 | eligibility.ts and roster tests | Compare eligibility-only matching with trusted individual and dependent identifiers |
+| D1 | eligibility.ts, roster tests and [identity comparison](#identity-comparison) | Confirm authoritative identifiers and repeat against independently labeled partner examples |
 | D2 | localPricing, schedulePreview and benefitLab | Confirm independent cent expectations, assignment of benefit responsibility and accumulator source |
 | D3 | reviewGate and synthetic duplicate holds | The local hold console covers 13 reasons. Approved adjustments, denial evidence and reasons remain external |
-| D4 | Synthetic investigation drafts, reviewer confirmation, preservation of manual notes and unresolved follow-up (E2.35) | Codex CLI examples use fixed fictional issues. Live model use requires separate approval |
+| D4 | [Signed schedule comparison](../scripts/schedule-parity.mjs) after disabled, unavailable, declined and interrupted guidance. Offline fee schedule comparison against the same service ranges, settings and modifiers as local pricing ([D4 checks](../packages/domain/tests/advice.test.ts)). Synthetic investigation drafts, reviewer confirmation, preservation of manual notes and unresolved follow-up (E2.35) | Codex CLI examples use fixed fictional issues. Live model use requires separate approval |
 | D5 | The unique APPROVE event records the result. D5.6 verified consumption after restore, replay protection and batch rollback on a one-cent discrepancy | Review finalization and balancing rules. Keep automatic finalization disabled |
 | E1 | [Signed employee drills](INTEGRATIONS.md) test role changes, revocation, mobile expiry, cache isolation and attribution | [Line proposals](OPERATIONS_WORKSPACE.md#propose-a-line-change) pause approval. Confirm override rules, denial list and employee directory policy |
 | E2 | operations-browser and employee-browser exercise role-owned escalation, expiry and mobile recovery | [Coverage comparison](EMPLOYER_SCENARIOS.md#review-queue-coverage-comparison) uses recorded service dates. Confirm live group authority |
@@ -138,6 +194,26 @@ This review includes updated local evidence for signed synthetic sessions, audit
 | G3 | SettlementReview, return handling and scoped site reports with period journal checks | Bank contract, reference format and finance reconciliation review |
 | H1 | [14-case walkthrough](LOCAL_EVIDENCE.md#following-a-scenario-after-intake), scoped employer and carrier downloads, independent Demo | Verify partner scenarios separately from the 14 generated baseline cases |
 | H2 | [Runbook](OPERATIONS.md), recovery.mjs and local-health.mjs | Confirm alert owners, employee pilot, security and launch sign-offs |
+
+## Identity comparison
+
+**RP-1735 · ID-04 · December 25**. Run `npm test -w @rez-claims/domain` for the [offline comparison](../packages/domain/tests/syntheticRouting.test.ts). The first three rows repeat the [original family and group exercise](EMPLOYER_SCENARIOS.md). Each row is a separate synthetic encounter. The expected person is scored only after lookup. No candidate is stored or merged.
+
+| Scenario | Eligibility only | With individual ID | With individual ID and independent confirmation |
+| --- | --- | --- | --- |
+| Subscriber | Ambiguous | Correct | Correct |
+| Dependent | Ambiguous | Correct | Correct |
+| Same number in another group | Correct | Correct | Correct |
+| Renewed eligibility ID | Correct | Correct | Correct |
+| Missing individual ID, one active record | Correct | Missed | Missed |
+| Family number only | Ambiguous | Missed | Missed |
+| Dependent submitted with subscriber ID | Ambiguous | Wrong | Conflict |
+| Independent confirmation disagrees with a correct match | Correct | Correct | Conflict |
+| Unenrolled dependent | Wrong | Held | Held |
+
+The eligibility comparison filters by group, issuer, eligibility number and service date. A single active subscriber can still be the wrong person for a dependent. The individual ID separates the two enrolled family members, but a misattributed ID can select the subscriber. Independent confirmation catches that conflict and can also block a correct link. A conflict needs manual review of both sources. A missed link means the person was enrolled but required evidence was absent. A held result correctly withheld a link for an unenrolled person.
+
+The nine selected cases establish failure modes. They cannot estimate population accuracy. Obtain independently labeled subscriber, dependent and renewal examples and agree who can verify an identity conflict before enabling any automated linkage. MPI and identity ownership remain open.
 
 ## Pilot handoff
 
@@ -160,6 +236,18 @@ Use the [decision register](DECISIONS.md) for ownership and the [14-case invento
 Repeat the isolated scenario drill and the mobile Operations walkthrough after changes to approval, payment or delivery. Verify the two release settings separately. Check that a returned payment, disputed 835 or missing bank posting prevents a clean reconciliation result even when the original intake passed. The full Demo remains an independent presentation.
 
 Local report checks include synthetic enrollment by service date, site totals, employer and carrier permissions, role changes during downloads, and offline expiry. Release evidence still requires verified external identities, production routing inputs, partner examples, human approvals and physical device testing.
+
+## Operational release evidence · RP-1755
+
+The current recommendation remains **HOLD**. The December 24 local drills recovered signed decisions and original 835 history, detected a missing reply and a missing Finance match, and verified one publication across a prior worker and a candidate. The 210-claim contention run exercised 240 competing actions. These are synthetic checks. Production recovery targets, capacity, partner testing and deployment authority remain open.
+
+Review the eight `operationalDecisions` alongside the eight launch gates and ten Finance records. Use the same controlled input format as Finance, including the exact name and workflow revision. Inspect `evidenceReview.operations` by entry. A matching record still requires verification with its source. No decision in this report grants release.
+
+- Integrations records separate written responses for FinThrive 837P inbound, 837I inbound and 835 outbound. Check all seven results for each current test plan and settings revision. A positive response for one direction leaves the others open. Finance still needs independent HB and PB Epic posting evidence.
+- Operations confirms support coverage and service targets separately. Reporting and Privacy verify the authorized audience and controls.
+- Engineering compares measured restoration with approved targets. Engineering and Operations separately confirm rollback authority, prior build and restart conditions.
+
+A changed configuration, candidate or workflow invalidates the affected evidence. Keep external contacts, source documents and decision references outside Git.
 
 ## Employee access · RP-1744
 

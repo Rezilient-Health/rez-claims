@@ -157,13 +157,16 @@ for (const form of ['837I', '837P'] as const)
           /POSTING_SCOPE|INVALID_POSTING_REPORT|DUPLICATE_POSTING|INVALID_REVERSAL/,
         );
       // A remittance identifier cannot also prove independent Epic posting.
-      for (const id of [trace, payee, employer, revision, rows[3]!.claim, rows[3]!.control, rows[3]!.line]) {
+      for (const id of [scope.employee, trace, payee, employer, revision, rows[3]!.claim, rows[3]!.control, rows[3]!.line]) {
         await assert.rejects(check({ ...report, source: id }), /POSTING_IDENTITY/);
         await assert.rejects(
           check({ ...report, source: 'SYN-NEW', rows: change({ event: id }) }),
           /POSTING_IDENTITY/,
         );
       }
+      await assert.rejects(check({
+        ...report, source: 'SYN-NEW', rows: change({ workqueue: scope.employee }),
+      }), /POSTING_IDENTITY/);
       await assert.rejects(check({ ...report, source: first.event }), /POSTING_IDENTITY/);
       await assert.rejects(check({
         ...report, source: 'SYN-NEW',
@@ -279,6 +282,12 @@ for (const form of ['837I', '837P'] as const)
       };
       const inspect = (evidence: unknown, original = originalReport) =>
         inspectTestPosting(files, batch, profile, { ...scope, originalReport: original }, evidence);
+      const secondScope = { ...scope, employee: 'SYN-SECOND', originalReport };
+      for (const source of [scope.employee, secondScope.employee])
+        await assert.rejects(
+          inspectTestPosting(files, batch, profile, secondScope, { ...reverse, source }),
+          /POSTING_IDENTITY/,
+        );
       await assert.rejects(
         inspect(reverse, { ...originalReport, sha256: '0'.repeat(64) }),
         /POSTING_ARCHIVE_MISMATCH/,
@@ -299,6 +308,16 @@ for (const form of ['837I', '837P'] as const)
         inspect({ ...reverse, rows: [{ ...reverse.rows[0], event: rows[2]!.event }] }),
         /INVALID_REVERSAL_SOURCE/,
       );
+      await assert.rejects(
+        inspect({ ...reverse, observedAt: report.observedAt.replace('Z', '.0000Z') }),
+        /INVALID_REVERSAL_SOURCE/,
+      );
+      const precise = await inspect({
+        ...reverse, source: 'SYN-LATER', observedAt: report.observedAt.replace('Z', '.0001Z'),
+      });
+      assert.equal(precise.lines[0]?.originalPosting?.posted, first.posted);
+      assert.equal(precise.lines[0]?.decision, 'posting/REVERSED');
+      assert.equal(precise.matched, false);
       // Unchanged observations can carry forward. A correction needs a new event,
       // even on a different service from the one being reversed.
       for (const patch of [
@@ -332,6 +351,18 @@ for (const form of ['837I', '837P'] as const)
         ...reverse,
         rows: [{ ...reverse.rows[0], service: rows[1]!.service }],
       }), /INVALID_REVERSAL_SOURCE/);
+      // A positive observation with an open workqueue is not a verified posting.
+      const disputed = { ...report, source: 'SYN-DISPUTED', rows: change({ workqueue: 'SYN-HOLD' }) };
+      const pending = await check(disputed);
+      assert.equal(pending.lines[0]?.posted, null);
+      const proof = await readFile(join(root, 'archive', 'posting-SYN-DISPUTED.json'));
+      await assert.rejects(
+        inspect({ ...reverse, source: 'SYN-ATTEMPT' }, {
+          source: disputed.source,
+          sha256: createHash('sha256').update(proof).digest('hex'),
+        }),
+        /INVALID_REVERSAL_SOURCE/,
+      );
       const reversed = await inspect(reverse);
       assert.equal(reversed.matched, false);
       assert.equal(reversed.lines[0]?.differences, null);

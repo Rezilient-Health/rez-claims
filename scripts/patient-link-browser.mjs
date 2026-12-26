@@ -256,6 +256,11 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       await rates.locator(':scope > summary').click();
       await sourceButton.click();
       await comparison.getByText(/Recorded service matches/).waitFor();
+      await viewer.locator('.x12-list button').first().click();
+      await viewer.getByText('1 · ISA · Interchange header', { exact: true }).waitFor();
+      assert.equal(await comparison.count(), 0);
+      await viewer.getByRole('button', { name: 'Return to LX01' }).click();
+      await comparison.getByText(/Recorded service matches/).waitFor();
       await page.keyboard.press('Escape');
       await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
       await sourceButton.waitFor();

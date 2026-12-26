@@ -1,3 +1,4 @@
+import { invalidCodingHistory, submittedRateFields } from './codingHistory.js';
 import { isDeepStrictEqual } from 'node:util';
 import { reserveVoidControls } from './voidControls.js';
 import { postingCandidate } from './postingConfirmation.js';
@@ -74,11 +75,12 @@ export function createScheduleTasks(
   ) => Promise<FollowupEvidence>,
   assignments?: ReadonlyMap<string, ManagedSettings['receipts'][number]>,
   guide?: ManagedSettings['guidance'],
+  sourceKey?: import('node:crypto').KeyObject,
 ) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   const store = {
     workspace(host: ScheduleHost) {
-      return scheduleWorkspace(db, store.evaluate, host, library, guide);
+      return scheduleWorkspace(db, store.evaluate, {...host, sourceKey}, library, guide);
     },
     sessions: {
       async revoked(digest: string) {
@@ -155,7 +157,7 @@ export function createScheduleTasks(
             throw Error('UNKNOWN_CLAIM');
           if (assignments && item.group !== policy.group) throw Error('GROUP_MISMATCH');
           const plan = submissionTasks(item, library);
-          const schedule = await lockedSchedule(tx, policy.scheduleVersion);
+          const schedule = await lockedSchedule(tx, policy.scheduleVersion, sourceKey);
           let gate = submissionGate(item, plan, policy, schedule);
           // Benefits checks the full interval before Pricing considers the span.
           // Leave other special cases with their original owner and keep the rate gate held.
@@ -231,15 +233,48 @@ export function createScheduleTasks(
             const scope = { organization: policy.organization, employer_group: policy.group };
             const control = { form: item.form, payer_control: candidate.payerControl };
             const links = await tx.local_original_links.findMany({
-              where: { ...scope, OR: [control, { original: linkedOriginal }] },
-              select: { form: true, payer_control: true, original: true,
+              // Check every revision of this receipt too. A restored link can
+              // disagree on both keys and still occupy the original task ID.
+              where: { OR: [
+                { ...scope, OR: [control, { original: linkedOriginal }] },
+                { task: { receipt_id: receiptId, ordinal } },
+              ] },
+              select: { organization: true, employer_group: true,
+                form: true, payer_control: true, original: true,
                 task: { select: { receipt_id: true, ordinal: true } } },
             });
-            if (links.some(link => link.original !== linkedOriginal || link.form !== control.form ||
+            if (links.some(link => link.organization !== scope.organization ||
+                link.employer_group !== scope.employer_group ||
+                link.original !== linkedOriginal || link.form !== control.form ||
                 link.payer_control !== control.payer_control)) {
               followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
             } else if (!links.length) {
-              pendingLink = { ...scope, ...control, original: linkedOriginal };
+              // A partial restore may retain the immutable task without its lookup.
+              // Do not let a new receipt claim either side of a prior association.
+              const [prior] = await tx.$queryRaw<Array<{ conflict: boolean; reused: boolean }>>`
+                WITH history AS (
+                  SELECT receipt_id, ordinal, evidence->>'form' AS form,
+                    COALESCE(evidence->>'linkedOriginal', evidence#>>'{replacement,original}',
+                      evidence#>>'{unpaidVoid,original}', evidence#>>'{settlement,original}',
+                      evidence#>>'{exposure,adjustment,original}') AS original,
+                    COALESCE(evidence->>'linkedControl', evidence#>>'{replacement,payerControl}',
+                      evidence#>>'{unpaidVoid,payerControl}') AS control
+                  FROM local_schedule_tasks
+                  WHERE evidence->>'organization' = ${policy.organization}
+                    AND evidence->>'group' = ${policy.group}
+                )
+                SELECT bool_or(original IS DISTINCT FROM ${linkedOriginal} OR
+                         form IS DISTINCT FROM ${item.form} OR
+                         (control IS NOT NULL AND control <> ${candidate.payerControl})) AS conflict,
+                       bool_or(receipt_id <> ${receiptId}::uuid OR ordinal <> ${ordinal}) AS reused
+                FROM history
+                WHERE original = ${linkedOriginal}
+                   OR (form = ${item.form} AND control = ${candidate.payerControl})
+                HAVING count(*) > 0`;
+              if (prior?.conflict)
+                followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
+              else if (prior?.reused) reusedOriginal = true;
+              else pendingLink = { ...scope, ...control, original: linkedOriginal };
             } else {
               reusedOriginal = links.some(({ task }) =>
                 task.receipt_id !== receiptId || task.ordinal !== ordinal);
@@ -478,12 +513,7 @@ export function createScheduleTasks(
           const rateEvidence =
             affected && schedule
               ? {
-                  line: affected.number,
-                  service: affected.code,
-                  modifiers: affected.modifiers,
-                  date: affected.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3'),
-                  location: item.form === '837P' ? affected.pos : item.facility,
-                  setting: item.form === '837P' ? 'PROFESSIONAL' : 'OUTPATIENT',
+                  ...submittedRateFields(item, affected),
                   schedule: policy.scheduleVersion,
                   from: schedule.effectiveFrom,
                   through: schedule.effectiveThrough,
@@ -618,7 +648,15 @@ export function createScheduleTasks(
             gate,
             plan,
           };
-          let fingerprint = digest({ receiptId, policyHash, evidence });
+          // Older paid tasks stored the payer control only in the link table.
+          // Keep signed tasks stable and retain F8 independently on new tasks.
+          const previousShape = digest({ receiptId, policyHash, evidence });
+          if (linkedOriginal && candidate && followup?.step !== 'VERIFY_ORIGINAL' &&
+              !replacement && !unpaidVoid && previousShape !== latest?.fingerprint)
+            Object.assign(evidence, { linkedControl: candidate.payerControl });
+          let fingerprint = 'linkedControl' in evidence
+            ? digest({ receiptId, policyHash, evidence })
+            : previousShape;
           // JSONB reorders object keys. Rebuild the prior advisory fields in their
           // original order and use the freshly verified claim facts for every other field.
           if (latest && rateEvidence && latest.fingerprint !== fingerprint) {
@@ -702,6 +740,10 @@ export function createScheduleTasks(
                   (review.outcome === 'CONFIRM_COMPARISON' && gate.status !== 'REVIEW_REQUIRED')))
             )
               throw Error('REVIEW_NOT_ALLOWED');
+            if (assignment && owner === 'pricing' && (await invalidCodingHistory(tx, policy, [{
+              submitted: item,
+              receipt: receiptId, ordinal, archive: receipt.sha256, assignmentHash: digest(assignment),
+            }])).size) throw Error('REVIEW_NOT_ALLOWED');
             if ((unpaidVoid || settlement) && assignment &&
                 (await invalidVoidHistory(tx, policy, [assignment])).size)
               throw Error('UNVERIFIED_VOID_HISTORY');

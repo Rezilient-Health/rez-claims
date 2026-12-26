@@ -9,7 +9,7 @@ export const rateCases = Object.freeze({
   signed: 'RATE_MISSING',
   competing: 'AMBIGUOUS_RATE',
 });
-export async function investigateRate(topic, provider, timeout = 65000) {
+export async function investigateRate(topic, provider, timeout = 65000, signal) {
   if (typeof topic !== 'string' || !Object.hasOwn(rateCases, topic)) throw Error('unknown_example');
   const decision = rateReviewTask(
     library,
@@ -42,7 +42,9 @@ export async function investigateRate(topic, provider, timeout = 65000) {
     provider,
     timeout,
     variant,
+    signal,
   );
+  signal?.throwIfAborted();
   const sources = exampleTask(decision.key, state, variant).evidence.sources;
   const verified =
     ['HUMAN_REVIEW', 'INSUFFICIENT'].includes(result.kind) &&

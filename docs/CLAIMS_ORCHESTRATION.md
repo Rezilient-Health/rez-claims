@@ -69,9 +69,15 @@ Every lab adapter returns one JSON object with scalar fields and optional lists 
 
 The single-line Benefits roster inspection uses its own stored instruction version. A lab protocol change must leave pending inspections usable while preserving the original source, revision, provider and role checks.
 
+## Comparison recovery
+
+The isolated comparison session allows ten seconds for an evidence read and sixty-five seconds for analysis by default. The host can supply shorter limits. A failed read leaves the specialist with the hold and no suggested lines. Obtain the missing source and start a fresh review. A failed adapter returns the verified line checks for manual follow-up. No automatic retry or claim write occurs.
+
+Switching mode or scope cancels the prior request when the session is queried again. The host closes the session at sign-out. Late results cannot restore a draft. A change to the employee, policy, source or claim invalidates a result before display. The roster example passes cancellation to the provider without adding employee or session data to the prompt. The stored Benefits roster inspection retains its original version.
+
 ## Running a second comparison in the lab
 
-The [comparison session](../packages/contracts/src/comparison.ts) takes a trusted snapshot and a read-only inspection function. It checks the current decision before inspection and again before releasing a result. Concurrent requests for the same decision share one inspection. The key includes organization, workspace, claim revision, role, session, policy, instruction version, operation, owner, question, affected lines and both source versions. Keep this key inside the service. Each session remembers only its most recent decision in memory. Discard the session on sign-out. Rebuild inspected history from authorized records when integrating a persistent source.
+The [comparison session](../packages/contracts/src/comparison.ts) takes a trusted snapshot and a read-only inspection function. It checks the current decision before inspection and again before releasing a result. Concurrent requests for the same decision share one inspection. The key includes organization, workspace, claim revision, role, session, policy, instruction version, operation, owner, question, affected lines and both source versions. Keep this key inside the service. Each session remembers only its most recent decision in memory. Call `close()` on sign-out to cancel pending work and retire the session. Rebuild inspected history from authorized records when integrating a persistent source.
 
 For a mixed result, keep each service date and citation with its own next step. Both manual and assisted review use `comparisonEvidence`. A match on one line cannot resolve another. The claim stays on hold. Run `node scripts/analysis/compare-roster.mjs partial` after building the contracts. Exit code 1 indicates manual review.
 
@@ -104,7 +110,7 @@ The [roster exercise](../scripts/analysis/compare-roster.mjs) accepts only fixed
 | active | One | Propose a dated provider recheck for Benefits |
 | expired | One | Propose requesting updated roster evidence |
 
-Only a trusted reader can supply the number of effective matches per line. The verifier requires one citation per affected line and checks the proposed action against those counts. In comparison v3, an authorized caller can omit the analyzer for manual review. A timeout, abstention or unsupported answer returns the same verified service dates, citations and next steps as manual review. Switching modes invalidates pending results. Incomplete or ambiguous input yields no line recommendations. Keep access controls in force in both modes. A late response is discarded. A proposal cannot clear a hold, send a request or establish a provider match.
+Only a trusted reader can supply the number of effective matches per line. The verifier requires one citation per affected line and checks the proposed action against those counts. In comparison v4, the employee must have comparison access. Only an explicit organization allowance and a selected analyzer enable assistance. Otherwise authorized staff compare the same lines manually. A timeout, abstention or unsupported answer returns the same verified service dates, citations and next steps as manual review. Switching modes invalidates pending results. Incomplete or ambiguous input yields no line recommendations. Keep access controls in force in both modes. A late response is discarded. A proposal cannot clear a hold, send a request or establish a provider match.
 
 ## Retrieval and model contract for the next integration
 
@@ -140,6 +146,22 @@ Run the guided suite and managed processing drill with disposable inputs to chec
 
 ## Assisted referral and specialist note audit
 
+Before a manual update or an assisted confirmation, the local claims service checks the revision sequence, signed referrals, transfers, specialist findings and returns under the claim batch lock. The latest assignment and open referral must agree with the current claim. If history is incomplete or predates signed review links, Operations must verify the source records before another decision. A restored owner field alone cannot authorize a transfer. Keep the original hold and do not resend a decision after an uncertain response without checking its audit entry.
+
 Operations stores a review confirmation before presenting the suggestion. To trace the final save, match the review ID on the REVIEWED row to the referral or note in the same claim history CSV. A reviewed row alone proves evidence inspection was confirmed. A decline ends that review. An unlinked historical note cannot establish a prior sign-off. Edited findings use the manual path. A referral, note or return never releases funds.
 
 Apply the assisted sign-off migration with the updated API and web client before accepting new assisted writes. Refresh existing sessions. Older clients cannot save unlinked assisted actions. Keep manual review available. No historical review ID is inferred from timing.
+
+## Repeat a claim review
+
+After building, run `node scripts/review-parity.mjs` with the disposable PostgreSQL service available. The full investigation drill includes this check. It restores the same generated batch for manual review, accepted guidance, declined guidance and an interrupted session. The interrupted path requires a new session before manual completion. These tests use the local decision contract without invoking an external model.
+
+| Finding | Specialist | Evidence to obtain or check |
+| --- | --- | --- |
+| Missing rate | Pricing | Dated schedule and applicable service |
+| Charge below allowance | Pricing | Submitted amount, allowance and policy |
+| Zero payment | Pricing | Rate and plan provision |
+| Provider missing | Benefits | Provider roster for the service date |
+| Eligibility unconfirmed | Benefits | Dated enrollment |
+
+Check for one referral, one specialist note and one confirmed return per claim. The actor, role, claim revision and confirmation must agree across paths. Assisted evidence reviews and declines remain distinct audit events. The specialist returns the finding to Claims Review. The original hold remains until the missing evidence is verified. Payment and remittance must remain inactive.

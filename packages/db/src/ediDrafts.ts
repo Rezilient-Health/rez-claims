@@ -1,7 +1,9 @@
 import {
   Certification,
   CertificationLog,
+  CertificationRecord,
   verifyEntry,
+  certificationStream,
   Settings,
   EdiChange,
   EdiVersion,
@@ -77,7 +79,7 @@ async function evidence(tx: Prisma.TransactionClient, drafts: EdiVersion[]) {
   const streams = new Map<string, Certification[]>();
   return CertificationLog.parse(
     rows.map((r) => {
-      const entry = Certification.parse(r.entry);
+      const entry = CertificationRecord.parse(r.entry);
       const draft = drafts.find(
         (d) => ediKey(d.profile) === r.profile_key && d.version === r.version,
       );
@@ -94,7 +96,7 @@ async function evidence(tx: Prisma.TransactionClient, drafts: EdiVersion[]) {
       const id = JSON.stringify([r.profile_key, r.version, r.format]);
       const stream = streams.get(id) ?? [];
       const at = r.at.toISOString();
-      verifyEntry(draft, stream, entry, at.slice(0, 10));
+      verifyEntry(draft, stream, entry, at.slice(0, 10), 'history');
       stream.push(entry);
       streams.set(id, stream);
       return { entry, actor: r.actor, at };
@@ -128,14 +130,13 @@ export function ediDrafts(db: PrismaClient) {
           const settings = await tx.local_settings.findUnique({ where: { id: 1 } });
           if (entry.settingsRevision !== (settings?.version ?? 0)) throw Error('STALE_EDI_DRAFT');
           const log = await evidence(tx, drafts);
-          const entries = log
-            .map((e) => e.entry)
-            .filter(
-              (e) =>
-                e.key === entry.key && e.version === entry.version && e.format === entry.format,
-            );
+          // The advisory lock covers every direction and revision of this profile.
+          const stream = certificationStream(log, draft, entry.format, entry.settingsRevision);
+          const entries = stream.log.map(e => e.entry);
           const timestamps = await tx.$queryRaw<{ now: Date }[]>`SELECT CURRENT_TIMESTAMP AS now`;
           verifyEntry(draft, entries, entry, timestamps[0]!.now.toISOString().slice(0, 10));
+          if (entry.action !== 'prepare' && (stream.conflict || stream.references.has(entry.reference)))
+            throw Error('INVALID_EVIDENCE');
           const row = await tx.edi_certification.create({
             data: {
               profile_key: entry.key,

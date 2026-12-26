@@ -171,6 +171,32 @@ await browserSandbox((lab) =>
           assert.equal((await store.planLibrary()).events.length,1);
           await assert.rejects(store.planChange(link, 'finance'));
           const firstPreview = await store.planImpact(proposal.id, 'sandbox');
+          const damagedReply = async (check) => {
+            const {rows:[saved]} = await lab.db.query(
+              "SELECT id,review_digest FROM audit_events WHERE entity_id=$1 AND action='PLAN_EVIDENCE_VERIFY'",
+              [conflict.id]);
+            await lab.db.query('ALTER TABLE audit_events DISABLE TRIGGER preserve_review_link, DISABLE TRIGGER preserve_plan_event');
+            try {
+              await lab.db.query("UPDATE audit_events SET review_digest=repeat('0',64) WHERE id=$1",[saved.id]);
+              await check();
+            } finally {
+              await lab.db.query('UPDATE audit_events SET review_digest=$2 WHERE id=$1',[saved.id,saved.review_digest]);
+              await lab.db.query('ALTER TABLE audit_events ENABLE TRIGGER preserve_review_link, ENABLE TRIGGER preserve_plan_event');
+            }
+          };
+          await damagedReply(async () => {
+            const preview = await store.planImpact(proposal.id, 'sandbox');
+            const affected = preview.rows.find(row=>row.claim===conflict.id);
+            assert.equal(affected.status,'unresolved');
+            assert.doesNotMatch(affected.comparison.nextCheck,/Section B6/);
+            assert.match(affected.comparison.nextCheck,/Admin/);
+            assert.equal(affected.comparison.afterCents,null);
+            assert.deepEqual(preview.rows.filter(r=>r.claim!==conflict.id),firstPreview.rows.filter(r=>r.claim!==conflict.id));
+            assert.notEqual(preview.digest,firstPreview.digest);
+            await assert.rejects(store.planChange({action:'publish',confirmed:true,target:proposal.id,
+              digest:firstPreview.digest},'sandbox'),/STALE/);
+          });
+          assert.deepEqual(await store.planImpact(proposal.id,'sandbox'),firstPreview);
           const different = firstPreview.rows.find(row=>row.claim===conflict.id);
           assert.equal(different.linked,false);
           assert.equal(different.reason,'Verified claim provision differs from the proposal');
@@ -672,6 +698,27 @@ await browserSandbox((lab) =>
             assert.ok(queue.every(r=>r.service==='VISIT'||r.service==='ZERO'));
             return queue.filter(r=>r.service==='ZERO');
           };
+          await damagedReply(async () => {
+            const current = await zeroRechecks();
+            assert.equal(current.length,2);
+            assert.ok(!current.some(r=>r.claim===conflict.id));
+          });
+          const decisionSnapshot = (await lab.db.query(
+            "SELECT id,impact_snapshot FROM local_plan_events WHERE request=$1 AND action='publish'",[restored.request])).rows[0];
+          await lab.db.query('ALTER TABLE local_plan_events DISABLE TRIGGER preserve_plan_history');
+          try {
+            await lab.db.query(
+              `UPDATE local_plan_events SET impact_snapshot=jsonb_set(impact_snapshot,'{line,reference,section}','"OTHER"')
+                WHERE id=$1`,[decisionSnapshot.id]);
+            await assert.rejects(store.planDecision(decisionSnapshot.id,'sandbox'));
+            await assert.rejects(store.planHistory(claim.id,'reviewer'),/STALE/);
+            assert.equal((await zeroRechecks()).length,0);
+          } finally {
+            await lab.db.query('UPDATE local_plan_events SET impact_snapshot=$1 WHERE id=$2',
+              [decisionSnapshot.impact_snapshot,decisionSnapshot.id]);
+            await lab.db.query('ALTER TABLE local_plan_events ENABLE TRIGGER preserve_plan_history');
+          }
+          assert.deepEqual(await store.planHistory(claim.id,'reviewer'),history);
           // Alter disposable records only after verifying the entire financial fingerprint.
           // Both patients have the same plan and service period, but the signed review was for one person.
           assert.notEqual(claim.personId,professional.personId);
@@ -790,6 +837,29 @@ await browserSandbox((lab) =>
             if (process.env.PLAN_SHOTS) await card.screenshot({path: process.env.PLAN_SHOTS+'provisions-'+width+'.png'});
           }
           assert.deepEqual((await lab.db.query('SELECT owner,escalated,reasons,version FROM local_claims WHERE id=$1',[claim.id])).rows[0], intact);
+          // Restore a publication whose decision points to a different revision.
+          const broken = randomUUID();
+          await lab.db.query(
+            `INSERT INTO local_plan_events (id,request,version,actor,action,line)
+             VALUES ($1,$1,6,'benefits','propose',$2)`, [broken, competingLine]);
+          await lab.db.query(
+            `INSERT INTO local_plan_events (request,version,actor,action,line,impact_snapshot)
+             VALUES ($1,7,'admin','publish',$2,$3)`, [broken, competingLine, {...competingImpact,target:broken,version:7}]);
+          const blocked = await store.planFinding(claim.id, 'reviewer');
+          assert.equal(blocked.publicationMismatch, true);
+          assert.equal(blocked.canLink, false);
+          for (const key of ['reference','conflicts','request','linked','draftBase']) assert.equal(blocked[key], undefined);
+          for (const width of [1440, 320]) {
+            await page.setViewportSize({width,height:900});
+            await open(0);
+            await page.locator('.local-launch').first().waitFor({state:'attached'});
+            if (await button('Claim actions').isVisible()) await button('Claim actions').click();
+            const card = page.locator('.plan-route:visible').filter({hasText:'reconcile the publication'}).first();
+            await card.waitFor();
+            assert.equal(await card.locator('details,a').count(),0);
+            assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(process.env.PLAN_SHOTS) await card.screenshot({path:process.env.PLAN_SHOTS+'publication-'+width+'.png'});
+          }
           console.log(
             'Scoped proposal, explicit claim links, role gates, rejection, comparison and unchanged claims passed.',
           );

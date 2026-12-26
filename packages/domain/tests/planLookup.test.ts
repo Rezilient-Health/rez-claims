@@ -176,3 +176,49 @@ test('dated conflict evidence excludes replaced terms, unrelated services and fu
   assert.equal(resolvePlan(history, [coverage, coverage], query).conflicts, undefined);
   assert.equal(resolvePlan(history, [coverage], { ...query, date: start }).version, 2);
 });
+
+test('a publication must match its proposal before it can replace a dated rule', () => {
+  const later = version(2, '2026-01-15T00:00:00Z');
+  const proposal = later[0]!;
+  const approval = later[1]!;
+  for (const change of [
+    { version: 3 },
+    { at: coverage.recordedAt },
+    { line: { ...approval.line, service: 'OTHER' } },
+    { line: { ...approval.line, reference: { ...approval.line.reference, section: 'DIFFERENT' } } },
+  ]) {
+    const history = [...events.slice(0, 2), proposal, { ...approval, ...change }];
+    for (const order of [history, [...history].reverse()]) {
+      const result = resolvePlan(order, [coverage], input);
+      assert.equal(result.status, 'Conflicting provisions');
+      assert.equal(result.request, undefined);
+      assert.equal(result.reference, undefined);
+      assert.equal(result.conflicts, undefined);
+      assert.equal(resolvePlan(order, [coverage], { ...input, service: 'UNRELATED' }).status,
+        'Missing provision');
+    }
+  }
+});
+
+test('missing and contradictory publication history holds only the affected scope at the cutoff', () => {
+  const published = events[1]!;
+  const rejection: PlanEvent = {
+    ...published, id: crypto.randomUUID(), action: 'reject', at: '2026-02-02T00:00:00Z',
+  };
+  const approvalOnly = resolvePlan([published], [coverage], input);
+  assert.equal(approvalOnly.publicationMismatch, true);
+  const history = [rejection, ...events];
+  assert.equal(resolvePlan(history, [coverage], input).version, 1);
+  assert.equal(resolvePlan(history, [coverage], {
+    ...input, asOf: rejection.at,
+  }).publicationMismatch, true);
+  const another = { ...coverage, group: 'SYN-B' };
+  const otherDecision = { ...published, line: { ...published.line, group: another.group } };
+  for (const enrolled of [coverage, another]) {
+    const finding = resolvePlan([events[0]!, otherDecision], [enrolled], input);
+    assert.deepEqual(finding, {
+      group: enrolled.group, plan, status: 'Conflicting provisions', publicationMismatch: true,
+    });
+  }
+  assert.equal(resolvePlan([published], [another], input).status, 'Missing version');
+});

@@ -92,12 +92,22 @@ function fixture(id: string, person: string | null, dates = [start]) {
   };
 }
 
-// Allow the claim read and the batch-scoped identity check only.
+// Allow claim, batch identity and claim-scoped correspondence reads only.
 function reader(...claims: ReturnType<typeof fixture>[]) {
   return {
     local_claims: { findMany: async () => claims },
     $queryRaw: async (sql: TemplateStringsArray, _join: unknown, _filter: unknown, batches: { values: string[][] }) => {
-      assert.match(sql.join(' '), /SELECT id, problems/);
+      const text = sql.join(' ');
+      if (text.includes('FULL JOIN events USING(event)')) {
+        assert.match(text, /FROM local_review_actions r\s+WHERE r.claim_id=ANY/);
+        assert.match(text, /FROM audit_events e\s+WHERE e.entity_id=ANY/);
+        assert.match(text, /review_fingerprint\(update_row,audit_row\)/);
+        assert.doesNotMatch(text, /\b(INSERT|UPDATE|DELETE|MERGE|CALL)\b/i);
+        assert.deepEqual(_join, claims.map(c => c.id));
+        assert.deepEqual(_filter, _join);
+        return [];
+      }
+      assert.match(text, /SELECT id, problems/);
       assert.deepEqual(batches.values, [[...new Set(claims.map(c => c.batch_id))]]);
       return claims.filter(c => !c.person_id).map(c => ({ id: c.id, problems: ['MISSING_LINK'] }));
     },

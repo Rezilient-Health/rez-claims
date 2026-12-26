@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { ReportResult, reportCsv } from '@rez-claims/contracts';
+import { ReportResult, reportCsv, reportAgreement } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { sampleReport, projectReport, verifyReportOwners } from '@rez-claims/domain';
 
@@ -240,6 +240,9 @@ test('a shared encounter needs one patient across sites before any audience is p
     const valid = projectReport(filter, [source, other], []);
     assert.equal(valid.totals.claims, 2);
     assert.equal(valid.totals.encounters, 1);
+    const fewerClaims = projectReport(filter, [source], []);
+    assert.notDeepEqual(fewerClaims.totals, valid.totals);
+    assert.deepEqual(reportAgreement(fewerClaims), reportAgreement(valid));
     assert.throws(() => projectReport({ ...filter, site: 'north' }, [source, { ...other, person: 'SYN-P2' }], []));
   }
   const report = projectReport({ ...q, audience: 'carrier' }, [
@@ -293,4 +296,22 @@ test('carrier and stop-loss rows must reconcile to each selected person even wit
   const shifted = ReportResult.parse({ ...stop, participants: stop.participants.map((row, i) =>
     ({ ...row, liability: row.liability + (i ? 1 : -1) })) });
   assert.throws(() => verifyReportOwners(shifted, evidence), /OWNER_MISMATCH/);
+});
+
+test('agreement binds disclosure terms and fields without copying report rows', () => {
+  const scopes = new Set<string>();
+  for (const change of [
+    {}, { site: 'north' }, { group: 'SYN-B' }, { audience: 'carrier' },
+    { audience: 'stop-loss' }, { basis: 'payment' }, { from: '2026-02-01' }, { through: '2026-01-31' },
+  ] as const) {
+    const report = sampleReport({ ...q, ...change });
+    const agreement = reportAgreement(report);
+    assert.deepEqual(agreement.fields, reportCsv(report).split('\r\n')[0]!.split(','));
+    assert.equal(agreement.recipient, report.disclosure.recipient);
+    assert.equal(agreement.purpose, report.disclosure.purpose);
+    assert.doesNotMatch(JSON.stringify(agreement), /SYN-[PEC][0-9]|"totals"|"detail"|"participants"/);
+    assert.ok(!scopes.has(JSON.stringify(agreement)));
+    scopes.add(JSON.stringify(agreement));
+    assert.deepEqual(reportAgreement({ ...report, bySite: [...report.bySite].reverse() }), agreement);
+  }
 });

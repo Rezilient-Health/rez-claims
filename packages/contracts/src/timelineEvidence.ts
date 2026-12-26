@@ -81,6 +81,17 @@ function reviewOutcome(update: Claim['updates'][number], action: string) {
   return [update.action === 'ESCALATE' ? 'Escalated' : 'Assigned', ''];
 }
 
+// These lifecycle events are written only by the worker. A staff member
+// requesting an export or triggering a run is not the actor of those events.
+const workerEvents = new Set([
+  'ACCEPTED_AND_QUEUED', 'INTAKE_REJECTED', 'REVIEW_HELD',
+  'REVIEW_REQUIRED', 'PRICING_EXHAUSTED', 'REMITTANCE_SENT',
+]);
+
+export function validClaimAttribution(action: string, actor: string, employee: string | null) {
+  return workerEvents.has(action) ? actor === 'worker' && !employee : actor !== 'worker';
+}
+
 // The server quotes every cell and rejects embedded line breaks.
 export function matchesTimeline(text: string, claim: LocalRuns[number]['claims'][number], full: boolean) {
   const rows = text.split('\r\n');
@@ -132,6 +143,7 @@ export function matchesTimeline(text: string, claim: LocalRuns[number]['claims']
       receiptSeen = true;
     } else if (origin === 'Claim') {
       const entry = actions.get(rev);
+      if (!role || !validClaimAttribution(action, role, employee ?? null)) return false;
       if (!entry || !event || entry.action !== action || entry.actor !== role || entry.at !== at ||
           linked !== source || amount !== String(entry.amount ?? '') ||
           result !== (action === '999_ACCEPTED' ? 'Acknowledged by gateway' : action.replaceAll('_', ' '))) return false;

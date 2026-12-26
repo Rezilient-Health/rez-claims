@@ -8,6 +8,8 @@ type Evidence = ReturnType<typeof dailyReport>['evidence'];
 
 function filterLabel(issue: string) {
   switch (issue) {
+    case 'Approved amount exceeds billed charges':
+      return 'Above billed charges';
     case 'Approval or reservation actor ID missing':
       return 'Missing actor ID';
     case 'Batch approval list missing':
@@ -64,6 +66,13 @@ export function PaymentEvidence({ evidence }: { evidence: Evidence }) {
         <div className="op-line" key={row.id}>
           <div className="evidence-reasons">
             <strong>{reasons.join(' · ')}</strong>
+            {reasons.includes('Approved amount exceeds billed charges') &&
+              row.billed !== null && row.amount !== null && (
+                <div>
+                  Billed {money(row.billed)} · Approved {money(row.amount)} · Excess{' '}
+                  {money(row.amount - row.billed)}
+                </div>
+              )}
             <div>
               {human(row.scenario.replaceAll('-', ' '))} · Claim {row.id.slice(0, 8)} · Run{' '}
               {row.batch.slice(0, 8)}

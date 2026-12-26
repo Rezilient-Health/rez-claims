@@ -42,6 +42,8 @@ const cases = [
   ['siblings', 'P', { siblings: true }, 'professional', 'prior replace'],
   ['collision', 'P', { collision: true }, 'repair professional', 'repair professional'],
   ['drug-detail', 'P', { drug: true }, 'drug professional'],
+  ['duplicate-line-control', 'P', { extra: true, reuse: true }, 'repair professional'],
+  ['facility-duplicate-line-control', 'I', { extra: true, reuse: true }, 'repair outpatient'],
 ];
 function claim(form, ref, opt) {
   const i = form === 'I',
@@ -100,7 +102,8 @@ function claim(form, ref, opt) {
     'REF*6R*' + ref + '-A',
     ...(opt.drug ? ['LIN**N4*00000000000', 'CTP****1*UN'] : []),
     ...(opt.extra
-      ? ['LX*2', 'SV1*HC:71046*50*UN*1***1', 'DTP*472*D8*20261208', 'REF*6R*' + ref + '-B']
+      ? ['LX*2', i ? 'SV2*0450*HC:99283*50*UN*1' : 'SV1*HC:71046*50*UN*1***1',
+         'DTP*472*D8*20261208', 'REF*6R*' + ref + (opt.reuse ? '-A' : '-B')]
       : []),
   ];
 }

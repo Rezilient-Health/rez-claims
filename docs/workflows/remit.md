@@ -20,10 +20,17 @@ J -->|No| K[Retain test evidence without delivery]
 J -->|Yes| Proof{Finance approval, timing and any outbound copy match the archived 835?}
 Proof -->|Missing or disputed| O
 Proof -->|Verified or first release| N{Payment trace and interchange control still paired across both indexes?}
-N -->|New pair| C[Rezilient places 835 in outbound S3]
-N -->|Existing release| L
+N -->|New pair| Pending{Same pending 835 and any required exchange retry authorized?}
+Pending -->|No| Hold[Operations checks queued document and retry history before another attempt]
+Pending -->|Yes| C[Rezilient places 835 in outbound S3]
+N -->|Existing release| Retry{Digest and one worker publication match this route without employee attribution?}
+Retry -->|Yes| L
+Retry -->|No| Inspect
 N -->|Conflicting pair| O[Finance checks archived approval and holds delivery]
-C --> Clock[Record release and reply deadline against verified file]
+C --> Confirm{Current document, approval and transport digest still agree?}
+Confirm -->|No| Inspect[Withhold confirmation. Operations checks existing bytes before recovery]
+Inspect --> Hold
+Confirm -->|Yes| Clock[Record release and reply deadline against verified file]
 Clock --> D{Separate pickup evidence matches file, digest and trace?}
 D -->|Missing or late| L[Operations checks the original delivery without resending]
 L --> D

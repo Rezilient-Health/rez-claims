@@ -1195,7 +1195,7 @@ await browserSandbox(async ({ url, db, root }) => {
           [pr.taskId],
         )
       ).rows,
-    });
+    }, db);
     // Admin activates a new schedule after intake checked the prior quarantine.
     const stages = [];
     const activeBefore = await w.activeRevision();
@@ -1759,6 +1759,115 @@ await browserSandbox(async ({ url, db, root }) => {
               entity_id: e.revision === 5 ? (source ? resumedSource : mapping).taskId : row.taskId,
             })),
           );
+          // Simulate a damaged restore only in this disposable database.
+          const requestId = follow(row).requestId;
+          const verifyHold = async () => {
+            const inbox = await w.inbox(signer, row.fingerprint);
+            const held = inbox.rows.find(r => r.taskId === row.taskId);
+            assert.equal(held.reason, 'VERIFY_CODING_HISTORY');
+            assert.deepEqual(held.codingHistory, []);
+            assert.deepEqual(held.matches, []);
+            assert.equal(held.guidance, null);
+            assert.equal(inbox.rows.filter(r => r.reason === held.reason).length, 1);
+            await assert.rejects(w.command(signer, request(row)), /REVIEW_NOT_ALLOWED/);
+          };
+          // The request can predate the currently selected schedule revision.
+          // Keep the task and signatures intact while changing only its saved line evidence.
+          const saved = (await db.query(
+            'SELECT evidence FROM local_schedule_tasks WHERE id=$1', [requestId])).rows[0].evidence;
+          const replaceEvidence = evidence => db.query(
+            'UPDATE local_schedule_tasks SET evidence=$2 WHERE id=$1', [requestId, evidence]);
+          await db.query('ALTER TABLE local_schedule_tasks DISABLE TRIGGER preserve_schedule_tasks');
+          try {
+            for (const patch of [
+              {service: 'WRONG'}, {modifiers: ['XX']}, {date: '2000-01-01'},
+              {location: 'INVALID'}, {setting: saved.form === '837P' ? 'OUTPATIENT' : 'PROFESSIONAL'},
+            ]) {
+              await replaceEvidence({...saved, rateEvidence: {...saved.rateEvidence, ...patch}});
+              await verifyHold();
+              if (source && patch.service) {
+                await page.reload();
+                const selected = panel.locator('.schedule-row').filter({hasText: row.taskId.slice(0,8)});
+                await selected.click();
+                await panel.getByText('Coding history could not be verified').waitFor();
+                await selected.click();
+                await filter.selectOption('Waiting');
+                await selected.getByText(/Operations review needed/).waitFor();
+                assert.equal(await panel.getByLabel('Finding', {exact:true}).count(), 0);
+                await selected.click();
+                await panel.getByText('Coding history could not be verified').waitFor();
+              }
+            }
+            for (const patch of [{units:'9999'}, {billedCents: -1}, {dates: []}]) {
+              const lines = saved.lines.map(l => l.line === saved.rateEvidence.line ? {...l, ...patch} : l);
+              await replaceEvidence({...saved, lines});
+              await verifyHold();
+            }
+            await replaceEvidence({...saved, form: saved.form === '837P' ? '837I' : '837P'});
+            await verifyHold();
+          } finally {
+            await replaceEvidence(saved);
+            await db.query('ALTER TABLE local_schedule_tasks ENABLE TRIGGER preserve_schedule_tasks');
+          }
+          const restored = (await w.inbox(signer, row.fingerprint)).rows.find(r => r.taskId === row.taskId);
+          assert.deepEqual(restored.codingHistory, updated.codingHistory);
+          assert.equal(restored.archiveCheck, 'VERIFIED');
+          await db.query('ALTER TABLE audit_events DISABLE TRIGGER preserve_schedule_audit');
+          const changeRole = role => db.query(
+            'UPDATE audit_events SET employee_role=$2 WHERE id=(SELECT event_id FROM local_coding_events WHERE request_id=$1 AND sequence=5)',
+            [requestId, role]);
+          try {
+            await changeRole('finance');
+            await verifyHold();
+            if (source) {
+              await page.reload();
+              await panel.locator('.schedule-row').filter({ hasText: row.taskId.slice(0, 8) }).click();
+              const alert = panel.getByRole('alert').filter({ hasText: 'Coding history could not be verified' });
+              await alert.waitFor();
+              assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
+              for (const width of [320, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+                if (process.env.SCOPE_SHOTS) await alert.screenshot({
+                  path: process.env.SCOPE_SHOTS + 'coding-hold-' + width + '.png',
+                });
+              }
+            }
+          } finally {
+            await changeRole('pricing');
+            await db.query('ALTER TABLE audit_events ENABLE TRIGGER preserve_schedule_audit');
+          }
+          if (source) {
+            await panel.getByRole('button', { name: 'Recheck coding history' }).click();
+            await box.getByText(/Only this request is closed/).waitFor();
+          }
+          await db.query('ALTER TABLE local_coding_events DISABLE TRIGGER preserve_coding_events');
+          const sequence = (from, to) => db.query(
+            'UPDATE local_coding_events SET sequence=$3 WHERE request_id=$1 AND sequence=$2', [requestId, from, to]);
+          try {
+            await sequence(4, 6);
+            await verifyHold();
+          } finally {
+            await sequence(6, 4);
+            await db.query('ALTER TABLE local_coding_events ENABLE TRIGGER preserve_coding_events');
+          }
+          // A missing last event leaves no sequence gap. Its audit signature must still block review.
+          await db.query('ALTER TABLE local_coding_events DISABLE TRIGGER preserve_coding_events');
+          try {
+            const removed = await db.query(
+              'DELETE FROM local_coding_events WHERE request_id=$1 AND sequence=5 RETURNING event_id,task_id', [requestId]);
+            const [{ event_id, task_id }] = removed.rows;
+            try {
+              await verifyHold();
+            } finally {
+              await db.query(
+                "INSERT INTO local_coding_events(event_id,task_id,request_id,sequence,result) VALUES ($1,$2,$3,5,'CLOSED')",
+                [event_id, task_id, requestId]);
+            }
+          } finally {
+            await db.query('ALTER TABLE local_coding_events ENABLE TRIGGER preserve_coding_events');
+          }
+          assert.deepEqual((await w.inbox(signer)).rows.find(r => r.taskId === row.taskId), updated);
           await assert.rejects(
             db.query('DELETE FROM local_coding_events WHERE request_id=$1', [
               follow(row).requestId,
@@ -1776,7 +1885,7 @@ await browserSandbox(async ({ url, db, root }) => {
     );
     // Independent intake configurations can never see one another in the
     // settings validator. The persisted control must still identify one original.
-    const freshVoid = async (serial, original, payerControl) => {
+    const freshVoid = async (serial, original, payerControl, checkRestore = false) => {
       const bytes = Buffer.from(file('P-void').toString()
         .replaceAll('000000932', serial).replace('SYN-ORIGINAL', payerControl));
       const sha256 = hash(bytes);
@@ -1793,6 +1902,39 @@ await browserSandbox(async ({ url, db, root }) => {
         await managedTick(fresh, receipts, { readVerifiedArchive })();
         const result = await fresh.workspace.process(id, 1);
         assert.equal((await fresh.workspace.process(id, 1)).taskId, result.taskId);
+        if (checkRestore) {
+          assert.equal(result.evidence.followup, 'CONFIRM_VOID');
+          const originalLink = (await db.query(
+            'SELECT * FROM local_original_links WHERE task_id=$1', [result.taskId])).rows[0];
+          await db.query('ALTER TABLE local_original_links DISABLE TRIGGER preserve_original_links');
+          try {
+            // A restored lookup with two unrelated identifiers evades both key searches.
+            const update = ({organization, employer_group, form, original, payer_control}) => db.query(
+              'UPDATE local_original_links SET organization=$2,employer_group=$3,form=$4,original=$5,payer_control=$6 WHERE task_id=$1',
+              [result.taskId, organization, employer_group, form, original, payer_control]);
+            for (const mismatch of [
+              {original:'SYN-OTHER-ID', payer_control:'SYN-OTHER-CONTROL'},
+              {form:'837I'}, {organization:'SYN-OTHER'}, {employer_group:'SYN-OTHER'},
+            ]) {
+              assert.equal((await update({...originalLink, ...mismatch})).rowCount, 1);
+              const held = await fresh.workspace.process(id, 1);
+              assert.equal(held.evidence.followup, 'VERIFY_ORIGINAL');
+              assert.equal(held.evidence.owner, 'reviewer');
+              assert.ok(!held.evidence.unpaidVoid && !held.evidence.settlement);
+              assert.equal((await fresh.workspace.process(id, 1)).taskId, held.taskId);
+            }
+            assert.equal((await update(originalLink)).rowCount, 1);
+          } finally {
+            await db.query('ALTER TABLE local_original_links ENABLE TRIGGER preserve_original_links');
+          }
+          const recovered = await fresh.workspace.process(id, 1);
+          assert.equal(recovered.evidence.followup, 'CONFIRM_VOID');
+          assert.equal((await fresh.workspace.process(id, 1)).taskId, recovered.taskId);
+          const restored = await db.query(
+            'SELECT l.* FROM local_original_links l JOIN local_schedule_tasks t ON t.id=l.task_id WHERE t.receipt_id=$1 AND t.ordinal=1',
+            [id]);
+          assert.deepEqual(restored.rows, [originalLink]);
+        }
         return result;
       } finally {
         await fresh.close();
@@ -1809,6 +1951,35 @@ await browserSandbox(async ({ url, db, root }) => {
       assert.ok(!result.evidence.unpaidVoid && !result.evidence.settlement);
       assert.deepEqual(result.evidence.gate.matches, []);
     }
+    // A partial restore can omit the lookup while preserving the immutable task.
+    // A second receipt must never take ownership of that historical pair.
+    await freshVoid('000009949', 'SYN-RESTORE', 'SYN-RESTORE-F8', true);
+    const historical = await freshVoid('000009950', 'SYN-HIST', 'SYN-HIST-F8');
+    assert.equal(historical.evidence.followup, 'CONFIRM_VOID');
+    await db.query('ALTER TABLE local_original_links DISABLE TRIGGER preserve_original_links');
+    try {
+      assert.equal((await db.query('DELETE FROM local_original_links WHERE task_id=$1', [historical.taskId])).rowCount, 1);
+      assert.equal((await db.query(
+        "DELETE FROM local_original_links WHERE original='SYN-P' AND payer_control='SYN-ORIGINAL'",
+      )).rowCount, 1);
+    } finally {
+      await db.query('ALTER TABLE local_original_links ENABLE TRIGGER preserve_original_links');
+    }
+    for (const [serial, original, f8] of [
+      ['000009951', 'SYN-HIST', 'SYN-HIST-F8'],
+      ['000009952', 'SYN-HIST', 'SYN-NEW-F8'],
+      ['000009953', 'SYN-OTHER', 'SYN-HIST-F8'],
+      ['000009954', 'SYN-OTHER-PAID', 'SYN-ORIGINAL'],
+    ]) {
+      const held = await freshVoid(serial, original, f8);
+      assert.equal(held.evidence.followup, 'VERIFY_ORIGINAL');
+      assert.equal(held.evidence.owner, 'reviewer');
+      assert.ok(!held.evidence.unpaidVoid && !held.evidence.settlement);
+      assert.deepEqual(held.evidence.gate.matches, []);
+    }
+    assert.equal((await db.query(
+      "SELECT task_id FROM local_original_links WHERE original='SYN-HIST' OR payer_control='SYN-HIST-F8'",
+    )).rowCount, 0);
     const afterOffset = await freshVoid('000009946', 'SYN-VOID-OLD', 'SYN-VOID');
     assert.equal(afterOffset.evidence.followup, 'VERIFY_PRIOR_FINANCES');
     assert.equal(afterOffset.evidence.owner, 'finance');

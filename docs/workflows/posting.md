@@ -2,11 +2,18 @@
 
 ```mermaid
 flowchart TD
+Examples[Generated 837 and 835 comparison only] --> Keys{Valid references and distinct modifiers within the limit of four?}
+Keys -->|No| Stop[Stop comparison and inspect source fields]
+Keys -->|Yes| Compare[Compare references and amounts without inferring Epic posting]
 A[Finance retrieves archived 835 and separate HB or PB report] --> B{Authorized source and matching batch?}
 B -->|Missing or conflicting| C[Request corrected posting evidence]
-B -->|Yes| Refs{One observation time per report with independent report, workqueue and event IDs?}
+B -->|Yes| Window{Local observation from 835 send through Finance review, including fractional seconds?}
+Window -->|No| C
+Window -->|Yes| Refs{One observation time per report with independent report, workqueue and event IDs?}
 Refs -->|No| C
-Refs -->|Yes| D[Match TRN02, CLP01, CLP07 and REF 6R to the dated report]
+Refs -->|Yes| Staff{Posting IDs distinct from current and prior Finance staff IDs?}
+Staff -->|No| C
+Staff -->|Yes| D[Match TRN02, CLP01, CLP07 and REF 6R to the dated report]
 D --> Service{Procedure, ordered modifiers, date, units and applicable revenue match?}
 Service -->|No| Seen[Identify SVC or DTM differences and keep observed cents unallocated]
 Seen --> F
@@ -17,14 +24,16 @@ Queue -->|No| V[Compare SVC03 payment with each CO 45 and PR 3 adjustment separa
 V --> E{All services and adjustments match?}
 E -->|Missing or unmatched| F[Preserve unmatched rows, withhold totals and trace the Epic workqueue]
 E -->|Partial, zero or excess| G[Investigate payment discrepancy]
-T{Verified earlier report for this service and event?}
+T{Verified earlier posting for this service and event with no open workqueue?}
 T -->|No| C
 T -->|Yes| H[Compare original posted amount and independent bank return]
 E -->|Full| History{Approval, reservation, settlement, 835 release and acknowledgment verified before reconciliation?}
 History -->|Missing, conflicting or reused| Conflict[Route disputed history to Finance under RP-1802 and withhold sign-off]
 Conflict --> C
-History -->|Yes| I[Compare submitted charges, allowance, ledger, bank, 835 and posted amounts]
-I --> Independent{Posting source and events independent of batch, claim, document and bank IDs?}
+History -->|Yes| Actors{Designated reviewer approved before designated approver reserved funds?}
+Actors -->|No| Conflict
+Actors -->|Yes| I[Compare submitted charges, allowance, ledger, bank, 835 and posted amounts]
+I --> Independent{Posting report, workqueue and events independent of batch, claim, document, reservation and payment evidence IDs?}
 Independent -->|No| C
 Independent -->|Yes| J{All amounts agree?}
 J -->|No| G

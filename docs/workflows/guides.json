@@ -98,12 +98,12 @@
       [
         "Integrations",
         "Preserve the original",
-        "Verify the archive, original receipt and ordered control events before retry. Ask Operations to investigate disputed history. Quarantine changed sources."
+        "Check the archive, receipt and system events. Verify the original owner of any reused control before retry. Operations investigates disputed history. Quarantine changed sources."
       ],
       [
         "Claims Operations",
         "Check acceptance",
-        "Review envelope, transaction and claim results. Match each delivery to exactly one worker publication for that document. Investigate conflicting records before retry."
+        "Verify receipt history and the source digest. Match each response to one worker publication. Investigate conflicting employee attribution before retry."
       ]
     ],
     "question": "Can the claim enter processing?",
@@ -127,7 +127,7 @@
       [
         "Claims Operations",
         "Check supported scope",
-        "Check the employer, setting and enabled claim types before considering pricing."
+        "Check the employer, setting and enabled claim types. Request a corrected 837 if a supplied 6R is blank, repeated or shared by two lines on this claim."
       ],
       [
         "Claims Review",
@@ -185,7 +185,7 @@
       [
         "Benefits",
         "Compare enrollment",
-        "Check the patient, subscriber relationship, group and dates. If a mixed visit fails verification, ask Operations to check the original segment before using that history."
+        "Check the patient, subscriber, group and dates. A change in ID case cannot start overlapping coverage. Ask Operations to check the original segment for an unverified mixed visit."
       ],
       [
         "Claims Review",
@@ -296,17 +296,17 @@
       [
         "Administrator",
         "Validate the version",
-        "Check source, version, signature, effective dates and scope before enabling the schedule."
+        "Verify dates, scope and rates against signed terms. Restore missing entry order before activation. Refer conflicting original IDs or F8 controls on the same receipt to Claims Review."
       ],
       [
         "Finance · Rate review",
         "Compare the lines",
-        "Match supported services and verify amendments. For corrections, preserve the original and compare both versions."
+        "Verify both versions, amendments and the original bill type, including removed services. Hold for Operations if a request differs from the archived 837 or replies and signatures conflict."
       ],
       [
         "Finance",
         "Check prior exposure",
-        "Compare bank, 835 and posting records. Require independent approval before any correction or recovery."
+        "Verify a positive obligation and settlement before comparing the 835 and posting. Match every signed dispute action to its result. Ask Operations to restore missing results before independent approval."
       ]
     ],
     "question": "Can the correction be recorded once?",
@@ -364,7 +364,7 @@
       [
         "Benefits or Claims Review",
         "Check plan authority",
-        "Identify the provision or obtain written clarification externally. Confirm the request wording and keep the hold."
+        "Check replies against the audit trail and publication against the proposal. Keep disputed claims on hold during clarification. Recheck only verified findings."
       ]
     ],
     "question": "Is zero payment supported by a verified rule?",
@@ -383,12 +383,12 @@
       [
         "Claims Review",
         "Identify the issue",
-        "Open the claim from team work or activity. Verify receipt evidence in the audit trail. Check mixed-file holds separately. Compare and confirm the evidence."
+        "Open the claim from team work or activity. Verify receipt evidence and distinguish worker events from employee decisions before export. Check mixed-file holds separately. Compare and confirm the evidence."
       ],
       [
         "Assigned specialist",
         "Investigate the gap",
-        "Check facts manually or with permitted assistance. If the response is lost, check the signed evidence before continuing. Do not resend."
+        "Use verified evidence if assistance stops. Keep the hold if evidence is missing. If the assigned team or confirmation differs from signed history, ask Operations to verify the handoff."
       ],
       [
         "Claims Review",
@@ -417,12 +417,12 @@
       [
         "Finance",
         "Check funding",
-        "Refresh changed enrollment evidence. Recheck the independent Finance approver before reporting available funds or a shortfall for each account."
+        "Match signed decisions to enrollment history. Hold the affected mapping if a result is missing. Hold all mappings if its scope is unknown. Recheck independent approval and available funds."
       ],
       [
         "Finance approver",
         "Authorize the next step",
-        "Verify payee, amount and approval independently. A release checklist cannot authorize payment. Check a pending payout without resending."
+        "Hold split runs for one account, payee and batch. Check the original claim and reviewer. The earlier approval must cover the full reserved amount. Hold payment if the record is missing or inconsistent. Check a pending payout without resending."
       ]
     ],
     "question": "Are funds and authority confirmed?",
@@ -446,7 +446,7 @@
       [
         "Integrations",
         "Deliver the file",
-        "At the configured milestone, place the verified 835 on outbound S3 for FinThrive pickup."
+        "Check the 835 and approval before delivery to FinThrive. On retry, verify the digest and one worker publication for this route. Investigate conflicting records before sending again."
       ],
       [
         "Claims Operations",
@@ -480,7 +480,7 @@
       [
         "Finance",
         "Review a return",
-        "Check the full return against its settlement. Hold both affected balances if any bank reference is reused."
+        "Check the full return against its settlement. Hold both balances for a reused reference. If Demo loses confirmation, refresh and verify the recorded return before acting again."
       ]
     ],
     "question": "Does the bank record agree with the ledger?",
@@ -499,17 +499,17 @@
       [
         "Finance",
         "Match the report",
-        "Match the trace, claim, control and line to the hospital or professional report. Check the dated service before allocating payments."
+        "Match the trace, claim, control and dated service. Keep report, queue and event IDs separate from staff IDs, reservations and bank records."
       ],
       [
         "Finance",
         "Compare amounts",
-        "Verify approval, bank settlement and 835 acknowledgment. Compare each service, adjustment and copay without offsetting differences."
+        "Verify who approved and reserved funds, bank settlement and 835 acknowledgment. Compare each service, adjustment and copay without offsetting differences."
       ],
       [
         "Finance",
         "Document the finding",
-        "Trace any reversal to its original posting. Keep disputed amounts out of totals until the workqueue issue is resolved."
+        "Trace reversals to an undisputed original. Request corrected evidence for open workqueue items and exclude their amounts from totals."
       ]
     ],
     "question": "Is the posting independently verified?",
@@ -528,7 +528,7 @@
       [
         "Claims Operations",
         "Identify the case",
-        "Verify the alert team and one primary and backup pair per queue revision. Match the feed by employer, source and due time. Check receipt identity and file hash."
+        "Verify the alert team and one primary and backup pair per queue revision. Match the feed by employer, source and due time. Check the file hash and confirm that the receipt belongs to this delivery alone."
       ],
       [
         "Team owner",
@@ -538,7 +538,7 @@
       [
         "Claims Operations",
         "Review overdue work",
-        "Verify the response or rejection review against the original 835. Finance confirms reconciliation separately. Close only with current evidence."
+        "Check the reply against the original 835. Finance confirms reconciliation. For closed cases, match the feed, alert or posting to the signed record."
       ]
     ],
     "question": "Has the responsible team resolved the issue?",
@@ -562,16 +562,16 @@
       [
         "Reporting team",
         "Reconcile the data",
-        "Check receipt, review and handoff times. Separate disputed alerts from confirmed overdue work. Separate unsettled balances and returns. Verify bank, 835 and posting amounts by service. Compare employer savings only with complete coverage under the same reference revision in both runs."
+        "Check receipt, review and handoff times. Separate disputed alerts from confirmed overdue work. Hold the export if any approval exceeds billed charges. Separate unsettled balances and returns. Verify bank, 835 and posting amounts by service. Compare employer savings only with complete coverage under the same reference revision in both runs."
       ],
       [
         "Authorized reviewer",
         "Check disclosure",
-        "Check the recipient, group and purpose. Verify each carrier claim or stop-loss person total against its source before preview or export. Compare fields, revision and totals in Reporting agreement. Keep delivery disabled."
+        "Check the recipient, group and purpose. Verify carrier claims and stop-loss totals against their sources. A changed scope needs a new decision. Reconcile changed preview totals again. Keep delivery disabled."
       ]
     ],
     "question": "Is access appropriate for this report?",
-    "yes": "Prepare the scoped output and retain evidence of the request.",
+    "yes": "Record the scope and preview references with the decision. Only the internal sample is available.",
     "no": "Withhold the report. Confirm the audience and permissions before using more detailed records.",
     "evidence": [
       "Report scope",
@@ -591,7 +591,7 @@
       [
         "Integrations",
         "Exercise the exchange",
-        "Run agreed acceptance, rejection, duplicate and replay cases. Capture both ends of the exchange."
+        "Test all seven cases. For a passing correction, record the original and corrected claim IDs for an 837 or trace IDs for an 835. Keep the result ID separate."
       ],
       [
         "Test owner",

@@ -7,6 +7,7 @@ import {
   createServiceDesk,
   serviceMonitor,
   missedFeed,
+  monitorFeeds,
   monitorAlert,
 } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
@@ -25,134 +26,153 @@ await browserSandbox(async ({ url, root }) => {
   const grant = { employee, employer, team: 'Operations' };
   let active = grant;
   const desk = createServiceDesk(url, async () => active);
-  const at = (m) => new Date(Date.now() + m * 60000).toISOString();
-  const policy = {
-    employer,
-    revision: 1,
-    calendar: 'SYN-LAB',
-    shifts: [[at(-120), at(240)]],
-    targetMinutes: 30,
-    remindBefore: 5,
-    pauseExternal: true,
-    owners: Object.fromEntries(
-      [
-        'Reviewer',
-        'Benefits',
-        'Pricing',
-        'Operations',
-        'Engineering',
-        'Finance',
-        'Failed file',
-        'Payment discrepancy',
-        'External follow-up',
-      ].map((q) => [q, { primary: 'Operations', backup: 'Engineering' }]),
-    ),
-  };
-  policy.queueClocks = {
-    Benefits: {
-      calendar: 'SYN-BENEFITS',
-      shifts: policy.shifts,
-      targetMinutes: 90,
-      remindBefore: 10,
-      pauseExternal: false,
-    },
-  };
-  const expected = { employer, source: 'SYN-837P-NORTH', due: at(-40) };
-  const receipt = { ...expected, receipt: randomUUID(), digest: 'a'.repeat(64), verified: true };
-  const alternate = { ...receipt, receipt: randomUUID() };
-  const observe = (...rows) => missedFeed(expected, rows, Date.now());
-  assert.equal(observe({ ...receipt, due: at(-80) }).resolved, false);
-  for (const field of ['due', 'receipt', 'digest', 'verified'])
-    assert.throws(() => observe({ ...receipt, [field]: undefined }), /INVALID_RECEIPT/);
-  assert.deepEqual(observe(receipt, alternate), observe(alternate, receipt));
-  assert.notEqual(observe(receipt).feed.digest, observe({ ...receipt, digest: 'b'.repeat(64) }).feed.digest);
-  const received = [];
-  const feed = () => missedFeed(expected, received, Date.now());
-  assert.equal(missedFeed({ ...expected, due: at(60) }, [], Date.now()), undefined);
-  assert.equal(missedFeed(expected, [receipt, receipt], Date.now()).resolved, false);
-  const source = (kind) => ({
-    batch: randomUUID(),
-    claim: kind === 'Replay evidence conflict' ? null : randomUUID(),
-    since: at(-10),
-    kind,
-    team: alertTeams[kind],
-    ...(kind === 'Delivery overdue' && { delivery: ['835'] }),
-    ...(kind === 'Remittance mismatch' && { responseProblem: 'DOCUMENT' }),
-    ...(['Dead letter', 'Job stalled'].includes(kind) && {
-      job: {
-        status: kind === 'Dead letter' ? 'DEAD' : 'READY',
-        attempts: 1,
-        limit: kind === 'Dead letter' ? 1 : 3,
-        lastFailure: 'TRANSIENT',
-        deadLetterRecorded: kind === 'Dead letter',
-      },
-    }),
-  });
-  const alerts = AlertKind.options.map((kind) => monitorAlert(employer, source(kind)));
-  alerts.find((a) => a.reason === 'Pickup failed').alert.documents = ['277CA', '999'];
-  const review = { ...source('Review overdue'), team: 'Benefits' };
-  const finance = { ...source('Remittance mismatch'), team: 'Finance', responseProblem: 'PAYMENT' };
-  alerts.push(monitorAlert(employer, review), monitorAlert(employer, finance));
-  assert.throws(() => monitorAlert(employer, { ...finance, team: 'Operations' }));
-  const monitor = serviceMonitor(desk, grant, policy, async () => [feed(), ...alerts]);
-  assert.equal(
-    missedFeed(expected, [{ ...receipt, employer: 'SYN-B' }], Date.now()).resolved,
-    false,
-  );
-  await assert.rejects(
-    serviceMonitor(desk, grant, policy, async () => [{ ...feed(), employer: 'SYN-B' }])(),
-    /SERVICE_DENIED/,
-  );
-  const list = await monitor();
-  assert.equal(list.length, AlertKind.options.length + 3);
-  for (const reason of AlertKind.options) assert.ok(list.some((r) => r.reason === reason));
-  for (const [kind, team, queue] of [
-    ['Remittance mismatch', 'Finance', 'Payment discrepancy'],
-    ['Remittance mismatch', 'Operations', 'Operations'],
-    ['Review overdue', 'Benefits', 'Benefits'],
-    ['Delivery overdue', 'Operations', 'Failed file'],
-    ['835 confirmation overdue', 'Operations', 'External follow-up'],
-    ['Roster mismatch', 'Benefits', 'Benefits'],
-    ['Schedule mismatch', 'Pricing', 'Pricing'],
-    ['Dead letter', 'Engineering', 'Engineering'],
-  ])
-    assert.ok(
-      list.some((r) => r.reason === kind && r.alert?.team === team && r.queue === queue),
-      kind,
-    );
-  const target = list.find((r) => r.reason === 'Review overdue' && r.alert.team === 'Benefits');
-  const command = {
-    key: target.key,
-    employer,
-    base: 0,
-    revision: 1,
-    step: 'acknowledge',
-    confirmed: true,
-    evidence: 'SYN-ASSIGN',
-  };
-  await assert.rejects(monitor(command), /SERVICE_CHANGED/);
-  const signed = { ...command, alertDigest: target.alert.digest };
-  let reads = 0;
-  const competing = serviceMonitor(desk, grant, policy, async () => [
-    monitorAlert(employer, ++reads === 1 ? review : { ...review, team: 'Pricing' }),
-  ]);
-  await assert.rejects(competing(signed), /SERVICE_CHANGED/);
-  await monitor(signed);
-  assert.equal(
-    (await monitor()).find((r) => r.key === target.key).history[0].alertDigest,
-    signed.alertDigest,
-  );
-  const { key, revision } = list[0];
-  const decision = {
-    key,
-    revision,
-    employer,
-    base: 1,
-    step: 'close',
-    confirmed: true,
-    evidence: 'SYN-X',
-  };
   try {
+    const at = (m) => new Date(Date.now() + m * 60000).toISOString();
+    const policy = {
+      employer,
+      revision: 1,
+      calendar: 'SYN-LAB',
+      shifts: [[at(-120), at(240)]],
+      targetMinutes: 30,
+      remindBefore: 5,
+      pauseExternal: true,
+      owners: Object.fromEntries(
+        [
+          'Reviewer',
+          'Benefits',
+          'Pricing',
+          'Operations',
+          'Engineering',
+          'Finance',
+          'Failed file',
+          'Payment discrepancy',
+          'External follow-up',
+        ].map((q) => [q, { primary: 'Operations', backup: 'Engineering' }]),
+      ),
+    };
+    policy.queueClocks = {
+      Benefits: {
+        calendar: 'SYN-BENEFITS',
+        shifts: policy.shifts,
+        targetMinutes: 90,
+        remindBefore: 10,
+        pauseExternal: false,
+      },
+    };
+    const expected = { employer, source: 'SYN-837P-NORTH', due: at(-40) };
+    const receipt = { ...expected, receipt: randomUUID(), digest: 'a'.repeat(64), verified: true };
+    const alternate = { ...receipt, receipt: randomUUID() };
+    const observe = (...rows) => missedFeed(expected, rows, Date.now());
+    assert.equal(observe({ ...receipt, due: at(-80) }).resolved, false);
+    for (const field of ['due', 'receipt', 'digest', 'verified'])
+      assert.throws(() => observe({ ...receipt, [field]: undefined }), /INVALID_RECEIPT/);
+    assert.deepEqual(observe(receipt, alternate), observe(alternate, receipt));
+    assert.notEqual(observe(receipt).feed.digest, observe({ ...receipt, digest: 'b'.repeat(64) }).feed.digest);
+    const otherTime = { ...receipt, due: at(-80) };
+    const otherSource = { ...receipt, source: 'SYN-837I-NORTH' };
+    for (const second of [otherTime, otherSource]) {
+      const slots = [expected, second];
+      const current = monitorFeeds(employer, slots, [receipt, second], Date.now());
+      assert.deepEqual(current.map(r => [r.resolved, r.feed.reused]), [[false, true], [false, true]]);
+      assert.deepEqual(current, monitorFeeds(employer, slots, [second, receipt], Date.now()));
+      assert.deepEqual(observe(receipt, second), current[0]);
+      assert.notEqual(observe(receipt, {...second, verified:false}).feed.digest, current[0].feed.digest);
+      assert.notEqual(observe(receipt, {...second, digest:'d'.repeat(64)}).feed.digest, current[0].feed.digest);
+      assert.deepEqual(observe(receipt, {...second, employer:'SYN-OTHER'}), observe(receipt));
+      const separate = monitorFeeds(employer, slots, [receipt, {...second,receipt:randomUUID()}], Date.now());
+      assert.ok(separate.every(r => r.resolved));
+    }
+    assert.throws(() => monitorFeeds(employer,[expected,expected],[],Date.now()), /INVALID_MANIFEST/);
+    assert.throws(() => monitorFeeds(employer,[{...expected,employer:'SYN-OTHER'}],[],Date.now()), /INVALID_MANIFEST/);
+    const received = [];
+    const feed = () => missedFeed(expected, received, Date.now());
+    assert.equal(missedFeed({ ...expected, due: at(60) }, [], Date.now()), undefined);
+    assert.equal(missedFeed(expected, [receipt, receipt], Date.now()).resolved, false);
+    const source = (kind) => ({
+      batch: randomUUID(),
+      claim: kind === 'Replay evidence conflict' ? null : randomUUID(),
+      since: at(-10),
+      kind,
+      team: alertTeams[kind],
+      ...(kind === 'Delivery overdue' && { delivery: ['835'] }),
+      ...(kind === 'Remittance mismatch' && { responseProblem: 'DOCUMENT' }),
+      ...(['Dead letter', 'Job stalled'].includes(kind) && {
+        job: {
+          status: kind === 'Dead letter' ? 'DEAD' : 'READY',
+          attempts: 1,
+          limit: kind === 'Dead letter' ? 1 : 3,
+          lastFailure: 'TRANSIENT',
+          deadLetterRecorded: kind === 'Dead letter',
+        },
+      }),
+    });
+    const alerts = AlertKind.options.map((kind) => monitorAlert(employer, source(kind)));
+    alerts.find((a) => a.reason === 'Pickup failed').alert.documents = ['277CA', '999'];
+    const review = { ...source('Review overdue'), team: 'Benefits' };
+    const finance = { ...source('Remittance mismatch'), team: 'Finance', responseProblem: 'PAYMENT' };
+    alerts.push(monitorAlert(employer, review), monitorAlert(employer, finance));
+    assert.throws(() => monitorAlert(employer, { ...finance, team: 'Operations' }));
+    const monitor = serviceMonitor(desk, grant, policy, async () => [feed(), ...alerts]);
+    assert.equal(
+      missedFeed(expected, [{ ...receipt, employer: 'SYN-B' }], Date.now()).resolved,
+      false,
+    );
+    await assert.rejects(
+      serviceMonitor(desk, grant, policy, async () => [{ ...feed(), employer: 'SYN-B' }])(),
+      /SERVICE_DENIED/,
+    );
+    const list = await monitor();
+    assert.equal(list.length, AlertKind.options.length + 3);
+    for (const reason of AlertKind.options) assert.ok(list.some((r) => r.reason === reason));
+    for (const [kind, team, queue] of [
+      ['Remittance mismatch', 'Finance', 'Payment discrepancy'],
+      ['Remittance mismatch', 'Operations', 'Operations'],
+      ['Review overdue', 'Benefits', 'Benefits'],
+      ['Delivery overdue', 'Operations', 'Failed file'],
+      ['835 confirmation overdue', 'Operations', 'External follow-up'],
+      ['Roster mismatch', 'Benefits', 'Benefits'],
+      ['Schedule mismatch', 'Pricing', 'Pricing'],
+      ['Dead letter', 'Engineering', 'Engineering'],
+    ])
+      assert.ok(
+        list.some((r) => r.reason === kind && r.alert?.team === team && r.queue === queue),
+        kind,
+      );
+    const late = list.find(r => r.reason === 'Delivery overdue');
+    assert.deepEqual(late.alert.delivery, ['835']);
+    assert.equal(late.alert.documents, undefined);
+    const target = list.find((r) => r.reason === 'Review overdue' && r.alert.team === 'Benefits');
+    const command = {
+      key: target.key,
+      employer,
+      base: 0,
+      revision: 1,
+      step: 'acknowledge',
+      confirmed: true,
+      evidence: 'SYN-ASSIGN',
+    };
+    await assert.rejects(monitor(command), /SERVICE_CHANGED/);
+    const signed = { ...command, alertDigest: target.alert.digest };
+    let reads = 0;
+    const competing = serviceMonitor(desk, grant, policy, async () => [
+      monitorAlert(employer, ++reads === 1 ? review : { ...review, team: 'Pricing' }),
+    ]);
+    await assert.rejects(competing(signed), /SERVICE_CHANGED/);
+    await monitor(signed);
+    assert.equal(
+      (await monitor()).find((r) => r.key === target.key).history[0].alertDigest,
+      signed.alertDigest,
+    );
+    const { key, revision } = list[0];
+    const decision = {
+      key,
+      revision,
+      employer,
+      base: 1,
+      step: 'close',
+      confirmed: true,
+      evidence: 'SYN-X',
+    };
     // The team can see an unresolved case throughout a change from no receipt
     // to conflicting receipts. An old confirmation must not apply to the new evidence.
     const pendingFeed = serviceMonitor(desk, grant, policy, async () => [feed()]);
@@ -287,7 +307,17 @@ await browserSandbox(async ({ url, root }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         if (process.env.MONITOR_SHOTS)
           await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'rate-1440.png' });
+        await picker.selectOption(late.key);
+        await panel.getByRole('heading', { name: 'Delivery overdue' }).waitFor();
+        await panel.getByText('Awaiting publication · 835', { exact: true }).waitFor();
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({ width, height: 850 });
+          if (process.env.MONITOR_SHOTS)
+            await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'overdue-' + width + '.png' });
+        }
+        await checkPhonePanel(page, panel);
         await picker.selectOption(list.find((r) => r.reason === 'Pickup failed').key);
+        assert.equal(await panel.getByText('Awaiting publication · 835').count(), 0);
         await panel.getByRole('heading', { name: 'Outbound publication failure' }).waitFor();
         await panel.getByText(/Outbound · 277CA and 999/).waitFor();
         for (const width of [1440, 320]) {
@@ -345,9 +375,31 @@ await browserSandbox(async ({ url, root }) => {
         await panel.getByText(/Was due/).waitFor();
         await page.unroute('**/api/service-monitor');
         assert.equal(posts, 1);
+        // A receipt arrived after confirmation. A known rejection differs from a lost response.
+        await evidence.fill('SYN-PRIOR');
+        await sign.check();
         received.push({ ...receipt, verified: false });
-        await page.reload();
+        const [rejected] = await Promise.all([
+          page.waitForResponse(r => r.url().endsWith('/api/service-monitor') && r.request().method() === 'POST'),
+          panel.getByRole('button', { name: 'Resume work' }).click(),
+        ]);
+        assert.equal(rejected.status(), 409);
+        const review = panel.getByRole('button', { name: 'Review latest evidence' });
+        await review.waitFor();
+        await panel.getByText('Action not saved').waitFor();
+        assert.equal(await refresh.count(), 0);
+        for (const width of [1440, 768, 320]) {
+          await page.setViewportSize({ width, height: 850 });
+          await checkPhonePanel(page, panel);
+          if (process.env.MONITOR_SHOTS)
+            await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'stale-' + width + '.png' });
+        }
+        await review.press('Enter');
         await panel.getByText(/One receipt needs verification/).waitFor();
+        await panel.locator('form select:focus').waitFor();
+        assert.equal(await evidence.inputValue(), '');
+        assert.equal(await sign.isChecked(), false);
+        assert.equal((await monitor()).find(r => r.key === key).history.length, 2);
         received.push(receipt);
         await page.reload();
         await panel.getByText(/2 matching receipts/).waitFor();
@@ -360,16 +412,36 @@ await browserSandbox(async ({ url, root }) => {
             await panel.screenshot({path:process.env.MONITOR_SHOTS+'feed-'+width+'.png'});
         }
         received.shift();
+        received.push(otherTime);
+        await page.reload();
+        await panel.getByText('Receipt linked to another delivery').waitFor();
+        assert.equal(await panel.getByText('Close alert', {exact:true}).count(), 0);
+        assert.ok(!(await panel.innerText()).includes(receipt.receipt));
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({ width, height: 850 });
+          await checkPhonePanel(page, panel);
+          if (process.env.MONITOR_SHOTS)
+            await panel.screenshot({path:process.env.MONITOR_SHOTS+'reuse-'+width+'.png'});
+        }
+        received.pop();
         await page.reload();
         await panel.getByText(/Recovery verified. Resume work before closing/).waitFor();
         await act('Resume work', 3);
         const before = (await monitor()).find(r => r.key === key);
+        received.push(otherSource);
+        await assert.rejects(monitor({ ...prior, key, base: 3, step: 'close',
+          alertDigest: before.feed.digest }), /SERVICE_CHANGED/);
+        assert.deepEqual((await monitor()).find(r => r.key === key).history, before.history);
+        received.pop();
         received[0] = alternate;
         await assert.rejects(monitor({ ...prior, key, base: 3, step: 'close',
           alertDigest: before.feed.digest }), /SERVICE_CHANGED/);
         assert.deepEqual((await monitor()).find(r => r.key === key).history, before.history);
         received[0] = receipt;
         await act('Close alert', 4);
+        received.push(otherTime);
+        await assert.rejects(monitor(), /RECOVERY_DISPUTED/);
+        received.pop();
         received[0] = alternate;
         await assert.rejects(monitor(), /RECOVERY_DISPUTED/);
         received[0] = receipt;
@@ -471,8 +543,6 @@ await browserSandbox(async ({ url, root }) => {
       'Service alerts, recovery proof, signed closure, revocation and Demo isolation passed.',
     );
   } finally {
-    await desk.close();
-    await receipts.close();
-    await local.close();
+    await Promise.all([desk.close(), receipts.close(), local.close()]);
   }
 });

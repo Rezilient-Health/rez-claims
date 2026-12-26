@@ -1,3 +1,4 @@
+import { fields, supportedBatch, supportedClaims, supportedService } from './remittanceScope.js';
 import { checkTest835Output } from './remittanceReadback.js';
 
 type TestLine = {
@@ -50,6 +51,12 @@ type Profile = {
     service: TestLine;
   }[];
 };
+
+const profileFields = fields<Profile>('enabled', 'revision', 'form', 'payee', 'payment', 'approvedCopay');
+const allocationFields = fields<Profile['payment']>('trace', 'cents', 'control', 'revision', 'claims');
+const approvalFields = fields<NonNullable<Profile['approvedCopay']>[number]>(
+  'revision', 'claim', 'control', 'form', 'payee', 'service',
+);
 
 // The synthetic profile keeps the service components in their submitted order.
 // Never shift a later modifier into an empty position or silently truncate it.
@@ -151,6 +158,9 @@ export function prepareTestRemittance(input: TestRemittance, authority?: Profile
     profile.payment.cents !== batch.amount
   )
     throw Error('PAYMENT_EVIDENCE');
+  if (!profileFields(profile) || !allocationFields(profile.payment) || !supportedBatch(batch) ||
+      (Array.isArray(profile.payment.claims) && !supportedClaims(profile.payment.claims)))
+    throw Error('UNSUPPORTED_OUTCOME');
   const rows = [
     'BPR*I*' + amount(batch.amount) + '*C*NON',
     'TRN*1*' + ref(batch.trace),
@@ -165,6 +175,7 @@ export function prepareTestRemittance(input: TestRemittance, authority?: Profile
     if (ref(a.revision) !== profile.revision) throw Error('COPAY_AUTHORITY');
     if (!a.service || a.form !== profile.form || a.payee !== profile.payee)
       throw Error('COPAY_AUTHORITY');
+    if (!approvalFields(a) || !supportedService(a.service)) throw Error('UNSUPPORTED_OUTCOME');
     const key = ref(a.claim) + '/' + ref(a.service.reference);
     if (approvals.has(key) || a.service.responsibility <= 0) throw Error('COPAY_AUTHORITY');
     amount(a.service.responsibility);

@@ -1,4 +1,4 @@
-import { AdviceInput, AdviceOutput } from '@rez-claims/contracts';
+import { AdviceInput, AdviceOutput, syntheticRangeWidth } from '@rez-claims/contracts';
 import { createHash, createHmac } from 'node:crypto';
 
 type Limits = { timeoutMs: number; attempts: number; maxTokens: number; tokenBudget: number };
@@ -17,6 +17,26 @@ export type Audit = {
   outcome: string;
 };
 
+// Only fictional entries already selected for the dated schedule can reach this
+// evaluator. A model cannot expand the scope or break a pricing tie.
+function eligibleTask(task: AdviceInput): AdviceInput | null {
+  if (task.purpose === 'notes') return task;
+  const { line } = task;
+  if (line.setting === 'INPATIENT') return null;
+  const entries = task.purpose === 'map' ? task.candidates : [task.entry];
+  if (new Set(entries.map(e => e.entryId)).size !== entries.length) return null;
+  const ranked = entries.flatMap(entry => {
+    if (entry.setting !== line.setting ||
+        entry.modifiers.length !== line.modifiers.length ||
+        entry.modifiers.some((modifier, i) => modifier !== line.modifiers[i])) return [];
+    const span = syntheticRangeWidth(line.code, entry.codeStart, entry.codeEnd);
+    return span === null ? [] : [{ span, entry }];
+  }).sort((a, b) => a.span === b.span ? 0 : a.span < b.span ? -1 : 1);
+  const best = ranked[0];
+  if (!best || best.span === ranked[1]?.span) return null;
+  return task.purpose === 'map' ? { ...task, candidates: [best.entry] } : task;
+}
+
 // One shared budget per synthetic evaluation session. Timeout and invalid usage consume the reservation.
 export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: Audit) => unknown) {
   const { timeoutMs, attempts, maxTokens, tokenBudget } = limits;
@@ -30,14 +50,13 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
     if (mode !== 'synthetic_only') return { hold: 'REVIEW_REQUIRED' } as const;
     const parsed = AdviceInput.safeParse(input);
     if (!parsed.success) return { hold: 'AI_LOW_CONFIDENCE' } as const;
-    const task = parsed.data;
+    const task = eligibleTask(parsed.data);
+    if (!task) return { hold: 'AI_LOW_CONFIDENCE' } as const;
     const candidates = task.purpose === 'map' ? task.candidates.map((c) => c.entryId) : [];
-    if (new Set(candidates).size !== candidates.length)
-      return { hold: 'AI_LOW_CONFIDENCE' } as const;
     const inputHash = createHash('sha256').update(JSON.stringify(task)).digest('hex');
     for (let i = 0; i < attempts && remaining >= maxTokens; i++) {
       remaining -= maxTokens;
-      const started = Date.now();
+      const started = performance.now();
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       let outputHash: string | null = null;
@@ -54,11 +73,18 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
           adapter(structuredClone(task), controller.signal, maxTokens),
           expiry,
         ]);
-        if (!Number.isSafeInteger(result.tokens) || result.tokens < 0 || result.tokens > maxTokens)
+        const used = result.tokens;
+        if (!Number.isSafeInteger(used) || used < 0 || used > maxTokens)
           throw new Error('USAGE');
-        tokens = result.tokens;
-        remaining += maxTokens - tokens;
         const check = AdviceOutput.safeParse(result.value);
+        // Synchronous adapter work can delay the timer until after a promise
+        // resolves. Never release the reservation or accept a late answer.
+        if (performance.now() - started >= timeoutMs) {
+          controller.abort();
+          throw new Error('TIMEOUT');
+        }
+        tokens = used;
+        remaining += maxTokens - tokens;
         outcome = 'AI_LOW_CONFIDENCE';
         if (!check.success || check.data.purpose !== task.purpose)
           return { hold: 'AI_LOW_CONFIDENCE' } as const;
@@ -82,9 +108,9 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
           outputHash,
           purpose: task.purpose,
           inputHash,
-          promptVersion: 'synthetic-v1',
+          promptVersion: 'synthetic-v2',
           tokens,
-          latencyMs: Date.now() - started,
+          latencyMs: Math.floor(performance.now() - started),
           outcome,
         });
       }

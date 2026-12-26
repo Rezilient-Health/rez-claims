@@ -1,14 +1,15 @@
-import type { ReportResult } from '@rez-claims/contracts';
+import type { reportAgreement, ReportResult } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 import './reportAgreement.css';
 
-export function ReportAgreement({ data, version, csv }: {
+export function ReportAgreement({ data, version, definition, agreementId }: {
   data: ReportResult;
   version: string;
-  csv: string;
+  definition: ReturnType<typeof reportAgreement>;
+  agreementId: string;
 }) {
   const t = data.totals;
-  const fields = csv.split('\r\n', 1)[0].split(',');
+  const { fields } = definition;
   const scope = {
     employer: 'Confirm site aggregation and small group suppression. Do not sum distinct people across sites.',
     carrier: 'Obtain written authority for person, encounter and claim identifiers and dates on each claim.',
@@ -19,8 +20,8 @@ export function ReportAgreement({ data, version, csv }: {
       <summary>Reporting agreement · Delivery disabled</summary>
       <div>
         <strong>{data.disclosure.recipient} · {data.disclosure.purpose}</strong>
-        <p>{data.group} · {data.site === 'all' ? 'All sites' : data.site} · {data.basis === 'service' ? 'Service date' : 'Original payment date'} · {data.from} – {data.through}</p>
-        <p>Returns through {data.through}. Amounts in the sample file use cents.</p>
+        <p>{data.group} · {data.site === 'all' ? 'All sites' : data.site} · {data.basis === 'service' ? 'Service date' : 'Original payment date'} · <span className="report-period">{data.from} – {data.through}</span></p>
+        <p>{definition.grain} · {definition.units} · {definition.cutoff}</p>
         <dl>
           <dt>Plan liability</dt>
           <dd>{money(t.allowed)} allowed − {money(t.member)} member share = {money(t.liability)}</dd>
@@ -30,7 +31,11 @@ export function ReportAgreement({ data, version, csv }: {
         <details>
           <summary>Sample fields and revision · {fields.length} fields</summary>
           <ul>{fields.map(field => <li key={field}>{field}</li>)}</ul>
-          <p>Verified preview SHA-256</p>
+          <strong>Definition v{definition.revision} · Review scope</strong>
+          <p>Request a new decision if the recipient, purpose, period, site, fields or rules change.</p>
+          <code>{agreementId}</code>
+          <strong>Verified preview</strong>
+          <p>Check the worked totals again if the preview changes. Record both SHA-256 references with the decision.</p>
           <code>{version}</code>
         </details>
         <strong>Decisions still required</strong>

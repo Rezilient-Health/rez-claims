@@ -301,3 +301,29 @@ export function reportCsv(input: ReportResult) {
   // Keys, dates, enums and integer cents have been checked by the strict schemas.
   return rows.map((r) => r.join(',')).join('\r\n') + '\r\n';
 }
+
+// Increment the definition revision when aggregation or cutoff semantics change.
+// Keep the review scope separate from the changing rows and totals of a preview.
+export function reportAgreement(input: ReportResult) {
+  const report = ReportResult.parse(input);
+  const { group, audience, site, basis, from, through } = report;
+  const grain = {
+    employer: 'Site and system totals',
+    carrier: 'One row per claim',
+    'stop-loss': 'One row per person',
+  };
+  return {
+    revision: 1,
+    group, audience, site, basis, from, through,
+    ...sampleDisclosure(report),
+    fields: reportCsv(report).split('\r\n', 1)[0]!.split(','),
+    grain: grain[audience],
+    units: 'USD cents',
+    cutoff: 'Returns through the end date',
+    liability: 'Allowed less member share',
+    net: 'Gross less returns',
+    ...(audience === 'employer' && {
+      savings: 'Complete benchmark less allowed charges',
+    }),
+  };
+}

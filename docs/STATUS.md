@@ -8,11 +8,379 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1743 · 8.7 UI and accessibility · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · Worker recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 26, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 26 · 8.3 Worker reliability · RP-1721
+
+Previous · #469 separates stale service decisions from unknown save results.
+
+Current · `work/rp-1721-retry-lease` · The worker verifies the lease again after writing a retry audit or dead letter. An expiry rolls back the entire transaction so recovery can handle the attempt exactly once. A replacement lease cannot be settled by the earlier worker.
+
+Validation · Reproduced an incorrect retry before the fix. Verified unchanged job, audit and dead-letter records on expiry during the first and final failures. All 604 local tests and 13 database tests passed. Restart delivered 52 documents once and recovered 104 existing files without replacement. Checked concurrent intake, 835 rollback, manual and assisted review, duplicate holds, restored Engineering closure and all 22 workflow guides.
+
+Next · Review [intake](workflows/intake.md) revision e41fde02df. Confirm alerts and ownership after recovery under 8.4 RP-1755, then exercise 8.5 restore and rollback. Production retry policies and recovery targets remain open.
+
+## December 26 · 8.1–8.2 Queue handoff recovery · RP-1804
+
+Previous · #468 bound sample exports to the preview and reporting agreement. R14 terms and review remain open.
+
+Current · `work/rp-1804-stale-handoff` · Operations can distinguish a rejected service decision from an interrupted save. Review latest evidence reloads the assignment, clears stale confirmation and returns focus to the next action when the receipt changes. Refresh history checks an uncertain result without resending it. Neither path changes the service clock or grants a backup authority to act.
+
+Validation · 604 local tests passed. The isolated service board rejected a stale resume after a new receipt and retained the two prior events. Verified lost requests and replies, backup transfer, acknowledgment, revocation, signed closure and Demo isolation. All 22 workflow guides rendered on desktop, tablet and phone.
+
+Next · Review [queue ownership](workflows/service-clock.md) revision b81335f902. Confirm primary and backup assignments, deadlines and wait rules before rollout. Continue with 8.3 worker recovery under RP-1721 and 8.4 operational monitoring under RP-1755.
+
+## December 26 · 7.7 Reporting agreement · RP-1756
+
+Previous · #465 covered remittance recovery. #466 passed stack validation. #467 independently restored signed employee checks on main at 070a9c14. Preserve the newer browser test when integrating #405 and #416.
+
+Current · `work/rp-1756-preview-export` · Internal sample downloads require the current recipient agreement and exact preview version. The API rechecks access before comparing both references. A stale request returns no file. These checks establish consistency only. Written authorization and delivery remain open under R14.
+
+Validation · 604 local tests passed. The isolated browser verified stale requests, changed responses, role changes and valid downloads. Review [reporting](workflows/reporting.md) revision 5ed1f94bc1 on mobile and desktop. Confirm a Finance carrier preview refreshes after a mismatch and requires a fresh download action.
+
+Next · Reporting and Privacy must confirm written terms per audience. Continue independently with 8.1 queue ownership and backup roles under RP-1804, then 8.2 service clocks.
+
+## December 25 · 7.5–7.6 Remittance audit · RP-1721
+
+Previous · #464 corrected 837 service navigation. Rechecked direction-specific certification, review timing, employer balances, restricted downloads and employee audit access. R10 and R11 still require independent partner and posting results.
+
+Current · A repeated 835 confirmation now requires exactly one publication by the worker for the correct route. Contradictory entity, route or employee evidence blocks confirmation and restart. The original file and history remain intact. Operations investigates the conflict before retry.
+
+Next · Review [835 delivery](workflows/remit.md) revision 58b2311dca. Use the isolated bank reference drill to confirm recovery preserves the original publication. Continue with 7.7 reporting agreement evidence under RP-1756. External delivery stays off.
+
+## December 25 · 6.6 EDI inspection · RP-1724
+
+Previous · #463 verified intake acknowledgments. Current · The received 837 viewer identifies the active service by its exact segment within the verified claim. Leaving that line hides the stored comparison. Returning to the original LX restores it. This changes inspection only and preserves the intake decision and audit history.
+
+Next · In a mixed receipt, switch from the second line to the first, then visit another claim with the same line number. Confirm the original heading clears. Return to LX01 and check the original comparison in claim review. Continue with certification preparation under RP-1805. External sign-off remains open.
+
+## December 25 · 6.5 Intake acknowledgments · RP-1726
+
+Previous · #462 verified control ownership. Current · Operations and worker confirmation check receipt history, the source digest when a parsed claim exists and the worker publication for TA1, 999 and 277CA. A claim duplicate in a separate envelope retains its own receipt. A disputed response stays visible for investigation.
+
+Next · Review [intake](workflows/intake.md) revision 81bc3d87de and run the acknowledgment drill after applying the control lineage migration. Confirm FinThrive response ownership and deadlines before live exchange. Continue with 6.6 EDI inspection under RP-1724.
+
+## December 25 · 6.4 Receipt recovery · RP-1725
+
+Previous · #461 introduced correction evidence. Current · Archive lookup now verifies the original registration behind a reused control. A disputed owner blocks the changed receipt and its copies. Intake and recovery both withhold receipt events attributed to an employee instead of the system. Existing records are preserved.
+
+Next · Apply the [control lineage migration](EDI_EXCHANGE_DRAFT.md#receipt-history-on-restart) before worker startup. Review the [intake workflow](workflows/intake.md) revision 0f6ccfade9 and confirm unrelated receipts remain readable. Then check acknowledgment handling under RP-1726.
+
+## December 25 · 6.8 Correction evidence · RP-1805
+
+Previous · #460 passed CI. Current · Admin records separate original, corrected and result IDs for passing corrections. Missing corrections can still be recorded as failures. Review both references in [certification history](EDI_EXCHANGE_DRAFT.md#certification-by-direction). Unpaired historical passes require a retest and fresh reply on the affected direction only. The earlier records remain visible. Verified all three formats and restored a legacy reply in the local database.
+
+Next · Review [certification](workflows/certification.md) revision c5fc6ae840. Confirm partner correction and trace conventions separately under R10 and R11. Then check receipt recovery under RP-1725. No external verification or launch authorization is implied.
+
+## December 25 · 8.9 PR validation evidence · RP-1755
+
+Previous · #459 passed CI. Current · #217 and #222 share a commit and the same two jobs. The [release review](READINESS.md#prepare-a-release-review) keeps unassigned results separate from direct PR validation. Open PRs require a direct match. A newer run takes precedence over an earlier completed job.
+
+Next · Verify the shared historical reviews and inspect outstanding PR targets. Recheck the main push after integration. Review evidence cannot authorize launch.
+
+## December 25 · 5.7–5.8 HB and PB posting evidence · RP-1803
+
+Previous · #458 passed CI. Current · Synthetic posting comparisons reject report, queue or event references borrowed from either Finance employee on a linked reversal. Local close routes swapped or unrecognized approval and reservation actors to a Finance dispute. Manual and assisted review share these checks.
+
+Next · Verify a valid posting and reversal alongside conflicting staff IDs in the [posting workflow](workflows/posting.md) at revision b9fce7d576. Approval and Epic confirmation remain open. Then verify main after the signed employee fix lands under RP-1755. The failed run on bbbe6a30 predates the browser changes in #405 and #416.
+
+## December 25 · F2 835 delivery confirmation · RP-1747
+
+Previous · #457 passed CI. Current · A previously loaded 835 passed validation after the queued lines changed. Compare the current document before transport and lock it again when confirming the digest. Retain the failed exchange until an operator requests a retry. Local folder recovery reuses the same document ID. A copy may already exist if confirmation fails after writing. [Review delivery evidence](LOCAL_RUNS.md#verify-835-delivery) before retrying.
+
+Next · Review the [835 workflow](workflows/remit.md) at revision 97cd48ffde and verify pickup separately from acknowledgment and Epic posting. Then recheck main validation under RP-1755. No partner transport or delivery authority is enabled.
+
+## December 25 · G1 Payment approval evidence · RP-1750
+
+Previous · #456 passed CI. Current · A missing approval amount after reservation allowed simulated initiation. Finance now checks the original approval amount and revision against the reservation. The [funding diagram](workflows/funding.md) shows the hold before payment authorization. Verified both 835 timings, queue recovery, grouped payout retries and ledger restore. Next · Review the funding hold in Operations. Funding revision f9648862c9 awaits review. Then check the integrated main result and outstanding release decisions under RP-1755.
+
+## December 25 · Workflow alignment · RP-1789
+
+Previous · #455 passed CI. Current · The [participant walkthrough](SOURCES.md) explains when reporting terms need a new decision and when to reconcile changed data. The existing browser drill now rejects stale HTML. Verified all 22 guide revisions at phone, tablet and desktop widths. Checked the nine original pages, 22 catalog pages and 31 combined pages, including the internal-use footer. Reporting revision ca30d3d234 awaits approval. Next · Compare Operations with the published guide. Verify the resulting main commit and unresolved release decisions under RP-1755.
+
+## December 25 · H2 Stacked PR checkout evidence · RP-1755
+
+Previous · #454 passed GitHub validation. Current · The [optional checkout review](READINESS.md#check-the-base-before-merging-a-stack) compares recorded merge parents with each open PR. For #403 the runner checked a different base commit with identical files. A green head alone cannot establish current merge coverage. Next · Review outstanding differences before merging and check each resulting main commit. Release decisions and written approval remain open.
+
+## December 25 · H2 Reporting agreement revisions · RP-1756
+
+Previous · #453 passed GitHub validation. Current · The [reporting workflow](workflows/reporting.md) checks the definition and disclosure scope separately from the sample data. The browser withholds the preview or download if its scope cannot be verified. All 598 tests passed. Checked all three audiences, mismatches and session changes in the browser. All 22 diagrams rendered on desktop, tablet and mobile. Reporting revision 7f5effb1dd awaits approval. Next · Verify the merged result and revisit outstanding release decisions under RP-1755. External delivery remains disabled.
+
+## December 25 · D4 Manual and assisted review replay · RP-1739
+
+The [review replay](CLAIMS_ORCHESTRATION.md#repeat-a-claim-review) starts from the same synthetic claims and compares each specialist handoff through a fresh database connection. Declining guidance or losing the session must still allow an authorized manual finding. The reviewer retains responsibility for the unresolved hold after return.
+
+Previous · #452 passed GitHub validation. Current · Verify the five holds in all four modes. Next · Recheck the merged commit and remaining RP-1755 release decisions. Live model approval, partner examples and financial authority remain open.
+
+## December 25 · G3 Replacement replay across settlement · RP-1752
+
+The [Lane 2 regression](SCOPE_LANES.md#lane-2-replay-check) follows the same corrected receipt from unpaid comparison into Finance. A saved Pricing screen cannot confirm the old evidence after settlement. Missing history keeps the case with Finance until the bank and remittance records return. The test uses synthetic history and grants no recovery authority.
+
+Previous · #451 passed branch checks. Current · Check both forms through settlement and recovery. Next · Verify the merged commit and remaining release decisions under RP-1755. The last main run failed in signed employee browser validation.
+
+## December 25 · H2 Feed receipt conflicts · RP-1755
+
+One verified receipt could satisfy two deliveries. The [monitor](OPERATIONS.md#monitor-recovery--rp-1755) now holds each conflicting delivery in the employer snapshot. Operations sees the reason and required check. Changed evidence blocks confirmation and disputes earlier closure without rewriting history. The [workflow](workflows/service-clock.md) and exports reflect the check. The revised workflow awaits approval.
+
+The browser drill verified stale closure, later disputes, role restrictions and mobile layout. All 597 workspace and 13 database tests passed. In a 5,000-delivery exercise all historical digests matched before reuse and only the two conflicted slots were held afterward. A trusted source of complete employer receipt history and a signed delivery calendar are still needed. PR #450 passed. Main awaits the signed employee fixes.
+
+## December 25 · B2 835 discrepancy review · RP-1724
+
+The agreement of dollar totals previously hid changed payment instructions, reversals and changed adjustment reasons. The [test comparison](EDI_EXCHANGE_DRAFT.md#review-equal-totals-with-conflicting-fields) now identifies the exact field. A payment header discrepancy applies to the file. A status or reason discrepancy stays with its claim. The existing [remittance diagram](workflows/remit.md) covers the Finance and Benefits checks. No payment, delivery or adjustment authority changes.
+
+All 597 tests passed. The isolated browser drill verified the 835 source fields across professional, institutional and mixed examples. Desktop and phone screenshots confirmed that the expected and reported reasons fit. PR #449 passed. All 47 open heads passed at the previous snapshot. Main still requires a passing merged run.
+
+## December 25 · D4 Comparison deadlines · RP-1790
+
+Late evidence stops before comparison. Late advice cannot become a recommendation. Closing the lab cancels outstanding work without creating a rating request. Manual schedule review keeps the same fictional sources even when the service is unavailable or citations are incomplete.
+
+All 595 tests passed. The isolated lab browser drill covered desktop, tablet and mobile, including manual review without a request and unchanged claim and payment state. All 22 workflow diagrams still cover 216 actions, routes and cases. PR #448 passed. Main still needs the signed employee fixes and a successful merged run.
+
+## December 25 · 8.9 Scope evidence · RP-1755
+
+The [item review](READINESS.md#check-individual-scope-items) separates six readiness checks for each of 77 items across 24 packages. Missing, stale and declined records stay visible. No result grants release authority. Scope links now include PRs #441–447.
+
+PR #447 passed both the prior comparison and signed session checks. Both release timings reconciled six synthetic claims with one 835 each, five holds and three rejections. Restore and handoff rejected altered records. All 20 manual packet checks remain open. Recheck main after merge.
+
+## December 25 · E2 Prior comparison checks · RP-1743
+
+A damaged audit actor and a missing comparison invalidate the signed history. A wrong acknowledgment and changed source claim instead block the proposed review update. The browser drill now verifies each exact error plus an unchanged claim revision and update count. CI runs it on relevant PRs and full validation. The review rules are unchanged.
+
+D5 and E1 passed local readiness, approval, signed session and concurrent reservation checks. Denials, overrides, auto-finalization and live identity remain gated. A 6,144-case preflight matrix verified role, employer, version, holds and balance requirements.
+
+## December 25 · 1.4 Advisor deadlines · RP-1790
+
+An offline adapter could block the timer and return a late suggestion. The advisor now checks elapsed time before accepting the result and reads usage once for both the budget and decision log. Late replies consume the reservation. If no attempt remains, the hold stays with the reviewer. Live calls remain disabled.
+
+## December 25 · 5.5 Paid 835 safeguards · RP-1746
+
+Both 837P and 837I examples accepted a denied claim in a paid batch. The test writer now stops on unsupported fields in the draft, Finance allocation, profile or Benefits approval. Independent readback also rejects unsupported evidence. The [scenario inventory](SCENARIO_INVENTORY.md) routes a denied claim to Finance for disposition review with Claims Review and a conflicting copay to Benefits. A reviewer can compare the original evidence and rebuild from a corrected allocation. No new adjustment, denial or delivery policy is active.
+
+D2 verification covered 3,456 line comparisons and 2,688 household examples against independent calculations. The D3 review confirmed that denial and override remain gated. Signed examples and policy approval remain open.
+
+## December 25 · D1 Identity comparison · RP-1735
+
+The [nine-case evaluation](READINESS.md#identity-comparison) exposed two ways to link a dependent to the wrong person. A unique subscriber can mask a missing dependent. A claim can also carry the wrong individual ID. Record conflicting evidence for manual review. No production matching or MPI behavior changed.
+
+Lanes 8.5–8.8 passed local rollback, restore, contention, mobile and Demo checks. The main worker and candidate retained one simulated settlement and one 835. The load exercise processed 210 submissions with 180 stale commands rejected. All 24 Demo cases passed. Lane 9.1 local role checks passed with assistance disabled. Lane 8.9 awaits approval and merged validation. Live Okta remains last.
+
+## December 25 · 8.4 Overdue document evidence · RP-1755
+
+Service follow-up now shows which response files are awaiting publication. An overdue alert cannot stand in for a recorded publication failure or proof of recovery. The worker handles retries. Manual and assisted review use the same evidence. The [service workflow](workflows/service-clock.md) retains the same queue, owner and closure requirements.
+
+582 workspace tests and the 44-alert browser exercise passed. Checked overdue delivery on desktop and phone, both remittance timings, recovery and diagram rendering at three widths.
+
+Lane 8.3 local recovery checks covered eleven expired leases across three restarted workers. Six jobs recovered and five exhausted their retries. Duplicate completion was rejected. The backlog exercise delivered 52 documents once and recovered 104 existing files without replacement.
+
+## December 25 · 8.2 Suspended service clocks · RP-1804
+
+The service board accepted elapsed time that included an external wait even when policy paused the clock. The board now checks available time before and after the deadline against the event history. Transfer and acknowledgment preserve the wait. The server still computes business hours from the configured shifts.
+
+582 workspace tests passed. An independent minute-by-minute comparison matched 768 split-shift projections. Two employer queues, competing actions, phone and desktop handoffs, restored 835 review and workflow coverage passed locally.
+
+Lane 7 local checks covered scoped reports, canceled exports, specialist decisions and employee audit attribution. Written reporting permissions, primary and backup coverage, calendars and service targets remain open.
+
+## December 25 · 6.7 Independent certification evidence · RP-1805
+
+One inbound result could be reused as outbound evidence. The Test profile now requires independent IDs across all directions and revisions for results and written replies. A historical conflict requires a new plan for each affected direction. Prior records remain available. Partner acceptance remains open.
+
+The employer history and route checks, local HTTP and SFTP exercises, archive recovery and mixed-file checks passed. The ten Finance decisions in 5.10 remain unverified. Require bank reference rules and separate HB and PB posting evidence before release.
+
+## December 25 · 5.9 Bank reference checks · RP-1752
+
+Local settlement preview and write checks now reject claim traces used as bank references. A restored reference collision holds the affected bank history. Finance needs an independent statement reference before retry. The live bank format and return conventions still require confirmation.
+
+## December 25 · 5.8 Posting chronology · RP-1803
+
+Finance review now compares UTC timestamps at their reported precision. A report observed after review cannot support sign-off. An earlier service posting can support investigation of a later reversal within the same millisecond. Equivalent timestamps with extra trailing zeros do not count as fresh evidence. The original strings remain in the audit record. Independent HB and PB examples and partner timing conventions remain open.
+
+## December 25 · 5.7 Remittance reference checks · RP-1803
+
+Matching blanks could link services and a blank trace could pass the generated payment comparison. The comparison now stops on empty or padded identifiers, duplicate modifiers and more than four modifiers. Valid differences remain available for manual investigation. Epic posting requires separate evidence.
+
+## December 25 · 4.6 Service reference checks · RP-1736
+
+A supplied 6R could be empty, repeated on a service or shared by two lines and still reach rate comparison. Both medical profiles now hold the affected claim for source review. Omission on an original remains distinct from an ambiguous value. Stable controls remain required for replacement comparison. Confirm the partner profile and correction process before exchange.
+
+## December 25 · 8.9 Launch evidence · RP-1755
+
+The release report separates open PR heads by result. Conflicting observations of the same job now withhold a pass regardless of order. Check the latest main push separately. The previous candidate at #435 had 33 passing open heads and a failed main push at bbbe6a30. The mobile employee session regression passed locally with #405 and #416. A new main check is required after merge.
+
+Checks for 8.3 through 8.8 and 9.1 covered worker restart, 52 queued deliveries, alert recovery, isolated backup restoration, six mixed claim outcomes, mobile employee handoff, all 24 Demo claims, revocation and independent Finance review. Release remains on hold. Live employee registration, sign-in, tenant authorization tests and cutover remain last and require Security coordination.
+
+## December 25 · 8.1 Ownership and 8.2 Service clocks · RP-1804
+
+A closed case must match the evidence signed by the responsible team. The service board checks the exact feed, alert or posting against closure before showing the result. A mismatch withholds the board. The underlying claim and payment remain unchanged. Production assignments and calendars require approval.
+
+For 7.7, 24 reporting checks passed locally. R14 remains open for recipient definitions, delivery, cadence, retention and approval of detailed access.
+
+## December 25 · 7.5 Claim audit and 7.6 Audit export · RP-1721
+
+A restored worker hold carrying an employee identity passed the claim history check. Export preparation and browser validation now reject that attribution. The employee who requests a report remains separate from the worker that processed the claim. Local checks for 7.3 and 7.4 covered employer benchmarks and access after a role change or sign-out. Detailed reporting and delivery still require approval.
+
+## December 25 · 7.2 Financial reporting · RP-1752
+
+An approval one cent above billed charges was hidden by another claim one cent below. Daily reporting now pauses payment totals and CSV export for the affected selection. Finance can filter Payment evidence by Above billed charges and inspect the claim. No rate is changed and no lesser-of policy is assumed.
+
+## December 25 · 5.10 through 7.1 · Verification
+
+At #432, the release review kept all ten Finance decisions and three FinThrive directions unverified. Local checks covered employer setup, role and network restrictions, partner profile revisions, offline routes, receipt recovery and archive inspection. The mixed file exercise preserved six distinct outcomes across three transactions. The queue aging check separated review deadlines from team wait and disputed timing. R01–R05 and R09–R12 remain open. Internal tests cannot establish partner connectivity, Epic acceptance or release authority.
+
+## December 25 · 5.9 Financial close · RP-1752
+
+A matching payment and remittance could reach Finance review with a local reservation trace as the Epic report ID. The comparison now excludes reservation traces and internal payment evidence across the entire run from report, workqueue, event and reversal identifiers. Obtain independent posting evidence before sign-off. Unexplained differences remain with Finance under RP-1802.
+
+## December 25 · 5.7 Epic crosswalk and 5.8 Posting exceptions · RP-1803
+
+Finance can retain a reversal while the original service remains disputed. A positive amount with an open workqueue cannot verify the original or support closure, even after a subsequent report balances. Request independent evidence for that service. HB and PB examples are synthetic. Epic reports and sign-off remain outstanding.
+
+Local verification for 5.4–5.6 covered ledger restore, both remittance triggers, multi-line totals, delayed and conflicting responses, and HTTP and SFTP test recovery without duplicate payout or resend.
+
+## December 25 · 5.2 Payment runs and 5.3 Bank connector · RP-1750
+
+Two billing mappings for one recipient could split an employer account and batch into two payment runs. Finance must review that conflict before comparing balances. The local bank request retains its original claim, version and Finance identity while waiting for the balance. Session, approval and amount checks still apply. Grouping approval and live bank access remain open.
+
+## December 25 · 5.1 Funding and payees · RP-1750
+
+A partial restore lost the final revocation and left the prior approval visible. Finance now checks for unmatched audit events before reading or changing enrollment. A known mapping stays on hold in isolation. An unscoped legacy gap requires reconciliation before any enrollment can be used. R01–R05 and R12 remain open.
+
+After #428, local checks covered correction amounts, plan reassessment, mixed employer routing, patient links, provider and duplicate review, zero-payment investigation, cost sharing and approval holds. R15 still requires a confirmed roster source and identity owner.
+
+## December 25 · 2.6 Dispute case · RP-1802
+
+A restored decline with no matching result left a prior proposal visible. Finance now sees a hold until Operations reconciles the records. The browser exercise verified a blocked authorization and no-change closure after repair. Local checks for 2.2–2.5 covered both claim forms, unpaid changes, prior financial exposure and void controls at #427. External sign-off remains open.
+
+## December 24 · 2.1 Restored identifiers · RP-1724
+
+Reproduced an attempted duplicate insert when both restored identifiers differed from the archived receipt. Recheck every linked revision for that claim position before using a lookup. Claims Review receives conflicting links. The local void exercise verified recovery and repeat processing with a single original association. Workflow review remains open.
+
+Queue navigation, role checks, provider handoff and employee audit passed after #426 locally. #425 passed hosted checks. R08 and R13 still require written edit ownership and follow-up terms. Preserve the original 837 and keep automatic denial disabled.
+
+## December 24 · 1.7 Archived coding evidence · RP-1801
+
+A restored coding request with a different service code could still appear ready for schedule review. Opening the assigned task or recording a Pricing decision now compares prior coding requests with the archived 837. A conflict puts the claim in Waiting for Operations verification. Closing the panel preserves the warning until a successful recheck in the same workspace. No corrected claim is generated or transmitted. External edit ownership and workflow approval remain open.
+
+## December 24 · 1.6 Verify specialist ownership · RP-1742
+
+Reproduced a transfer after the saved referral no longer matched its audit event. Local claims now verify the review history and current team before saving manual or assisted work. Missing signed history stops the action for Operations verification. A valid transfer and confirmed return keep the provider hold in place. The updated diagram awaits approval.
+
+After #424 passed hosted validation, manual review passed with assistance disabled, declined or interrupted. The signed employee browser check passed locally on 5e2f09f6. Main still needs verification after merge.
+
+## December 24 · 1.4 AI instructions and adapters · RP-1790
+
+The offline comparison requires explicit permission for assistance. A stalled reader returns the responsible team without unverified evidence. A stalled adapter keeps verified lines available for manual review. Closing the session or changing mode discards pending recommendations. No automatic decisions or live requests. Review diagram approval remains open.
+
+The preceding local checks through 9.1 covered partner routing, reporting, recovery, concurrent actions, mobile Demo and workforce sign-out. All 21 open heads through #423 passed hosted checks. Main at bbbe6a30 failed the signed employee browser test. That test passed on #416. Recheck the merged commit before release.
+
+## December 24 · 6.1 Employer setup · RP-1733
+
+Lane 4 checks covered patient links, family enrollment, roster changes, duplicate and pricing holds, cost sharing and finalization. Lane 5 checks covered shortfalls, returns, ledger recovery, both remittance timings and independent posting. Partner acceptance, coverage authority and Finance sign-off remain open.
+
+Employer coverage now compares patient UUIDs consistently across intake and restored history. A changed eligibility reference cannot create an overlapping enrollment for the same person. A restored conflict blocks setup and registered reporting while preserving claim review. No stored records were rewritten.
+
+## December 24 · 3.8 Historical correction · RP-1788
+
+3.4 verified at #421. The claim-only reference, corrected provision and shared submission paths retain separate confirmations. For 3.5 through 3.8, unverified correspondence no longer supplies an unlinked finding or projected amount. An altered section cannot be used for the original comparison, active queue or export. The scoped drill covered restored evidence, independent approval, amendment and rollback, unaffected findings and unchanged balances. Reviewed phone and desktop layouts. Comparison remains separate from payment authority.
+
+## December 24 · 3.3 Written clarification · RP-1738
+
+Reproduced a restored clarification passing history lookup after its review fingerprint changed. History, plan comparison, support updates and linked contributor checks now reconcile recorded correspondence and audit links. An invalid history blocks withdrawal. After restoration the same withdrawal preserved the original claim and payment hold. Passed 571 workspace checks, 13 database checks and both internal response paths. Reviewed phone and desktop clarification cards and 22 workflow diagrams. Approval remains open.
+
+## December 24 · 3.2 Plan resolution · RP-1787
+
+Reproduced an inconsistent publication selecting a rule despite a different proposal revision. Dated lookup and impact checks now hold affected services and withhold conflicting references while Benefits and Admin reconcile history. Verified both input orders, cutoff, employer isolation and unrelated services. Passed 570 workspace checks, 13 integration checks and a subsequent 134-test domain run including orphaned decisions. Reviewed the claim hold and workflow guide at phone and desktop widths. Approval remains open.
+
+## December 24 · 3.1 Schedule intake · RP-1730
+
+Reproduced a one-cent restored rate change passing signed lookup. Lookup, activation and managed Pricing and Finance now verify stored terms in their original signed order against the pinned key and import record. Legacy attested proposals need authenticated replay. Concurrent replay preserved the signer and single import. Verified workbook staging, 569 workspace tests, 13 database tests, the managed schedule drill and 22 workflow diagrams. Reviewed phone and desktop guides. Contract and workflow approvals remain open.
+
+## December 24 · 2.7 Underpayment and overpayment · RP-1802
+
+Reproduced a queue accepting a staged result rejected by audit export. The inbox, reprocessing and export now verify the same correction evidence. Missing posting proof with a surviving signature prevents another confirmation. The controlled Finance drill covered independent approval, residual differences, held cases and restoration. Passed 569 workspace tests, 13 database checks, 15 schedule tests, the managed and Finance browser drills and 22 responsive diagrams. Reviewed the hold at 320 and 1440 px. Approval remains open.
+
+## December 24 · 2.8 Corrected remittance · RP-1746
+
+Checked all six trace and interchange reservations. A mismatched control blocks processing and hides staged history until restored. Concurrent requests staged one chain. Repeated requests failed without changing the ledger.
+
+## December 24 · 2.9 Authority · RP-1802
+
+[R09](DECISIONS.md#financial-authority-and-deadlines--rp-1802--r09) remains open. Retain independent Finance approval and internal staging only. No recovery, supplement or partner delivery is enabled.
+
+## December 24 · 2.6 Dispute case · RP-1802
+
+Restored dispute approval now requires the saved comparison, opening amount and authorization for this employer, group and original. Reproduced a mismatched approval still appearing available. Verified a hold and blocked staging for a mismatched authorization, a changed opening amount and substituted posting evidence. Restored the records and confirmed one staging result across two simultaneous requests. Passed 569 workspace tests, 15 schedule checks, Finance and audit drills and 22 diagrams. R09 and revision approval remain open.
+
+## December 24 · 2.5 Voids and reversals · RP-1751
+
+Verified failed offset rollback, repeated requests, reversal history and staged 835 protections in the managed drill. During validation, the signed mobile employee check failed when Chromium discarded a canceled renewal response. RP-1744 now checks the fresh gateway response and actual browser workspace together. Ten consecutive local runs passed along with 19 selector tests. Relevant PRs now include the signed handoff check previously reserved for full runs. Main at bbbe6a30 still needs a validated merge. No live identity changes.
+
+## December 24 · 2.4 Prior financial exposure · RP-1752
+
+A zero original obligation or zero bank entry could yield a proposed supplement. Finance now verifies those records before any adjustment. Confirmed the hold at 320 and 1440 px, 569 workspace tests, 15 schedule checks, the Finance browser drill and 22 diagrams. Revision approval remains open.
+
+## December 24 · 2.3 Corrected line disposition · RP-1736
+
+Verified on #414. The managed drill compared changed, added and removed services, a $10.25 billed increase and $30.00 signed allowance. The confirmation retained both versions and the payment hold. No additional implementation needed for this case.
+
+## December 24 · 2.2 Unpaid replacement comparison · RP-1736
+
+Reproduced a non-outpatient original being compared to a corrected 13x claim. Pricing now needs original bill type verification if any original service falls outside 13x, including removed lines. Verified the hold, empty matches and rejected confirmation, reviewed desktop and mobile captures, and passed 569 workspace tests, 15 schedule checks and 22 diagrams. Revision sign-off remains open.
+
+## December 24 · 2.1 Original claim linkage · RP-1724
+
+Reproduced a second receipt reaching void confirmation after a partial restore lost the original lookup. [Recorded original references](SCHEDULE_PROCESSING.md#restoring-original-links) now protect the same claim and F8 across files before creating a link. The existing [original verification route](workflows/schedule-gates.md) stays in force.
+
+## December 24 · 1.9 Coding ownership · RP-1801
+
+Reviewed the [coding ownership proposal](DECISIONS.md#coding-ownership-proposal--rp-1801--december-21-2026). Claims Operations still needs written agreement for R08. No automatic denial or external assignment is authorized.
+
+## December 24 · 1.8 Role-specific review · RP-1743
+
+An archive check can move the selected task from Recorded to Waiting. The Pricing panel follows that task across filters and pages, retains failed Benefits and facility checks while mounted and directs the reviewer to Operations. Server checks and approval requirements are unchanged. See [the queue behavior](SCHEDULE_PROCESSING.md#schedule-review-filters).
+
+## December 24 · 1.7 Revenue Integrity · RP-1801
+
+The Pricing inbox and write path now recheck coding follow-up against employee audits, line evidence and response order. Operations reconciles broken history before any further decision. The [schedule workflow](workflows/schedule-gates.md) requires review for revision fc010ad9d668. External correction routing remains unapproved.
+
+## December 24 · 1.6 Specialist handoff · RP-1742
+
+Reverified the existing signed investigation, roster response, specialist return and mixed receipt drills. The employee handoff preserved evidence, ownership and the original hold through interruption and competing responses. No new workflow was needed.
+
+## December 24 · 1.5 Manual parity · RP-1739
+
+The [schedule replay](../scripts/schedule-parity.mjs) compares the same archived service, rate evidence and signed decision with guidance enabled, disabled, unavailable, declined or interrupted after inspection. Only the employee can confirm the evidence request and the later schedule comparison. See [D4 verification](READINESS.md).
+
+## December 24 · 1.4 AI instructions and adapters · RP-1790
+
+Follow-up verification identified a gap in the synthetic advisor. A listed entry ID could be accepted without checking the submitted service. The offline evaluator now checks setting, modifiers and range specificity before asking for guidance. Ties stay unresolved. See the [orchestration audit](ORCHESTRATION_AUDIT.md). The managed workflow remains unchanged and registration still requires tenant approval.
+
+## December 24 · 8.9 Baseline evidence · RP-1755
+
+Reviewed 54 earlier PRs missing from the [scope map](SCOPE_LANES.md#reading-the-implementation-history). Linked 48 to implementation or regression coverage and kept six setup, validation and reference changes separate. Historical links do not change the baseline state, approval status or acceptance criteria. Recheck the PR head, first integration and exact main result in the release report.
+
+## December 24 · 8.9 Release history · RP-1755
+
+The GitHub collector verified 406 PRs and 982 available validation runs. The review lists a single main result per integration and separates linked work from unlinked changes. The #406 head passed. Main at bbbe6a30 still failed the signed employee drill fixed in #405. Regenerate after those changes land.
+
+## December 24 · 8.9 Merge validation · RP-1755
+
+Of 76 main checks for merges #327–402, 52 passed and 24 failed. Nine failures involved signed employee teardown (#405), five involved the standalone EDI migration (#402), and three involved bank restore ordering (#375). Three alert teardowns used a disposed request context. Two Chromium installations timed out. A carrier export timed out and one managed connection dropped. Managed processing passed independently. Keep historical failures visible and verify the replacement merge separately.
+
+## December 24 · 9.1 Internal access foundation · RP-1744
+
+A signed mobile handoff now checks the workspace attached to the Operations read. The prior workspace must receive a rejection and the replacement must load without carrying over search or dialog state. The isolated gateway handles canceled reads during navigation. See [Readiness](READINESS.md) for the employee drills and remaining tenant decisions.
+
+## December 24 · 8.9 Launch evidence · RP-1755
+
+The offline launch packet separates three FinThrive directions, support coverage, service targets, reporting permissions, recovery objectives and rollback authority. Each requires evidence tied to the candidate and current workflow. Rehearsed both 835 timing policies and independent grouped responses. The release recommendation remains HOLD. [Readiness evidence](READINESS.md#operational-release-evidence--rp-1755).
+
+## December 24 · 8.8 Demo and regression · RP-1757
+
+Demo distinguishes an unrecorded return decision from a lost response after a saved return. A failed refresh pauses actions. The recorded outcome requires the current run, exact action revision and a verified zero-net payment audit. Manual and assisted paths preserve the original payment, prior runs and 835 history. [Settlement guide](workflows/settlement.md).
 
 ## December 24 · 8.7 UI and accessibility · RP-1743
 
@@ -1001,17 +1369,17 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 8.6 Performance and isolation · PR #401 |
-| Current item | 8.7 UI and accessibility · RP-1743 |
-| Current status | Local coverage checked · external decisions remain open |
+| Previous item | B2 835 discrepancy review · PR #450 |
+| Current item | H2 Feed receipt conflicts · RP-1755 |
+| Current status | Local tests and browser checks passed · awaiting review |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1743-analysis-keyboard / 335459c |
-| Scope / paths | UI and accessibility · E2 |
-| Next concrete step | Verify Demo isolation, manual and assisted paths through intake, settlement, return and recovery. |
-| Next item in phase | 8.8 Demo and regression · RP-1757 |
-| Next queued package | 8.8 Demo and regression · RP-1757 |
+| Branch / base | work/rp-1755-feed-receipt-reuse / 7de87fab |
+| Scope / paths | H2 · Verify receipt assignment and preserve closure history |
+| Next concrete step | Verify receipt ownership across expected deliveries before closure. |
+| Next item in phase | 8.9 Main validation and release decisions · RP-1755 |
+| Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 564 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
+| Verification | 582 workspace tests passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## December 22 · 1.8 Conflict guidance · RP-1743

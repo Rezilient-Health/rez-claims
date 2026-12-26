@@ -161,6 +161,24 @@ test('queue projections replay suspended transfers and reject stale owners, noti
       ({ sequence, at, role, step, evidence, confirmed })),
   });
   const row = project(transfer.slice(0, 3), 82);
+  // Only one hour could have elapsed before the suspended handoff.
+  const hourMs = 3600000;
+  const inflated = { ...row.clock, elapsedMs: hourMs + 1 };
+  assert.equal(ServiceBoard.safeParse([{ ...row, clock: inflated }]).success, false,
+    'external wait cannot accrue even one extra millisecond across a transfer');
+  const expired = project(resume, 86);
+  assert.ok(ServiceBoard.safeParse([expired]).success);
+  for (const dueAt of [at(80), at(84), at(86)]) {
+    assert.equal(ServiceBoard.safeParse([{ ...expired, clock: { ...expired.clock, dueAt } }]).success,
+      false, 'the deadline requires sufficient active time on both sides of the pause');
+  }
+  const boundary = project([ack, entry('wait', 2, 83)], 84);
+  assert.equal(boundary.clock.dueAt, at(83));
+  assert.ok(ServiceBoard.safeParse([boundary]).success);
+  assert.equal(ServiceBoard.safeParse([{ ...boundary, clock: { ...boundary.clock, dueAt: at(84) } }]).success,
+    false, 'an overdue clock cannot acquire a later deadline during suspension');
+  const running = serviceClock({ ...policy, pauseExternal: false }, feed, transfer, at(82));
+  assert.ok(ServiceBoard.safeParse([{ ...project(transfer, 82), clock: running }]).success);
   assert.equal(row.clock.primary, 'Reviewer');
   assert.equal(row.clock.acknowledged, false);
   assert.ok(ServiceBoard.safeParse([row]).success);
@@ -179,6 +197,12 @@ test('queue projections replay suspended transfers and reject stale owners, noti
   }
   const closed = { ...project([...resume, entry('close', 6, 86, 'Reviewer')], 100),
     resolved: true, feed: { ...row.feed, matches: 1, verified: 1 } };
+  assert.equal(ServiceBoard.safeParse([closed]).success, false, 'missing feed closure evidence');
+  Object.assign(closed.history.at(-1)!, { alertDigest: row.feed.digest });
+  assert.equal(ServiceBoard.safeParse([{ ...closed, feed: { ...closed.feed, reused: true } }]).success, false);
+  assert.equal(ServiceBoard.safeParse([{ ...row, feed: { ...row.feed, reused: true } }]).success, false);
+  assert.ok(ServiceBoard.safeParse([{ ...row, feed: { ...closed.feed, reused: true } }]).success);
+  assert.equal(ServiceBoard.safeParse([{ ...closed, feed: { ...closed.feed, digest: 'b'.repeat(64) } }]).success, false);
   const open = { ...project(resume, 100), key: 'SYN-OPEN' };
   assert.ok(ServiceBoard.safeParse([closed, open]).success);
   assert.ok(ServiceBoard.safeParse([open, closed]).success);
@@ -229,7 +253,7 @@ test('a queue has one original owner pair across independently transferred cases
 
 test('service routes validate 835 acceptance and review ownership before queue assignment', () => {
   const project = (reason: string, team: string, extra = {}) => {
-    const queue = reason === 'Pickup failed' ? 'Failed file' : team === 'Finance' ? 'Payment discrepancy' : team;
+    const queue = ['Pickup failed', 'Delivery overdue'].includes(reason) ? 'Failed file' : team === 'Finance' ? 'Payment discrepancy' : team;
     return { ...item, queue, reason, team: 'Reviewer', initialOwners: policy.owners[item.queue],
       reference: 'SYN-RESPONSE', resolved: false, history: [],
       clock: serviceClock(policy, item, [], at(16)), alert: { team, digest: 'b'.repeat(64), ...extra } };
@@ -245,6 +269,15 @@ test('service routes validate 835 acceptance and review ownership before queue a
   assert.ok(valid(project('Review overdue', 'Benefits')));
   assert.equal(valid(project('Review overdue', 'Finance')), false);
   assert.equal(valid(project('Bank return', 'Operations')), false);
+  const overdue = (extra = {}) => project('Delivery overdue', 'Operations', extra);
+  for (const delivery of [['835'], ['999', '277CA'], ['TA1']]) {
+    assert.ok(valid(overdue({ delivery })));
+    assert.equal(valid({ ...overdue({ delivery }), resolved: true }), false);
+    assert.equal(valid(overdue({ delivery, documents: ['835'] })), false);
+    assert.equal(valid(project('Pickup failed', 'Operations', { delivery })), false);
+  }
+  for (const delivery of [undefined, [], ['999', '999'], ['837']])
+    assert.equal(valid(overdue({ delivery })), false);
   assert.ok(valid(project('Pickup failed', 'Operations')));
   assert.equal(valid(project('Pickup failed', 'Finance')), false);
 });

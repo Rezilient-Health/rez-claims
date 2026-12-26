@@ -83,6 +83,32 @@ await browserSandbox(async ({ db, url, root, name }) => {
         action: 'STALE_TEST_WRITE', actor: 'system' } });
     }), /STALE_LEASE/);
     assert.equal((await db.query("SELECT id FROM audit_events WHERE entity_id=$1 AND action='STALE_TEST_WRITE'", [abandoned.id])).rowCount, 0);
+    // Model time passing during a blocked audit insert, without wall-clock sleeps.
+    // Both the retry and final attempt must leave the original lease intact.
+    async function expireDuringFailure(job) {
+      await db.query(`CREATE FUNCTION delay_failure() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          UPDATE claim_jobs SET locked_at=now()-interval '1 hour'
+          WHERE id=NEW.entity_id AND status='RUNNING';
+          RETURN NEW;
+        END; $$;
+        CREATE TRIGGER delay_failure AFTER INSERT ON audit_events
+        FOR EACH ROW WHEN (NEW.entity='claim_job' AND NEW.action IN ('JOB_RETRY','JOB_DEAD'))
+        EXECUTE FUNCTION delay_failure()`);
+      try {
+        const snapshot = async () => (await db.query(`
+          SELECT j.*, (SELECT count(*) FROM dead_letters WHERE job_id=j.id) AS letters,
+            (SELECT count(*) FROM audit_events WHERE entity_id=j.id) AS events
+          FROM claim_jobs j WHERE j.id=$1`, [job.id])).rows;
+        const original = await snapshot();
+        assert.equal(original[0].lease, job.lease);
+        await assert.rejects(jobs.fail(job), /STALE_LEASE/);
+        assert.deepEqual(await snapshot(), original);
+      } finally {
+        await db.query('DROP TRIGGER delay_failure ON audit_events; DROP FUNCTION delay_failure()');
+      }
+    }
+    await expireDuringFailure(abandoned);
     await expire(recovered.job_id);
     await assert.rejects(jobs.complete(abandoned, persist), /STALE_LEASE/);
     await assert.rejects(jobs.fail(abandoned), /STALE_LEASE/);
@@ -104,6 +130,7 @@ await browserSandbox(async ({ db, url, root, name }) => {
     }
     await due(exhausted.job_id);
     const last = await jobs.take(randomUUID(), exhausted.job_id);
+    await expireDuringFailure(last);
     await expire(exhausted.job_id);
     await assert.rejects(jobs.fail(last), /STALE_LEASE/);
     await assert.rejects(jobs.complete(last, persist), /STALE_LEASE/);

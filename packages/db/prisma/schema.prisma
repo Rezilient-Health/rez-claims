@@ -30,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+  enrollment_scope String? @db.Char(64)
   export_revision Int?
   export_rows     Int?
   export_sha256   String? @db.Char(64)
@@ -712,4 +713,9 @@ model local_posting_confirmations {
  event audit_events @relation(fields:[event_id],references:[id],onDelete:Restrict)
  authorization local_dispute_events @relation(fields:[authorization_id],references:[event_id],onDelete:Restrict)
  task local_schedule_tasks @relation(fields:[task_id],references:[id],onDelete:Restrict)
+}
+
+model schedule_source_orders {
+  schedule_id String @id @db.Uuid
+  entry_ids String[]
 }

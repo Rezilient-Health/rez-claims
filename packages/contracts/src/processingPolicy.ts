@@ -303,7 +303,7 @@ export const ScheduleInbox = z.strictObject({
           payerControl: key,
           changes: z.array(correctionDiff).optional(),
           comparisonHold: z.enum([
-            'MISSING_LINES', 'DUPLICATE_CONTROL', 'REVENUE', 'TOTAL',
+            'MISSING_LINES', 'DUPLICATE_CONTROL', 'REVENUE', 'ORIGINAL_SETTING', 'TOTAL',
             'REPLACEMENT_CONTROL', 'REPLACEMENT_LINE',
           ]).optional(),
           originalIssues: z.array(z.strictObject({

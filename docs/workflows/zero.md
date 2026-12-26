@@ -18,7 +18,9 @@ B -->|Disputed| C[Pricing checks the schedule]
 B -->|Confirmed| PROOF{Can each plan or supporting evidence update reproduce the original zero price?}
 PROOF -->|No| STALEZERO[Preserve prior findings and hold. Benefits checks eligibility and Pricing checks the service adjustment]
 STALEZERO -->|Evidence restored| PROOF
-PROOF -->|Yes| D[Obtain governing provision]
+PROOF -->|Yes| CORRESP{Prior correspondence and audit events agree?}
+CORRESP -->|No| HISTORYHOLD[Admin reconciles prior evidence with payment held]
+CORRESP -->|Yes| D[Obtain governing provision]
 D -->|Written confirmation of no rule| NR[Owner records authority, response reference and date and signs finding]
 NR --> NX{With Benefits?}
 NX -->|Yes| NY[Confirm return to Claims Review]
@@ -27,9 +29,11 @@ NX -->|No| NZ
 NZ -->|New written authority| D
 D -->|Unclear| E[Choose reason and send clarification externally]
 E --> EA[Confirm external request and retain wording on hold]
-EA --> D
+EA --> CORRESP
 D -->|Withdraw| EB[Record reason and retain hold with current owner]
-D -->|Existing rule| EC{Dated group, plan and service match?}
+D -->|Existing rule| PUBCHECK{Publication matches original proposal and revision?}
+PUBCHECK -->|No| PUBHOLD[Benefits and Admin reconcile history with linking and payment held]
+PUBCHECK -->|Yes| EC{Dated group, plan and service match?}
 EC -->|Yes| ED[Record written authority, reference and receipt date with exact revision]
 ED --> LINKED{Same published revision and written terms at verification?}
 LINKED -->|Yes| G
@@ -65,14 +69,19 @@ GC --> H
 BEN[Benefits confirms a shared proposal and its written source] --> SOURCE
 GC --> SOURCE{Dated evidence for proposal and every claim link?}
 SOURCE -->|Missing| REJECT[Block publication and request a sourced revision]
-SOURCE -->|Present| PREVIEW[Compare proposal with verified provisions on unlinked held claims]
+SOURCE -->|Present| UNLINKED{Unlinked hold has consistent correspondence?}
+UNLINKED -->|No| ISOLATE[Withhold this finding and amount. Benefits and Admin reconcile the history]
+ISOLATE -->|Other eligible claims| PREVIEW
+UNLINKED -->|Yes| PREVIEW[Compare proposal with verified provisions on unlinked held claims]
 PREVIEW -->|Flag differences for Benefits and retain holds| GD[Independent Admin reviews sources and impact and approves for comparison or rejects]
 GD -->|Request changes| RETURN[Save reason and close this version without activation]
 RETURN --> NEW[Benefits submits corrected evidence as a new revision]
 NEW --> SOURCE
 GD -->|Rejected| GE[Keep payment held and preserve decision history]
 GD -->|Published for comparison| RC{Current unpaid held line and matching revision?}
-RC -->|Yes| RQ[Show the current comparison to the review team and preserve all holds]
+RC -->|Yes| RECORDED{Publication matches reviewed provision and correspondence remains verified?}
+RECORDED -->|No| HISTORYHOLD
+RECORDED -->|Yes| RQ[Show the current comparison to the review team and preserve all holds]
 RQ --> SAVED{Verified terms differ on this claim?}
 SAVED -->|Yes| VERIFYTERMS[Benefits reconciles the recorded difference before disposition]
 VERIFYTERMS --> H

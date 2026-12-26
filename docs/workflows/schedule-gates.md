@@ -24,22 +24,24 @@ SAME -->|Yes| PRIVATE[Local review only. No activation or pricing]
 STORE --> PRIVATE
 IMPORT[Provisioned source intake] --> VERIFY{File digest, pinned source signature and terms valid?}
 VERIFY -->|No| STOPIMPORT[Reject import and report reason to Pricing]
-VERIFY -->|Yes| DRAFT[Store inactive proposal and immutable source evidence]
+VERIFY -->|Yes| DRAFT[Store inactive proposal and signed entry order and source evidence]
 DRAFT --> HUMAN[Await independent contract approval and provisioning]
 HUMAN --> AA
 VIEW -->|Assigned team| QUEUE{Current task state}
 QUEUE -->|Review| NA
 NA -->|Dispute| CASE[Record reason, amount, deadline, evidence and original contract]
-CASE --> SIGNEDCASE{Original task, team, evidence and independent decisions verified?}
+CASE --> SIGNEDCASE{Every signed dispute action has a matching result for the same claim?}
 SIGNEDCASE -->|No| CASEHOLD[Hold this claim. Operations checks dispute history before recheck]
 CASEHOLD --> SIGNEDCASE
-SIGNEDCASE -->|Yes| SHIFT{Does new evidence change the claim team?}
+SIGNEDCASE -->|Yes| CASEDETAIL{Original task, team, proposal amount, approval scope and independent decisions verified?}
+CASEDETAIL -->|No| CASEHOLD
+CASEDETAIL -->|Yes| SHIFT{Does new evidence change the claim team?}
 SHIFT -->|No| OWNER[Responsible internal team verifies new response evidence]
 SHIFT -->|Yes| RETAIN[Opening team keeps the dispute, original contract and deadline. Hide new team evidence]
 RETAIN -->|Escalate or decline stale proposal| RETAIN
 RETAIN -->|Independent review when required, confirm no change| ROUTE[Close case and route held claim under current evidence in one transaction]
 RETAIN -->|Already authorized| FH
-OWNER -->|Paid replacement| AMTS{Signed lines and verified trace, 835 and posting?}
+OWNER -->|Paid replacement| AMTS{Positive obligation and settlement, signed lines and verified trace, 835 and posting?}
 AMTS -->|No| FH
 AMTS -->|Yes| GAP{Which amounts differ?}
 GAP -->|Bank versus 835| BANKCHECK{Bank matches original expected amount?}
@@ -62,7 +64,7 @@ APPROVE -->|Approve once| QUAR[Record authorization only and retain payment hold
 QUAR -->|Posting only| POSTCHECK{Enabled and new verified posting matches claim, bank, 835 and approved schedule?}
 POSTCHECK -->|No| POSTWAIT[Hold for fresh evidence]
 POSTCHECK -->|Yes| SIGNPOST[Finance confirms posting once without sending another 835]
-SIGNPOST --> POSTGAP{Schedule difference remains?}
+PROOFCHECK -->|Verified posting| POSTGAP{Schedule difference remains?}
 POSTGAP -->|Yes| POSTREVIEW[Separate Finance review with payment held]
 POSTGAP -->|No| POSTDONE[Record confirmation only]
 QUAR -->|Remittance correction| LINK{Current authorization and exact 835 fields for all three files?}
@@ -75,7 +77,10 @@ PAID835 --> STAGE[Finance confirms original, reversal and replacement 835]
 STAGE --> UNIQUE835{All traces and interchange controls unused across voids and replacements for this group?}
 UNIQUE835 -->|No| FH
 UNIQUE835 -->|Yes| ONCE[Store one linked chain with no delivery or ledger movement]
-ONCE --> EXPORT{Finance scope and complete history verified?}
+ONCE --> PROOFCHECK{Finance signature, approval, signed comparison and posting reference or six 835 controls verified?}
+SIGNPOST --> PROOFCHECK
+PROOFCHECK -->|Missing result or conflicting proof| CASEHOLD
+PROOFCHECK -->|Verified 835 chain or posting| EXPORT{Finance scope and complete history verified?}
 EXPORT -->|No| BLOCKCSV[Withhold export and check original records]
 EXPORT -->|Yes| AUDITHISTORY{Historical employer policies and independent decisions match?}
 AUDITHISTORY -->|No| BLOCKCSV
@@ -90,18 +95,22 @@ QUEUE -->|Waiting| FOLLOW[Show missing evidence and responsible team]
 FOLLOW -->|Dated coding or mapping response| RESP
 FOLLOW -->|Verified revision| AD
 QUEUE -->|Recorded| HISTORY[Inspect prior outcome and retained holds]
-AA[Administrator selects a provisioned revision] --> AB{Newer and signed for enabled settings?}
+AA[Administrator selects a provisioned revision] --> AB{Newer, approved and stored terms verified against signed source?}
 AB -->|No| AC[Preserve active revision]
-AB -->|Yes| AD[Worker verifies assigned archives on activation]
+AB -->|Yes| AD[Recheck terms and assigned archives before processing]
 AD --> A[Verified archive and registered control] --> B{Group and setting enabled?}
 B -->|No| C[Hold for scope review]
-B -->|Yes| D{Original bill?}
+B -->|Yes| ServiceRef{Blank, repeated or shared service reference within this claim?}
+ServiceRef -->|Yes| SourceReview[Hold for source correction before matching lines or assigning rates]
+ServiceRef -->|No| D{Original bill?}
 D -->|Replacement or void| E[Match one claim F8 by employer, group and form]
 E -->|Missing, conflicting or reused| ER[Hold for original claim evidence]
 E -->|Verified| Link{Same original across recorded revisions of this receipt and claim?}
 Link -->|Changed| ReviewLink[Claims Review verifies the original before any comparison, void or reversal]
 ReviewLink --> ER
-Link -->|First link or consistent| Identity{Payer control and original agree across files for this employer, group and form?}
+Link -->|First link or consistent| ReceiptLink{All links for the receipt and claim position agree on employer, group, form, original and F8?}
+ReceiptLink -->|No| ReviewLink
+ReceiptLink -->|Yes or no prior link| Identity{Payer control and original agree across files for this employer, group and form?}
 Identity -->|Conflict in either direction| ReviewLink
 Identity -->|First verified pair or consistent| F{Prior payment or 835?}
 F -->|Yes| G[Finance reviews reversal and return exposure]
@@ -137,7 +146,7 @@ J -->|Yes| L[Confirm comparison and record discrepancies]
 I -->|Zero or unsupported| M[Verify pricing basis and policy]
 I -->|Unique matches| PAIR{Unpaid replacement?}
 PAIR -->|No| N[Pricing checks dated entries]
-PAIR -->|Yes| LINES{Original codes and modifiers supported, stable line controls verified and totals balanced?}
+PAIR -->|Yes| LINES{Original setting including removed lines, codes and modifiers supported, stable line controls verified and totals balanced?}
 LINES -->|Original incomplete or inconsistent| ER
 LINES -->|Replacement inconsistent| FIXLINE[Hold for replacement charges or line references]
 LINES -->|Yes| DIFF[Compare added, removed, changed and unchanged services]
@@ -162,7 +171,12 @@ LC -->|Yes| LD[Prepare request for separate confirmation]
 LD --> N
 N --> PH{Prior Pricing decisions for the same assigned submission?}
 PH -->|Yes| HIST[Compare prior requests and confirmations with current line evidence]
-HIST --> NA[Assigned team inspects evidence]
+HIST --> ORIGINAL{Request matches the verified 837 service, modifiers, dates, location, units and charges?}
+ORIGINAL -->|No| RECOVER
+ORIGINAL -->|Yes| CHAIN{Coding request, response sequence, service and Pricing signatures agree?}
+CHAIN -->|No| RECOVER[Operations reconciles original audit records. Keep claim held]
+RECOVER -->|Recheck history| ORIGINAL
+CHAIN -->|Yes| NA[Assigned team inspects evidence]
 PH -->|No| NA
 NA --> O{Current revision and explicit employee confirmation?}
 O -->|No| P[Keep held and refresh evidence]
@@ -183,6 +197,7 @@ RESP -->|Internal mapping rechecked| MREV{One match and no prior correction agai
 MREV -->|Yes, employee confirms mapping| FINAL
 MREV -->|No, even after a partial reply| MAP
 FINAL --> HELD[Preserve all payment and claim holds]
+HELD -->|Before further review| CHAIN
 SRC -->|Corrected 837 received separately| E
 Q -->|Internal mapping questioned| MAP[Pricing awaits verified mapping revision]
 MAP -->|No revision| MAP

@@ -20,17 +20,33 @@ Group -->|Matched or inbound 837| Y{Separate transport for expected replies?}
 Y -->|Yes| Z[Flag reply transport for confirmation with partner]
 Z --> B
 Y -->|No| B[Confirm enrollment contacts guide paired files test date and criteria]
-B --> COMPARE[Compare owners, guide, pair and criteria by direction on the current revision]
+Legacy -->|No| COMPARE[Compare owners, guide, pair and criteria by direction on the current revision]
 COMPARE --> DATE{Agreed test date reached?}
 DATE -->|No| WAITDATE[Wait for the date or record a revised plan]
 WAITDATE --> B
 DATE -->|Yes| S[Choose scenario and compare evidence with the agreed criteria]
-S --> C[Record dated result and unique reference for each case]
+S --> ID{New evidence ID across all profile directions and revisions?}
+ID -->|Yes| Pair{Passing correction test?}
+Pair -->|No| C
+Pair -->|Yes| Separate{Distinct original and corrected claim or trace IDs separate from the result?}
+Separate -->|No| Fix
+Separate -->|Yes| C[Record dated result and unique reference for each case]
+ID -->|No| Fix[Request independent evidence and keep the current result unchanged]
+Fix --> S
+B --> Legacy{Current plan contains reused evidence?}
+Legacy -->|Yes| Reset[Retain history and require a new plan]
+Reset --> B
 C --> CURRENT[Compare latest dated evidence for each case in this plan]
-CURRENT --> D{All seven cases passed?}
+CURRENT --> LegacyPair{Older correction pass missing the pair?}
+LegacyPair -->|Yes| Retain[Keep the prior reply in history. Retest the correction and request a fresh reply]
+Retain --> S
+LegacyPair -->|No| D{All seven cases passed?}
 D -->|No| E[Review failed cases or written decline and choose the retest scenario]
 E --> S
-D -->|Yes| F[Admin records separate written response for this direction]
+D -->|Yes| Reply{Independent written response ID?}
+Reply -->|No| Request[Obtain a separate written response reference]
+Request --> Reply
+Reply -->|Yes| F[Admin records separate written response for this direction]
 F -->|Declined| E
 F -->|Accepted| OPEN{Configuration questions still open?}
 OPEN -->|Yes| GAP[Show outstanding sections beside written reply. Recheck changed settings]

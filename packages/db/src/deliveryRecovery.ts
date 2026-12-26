@@ -35,7 +35,6 @@ export async function deliveryRecovery(tx: Prisma.TransactionClient, scope: Deli
   const docs = row.documents.filter((d) => (d.kind === '835') === remit);
   const events = await tx.audit_events.findMany({
     where: {
-      entity: 'local_document',
       entity_id: { in: docs.map((d) => d.id) },
       action: { in: ['PUBLICATION_FAILED', 'LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] },
     },
@@ -51,7 +50,8 @@ export async function deliveryRecovery(tx: Prisma.TransactionClient, scope: Deli
     const failures = records.filter((e) => e.action === 'PUBLICATION_FAILED');
     const success = records.filter((e) => e.action !== 'PUBLICATION_FAILED');
     if (
-      records.some((e) => e.actor !== 'worker' || e.action === 'S3_DEMO_PICKUP') ||
+      records.some((e) => e.entity !== 'local_document' || e.actor !== 'worker' ||
+        e.employee_id !== null || e.employee_role !== null || e.action === 'S3_DEMO_PICKUP') ||
       failures.length > 1 ||
       success.length !== Number(!!d.sent_at) ||
       (!d.sent_at && (!!d.failed_at !== !!failures.length || d.sha256 !== null)) ||

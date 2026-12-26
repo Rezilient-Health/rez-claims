@@ -100,13 +100,28 @@ await browserSandbox((lab) =>
     const browser = await chromium.launch();
     let web;
     try {
-      web = await preview({
-        configFile: false, root: 'apps/web', preview: { host: '127.0.0.1', port: 0 },
-      });
-      const root = 'http://127.0.0.1:' + web.httpServer.address().port;
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');
       const api = 'http://127.0.0.1:' + server.address().port;
+      // Navigation can cancel a batch read while the API is still responding.
+      // Keep transport outside the browser request context during teardown.
+      web = await preview({
+        configFile: false,
+        root: 'apps/web',
+        preview: {
+          host: '127.0.0.1',
+          port: 0,
+          proxy: {
+            '/api/': {
+              target: api,
+              configure(proxy) {
+                proxy.on('proxyReq', (_, request) => assert.equal(request.method, 'GET'));
+              },
+            },
+          },
+        },
+      });
+      const root = 'http://127.0.0.1:' + web.httpServer.address().port;
       for (const invalid of ['team=Other', 'team=Reviewer&team=Finance', 'view=Other', 'view=Benefits&view=Finance']) {
         assert.equal((await fetch(api + '/api/local-alerts?' + invalid)).status, 400);
       }
@@ -133,13 +148,6 @@ await browserSandbox((lab) =>
         hasTouch: true,
         isMobile: true,
         viewport: { width: 320, height: 760 },
-      });
-      await page.route('**/api/**', async (route) => {
-        const url = new URL(route.request().url());
-        assert.equal(route.request().method(), 'GET');
-        await route.fulfill({
-          response: await route.fetch({ url: api + url.pathname + url.search }),
-        });
       });
       await page.goto(root + '/operations?tab=Claims');
       const search = page.getByLabel('Search across runs');
@@ -357,8 +365,12 @@ await browserSandbox((lab) =>
           await review.locator('.op-line').filter({ hasText: action === 'APPROVE' ? 'Approval' : 'Reservation' })
             .getByText('Actor ID missing').waitFor();
         }
-        await page.getByRole('button', { name: fromRun ? 'Back to run' : 'Back to alerts' }).tap();
-        await page.waitForURL(source);
+        const back = page.getByRole('button', { name: fromRun ? 'Back to run' : 'Back to alerts' });
+        await Promise.all([
+          page.waitForURL(source),
+          fromRun ? back.press('Enter') : back.tap(),
+        ]);
+        if (fromRun) await page.getByRole('button', { name: 'Run tools' }).waitFor();
         if (!fromRun) await alert.waitFor({ timeout: 8000 });
         assert.deepEqual(await financeAlerts(), alerts);
       };

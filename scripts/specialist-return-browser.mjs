@@ -387,6 +387,24 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     await page.locator('.local-workflow-stack').getByLabel('Specialist note', {exact:true}).waitFor();
     await field.fill(draft);
     await page.getByLabel(/I reviewed the claim evidence/).check();
+    const unavailable = route => route.request().method() === 'POST'
+      ? route.fulfill({status:409, json:{error:'conflict', reason:'review_history'}})
+      : route.fallback();
+    await page.route('**/api/local-runs', unavailable);
+    await button('Resolve and return to review').click();
+    const blocked = page.getByRole('alert').filter({hasText:'The review history could not be verified'});
+    await blocked.waitFor();
+    await page.unroute('**/api/local-runs', unavailable);
+    for (const width of [1440,320]) {
+      await page.setViewportSize({width,height:850});
+      assert.ok(await blocked.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      if (process.env.HANDOFF_SHOTS)
+        await blocked.screenshot({path: process.env.HANDOFF_SHOTS + 'history' + width + '.png'});
+    }
+    assert.deepEqual((await current()).updates, original.updates);
+    await page.setViewportSize({width:1440,height:950});
+    await field.fill(draft);
+    await page.getByLabel(/I reviewed the claim evidence/).check();
     const [returned] = await Promise.all([
       page.waitForResponse(r => r.url() === origin + '/api/local-runs' && r.request().method() === 'POST'),
       button('Resolve and return to review').press('Enter'),
@@ -431,4 +449,54 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     assert.equal(await button('Investigate with AI').count(), 0);
     console.log('Zero-pay specialist note, protected manual draft, explicit Pricing return and hold verified.');
   }, store).finally(() => receipts.close());
+  await verifyHandoffs(lab.db, store, batch);
 }));
+
+// Simulate an incomplete restore in the disposable drill database only.
+async function verifyHandoffs(db, store, batch) {
+  const current = async () => (await store.list(undefined, batch))[0].claims.find(c => c.scenario === 'unknown-provider');
+  const initial = await current();
+  const refer = { action: 'review_update', id: initial.id, operation: 'ESCALATE',
+    version: initial.version, owner: 'BENEFITS', note: 'Verify provider.' };
+  await store.command(refer, 'reviewer');
+  const referred = await current();
+  const transfer = { ...refer, version: referred.version, operation: 'ASSIGN',
+    owner: 'PRICING', note: 'Check the service.' };
+  const back = { ...transfer, operation: 'RETURN', owner: 'REVIEWER',
+    confirmedReview: 'CLAIM_EVIDENCE', note: 'Provider still needs confirmation.' };
+  const event = (await db.query('SELECT id,review_digest FROM audit_events WHERE entity_id=$1 AND review_revision=$2',
+    [initial.id, referred.version])).rows[0];
+  await db.query('ALTER TABLE audit_events DISABLE TRIGGER preserve_review_link');
+  try {
+    await db.query("UPDATE audit_events SET review_digest=repeat('0',64) WHERE id=$1", [event.id]);
+    const inspection = {
+      action: 'investigation_step', id: initial.id, version: referred.version, step: 'REVIEWED',
+      reviewId: crypto.randomUUID(), evidence: {
+        source: referred.submission.source.sha256, roster: referred.review.roster, schedule: referred.review.schedule,
+      },
+    };
+    for (const command of [transfer, back, inspection, {...refer, operation:'NOTE', version:referred.version}])
+      await assert.rejects(store.command(command,'benefits'), /INVALID_HISTORY/);
+  } finally {
+    await db.query('UPDATE audit_events SET review_digest=$2 WHERE id=$1',[event.id,event.review_digest]);
+    await db.query('ALTER TABLE audit_events ENABLE TRIGGER preserve_review_link');
+  }
+  await db.query("UPDATE local_claims SET owner='PRICING' WHERE id=$1", [initial.id]);
+  try {
+    await assert.rejects(store.command(back,'pricing'), /INVALID_HISTORY/);
+  } finally {
+    await db.query("UPDATE local_claims SET owner='BENEFITS' WHERE id=$1", [initial.id]);
+  }
+  assert.deepEqual(await current(), referred);
+  await store.command(transfer,'benefits');
+  await assert.rejects(store.command(transfer,'benefits'), /ROLE_DENIED|STALE/);
+  const moved = await current();
+  assert.equal(moved.owner, 'PRICING');
+  assert.equal(moved.version, referred.version + 1);
+  await assert.rejects(store.command({...back,version:moved.version},'benefits'), /ROLE_DENIED/);
+  await store.command({...back,version:moved.version},'pricing');
+  const returned = await current();
+  assert.deepEqual([returned.owner,returned.escalated,returned.claim,returned.payment,returned.remit],
+    ['REVIEWER',false,'HELD','NONE','NONE']);
+  assert.deepEqual(returned.updates.map(u => u.action), ['ESCALATE','ASSIGN','RETURN']);
+}

@@ -225,8 +225,9 @@ export function createReceiptStore(url: string) {
           JOIN local_claims c ON c.id=d.claim_id
           JOIN local_batches b ON b.id=c.batch_id
           CROSS JOIN LATERAL (
-            SELECT count(*)::int publications,bool_and(actor='worker') worker
-            FROM audit_events WHERE entity='local_document' AND entity_id=d.id AND action='LOCAL_PUBLICATION'
+            SELECT count(*)::int publications,bool_and(entity='local_document' AND actor='worker'
+              AND employee_id IS NULL AND employee_role IS NULL AND action='LOCAL_PUBLICATION') worker
+            FROM audit_events WHERE entity_id=d.id AND action IN ('LOCAL_PUBLICATION','S3_DEMO_PICKUP')
           ) a
           WHERE NOT b.s3_demo AND (${after ?? null}::uuid IS NULL OR d.id>${after ?? null}::uuid)
           ORDER BY d.id LIMIT 100`;

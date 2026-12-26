@@ -4,6 +4,7 @@ import { CsvDownload } from './CsvDownload.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  reportAgreement,
   reportCsv,
   ReportRequest,
   ReportResult,
@@ -73,8 +74,13 @@ export function ReportLab({ role }: { role: Operator }) {
       const parsed = checked.data;
       if ((Object.keys(q) as (keyof ReportRequest)[]).some((key) => parsed[key] !== q[key]))
         throw new ReportMismatch();
+      const definition = reportAgreement(parsed);
+      const scope = new TextEncoder().encode(JSON.stringify(definition));
+      const hash = await crypto.subtle.digest('SHA-256', scope);
+      const agreementId = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+      if (agreementId !== r.headers.get('X-Report-Agreement')) throw new ReportMismatch();
       await confirm(signal);
-      return { parsed, version, csv: reportCsv(parsed) };
+      return { parsed, version, csv: reportCsv(parsed), definition, agreementId };
     },
   });
   if (!permitted) return null;
@@ -88,6 +94,7 @@ export function ReportLab({ role }: { role: Operator }) {
         {data && t && t.claims > 0 && (
           <CsvDownload className="claim-button"
             expected={preview.csv}
+            preview={{ agreement: preview.agreementId, version: preview.version }}
             path={'/api/sample-report.csv?' + new URLSearchParams(q)}
             filename={
               ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join('-') +
@@ -185,7 +192,8 @@ export function ReportLab({ role }: { role: Operator }) {
             <strong>{data.disclosure.recipient}</strong>
             <span>{data.disclosure.purpose} · Internal preview only</span>
           </div>
-          <ReportAgreement key={preview.version} data={data} version={preview.version} csv={preview.csv} />
+          <ReportAgreement key={preview.version} data={data} version={preview.version}
+            definition={preview.definition} agreementId={preview.agreementId} />
           <p aria-label="Download scope">
             {data.audience === 'carrier'
               ? 'Claim detail includes person, encounter and claim IDs, service and payment dates, and amounts.'

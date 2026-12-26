@@ -34,11 +34,17 @@ The register retains the existing amounts with a verification warning. The workl
 4. At initiation the default run makes its 835 summary available for publication. The alternate run waits until settlement. The worker publishes the local file, then the matching 999 action becomes available. Simulate settlement independently. Reconciliation requires both a matched remittance and a settled amount.
 5. Refresh the page to see persisted history, the receipt and outbound references. The default opening balance is $5,000 in simulated funds. Reserving $125.00 leaves $4,875.00 available. Settlement moves the $125.00 reservation to paid without deducting it twice. Each claim is a separate simulated payment.
 
+## Verify 835 delivery
+
+The worker compares the queued 835 with the original claim and current approval immediately before transport. Confirmation checks the current document and digest again. A change between these checks can leave bytes at the destination without a recorded delivery. Verify the original document ID, destination copy and audit history before recovery. A failed test exchange requires an operator retry. A local folder retry reuses the original file name. Neither path authorizes a second payment or establishes Epic posting.
+
 ## Investigate a claim
 
 Search by reference, receipt, trace or scenario. Filter by status, hold reason, elapsed age or employer. Each fixture uses SYN-E. The bank totals always include the full batch. Use **Older runs** and **Newer runs** to move between groups of ten. Review the decoded 837, service dates, rate basis, modifiers and eligibility checks. An invalid envelope has no parsed detail. Earlier runs can lack rate evidence and bank references. Start a fresh run to exercise all checks.
 
 Approval repeats pricing against the pinned proposal and roster. A changed price blocks the command even if the arithmetic still balances. The approval event doubles as the pending result. Reserving consumes it once in the same transaction. A distinct encounter decision records the synthetic reviewer and original receipt.
+
+After reservation, Finance needs the original positive approval amount, an earlier approval revision and a reservation for the same payable amount. If the approval amount is missing, the claim stays reserved and leaves the initiation queue. Check the approval audit and original records. Do not infer an amount from the reservation or create a second payment. After authorized recovery, refresh the queue and verify the original claim before proceeding.
 
 ## Rehearse exceptions
 
@@ -128,7 +134,7 @@ Rates use integer cents for per-unit amounts or basis points for percentages. Th
 
 ## Synthetic settlement review
 
-Open **Operations → Payments** and select a local batch. Initiate an approved and reserved test payment in the claim view. Generate a sample statement or upload a synthetic CSV using the exact header `trace,bankReference,amountCents`. Both references must be UUIDs. The trace is the claim ID. Enter positive integer cents. The preview rejects repeated, unknown, mismatched and previously posted instructions. Confirm an exact match to record settlement. Reconcile only after the 835 acknowledgment and settlement are present.
+Open **Operations → Payments** and select a local batch. Initiate an approved and reserved test payment in the claim view. Generate a sample statement or upload a synthetic CSV using the exact header `trace,bankReference,amountCents`. Both references must be UUIDs. The trace is the claim ID. Use a separate reference from the bank statement. A claim trace from any local run cannot stand in for a settlement or return reference. If a trace was copied, correct the statement row and import it again. Finance must confirm the live bank identifier format. Enter positive integer cents. The preview rejects repeated, unknown, mismatched and previously posted instructions. Confirm an exact match to record settlement. Reconcile only after the 835 acknowledgment and settlement are present.
 
 Use **Operations → Exceptions** to filter by responsible team, inspect the evidence or open linked replay runs. Returned funds require review. No reissue is automated.
 

@@ -87,6 +87,7 @@ const codes: Record<string,Record<string,string>> = {
   NM108:{PI:'Payer identification',MI:'Member identification',XX:'National provider identifier'},
   PAT01:{'19':'Child'},SBR02:{'18':'Self'},HL03:{'20':'Billing provider','22':'Subscriber','23':'Dependent'},
   REF01:refs, DTP01:{'472':'Service date'},DTM01:{'472':'Service date'},
+  BPR03:{C:'Credit', D:'Debit'},
   BPR01:{I:'Remittance information only'},BPR04:{NON:'Nonpayment data',ACH:'Automated clearing house'},
   CAS01:{CO:'Contractual obligation', PR:'Patient responsibility', OA:'Other adjustment'},
   CLP02:{'1':'Processed as primary','4':'Denied','22':'Reversal of previous payment'},

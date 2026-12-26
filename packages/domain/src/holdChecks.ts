@@ -135,7 +135,7 @@ async function detect(reason: Reason | null) {
     const result = await advise('synthetic_only', {
       purpose: 'check',
       line: { code: 'VISIT', setting: 'PROFESSIONAL', modifiers: [] },
-      entry: { entryId: 'SYN-A', codeStart: 'VISIT', codeEnd: 'VISIT' },
+      entry: { entryId: 'SYN-A', codeStart: 'VISIT', codeEnd: 'VISIT', setting: 'PROFESSIONAL', modifiers: [] },
       billed: 100,
       paid: 50,
     });

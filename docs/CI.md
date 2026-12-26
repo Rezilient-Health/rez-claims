@@ -2,6 +2,16 @@
 
 The required `check` job runs on every PR and every push to main. The job summary lists the selected checks. Manual dispatch always exercises the complete suite. Only superseded runs of the same PR are cancelled. Main commits retain independent results.
 
+## Before merging a stack
+
+1. Fetch origin and check out the clean, published branch at the top of the proposed stack. Check that the constituent PRs have passed their required checks.
+2. Run `python3 -B scripts/stack_check.py`. The command reads GitHub and computes the proposed merge tree locally. It never merges or starts Actions.
+3. If full validation is missing, run `gh workflow run validate.yml --ref "$(git branch --show-current)"` once on that branch. Wait for completion and repeat the check. Workflow or selector changes already trigger full PR validation. Reuse that result when the tree matches.
+4. Stop routine merges on a failed, pending or missing main check. For a broken baseline, identify the failing run, reproduce it and have the repository owner review a fully tested repair. Verify the resulting main push before resuming. The check is advisory and cannot enforce GitHub branch protection.
+5. Recheck after changes to main or the candidate. A successful stack tip covers its exact tree only. A smaller prefix may contain an intermediate failure. Keep each main push result and inspect the first failing step before further merges.
+
+Schema and migration changes exercise EDI templates, signed employee sessions, reporting and restore on PRs. Evidence and ledger changes run the restore suite. Its dispatch drill runs once. An unavailable comparison selects all checks. A failed assertion remains a failure.
+
 ## Choosing checks
 
 | Change | Checks |
@@ -11,12 +21,13 @@ The required `check` job runs on every PR and every push to main. The job summar
 | Private workbook staging script or its regression test alone | Generate synthetic workbooks and test staging in an isolated Python environment. Mixed changes retain their other checks. |
 | Workflow diagrams, catalog, approvals | Core checks plus local PostgreSQL, Chromium and role-restricted workflow rendering. |
 | Listed standalone Demo, service alert, ledger and posting or managed Finance drills | Core checks plus the relevant browser tests. Only database-backed drills need PostgreSQL. |
+| Prior comparison drill alone | Core checks and an isolated browser with PostgreSQL. The comparison check also runs on changes to comparison records, history validation, comparison screens or their launcher, plus full runtime checks. |
 | Signed employee handoff, test issuer, employee access, web session, app entry, Operations screen or workspace contract | Include the signed mobile handoff on the PR and on full runs. Verify a fresh session response at the test gateway, the workspace actually used by the browser, prior workspace rejection, revocation and offline expiry. |
 | Workspace action or evidence browser drill only | Core plus both mobile workspace checks on disposable PostgreSQL with their own web servers. The employee session and audit scripts need the app on port 4311 and retain broad validation. |
 | API exchange drill, reply audit browser or reply restore only | Core plus both 835 event orders on disposable PostgreSQL and Chromium. |
 | Application, shared logic, migration, model instructions, CI, unrecognized paths or unavailable comparison | Broad PR regression. Main runs the full suite. Employee session and report changes also run report drills on PRs. |
 
-The bank restore drill runs on PRs that change the bank connector, dispatch evidence, claim command handler, review timeline or CI selector. A change to the drill alone requires PostgreSQL and core checks without Chromium. Full validation runs it once inside the restore suite.
+The bank restore drill runs on PRs that change the bank connector, dispatch evidence, claim command handler, review timeline, API server, employee test gateway, sample report contract or calculation, or CI selector. The drill verifies that a restored session can download only its permitted preview with matching scope and version references. A change to the drill alone requires PostgreSQL and core checks without Chromium. Full validation runs it once inside the restore suite.
 
 The batch funding drill runs on changes to Operations, funding and reservation controls, its test fixture or CI selection, and in full validation. It checks an empty test account, rollback, stale confirmations, replenishment and separate reservation. Run it locally after building with `node scripts/batch-shortfall.mjs`.
 
@@ -47,7 +58,7 @@ For failures, inspect the first failing command on the exact head. Fix it locall
 
 ### Browser installation and isolated test changes
 
-The Playwright scripts launch headless Chromium. Install the headless shell and OS dependencies once per browser job. If a test needs a headed session, a Chrome channel or another browser engine, update installation before introducing that test.
+The Playwright scripts launch headless Chromium. Install the pinned headless shell once per browser job. Launch it, measure a button and capture it before running the drills. If this probe fails, install the OS dependencies and require the same probe to pass. This avoids package mirror delays on runners that already support Chromium. If a test needs a headed session, a Chrome channel or another browser engine, update installation before introducing that test.
 
 Edits limited to the route, schedule, plan and benefits, EDI template or bank review drills select their own group plus the core checks and disposable PostgreSQL. Each group serves its own web app. The selector tests verify that each group has a matching workflow step. Editing a shared harness still triggers broad coverage. A PR changing both a drill and application code runs both the selected group and the regular runtime checks.
 

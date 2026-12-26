@@ -11,6 +11,7 @@ import { Drawer, Snackbar } from '@mui/material';
 import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { NavLink, useLocation, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
 import {
+  demoPaymentAudit,
   demoRemainingChecks,
   demoResolution,
   PreviewQueue,
@@ -174,7 +175,21 @@ export function Demo() {
         </div>
       );
     if (!mutation.isError || mutation.variables.id !== id) return null;
-    const latest = claims.find((c) => c.id === id)?.history.at(-1);
+    const current = claims.find((c) => c.id === id);
+    const latest = current?.history.at(-1);
+    const command = mutation.variables;
+    // A lost reply does not identify the writer. Confirm only the recorded outcome.
+    if (current?.stage === 'returnResolved' && command.action === 'Resolve bank return' &&
+        latest?.action === command.action && latest.revision === command.revision &&
+        current.history.length === command.revision + 1) {
+      const audit = demoPaymentAudit(current, current.run);
+      if (audit?.stage === 'returnResolved' && audit.netPaid === 0) return (
+        <div className="command-alert" role="status">
+          <strong>Return confirmed in payment history</strong>
+          <p>Run {current.run} · Net paid {money(audit.netPaid)}. No further submission is needed.</p>
+        </div>
+      );
+    }
     return (
       <div className="command-alert" role="alert">
         <strong>{mutation.error.message}</strong>

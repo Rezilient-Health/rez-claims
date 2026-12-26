@@ -1,3 +1,5 @@
+import { checkStoredSource } from './lockedSchedule.js';
+import { invalidCodingHistory } from './codingHistory.js';
 import { compareAmendment } from './managedEvidence.js';
 import { providerEvidence } from './providerEvidence.js';
 import { disputeHistory } from './dispute.js';
@@ -76,6 +78,7 @@ export async function currentPolicy(tx: Tx, p: ProcessingPolicy) {
   });
 }
 export type ScheduleHost = {
+  sourceKey?: import('node:crypto').KeyObject | undefined;
   profiles: readonly unknown[];
   finance?: ManagedSettings['finance'];
   assignments?: ReadonlyMap<string, ManagedSettings['receipts'][number]>;
@@ -467,6 +470,12 @@ export function scheduleWorkspace(
               signature.fingerprint !== digest({ receiptId: receipt, ordinal, policyHash: digest(p), evidence }))
             invalidProviders.add(taskId);
         }
+        const damagedCoding = p && employee.role === 'pricing'
+          ? await invalidCodingHistory(tx, p, rows.map(r => ({
+              ...(verified?.task === r.taskId && verified.hash === r.data.archive && { submitted: verified.item }),
+              receipt: r.receipt, ordinal: r.ordinal, archive: r.data.archive, assignmentHash: r.data.assignmentHash,
+            })))
+          : new Set<string>();
         const { invalid: damagedDisputes } = p && rows.length
           ? await disputeHistory(tx, rows.map(r => ({
               receipt: r.receipt, ordinal: r.ordinal, group: p.group,
@@ -501,11 +510,13 @@ export function scheduleWorkspace(
                     r.data.assignmentHash),
             )
             .map(({ data, receipt, requested, guidanceDecided, providerHistory, signature: _signature, ...row }) =>
-              invalidProviders.has(row.taskId) || invalidAmendments.has(row.taskId) || damagedDisputes.has(receipt + '/' + row.ordinal) ? {
+              invalidProviders.has(row.taskId) || invalidAmendments.has(row.taskId) ||
+              damagedCoding.has(receipt + '/' + row.ordinal) || damagedDisputes.has(receipt + '/' + row.ordinal) ? {
                 taskId: row.taskId, ordinal: row.ordinal, fingerprint: row.fingerprint,
                 revision: row.revision, form: data.form,
                 reason: invalidProviders.has(row.taskId) ? 'VERIFY_PROVIDER_HISTORY' :
-                  invalidAmendments.has(row.taskId) ? 'VERIFY_AMENDMENT' : 'VERIFY_DISPUTE_HISTORY',
+                  invalidAmendments.has(row.taskId) ? 'VERIFY_AMENDMENT' :
+                  damagedCoding.has(receipt + '/' + row.ordinal) ? 'VERIFY_CODING_HISTORY' : 'VERIFY_DISPUTE_HISTORY',
                 steps: [], inspected: false, line: null, comparable: false, outcome: null,
                 disputes: [], matches: [], lines: [], guidance: null, amendment: null,
                 settlement: null, codingHistory: [], pricingHistory: [],
@@ -591,6 +602,7 @@ export function scheduleWorkspace(
               s.effective_from > s.effective_through
             )
               throw Error('UNSIGNED');
+            await checkStoredSource(tx, s, host.sourceKey);
             for (const setting of ['PROFESSIONAL', 'OUTPATIENT']) {
               if (!(setting === 'PROFESSIONAL' ? profile.professional : profile.outpatient))
                 continue;

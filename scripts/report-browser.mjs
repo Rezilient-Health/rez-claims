@@ -54,7 +54,10 @@ try {
     assert.ok((await agreement.innerText()).includes(prompt));
     await agreement.locator('details summary').tap();
     assert.deepEqual(await agreement.locator('ul li').allTextContents(), csv.split('\r\n')[0].split(','));
-    assert.match(await agreement.locator('code').innerText(), /^[a-f0-9]{64}$/);
+    const refs = await agreement.locator('code').allTextContents();
+    assert.equal(new Set(refs).size, 2);
+    refs.forEach(ref => assert.match(ref, /^[a-f0-9]{64}$/));
+    await agreement.getByText('Definition v1 · Review scope').waitFor();
     await checkPhonePanel(p, lab);
     for (const width of [1440, 768, 320]) {
       await p.setViewportSize({ width, height: 740 });
@@ -102,7 +105,9 @@ try {
   assert.doesNotMatch(reduced,/SYN-[CE]\d|SYN-P[23]/);
   await checkPhonePanel(p,lab);
   const exportButton = lab.getByRole('button', { name: 'Download stop-loss sample CSV' });
+  await exportButton.evaluate(el => el.scrollIntoView({block: 'center', behavior: 'instant'}));
   await exportButton.hover();
+  await p.waitForFunction(el => el.matches(':hover'), await exportButton.elementHandle());
   assert.ok(await exportButton.evaluate(el => {
     const css = getComputedStyle(el);
     return el.getBoundingClientRect().height >= 44 &&
@@ -127,18 +132,20 @@ try {
   assert.equal(await lab.getByRole('button', {name:/Download/}).count(), 0);
   await lab.getByLabel('Report location').selectOption('north');
   await lab.getByText(/Each person’s row includes/).waitFor();
-  await p.route('**/api/sample-report?*', async route => {
-    const response = await route.fetch();
-    const headers = { ...response.headers() };
-    delete headers['x-report-version'];
-    await route.fulfill({ response, headers });
-  }, { times: 1 });
-  await lab.getByLabel('Report location').selectOption('all');
-  await lab.getByText(/Report evidence does not match/).waitFor({ timeout: 6000 });
-  assert.doesNotMatch(await lab.innerText(), /SYN-P[0-9]|SYN-STOP-LOSS/);
-  assert.equal(await lab.getByRole('button', {name:/Download/}).count(), 0);
-  await lab.getByLabel('Report location').selectOption('north');
-  await lab.getByText(/Each person’s row includes/).waitFor();
+  for (const header of ['x-report-version', 'x-report-agreement']) {
+    await p.route('**/api/sample-report?*', async route => {
+      const response = await route.fetch();
+      const headers = { ...response.headers() };
+      delete headers[header];
+      await route.fulfill({ response, headers });
+    }, { times: 1 });
+    await lab.getByLabel('Report location').selectOption('all');
+    await lab.getByText(/Report evidence does not match/).waitFor({ timeout: 6000 });
+    assert.doesNotMatch(await lab.innerText(), /SYN-P[0-9]|SYN-STOP-LOSS/);
+    assert.equal(await lab.getByRole('button', {name:/Download/}).count(), 0);
+    await lab.getByLabel('Report location').selectOption('north');
+    await lab.getByText(/Each person’s row includes/).waitFor();
+  }
   // Returning to a previously viewed recipient must not expose cached detail
   // or a download until the response and current session have been checked.
   const incoming = Promise.withResolvers();
@@ -239,15 +246,35 @@ try {
   }
   // An invalid export invalidates the preview. Keep the refresh under test
   // until the scoped response is verified, before installing another CSV route.
-  async function rejectCarrierExport(message) {
-    const refresh = p.waitForResponse(response => {
-      const url = new URL(response.url());
-      return url.pathname === '/api/sample-report' && url.searchParams.get('audience') === 'carrier';
-    });
+  async function rejectCarrierExport(message, status = 200) {
     const button = lab.getByRole('button', { name: 'Download carrier sample CSV' });
-    await button.tap();
+    // A date edit can still be moving the mobile viewport. Activate the focused
+    // control and check the rejected CSV before accepting its preview refresh.
+    await button.focus();
+    assert.equal(await button.isEnabled(), true);
+    const matches = (response, pathname) => {
+      const url = new URL(response.url());
+      return url.pathname === pathname && url.searchParams.get('audience') === 'carrier';
+    };
+    // Hold the next preview until the old download control disappears. A fast
+    // response can otherwise make the prior button satisfy the next iteration.
+    const gate = Promise.withResolvers();
+    const preview = '**/api/sample-report?*';
+    await p.route(preview, route => gate.resolve(route), { times: 1 });
+    const [csv] = await Promise.all([
+      p.waitForResponse(r => matches(r, '/api/sample-report.csv')),
+      button.press('Enter'),
+    ]);
+    assert.equal(csv.status(), status);
     await lab.getByText(message).waitFor();
-    const response = await refresh;
+    await lab.getByText('Loading preview…').waitFor();
+    assert.equal(await button.count(), 0);
+    const held = await gate.promise;
+    const [response] = await Promise.all([
+      p.waitForResponse(r => matches(r, '/api/sample-report')),
+      held.continue(),
+    ]);
+    assert.equal(new URL(csv.url()).search, new URL(response.url()).search);
     assert.equal(response.status(), 200);
     const data = await response.json();
     assert.deepEqual([data.group, data.site, data.basis, data.from, data.through],
@@ -268,12 +295,31 @@ try {
     { times: 1 },
   );
   await rejectCarrierExport(/Download unavailable/);
-  // Even a correctly named response must contain the exact reviewed audience.
-  await p.route('**/api/sample-report.csv?*', route => route.fulfill({
-    status: 200, contentType: 'text/csv',
-    headers: { 'content-disposition': 'attachment; filename="synthetic-SYN-B-carrier-north-payment-2026-01-21-2026-01-21.csv"' },
-    body: carrierFile,
-  }), { times: 1 });
+  // Exercise the real server refusal before any CSV bytes leave the API.
+  for (const key of ['x-report-version', 'x-report-agreement']) {
+    await p.route('**/api/sample-report.csv?*', route => {
+      const headers = route.request().headers();
+      assert.match(headers[key], /^[0-9a-f]{64}$/);
+      return route.continue({ headers: { ...headers, [key]: '0'.repeat(64) } });
+    }, { times: 1 });
+    await rejectCarrierExport(/Review the refreshed evidence/, 412);
+  }
+  // Identical CSV bytes do not prove the scope is unchanged.
+  for (const revision of [undefined, '0'.repeat(64)]) {
+    await p.route('**/api/sample-report.csv?*', async route => {
+      const response = await route.fetch();
+      const headers = { ...response.headers() };
+      if (revision === undefined) delete headers['x-report-agreement'];
+      else headers['x-report-agreement'] = revision;
+      await route.fulfill({ response, headers });
+    }, { times: 1 });
+    await rejectCarrierExport(/Reporting scope changed/);
+  }
+  // An unchanged agreement still requires the exact reviewed CSV.
+  await p.route('**/api/sample-report.csv?*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: carrierFile });
+  }, { times: 1 });
   await rejectCarrierExport(/report changed/i);
   const second = await context.newPage();
   await second.goto(root + '/operations');

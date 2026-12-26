@@ -22,7 +22,7 @@ D -->|Approval timing| T1{Every approved claim has a receipt and subsequent or s
 T1 -->|Yes| T2[Show mean time to approval]
 T1 -->|No| T3[Withhold the affected mean in the report and daily CSV]
 D -->|Finance| F[Count blocked claims once and show concurrent bank and 835 issues separately]
-F --> AMOUNTS{Approved amounts and payment evidence complete?}
+F --> AMOUNTS{Payment evidence complete and each approval within billed charges?}
 AMOUNTS -->|No| PAUSE[Withhold totals and daily export until verified]
 AMOUNTS -->|Yes| STAGE[Group each approved claim once. Compare net settlement, unsettled amounts and returns]
 STAGE --> TRACE[Open the payment record and verify all reported exceptions]
@@ -44,7 +44,7 @@ I -->|Employer| J[Aggregate utilization and plan funding. Withhold incomplete sa
 I -->|Carrier| K[Authorized claim detail only]
 I -->|Stop loss| L[Authorized person totals only]
 J --> J1[Separate unpaid plan liability from returned payments. Exclude member cost share]
-J1 --> M
+J1 --> VERSION
 V --> P{Unique dated reference for every assigned service?}
 P -->|Yes| Q[Compare synthetic benchmark with approved amount by plan]
 P -->|No| R[Withhold savings. Show missing or conflicting references and site gaps]
@@ -64,15 +64,17 @@ K --> OWNER{Each claim matches its selected person, encounter and service?}
 L --> PERSON{Each person matches selected claim counts, liability and net?}
 OWNER -->|No| C
 PERSON -->|No| C
-OWNER -->|Yes| VERSION{Preview matches the server response version?}
+OWNER -->|Yes| VERSION{Preview bytes and recipient agreement both match?}
 PERSON -->|Yes| VERSION
 VERSION -->|No| C
 VERSION -->|Yes| M
 M -->|No| C
-M -->|Yes| T{Ledger, site counts and CSV match the verified preview?}
+M -->|Yes| SNAP{Do both submitted references match the current scope and preview on the server?}
+SNAP -->|No| REFRESH[Withhold file and refresh evidence for employee review]
+SNAP -->|Yes| T{Ledger, site counts, agreement and CSV match the verified preview?}
 T -->|No| C
 T -->|Yes| N[Allow internal sample review and scoped CSV only]
-N --> A1[Compare exact fields, preview revision and worked totals for this recipient]
+N --> A1[Compare exact fields, scope revision and worked totals for this recipient]
 A1 --> A2[Document outstanding scope, cadence, secure delivery and retention decisions]
 A2 --> A3[Require separate written approval for each revision. External delivery stays disabled]
 ```
@@ -99,6 +101,11 @@ A mismatch blocks that preview and its download. Recheck scope and source assign
 
 ### Review a reporting agreement
 
-Under **Operations → Reports → Audience preview**, open **Reporting agreement**. Compare liability and net paid against the sample ledger. Expand **Sample fields and revision** to see the CSV columns and verified preview fingerprint. Changing the selection closes the prior review. The fingerprint identifies the preview data. It provides no authority to release a report.
+Under **Operations → Reports → Audience preview**, open **Reporting agreement**. Compare liability and net paid against the sample ledger. Expand **Sample fields and revision** to see the CSV columns and two SHA-256 references. Changing the selection closes the prior review.
+
+- **Review scope** identifies the definition revision, recipient, purpose, employer, site, period, basis, fields, row grouping, units and calculation terms. Obtain a new decision when it changes.
+- **Verified preview** identifies the selected data. Reconcile the totals again if the rows change within the same scope.
+
+The CSV request sends both preview references. After checking employee access, the server recomputes both references and withholds the file if either differs or is absent. Review the refreshed evidence before retrying. The browser checks both references again on download. A missing or mismatched reference blocks the affected result even if the CSV bytes match. An unchanged agreement still requires an exact CSV comparison.
 
 Record each outstanding decision in the [reporting approval record](../DECISIONS.md#rp-1756--reporting-approval-record). Keep the report definition revision and the preview fingerprint together. An authorized employee must obtain written confirmation outside the platform. No external user access or delivery is available.

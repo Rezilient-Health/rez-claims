@@ -1,3 +1,4 @@
+import rateExamples from './rateExamples.json';
 import { useEffect, useRef, useState } from 'react';
 import examples from './reviewCases.json';
 import words from './reviewVocabulary.json';
@@ -95,38 +96,89 @@ function Analysis({topic}: {topic:keyof typeof examples}) {
   </section>;
 }
 
-function RateLab(){
- const [topic,setTopic]=useState('missing');
- const [checked,check]=useState(false);
- const [busy,wait]=useState(false);
- const [results,save]=useState<Record<string,{kind:string;sources:{label:string;fact:string}[];action:string;gaps:string[]}>>({});
- const result=results[topic];
- async function investigate(){
- if(!checked||busy||result)return;
- wait(true);
- try{
- const response=await fetch('http://127.0.0.1:4312/rate',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',body:JSON.stringify({topic}),signal:AbortSignal.timeout(68000)});
- if(!response.ok)throw Error();
- const answer=await response.json();
- if(!['HUMAN_REVIEW','INSUFFICIENT','MANUAL'].includes(answer.kind)||typeof answer.action!=='string'||!Array.isArray(answer.sources)||!Array.isArray(answer.gaps)||!answer.gaps.every((s:unknown)=>typeof s==='string')||!answer.sources.every((s:{label:string;fact:string})=>typeof s?.label==='string'&&typeof s?.fact==='string'))throw Error();
- save({...results,[topic]:answer});
- }catch{
- save({...results,[topic]:{kind:'MANUAL',sources:[],gaps:[],action:'Comparison unavailable. Pricing must check the written terms manually.'}});
- }finally{wait(false);}
- }
- return <section className="schedule-inbox model-review" aria-label="Pricing investigation">
- <h3>Pricing investigation</h3>
- <label>Fictional fee schedule question<select disabled={busy} value={topic} onChange={e=>{setTopic(e.target.value);check(false)}}>
- <option value="missing">Missing modifier rate</option><option value="signed">Dated service amendment</option><option value="competing">Competing entries</option></select></label>
- <p>{topic!=='competing'?'A lab service includes a modifier. Check whether the written terms cover that combination.':'Two rates match at the same priority. Check for written precedence.'}</p>
- {result?<div aria-live="polite">
- <b>{result.kind==='HUMAN_REVIEW'?'Amendment ready for review':result.kind==='INSUFFICIENT'?'Insufficient evidence':'Manual review needed'} · Pricing</b>
- {result.sources.map(s=><p key={s.label}><strong>{s.label}</strong> · {s.fact}</p>)}
- {result.gaps.length>0&&<p>Missing authority · {result.gaps.join(', ')}</p>}
- <p>{result.action}</p>
- </div>:<>
- <label className="schedule-check"><input type="checkbox" disabled={busy} checked={checked} onChange={e=>check(e.target.checked)}/>I reviewed the fictional scenario.</label>
- <button type="button" className="claim-button" disabled={!checked||busy} onClick={investigate}>{busy?'Comparing…':'Investigate schedule evidence'}</button>
- </>}
- </section>
+type RateTopic = keyof typeof rateExamples;
+type RateReview = 'verified' | 'manual' | 'unavailable';
+
+function matchesExample(topic: RateTopic, answer: unknown) {
+  if (!answer || typeof answer !== 'object') return false;
+  const { sources, expected } = rateExamples[topic];
+  const data = answer as Record<string, unknown>;
+  const rows = data.sources;
+  return Array.isArray(rows) && rows.length === sources.length &&
+    sources.every(({slot, label, fact}, i) => rows[i]?.slot === slot &&
+      rows[i]?.label === label && rows[i]?.fact === fact) &&
+    data.kind === expected.kind && data.action === expected.action &&
+    JSON.stringify(data.citations) === JSON.stringify(expected.citations) &&
+    JSON.stringify(data.gaps) === JSON.stringify(expected.gaps);
+}
+
+function RateLab() {
+  const [topic, setTopic] = useState<RateTopic>('missing');
+  const [checked, check] = useState(false);
+  const [busy, wait] = useState(false);
+  const [results, save] = useState<Partial<Record<RateTopic, RateReview>>>({});
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  const result = results[topic];
+  const { sources, manual, expected } = rateExamples[topic];
+  const verified = result === 'verified';
+
+  async function investigate() {
+    if (!checked || active.current || result) return;
+    const request = new AbortController();
+    active.current = request;
+    wait(true);
+    let status: RateReview = 'unavailable';
+    try {
+      const response = await fetch('http://127.0.0.1:4312/rate', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, credentials:'omit',
+        redirect:'error', referrerPolicy:'no-referrer', body: JSON.stringify({topic}),
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(68000)]),
+      });
+      if (response.ok && matchesExample(topic, await response.json())) status = 'verified';
+    } catch {
+      // Keep the original fictional evidence available without a recommendation.
+    } finally {
+      if (!request.signal.aborted) {
+        active.current = null;
+        save(previous => ({...previous, [topic]: status}));
+        wait(false);
+      }
+    }
+  }
+
+  return <section className="schedule-inbox model-review" aria-label="Pricing investigation">
+    <h3>Pricing investigation</h3>
+    <label>Fictional fee schedule question
+      <select disabled={busy} value={topic} onChange={e => {setTopic(e.target.value as RateTopic); check(false)}}>
+        <option value="missing">Missing modifier rate</option>
+        <option value="signed">Dated service amendment</option>
+        <option value="competing">Competing entries</option>
+      </select>
+    </label>
+    <p>{topic !== 'competing' ? 'A lab service includes a modifier. Check whether the written terms cover that combination.' :
+      'Two rates match at the same priority. Check for written precedence.'}</p>
+    <div aria-live="polite">
+      {result && <b>{!verified ? 'Manual review needed' : expected.kind === 'HUMAN_REVIEW' ?
+        'Amendment ready for review' : 'Insufficient evidence'} · Pricing</b>}
+      {result === 'unavailable' && <p>Comparison unavailable. Review the original evidence below.</p>}
+      {sources.map(s => <p key={s.label}><strong>{s.label[0]?.toUpperCase()}{s.label.slice(1)}</strong> · {s.fact}</p>)}
+      {verified && <p>Cited evidence · {expected.citations.join(', ')}</p>}
+      {verified && expected.gaps.length > 0 && <p>Missing authority · {expected.gaps.join(', ')}</p>}
+      {result && <p>{verified ? expected.action : manual}</p>}
+    </div>
+    {!result && <>
+      <label className="schedule-check"><input type="checkbox" disabled={busy} checked={checked}
+        onChange={e => check(e.target.checked)}/>I reviewed the fictional scenario.</label>
+      <button type="button" className="claim-button" disabled={!checked || busy} onClick={investigate}>
+        {busy ? 'Comparing…' : 'Investigate schedule evidence'}
+      </button>
+      <button type="button" className="claim-button" disabled={!checked} onClick={() => {
+        active.current?.abort();
+        active.current = null;
+        wait(false);
+        save(previous => ({...previous, [topic]: 'manual'}));
+      }}>Review manually</button>
+    </>}
+  </section>;
 }

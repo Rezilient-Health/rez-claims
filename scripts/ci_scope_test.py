@@ -27,6 +27,20 @@ class ValidationScope(unittest.TestCase):
         ]):
             self.assertTrue(select("push", changed("base", "head"))["diagrams"])
 
+    def test_participant_guides(self):
+        for event in ("pull_request", "push"):
+            for path in ("docs/references/wakemed-claims-workflow.html",
+                         "docs/references/claims-workflow-catalog.pdf", "docs/SOURCES.md",
+                         "scripts/workflow-guide/navigation.js", "scripts/workflow-guide/export.mjs",
+                         "scripts/workflow-guide/catalog.css", "scripts/workflow-guide/walkthrough.template"):
+                with self.subTest(event=event, path=path):
+                    plan = select(event, {path})
+                    for check in ("diagrams", "build", "postgres", "browser"):
+                        self.assertTrue(plan[check])
+                    self.assertFalse(plan["runtime"])
+                    for other in ("apps/web/src/main.tsx", "scripts/workflow-guide/unknown.js"):
+                        self.assertTrue(select(event, {path, other})["runtime"])
+
     def test_changed_diagram(self):
         with patch("ci_scope.git", side_effect=[
             b"README.md\0", b"old", b"new",
@@ -62,6 +76,18 @@ class ValidationScope(unittest.TestCase):
                 self.assertEqual([k for k, v in plan.items() if v], ["build"])
                 self.assertTrue(select(event, {path, "apps/api/src/workflows.ts"})["runtime"])
 
+    def test_prior_comparison_scope(self):
+        for event in ("pull_request", "push"):
+            for path in ("packages/db/src/reviewTimeline.ts", "apps/web/src/PriorClaims.tsx",
+                         "packages/db/prisma/migrations/20261225_comparison/migration.sql",
+                         "scripts/isolated-operations.mjs", ".github/workflows/validate.yml"):
+                plan = select(event, {path})
+                self.assertTrue(plan["prior"] and plan["browser"] and plan["postgres"])
+            self.assertEqual(select(event, {"apps/web/src/PaymentStages.tsx"})["prior"], event == "push")
+            self.assertFalse(select(event, {"docs/STATUS.md"})["prior"])
+        self.assertTrue(select("pull_request", set())["prior"])
+        self.assertTrue(select("workflow_dispatch", set())["prior"])
+
     def test_drills(self):
         for path, key in DRILLS.items():
             plan = select("pull_request", {path})
@@ -69,18 +95,20 @@ class ValidationScope(unittest.TestCase):
             self.assertEqual(plan["browser"], key != "dispatch_restore")
             self.assertEqual(plan["postgres"], key != "demo")
             self.assertFalse(plan["runtime"])
-        plan = select("pull_request", set(DRILLS) | {"apps/web/src/main.tsx", "scripts/stage-schedules.py"})
+        plan = select("pull_request", set(DRILLS) | {"scripts/recovery.mjs", "apps/web/src/main.tsx", "scripts/stage-schedules.py"})
         self.assertTrue(all(enabled for key, enabled in plan.items() if key != "full"))
 
     def test_dispatch_restore(self):
-        for path in ("packages/db/src/LocalClaims.ts", "packages/db/src/reviewTimeline.ts",
+        for path in ("apps/api/src/createApiServer.ts", "scripts/operator-lab.mjs",
+                     "packages/contracts/src/reportLab.ts", "packages/domain/src/reportLab.ts",
+                     "packages/db/src/LocalClaims.ts", "packages/db/src/reviewTimeline.ts",
                      "packages/domain/src/bank.ts", "packages/integrations/src/SyntheticBank.ts"):
             plan = select("pull_request", {path})
             self.assertTrue(plan["dispatch_restore"] and plan["postgres"])
             self.assertFalse(plan["full"])
         self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["dispatch_restore"])
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/validate.yml").read_text()
-        self.assertIn("steps.scope.outputs.full != 'true' && steps.scope.outputs.dispatch_restore == 'true'", workflow)
+        self.assertIn("steps.scope.outputs.restore != 'true' && steps.scope.outputs.dispatch_restore == 'true'", workflow)
         import json
         scripts = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text())["scripts"]
         self.assertEqual(scripts["test:restore"].count("scripts/dispatch-restore.mjs"), 1)
@@ -88,7 +116,7 @@ class ValidationScope(unittest.TestCase):
     def test_selector_outputs_match_workflow(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/validate.yml").read_text()
         used = set(re.findall(r"steps\.scope\.outputs\.(\w+)", workflow))
-        self.assertEqual(used, set(select("push", set())))
+        self.assertEqual(used, set(select("push", set())) | {"tree"})
 
     def test_isolation_boundaries(self):
         for event in ("push", "pull_request"):
@@ -121,6 +149,22 @@ class ValidationScope(unittest.TestCase):
         self.assertTrue(all(select("workflow_dispatch", {"docs/STATUS.md"}).values()))
         self.assertTrue(select("pull_request", set())["reports"])
 
+    def test_stack_and_schema_regressions(self):
+        for path in (".github/workflows/validate.yml", "scripts/ci_scope.py", "scripts/ci_scope_test.py"):
+            self.assertTrue(all(select("pull_request", {path}).values()), path)
+        self.assertTrue(all(select("pull_request", set()).values()))
+        for path in ("packages/db/prisma/migrations/added/migration.sql", "packages/db/prisma/schema.prisma",
+                     "scripts/lab-db.mjs", "scripts/ci-schema.mjs"):
+            plan = select("pull_request", {path})
+            for key in ("templates", "restore", "reports", "signed_employee", "browser", "postgres"):
+                self.assertTrue(plan[key], (path, key))
+            self.assertFalse(plan["full"])
+        for path in ("packages/db/src/responseEvidence.ts", "packages/db/src/localLedger.ts",
+                     "scripts/recovery.mjs", "scripts/replay-restore.mjs"):
+            self.assertTrue(select("pull_request", {path})["restore"])
+        self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["restore"])
+        self.assertFalse(select("pull_request", {"scripts/dispatch-restore.mjs"})["restore"])
+
     def test_database_setup(self):
         for path in ("scripts/ci-schema.mjs", "scripts/lab-db.mjs"):
             self.assertTrue(select("push", {path})["full"])
@@ -152,6 +196,11 @@ class ValidationScope(unittest.TestCase):
                 self.assertFalse(checks["runtime"] or checks["full"])
                 self.assertTrue(checks[key])
             block = "steps.scope.outputs." + key + " == 'true'\n        run: "
+            if key == "prior":
+                launcher = Path(__file__).with_name("isolated-operations.mjs").read_text()
+                self.assertIn("./prior-browser.mjs", launcher)
+                self.assertIn("await verifyPriorClaims(store, db)", launcher)
+                path = "scripts/isolated-operations.mjs --prior-only"
             self.assertTrue(any(path in line.splitlines()[0] for line in workflow.split(block)[1:]), path)
         mixed = select("pull_request", {"scripts/plan-approval-drill.mjs", "apps/api/src/server.ts"})
         self.assertTrue(mixed["runtime"] and mixed["plans"])
@@ -175,7 +224,7 @@ class ValidationScope(unittest.TestCase):
                      "scripts/ci_scope.py"):
             plan = select("pull_request", {path, "docs/STATUS.md"})
             self.assertTrue(plan["signed_employee"] and plan["browser"] and plan["postgres"])
-            self.assertFalse(plan["full"])
+            self.assertEqual(plan["full"], path in {".github/workflows/validate.yml", "scripts/ci_scope.py"})
         unrelated = {"packages/domain/src/adjustment.ts"}
         self.assertFalse(select("pull_request", unrelated)["signed_employee"])
         self.assertTrue(select("push", unrelated)["signed_employee"])

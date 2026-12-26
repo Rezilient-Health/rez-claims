@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { certificationFollowUp, template, certificationStream, type CertificationLog, ediKey, certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
+import { Certification, certificationCases, verifyEntry, certificationFollowUp, template, certificationStream, type CertificationLog, ediKey, certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
 
 const settings = { ...defaults, environment: 'test-preview' as const };
 const profile = EdiProfile.parse({
@@ -101,6 +101,19 @@ test('certification summaries isolate revisions and prioritize failed cases over
   assert.equal(stream().state.passed, 0);
   assert.equal(stream().state.evidence.size, 0);
   assert.equal(stream().log.length, 4);
+  const passed = { ...failure, base: 4, result: 'Pass' as const, reference: 'SYN-REUSED' };
+  history.push({ actor: 'admin', at, entry: passed });
+  const other = { ...passed, format: '835' as const, version: 2 };
+  history.push({ actor: 'admin', at, entry: { ...other, key: 'other' } });
+  assert.equal(stream().state.passed, 1);
+  history.push({ actor: 'admin', at, entry: other });
+  assert.equal(stream().conflict, true);
+  assert.equal(stream().state.passed, 0);
+  assert.equal(stream().log.length, 5);
+  assert.match(certificationFollowUp(stream(), plan.date), /independent evidence/);
+  history.push({ actor: 'admin', at, entry: { ...plan, base: 5 } });
+  assert.equal(stream().conflict, false);
+  assert.equal(stream().references.has('SYN-REUSED'), true);
 });
 
 test('confirm a different reply transport only for the active response route', () => {
@@ -119,4 +132,52 @@ test('confirm a different reply transport only for the active response route', (
   assert.deepEqual(certificationPreparation({ ...remit, remitReply: 'Required' }, '835', split).gaps,
     [['Delivery', ['Confirm separate reply transport · HTTPS for replies to S3 files']]]);
   assert.deepEqual(certificationPreparation({ ...remit, remitReply: 'Not requested' }, '835', split).gaps, []);
+});
+
+test('passing corrections require separate source, corrected record and result IDs', () => {
+  for (const format of ['837P', '837I', '835'] as const) {
+    const test = {
+      key: ediKey(profile), version: 1, settingsRevision: 0, format, confirmed: true,
+      date: '2026-01-02', action: 'test', scenario: 'Correction', base: 1,
+      result: 'Pass', reference: 'SYN-RESULT',
+    };
+    const pair = { original: 'SYN-FIRST', corrected: 'SYN-SECOND' };
+    for (const patch of [{}, { original: pair.original }, { corrected: pair.corrected },
+      { ...pair, corrected: pair.original }, { ...pair, original: test.reference },
+      { ...pair, corrected: test.reference }, { ...pair, original: 'not a test ID' },
+      { ...pair, scenario: 'Pickup' }])
+      assert.equal(Certification.safeParse({ ...test, ...patch }).success, false);
+    assert.ok(Certification.safeParse({ ...test, ...pair }).success);
+    assert.ok(Certification.safeParse({ ...test, result: 'Fail' }).success);
+  }
+});
+
+test('legacy correction results remain readable but cannot authorize a fresh acceptance', () => {
+  const at = '2026-01-02T00:00:00Z';
+  const draft = { profile, version: 1, at, author: 'admin' as const };
+  const scope = { key: ediKey(profile), version: 1, format: '837P', confirmed: true,
+    date: '2026-01-02', settingsRevision: 2 } as const;
+  const entries: Certification[] = [{ ...scope, action: 'prepare', base: 0, enrollment: 'SYN-E',
+    contact: 'SYN-C', owner: 'SYN-O', guide: 'SYN-G', pair: 'SYN-P', criteria: 'SYN-T' }];
+  for (const scenario of certificationCases)
+    entries.push({ ...scope, action: 'test', scenario, base: entries.length, result: 'Pass',
+      reference: 'SYN-' + entries.length });
+  const reply = { ...scope, action: 'response', base: entries.length, result: 'Accepted',
+    reference: 'SYN-WRITTEN' } as const;
+  verifyEntry(draft, entries, reply, scope.date, 'history');
+  assert.throws(() => verifyEntry(draft, entries, reply, scope.date), /INVALID_EVIDENCE/);
+  entries.push(reply);
+  const current = () => certificationStream(entries.map(entry => ({ entry, actor: 'admin', at })),
+    draft, '837P', 2);
+  assert.equal(current().state.passed, 6);
+  assert.equal(current().nextCase, 'Correction');
+  assert.equal(current().state.response, '');
+  assert.equal(current().log.at(-1)?.entry.action, 'response');
+  const retest = { ...scope, base: entries.length, action: 'test', scenario: 'Correction',
+    reference: 'SYN-NEW', original: 'SYN-A', corrected: 'SYN-B', result: 'Pass' } as const;
+  verifyEntry(draft, entries, retest, scope.date);
+  entries.push(retest);
+  assert.equal(current().state.complete, true);
+  assert.equal(current().state.response, '');
+  verifyEntry(draft, entries, { ...reply, base: entries.length, reference: 'SYN-FINAL' }, scope.date);
 });

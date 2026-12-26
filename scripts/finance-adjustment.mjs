@@ -44,6 +44,27 @@ export async function verifyAdjustment({
     reference: 'SYN-POST',
   };
   const snapshot = structuredClone(history.settlement);
+  history.settlement.expected = 0;
+  history.settlement.bank.amount = 0;
+  history.settlement.posting.amount = 0;
+  history.settlement.report.evidence.payment = 0;
+  history.settlement.report.evidence.paid = 0;
+  const zero = await review();
+  assert.equal(zero.reason, 'CHECK_UNEXPECTED_PAYMENT');
+  assert.equal(zero.exposure.adjustment, undefined);
+  assert.equal(zero.exposure.chain, undefined);
+  selectActor(finance);
+  await page.reload();
+  await panel.locator('.schedule-row').filter({ hasText: zero.taskId.slice(0, 8) }).click();
+  await panel.getByText(/Verify why a bank entry exists/).waitFor();
+  assert.equal(await panel.getByText(/Replacement · Supplement/).count(), 0);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    if (process.env.SCOPE_SHOTS)
+      await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'zero-' + width + '.png' });
+  }
+  history.settlement = structuredClone(snapshot);
   history.settlement.bank.amount = 900;
   const conflict = await review();
   assert.equal(conflict.reason, 'MATCH_BANK_TRACE');
@@ -118,6 +139,38 @@ export async function verifyAdjustment({
   await reopen(independent, 'Review the proposed adjustment');
   await panel.getByLabel('Dispute decision').waitFor();
   await workspace.command(independent, decline);
+  // A partial restore can leave the signed decline without its result.
+  // The earlier proposal must not become available for authorization again.
+  await db.query('ALTER TABLE local_dispute_events DISABLE TRIGGER preserve_dispute_events');
+  try {
+    const removed = await db.query(
+      "DELETE FROM local_dispute_events WHERE task_id=$1 AND decision='DECLINE' RETURNING row_to_json(local_dispute_events)::text AS saved",
+      [recovery.taskId],
+    );
+    assert.equal(removed.rowCount, 1);
+    try {
+      const held = (await workspace.inbox(independent)).rows.find(r => r.taskId === recovery.taskId);
+      assert.equal(held.reason, 'VERIFY_DISPUTE_HISTORY');
+      assert.deepEqual(held.disputes, []);
+      await page.reload();
+      await panel.locator('.schedule-row').filter({ hasText: 'Verify the dispute history' }).click();
+      await panel.getByText('Dispute history could not be verified').waitFor();
+      assert.equal(await panel.getByLabel('Dispute decision').count(), 0);
+      if (process.env.SCOPE_SHOTS)
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+          await panel.screenshot({ path: process.env.SCOPE_SHOTS + 'held-' + width + '.png' });
+        }
+      await assert.rejects(workspace.command(independent, { ...decline, decision: 'AUTHORIZE' }),
+        /UNVERIFIED_DISPUTE/);
+    } finally {
+      await db.query('INSERT INTO local_dispute_events SELECT * FROM json_populate_record(NULL::local_dispute_events,$1)',
+        [removed.rows[0].saved]);
+    }
+  } finally {
+    await db.query('ALTER TABLE local_dispute_events ENABLE TRIGGER preserve_dispute_events');
+  }
   await reopen(finance, 'Independent review due 2099-01-01');
   await panel.getByText(/Another member of your team/).waitFor();
   assert.equal(await panel.getByLabel('Dispute decision').count(), 0);
@@ -286,6 +339,48 @@ export async function verifyAdjustment({
   await assert.rejects(workspace.command(other, decision));
   await assert.rejects(workspace.command(pricing, stage));
   await assert.rejects(workspace.command(other, { ...stage, confirmed: false }));
+  // Restore drill in the disposable database. A signature for another
+  // original must not unlock this chain, even if the amount still matches.
+  const approval = (await db.query(
+    "SELECT event_id, authorization_key FROM local_dispute_events WHERE request_id=$1 AND decision='AUTHORIZE'",
+    [task.taskId],
+  )).rows[0];
+  const restoreKey = key => db.query(
+    'UPDATE local_dispute_events SET authorization_key=$1 WHERE event_id=$2', [key, approval.event_id],
+  );
+  const assertHeld = async () => {
+    const held = (await workspace.inbox(other)).rows.find(r => r.taskId === task.taskId);
+    assert.equal(held.reason, 'VERIFY_DISPUTE_HISTORY');
+    assert.deepEqual(held.disputes, []);
+    await assert.rejects(workspace.command(other, stage), /UNVERIFIED_DISPUTE/);
+    assert.equal((await db.query(
+      'SELECT 1 FROM local_correction_chains WHERE authorization_id=$1', [approval.event_id],
+    )).rowCount, 0);
+  };
+  const setAmount = amount => db.query(
+    "UPDATE local_dispute_events SET amount=$1 WHERE request_id=$2 AND decision='OPEN'",
+    [amount, task.taskId],
+  );
+  const setComparison = comparison => db.query(
+    "UPDATE local_dispute_events SET adjustment=$1 WHERE request_id=$2 AND decision IN ('PROPOSE','AUTHORIZE')",
+    [comparison, task.taskId],
+  );
+  await db.query('ALTER TABLE local_dispute_events DISABLE TRIGGER preserve_dispute_events');
+  try {
+    await restoreKey('1'.repeat(64));
+    await assertHeld();
+    await restoreKey(approval.authorization_key);
+    await setAmount(proof.amount + 1);
+    await assertHeld();
+    await setAmount(proof.amount);
+    await setComparison({ ...proof, posting: 'SYN-OTHER' });
+    await assertHeld();
+  } finally {
+    await restoreKey(approval.authorization_key);
+    await setAmount(proof.amount);
+    await setComparison(proof);
+    await db.query('ALTER TABLE local_dispute_events ENABLE TRIGGER preserve_dispute_events');
+  }
   docs.reversal.document += '!';
   await assert.rejects(workspace.command(other, stage));
   docs.reversal.document = docs.reversal.document.slice(0, -1);
@@ -319,6 +414,7 @@ export async function verifyAdjustment({
   await assert.rejects(workspace.correctionExport(pricing,task.taskId));
   await assert.rejects(alternate.correctionExport(finance,task.taskId),/INVALID_SCOPE/);
   await assert.rejects(workspace.correctionExport(finance,id));
+  await verifyRestoredProof(db, workspace, other, task.taskId, task.taskId, id, stage);
   const audit=await workspace.correctionExport(other,task.taskId);
   const [header,...entries]=audit.trim().split('\r\n').map(line=>line.split(','));
   assert.ok(entries.every(e=>e.length===header.length&&e[0]===task.taskId&&e[1]===id));
@@ -472,6 +568,7 @@ export async function verifyPostingOnly(workspace,id,history,finance,other,prici
   assert.ok(proof.current && proof.amount===900 && proof.reference==='SYN-AFTER');
   assert.equal(row.disputes.at(-1).staged,null);
   await assert.rejects(workspace.correctionExport(pricing,task.taskId));
+  await verifyRestoredProof(db, workspace, finance, task.taskId, fresh.taskId, id, cmd);
   const csv=await workspace.correctionExport(finance,task.taskId);
   const records=csv.trim().split('\r\n').map(line=>line.split(','));
   assert.equal(records.at(-1)[14],'CONFIRM_POSTING');
@@ -485,4 +582,55 @@ export async function verifyPostingOnly(workspace,id,history,finance,other,prici
   await panel.locator('.schedule-row').filter({hasText:fresh.taskId.slice(0,8)}).click();
   await panel.getByText(/Finance must review a separate/).waitFor();
   assert.equal(await button.count(),0);
+}
+
+// Exercise both completed correction paths in the disposable database.
+// An export refusal must also keep the inbox and subsequent processing on hold.
+async function verifyRestoredProof(db, workspace, actor, request, current, receipt, command) {
+  const posting = command.action === 'CONFIRM_POSTING';
+  const [table, trigger, query] = posting
+    ? ['local_posting_confirmations', 'preserve_posting_confirmation',
+       'SELECT scope_key FROM local_posting_confirmations WHERE task_id=$1']
+    : ['local_correction_controls', 'preserve_correction_controls',
+       `SELECT c.scope_key FROM local_correction_controls c
+        JOIN local_correction_chains q ON q.event_id=c.event_id
+        JOIN local_dispute_events a ON a.event_id=q.authorization_id
+        WHERE a.request_id=$1 LIMIT 1`];
+  const key = (await db.query(query, [current])).rows[0].scope_key;
+  const other = '2'.repeat(64);
+  const change = (from, to) =>
+    db.query(`UPDATE ${table} SET scope_key=$1 WHERE scope_key=$2`, [to, from]);
+  await db.query(`ALTER TABLE ${table} DISABLE TRIGGER ${trigger}`);
+  try {
+    await change(key, other);
+    await assert.rejects(workspace.correctionExport(actor, request),
+      posting ? /INVALID_HISTORY/ : /INVALID_CONTROLS/);
+    const blocked = (await workspace.inbox(actor)).rows.find(r => r.taskId === current);
+    assert.equal(blocked.reason, 'VERIFY_DISPUTE_HISTORY');
+    assert.deepEqual(blocked.disputes, []);
+    assert.equal(blocked.exposure, undefined);
+    await assert.rejects(workspace.process(receipt, 1), /UNVERIFIED_DISPUTE/);
+    await assert.rejects(workspace.command(actor, command), /UNVERIFIED_DISPUTE/);
+    if (posting) {
+      const result = await db.query(
+        'DELETE FROM local_posting_confirmations WHERE task_id=$1 RETURNING *', [current],
+      );
+      const row = result.rows[0];
+      try {
+        const orphan = (await workspace.inbox(actor)).rows.find(r => r.taskId === current);
+        assert.equal(orphan.reason, 'VERIFY_DISPUTE_HISTORY');
+        await assert.rejects(workspace.process(receipt, 1), /UNVERIFIED_DISPUTE/);
+        await assert.rejects(workspace.command(actor, command), /UNVERIFIED_DISPUTE/);
+      } finally {
+        await db.query(
+          'INSERT INTO local_posting_confirmations(event_id,authorization_id,task_id,scope_key) VALUES ($1,$2,$3,$4)',
+          [row.event_id, row.authorization_id, row.task_id, row.scope_key],
+        );
+      }
+    }
+  } finally {
+    await change(other, key);
+    await db.query(`ALTER TABLE ${table} ENABLE TRIGGER ${trigger}`);
+  }
+  assert.equal((await workspace.process(receipt, 1)).taskId, current);
 }

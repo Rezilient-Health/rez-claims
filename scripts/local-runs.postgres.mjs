@@ -323,6 +323,29 @@ async function exerciseRun({ url, db, root }, trigger) {
     await move('reserve');
     assert.ok((await result())[0].consumed_at);
     await assert.rejects(move('reserve'));
+    // A restored result can have the right amounts and actors but the wrong decision order.
+    const reserved = await getCase('professional');
+    const approvalRevision = reserved.events.find((e) => e.action === 'APPROVE').revision;
+    const setApprovalRevision = (revision) =>
+      db.query("UPDATE local_events SET revision=$2 WHERE claim_id=$1 AND action='APPROVE'", [c.id, revision]);
+    await setApprovalRevision(reserved.version + 1);
+    await assert.rejects(move('initiate'), /BANK_EVIDENCE_MISMATCH|INVALID_RESULT/);
+    await setApprovalRevision(approvalRevision);
+    const setApprovalAmount = (amount) =>
+      db.query("UPDATE local_events SET amount=$2 WHERE claim_id=$1 AND action='APPROVE'", [c.id, amount]);
+    for (const amount of [null, 12499]) {
+      await setApprovalAmount(amount);
+      assert.equal(await flagged('INITIATE', c.id), false);
+      assert.equal(await flagged('APPROVAL_AUDIT_CONFLICT', c.id), true);
+      await assert.rejects(move('initiate'), /INVALID_RESULT|BANK_EVIDENCE_MISMATCH/);
+    }
+    const blockedPayout = await getCase('professional');
+    assert.equal(blockedPayout.version, reserved.version);
+    assert.equal(blockedPayout.payment, 'RESERVED');
+    assert.equal(blockedPayout.remit, 'NONE');
+    assert.ok(!blockedPayout.events.some((e) => e.action === 'INITIATE'));
+    await setApprovalAmount(12500);
+    assert.equal(await flagged('INITIATE', c.id), true);
     await move('initiate');
     const initiated = await getCase('professional');
     const mismatch = {
@@ -332,6 +355,10 @@ async function exerciseRun({ url, db, root }, trigger) {
       bankReference: randomUUID(),
       confirmedCents: 12499,
     };
+    await setApprovalAmount(null);
+    await assert.rejects(store.command(mismatch), /BANK_EVIDENCE_MISMATCH/);
+    assert.equal((await getCase('professional')).version, initiated.version);
+    await setApprovalAmount(12500);
     await store.command(mismatch);
     await store.command(mismatch);
     const pending = await getCase('professional');

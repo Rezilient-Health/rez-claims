@@ -225,7 +225,8 @@ async function checkReportBoundaries(api, finance, batch, id, reference) {
   const observer = await api.issue('observer');
   const admin = await api.issue('admin');
   const sample = '?group=SYN-A&from=2026-01-01&through=2026-12-31&basis=service&site=all&audience=';
-  const ask = (actor, path) => api.request(actor.jwt, undefined, path);
+  const previews = new Map();
+  const ask = (actor, path, preview) => api.request(actor.jwt, undefined, path, preview);
   for (const suffix of ['', '.csv']) {
     const registered = 'registered-report' + suffix + '?batch=' + batch;
     for (const actor of [finance, observer]) {
@@ -248,14 +249,32 @@ async function checkReportBoundaries(api, finance, batch, id, reference) {
       [finance, 'carrier', 'employer'],
     ]) {
       const path = 'sample-report' + suffix + sample;
+      const preview = suffix ? previews.get(audience) : undefined;
+      if (suffix) {
+        assert.ok(preview);
+        const missing = await ask(actor, path + audience);
+        assert.equal(missing.status, 412);
+        assert.deepEqual(await missing.json(), { error: 'report_changed' });
+        assert.equal(missing.headers.has('content-disposition'), false);
+      }
       for (const url of [path + forbidden, path.replace('SYN-A', 'SYN-B') + audience]) {
-        const denied = await ask(actor, url);
+        const denied = await ask(actor, url, preview);
         assert.equal(denied.status, 403);
         assert.deepEqual(await denied.json(), { error: 'permission_denied' });
       }
-      const response = await ask(actor, path + audience);
+      const response = await ask(actor, path + audience, preview);
       assert.equal(response.status, 200);
       const text = await response.text();
+      const refs = {
+        agreement: response.headers.get('X-Report-Agreement'),
+        version: response.headers.get('X-Report-Version'),
+      };
+      if (suffix) assert.deepEqual(refs, preview);
+      else {
+        assert.match(refs.agreement, /^[0-9a-f]{64}$/);
+        assert.equal(refs.version, createHash('sha256').update(text).digest('hex'));
+        previews.set(audience, refs);
+      }
       for (const key of [batch, id, reference, 'SYN-B', 'bankReference', 'unmatchedReference'])
         assert.ok(!text.includes(key));
       if (suffix) {

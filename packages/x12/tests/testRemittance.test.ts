@@ -187,3 +187,27 @@ for (const form of ['837P', '837I'] as const) {
     assert.ok(text.includes('TRN*1*' + profile.payment.trace + '~'));
   });
 }
+
+for (const form of ['837P', '837I'] as const) {
+  test(form + ' never translates unsupported outcomes into paid claims or copays', () => {
+    for (const source of ['draft', 'finance', 'readback', 'benefits', 'payment', 'approval', 'profile', 'batch']) {
+      const { batch, profile } = exampleRemittance(form);
+      const bytes = buildTestRemittance(batch, profile);
+      const claim = batch.claims[0]!;
+      const adjustment = { adjustments: [{ group: 'PR', reason: '1', cents: 1000 }] };
+      if (source === 'payment') Object.assign(profile.payment, { reversal: true });
+      if (source === 'approval') Object.assign(profile.approvedCopay[0]!, { reason: '1' });
+      if (source === 'profile') Object.assign(profile, { denial: true });
+      if (source === 'batch') Object.assign(batch, { status: 'VOID' });
+      if (source === 'draft') Object.assign(claim, { status: 'DENIED' });
+      if (source === 'finance') Object.assign(profile.payment.claims[0]!.lines[0]!, adjustment);
+      if (source === 'benefits') Object.assign(profile.approvedCopay[0]!.service, adjustment);
+      if (source === 'readback') {
+        Object.assign(claim.lines[0]!, adjustment);
+        assert.throws(() => checkTest835Output(bytes, batch), /OUTPUT_MISMATCH/);
+      } else {
+        assert.throws(() => buildTestRemittance(batch, profile), /UNSUPPORTED_OUTCOME/, source);
+      }
+    }
+  });
+}

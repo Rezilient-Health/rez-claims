@@ -6,10 +6,10 @@
 
 ## Receipt history on restart
 
-Apply the receipt history migration before starting the updated workers. It adds read-only comparisons and indexes without relabeling old receipts. A successful archive write alone cannot prove a safe retry.
+Apply the receipt history and control lineage migrations before starting the updated workers. They add read-only comparisons and indexes without relabeling old receipts. A successful archive write alone cannot prove a safe retry.
 
 - Integrations compares the archived bytes, receipt ID, size and digest. Each original needs one system archive event at or after receipt. A duplicate needs one duplicate event and a matching verified original. Never promote an orphaned copy.
-- When a control exists, verify its registration or reuse event after archiving and check the original owner on a conflict. A second contradictory event blocks reuse even if the expected event is present.
+- When a control exists, verify its registration or reuse event after archiving and check the original owner on a conflict. An employee identity on a system event or a second contradictory event blocks reuse. Archive lookup and recovery withhold the changed receipt and its copies if the original owner cannot be verified.
 - Operations investigates missing records against the original backup. Preserve the held file and existing evidence. During polling, independent deliveries can continue. During recovery, keep the affected worker stopped until the preflight passes.
 - Treat a disputed acknowledgment as unresolved. Confirm the original 835 reference and reply evidence before resuming. Do not resend a payment or manufacture an acknowledgment to clear the discrepancy.
 
@@ -72,6 +72,19 @@ In the test profile a billing-level NM1*87 places the claim on hold with Finance
 - [ ] Confirm 835 aggregation, adjustment and remark codes, claim and service-line references, payment trace matching, rejection handling and whether release depends on initiation or settlement. See [CMS payment and remittance operating rules](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/operating-rules/eft-remittance-advice).
 - [ ] Retain test results for pickup, validation, posting, reconciliation and replay. Record who accepted each direction and which version of the requirements they approved.
 
+### Review equal totals with conflicting fields
+
+In **Settings → EDI templates → Compare 835**, use a Test profile and choose a professional claim, institutional claim or mixed batch. Select **Inspect 835 discrepancy** to open the source segment and field. Closing the viewer preserves the selected scenario.
+
+| Test scenario | Evidence | Review owner and next action |
+| --- | --- | --- |
+| Debit instead of credit | BPR03 differs for the whole transaction | Finance checks direction, handling and method against the payment record. |
+| Reversal with positive payment | CLP02 differs for one claim | Finance locates the original remittance and checks the reversal before posting. |
+| Adjustment reason differs | CAS02 differs for one service | Finance compares the reported contractual adjustment with the approved allocation. |
+| Zero payment reason differs in a mixed batch | The patient share stays at $100 while the reported reason changes from PR/1 to PR/3 | Benefits verifies the responsibility against the applicable plan before Finance reconciles it. |
+
+The examples have fixed expected codes. A zero dollar difference cannot clear a conflicting field. These read-only checks illustrate the [remittance review](workflows/remit.md) and do not supply partner mappings or authorize any posting.
+
 ### Comparing a draft grouping with an 835
 
 In Settings → EDI templates → Delivery, choose a grouping and open Compare 835 → Mixed batch. Check the grouping result separately from the financial balance. The fixed sample includes three claims, one payment trace and one payee. A zero payment still counts as a claim.
@@ -79,6 +92,10 @@ In Settings → EDI templates → Delivery, choose a grouping and open Compare 8
 For this synthetic comparison only, the boundary is one interchange. **One claim** expects exactly one CLP. **By payment** expects one payment trace. **By payee** allows distinct payments for the same qualified payee ID. Each transaction requires a payment header, a unique trace, a payee and at least one claim. **Confirm** leaves grouping unresolved. No result permits delivery.
 
 Finance and Integrations must confirm the actual grouping boundary, trace conventions, payee identifiers and treatment of zero payments with FinThrive. If the archive conflicts with the draft, preserve the original file and verify the saved version before retesting.
+
+### Generated 837 and 835 examples
+
+Before comparing amounts, require nonblank payer, claim, payment trace and service references without surrounding whitespace. Never trim identifiers to force a match. Within each claim the service references must be unique. Compare up to four distinct modifiers in submitted order. Stop on malformed input even when totals agree. A valid reference mismatch requires manual investigation. These abbreviated examples cannot establish Epic posting or authorize payment.
 
 ### Isolated remittance batch comparison
 
@@ -107,9 +124,13 @@ Admin opens Operations → Settings → EDI templates → Review template → Ce
 
 Open **Compare test plans** to compare enabled directions without changing the selected form. Each card uses the current Test profile and settings revision. Check the agreed date, enrollment, owner, partner contact, companion guide, file pair and criteria against authorized records. Review configuration gaps even after a written acceptance. On a scheduled plan, reload on the agreed date (UTC) to enter results. If the date changed, record a revised plan.
 
+Use a separate synthetic evidence ID for each test result and each written reply across all directions and revisions of one partner, employer and environment. An ID already used on an inbound test cannot certify an outbound result. If earlier records conflict, retain the original history and start a new plan for each affected direction. A new plan cannot reuse old result IDs. Enrollment, contact and guide references can remain shared.
+
 Each direction displays its own plan, test or reply status. The form suggests a failed scenario before a pending one. When retesting after a written reply, choose the scenario from the partner evidence. Changing it clears the confirmation.
 
 Open **Saved configuration** for the selected direction. Check payer, interchange and application identifiers, the saved transport and alias, test environment, response rules, and the file and reply directories. For the outbound 835, also reconcile grouping and release timing with Finance. The checklist compares saved values only. A field match does not verify folder access or external approval. A written test result can remain in history with unresolved configuration work.
+
+For a **Correction** pass, compare the original and corrected claims for 837P or 837I, or both payment traces and adjustments for 835. Enter distinct synthetic aliases for the two records and a separate result ID. These aliases identify the records compared in the test. They do not prescribe partner control numbers or verify external documents. If a correction never arrives, record a failure with the result ID alone. Review both aliases under **Results and history**. A historical pass without a pair stays in history and requires a retest and new written reply for current acceptance.
 
 After an accepted response, use **Start a retest** to record new evidence. Canceling leaves the prior record unchanged. Saving a test result clears the current written status but preserves it in history. A new plan restarts all seven cases. A decline for one direction leaves both other directions unchanged.
 
@@ -139,6 +160,8 @@ The test worker reports each difference in cents as the posted amount minus the 
 For local financial close, verify that the 835 follows the configured milestone. Initiation allows release before settlement. Settlement timing requires settlement first. Both paths require a recorded acceptance after publication and reconciliation after settlement and acceptance. Use claim revisions for ordering. Reject reused settlement references or 835 documents across the run, even if only one claim is selected. Show the verified remitted total separately from the bank position and pending Epic posting. Route conflicts to Finance for dispute review under RP-1802. This check cannot approve payment.
 
 Finance can inspect the observed payment and adjustment for an open workqueue entry. Withhold the applied total and variance for the selection until the issue clears. A reversal with zero reported cents does not establish an unpaid balance or a bank return. A confirmed zero without a workqueue entry or reversal still counts as zero applied. Verify the original posting and corrected report before closing. Record any bank return independently.
+
+Compare UTC timestamps at the supplied precision. The local observation must fall between 835 publication and Finance review, inclusive. A correction or linked reversal must be strictly later than its predecessor. Trailing fractional zeros do not create a new observation. Keep the exact source timestamps in the audit record.
 
 One local report can cover multiple claims with the same observation time. A workqueue reference can recur across claims but cannot identify a report, posting or reversal. Check earlier reports as well as the latest correction. Request independent evidence before closing any conflict. Keep its source identifier separate from every posting and reversal event across the selection. Reject claim, bank and document identifiers from the same batch as posting evidence.
 

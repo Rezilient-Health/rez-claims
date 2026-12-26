@@ -1,10 +1,10 @@
 import { patientLinkIssues, patientLinkFindings } from './patientLinkIssues.js';
-import { planHistory } from './planHistory.js';
+import { invalidPlanCorrespondence, planHistory, requirePlanCorrespondence } from './planHistory.js';
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import {
   CanonicalClaim, LocalReview, PlanEvent, PlanReassessments, PlanImpact,
-  PlanDecisionEvidence, PlanPreview,
+  matchesDecision, PlanDecisionEvidence, PlanPreview,
   PlanLibrary,
   PlanRecord,
   PlanFinding,
@@ -48,6 +48,7 @@ async function library(tx: Tx) {
 }
 
 async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: string, role: Operator) {
+  await requirePlanCorrespondence(tx, [id]);
   const c = await tx.local_claims.findUniqueOrThrow({
     where: { id },
     include: { updates: { orderBy: { revision: 'desc' } } },
@@ -194,6 +195,7 @@ async function evidenceContributors(tx: Tx, events: PlanEvent[]) {
   const links = events.filter(e => e.claim !== null);
   if (links.some(e => !e.revision)) throw Error('FORBIDDEN');
   if (!links.length) return [];
+  await requirePlanCorrespondence(tx, links.map(link => link.claim!));
   const rows = await tx.local_review_actions.findMany({
     where: { claim_id: { in: links.map(e => e.claim!) } },
     select: { claim_id: true, revision: true, plan_record: true },
@@ -467,15 +469,17 @@ export function planManager(db: PrismaClient) {
           ORDER BY r.at DESC,r.claim,r.line_no`;
           const decisions = await tx.local_plan_events.findMany({
             where: { id: { in: [...new Set(checks.map((c) => c.decision))] }, action: 'publish' },
-            select: { id: true, impact_snapshot: true, request: true, version: true },
+            select: { id: true, impact_snapshot: true, request: true, version: true, line: true },
           });
-          const snapshots = new Map(
-            decisions.map((d) => {
-              const impact = PlanImpact.parse(d.impact_snapshot);
-              if (impact.target !== d.request || impact.version !== d.version) throw Error('STALE');
-              return [d.id, impact] as const;
-            }),
-          );
+          const snapshots = new Map<string, PlanImpact>();
+          const disputed = new Set<string>();
+          for (const d of decisions) {
+            const impact = PlanImpact.parse(d.impact_snapshot);
+            const line = PlanLine.parse(d.line);
+            if (impact.target !== d.request || impact.version !== d.version) throw Error('STALE');
+            if (matchesDecision({...d, line, action:'publish'}, impact)) snapshots.set(d.id, impact);
+            else disputed.add(d.id);
+          }
           const rowsByDecision = new Map(
             [...snapshots].map(
               ([id, snapshot]) =>
@@ -486,9 +490,10 @@ export function planManager(db: PrismaClient) {
             ),
           );
           const invalidLinks = await patientLinkIssues(tx,[...new Set(checks.map(c=>c.batch_id))]);
+          const damaged = await invalidPlanCorrespondence(tx, checks.map(c => c.claim));
           const result: PlanReassessments = [];
           for (const check of checks) {
-            if (invalidLinks.has(check.claim)) continue;
+            if (invalidLinks.has(check.claim) || damaged.has(check.claim) || disputed.has(check.decision)) continue;
             const team =
               check.escalated && check.owner === 'BENEFITS'
                 ? 'Benefits'

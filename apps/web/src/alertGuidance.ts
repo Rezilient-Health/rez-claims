@@ -5,7 +5,7 @@ const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   '835 confirmation overdue':
     'An administrator needs to compare the archived reply with the sent 835 and record the result.',
   'Response overdue': 'Check the 835 controls and delivery receipt before contacting the exchange.',
-  'Delivery overdue': 'Check the outbound queue and prior delivery before retrying.',
+  'Delivery overdue': 'Check the outbound queue and delivery log. The worker handles retries. Do not resend manually.',
   'Exchange offline': 'Check worker health and access to the test exchange.',
   'Replay evidence conflict':
     'Check the saved replay start and run audit. Preserve the original records.',

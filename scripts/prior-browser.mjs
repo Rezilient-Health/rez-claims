@@ -156,7 +156,7 @@ export async function verifyPriorClaims(store, db) {
       assert.equal(!!zero((await store.list(undefined, last.id))[0]).comparisonIssue, disputed);
     };
     await verifyRouting(false);
-    const blocked = async () => {
+    const blocked = async (expected) => {
       await verifyRouting(true);
       const update = zero((await store.list(undefined, last.id))[0]).updates.at(-1);
       assert.equal(update.comparisonStatus, 'UNVERIFIED');
@@ -164,16 +164,19 @@ export async function verifyPriorClaims(store, db) {
       const [broken] = await comparisonEvents(earlier.id);
       assert.equal(broken.comparisonStatus, 'UNVERIFIED');
       assert.equal(broken.comparison, undefined);
-      await assert.rejects(store.command(assisted, 'reviewer'), /INVALID_REVIEW_UPDATE/);
+      await assert.rejects(store.command(assisted, 'reviewer'), { message: expected });
+      const unchanged = zero((await store.list(undefined, last.id))[0]);
+      assert.equal(unchanged.version, after.version);
+      assert.equal(unchanged.updates.length, after.updates.length);
     };
     for (const row of [earlier, current]) {
-      await withWrongAck(row, blocked);
+      await withWrongAck(row, () => blocked('INVALID_REVIEW_UPDATE'));
       await verifyRouting(false);
     }
     await assert.rejects(db.query('DELETE FROM local_comparison_audit WHERE event_id=$1', [event.id]),
       /immutable/);
     await db.query("UPDATE audit_events SET actor='unexpected' WHERE id=$1", [event.id]);
-    await blocked();
+    await blocked('INVALID_HISTORY');
     const followUp = await browser.newPage();
     await followUp.goto(root + '/operations?tab=Exceptions&team=Operations&claim=' + current.id);
     await followUp.getByRole('link', { name: 'Check comparison history' }).click();
@@ -185,13 +188,13 @@ export async function verifyPriorClaims(store, db) {
     assert.equal(await investigation.getByRole('button', { name: 'Approve suggestion' }).count(), 0);
     await db.query('UPDATE audit_events SET actor=$2 WHERE id=$1', [event.id, event.actor]);
     await db.query("UPDATE local_review_actions SET comparison=NULL WHERE claim_id=$1", [current.id]);
-    await blocked();
+    await blocked('INVALID_HISTORY');
     assert.equal((await store.priorClaims(request)).candidates.length, 0);
     await db.query('UPDATE local_review_actions SET comparison=$2 WHERE claim_id=$1',
       [current.id, event.comparison]);
     await db.query("UPDATE local_claims SET canonical=jsonb_set(canonical,'{billingNpi}', 'null') WHERE id=$1",
       [earlier.id]);
-    await blocked();
+    await blocked('INVALID_REVIEW_UPDATE');
     const damaged = (await store.overview(true)).rows.find((r) => r.id === earlier.id);
     assert.equal(damaged.submissionIssue, true);
     assert.ok(damaged.referenceIssues.includes('SUBMISSION_MISMATCH'));

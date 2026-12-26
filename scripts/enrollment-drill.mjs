@@ -164,6 +164,42 @@ export async function checkEnrollment({ url, db }) {
     assert.equal((await funding()).paymentAllowed, false);
     await review(command('revoke', 4, 'SYN-V2'));
     await assert.rejects(funding(), /ENROLLMENT_RECHECK/);
+    // A partial restore can lose the last revocation while retaining its
+    // audit event. Do not fall back to the earlier approved revision.
+    await db.query('ALTER TABLE local_payee_history DISABLE TRIGGER immutable_payee_history');
+    try {
+      const removed = await db.query(
+        "DELETE FROM local_payee_history WHERE sequence=5 AND entry->'record'->>'mapping'=$1 RETURNING *",
+        [mapping],
+      );
+      assert.equal(removed.rowCount, 1);
+      const saved = removed.rows[0];
+      try {
+        await assert.rejects(funding(), /INVALID_ENROLLMENT_HISTORY/);
+        await assert.rejects(review(command('prepare', 4, 'SYN-V3')), /INVALID_ENROLLMENT_HISTORY/);
+        scope.group = 'SYN-B';
+        assert.equal((await review()).current, null);
+        // Older backups lack the scope field. Never guess which mapping
+        // an unmatched signature belongs to, even in a different group.
+        await db.query('ALTER TABLE audit_events DISABLE TRIGGER immutable_payee_audit');
+        try {
+          const clear = value => db.query('UPDATE audit_events SET enrollment_scope=$1 WHERE id=$2',
+            [value, saved.id]);
+          await clear(null);
+          await assert.rejects(review(), /INVALID_ENROLLMENT_HISTORY/);
+          await clear(createHash('sha256').update(saved.stream).digest('hex'));
+        } finally {
+          await db.query('ALTER TABLE audit_events ENABLE TRIGGER immutable_payee_audit');
+        }
+      } finally {
+        scope.group = 'SYN-A';
+        await db.query('INSERT INTO local_payee_history (id,stream,sequence,entry) VALUES ($1,$2,$3,$4)',
+          [saved.id, saved.stream, saved.sequence, saved.entry]);
+      }
+    } finally {
+      await db.query('ALTER TABLE local_payee_history ENABLE TRIGGER immutable_payee_history');
+    }
+    await assert.rejects(funding(), /ENROLLMENT_RECHECK/);
     await assert.rejects(review(command('prepare', 5)), /INVALID_ENROLLMENT_VERSION/);
     assert.deepEqual(
       (await review()).history.map((x) => x.status),
@@ -182,7 +218,7 @@ export async function checkEnrollment({ url, db }) {
 export async function enrollmentDigest(db) {
   const { rows } = await db.query(`
     SELECT jsonb_build_array(l.id,l.stream,l.sequence,l.entry,a.id,a.actor,a.action,
-      a.entity_id,a.employee_id,a.employee_role,a.at AT TIME ZONE 'UTC')::text AS entry
+      a.entity_id,a.employee_id,a.employee_role,a.at AT TIME ZONE 'UTC')::text || coalesce(to_jsonb(a)->>'enrollment_scope','') AS entry
     FROM local_payee_history l FULL JOIN
       (SELECT * FROM audit_events WHERE entity='payee_history') a ON l.id=a.id
     ORDER BY coalesce(l.id,a.id)`);
