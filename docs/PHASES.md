@@ -6,13 +6,15 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1721 · Worker recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · Monitoring recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
 
 Lane 1.8 queue and warning checks passed locally. Lane 1.9 coding ownership awaits written agreement under R08. Local 2.1 checks preserve original links across revisions. Local comparisons and correction work continued through Lane 2. Lane 3 now distinguishes claim-only findings from shared provisions in verification and preview. Reviewed competing decisions, reassessment and historical instructions locally. Contract decisions remain open under R06, R07 and R09. Claim audit and report checks passed locally. Reporting authority remains open. Lane 2 local replay covered original linkage, pre-settlement and paid replacements, voids, disputes, posting confirmations and shared 835 controls. Written financial authority and deadlines remain open under R09. Lane 3.1 private staging now preserves earlier versions and rejects empty rate sections. Lane 3.2 separates current service-date comparisons from prior claim links. Lanes 3.3–3.4 protect corrections and direct exact matches to existing rules. Lane 3 exit tests passed locally through impact, approval, recheck and rollback. Contract decisions remain open. Continue with 4.1. Human acceptance remains open.
+
+Lane 8.4 · Verify the [Engineering closure](workflows/service-clock.md) against the failed and replayed jobs after restore. Local checks passed. Human approval remains open. Next is 8.5 disaster recovery.
 
 ## Additional acceptance checks · Scope review
 
