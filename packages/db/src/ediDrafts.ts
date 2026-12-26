@@ -1,6 +1,7 @@
 import {
   Certification,
   CertificationLog,
+  CertificationRecord,
   verifyEntry,
   certificationStream,
   Settings,
@@ -78,7 +79,7 @@ async function evidence(tx: Prisma.TransactionClient, drafts: EdiVersion[]) {
   const streams = new Map<string, Certification[]>();
   return CertificationLog.parse(
     rows.map((r) => {
-      const entry = Certification.parse(r.entry);
+      const entry = CertificationRecord.parse(r.entry);
       const draft = drafts.find(
         (d) => ediKey(d.profile) === r.profile_key && d.version === r.version,
       );
@@ -95,7 +96,7 @@ async function evidence(tx: Prisma.TransactionClient, drafts: EdiVersion[]) {
       const id = JSON.stringify([r.profile_key, r.version, r.format]);
       const stream = streams.get(id) ?? [];
       const at = r.at.toISOString();
-      verifyEntry(draft, stream, entry, at.slice(0, 10));
+      verifyEntry(draft, stream, entry, at.slice(0, 10), 'history');
       stream.push(entry);
       streams.set(id, stream);
       return { entry, actor: r.actor, at };

@@ -26,14 +26,21 @@ DATE -->|No| WAITDATE[Wait for the date or record a revised plan]
 WAITDATE --> B
 DATE -->|Yes| S[Choose scenario and compare evidence with the agreed criteria]
 S --> ID{New evidence ID across all profile directions and revisions?}
-ID -->|Yes| C[Record dated result and unique reference for each case]
+ID -->|Yes| Pair{Passing correction test?}
+Pair -->|No| C
+Pair -->|Yes| Separate{Distinct original and corrected claim or trace IDs separate from the result?}
+Separate -->|No| Fix
+Separate -->|Yes| C[Record dated result and unique reference for each case]
 ID -->|No| Fix[Request independent evidence and keep the current result unchanged]
 Fix --> S
 B --> Legacy{Current plan contains reused evidence?}
 Legacy -->|Yes| Reset[Retain history and require a new plan]
 Reset --> B
 C --> CURRENT[Compare latest dated evidence for each case in this plan]
-CURRENT --> D{All seven cases passed?}
+CURRENT --> LegacyPair{Older correction pass missing the pair?}
+LegacyPair -->|Yes| Retain[Keep the prior reply in history. Retest the correction and request a fresh reply]
+Retain --> S
+LegacyPair -->|No| D{All seven cases passed?}
 D -->|No| E[Review failed cases or written decline and choose the retest scenario]
 E --> S
 D -->|Yes| Reply{Independent written response ID?}
