@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1746 · 5.5 Paid 835 safeguards · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · 1.4 Advisor deadlines · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 1.4 Advisor deadlines · RP-1790
+
+An offline adapter could block the timer and return a late suggestion. The advisor now checks elapsed time before accepting the result and reads usage once for both the budget and decision log. Late replies consume the reservation. If no attempt remains, the hold stays with the reviewer. Live calls remain disabled.
 
 ## December 25 · 5.5 Paid 835 safeguards · RP-1746
 
@@ -1227,14 +1231,14 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D1 Identity comparison · PR #444 |
-| Current item | 5.5 Paid 835 safeguards · RP-1746 |
+| Previous item | 5.5 Paid 835 safeguards · PR #445 |
+| Current item | 1.4 Advisor deadlines · RP-1790 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1746-remittance-scope / 3aa3ebca |
-| Scope / paths | F1 · Validate payment, disposition and adjustment evidence before emission |
-| Next concrete step | Obtain approved disposition and adjustment mappings before extending the test profile. |
-| Next item in phase | D4 Assisted and manual review · RP-1790 |
+| Branch / base | work/rp-1790-advisor-deadline / 57b9a718 |
+| Scope / paths | D4 · Bound late adapter replies and reconcile decision metadata |
+| Next concrete step | Verify timeout holds and budget accounting with each proposed adapter. |
+| Next item in phase | D5 Finalization safeguards · RP-1740 |
 | Next queued package | 9.2 Registration · RP-1744 · deferred |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 582 workspace tests passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |

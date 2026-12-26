@@ -142,3 +142,34 @@ test('a confident adapter cannot substitute a broader range or validate mismatch
   assert.equal(calls, 1);
   assert.equal(result.hold, 'AI_LOW_CONFIDENCE');
 });
+
+test('a late result cannot beat the timer while the adapter blocks the event loop', async () => {
+  const logs: { outcome: string; tokens: number }[] = [];
+  let calls = 0;
+  const run = syntheticAdvisor(
+    { ...limits, timeoutMs: 5, tokenBudget: limits.maxTokens },
+    async () => {
+      calls++;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15);
+      return { value, tokens: 0 };
+    },
+    row => logs.push(row),
+  );
+  assert.equal((await run('synthetic_only', input)).hold, 'AI_LOW_CONFIDENCE');
+  assert.equal((await run('synthetic_only', input)).hold, 'AI_LOW_CONFIDENCE');
+  assert.equal(calls, 1);
+  assert.deepEqual(logs.map(({ outcome, tokens }) => [outcome, tokens]), [['UNAVAILABLE', 20]]);
+});
+
+test('usage is read once for both budget and audit', async () => {
+  let reads = 0;
+  const charges: number[] = [];
+  const run = syntheticAdvisor(
+    { ...limits, tokenBudget: limits.maxTokens },
+    async () => ({ value, get tokens() { return ++reads === 1 ? limits.maxTokens : 0; } }),
+    row => charges.push(row.tokens),
+  );
+  assert.deepEqual((await run('synthetic_only', input)).advice, value);
+  assert.equal((await run('synthetic_only', input)).hold, 'AI_LOW_CONFIDENCE');
+  assert.deepEqual(charges, [limits.maxTokens]);
+});
