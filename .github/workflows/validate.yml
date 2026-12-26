@@ -154,7 +154,7 @@ jobs:
       - if: steps.scope.outputs.diagrams == 'true'
         run: node scripts/workflows-browser.mjs
       - if: steps.scope.outputs.schedule == 'true'
-        run: node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs
+        run: node scripts/schedule-scope-browser.mjs && node scripts/schedule-inbox-browser.mjs && node scripts/settlement-replay.mjs
       - if: steps.scope.outputs.managed == 'true'
         run: node scripts/managed-processing.mjs && node scripts/provider-review-browser.mjs
       - if: steps.scope.outputs.plans == 'true'
