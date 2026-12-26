@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { syntheticAdvisor } from '@rez-claims/domain';
 const limits = { timeoutMs: 50, attempts: 2, maxTokens: 20, tokenBudget: 40 };
-const entry = { entryId: 'SYN-A', codeStart: 'A', codeEnd: 'A' };
+const entry = { entryId: 'SYN-A', codeStart: 'A', codeEnd: 'A', setting: 'PROFESSIONAL', modifiers: [] };
 const line = { code: 'A', setting: 'PROFESSIONAL', modifiers: [] };
 const input = { purpose: 'map', line, candidates: [entry] };
 const value = { purpose: 'map', entryId: 'SYN-A', confidence: 'high', reasoning: 'sample output' };
@@ -79,4 +79,66 @@ test('audit must finish successfully before any advice is returned', async () =>
     },
   );
   await assert.rejects(run('synthetic_only', input), /AUDIT_FAILED/);
+});
+
+import { localLine } from '@rez-claims/domain';
+
+test('synthetic advice sees only the same unique service entry as deterministic pricing', async () => {
+  const service = { ...line, code: 'V101', modifiers: ['25'] };
+  const exact = { ...entry, codeStart: 'V101', codeEnd: 'V101', modifiers: ['25'] };
+  const wide = { ...exact, entryId: 'SYN-WIDE', codeStart: 'V100', codeEnd: 'V199' };
+  const narrow = { ...wide, entryId: 'SYN-NARROW', codeEnd: 'V102' };
+  const other = { ...exact, entryId: 'SYN-OTHER', setting: 'OUTPATIENT' };
+  for (const candidates of [
+    [wide, narrow, exact, other],
+    [other, narrow, wide],
+    [wide, other],
+    [exact, { ...exact, entryId: 'SYN-TIE' }],
+    [narrow, { ...narrow, entryId: 'SYN-OVERLAP', codeStart: 'V101', codeEnd: 'V103' }],
+    [other, { ...exact, modifiers: [] }],
+  ]) {
+    const priced = localLine({ type: '837P', billType: null }, {
+      ...service, codeSystem: 'SYN', serviceDate: '2026-05-01', units: '1', billedCents: 500,
+    }, {
+      id: 'SYN-V1', effective_from: new Date('2026-01-01'), effective_through: new Date('2026-12-31'),
+      entries: candidates.map(e => ({
+        ...e, entry_id: e.entryId, code_start: e.codeStart, code_end: e.codeEnd,
+        code_system: 'SYN', basis: 'PER_UNIT', rate_cents: 200, percent_bps: null,
+      })),
+    });
+    const seen: string[] = [];
+    const run = syntheticAdvisor(limits, async request => {
+      if (request.purpose === 'map') seen.push(...request.candidates.map(e => e.entryId));
+      return { value: { ...value, entryId: seen[0] }, tokens: 1 };
+    }, () => {});
+    const result = await run('synthetic_only', { purpose: 'map', line: service, candidates });
+    assert.deepEqual(seen, priced.entryId ? [priced.entryId] : []);
+    if (priced.hold) assert.equal(result.hold, 'AI_LOW_CONFIDENCE');
+    else assert.deepEqual(result.advice, { ...value, entryId: priced.entryId });
+  }
+});
+
+test('a confident adapter cannot substitute a broader range or validate mismatched evidence', async () => {
+  let calls = 0;
+  const run = syntheticAdvisor(limits, async () => {
+    calls++;
+    return { value: { ...value, entryId: 'SYN-WIDE' }, tokens: 1 };
+  }, () => {});
+  const service = { ...line, code: 'V101', modifiers: ['25', '59'] };
+  const exact = { ...entry, codeStart: 'V101', codeEnd: 'V101', modifiers: service.modifiers };
+  for (const invalid of [
+    { ...exact, codeEnd: 'V100' }, { ...exact, codeEnd: 'V1000' },
+    { ...exact, codeEnd: 'X110' }, { ...exact, codeStart: 'V102', codeEnd: 'V103' },
+    { ...exact, modifiers: ['59', '25'] }, { ...exact, setting: 'OUTPATIENT' },
+    { ...exact, modifiers: undefined }, { ...exact, setting: undefined },
+  ]) {
+    assert.equal((await run('synthetic_only', {
+      purpose: 'check', line: service, entry: invalid, billed: 500, paid: 200,
+    })).hold, 'AI_LOW_CONFIDENCE');
+  }
+  assert.equal(calls, 0);
+  const wide = { ...exact, entryId: 'SYN-WIDE', codeStart: 'V100', codeEnd: 'V199' };
+  const result = await run('synthetic_only', { purpose: 'map', line: service, candidates: [wide, exact] });
+  assert.equal(calls, 1);
+  assert.equal(result.hold, 'AI_LOW_CONFIDENCE');
 });
