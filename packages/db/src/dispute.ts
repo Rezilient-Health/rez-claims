@@ -49,14 +49,23 @@ export async function disputeHistory(tx: Prisma.TransactionClient, scopes: Scope
   const invalid = new Set<string>();
   // An audit event can survive a partial restore without its result. Never
   // offer a second confirmation just because the result row is missing.
-  if (authorized.length) {
-    const receipts = [...new Set(authorized.map(r => r.task.receipt_id))];
+  // Include every requested receipt. The missing result can be the opening
+  // itself or a decline that would otherwise expose the proposal again.
+  if (scopes.length) {
+    const receipts = [...new Set(scopes.map(s => s.receipt))];
     const orphans = await tx.$queryRaw<Array<{ claim: string }>>`
       SELECT t.receipt_id::text || '/' || t.ordinal AS claim
       FROM local_schedule_tasks t JOIN audit_events a
         ON a.entity = 'schedule_task' AND a.entity_id = t.id
       WHERE t.receipt_id = ANY(${receipts}::uuid[])
-        AND ((a.action = 'CONFIRM_POSTING' AND NOT EXISTS (
+        AND ((a.action IN ('DISPUTE','DISPUTE_ESCALATE','DISPUTE_NO_CHANGE',
+          'DISPUTE_PROPOSE','DISPUTE_AUTHORIZE','DISPUTE_DECLINE') AND NOT EXISTS (
+          SELECT 1 FROM local_dispute_events d
+          JOIN local_schedule_reviews r ON r.task_id = d.request_id AND r.outcome = 'DISPUTE'
+          JOIN local_schedule_tasks origin ON origin.id = r.task_id
+          WHERE d.event_id = a.id AND d.task_id = t.id
+            AND origin.receipt_id = t.receipt_id AND origin.ordinal = t.ordinal
+        )) OR (a.action = 'CONFIRM_POSTING' AND NOT EXISTS (
           SELECT 1 FROM local_posting_confirmations pc WHERE pc.event_id = a.id AND pc.task_id = t.id
         )) OR (a.action = 'STAGE_CORRECTION' AND NOT EXISTS (
           SELECT 1 FROM local_correction_chains c JOIN local_dispute_events d

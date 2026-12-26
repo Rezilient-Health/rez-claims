@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1724 · 2.1 Original claim linkage · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1802 · 2.6 Dispute case · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 2.6 Dispute case · RP-1802
+
+A restored decline with no matching result left a prior proposal visible. Finance now sees a hold until Operations reconciles the records. The browser exercise verified a blocked authorization and no-change closure after repair. Local checks for 2.2–2.5 covered both claim forms, unpaid changes, prior financial exposure and void controls at #427. External sign-off remains open.
 
 ## December 24 · 2.1 Restored identifiers · RP-1724
 
@@ -1129,15 +1133,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.9 Coding ownership reviewed · R08 open |
-| Current item | 2.1 Original claim linkage · RP-1724 |
+| Previous item | 2.5 Voids and reversals verified locally |
+| Current item | 2.6 Dispute case · RP-1802 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1724-restored-lookup / 8b0c4cf3 |
-| Scope / paths | B2 · Managed replacement and void lookups |
-| Next concrete step | Check unpaid replacement line comparisons. Verify main after merge. |
-| Next item in phase | 2.2 Unpaid replacement comparison · RP-1736 |
-| Next queued package | 2.2 Unpaid replacement comparison · RP-1736 |
+| Branch / base | work/rp-1802-restored-decisions / 6dfc46b4 |
+| Scope / paths | E1 · Dispute decisions and audit recovery |
+| Next concrete step | Verify adjustment and recovery authority. Check main after merge. |
+| Next item in phase | 2.7 Underpayment and overpayment · RP-1802 |
+| Next queued package | 2.7 Underpayment and overpayment · RP-1802 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 575 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

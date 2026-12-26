@@ -306,7 +306,7 @@
       [
         "Finance",
         "Check prior exposure",
-        "Verify a positive obligation and settlement before comparing the 835 and posting. Require independent approval for corrections and recoveries."
+        "Verify a positive obligation and settlement before comparing the 835 and posting. Match every signed dispute action to its result. Ask Operations to restore missing results before independent approval."
       ]
     ],
     "question": "Can the correction be recorded once?",

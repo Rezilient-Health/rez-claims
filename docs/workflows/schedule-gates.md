@@ -30,10 +30,12 @@ HUMAN --> AA
 VIEW -->|Assigned team| QUEUE{Current task state}
 QUEUE -->|Review| NA
 NA -->|Dispute| CASE[Record reason, amount, deadline, evidence and original contract]
-CASE --> SIGNEDCASE{Original task, team, proposal amount, approval scope and independent decisions verified?}
+CASE --> SIGNEDCASE{Every signed dispute action has a matching result for the same claim?}
 SIGNEDCASE -->|No| CASEHOLD[Hold this claim. Operations checks dispute history before recheck]
 CASEHOLD --> SIGNEDCASE
-SIGNEDCASE -->|Yes| SHIFT{Does new evidence change the claim team?}
+SIGNEDCASE -->|Yes| CASEDETAIL{Original task, team, proposal amount, approval scope and independent decisions verified?}
+CASEDETAIL -->|No| CASEHOLD
+CASEDETAIL -->|Yes| SHIFT{Does new evidence change the claim team?}
 SHIFT -->|No| OWNER[Responsible internal team verifies new response evidence]
 SHIFT -->|Yes| RETAIN[Opening team keeps the dispute, original contract and deadline. Hide new team evidence]
 RETAIN -->|Escalate or decline stale proposal| RETAIN
