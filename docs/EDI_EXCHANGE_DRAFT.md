@@ -144,6 +144,8 @@ For local financial close, verify that the 835 follows the configured milestone.
 
 Finance can inspect the observed payment and adjustment for an open workqueue entry. Withhold the applied total and variance for the selection until the issue clears. A reversal with zero reported cents does not establish an unpaid balance or a bank return. A confirmed zero without a workqueue entry or reversal still counts as zero applied. Verify the original posting and corrected report before closing. Record any bank return independently.
 
+Compare UTC timestamps at the supplied precision. The local observation must fall between 835 publication and Finance review, inclusive. A correction or linked reversal must be strictly later than its predecessor. Trailing fractional zeros do not create a new observation. Keep the exact source timestamps in the audit record.
+
 One local report can cover multiple claims with the same observation time. A workqueue reference can recur across claims but cannot identify a report, posting or reversal. Check earlier reports as well as the latest correction. Request independent evidence before closing any conflict. Keep its source identifier separate from every posting and reversal event across the selection. Reject claim, bank and document identifiers from the same batch as posting evidence.
 
 If service evidence is missing or disputed, Finance retains the observation and workqueue reference but leaves posted and outstanding amounts unassigned for that line. Pricing compares the submitted modifiers against the approved service before any correction. Confirm the available report fields and normalization rules with WakeMed before accepting an Epic result.
