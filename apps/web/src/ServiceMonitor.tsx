@@ -194,6 +194,8 @@ function ClosedPosting({
     </div>
   );
 }
+class StaleAssignment extends Error {}
+
 function Decision({
   row,
   refresh,
@@ -226,6 +228,8 @@ function Decision({
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
         body: JSON.stringify(change),
       });
+      if (result.status === 409 && (await result.json()).error === 'stale')
+        throw new StaleAssignment();
       if (!result.ok) throw Error();
       await refresh();
     },
@@ -253,25 +257,31 @@ function Decision({
         </p>
       </div>
     );
-  if (save.isError || save.isSuccess)
+  if (save.isError || save.isSuccess) {
+    const stale = save.error instanceof StaleAssignment;
     return (
-      <p role="alert">
-        Save status unknown. Refresh history before trying again.{' '}
+      <div role="alert" className="service-recheck">
+        <strong>{stale ? 'Action not saved' : 'Save status unknown'}</strong>
+        <p>{stale
+          ? 'The assignment or evidence changed. Check the current owner and evidence before confirming again.'
+          : 'Refresh history before trying again.'}</p>
         <button
           ref={retry}
           className="claim-button"
           onClick={async () => {
             confirm(false);
+            if (stale) set('');
             await refresh();
             // Only the unchanged case retains this form after a refresh.
             setReviewDraft(true);
             save.reset();
           }}
         >
-          Refresh history
+          {stale ? 'Review latest evidence' : 'Refresh history'}
         </button>
-      </p>
+      </div>
     );
+  }
   return (
     <form
       onSubmit={(e) => {
@@ -629,7 +639,10 @@ export function ServiceMonitor() {
                 const updated = result.data.find((r) => r.key === row.key);
                 if (
                   updated?.revision === row.revision &&
-                  updated.history.length > row.history.length
+                  (updated.history.length > row.history.length ||
+                    updated.feed?.digest !== row.feed?.digest ||
+                    updated.alert?.digest !== row.alert?.digest ||
+                    updated.posting?.digest !== row.posting?.digest)
                 ) {
                   requestFocus({
                     key: row.key,

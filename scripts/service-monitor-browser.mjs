@@ -375,9 +375,31 @@ await browserSandbox(async ({ url, root }) => {
         await panel.getByText(/Was due/).waitFor();
         await page.unroute('**/api/service-monitor');
         assert.equal(posts, 1);
+        // A receipt arrived after confirmation. A known rejection differs from a lost response.
+        await evidence.fill('SYN-PRIOR');
+        await sign.check();
         received.push({ ...receipt, verified: false });
-        await page.reload();
+        const [rejected] = await Promise.all([
+          page.waitForResponse(r => r.url().endsWith('/api/service-monitor') && r.request().method() === 'POST'),
+          panel.getByRole('button', { name: 'Resume work' }).click(),
+        ]);
+        assert.equal(rejected.status(), 409);
+        const review = panel.getByRole('button', { name: 'Review latest evidence' });
+        await review.waitFor();
+        await panel.getByText('Action not saved').waitFor();
+        assert.equal(await refresh.count(), 0);
+        for (const width of [1440, 768, 320]) {
+          await page.setViewportSize({ width, height: 850 });
+          await checkPhonePanel(page, panel);
+          if (process.env.MONITOR_SHOTS)
+            await panel.screenshot({ path: process.env.MONITOR_SHOTS + 'stale-' + width + '.png' });
+        }
+        await review.press('Enter');
         await panel.getByText(/One receipt needs verification/).waitFor();
+        await panel.locator('form select:focus').waitFor();
+        assert.equal(await evidence.inputValue(), '');
+        assert.equal(await sign.isChecked(), false);
+        assert.equal((await monitor()).find(r => r.key === key).history.length, 2);
         received.push(receipt);
         await page.reload();
         await panel.getByText(/2 matching receipts/).waitFor();

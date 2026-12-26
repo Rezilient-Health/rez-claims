@@ -78,7 +78,9 @@ REC -->|No| C
 AC -->|No verified recovery path| C
 AD --> R
 AE --> R
-R -->|No| C
+R -->|Changed| STALE[Reject stale action and discard prior confirmation]
+STALE --> REVIEW[Review current owner and latest evidence before choosing again]
+REVIEW --> S
 R -->|Yes| QA{Session, employer, employee, role and workspace still valid at commit?}
 QA -->|No| QB[Roll back action and audit together]
 QA -->|Yes| Q[Record employee, source digest and evidence]
