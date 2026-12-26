@@ -29,7 +29,9 @@ D -->|Unclear| E[Choose reason and send clarification externally]
 E --> EA[Confirm external request and retain wording on hold]
 EA --> D
 D -->|Withdraw| EB[Record reason and retain hold with current owner]
-D -->|Existing rule| EC{Dated group, plan and service match?}
+D -->|Existing rule| PUBCHECK{Publication matches original proposal and revision?}
+PUBCHECK -->|No| PUBHOLD[Benefits and Admin reconcile history with linking and payment held]
+PUBCHECK -->|Yes| EC{Dated group, plan and service match?}
 EC -->|Yes| ED[Record written authority, reference and receipt date with exact revision]
 ED --> LINKED{Same published revision and written terms at verification?}
 LINKED -->|Yes| G

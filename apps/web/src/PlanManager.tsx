@@ -109,7 +109,9 @@ export function ProvisionConflict({ row }: { row: PlanFinding }) {
     <div className="plan-route">
       <strong>Benefits clarification required</strong>
       <small>{row.service} · Service date {row.date}</small>
-      <small>Ask the plan contact which section applies on this date. Record their written response. Linking and payment stay on hold.</small>
+      <small>{row.publicationMismatch
+        ? 'Benefits and Admin must reconcile the publication with the original proposal. Linking and payment stay on hold.'
+        : 'Ask the plan contact which section applies on this date. Record their written response. Linking and payment stay on hold.'}</small>
       {row.conflicts && (
         <details className="plan-candidates">
           <summary>Compare {row.conflicts.length} provisions</summary>

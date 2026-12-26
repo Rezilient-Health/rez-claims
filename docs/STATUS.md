@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1730 · 3.1 Schedule intake · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1787 · 3.2 Plan resolution · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 3.2 Plan resolution · RP-1787
+
+Reproduced an inconsistent publication selecting a rule despite a different proposal revision. Dated lookup and impact checks now hold affected services and withhold conflicting references while Benefits and Admin reconcile history. Verified both input orders, cutoff, employer isolation and unrelated services. Passed 570 workspace checks, 13 integration checks and a subsequent 134-test domain run including orphaned decisions. Reviewed the claim hold and workflow guide at phone and desktop widths. Approval remains open.
 
 ## December 24 · 3.1 Schedule intake · RP-1730
 
@@ -1089,15 +1093,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.7 Underpayment and overpayment · PR #418 |
-| Current item | 3.1 Schedule intake · RP-1730 |
+| Previous item | 3.1 Schedule intake · PR #419 |
+| Current item | 3.2 Plan resolution · RP-1787 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1730-signed-schedule-recheck / ecc942b8 |
-| Scope / paths | C1 · Schedule intake |
-| Next concrete step | Recheck as-of enrollment, plan and schedule conflicts. R09 awaits Finance authority and deadlines. Verify main after merge. |
-| Next item in phase | 3.2 Plan resolution · RP-1787 |
-| Next queued package | 3.2 Plan resolution · RP-1787 |
+| Branch / base | work/rp-1787-plan-publication-match / f26ab19c |
+| Scope / paths | C2 · Plan resolution |
+| Next concrete step | Verify written clarification, withdrawal and continued holds. R09 awaits Finance authority and deadlines. Verify main after merge. |
+| Next item in phase | 3.3 Written clarification · RP-1738 |
+| Next queued package | 3.3 Written clarification · RP-1738 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 569 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

@@ -790,6 +790,29 @@ await browserSandbox((lab) =>
             if (process.env.PLAN_SHOTS) await card.screenshot({path: process.env.PLAN_SHOTS+'provisions-'+width+'.png'});
           }
           assert.deepEqual((await lab.db.query('SELECT owner,escalated,reasons,version FROM local_claims WHERE id=$1',[claim.id])).rows[0], intact);
+          // Restore a publication whose decision points to a different revision.
+          const broken = randomUUID();
+          await lab.db.query(
+            `INSERT INTO local_plan_events (id,request,version,actor,action,line)
+             VALUES ($1,$1,6,'benefits','propose',$2)`, [broken, competingLine]);
+          await lab.db.query(
+            `INSERT INTO local_plan_events (request,version,actor,action,line,impact_snapshot)
+             VALUES ($1,7,'admin','publish',$2,$3)`, [broken, competingLine, {...competingImpact,target:broken,version:7}]);
+          const blocked = await store.planFinding(claim.id, 'reviewer');
+          assert.equal(blocked.publicationMismatch, true);
+          assert.equal(blocked.canLink, false);
+          for (const key of ['reference','conflicts','request','linked','draftBase']) assert.equal(blocked[key], undefined);
+          for (const width of [1440, 320]) {
+            await page.setViewportSize({width,height:900});
+            await open(0);
+            await page.locator('.local-launch').first().waitFor({state:'attached'});
+            if (await button('Claim actions').isVisible()) await button('Claim actions').click();
+            const card = page.locator('.plan-route:visible').filter({hasText:'reconcile the publication'}).first();
+            await card.waitFor();
+            assert.equal(await card.locator('details,a').count(),0);
+            assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(process.env.PLAN_SHOTS) await card.screenshot({path:process.env.PLAN_SHOTS+'publication-'+width+'.png'});
+          }
           console.log(
             'Scoped proposal, explicit claim links, role gates, rejection, comparison and unchanged claims passed.',
           );

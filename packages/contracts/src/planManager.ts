@@ -127,6 +127,7 @@ export const PlanFinding = z.object({
     ])
     .optional(),
   status: z.string(),
+  publicationMismatch: z.literal(true).optional(),
   conflicts: z.array(z.strictObject({
     revision: z.int().positive(),
     kind: PlanReference.shape.kind,
