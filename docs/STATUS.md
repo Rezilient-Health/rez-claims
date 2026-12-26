@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1747 · 835 delivery confirmation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1803 · HB and PB posting evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 5.7–5.8 HB and PB posting evidence · RP-1803
+
+Previous · #458 passed CI. Current · Synthetic posting comparisons reject report, queue or event references borrowed from either Finance employee on a linked reversal. Local close routes swapped or unrecognized approval and reservation actors to a Finance dispute. Manual and assisted review share these checks.
+
+Next · Verify a valid posting and reversal alongside conflicting staff IDs in the [posting workflow](workflows/posting.md) at revision b9fce7d576. Approval and Epic confirmation remain open. Then verify main after the signed employee fix lands under RP-1755. The failed run on bbbe6a30 predates the browser changes in #405 and #416.
 
 ## December 25 · F2 835 delivery confirmation · RP-1747
 

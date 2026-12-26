@@ -11,8 +11,8 @@ const key = (claim: string, control: string, line: string) => [claim, control, l
 
 // A report may carry forward an unchanged event, but a source or event
 // cannot be the upstream reference it is meant to corroborate.
-function requireIndependentPosting(batch: TestRemittance, ...reports: Report[]) {
-  const reserved = new Set([batch.trace, batch.payee]);
+function requireIndependentPosting(batch: TestRemittance, employees: string[], ...reports: Report[]) {
+  const reserved = new Set([batch.trace, batch.payee, ...employees]);
   for (const claim of batch.claims) {
     reserved.add(claim.reference);
     reserved.add(claim.control);
@@ -140,7 +140,7 @@ export async function inspectTestPosting(
       prior.interchange !== data.interchange
     )
       throw Error('INVALID_REVERSAL_SOURCE');
-    requireIndependentPosting(batch, prior, data);
+    requireIndependentPosting(batch, [scope.employee, authority.employee], prior, data);
     const services = new Map(expected.map((e) => [key(e.claim, e.control, e.line), e.service]));
     const originals = new Map(prior.rows.map((p) => [p.event, p]));
     const uniqueLines = new Set(prior.rows.map((p) => key(p.claim, p.control, p.line)));
@@ -172,7 +172,7 @@ export async function inspectTestPosting(
         throw Error('INVALID_REVERSAL_SOURCE');
       linked.set(service, previous.posted);
     }
-  } else if (data) requireIndependentPosting(batch, data);
+  } else if (data) requireIndependentPosting(batch, [scope.employee], data);
   // Keep the original archive format stable across retries. Derive the
   // comparison from the same observations used to classify every line.
   const comparisons = expected.map((e, index) => {
