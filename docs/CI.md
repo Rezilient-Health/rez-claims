@@ -46,7 +46,7 @@ For failures, inspect the first failing command on the exact head. Fix it locall
 
 ### Browser installation and isolated test changes
 
-The Playwright scripts launch headless Chromium. Install the headless shell and OS dependencies once per browser job. If a test needs a headed session, a Chrome channel or another browser engine, update installation before introducing that test.
+The Playwright scripts launch headless Chromium. Install the pinned headless shell once per browser job. Launch it, measure a button and capture it before running the drills. If this probe fails, install the OS dependencies and require the same probe to pass. This avoids package mirror delays on runners that already support Chromium. If a test needs a headed session, a Chrome channel or another browser engine, update installation before introducing that test.
 
 Edits limited to the route, schedule, plan and benefits, EDI template or bank review drills select their own group plus the core checks and disposable PostgreSQL. Each group serves its own web app. The selector tests verify that each group has a matching workflow step. Editing a shared harness still triggers broad coverage. A PR changing both a drill and application code runs both the selected group and the regular runtime checks.
 
