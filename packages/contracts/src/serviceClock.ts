@@ -340,30 +340,45 @@ export const ServiceBoard = z.array(
         (!row.alert || !validAlertOwner(row.reason, row.alert))) return false;
     if (row.queue !== serviceQueue(row.reason, row.alert?.team)) return false;
     const assignment = serviceAssignment(initialOwners);
+    // The board omits calendar shifts, but signed waits still bound the time
+    // available to reach a deadline and the active time that can follow it.
+    const due = clock.dueAt === null ? null : Date.parse(clock.dueAt);
     let last = row.opened;
+    let available = 0;
+    let throughDue = 0;
+    function countInterval(until: string) {
+      const from = Date.parse(last);
+      const to = Date.parse(until);
+      if (clock.pauseExternal && assignment.current().waiting) {
+        if (due !== null && from < due && due <= to) return false;
+      } else {
+        available += to - from;
+        if (due !== null) throughDue += Math.max(0, Math.min(to, due) - from);
+      }
+      last = until;
+      return true;
+    }
     for (const [index, event] of history.entries()) {
       const current = assignment.current();
       if (event.sequence !== index + 1 || event.at < last || current.closed || event.role !== current.primary)
         return false;
+      if (!countInterval(event.at)) return false;
       try {
         assignment.apply(event.step);
       } catch {
         return false;
       }
-      last = event.at;
     }
     const state = assignment.current();
     const suspended = state.waiting && clock.pauseExternal;
     const target = clock.targetMinutes * 60000;
-    const due = clock.dueAt === null ? null : Date.parse(clock.dueAt);
-    const end = Date.parse(state.closed ? last : clock.asOf);
-    const start = Date.parse(row.opened);
+    const end = Date.parse(clock.asOf);
     if (clock.asOf < last || (state.closed && clock.asOf !== last) || clock.remindBefore >= clock.targetMinutes ||
-        clock.elapsedMs > end - start ||
+        !countInterval(clock.asOf) || clock.elapsedMs > available ||
         clock.status !== serviceStatus(state.closed, suspended, clock.elapsedMs, target, clock.remindBefore, due))
       return false;
     if (clock.elapsedMs >= target) {
-      if (due === null || due < start + target || due > end - (clock.elapsedMs - target)) return false;
+      if (due === null || due > end || throughDue < target || available - throughDue < clock.elapsedMs - target) return false;
     } else if (due !== null && (state.closed || suspended || due < end + target - clock.elapsedMs)) {
       return false;
     }
