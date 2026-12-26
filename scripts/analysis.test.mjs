@@ -322,3 +322,77 @@ test('closing the comparison cancels a stalled provider without disclosing the f
   await assert.rejects(run(), {message:'analysis_unavailable'});
   assert.equal(calls,1);
 });
+
+test('late signed schedule comparisons retain the manual path without a proposal', async () => {
+  const { investigateRate } = await import('./analysis/rate-lab.mjs');
+  let signal;
+  const slow = { complete(request) {
+    signal = request.signal;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    return JSON.stringify({ finding: 'SUPPORTS', citations: [1,2,3], gaps: [] });
+  } };
+  const reference = await investigateRate('signed', {complete: async () => '{}'});
+  assert.equal(reference.kind, 'MANUAL');
+  assert.deepEqual(await investigateRate('signed', slow, 5), reference);
+  assert.equal(signal.aborted, true);
+});
+
+test('invalid deadlines and canceled replies never reach verification', async () => {
+  let calls = 0;
+  const provider = { complete() { calls++; return '{}'; } };
+  for (const ms of [0, -1, 0.5, 2147483648, NaN, Infinity]) {
+    await assert.rejects(runAnalysis(provider, {}, ms, () => true), {message: 'analysis_unavailable'});
+  }
+  assert.equal(calls, 0);
+  const parent = new AbortController();
+  let verified = false;
+  await assert.rejects(runAnalysis({
+    complete() {
+      queueMicrotask(() => parent.abort());
+      return Promise.resolve('{}');
+    },
+  }, {}, 1000, () => { verified = true; }, parent.signal), {message: 'analysis_unavailable'});
+  assert.equal(verified, false);
+});
+
+for (const [route, example] of [['analyze', topic], ['rate','missing']]) {
+  test('closing /'+route+' cancels analysis without feedback or a recommendation', {timeout:5000}, async t => {
+    const started = Promise.withResolvers();
+    const recorded = Promise.withResolvers();
+    const server = reviewLab({name:'Test', complete({signal}) {
+      started.resolve(signal);
+      return new Promise(()=>{});
+    }}, recorded.resolve);
+    t.after(()=>{server.closeAllConnections();server.close()});
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    const controller = new AbortController();
+    const request = fetch('http://127.0.0.1:'+server.address().port+'/'+route,{
+      method:'POST',signal:controller.signal,body:JSON.stringify({topic:example}),
+      headers:{origin:'http://127.0.0.1:4311','content-type':'application/json'},
+    });
+    const signal = await started.promise;
+    controller.abort();
+    await assert.rejects(request,{name:'AbortError'});
+    const event = await recorded.promise;
+    assert.equal(signal.aborted,true);
+    assert.equal(event.canceled,true);
+    assert.equal(event.topic,route==='rate'?'rate/'+example:example);
+    assert.equal(event.result,undefined);
+    assert.deepEqual(summarize([{version,...event}]),[]);
+  });
+}
+
+test('manual lab evidence and allowed responses match each fictional schedule question', async () => {
+  const { investigateRate, rateCases } = await import('./analysis/rate-lab.mjs');
+  const { default: fixtures } = await import('../apps/web/src/rateExamples.json',{with:{type:'json'}});
+  assert.deepEqual(Object.keys(fixtures),Object.keys(rateCases));
+  for (const [key,{sources,manual,expected}] of Object.entries(fixtures)) {
+    const answer = key==='signed' ? {finding:'SUPPORTS',citations:[1,2,3],gaps:[]} :
+      key==='missing' ? {finding:'INSUFFICIENT',citations:[1,2],gaps:[3]} :
+        {finding:'INSUFFICIENT',citations:[1],gaps:[2]};
+    assert.deepEqual(await investigateRate(key,{complete:async()=>JSON.stringify(answer)}),{sources,...expected});
+    assert.deepEqual(await investigateRate(key,{complete:async()=>'{}'}),
+      {kind:'MANUAL',sources,action:manual,citations:[],gaps:[]});
+  }
+});

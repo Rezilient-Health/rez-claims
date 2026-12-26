@@ -70,9 +70,22 @@ export function verifyComparison(plan: Plan, facts: readonly Fact[], response: u
   return { finding, action, citations: cited, owner: plan.owner, requiresReview: true } as const;
 }
 
+function validLimit(ms: number) {
+  return Number.isSafeInteger(ms) && ms > 0 && ms <= 2147483647;
+}
+
 // Abort cooperative adapters and also release callers when a dependency ignores cancellation.
-async function bounded<T>(controller: AbortController, timeout: number, run: () => Promise<T>) {
-  const { signal } = controller;
+// Timers can run after the promise settles when an adapter blocks the event loop.
+// Recheck elapsed time and cancellation before handing any result to the caller.
+export async function withinComparisonDeadline<T>(
+  controller: AbortController,
+  timeout: number,
+  run: (signal: AbortSignal) => Promise<T>,
+  parent?: AbortSignal,
+) {
+  if (!validLimit(timeout)) throw Error('INVALID_COMPARISON_LIMIT');
+  const started = performance.now();
+  const signal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal;
   signal.throwIfAborted();
   const timer = setTimeout(() => controller.abort(), timeout);
   let cancel: () => void;
@@ -81,7 +94,10 @@ async function bounded<T>(controller: AbortController, timeout: number, run: () 
     signal.addEventListener('abort', cancel, { once: true });
   });
   try {
-    return await Promise.race([stopped, run()]);
+    const value = await Promise.race([stopped, run(signal)]);
+    if (performance.now() - started >= timeout) controller.abort();
+    signal.throwIfAborted();
+    return value;
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', cancel!);
@@ -94,7 +110,7 @@ export function comparisonSession(
   current: () => Scope,
   { readMs = 10000, analysisMs = 65000 } = {},
 ) {
-  if (![readMs, analysisMs].every(n => Number.isSafeInteger(n) && n > 0 && n <= 2147483647))
+  if (![readMs, analysisMs].every(validLimit))
     throw Error('INVALID_COMPARISON_LIMIT');
   type Review = {kind:'MANUAL'; owner:Plan['owner']; lines:NonNullable<ReturnType<typeof comparisonEvidence>>['lines']}
     | {kind:'PROPOSAL'; proposal:NonNullable<ReturnType<typeof verifyComparison>>};
@@ -129,16 +145,16 @@ export function comparisonSession(
         const valid = () => active?.controller === controller && snapshot()?.key === plan.key;
         if (!valid()) return;
         const { lines, dates, next } = plan;
-        const facts = structuredClone(await bounded(controller, readMs, () =>
-          read(structuredClone({ lines, dates, next }), controller.signal)));
+        const facts = structuredClone(await withinComparisonDeadline(controller, readMs, signal =>
+          read(structuredClone({ lines, dates, next }), signal)));
         if (!valid()) return;
         const evidence = comparisonEvidence(plan, facts);
         if (!evidence) return;
         const manual = {kind:'MANUAL', owner:plan.owner, lines:evidence.lines} as const;
         if (evidence.mixed || !advisor) return manual;
         try {
-          const response = await bounded(controller, analysisMs, () =>
-            advisor(structuredClone({ question: next.question, outcomes: next.outcomes }), controller.signal));
+          const response = await withinComparisonDeadline(controller, analysisMs, signal =>
+            advisor(structuredClone({ question: next.question, outcomes: next.outcomes }), signal));
           const proposal = verifyComparison(plan, facts, response);
           if (proposal) return {kind:'PROPOSAL', proposal} as const;
         } catch {

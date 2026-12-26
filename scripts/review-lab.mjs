@@ -63,20 +63,31 @@ export function reviewLab(provider, log = record) {
     busy = true;
     next = now + 5000;
     const id = randomUUID();
+    const controller = new AbortController();
+    const cancel = () => { if (!res.writableEnded) controller.abort(); };
+    res.once('close', cancel);
+    if (res.destroyed) cancel();
     try {
       if(rate){
-        const result=await investigateRate(topic,provider);
+        const result=await investigateRate(topic,provider,undefined,controller.signal);
+        controller.signal.throwIfAborted();
         log({id,provider:name,topic:'rate/'+topic,kind:result.kind,elapsedMs:Date.now()-now});
         return send(200,result);
       }
-      const result = await analyze(topic, provider);
+      const result = await analyze(topic, provider, undefined, controller.signal);
+      controller.signal.throwIfAborted();
       log({id, provider:name, topic, result, elapsedMs:Date.now()-now});
       pending.set(id, Date.now()+1800000);
       return send(200, {id, topic, result, version, provider:name});
     } catch {
-      try { log({id, provider:name, topic, unavailable:true, elapsedMs:Date.now()-now}); } catch { /* fail closed */ }
+      const canceled = controller.signal.aborted;
+      try {
+        log({id, provider:name, topic:rate ? 'rate/'+topic : topic,
+          ...(canceled ? {canceled:true} : {unavailable:true}), elapsedMs:Date.now()-now});
+      } catch { /* fail closed */ }
+      if (canceled) return;
       return send(503);
-    } finally { busy = false; }
+    } finally { res.off('close', cancel); busy = false; }
   });
 }
 
@@ -84,7 +95,7 @@ export function summarize(events) {
   const rows = new Map();
   const analyses = new Map();
   for (const event of events) {
-    if (event.version !== version) continue;
+    if (event.canceled || event.version !== version) continue;
     if (event.rating) {
       const row = analyses.get(event.id);
       if (row && ['HELPFUL','WRONG_CHECK','MISSING_CONTEXT'].includes(event.rating)) {

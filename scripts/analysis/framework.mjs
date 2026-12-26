@@ -1,3 +1,4 @@
+import { withinComparisonDeadline } from '@rez-claims/contracts';
 import { readFileSync } from 'node:fs';
 const instructions = readFileSync(new URL('./instructions.md', import.meta.url), 'utf8');
 import cases from '../../apps/web/src/reviewCases.json' with { type:'json' };
@@ -14,7 +15,7 @@ export function validate(topic, result) {
 
 // Send only the selected fixed example and the complete controlled vocabulary.
 // The expected answer and permitted combinations remain outside the prompt.
-export async function analyze(topic, provider, timeout = 65000) {
+export async function analyze(topic, provider, timeout = 65000, signal) {
   if (!Object.hasOwn(cases, topic)) throw Error('unsupported_example');
   const schema = {
     type: 'object', additionalProperties: false, required: Object.keys(vocabulary),
@@ -23,7 +24,7 @@ export async function analyze(topic, provider, timeout = 65000) {
   };
   const evidence = { example: cases[topic].sample, choices: structuredClone(vocabulary) };
   return runAnalysis(provider, { instructions, version, schema, evidence }, timeout,
-    response => validate(topic, response));
+    response => validate(topic, response), signal);
 }
 
 // All current adapters return a flat decision with scalar fields or arrays of
@@ -43,24 +44,14 @@ function parseDecision(text) {
 }
 
 export async function runAnalysis(provider, task, timeout, verify, parentSignal) {
-  const controller = new AbortController();
-  let timer, cancel;
-  const signal = parentSignal ? AbortSignal.any([parentSignal, controller.signal]) : controller.signal;
   try {
-    signal.throwIfAborted();
-    const request = { ...task, signal };
-    const deadline = new Promise((_, reject) => {
-      cancel = () => reject(Error());
-      signal.addEventListener('abort', cancel, { once: true });
-      timer = setTimeout(() => controller.abort(), timeout);
-    });
-    const text = await Promise.race([provider.complete(request), deadline]);
+    const text = await withinComparisonDeadline(
+      new AbortController(), timeout, async signal => provider.complete({ ...task, signal }), parentSignal,
+    );
+    parentSignal?.throwIfAborted();
     if (typeof text !== 'string' || Buffer.byteLength(text) > 512) throw Error();
     return verify(parseDecision(text));
   } catch {
     throw Error('analysis_unavailable');
-  } finally {
-    clearTimeout(timer);
-    if (cancel) signal.removeEventListener('abort', cancel);
   }
 }
