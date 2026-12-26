@@ -8,11 +8,21 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1804 · Queue handoff recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1721 · Worker recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 26, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 26 · 8.3 Worker reliability · RP-1721
+
+Previous · #469 separates stale service decisions from unknown save results.
+
+Current · `work/rp-1721-retry-lease` · The worker verifies the lease again after writing a retry audit or dead letter. An expiry rolls back the entire transaction so recovery can handle the attempt exactly once. A replacement lease cannot be settled by the earlier worker.
+
+Validation · Reproduced an incorrect retry before the fix. Verified unchanged job, audit and dead-letter records on expiry during the first and final failures. All 604 local tests and 13 database tests passed. Restart delivered 52 documents once and recovered 104 existing files without replacement. Checked concurrent intake, 835 rollback, manual and assisted review, duplicate holds, restored Engineering closure and all 22 workflow guides.
+
+Next · Review [intake](workflows/intake.md) revision e41fde02df. Confirm alerts and ownership after recovery under 8.4 RP-1755, then exercise 8.5 restore and rollback. Production retry policies and recovery targets remain open.
 
 ## December 26 · 8.1–8.2 Queue handoff recovery · RP-1804
 

@@ -101,7 +101,10 @@ ROLLBACK --> RECOVER[Recover the expired attempt once]
 STALE -->|Expired and still running| RECOVER
 RECOVER --> RETRY
 FRESH -->|Yes| PRICED[Commit pricing with the job completion audit]
-MATCH -->|Mismatch or processing error| RETRY{Attempts left?}
+MATCH -->|Mismatch or processing error| FAIL{Same active lease after audit and any dead letter write?}
+FAIL -->|No| ABORT[Roll back retry, audit and dead letter together]
+ABORT --> STALE
+FAIL -->|Yes| RETRY{Attempts left?}
 RETRY -->|Yes| I[Retry with the same receipt after backoff]
 I --> H
 RETRY -->|No| DEAD[Retain holds and record dead letter]
