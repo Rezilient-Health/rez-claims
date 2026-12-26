@@ -1,3 +1,4 @@
+import { requirePlanCorrespondence } from './planHistory.js';
 import { isDeepStrictEqual } from 'node:util';
 import { balancedReview, pricingDigest, sameEnrollment } from './planImpact.js';
 import { CanonicalClaim, LocalReview, type PlanEvent, type PlanImpact } from '@rez-claims/contracts';
@@ -38,6 +39,7 @@ export async function recheckHeldLines(
     WHERE id = ANY(${ids}::uuid[])
       AND claim_state = 'HELD' AND payment_state = 'NONE' AND remit_state = 'NONE'
     ORDER BY id FOR UPDATE`;
+  await requirePlanCorrespondence(tx, ids);
   const claims = new Map(
     eligible.map((c) => {
       const parsed = CanonicalClaim.safeParse(c.canonical).data;

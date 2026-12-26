@@ -1,11 +1,16 @@
-import { PlanLine, ClaimPlanHistory, PlanImpact, PlanRecord, type Operator } from '@rez-claims/contracts';
+import { matchesDecision, PlanLine, ClaimPlanHistory, PlanImpact, PlanRecord, type Operator } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
 // Check both directions so a partial restore cannot silently drop a response.
 // Legacy evidence predates revision digests. Its event ID still has to match.
 export async function requirePlanCorrespondence(tx: Prisma.TransactionClient, claims: string[]) {
-  if (!claims.length) return;
-  const invalid = await tx.$queryRaw<{invalid:boolean}[]>`
+  if ((await invalidPlanCorrespondence(tx, claims)).size) throw Error('INVALID_HISTORY');
+}
+
+// Batch review keeps unrelated claims available even after a partial restore.
+export async function invalidPlanCorrespondence(tx: Prisma.TransactionClient, claims: string[]) {
+  if (!claims.length) return new Set<string>();
+  const invalid = await tx.$queryRaw<{claim:string|null; audit:string|null}[]>`
     WITH records AS (
       SELECT r AS update_row, r.plan_record->>'event' AS event
       FROM local_review_actions r
@@ -16,7 +21,8 @@ export async function requirePlanCorrespondence(tx: Prisma.TransactionClient, cl
       WHERE e.entity_id=ANY(${claims}::uuid[]) AND e.entity='local_claim'
         AND starts_with(e.action,'PLAN_EVIDENCE_')
     )
-    SELECT true AS invalid FROM records FULL JOIN events USING(event)
+    SELECT (update_row).claim_id AS claim, (audit_row).entity_id AS audit
+    FROM records FULL JOIN events USING(event)
     WHERE (
       (audit_row).entity_id=(update_row).claim_id
       AND (audit_row).action='PLAN_EVIDENCE_' || ((update_row).plan_record->>'step')
@@ -26,8 +32,13 @@ export async function requirePlanCorrespondence(tx: Prisma.TransactionClient, cl
         (audit_row).review_revision=(update_row).revision AND (audit_row).at=(update_row).at
         AND (audit_row).review_digest=review_fingerprint(update_row,audit_row)
       ELSE (audit_row).review_revision IS NULL END
-    ) IS NOT TRUE LIMIT 1`;
-  if (invalid.length) throw Error('INVALID_HISTORY');
+    ) IS NOT TRUE`;
+  const affected = new Set<string>();
+  for (const row of invalid) {
+    if (row.claim) affected.add(row.claim);
+    if (row.audit) affected.add(row.audit);
+  }
+  return affected;
 }
 
 // Read only evidence captured on the claim or its immutable decision snapshots.
@@ -87,12 +98,12 @@ export async function planHistory(tx: Prisma.TransactionClient, claim: string, r
   });
   const decisions = await tx.local_plan_events.findMany({
     where: { id: { in: checks.map((r) => r.decision) }, action: 'publish' },
-    select: { id: true, request: true, version: true, at: true, impact_snapshot: true },
+    select: { id: true, request: true, version: true, at: true, impact_snapshot: true, line:true },
   });
   const snapshots = new Map(
     decisions.map((d) => {
       const impact = PlanImpact.parse(d.impact_snapshot);
-      if (impact.target !== d.request || impact.version !== d.version) throw Error('STALE');
+      if (!matchesDecision({...d, line:PlanLine.parse(d.line), action:'publish'}, impact)) throw Error('STALE');
       return [d.id, { impact, at: d.at.toISOString() }] as const;
     }),
   );

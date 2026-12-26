@@ -1,3 +1,4 @@
+import { invalidPlanCorrespondence } from './planHistory.js';
 import { patientLinkIssues } from './patientLinkIssues.js';
 import { createHash } from 'node:crypto';
 import {
@@ -162,6 +163,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
     orderBy: { id: 'asc' },
   });
   const invalidLinks = await patientLinkIssues(tx,[...new Set(claims.map(c=>c.batch_id))]);
+  const damaged = await invalidPlanCorrespondence(tx, claims.map(c => c.id));
   const evidence: unknown[] = [];
   for (const c of claims) {
     const linked = links.has(c.id);
@@ -258,6 +260,10 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           row.reason = bankReturn
             ? 'Bank return recorded after settlement.'
             : 'Approved, payment started or remitted. Review separately.';
+        } else if (damaged.has(c.id)) {
+          row.status = 'unresolved';
+          row.payableCents = null;
+          row.reason = 'Plan correspondence needs verification';
         } else if (row.payableCents === null) {
           row.status = 'unresolved';
           row.reason = 'Missing or inconsistent service pricing';
@@ -292,6 +298,9 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
                 : (row.payableCents === null ? 'Verify the dated line and rate first. ' : '') +
                   ruleTypes[rule.kind][1],
       };
+      if (row.status === 'unresolved' && active && current.status !== 'Group conflict' &&
+          (current.publicationMismatch || damaged.has(c.id)))
+        row.comparison.nextCheck = 'Benefits and Admin must reconcile plan records with the audit trail. Keep the hold.';
       // Claim-specific evidence never replaces the published provision. Only compare
       // a verified response on its own in-scope single-line hold.
       if (!linked && row.status === 'held' && canonical.lines.length === 1) {

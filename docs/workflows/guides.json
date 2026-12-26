@@ -364,7 +364,7 @@
       [
         "Benefits or Claims Review",
         "Check plan authority",
-        "Check prior replies against the audit trail and publication against the proposal. Ask Admin to reconcile discrepancies. Keep the hold during written clarification."
+        "Check replies against the audit trail and publication against the proposal. Keep disputed claims on hold during clarification. Recheck only verified findings."
       ]
     ],
     "question": "Is zero payment supported by a verified rule?",
