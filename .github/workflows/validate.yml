@@ -248,7 +248,7 @@ jobs:
         run: node scripts/operations-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/employee-browser.mjs
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.signed_employee == 'true'
         run: node scripts/signed-employee-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/employee-audit.mjs

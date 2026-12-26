@@ -22,6 +22,7 @@ await browserSandbox((lab) =>
       const first = await api.issue('reviewer', { exp });
       const second = await api.issue('reviewer', { exp });
       let current = first;
+      const sessions = new Map();
       // Only the loopback test gateway sees synthetic credentials. Never place them in page state.
       // A real proxy lets Chromium cancel reads on navigation or offline transitions
       // without leaving an intercepted browser route waiting for a late response.
@@ -38,12 +39,16 @@ await browserSandbox((lab) =>
               configure(proxy) {
                 proxy.on('proxyReq', (outgoing, incoming) => {
                   assert.equal(incoming.method, 'GET');
-                  const token = current.jwt;
+                  const { employeeId, jwt: token } = current;
                   outgoing.setHeader('authorization', 'Bearer ' + token);
                   outgoing.on('response', (response) => {
                     let body = '';
                     response.on('data', (chunk) => { body += chunk; });
-                    response.on('end', () => assert.ok(!body.includes(token)));
+                    response.on('end', () => {
+                      assert.ok(!body.includes(token));
+                      if (incoming.url === '/api/session' && response.statusCode === 200)
+                        sessions.set(employeeId, JSON.parse(body));
+                    });
                   });
                 });
               },
@@ -75,20 +80,27 @@ await browserSandbox((lab) =>
       await page.getByRole('button', { name: 'Employee session' }).tap();
       await page.getByText(/Your identity provider manages/).waitFor();
       assert.equal(await page.getByLabel('Employee role').count(), 0);
-      const replacement = session();
-      // The previous workspace can poll on the same tick as session renewal.
+      // A rejected poll can reset the session query while Chromium is reading
+      // its response. Check the fresh gateway body and the workspace actually
+      // used by the browser, even if Chromium discarded the first response.
       const prior = commandWorkspace(initial.role, initial.workspaceKey);
-      const refreshed = page.waitForResponse((r) =>
-        r.url().endsWith('/api/operations') &&
-        r.request().headers()['x-claims-workspace'] !== prior,
-      );
+      sessions.delete(second.employeeId);
       current = second;
-      await page.clock.fastForward(16000);
-      const updated = await (await replacement).json();
+      const [replacement, read] = await Promise.all([
+        session(),
+        page.waitForResponse((r) =>
+          r.url().endsWith('/api/operations') &&
+          r.request().headers()['x-claims-workspace'] !== prior,
+        ),
+        page.clock.fastForward(16000),
+      ]);
+      assert.equal(replacement.status(), 200);
+      const updated = sessions.get(second.employeeId);
+      assert.ok(updated);
+      assert.deepEqual(Object.keys(updated).sort(), Object.keys(initial).sort());
       assert.equal(updated.role, initial.role);
       assert.equal(updated.expiresAt, initial.expiresAt);
       assert.notEqual(updated.workspaceKey, initial.workspaceKey);
-      const read = await refreshed;
       assert.equal(read.request().headers()['x-claims-workspace'],
         commandWorkspace(updated.role, updated.workspaceKey));
       assert.equal(read.status(), 200);

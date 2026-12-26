@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1752 · 2.4 Prior financial exposure · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1751 · 2.5 Voids and reversals · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 2.5 Voids and reversals · RP-1751
+
+Verified failed offset rollback, repeated requests, reversal history and staged 835 protections in the managed drill. During validation, the signed mobile employee check failed when Chromium discarded a canceled renewal response. RP-1744 now checks the fresh gateway response and actual browser workspace together. Ten consecutive local runs passed along with 19 selector tests. Relevant PRs now include the signed handoff check previously reserved for full runs. Main at bbbe6a30 still needs a validated merge. No live identity changes.
 
 ## December 24 · 2.4 Prior financial exposure · RP-1752
 
@@ -1065,15 +1069,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.3 Corrected line disposition · verified after PR #414 |
-| Current item | 2.4 Prior financial exposure · RP-1752 |
+| Previous item | 2.4 Prior financial exposure · PR #415 |
+| Current item | 2.5 Voids and reversals · RP-1751 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1752-zero-exposure / f3fef317 |
-| Scope / paths | G3 · Prior financial exposure |
-| Next concrete step | Recheck void and reversal evidence for a repeated or failed offset. Verify main after merge. |
-| Next item in phase | 2.5 Voids and reversals · RP-1751 |
-| Next queued package | 2.5 Voids and reversals · RP-1751 |
+| Branch / base | work/rp-1744-renewal-observation / 02fa8ed5 |
+| Scope / paths | G2 · Void verification and E1 · Employee handoff regression |
+| Next concrete step | Verify dispute ownership, evidence and independent closure. Check the signed employee step on the PR and main after merge. |
+| Next item in phase | 2.6 Dispute case · RP-1802 |
+| Next queued package | 2.6 Dispute case · RP-1802 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 569 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
