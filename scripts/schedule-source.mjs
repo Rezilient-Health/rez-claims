@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { randomUUID, createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { Schedule } from '@rez-claims/contracts';
-import { createScheduleStore } from '@rez-claims/db';
-import { schedule } from './schedule-task-fixtures.mjs';
+import { route } from './submission-fixtures.mjs';
+import { createScheduleTasks, createScheduleStore } from '@rez-claims/db';
+import { policy, library, schedule } from './schedule-task-fixtures.mjs';
 import { browserSandbox } from './lab-db.mjs';
 
 export async function checkScheduleSource() {
@@ -26,6 +27,16 @@ export async function checkScheduleSource() {
     assert.throws(() => createScheduleStore(url), /SOURCE_KEY_REQUIRED/);
     const store = createScheduleStore(url, publicKey);
     const fixture = createScheduleStore(url, 'synthetic-fixtures');
+    const tasks = [];
+    const workspace = (key) => {
+      const task = createScheduleTasks(url, library, undefined, undefined, undefined, key);
+      tasks.push(task);
+      return task.workspace({
+        profiles: [{ ...policy, sourceSha256: proposal.sourceSha256 }],
+        route,
+        readVerifiedArchive: async () => null,
+      });
+    };
     const load = (s) => store.importProposal(s, proof(s));
     try {
       const cert = proof(proposal);
@@ -90,9 +101,61 @@ export async function checkScheduleSource() {
       await assert.rejects(load({ ...proposal, sourceDocRef: 'OTHER' }), /VERSION_CONFLICT/);
       await db.query("UPDATE fee_schedules SET status='SIGNED',signed_by='SYN-OWNER'");
       assert.equal((await store.effectiveSigned(proposal.effectiveFrom)).id, id);
+      const admin = {
+        role: 'admin',
+        employeeId: randomUUID(),
+        workspaceKey: randomUUID(),
+        expiresAt: Date.now() + 240000,
+      };
+      const managed = workspace(publicKey);
+      const cmd = {
+        action: 'ACTIVATE',
+        previous: 0,
+        confirmed: true,
+        fingerprint: (await managed.inbox(admin)).choices[0].fingerprint,
+      };
+      const activate = (w) => w.command(admin, cmd);
+      await assert.rejects(activate(workspace()), /SOURCE_KEY_REQUIRED/);
+      await assert.rejects(
+        activate(workspace(generateKeyPairSync('ed25519').publicKey)),
+        /INVALID_SOURCE_SIGNATURE/,
+      );
+      await assert.rejects(fixture.effectiveSigned(proposal.effectiveFrom), /SOURCE_KEY_REQUIRED/);
+      await assert.rejects(db.query('DELETE FROM schedule_source_orders'), /immutable/);
+      await db.query(
+        'ALTER TABLE schedule_source_orders DISABLE TRIGGER retain_schedule_source_order',
+      );
+      try {
+        await db.query('DELETE FROM schedule_source_orders');
+      } finally {
+        await db.query(
+          'ALTER TABLE schedule_source_orders ENABLE TRIGGER retain_schedule_source_order',
+        );
+      }
+      await assert.rejects(activate(managed), /SOURCE_ORDER_REQUIRED/);
+      assert.deepEqual(await Promise.all([load(proposal), load(proposal)]), [id, id]);
+      assert.equal((await db.query('SELECT * FROM schedule_source_orders')).rowCount, 1);
+      // A partial restore can disagree with the attestation despite retaining
+      // both stored digests. Exercise the read path without a fresh import.
+      const rate = proposal.entries[0];
+      const updateRate = (value) =>
+        db.query(
+          'UPDATE fee_schedule_entries SET rate_cents=$1 WHERE schedule_id=$2 AND entry_id=$3',
+          [value, id, rate.id],
+        );
+      await db.query('ALTER TABLE fee_schedule_entries DISABLE TRIGGER protect_rate_source');
+      try {
+        await updateRate(rate.rateCents + 1);
+        await assert.rejects(activate(managed), /PROPOSAL_CHANGED/);
+        await assert.rejects(store.effectiveSigned(proposal.effectiveFrom), /PROPOSAL_CHANGED/);
+      } finally {
+        await updateRate(rate.rateCents);
+        await db.query('ALTER TABLE fee_schedule_entries ENABLE TRIGGER protect_rate_source');
+      }
       assert.deepEqual(await Promise.all([load(proposal), load(proposal)]), [id, id]);
       assert.equal((await store.effectiveSigned(proposal.effectiveThrough)).signed_by, 'SYN-OWNER');
       await assert.rejects(load({ ...proposal, sourceDocRef: 'REVISED' }), /VERSION_CONFLICT/);
+      await activate(managed);
       const other = { ...pair({}, { modifiers: ['25'] }), version: 'OTHER' };
       await load(other);
       await db.query(
@@ -104,13 +167,14 @@ export async function checkScheduleSource() {
       assert.equal((await store.effectiveSigned(proposal.effectiveThrough)).version, 'OTHER');
       const retained = await db.query(
         `SELECT f.status, f.signed_by, a.action FROM fee_schedules f
-          JOIN audit_events a ON a.entity_id=f.id WHERE f.id=$1`, [id],
+          JOIN audit_events a ON a.entity_id=f.id WHERE f.id=$1`,
+        [id],
       );
       assert.deepEqual(retained.rows, [
         { status: 'SUPERSEDED', signed_by: 'SYN-OWNER', action: 'PROPOSAL_IMPORTED' },
       ]);
     } finally {
-      await Promise.all([store.close(), fixture.close()]);
+      await Promise.all([store.close(), fixture.close(), ...tasks.map((task) => task.close())]);
     }
   });
 }

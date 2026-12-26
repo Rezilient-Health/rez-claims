@@ -1,3 +1,4 @@
+import { checkStoredSource } from './lockedSchedule.js';
 import { invalidCodingHistory } from './codingHistory.js';
 import { compareAmendment } from './managedEvidence.js';
 import { providerEvidence } from './providerEvidence.js';
@@ -77,6 +78,7 @@ export async function currentPolicy(tx: Tx, p: ProcessingPolicy) {
   });
 }
 export type ScheduleHost = {
+  sourceKey?: import('node:crypto').KeyObject | undefined;
   profiles: readonly unknown[];
   finance?: ManagedSettings['finance'];
   assignments?: ReadonlyMap<string, ManagedSettings['receipts'][number]>;
@@ -599,6 +601,7 @@ export function scheduleWorkspace(
               s.effective_from > s.effective_through
             )
               throw Error('UNSIGNED');
+            await checkStoredSource(tx, s, host.sourceKey);
             for (const setting of ['PROFESSIONAL', 'OUTPATIENT']) {
               if (!(setting === 'PROFESSIONAL' ? profile.professional : profile.outpatient))
                 continue;

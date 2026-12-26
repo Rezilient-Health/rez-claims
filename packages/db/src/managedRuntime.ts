@@ -18,6 +18,7 @@ export function managedRuntime(
   url: string,
   source: unknown,
   read: (hash: string) => Promise<Uint8Array | null>,
+  sourceKey?: import('node:crypto').KeyObject,
 ) {
   const config = ManagedSettings.parse(source);
   const { organization, group } = config.profiles[0]!;
@@ -79,6 +80,7 @@ export function managedRuntime(
     },
     assignments,
     config.guidance,
+    sourceKey,
   );
   const workspace = tasks.workspace({
     profiles: config.profiles,

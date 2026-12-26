@@ -713,3 +713,8 @@ model local_posting_confirmations {
  authorization local_dispute_events @relation(fields:[authorization_id],references:[event_id],onDelete:Restrict)
  task local_schedule_tasks @relation(fields:[task_id],references:[id],onDelete:Restrict)
 }
+
+model schedule_source_orders {
+  schedule_id String @id @db.Uuid
+  entry_ids String[]
+}

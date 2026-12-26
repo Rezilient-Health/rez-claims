@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1802 · 2.7 Underpayment and overpayment · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1730 · 3.1 Schedule intake · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 3.1 Schedule intake · RP-1730
+
+Reproduced a one-cent restored rate change passing signed lookup. Lookup, activation and managed Pricing and Finance now verify stored terms in their original signed order against the pinned key and import record. Legacy attested proposals need authenticated replay. Concurrent replay preserved the signer and single import. Verified workbook staging, 569 workspace tests, 13 database tests, the managed schedule drill and 22 workflow diagrams. Reviewed phone and desktop guides. Contract and workflow approvals remain open.
 
 ## December 24 · 2.7 Underpayment and overpayment · RP-1802
 
@@ -1085,15 +1089,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.6 Dispute case · PR #417 |
-| Current item | 2.7 Underpayment and overpayment · RP-1802 |
+| Previous item | 2.7 Underpayment and overpayment · PR #418 |
+| Current item | 3.1 Schedule intake · RP-1730 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1802-correction-proof / 041361aa |
-| Scope / paths | G3 and F1 · Finance proof and 835 controls |
-| Next concrete step | Review fee schedule intake, precision and overlapping entries. R09 awaits Finance authority and deadlines. Verify main after merge. |
-| Next item in phase | 3.1 Schedule intake · RP-1730 |
-| Next queued package | 3.1 Schedule intake · RP-1730 |
+| Branch / base | work/rp-1730-signed-schedule-recheck / ecc942b8 |
+| Scope / paths | C1 · Schedule intake |
+| Next concrete step | Recheck as-of enrollment, plan and schedule conflicts. R09 awaits Finance authority and deadlines. Verify main after merge. |
+| Next item in phase | 3.2 Plan resolution · RP-1787 |
+| Next queued package | 3.2 Plan resolution · RP-1787 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 569 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
