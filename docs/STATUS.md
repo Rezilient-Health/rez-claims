@@ -8,11 +8,21 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1756 · Report download checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1804 · Queue handoff recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 26, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 26 · 8.1–8.2 Queue handoff recovery · RP-1804
+
+Previous · #468 bound sample exports to the preview and reporting agreement. R14 terms and review remain open.
+
+Current · `work/rp-1804-stale-handoff` · Operations can distinguish a rejected service decision from an interrupted save. Review latest evidence reloads the assignment, clears stale confirmation and returns focus to the next action when the receipt changes. Refresh history checks an uncertain result without resending it. Neither path changes the service clock or grants a backup authority to act.
+
+Validation · 604 local tests passed. The isolated service board rejected a stale resume after a new receipt and retained the two prior events. Verified lost requests and replies, backup transfer, acknowledgment, revocation, signed closure and Demo isolation. All 22 workflow guides rendered on desktop, tablet and phone.
+
+Next · Review [queue ownership](workflows/service-clock.md) revision b81335f902. Confirm primary and backup assignments, deadlines and wait rules before rollout. Continue with 8.3 worker recovery under RP-1721 and 8.4 operational monitoring under RP-1755.
 
 ## December 26 · 7.7 Reporting agreement · RP-1756
 
