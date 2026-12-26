@@ -8,11 +8,15 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1801 · 1.7 Revenue Integrity · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1743 · 1.8 Role-specific review · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 24, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 24 · 1.8 Role-specific review · RP-1743
+
+An archive check can move the selected task from Recorded to Waiting. The Pricing panel follows that task across filters and pages, retains failed Benefits and facility checks while mounted and directs the reviewer to Operations. Server checks and approval requirements are unchanged. See [the queue behavior](SCHEDULE_PROCESSING.md#schedule-review-filters).
 
 ## December 24 · 1.7 Revenue Integrity · RP-1801
 
@@ -1041,15 +1045,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 1.5 Manual parity · PR #410 |
-| Current item | 1.7 Revenue Integrity · RP-1801 |
+| Previous item | 1.7 Revenue Integrity · PR #411 |
+| Current item | 1.8 Role-specific review · RP-1743 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1801-coding-history / d582c5f0 |
-| Scope / paths | D3 · Revenue Integrity |
-| Next concrete step | Verify the next action and role for held tasks after reassignment. Recheck main after merge. |
-| Next item in phase | 1.8 Role-specific review · RP-1743 |
-| Next queued package | 1.8 Role-specific review · RP-1743 |
+| Branch / base | work/rp-1743-queue-recheck / edf96206 |
+| Scope / paths | E2 · Role-specific review |
+| Next concrete step | Review coding ownership boundaries and the remaining approval questions. Verify replacement linkage independently of partner sign-off. |
+| Next item in phase | 1.9 Coding ownership · RP-1801 |
+| Next queued package | 1.9 Coding ownership · RP-1801 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 569 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
