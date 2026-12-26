@@ -522,7 +522,7 @@ export function ServiceMonitor() {
                     <p key={index}>
                       <strong>Reversal · Line {line}</strong>
                       {originalCents === null
-                        ? ' · Request the original posting report before closing.'
+                        ? ' · Request the original posting report. Confirm this line has no open workqueue dispute before closing.'
                         : ' · Original posting verified for ' + money(originalCents)}
                     </p>
                   ))}

@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · 5.2 Payment runs and 5.3 Bank connector · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1803 · 5.7 Epic crosswalk and 5.8 Posting exceptions · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 5.7 Epic crosswalk and 5.8 Posting exceptions · RP-1803
+
+Finance can retain a reversal while the original service remains disputed. A positive amount with an open workqueue cannot verify the original or support closure, even after a subsequent report balances. Request independent evidence for that service. HB and PB examples are synthetic. Epic reports and sign-off remain outstanding.
+
+Local verification for 5.4–5.6 covered ledger restore, both remittance triggers, multi-line totals, delayed and conflicting responses, and HTTP and SFTP test recovery without duplicate payout or resend.
 
 ## December 25 · 5.2 Payment runs and 5.3 Bank connector · RP-1750
 
@@ -1143,15 +1149,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 5.1 Funding and payees · PR #429 |
-| Current item | 5.2 Payment runs and 5.3 Bank connector · RP-1750 |
+| Previous item | 5.2–5.3 Funding groups and bank dispatch · PR #430 |
+| Current item | 5.7 Epic crosswalk and 5.8 Posting exceptions · RP-1803 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1750-funding-groups / cf521a06 |
-| Scope / paths | G1 · Funding groups and local bank dispatch |
-| Next concrete step | Verify ledger and settlement evidence. Check main after merge. |
-| Next item in phase | 5.4 Ledger and settlement · RP-1751 |
-| Next queued package | 5.4 Ledger and settlement · RP-1751 |
+| Branch / base | work/rp-1803-disputed-originals / 809d631b |
+| Scope / paths | F3 and H1 · Posting crosswalk and Finance follow-up |
+| Next concrete step | Check Finance sign-off against unresolved posting evidence. Verify main after merge. |
+| Next item in phase | 5.9 Financial close · RP-1752 |
+| Next queued package | 5.9 Financial close · RP-1752 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 575 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

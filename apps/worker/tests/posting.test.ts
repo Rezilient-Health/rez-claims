@@ -332,6 +332,18 @@ for (const form of ['837I', '837P'] as const)
         ...reverse,
         rows: [{ ...reverse.rows[0], service: rows[1]!.service }],
       }), /INVALID_REVERSAL_SOURCE/);
+      // A positive observation with an open workqueue is not a verified posting.
+      const disputed = { ...report, source: 'SYN-DISPUTED', rows: change({ workqueue: 'SYN-HOLD' }) };
+      const pending = await check(disputed);
+      assert.equal(pending.lines[0]?.posted, null);
+      const proof = await readFile(join(root, 'archive', 'posting-SYN-DISPUTED.json'));
+      await assert.rejects(
+        inspect({ ...reverse, source: 'SYN-ATTEMPT' }, {
+          source: disputed.source,
+          sha256: createHash('sha256').update(proof).digest('hex'),
+        }),
+        /INVALID_REVERSAL_SOURCE/,
+      );
       const reversed = await inspect(reverse);
       assert.equal(reversed.matched, false);
       assert.equal(reversed.lines[0]?.differences, null);
