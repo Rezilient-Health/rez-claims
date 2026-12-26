@@ -40,6 +40,8 @@ RP-1790, RP-1789, RP-1738–1739, RP-1742–1744, RP-1801 · Risks R06–R08, R1
 
 **Exit test** — Resolve the same case manually and with assistance. Compare outcomes and audit records. With missing evidence, identify the owner, waiting state and recheck trigger without creating a second referral.
 
+[Repeat the five specialist handoffs](CLAIMS_ORCHESTRATION.md#repeat-a-claim-review) against identical claims and compare audit attribution after a new connection.
+
 ## 2. Corrections, disputes and financial recovery
 
 RP-1724, RP-1738, RP-1742, RP-1746, RP-1751–1752, RP-1802 · Risks R03, R08–R09, R12

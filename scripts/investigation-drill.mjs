@@ -483,3 +483,6 @@ await browserSandbox((lab) =>
     }
   }),
 );
+
+// Replay one pristine snapshot independently of the damaged evidence cases.
+await import('./review-parity.mjs');
