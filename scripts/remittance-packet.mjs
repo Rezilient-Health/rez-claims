@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { spawnSync } from 'node:child_process';
 import { feedbackSheet, reviewFeedback } from './remittance-feedback.mjs';
 import { worksheet, compareRemittance } from './compare-remittance.mjs';
@@ -240,17 +241,72 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         const altered = structuredClone(pending.payload);
         altered.lines[0].paid++;
         altered.lines[0].adjustment--;
-        await replace(altered);
+        await store.verifyOutbound(pending);
+        const expectedDigest = digest(JSON.stringify(pending.payload));
+        // Hold the batch until the confirmation has read the old document.
+        // Synchronize on the lock wait instead of assuming a runner speed.
+        await db.query('BEGIN');
+        let confirmation;
+        try {
+          await db.query('SELECT id FROM local_batches WHERE id=$1 FOR UPDATE', [id]);
+          confirmation = assert.rejects(
+            store.sent(intent.id, expectedDigest),
+            /PUBLICATION_DIGEST_MISMATCH/,
+          );
+          const deadline = Date.now() + 3000;
+          while (true) {
+            const waiters = await db.query(`
+              SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
+              AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`);
+            if (waiters.rowCount) break;
+            assert.ok(Date.now() < deadline, 'Expected confirmation to wait for the batch lock');
+            await delay(20);
+          }
+          await replace(altered);
+          await db.query('COMMIT');
+        } catch (error) {
+          await db.query('ROLLBACK');
+          await confirmation?.catch(() => {});
+          throw error;
+        }
+        await confirmation;
+        // The worker still has a balanced copy, but the queued document changed.
+        await assert.rejects(store.verifyOutbound(pending), /INVALID_REMITTANCE/);
         await worker.tick();
         assert.ok((await remits())[0].failed);
         await assert.rejects(readFile(file), { code: 'ENOENT' });
         await replace(pending.payload);
+        await store.verifyOutbound(pending);
+        const setApproval = (amount) =>
+          db.query("UPDATE local_events SET amount=$2 WHERE claim_id=$1 AND action='APPROVE'", [
+            initial.id, amount,
+          ]);
+        const publicationCount = async () => (await db.query(
+          "SELECT id FROM audit_events WHERE entity='local_document' AND entity_id=$1 AND action='LOCAL_PUBLICATION'",
+          [intent.id],
+        )).rowCount;
+        // Approval can disappear between the initial check and transport confirmation.
+        await setApproval(null);
+        await assert.rejects(store.sent(intent.id, expectedDigest), /INVALID_REMITTANCE/);
+        await worker.tick();
+        const [held] = await remits();
+        assert.equal(held.id, intent.id);
+        assert.ok(held.failed && !held.sent);
+        assert.equal((await get()).remit, 'READY');
+        assert.equal(await publicationCount(), 0);
+        await assert.rejects(readFile(file), { code: 'ENOENT' });
+        await setApproval(paid);
         await worker.tick();
         await worker.tick();
         const docs = await remits();
         assert.equal(docs.length, 1);
         const [doc] = docs;
         assert.ok(doc.sent && !doc.failed);
+        assert.equal(doc.id, intent.id);
+        assert.equal(doc.sha256, expectedDigest);
+        await store.sent(intent.id, expectedDigest);
+        assert.equal(await publicationCount(), 1);
+        assert.equal((await get()).events.filter((e) => e.action === 'REMITTANCE_SENT').length, 1);
         const bytes = await readFile(file);
         assert.equal(digest(bytes), doc.sha256);
         const body = JSON.parse(bytes);

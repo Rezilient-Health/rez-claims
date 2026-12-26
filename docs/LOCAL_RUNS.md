@@ -34,6 +34,10 @@ The register retains the existing amounts with a verification warning. The workl
 4. At initiation the default run makes its 835 summary available for publication. The alternate run waits until settlement. The worker publishes the local file, then the matching 999 action becomes available. Simulate settlement independently. Reconciliation requires both a matched remittance and a settled amount.
 5. Refresh the page to see persisted history, the receipt and outbound references. The default opening balance is $5,000 in simulated funds. Reserving $125.00 leaves $4,875.00 available. Settlement moves the $125.00 reservation to paid without deducting it twice. Each claim is a separate simulated payment.
 
+## Verify 835 delivery
+
+The worker compares the queued 835 with the original claim and current approval immediately before transport. Confirmation checks the current document and digest again. A change between these checks can leave bytes at the destination without a recorded delivery. Verify the original document ID, destination copy and audit history before recovery. A failed test exchange requires an operator retry. A local folder retry reuses the original file name. Neither path authorizes a second payment or establishes Epic posting.
+
 ## Investigate a claim
 
 Search by reference, receipt, trace or scenario. Filter by status, hold reason, elapsed age or employer. Each fixture uses SYN-E. The bank totals always include the full batch. Use **Older runs** and **Newer runs** to move between groups of ten. Review the decoded 837, service dates, rate basis, modifiers and eligibility checks. An invalid envelope has no parsed detail. Earlier runs can lack rate evidence and bank references. Start a fresh run to exercise all checks.

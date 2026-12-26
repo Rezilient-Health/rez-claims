@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · Payment approval evidence · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1747 · 835 delivery confirmation · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · F2 835 delivery confirmation · RP-1747
+
+Previous · #457 passed CI. Current · A previously loaded 835 passed validation after the queued lines changed. Compare the current document before transport and lock it again when confirming the digest. Retain the failed exchange until an operator requests a retry. Local folder recovery reuses the same document ID. A copy may already exist if confirmation fails after writing. [Review delivery evidence](LOCAL_RUNS.md#verify-835-delivery) before retrying.
+
+Next · Review the [835 workflow](workflows/remit.md) at revision 97cd48ffde and verify pickup separately from acknowledgment and Epic posting. Then recheck main validation under RP-1755. No partner transport or delivery authority is enabled.
 
 ## December 25 · G1 Payment approval evidence · RP-1750
 
