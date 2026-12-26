@@ -31,7 +31,8 @@ export const employerChanges = [
     action: z.literal('add_coverage'),
     ...period,
     plan: code,
-    personId: z.uuid(),
+    // Match PostgreSQL UUID output on new requests and restored history.
+    personId: z.uuid().toLowerCase(),
     eligibilityId: code,
     individual: code,
   }),

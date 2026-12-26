@@ -116,8 +116,19 @@ await browserSandbox((lab) =>
       assert.equal(await post({ ...loser, revision: 3, end: '2027-01-01' }), 409);
       assert.deepEqual(await read(), saved);
       await verifyAudit(saved);
+      // The same UUID with a new eligibility reference is still the same person.
+      const repeated = { ...winner, revision: 3, eligibilityId: 'SYN-NEW',
+        personId: winner.personId.toUpperCase() };
+      assert.equal(await post(repeated), 409);
+      assert.deepEqual(await read(), saved);
+      await verifyAudit(saved);
       const retry = { ...loser, revision: 3 };
-      assert.equal(await post(retry), 200);
+      assert.equal(await post({ ...retry, personId: retry.personId.toUpperCase() }), 200);
+      const stored = await lab.db.query(
+        "SELECT change->>'personId' AS person FROM local_employer_history WHERE group_code=$1 AND revision=3",
+        [group],
+      );
+      assert.equal(stored.rows[0].person, retry.personId);
       const final = await read();
       expected.splice(3, 0, retry);
       assert.deepEqual(
@@ -150,6 +161,22 @@ await browserSandbox((lab) =>
       const id = final[3].id;
       const alter = async (sql, params = [id]) =>
         assert.equal((await lab.db.query(sql, params)).rowCount, 1);
+      // Previously stored uppercase UUIDs must still identify the same patient.
+      await alter("UPDATE local_employer_history SET change=jsonb_set(change,'{personId}',to_jsonb(upper(person_id::text))) WHERE id=$1");
+      assert.deepEqual(await read(), final);
+      assert.equal(await post({ ...retry, revision: 4, individual: 'SYN-OTHER' }), 409);
+      await verifyAudit(final);
+      await alter("UPDATE local_employer_history SET change=jsonb_set(change,'{personId}',to_jsonb(person_id::text)) WHERE id=$1");
+      // A restored overlap must stay blocked even with a distinct individual reference.
+      const restorePerson = (person) => alter(
+        `UPDATE local_employer_history SET person_id=$2::uuid,
+          change=jsonb_set(change,'{personId}',to_jsonb(upper($2::uuid::text))) WHERE id=$1`,
+        [id, person],
+      );
+      await restorePerson(winner.personId);
+      await verifyHold();
+      await restorePerson(retry.personId);
+      assert.deepEqual(await read(), final);
       await alter("UPDATE audit_events SET actor='unexpected' WHERE entity_id=$1");
       await verifyHold();
       await alter("UPDATE audit_events SET actor='simulated admin' WHERE entity_id=$1");
@@ -184,7 +211,7 @@ await browserSandbox((lab) =>
         group,
       );
       console.log(
-        'Five employer evidence faults blocked setup and registered reports while preserving claim review. Original evidence recovered.',
+        'Six employer evidence faults blocked setup and registered reports while preserving claim review. Original evidence recovered.',
       );
       assert.deepEqual((await store.list(undefined, batch))[0], before);
       console.log(
