@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · 7.5 Claim audit and 7.6 Audit export · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1804 · 8.1 Ownership and 8.2 Service clocks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 8.1 Ownership and 8.2 Service clocks · RP-1804
+
+A closed case must match the evidence signed by the responsible team. The service board checks the exact feed, alert or posting against closure before showing the result. A mismatch withholds the board. The underlying claim and payment remain unchanged. Production assignments and calendars require approval.
+
+For 7.7, 24 reporting checks passed locally. R14 remains open for recipient definitions, delivery, cadence, retention and approval of detailed access.
 
 ## December 25 · 7.5 Claim audit and 7.6 Audit export · RP-1721
 
@@ -214,11 +220,11 @@ An authorized administrator or observer confirms each review or claim history ex
 
 Operations claim history shows the original archive or duplicate receipt event with its UTC timestamp and file digest. The archive and control checks guard the timeline export. The full CSV must match the receipt event shown. [Review guide](workflows/review.md).
 
-## December 24 · 8.1 Ownership · RP-1804
+## December 24 · 7.4 Carrier and stop-loss · RP-1756
 
 The internal Audience preview checks each carrier claim and stop-loss participant against selected source records. A changed or missing report version blocks the preview and download. Employer views retain grouped totals. Yuzu has no report grant. [Reporting guide](workflows/reporting.md).
 
-## December 24 · 7.7 Reporting agreement · RP-1756
+## December 24 · 7.3 Employer reporting · RP-1756
 
 Select one employer and a comparison run in Registered group payments. Review utilization and funding together. Savings changes require complete benchmarks with matching source and revision for the same service period. Sample comparisons remain internal. [Reporting guide](workflows/reporting.md).
 
@@ -1165,15 +1171,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 7.2 Financial reporting · PR #433 |
-| Current item | 7.5 Claim audit and 7.6 Audit export · RP-1721 |
+| Previous item | 7.5 Claim audit and 7.6 Audit export · PR #434 |
+| Current item | 8.1 Ownership and 8.2 Service clocks · RP-1804 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1721-automation-attribution / 577bb52d |
-| Scope / paths | A2 · Claim history and export attribution |
-| Next concrete step | Verify recipient scope, delivery and retention decisions. Check main after merge. |
-| Next item in phase | 7.3 Employer reporting · RP-1756 |
-| Next queued package | 7.4 Carrier and stop-loss · RP-1756 |
+| Branch / base | work/rp-1804-service-closure / 8e19c26c |
+| Scope / paths | E2 · Service board closure and source evidence |
+| Next concrete step | Verify worker retries, backlog recovery and restart. Check main after merge. |
+| Next item in phase | 8.3 Worker reliability · RP-1721 |
+| Next queued package | 8.4 Monitoring · RP-1755 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 576 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

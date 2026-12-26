@@ -167,7 +167,8 @@ export function serviceMonitor(
         ...(signal.posting && { posting: signal.posting }),
         resolved: signal.resolved,
         clock,
-        history: history.map(({ sequence, at, role, step, evidence, confirmed, alertDigest }) => ({
+        history: history.map(({ sequence, at, role, step, evidence, confirmed, alertDigest, postingDigest }) => ({
+          ...(postingDigest && { postingDigest }),
           ...(alertDigest && { alertDigest }),
           sequence,
           at,
