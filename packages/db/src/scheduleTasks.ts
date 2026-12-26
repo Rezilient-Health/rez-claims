@@ -1,4 +1,4 @@
-import { invalidCodingHistory } from './codingHistory.js';
+import { invalidCodingHistory, submittedRateFields } from './codingHistory.js';
 import { isDeepStrictEqual } from 'node:util';
 import { reserveVoidControls } from './voidControls.js';
 import { postingCandidate } from './postingConfirmation.js';
@@ -505,12 +505,7 @@ export function createScheduleTasks(
           const rateEvidence =
             affected && schedule
               ? {
-                  line: affected.number,
-                  service: affected.code,
-                  modifiers: affected.modifiers,
-                  date: affected.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3'),
-                  location: item.form === '837P' ? affected.pos : item.facility,
-                  setting: item.form === '837P' ? 'PROFESSIONAL' : 'OUTPATIENT',
+                  ...submittedRateFields(item, affected),
                   schedule: policy.scheduleVersion,
                   from: schedule.effectiveFrom,
                   through: schedule.effectiveThrough,
@@ -738,6 +733,7 @@ export function createScheduleTasks(
             )
               throw Error('REVIEW_NOT_ALLOWED');
             if (assignment && owner === 'pricing' && (await invalidCodingHistory(tx, policy, [{
+              submitted: item,
               receipt: receiptId, ordinal, archive: receipt.sha256, assignmentHash: digest(assignment),
             }])).size) throw Error('REVIEW_NOT_ALLOWED');
             if ((unpaidVoid || settlement) && assignment &&
