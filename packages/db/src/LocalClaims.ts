@@ -1,3 +1,4 @@
+import { publicationFields, workerPublication } from './publicationAudit.js';
 import { requirePlanCorrespondence } from './planHistory.js';
 import { incidentRecovery } from './incidentRecovery.js';
 import type { RecoveryCase } from '@rez-claims/contracts';
@@ -609,9 +610,8 @@ export function createLocalClaims(
     // A publication and its audit event commit together. Conflicting evidence
     // must never cause a second transport call or a second success record.
     if (
-      !exchangeId &&
       (await tx.audit_events.findFirst({
-        where: { entity: 'local_document', entity_id: doc.id, action: 'LOCAL_PUBLICATION' },
+        where: { entity_id: doc.id, action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] } },
         select: { id: true },
       }))
     )
@@ -3481,8 +3481,15 @@ export function createLocalClaims(
           data: { sent_at: new Date(), sha256, failed_at: null },
         });
         if (!changed.count) {
-          if (doc.kind !== '835')
+          if (doc.kind !== '835') {
             await verifyAcknowledgments(tx, doc.claim_id, exchangeId, doc, 'replay');
+          } else {
+            const records = await tx.audit_events.findMany({
+              where: { entity_id: id, action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] } },
+              select: publicationFields,
+            });
+            if (!workerPublication(records, !!exchangeId)) throw Error('PUBLICATION_AUDIT_MISMATCH');
+          }
           return;
         }
         // Revalidate on the committing transaction. If evidence changed after

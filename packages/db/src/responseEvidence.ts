@@ -1,3 +1,4 @@
+import { publicationFields, workerPublication } from './publicationAudit.js';
 import { createHash } from 'node:crypto';
 import { Prisma, type inbound_files } from './generated/prisma/client.js';
 import { ServiceFinding, type ResponseProblem } from '@rez-claims/contracts';
@@ -166,11 +167,10 @@ async function checkResponses(
   );
   const records = await tx.audit_events.findMany({
     where: {
-      entity: 'local_document',
       entity_id: { in: ids },
       action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] },
     },
-    select: { entity_id: true, action: true, actor: true },
+    select: publicationFields,
   });
   const batches = [...new Set(rows.filter((c) => c.batch.s3_demo).map((c) => c.batch_id))];
   const objects = batches.length
@@ -252,9 +252,7 @@ async function checkResponses(
         d.failed_at ||
         !publication ||
         publication.actor !== 'worker' ||
-        audits.length !== 1 ||
-        audits[0]?.actor !== 'worker' ||
-        audits[0].action !== (s3 ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION')
+        !workerPublication(audits, s3)
       )
         return 'PUBLICATION';
       const response = d.response_kind ? d.response_kind + '_' + d.response_result : null;

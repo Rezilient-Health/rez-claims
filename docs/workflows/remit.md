@@ -23,7 +23,9 @@ Proof -->|Verified or first release| N{Payment trace and interchange control sti
 N -->|New pair| Pending{Same pending 835 and any required exchange retry authorized?}
 Pending -->|No| Hold[Operations checks queued document and retry history before another attempt]
 Pending -->|Yes| C[Rezilient places 835 in outbound S3]
-N -->|Existing release| L
+N -->|Existing release| Retry{Digest and one worker publication match this route without employee attribution?}
+Retry -->|Yes| L
+Retry -->|No| Inspect
 N -->|Conflicting pair| O[Finance checks archived approval and holds delivery]
 C --> Confirm{Current document, approval and transport digest still agree?}
 Confirm -->|No| Inspect[Withhold confirmation. Operations checks existing bytes before recovery]

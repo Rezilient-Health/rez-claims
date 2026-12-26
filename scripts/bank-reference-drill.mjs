@@ -238,17 +238,45 @@ await browserSandbox((lab) =>
       );
       assert.equal(changed.rowCount, 1);
     };
-    await journal('unexpected');
-    try {
+    const replay = () => store.sent(pending.id, published[0].sha256);
+    const dispute = async () => {
+      await assert.rejects(replay(), /PUBLICATION_AUDIT_MISMATCH/);
       await refuse({
         ...sent,
         responseIssue: true,
         responseProblem: 'PUBLICATION', missingAcceptance: undefined,
         documents: sent.documents.map((d) => (d.id === pending.id ? { ...d, summary: null } : d)),
       });
+    };
+    await journal('unexpected');
+    try {
+      await dispute();
     } finally {
       await journal('worker');
     }
+    await lab.db.query(
+      "UPDATE audit_events SET employee_id=$2,employee_role='admin' WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'",
+      [pending.id, randomUUID()],
+    );
+    try {
+      await dispute();
+    } finally {
+      await lab.db.query(
+        "UPDATE audit_events SET employee_id=NULL,employee_role=NULL WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'",
+        [pending.id],
+      );
+    }
+    const publicationConflict = randomUUID();
+    await lab.db.query(
+      "INSERT INTO audit_events(id,entity,entity_id,actor,action) VALUES ($1,'inbound_file',$2,'worker','S3_DEMO_PICKUP')",
+      [publicationConflict, pending.id],
+    );
+    try {
+      await dispute();
+    } finally {
+      await lab.db.query('DELETE FROM audit_events WHERE id=$1', [publicationConflict]);
+    }
+    await replay();
     const resumed = await startup();
     try {
       await resumed.tick();
