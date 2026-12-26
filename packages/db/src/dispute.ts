@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { type Adjustment, ScheduleCommand, type EmployeeAudit } from '@rez-claims/contracts';
+import { Adjustment, ScheduleCommand, type EmployeeAudit } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
 export type DisputeDecision = Extract<
@@ -55,6 +56,16 @@ export async function disputeHistory(tx: Prisma.TransactionClient, scopes: Scope
       const { task, event } = e;
       const evidence = task.evidence as Partial<Record<'owner'|'archive'|'organization'|'group'|'schedule', string>>;
       const prev = events[i - 1];
+      if (e.decision === 'PROPOSE' || e.decision === 'AUTHORIZE') {
+        const comparison = Adjustment.safeParse(e.adjustment).data;
+        const saved = (task.evidence as { exposure?: { adjustment?: unknown } }).exposure;
+        if (!comparison || comparison.kind === 'BALANCED' ||
+            first?.amount !== BigInt(comparison.amount) ||
+            !isDeepStrictEqual(saved?.adjustment, comparison) ||
+            (e.decision === 'AUTHORIZE' && e.authorization_key !== createHash('sha256')
+              .update(JSON.stringify([scope.organization, scope.group, comparison.original])).digest('hex')))
+          invalid.add(key);
+      }
       if ((prev && !successors[prev.decision]?.includes(e.decision)) ||
           e.sequence !== i + 1 || task.receipt_id !== scope.receipt || task.ordinal !== scope.ordinal ||
           task.revision < (prev?.task.revision ?? review.task.revision) || !evidence.schedule ||
