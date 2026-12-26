@@ -3519,9 +3519,14 @@ export function createLocalClaims(
         return;
       }
       if (bank && command.action === 'initiate') {
+        // The caller can refresh the selected claim during bank I/O. Keep
+        // inspection, authorization and the receipt on the original request.
+        // The live grant and persisted claim are still checked at each gate.
+        const instruction = { ...command };
+        const signer = employee && { ...employee };
         await dispatchReserved(bank, (step) =>
           db.$transaction(async (tx) => {
-            const result = await applyClaim(tx, command, undefined, role, employee, step);
+            const result = await applyClaim(tx, instruction, undefined, role, signer, step);
             // Access may change during lookup or balance retrieval. Roll back an
             // unsigned authorization before any POST. Once authorized, retain
             // the bank response even if the initiating session has ended.

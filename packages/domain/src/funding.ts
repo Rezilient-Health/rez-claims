@@ -227,7 +227,9 @@ export async function compareFundingBatch(
       run.batchId !== batchId
     )
       throw Error('MIXED_PAYMENT_GROUP');
-    const key = JSON.stringify([run.accountId, run.payeeId, run.mapping]);
+    // The employer and approval batch are fixed above. A different
+    // directory mapping cannot authorize another run to the same recipient.
+    const key = JSON.stringify([run.accountId, run.payeeId]);
     if (runs.has(key)) throw Error('SPLIT_PAYMENT_GROUP');
     runs.add(key);
     const rows = new Map<string, FundingSnapshot>();
