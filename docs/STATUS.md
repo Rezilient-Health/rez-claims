@@ -8,11 +8,17 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1802 · 2.6 Dispute case · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · 5.1 Funding and payees · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 25, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 25 · 5.1 Funding and payees · RP-1750
+
+A partial restore lost the final revocation and left the prior approval visible. Finance now checks for unmatched audit events before reading or changing enrollment. A known mapping stays on hold in isolation. An unscoped legacy gap requires reconciliation before any enrollment can be used. R01–R05 and R12 remain open.
+
+After #428, local checks covered correction amounts, plan reassessment, mixed employer routing, patient links, provider and duplicate review, zero-payment investigation, cost sharing and approval holds. R15 still requires a confirmed roster source and identity owner.
 
 ## December 25 · 2.6 Dispute case · RP-1802
 
@@ -1133,15 +1139,15 @@ The parser previously discarded extra CLM05 values after the frequency. A confli
 
 | Field | Current value |
 | --- | --- |
-| Previous item | 2.5 Voids and reversals verified locally |
-| Current item | 2.6 Dispute case · RP-1802 |
+| Previous item | 4.11 Roster and identity ownership reviewed · R15 open |
+| Current item | 5.1 Funding and payees · RP-1750 |
 | Current status | Local coverage checked · external decisions remain open |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1802-restored-decisions / 6dfc46b4 |
-| Scope / paths | E1 · Dispute decisions and audit recovery |
-| Next concrete step | Verify adjustment and recovery authority. Check main after merge. |
-| Next item in phase | 2.7 Underpayment and overpayment · RP-1802 |
-| Next queued package | 2.7 Underpayment and overpayment · RP-1802 |
+| Branch / base | work/rp-1750-enrollment-recovery / 9e229912 |
+| Scope / paths | G1 · Payee enrollment recovery |
+| Next concrete step | Recheck payment grouping and shortages. Verify main after merge. |
+| Next item in phase | 5.2 Payment runs · RP-1750 |
+| Next queued package | 5.2 Payment runs · RP-1750 |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | 575 local checks passed. All 22 workflow revisions await approval. See [CI scope and timings](CI.md) for validation selection. Track hosted results separately. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |

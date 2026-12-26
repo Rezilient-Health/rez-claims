@@ -417,7 +417,7 @@
       [
         "Finance",
         "Check funding",
-        "Refresh changed enrollment evidence. Recheck the independent Finance approver before reporting available funds or a shortfall for each account."
+        "Match signed decisions to enrollment history. Hold the affected mapping if a result is missing. Hold all mappings if its scope is unknown. Recheck independent approval and available funds."
       ],
       [
         "Finance approver",

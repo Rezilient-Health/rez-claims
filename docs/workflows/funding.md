@@ -23,7 +23,10 @@ DETAIL --> VERIFY[Directory owner verifies scope, dates, overlaps or approval ou
 VERIFY --> K
 L -->|Full service range in archive review| SPAN[Check the first gap or competing mapping. Hold even an exact match until range processing is approved]
 L -->|Yes for individual dates| M[Finance independently verifies payee and separate bank enrollment]
-M --> HISTORY{Can Finance verify each enrollment decision in order?}
+M --> RESULT{Every enrollment signature has its original result?}
+RESULT -->|Missing result with known scope| EH
+RESULT -->|Unknown legacy scope| LEGACY[Finance holds all enrollment checks until Operations restores the missing evidence] --> K
+RESULT -->|Yes| HISTORY{Can Finance verify each enrollment decision in order?}
 HISTORY -->|No| EH[Hold affected mapping. Withhold recipient and funding details. Verify original approvals] --> K
 HISTORY -->|New, changed or withdrawn| LOCK{Does the displayed enrollment evidence still match the locked history?}
 LOCK -->|No| REFRESH[Discard stale confirmation. Refresh and review the current enrollment]

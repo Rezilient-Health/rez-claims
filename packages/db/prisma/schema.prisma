@@ -30,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+  enrollment_scope String? @db.Char(64)
   export_revision Int?
   export_rows     Int?
   export_sha256   String? @db.Char(64)
