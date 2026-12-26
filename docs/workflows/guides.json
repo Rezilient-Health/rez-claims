@@ -98,7 +98,7 @@
       [
         "Integrations",
         "Preserve the original",
-        "Verify the archive, original receipt and ordered control events before retry. Ask Operations to investigate disputed history. Quarantine changed sources."
+        "Check the archive, receipt and system events. Verify the original owner of any reused control before retry. Operations investigates disputed history. Quarantine changed sources."
       ],
       [
         "Claims Operations",

@@ -6,10 +6,10 @@
 
 ## Receipt history on restart
 
-Apply the receipt history migration before starting the updated workers. It adds read-only comparisons and indexes without relabeling old receipts. A successful archive write alone cannot prove a safe retry.
+Apply the receipt history and control lineage migrations before starting the updated workers. They add read-only comparisons and indexes without relabeling old receipts. A successful archive write alone cannot prove a safe retry.
 
 - Integrations compares the archived bytes, receipt ID, size and digest. Each original needs one system archive event at or after receipt. A duplicate needs one duplicate event and a matching verified original. Never promote an orphaned copy.
-- When a control exists, verify its registration or reuse event after archiving and check the original owner on a conflict. A second contradictory event blocks reuse even if the expected event is present.
+- When a control exists, verify its registration or reuse event after archiving and check the original owner on a conflict. An employee identity on a system event or a second contradictory event blocks reuse. Archive lookup and recovery withhold the changed receipt and its copies if the original owner cannot be verified.
 - Operations investigates missing records against the original backup. Preserve the held file and existing evidence. During polling, independent deliveries can continue. During recovery, keep the affected worker stopped until the preflight passes.
 - Treat a disputed acknowledgment as unresolved. Confirm the original 835 reference and reply evidence before resuming. Do not resend a payment or manufacture an acknowledgment to clear the discrepancy.
 
