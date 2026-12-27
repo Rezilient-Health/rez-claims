@@ -41,7 +41,16 @@ E -->|Accepted| F[Record acknowledgment]
 E -->|Unmatched| U[Verify exchange evidence and keep the response clock running]
 U --> E
 E -->|Rejected| G[Review TA1 or 999 and preserve original]
-G --> H[Retain rejection and route corrections for fresh authorization]
+AUDIT -->|Yes| H[Retain rejection and route corrections for fresh authorization]
 H --> J
 F --> Posting[Check independent Epic posting evidence]
+G --> AUDIT{Can Operations verify the request, reply and signed rejection history?}
+AUDIT -->|No| PAUSE[Hold correction until Operations restores the exchange evidence]
+PAUSE --> AUDIT
+Readback -->|Service discrepancy| DETAIL{Which service evidence failed?}
+DETAIL -->|Segment or format| OPSFIX[Operations checks the source service and response format]
+DETAIL -->|Date, units, modifiers, charges or adjustment| PRICEFIX[Pricing compares the affected line and records the correction or outstanding request]
+DETAIL -->|Settlement| I
+OPSFIX -->|Verified correction| B
+PRICEFIX -->|Verified correction| B
 ```

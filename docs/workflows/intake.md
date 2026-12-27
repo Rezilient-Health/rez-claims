@@ -24,9 +24,9 @@ C -->|Yes| REV{Managed schedule still matches the quarantine check at evaluation
 REV -->|Changed| BB
 REV -->|Same or unmanaged| F[Check transaction syntax and identify claims]
 F --> G[Check duplicates and identity]
-C -->|Recorded TA1, 999 or 277CA confirmation retried| ACK{Verified receipt history and source digest? Content matches one worker publication without employee attribution?}
+C -->|Recorded TA1, 999 or 277CA confirmation retried| ACK{Expected response matches receipt, digest, content and delivery? One worker publication without employee attribution?}
 ACK -->|Yes| KEEP[Keep one publication. Verify any pending sibling separately]
-ACK -->|No| HOLD[Hold for Operations investigation. Do not republish]
+ACK -->|No| HOLD[Operations checks missing or unexpected responses and source history. Do not republish]
 G -->|Individual run| H[Queue accepted claims]
 G -->|Mixed file| P1[Verify original and index. Compare 999 by transaction]
 P1 --> P2{Claim intake on hold?}
@@ -109,6 +109,9 @@ RETRY -->|Yes| I[Retry with the same receipt after backoff]
 I --> H
 RETRY -->|No| DEAD[Retain holds and record dead letter]
 DEAD --> ALERT[Record notification once. Keep the technical hold until Operations reviews a separate replay]
+ALERT --> REPLAY{Original and replay receipts, source digest, versions and operator history verified?}
+REPLAY -->|No| VERIFY
+REPLAY -->|Yes| LINK[Operations checks linked references and replay start before reassessment. Preserve original hold]
 ```
 
 A local pricing retry keeps its original receipt, attempt count and due time across restarts. Active leases remain with their worker. Once a lease expires or a retry becomes due, the oldest eligible run takes priority again. Dead letters still require a recorded hold. The pending list includes delayed runs. Partner exchanges retain their separate run selection.

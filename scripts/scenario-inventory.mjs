@@ -189,7 +189,9 @@ export function inventory() {
     const coding =
       ['workspace/CODING_REPLY', 'workspace/CLOSE_REQUEST'].includes(key) ||
       codingRoutes.some((route) => key === 'schedule/' + route);
-    const workflow = workflows.find((w) => w.coverage.includes(key));
+    const matches = workflows.filter((w) => w.coverage.includes(key));
+    if (matches.length !== 1) throw Error('Expected one workflow for ' + key);
+    const [workflow] = matches;
     return {
       key,
       ...card,
@@ -283,7 +285,7 @@ export function renderInventory() {
           'Regression',
         ],
         group.map((d) => [
-          d.workflow ? '[' + d.key + '](../' + d.workflow.file + ')' : d.key,
+          '[' + d.key + '](../' + d.workflow.file + ')',
           d.owner,
           d.evidence.join(', '),
           d.next,

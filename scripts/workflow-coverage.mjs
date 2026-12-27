@@ -1,3 +1,4 @@
+import { keys as decisions } from './analysis/guided.mjs';
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import {
@@ -70,9 +71,14 @@ const expected = Object.entries(required).flatMap(([prefix, keys]) =>
 );
 const actual = items.flatMap((item) => item.coverage);
 assert.deepEqual(
-  actual.sort(),
+  actual.filter((key) => Object.hasOwn(required, key.split('/')[0])).sort(),
   expected.sort(),
   'Update the diagram and catalog for every added or removed workflow action.',
+);
+assert.deepEqual(
+  actual.toSorted(),
+  decisions.toSorted(),
+  'Map every guided decision and manual finding to exactly one workflow diagram.',
 );
 for (const file of await readdir('docs/workflows')) {
   if (file.endsWith('.md'))
