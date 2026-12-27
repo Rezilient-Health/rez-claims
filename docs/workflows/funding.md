@@ -6,7 +6,7 @@ Packet[Offline Finance review for the candidate and environment] --> Evidence{Se
 Evidence -->|Missing, declined or stale| Block[Request dated owner evidence and keep release on hold]
 Evidence -->|References current| VerifySource[Check original record and signer authority. Deployment remains on hold]
 VerifySource --> FinanceEvidenceRecord[Record independent review separately. No payment authority from the packet]
-A[Pricing confirms original service comparison. Payment stays blocked] --> SIGN{One verified audit record for each required decision?}
+A[Pricing confirms original service comparison. Payment stays blocked] --> SIGN{Each required review has one audit record and matches the active policy version and hash?}
 SIGN -->|No| AUDIT[Pricing or Benefits verifies its findings. Finance reconciles enrollment history. Withhold recipient and funding details]
 AUDIT --> K
 SIGN -->|Yes| BR{Required Benefits findings match archived lines and active roster?}

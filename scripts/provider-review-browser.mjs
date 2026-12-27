@@ -441,6 +441,51 @@ await browserSandbox(async ({ url, root, db }) => {
       command: { ...command, step: 'prepare', base: 0, start: '2025-01-01', end: '2099-01-01' },
     }), /MAPPING_REQUIRED/);
     assert.equal((await db.query('SELECT count(*)::int AS n FROM local_payee_history')).rows[0].n, 0);
+    // A partial restore can retain both signatures and the policy hash but
+    // pair one decision with the wrong policy revision. Isolate the affected PB.
+    const benefitsTask = (await db.query(
+      `SELECT r.task_id FROM local_schedule_tasks t JOIN local_schedule_reviews r
+       ON r.event_id=(t.evidence->>'providerEvent')::uuid WHERE t.id=$1`, [task],
+    )).rows[0].task_id;
+    for (const [id, reason, error] of [
+      [task, 'Verify Pricing review', /UNVERIFIED_PRICING_REVIEW/],
+      [benefitsTask, 'Verify Benefits review', /UNVERIFIED_PROVIDER_REVIEW/],
+    ]) {
+      const setRevision = async delta => {
+        await db.query('BEGIN');
+        try {
+          await db.query('ALTER TABLE local_schedule_tasks DISABLE TRIGGER preserve_schedule_tasks');
+          const result = await db.query(
+            'UPDATE local_schedule_tasks SET policy_revision=policy_revision+$2 WHERE id=$1', [id, delta],
+          );
+          assert.equal(result.rowCount, 1);
+          await db.query('ALTER TABLE local_schedule_tasks ENABLE TRIGGER preserve_schedule_tasks');
+          await db.query('COMMIT');
+        } catch (err) {
+          await db.query('ROLLBACK');
+          throw err;
+        }
+      };
+      await setRevision(-1);
+      try {
+        const rows = await w.payees(first, authorized);
+        assert.deepEqual(rows.find(r => r.task === facilityReview.task), facilityReview);
+        const held = rows.find(r => r.task === task);
+        assert.equal(held.reason, reason);
+        if (id === task) {
+          await assert.rejects(w.process(assignments[0].id, 1), /STALE_POLICY/);
+          const row = priced.find(r => r.taskId === task);
+          await assert.rejects(w.command(pricing, { ...confirm(row), outcome: 'CONFIRM_COMPARISON' }), /STALE_REVIEW/);
+        }
+        assert.equal(held.paymentAllowed, false);
+        for (const key of ['payee','mapping','enrollment','fundingRoute']) assert.ok(!(key in held));
+        await assert.rejects(submit(first, {step:'prepare',base:0,start:'2025-01-01',end:'2099-01-01'}), error);
+        assert.equal((await db.query('SELECT count(*)::int AS n FROM local_payee_history')).rows[0].n, 0);
+      } finally {
+        await setRevision(1);
+      }
+      assert.deepEqual(await w.payees(first, authorized), reviews);
+    }
     const changeRate = (entry, cents) => db.query(
       'UPDATE fee_schedule_entries SET rate_cents=$3 WHERE schedule_id=$1 AND entry_id=$2',
       [sid, entry, cents],
@@ -515,6 +560,7 @@ await browserSandbox(async ({ url, root, db }) => {
             const prompt = step === 'held' ? /Ask Benefits to recheck/ :
               step === 'signoff' ? /Ask Pricing to verify/ : /Ask Finance to reconcile/;
             await panel.getByText(prompt).waitFor();
+            if (step !== 'history') await panel.getByText(/active policy revision/).waitFor();
             assert.equal(await panel.locator('form').count(), 0);
             await checkPhonePanel(page, panel);
             for (const width of [1440, 320]) {
@@ -589,6 +635,8 @@ await browserSandbox(async ({ url, root, db }) => {
             await panel.getByText('Enrollment history · SYN-R2').click();
             await panel.getByText('Independently approved', { exact: true }).waitFor();
             assert.equal(await panel.locator('details time').count(), 2);
+            assert.deepEqual(await panel.locator('.payee-parties dt').allTextContents(),
+              ['Funding employer group', 'Administrator', 'Verified recipient', 'Funding account']);
             const parties = panel.locator('.payee-parties dd');
             assert.deepEqual(await parties.allTextContents(), [scope.group,'Rezilient','SYN-PAYEE','SYN-FBO']);
             await panel.getByText('Enrollment check · ' + reviews.find(r=>r.task===task).enrollmentAsOf + ' UTC').waitFor();

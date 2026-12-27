@@ -132,7 +132,7 @@ function Enrollment({
     return (
       <div className="schedule-proof">
         {row.reason === 'Verify Pricing review'
-          ? 'Ask Pricing to verify the original comparison sign-off.'
+          ? 'Ask Pricing to verify the comparison sign-off against the active policy revision.'
           : 'Ask Finance to reconcile the enrollment history with the original approvals.'}{' '}
         Keep payment on hold until each decision has one verified audit record.
       </div>
@@ -140,8 +140,8 @@ function Enrollment({
   if (row.reason === 'Verify Benefits review')
     return (
       <div className="schedule-proof">
-        Ask Benefits to recheck the signed provider findings against the original service lines and
-        dated roster. Payee verification stays on hold until the evidence matches.
+        Ask Benefits to recheck the signed provider findings against the active policy revision,
+        original service lines and dated roster. Payee verification stays on hold until the evidence matches.
       </div>
     );
   const stale = row.reason === 'Recheck signed schedule';
@@ -194,9 +194,9 @@ function Enrollment({
     <div className="schedule-proof">
       {warning}
       <dl className="payee-parties">
-        <div><dt>Employer group</dt><dd>{scope.group}</dd></div>
+        <div><dt>Funding employer group</dt><dd>{scope.group}</dd></div>
         <div><dt>Administrator</dt><dd>Rezilient</dd></div>
-        <div><dt>Mapped recipient</dt><dd>{row.payee}</dd></div>
+        <div><dt>{row.fundingRoute ? 'Verified recipient' : 'Mapped recipient'}</dt><dd>{row.payee}</dd></div>
         <div><dt>Funding account</dt><dd>{row.fundingRoute?.funding ?? 'Verification pending'}</dd></div>
       </dl>
       <strong>Enrollment check · {row.enrollmentAsOf} UTC</strong>

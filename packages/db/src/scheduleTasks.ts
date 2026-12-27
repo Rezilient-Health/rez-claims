@@ -191,10 +191,13 @@ export function createScheduleTasks(
             const saved = latest.evidence as { group?: string };
             if (saved.group && saved.group !== policy.group) throw Error('STALE_POLICY');
           }
+          // A prior policy may be superseded only when both revision and hash
+          // change. A partial restore can leave one of them pointing at today.
           if (
             latest &&
             (latest.policy_revision > policy.revision ||
               (latest.policy_revision === policy.revision && latest.policy_hash !== policyHash) ||
+              (latest.policy_revision < policy.revision && latest.policy_hash === policyHash) ||
               (latest.evidence as { organization: string }).organization !== policy.organization)
           )
             throw Error('STALE_POLICY');

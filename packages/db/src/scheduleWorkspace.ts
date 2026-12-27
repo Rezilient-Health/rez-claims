@@ -646,6 +646,7 @@ export function scheduleWorkspace(
         const task = await tx.local_schedule_tasks.findUniqueOrThrow({ where: { id: cmd.taskId } });
         if (
           !p ||
+          task.policy_revision !== p.revision ||
           task.policy_hash !== digest(p) ||
           task.fingerprint !== cmd.fingerprint ||
           (task.evidence as { owner: string }).owner !== employee.role
