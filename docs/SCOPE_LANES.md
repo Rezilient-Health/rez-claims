@@ -153,6 +153,23 @@ RP-1746–1748, RP-1750–1752, RP-1754, RP-1803 · Risks R01–R05, R09, R11–
 
 **Exit test** — Trace a funded claim through a balanced test 835, a bank return and recovery. Keep partner posting acceptance open until WakeMed supplies evidence.
 
+### Lane 5 verification
+
+December 27 · Synthetic fixtures only. Finance retains payment authority. Each workflow below has a manual path. No model, file acknowledgment or test report authorizes payment or proves acceptance in Epic.
+
+| Item | Local evidence | Required follow-up |
+| --- | --- | --- |
+| Item 5.1 | [Enrollment review](../scripts/provider-review-browser.mjs) distinguishes funding, administration and recipient. A stale policy revision with the same digest blocks enrollment. | Verify separate HB and PB mappings with Finance. |
+| Item 5.2 | [Funding](workflows/funding.md) holds duplicate claim IDs across states, independent approval failures and shortfalls before reservation. | Confirm grouping, account limits and replenishment. |
+| Item 5.3 | [Bank drill](../scripts/bank-dispatch-drill.mjs) retains the original signer during lookup. Revoked sessions roll back. Lost replies use the original reference once. | Obtain bank access and role approval. |
+| Item 5.4 | [Ledger drill](../scripts/ledger-drill.mjs) verified append-only postings, two settlements, one reversal and restored balances. Omitted or null ledger evidence blocks CSV export. | Finance verifies reversal and accounting rules. |
+| Item 5.5 | [Paid 835 checks](../packages/x12/tests/testRemittance.test.ts) independently balance both forms down to service cents. Denials and zero amounts cannot pass the paid profile. | Verify adjustment codes and liability against the signed guide. |
+| Item 5.6 | [Delivery](workflows/remit.md) distinguishes release, pickup and reply. Local HTTP and SFTP covered both forms, rejection, acceptance and recovery. Orphaned delivery history blocks republication. | Confirm timing and route with FinThrive. |
+| Item 5.7 | [Posting comparison](../apps/worker/tests/posting.test.ts) matches HB and PB by trace, claim, control, service, revenue, modifiers and adjustments. | Obtain independent Epic evidence per stream. |
+| Item 5.8 | [Posting](workflows/posting.md) separates full, partial, zero, unmatched, reversed and disputed lines. Reversals require the prior observation and stored comparison to agree. | Validate workqueue routing with WakeMed. |
+| Item 5.9 | [Settlement](workflows/settlement.md) keeps returns outstanding. Conflicting bank and claim references withhold sign-off and route discrepancies to RP-1802. | Confirm recovery authority and service deadlines. |
+| Item 5.10 | [Decision review](DECISIONS.md#finance-and-posting-authority) keeps release on hold. The [readiness checks](../scripts/release-review.test.mjs) distinguish missing, stale and unverified evidence. | Record dated approvals for this exact candidate. |
+
 ## 6. Employer onboarding and FinThrive exchange
 
 RP-1723–1728, RP-1733, RP-1747–1748, RP-1754, RP-1805 · Risks R03, R10–R11, R15

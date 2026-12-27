@@ -8,11 +8,23 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1732 · Lane 4 identity, eligibility and pricing · local verification** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1750 · Lane 5 funding, remittance and posting · local verification** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 27, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 27 · Lane 5 funding, remittance and posting · RP-1750
+
+Previous · [#476](https://github.com/Rezilient-Health/rez-claims/pull/476) merged at 9b90b8d0. [Main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52166096897) passed on the same tree.
+
+Current · [Lane 5 verification](SCOPE_LANES.md#lane-5-verification) covers all ten items. Finance can distinguish the employer funding account, administrator and enrolled provider. Ambiguous references, stale reviews and missing ledger evidence block financial actions. The paid 835 reader independently checks totals. Surviving delivery evidence prevents a second publication after a partial restore.
+
+QA · In an isolated professional run, compare $300 billed, $175 adjusted and $125 settled. Verify the provider, bank trace and 835. Check that acknowledgment still needs separate posting evidence. Return the payment and verify zero net paid, $125 outstanding and one original 835. Repeat with assistance off. For a facility claim check $600 billed, $200 adjusted and $400 paid.
+
+Status · Local ledger, reversal and transport recovery passed. [Finance and posting authority](DECISIONS.md#finance-and-posting-authority) and partner certification remain open. Each changed workflow requires review against its new revision.
+
+Next · Verify the combined phase, review and validate the merge on main. Continue with Lane 6.1 employer setup under RP-1733.
 
 ## December 27 · Lane 4 identity, eligibility and pricing · RP-1732
 
