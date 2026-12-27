@@ -93,6 +93,9 @@ export function ConnectionsEditor({
   const c = profiles[flow];
   const validation = Connections.safeParse(profiles);
   const errors = validation.success ? [] : validation.error.issues;
+  const collisions = errors.filter(e =>
+    e.path[0] === flow && e.path[1] === 'path' && e.code === 'custom');
+  const invalidRoutes = routes.filter(r => errors.some(e => e.path[0] === r));
   const patch = (change: Partial<Connection>) =>
     update({ ...profiles, [flow]: { ...c, ...change } });
   const network = c.transport === 'HTTPS' || c.transport === 'Bank API';
@@ -239,7 +242,11 @@ export function ConnectionsEditor({
               and a unique payment reference. Simulated bank controls remain in Payments.
             </p>
           )}
-          {errors.some((e) => e.path[0] === flow) && (
+          {!validation.success && !invalidRoutes.includes(flow) && (
+            <p role="alert">Before testing, check these routes · {invalidRoutes.map(r => flows[r]).join(', ')}</p>
+          )}
+          {collisions.map(e => <p role="alert" key={e.message}>{e.message}</p>)}
+          {errors.some(e => e.path[0] === flow && !collisions.includes(e)) && (
             <p role="alert">
               Check the host, SYN- alias and port. Use distinct directories under rez-claims-demo/
               with a trailing slash.

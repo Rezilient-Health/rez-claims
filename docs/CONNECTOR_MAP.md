@@ -6,7 +6,10 @@ FinThrive is the proposed file exchange partner for WakeMed. S3 folders, enrollm
 flowchart TD
   A[Admin verifies test profile and route revisions] --> B{History and environment match?}
   B -->|No| C[Hold and review settings with Admin]
-  B -->|Yes| R[Run isolated test for the chosen direction]
+  B -->|Yes| PATH{Separate paths on each host and port?}
+  PATH -->|No| CONFLICT[Show both conflicting routes. Admin separates identical or nested paths before testing]
+  CONFLICT --> A
+  PATH -->|Yes| R[Run isolated test for the chosen direction]
   R -->|Signed webhook| W{Valid test signature, path, time and unique event?}
   W -->|Invalid or conflicting| C
   W -->|Identical retry| X[Keep one receipt]

@@ -39,6 +39,27 @@ await browserSandbox(async ({ url, root, db }) => {
       await page.getByRole('heading', { name: /^Integration routes/ }).waitFor();
       assert.equal(await panel.isVisible(), false);
       const editor=page.locator('.connection-editor');
+      const prefix = editor.getByLabel('Object prefix', { exact: true });
+      const originalPrefix = await prefix.inputValue();
+      await prefix.fill(before.connections.archive.path + 'nested/');
+      const testRoute = editor.getByRole('button', {name:'Test synthetic route'});
+      assert.ok(await testRoute.isDisabled());
+      await editor.getByText(/This path overlaps Original files/).waitFor();
+      await editor.getByRole('button', {name:/Original files/}).click();
+      await editor.getByText(/This path overlaps 837 claims/).waitFor();
+      const routeSize = page.viewportSize();
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({width, height:860});
+        assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.CERT_SHOTS)
+          await editor.screenshot({path:process.env.CERT_SHOTS+'conflict-'+width+'.png'});
+      }
+      await page.setViewportSize(routeSize);
+      await editor.getByRole('button', {name:/835 remittances/}).click();
+      await editor.getByText(/Before testing, check these routes .*837 claims.*Original files/).waitFor();
+      await editor.getByRole('button', {name:/837 claims/}).click();
+      await prefix.fill(originalPrefix);
+      assert.ok(await testRoute.isEnabled());
       await editor.getByRole('button',{name:/Settlement and returns/}).click();
       const statusPath = editor.getByLabel('API path');
       const originalPath = await statusPath.inputValue();
