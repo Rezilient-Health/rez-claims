@@ -878,6 +878,41 @@ await browserSandbox(async ({ url, root, db }) => {
   }
 });
 
+// Simulate a partial restore where an encounter and its link are both absent.
+// An intact sibling claim must not make the dependent's shorter history look valid.
+await browserSandbox(async ({ url, root, db }) => {
+  const receipts = createReceiptStore(url);
+  const local = createLocalClaims(url);
+  try {
+    const family = await loadMixedSample(root, receipts, 'family');
+    const { claims } = await receipts.detail(family.original);
+    const history = (index) => local.registryPage({ mode: 'claim', claim: claims[index].claimId, historyPage: 0 });
+    const child = await history(1);
+    const subscriber = await history(5);
+    assert.equal(child.historyTotal, 5);
+    await db.query('BEGIN');
+    try {
+      await db.query('ALTER TABLE local_mixed_people DISABLE TRIGGER preserve_mixed_person');
+      await db.query('ALTER TABLE local_mixed_claims DISABLE TRIGGER preserve_mixed_claim');
+      await db.query('DELETE FROM local_mixed_people WHERE claim_id=$1', [claims[0].claimId]);
+      await db.query('DELETE FROM local_mixed_claims WHERE id=$1', [claims[0].claimId]);
+      await db.query('ALTER TABLE local_mixed_claims ENABLE TRIGGER preserve_mixed_claim');
+      await db.query('ALTER TABLE local_mixed_people ENABLE TRIGGER preserve_mixed_person');
+      await db.query('COMMIT');
+    } catch (error) {
+      await db.query('ROLLBACK');
+      throw error;
+    }
+    await assert.rejects(history(1), /PATIENT_LINK_MISMATCH/);
+    await assert.rejects(local.patients(claims[1].claimId), /PATIENT_LINK_MISMATCH/);
+    assert.deepEqual(await history(5), subscriber);
+    assert.equal((await db.query('SELECT count(*)::int n FROM local_mixed_claims')).rows[0].n, 5);
+  } finally {
+    await local.close();
+    await receipts.close();
+  }
+});
+
 // A verified digest proves what arrived, including ambiguous evidence.
 // Retrying these receipts must never assign a person or queue a partial batch.
 await browserSandbox(async ({ url, root, db }) => {

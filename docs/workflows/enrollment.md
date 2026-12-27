@@ -24,7 +24,9 @@ RECORD -->|No| BENEFITS[Benefits checks enrollment before funding]
 SITE -->|No| BASE[Report group or site setup only]
 C[Identify the patient from the 837] --> MIXED{Known mixed submission?}
 MIXED -->|Yes| VERIFY[Check receipt size and every saved visit against its original segment]
-VERIFY --> CHECK
+VERIFY --> COMPLETE{Every expected visit linked to this patient?}
+COMPLETE -->|No| STOP
+COMPLETE -->|Yes| CHECK
 MIXED -->|No| CHECK{Encounter and individual evidence agree?}
 CHECK -->|No| STOP[Withhold the identity link and verify original receipt]
 CHECK -->|Yes| D{Unique enrollment on service date?}
