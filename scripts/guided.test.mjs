@@ -102,12 +102,12 @@ test('exact coverage of workflow catalog, findings, lookup results and generated
   const catalog = JSON.parse(
     readFileSync(new URL('../docs/workflows/catalog.json', import.meta.url)),
   );
+  const covered = catalog.flatMap((x) => x.coverage);
+  assert.deepEqual(covered.toSorted(), keys.toSorted());
+  assert.equal(new Set(covered).size, covered.length);
   assert.deepEqual(
-    keys.toSorted(),
-    [
-      ...catalog.flatMap((x) => x.coverage),
-      ...Object.entries(expected).flatMap(([a, b]) => b.map((v) => a + '/' + v)),
-    ].toSorted(),
+    covered.filter((key) => Object.hasOwn(expected, key.split('/')[0])).toSorted(),
+    Object.entries(expected).flatMap(([a, b]) => b.map((v) => a + '/' + v)).toSorted(),
   );
   const hold = await runHoldChecks();
   assert.ok(hold.controlPassed && hold.checks.every((x) => x.detected && x.approvalBlocked));

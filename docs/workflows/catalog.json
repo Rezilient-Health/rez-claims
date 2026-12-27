@@ -86,7 +86,31 @@
       "demo/Resubmit correction",
       "demo/Escalate review",
       "demo/Simulate missing 837",
-      "demo/Restart demo"
+      "demo/Restart demo",
+      "ack/CONTENT",
+      "ack/DELIVERY",
+      "ack/DIGEST",
+      "ack/INTAKE",
+      "ack/MISSING",
+      "ack/RECEIPT",
+      "ack/UNEXPECTED",
+      "intake/CHARGE_MISMATCH",
+      "intake/INVALID_CLAIM",
+      "intake/INVALID_FILING_INDICATOR",
+      "intake/INVALID_NPI_CHECKSUM",
+      "intake/PAYER_MISMATCH",
+      "reference/REFERENCE_MISMATCH",
+      "reference/ROSTER_MISMATCH",
+      "reference/SCHEDULE_MISMATCH",
+      "reference/SUBMISSION_MISMATCH",
+      "replay/CONFLICT",
+      "replay/OPERATOR",
+      "replay/ORIGINAL_VERSION",
+      "replay/RECEIPT",
+      "replay/REPLAY_VERSION",
+      "replay/SOURCE",
+      "replay/START",
+      "replay/UNVERIFIED"
     ]
   },
   {
@@ -98,7 +122,10 @@
       "scenario/exact-duplicate",
       "scenario/possible-duplicate",
       "demo/Reject exact duplicate",
-      "demo/Close confirmed duplicate"
+      "demo/Close confirmed duplicate",
+      "hold/POTENTIAL_DUPLICATE",
+      "intake/EXACT_DUPLICATE",
+      "reference/DUPLICATE_EVIDENCE_MISMATCH"
     ]
   },
   {
@@ -125,7 +152,18 @@
       "demo/Restore earlier 837",
       "demo/Simulate patient mismatch",
       "demo/Compare 837 and registry",
-      "demo/Confirm original patient link"
+      "demo/Confirm original patient link",
+      "hold/MEMBER_NOT_FOUND",
+      "hold/NOT_ELIGIBLE_ON_DOS",
+      "patient/ARCHIVE",
+      "patient/DUPLICATE_RECEIPT",
+      "patient/MEMBER",
+      "patient/MISSING_LINK",
+      "patient/PAYER",
+      "patient/RECEIPT",
+      "patient/REGISTRY",
+      "reference/PATIENT_LINK_MISMATCH",
+      "response/IDENTITY"
     ]
   },
   {
@@ -140,7 +178,8 @@
       "roster/CHECKED",
       "demo/Request updated provider roster",
       "demo/Confirm provider match",
-      "demo/Reject provider match"
+      "demo/Reject provider match",
+      "hold/PROVIDER_NOT_ON_LIST"
     ]
   },
   {
@@ -160,7 +199,17 @@
       "demo/Price claim",
       "demo/Request fee schedule entry",
       "demo/Confirm schedule entry",
-      "demo/Reject schedule entry"
+      "demo/Reject schedule entry",
+      "hold/AMBIGUOUS_CODE_MATCH",
+      "hold/BALANCE_ERROR",
+      "hold/BILLED_LESS_THAN_ALLOWED",
+      "hold/CODE_NOT_ON_SCHEDULE",
+      "hold/INPATIENT_METHOD_UNSET",
+      "hold/PRICING_REQUIRED",
+      "hold/SCHEDULE_NOT_EFFECTIVE",
+      "hold/SCHEDULE_NOT_SIGNED",
+      "hold/UNSUPPORTED_BILL_TYPE",
+      "hold/UNSUPPORTED_RATE_OR_UNITS"
     ]
   },
   {
@@ -186,7 +235,20 @@
       "rule/REJECT",
       "rule/VERIFY",
       "rule/CANCEL",
-      "demo/Resolve hold"
+      "demo/Resolve hold",
+      "hold/ZERO_PAY_REVIEW",
+      "lookup/Ambiguous enrollment",
+      "lookup/Conflicting provisions",
+      "lookup/Group conflict",
+      "lookup/Matched",
+      "lookup/Missing enrollment",
+      "lookup/Missing provision",
+      "lookup/Missing version",
+      "lookup/No governing rule",
+      "lookup/Unavailable",
+      "provision/BUNDLE",
+      "provision/COST_SHARE",
+      "provision/EXCLUSION"
     ]
   },
   {
@@ -204,7 +266,9 @@
       "review/RETURN",
       "investigation/REVIEWED",
       "investigation/DECLINED",
-      "demo/Escalate"
+      "demo/Escalate",
+      "hold/AI_DISAGREES",
+      "hold/AI_LOW_CONFIDENCE"
     ]
   },
   {
@@ -243,7 +307,43 @@
       "demo/Simulate TA1 rejection",
       "demo/Simulate 999 rejection",
       "demo/Record 835 rejection review",
-      "demo/Verify replacement 999"
+      "demo/Verify replacement 999",
+      "edi/adjustment",
+      "edi/balanced",
+      "edi/charge",
+      "edi/date",
+      "edi/duplicate",
+      "edi/line",
+      "edi/line-payment",
+      "edi/missing",
+      "edi/patient",
+      "edi/payment",
+      "edi/provider",
+      "edi/reference",
+      "edi/responsibility",
+      "edi/service",
+      "edi/subscriber",
+      "edi/units",
+      "response/ARCHIVE",
+      "response/CONTENTS",
+      "response/DOCUMENT",
+      "response/PUBLICATION",
+      "response/REJECTION_REVIEW",
+      "response/REPLY",
+      "response/REPLY_AUDIT",
+      "response/REQUEST",
+      "response/SERVICE_AUDIT",
+      "service/ADJUSTMENT",
+      "service/BILLED",
+      "service/DATE",
+      "service/FORMAT",
+      "service/MODIFIERS",
+      "service/PRICING",
+      "service/SERVICE",
+      "service/UNITS",
+      "work/SERVICE_AUDIT_REQUIRED",
+      "work/SERVICE_CORRECTION_PENDING",
+      "work/SERVICE_REVIEW_REQUIRED"
     ]
   },
   {
@@ -263,7 +363,11 @@
       "demo/Reconcile payment",
       "demo/Simulate bank return",
       "demo/Record return review",
-      "demo/Resolve bank return"
+      "demo/Resolve bank return",
+      "response/PAYMENT",
+      "response/RECONCILIATION",
+      "response/RESERVATION",
+      "service/PAYMENT"
     ]
   },
   {

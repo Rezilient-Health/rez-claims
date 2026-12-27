@@ -8,11 +8,24 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1755 · Lane 8 rehearsal · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 · Lane 1 workflow coverage · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 26, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 26 · Lane 1 decision coverage · RP-1790 and RP-1789
+
+Previous · [#472](https://github.com/Rezilient-Health/rez-claims/pull/472) merged. [Main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52037210589) passed on the reviewed tree.
+
+Current · The [scenario inventory](SCENARIO_INVENTORY.md) links all 320 decisions to their primary workflow, including 104 previously unlinked findings. The catalog checks application commands independently and requires exactly one mapping per decision. The [intake diagram](workflows/intake.md) covers acknowledgment discrepancies and replay provenance. The [835 diagram](workflows/remit.md) separates service corrections from rejection history.
+
+- **1.1–1.2** · The managed drill compared matching, conflicting and unavailable amendments. The inventory regression checked 44 synthetic 837 cases, 18 intake checks and 40 remittance cases.
+- **1.3–1.5** · Guided checks exercised stale evidence, permissions, missing sources and adapter fallback. Five holds produced equivalent records and business audits after manual review, acceptance, decline or interruption.
+- **1.6–1.8** · Each mode recorded one referral, specialist note and confirmed return per hold. Managed checks covered source correction and internal pricing review. Workflow settings enforced role restrictions and rendered all 22 guides at 320, 768 and 1440 pixels.
+- **1.9** · R08 remains open. Confirm edit ownership and reject, hold or referral policy with WakeMed and FinThrive. Automatic denial remains disabled.
+
+Next · Review the changed revisions in Operations → Settings → Workflow diagrams. Verify the merged build before the Lane 2 correction audit. All 22 diagrams await explicit approval.
 
 ## December 26 · Lane 8 rehearsal · RP-1755
 
