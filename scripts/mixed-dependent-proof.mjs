@@ -52,6 +52,7 @@ await browserSandbox(async ({ url, root, db }) => {
       group: companion.syntheticParties?.groupNumber ?? 'SYN-GROUP-42',
       issuer: 'SYN-I',
       eligibilityId: 'SYN-FAMILY',
+      patientToken: companion.memberId,
       individual: 'SYN-I' + i,
       person: 'SYN-P' + i,
       plan: 'SYN-PLAN',
@@ -135,6 +136,26 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.equal('lines' in affected, false);
       assert.deepEqual(siblings, claims.slice(1));
     }
+    // An assignment copied from the subscriber has the same group and
+    // coverage. It must not substitute the subscriber's identity or rate.
+    inputs[0].encounter = inputs[2].encounter;
+    const swapped = await preview();
+    assert.equal(swapped.claims[0].reason, 'IDENTITY_CONFLICT');
+    assert.equal(swapped.claims[0].owner, 'Benefits');
+    assert.equal('lines' in swapped.claims[0], false);
+    assert.deepEqual(swapped.claims.slice(1), claims.slice(1));
+    inputs[0].encounter = original;
+    const token = enrollments[0].patientToken;
+    delete enrollments[0].patientToken;
+    const missing = await preview();
+    assert.equal(missing.claims[0].reason, 'IDENTITY_INCOMPLETE');
+    assert.deepEqual(missing.claims.slice(1), claims.slice(1));
+    enrollments[0].patientToken = enrollments[2].patientToken;
+    const collision = await preview();
+    assert.deepEqual(collision.claims.map(c => c.reason ?? c.status),
+      ['IDENTITY_CONFLICT', 'matched', 'IDENTITY_CONFLICT']);
+    enrollments[0].patientToken = token;
+    assert.deepEqual((await preview()).claims, claims);
     inputs[0].encounter = inputs[1].encounter;
     const changed = await preview();
     assert.equal(changed.claims[0].reason, 'IDENTITY_CONFLICT');

@@ -11,6 +11,8 @@ const enrollment = z
     eligibilityId: id,
     individual: id,
     person: id,
+    // Individual token from the synthetic registry, distinct from family coverage.
+    patientToken: id.optional(),
     plan: id,
     enrollment: id,
   })

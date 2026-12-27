@@ -15,7 +15,8 @@ import { browserSandbox } from './lab-db.mjs';
 const bytes = mixedFixture();
 const { companions } = JSON.parse(bytes.toString());
 const period = { start: '2026-01-01', end: '2026-12-31' };
-const enrollments = companions.map((_, i) => ({
+const enrollments = companions.map(({ companion }, i) => ({
+  patientToken: companion.memberId,
   ...period,
   issuer: 'SYN-I',
   group: i === 1 ? 'SYN-B' : 'SYN-A',
@@ -75,6 +76,11 @@ await browserSandbox(async ({ url, root: base, db }) => {
         ['SYN-A', 'SYN-V2', 'SYN-FA', 1],
       ],
     );
+    const swapped = structuredClone(inputs);
+    swapped[0].encounter = inputs[2].encounter;
+    const mismatched = await review(swapped);
+    assert.equal(mismatched.claims[0].reason, 'IDENTITY_CONFLICT');
+    assert.deepEqual(mismatched.claims.slice(1), baseline.claims.slice(1));
     const missing = structuredClone(inputs);
     delete missing[0].encounter.individual;
     const held = await review(missing);

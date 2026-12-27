@@ -29,7 +29,11 @@ COMPLETE -->|No| STOP
 COMPLETE -->|Yes| CHECK
 MIXED -->|No| CHECK{Encounter and individual evidence agree?}
 CHECK -->|No| STOP[Withhold the identity link and verify original receipt]
-CHECK -->|Yes| D{Unique enrollment on service date?}
+CHECK -->|Yes| PREVIEW{Mixed routing preview?}
+PREVIEW -->|No| D{Unique enrollment on service date?}
+PREVIEW -->|Yes| TOKEN{Archived patient token matches one person on the dated roster?}
+TOKEN -->|No| F
+TOKEN -->|Yes| D
 IDENTITY --> CHECK
 D -->|Yes| AUDIT{Mixed receipt employer history verified?}
 AUDIT -->|Group audit conflict| WITHHOLD[Admin checks all patients linked to that group. Continue unrelated claims]

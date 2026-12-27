@@ -8,7 +8,7 @@ import {
 // Independent dry run. A mixed batch has no default plan, contract or account.
 export function syntheticRouter(input: unknown) {
   const directory = SyntheticDirectory.parse(input);
-  return (request: unknown) => {
+  return (request: unknown, archivedPatient?: string) => {
     const c = SyntheticEncounter.parse(request);
     const lines = c.serviceDates.map((date) => {
       const active = (r: { start: string; end: string }) => r.start <= date && date <= r.end;
@@ -27,6 +27,14 @@ export function syntheticRouter(input: unknown) {
       if (matches.length !== 1)
         return hold(matches.length ? 'ENROLLMENT_AMBIGUOUS' : 'PERSON_UNVERIFIED');
       const enrollment = matches[0]!;
+      // The encounter can be copied from another family member. Verify the
+      // archived patient against independent dated evidence before pricing.
+      if (archivedPatient !== undefined) {
+        if (!enrollment.patientToken) return hold('IDENTITY_INCOMPLETE');
+        if (enrollment.patientToken !== archivedPatient ||
+            eligible.some(e => e.patientToken === archivedPatient && e.person !== enrollment.person))
+          return hold('IDENTITY_CONFLICT');
+      }
       if (c.verifiedPerson && enrollment.person !== c.verifiedPerson)
         return hold('IDENTITY_CONFLICT');
       const routes = directory.routes.filter(

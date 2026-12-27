@@ -70,7 +70,7 @@ export async function previewMixedReceipt(
     }
     if (claim.syntheticParties && claim.syntheticParties.groupNumber !== encounter.data.group)
       return hold('IDENTITY_CONFLICT');
-    const result = resolve(encounter.data);
+    const result = resolve(encounter.data, claim.memberId);
     return result.status === 'held'
       ? { claim, ...result, owner: routingOwner(result.reason) }
       : { claim, ...result };
