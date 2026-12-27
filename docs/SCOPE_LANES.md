@@ -64,7 +64,7 @@ RP-1724, RP-1738, RP-1742, RP-1746, RP-1751–1752, RP-1802 · Risks R03, R08–
 
 After building, run `node scripts/settlement-replay.mjs` with the local drill database available. For both 837P and 837I, Pricing compares one changed, one added and one removed line. The signed test rates allow $30. Finance sees a $4 supplement against a $26 settlement or a $5 recovery against a $35 settlement. These differences require separate authorization.
 
-Repeat workers must reuse the same task for unchanged evidence. The check rejects stale Pricing confirmation before refresh and after recovery, verifies that Finance retains the hold during a history gap and checks for changes to the original input or new ledger entries. Settlement history is supplied by the fixture. Bank execution, Epic posting and business approval remain separate.
+Claims Review holds an original claim conflict on the first read, including an unpaid void or a subsequent settlement for a different original under the same payer control. Verify that the first conflict reserves no reference and that corrected history resumes the comparison. Repeat workers must reuse the same task for unchanged evidence. The check rejects stale Pricing confirmation before refresh and after recovery, verifies that Finance retains the hold during a history gap and checks for changes to the original input or new ledger entries. Settlement history is supplied by the fixture. Bank execution, Epic posting and business approval remain separate.
 
 ## 3. Version-controlled plans and fee schedules
 
