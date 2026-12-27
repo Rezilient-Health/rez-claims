@@ -94,6 +94,10 @@ T -->|Missing, repeated fields or conflicting amount| U[Finance holds funds and 
 U --> T
 T -->|Rejected| H
 T -->|Accepted or settled| I[Track bank trace and remittance]
+I --> Follow[Pin original claim, version, reference and Finance signer during settlement, reconciliation or return lookup]
+Follow --> Active{Bank proof matches and originating session still authorized at commit?}
+Active -->|No| Denied[Keep prior state. Refresh bank evidence and access]
+Active -->|Yes| Posted[Record the decision once with the original signer]
 A -.->|Separate connector check only| TEST[Separate test transfer rehearsal. No claims] --> LOOK{Unique test lookup for the same reference and amount?}
 LOOK -->|Missing proof or conflicting receipt| UNKNOWN[Keep outcome unknown. Check the original reference without resubmitting]
 LOOK -->|Exact acceptance| RECEIPT[Show verified test receipt only]

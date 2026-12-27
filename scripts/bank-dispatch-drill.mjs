@@ -36,7 +36,7 @@ if (process.send) {
       5,
       async ({ store, rows, ids, worker }) => {
         const bank = await mockBank();
-        let visibility = 'unavailable', onBalance, onSubmit;
+        let visibility = 'unavailable', onBalance, onSubmit, onLookup;
         const connected = createLocalClaims(lab.url, undefined, false, {
           kind: 'loopback-claims-bank',
           async availableCents() {
@@ -56,6 +56,7 @@ if (process.send) {
             if (visibility === 'unavailable') throw Error('OFFLINE');
             if (visibility === 'delayed') return null;
             const record = await bank.client.lookup(payment);
+            onLookup?.();
             if (visibility === 'conflict') return { ...record, outcome: 'REJECTED' };
             if (visibility === 'wrong') return { ...record, amountCents: 1 };
             return record;
@@ -187,12 +188,48 @@ if (process.send) {
           await assert.rejects(api.run('finance', settle), /command_conflict/);
           assert.deepEqual(await current(1), initiated);
           visibility = 'normal';
-          await api.run('finance', settle);
+          // A refreshed workspace may replace the selected employee while a
+          // bank lookup is in flight. Attribution belongs to the original signer.
+          const signer = (await api.issue('finance')).employeeId;
+          const replacement = (await api.issue('finance')).employeeId;
+          const actor = { role: 'finance', employeeId: signer };
+          await assert.rejects(connected.command(settle, 'finance', actor, async () => false), /SERVICE_DENIED/);
+          assert.deepEqual(await current(1), initiated);
+          onLookup = () => { actor.employeeId = replacement; };
+          await connected.command(settle, 'finance', actor);
+          assert.equal(actor.employeeId, replacement);
+          const postingActor = async action => (await lab.db.query(
+            "SELECT employee_id FROM audit_events WHERE entity='local_claim' AND entity_id=$1 AND action=$2",
+            [race.id, action],
+          )).rows;
+          assert.deepEqual(await postingActor('SETTLE'), [{ employee_id: signer }]);
+          onLookup = undefined;
           await api.run('finance', settle);
           const settled = await current(1);
           assert.equal(settled.payment, 'SETTLED');
           assert.equal(settled.events.filter(e => e.action === 'SETTLE').length, 1);
           assert.equal(settled.documents.filter(d => d.kind === '835').length, 1);
+          bank.returnFunds(race.id);
+          const response = await bank.client.lookup({ clientReference: race.id, amountCents: 12500 });
+          const reversal = {
+            action: 'return_payment', id: race.id, version: settled.version, reference: response.returnReference,
+          };
+          await assert.rejects(connected.operate(reversal, actor, async () => false), /SERVICE_DENIED/);
+          assert.deepEqual(await current(1), settled);
+          const selection = { ...reversal };
+          actor.employeeId = signer;
+          onLookup = () => {
+            actor.employeeId = replacement;
+            selection.id = lost.id;
+          };
+          await connected.operate(selection, actor);
+          assert.equal(selection.id, lost.id);
+          assert.equal(actor.employeeId, replacement);
+          onLookup = undefined;
+          await connected.operate(reversal, { role: 'finance', employeeId: signer });
+          assert.deepEqual(await postingActor('PAYMENT_RETURNED'), [{ employee_id: signer }]);
+          assert.equal((await current(1)).events.filter(e => e.action === 'PAYMENT_RETURNED').length, 1);
+          assert.equal((await current(1)).documents.filter(d => d.kind === '835').length, 1);
           // Even a second identical authorization invalidates the bank history.
           await lab.db.query(
             `INSERT INTO audit_events (entity,entity_id,action,actor,employee_id,employee_role)
