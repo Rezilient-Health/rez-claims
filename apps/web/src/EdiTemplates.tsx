@@ -1,3 +1,4 @@
+import { ResponsePreview } from './ResponsePreview.js';
 import { CertificationPanel } from './CertificationPanel.js';
 import { EdiInspector } from './EdiInspector.js';
 import { EdiPair } from './EdiPair.js';
@@ -5,7 +6,7 @@ import { EdiExamples } from './EdiExamples.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  intakeResponses, responseIssuers, type Overview, blankEdiProfile, ediGuides, ediKey, EdiLibrary, EdiProfile, EdiVersion, wakeMedDraft,
+  intakePolicy, intakeResponses, responseIssuers, type Overview, blankEdiProfile, ediGuides, ediKey, EdiLibrary, EdiProfile, EdiVersion, wakeMedDraft,
 } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
 import './ediTemplates.css';
@@ -53,11 +54,10 @@ function download(p: EdiProfile, revision: string) {
     '', '## Exchange settings', '',
     ...fields.filter(included)
       .map((k) => '- ' + names[k] + ' — ' + value(p[k])),
-    ...(inbound ? intakeResponses.filter(r => p[r.key] !== 'Not requested').map(r => {
-      const minutes = p[r.window] || p.deadline;
-      const issuer = p[r.issuer] === 'Trading partner' ? p.partner : value(p[r.issuer]);
-      return '- ' + r.label + ' issuer — ' + issuer + ' · Window — ' + (minutes ? minutes + ' minutes' : 'To confirm');
-    }) : []),
+    ...intakePolicy(p).filter(r => r.rule !== 'Not requested').map(r => {
+      const issuer = r.issuer === 'Trading partner' ? p.partner : value(r.issuer);
+      return '- ' + r.label + ' issuer — ' + issuer + ' · Window — ' + (r.window ? r.window + ' minutes' : 'To confirm');
+    }),
     '', '## Review before testing', '',
     '- Confirm sender, receiver, payer and payee identifiers for each direction.',
     '- Confirm test and production directories, file naming, encryption and pickup schedules separately.',
@@ -268,6 +268,8 @@ function Editor({ library, disabled, settings, settingsRevision }: { settings: O
             </div>)}
           </div>}
           {draft.remittance && <div className="edi-fields">{field('remitReply', ack)}</div>}
+          {valid.success && draft.environment === 'Test' && (draft.professional || draft.institutional) &&
+            <ResponsePreview profile={valid.data} />}
         </>}
         {section === 'Delivery' && <div className="edi-fields">
           {field('transport', ['Confirm', 'S3', 'SFTP', 'HTTPS'])}{field('routeAlias')}

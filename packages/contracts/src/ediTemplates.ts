@@ -78,3 +78,52 @@ export function ediKey(p: EdiProfile) {
   return [p.partner, p.employer, p.environment]
     .map((v) => v.trim().replace(/ +/g, ' ').toLowerCase()).join('|');
 }
+
+// Common policy for draft guides, offline exercises and certification.
+// No saved response window starts a live clock.
+export function intakePolicy(profile: EdiProfile) {
+  if (!profile.professional && !profile.institutional) return [];
+  return intakeResponses.map(({ label, key, issuer, window }) => ({
+    label, rule: profile[key], issuer: profile[issuer] ?? 'Confirm',
+    window: profile[window] || profile.deadline,
+  }));
+}
+
+export const intakeCases = {
+  accepted: 'File and claims accepted',
+  interchange: 'Interchange rejected',
+  syntax: 'File syntax rejected',
+  claim: 'One claim rejected',
+  duplicate: 'Identical file received again',
+  reused: 'Control reused with different content',
+} as const;
+
+export function previewIntake(profile: EdiProfile, scenario: keyof typeof intakeCases, elapsed: number) {
+  if (!Number.isSafeInteger(elapsed) || elapsed < 0) throw Error('INVALID_ELAPSED_MINUTES');
+  const hold = (reason: string) => ({ reason, responses: [] });
+  if (profile.environment !== 'Test' || !(profile.professional || profile.institutional))
+    return hold('Choose a Test template with an inbound transaction.');
+  if (scenario === 'duplicate')
+    return hold(profile.duplicate === 'Link and suppress'
+      ? 'Link to the original receipt. Suppress the repeat file.'
+      : 'Operations must verify the original receipt and duplicate handling.');
+  if (scenario === 'reused' && (profile.reused !== 'TA1 rejection' || profile.ta1 === 'Not requested'))
+    return hold('Operations must confirm the reused control and TA1 rule before proceeding.');
+  const failed = { accepted: null, interchange: 'TA1', reused: 'TA1', syntax: '999', claim: '277CA' }[scenario];
+  const responses = [];
+  for (const reply of intakePolicy(profile)) {
+    const rejected = failed === reply.label;
+    if (reply.rule !== 'Not requested' && (reply.rule !== 'On error' || rejected)) {
+      const pending = reply.rule === 'Confirm' || reply.issuer === 'Confirm' || !reply.window;
+      const remaining = Number(reply.window) - elapsed;
+      responses.push({
+        ...reply, rejected,
+        status: pending ? 'Confirm response terms' : remaining < 0 ? 'Overdue' :
+          remaining === 0 ? 'Due now' : 'Within window',
+        remaining: pending ? null : remaining,
+      });
+    }
+    if (rejected) break;
+  }
+  return { responses, reason: responses.length ? '' : 'No response requested for this outcome.' };
+}

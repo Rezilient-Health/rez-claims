@@ -517,6 +517,28 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.ok(await panel.getByRole('button', {name:'Save draft'}).isDisabled());
       await field('TA1 window (minutes)').fill('15');
       await field('999 issuer').selectOption('Rezilient');
+      const preview = panel.locator('details').filter({hasText:'Preview 837 responses'});
+      await preview.locator('summary').click();
+      await field('Intake outcome').selectOption('interchange');
+      await field('Minutes elapsed').fill('15');
+      await preview.getByText('Due now').waitFor();
+      await field('Minutes elapsed').fill('16');
+      await preview.getByText('Overdue · 1 min').waitFor();
+      await preview.getByText('FinThrive', {exact:true}).waitFor();
+      assert.equal(await preview.getByText(/277CA|999 ·/).count(), 0);
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({width, height:860});
+        assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.CERT_SHOTS)
+          await preview.screenshot({path:process.env.CERT_SHOTS+'preview-'+width+'.png'});
+      }
+      await field('Minutes elapsed').fill('');
+      await preview.getByRole('alert').waitFor();
+      assert.equal(await preview.getByText(/Overdue/).count(), 0);
+      await field('Minutes elapsed').fill('16');
+      await field('Intake outcome').selectOption('syntax');
+      await preview.getByText('Confirm response terms').waitFor();
+      await preview.locator('summary').click();
       const owners = panel.locator('.edi-ownership');
       for (const width of [1440, 768, 320]) {
         await page.setViewportSize({width, height: 860});

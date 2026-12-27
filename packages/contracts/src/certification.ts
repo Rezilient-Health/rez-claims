@@ -1,6 +1,6 @@
 import type { Overview } from './operations.js';
 import { z } from 'zod';
-import { intakeResponses, ediKey, type EdiVersion } from './ediTemplates.js';
+import { intakePolicy, ediKey, type EdiVersion } from './ediTemplates.js';
 
 export const formats = {
   '837P': 'professional',
@@ -225,10 +225,7 @@ export function certificationPreparation(
 
   const replies = outbound
     ? [{ label: '835 acknowledgment', rule: profile.remitReply, issuer: 'Trading partner', window: profile.deadline }]
-    : intakeResponses.map(({ label, key, issuer, window }) => ({
-        label, rule: profile[key], issuer: profile[issuer] ?? 'Confirm',
-        window: profile[window] || profile.deadline,
-      }));
+    : intakePolicy(profile);
   const active = replies.filter((r) => r.rule !== 'Not requested');
   for (const r of active)
     if (r.rule === 'Confirm') missing.Responses.push(r.label);
