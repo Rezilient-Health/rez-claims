@@ -88,11 +88,11 @@ RP-1730, RP-1736–1738, RP-1787–1788 · Risks R06–R07, R09
 
 | Scope | Local verification | Expected result |
 | --- | --- | --- |
-| 3.1–3.2 | Run the schedule import, integrity, scope and parity tests. Compare the service date with the selected employer plan, roster and rate source. | Reject damaged sources. Keep ambiguous matches on hold. Manual and assisted review use the same schedule. |
-| 3.3–3.4 | Run the plan rule and plan manager browser tests. Record written authority and compare a claim-only finding with a shared request. | A correction requires fresh evidence. Only explicit confirmation links a claim to the reviewed revision. |
-| 3.5–3.7 | Run `node scripts/plan-approval-drill.mjs`. Change an unrelated rate and then the roster while leaving both claim reviews intact. | Both linked lines lose their amounts. Neither the stale nor the new conflicting preview can publish. Restoring the sources allows independent approval and exactly two findings. Claims and balances stay unchanged. |
-| 3.8 | Verify amendments and rollback in plan history. Change a rate after publication and reopen the active queue. | The original decision remains readable. Stale findings leave the queue and return when the verified source is restored. |
-| 3.9 | Obtain signed schedules and written decisions from Finance, Benefits and the authorized business owner under [R06, R07 and R09](RISK_REGISTER.md). | Publication authority, effective-date precedence, inpatient method, rounding, bundling, lesser-of and overrides remain open. No live rates are activated. |
+| Items 3.1–3.2 | Run the schedule import, integrity, scope and parity tests. Compare the service date with the selected employer plan, roster and rate source. | Reject damaged sources. Keep ambiguous matches on hold. Manual and assisted review use the same schedule. |
+| Items 3.3–3.4 | Run the plan rule and plan manager browser tests. Record written authority and compare a claim-only finding with a shared request. | A correction requires fresh evidence. Only explicit confirmation links a claim to the reviewed revision. |
+| Items 3.5–3.7 | Run `node scripts/plan-approval-drill.mjs`. Change an unrelated rate and then the roster while leaving both claim reviews intact. | Both linked lines lose their amounts. Neither the stale nor the new conflicting preview can publish. Restoring the sources allows independent approval and exactly two findings. Claims and balances stay unchanged. |
+| Items 3.8 | Verify amendments and rollback in plan history. Change a rate after publication and reopen the active queue. | The original decision remains readable. Stale findings leave the queue and return when the verified source is restored. |
+| Items 3.9 | Obtain signed schedules and written decisions from Finance, Benefits and the authorized business owner under [R06, R07 and R09](RISK_REGISTER.md). | Publication authority, effective-date precedence, inpatient method, rounding, bundling, lesser-of and overrides remain open. No live rates are activated. |
 
 ## 4. Eligibility, identity and adjudication
 
