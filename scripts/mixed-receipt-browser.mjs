@@ -45,7 +45,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         if (reviewer) assert.equal((await page.request.post(queueUrl,{
           headers:{'x-synthetic-run':'1'},data:{}})).status(),403);
         const queue = page.getByRole('region',{name:'Mixed-file holds'});
-        for (const width of [1440,320]) {
+        for (const width of [1440,768,320]) {
           await page.setViewportSize({width,height:900});
           await page.goto(origin+'/operations?tab=Claims');
           const buttons = queue.getByRole('button',{name:'Review hold'});
@@ -60,7 +60,13 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
           const finding = page.locator('details[data-focused][open]').getByRole('region',{name:'Dated eligibility'});
           await finding.getByText(reason,{exact:true}).waitFor();
           if (reviewer) await finding.getByRole('button',{name:'Verify service site'}).waitFor();
-          else await finding.getByText(/Operations administrator/).waitFor();
+          else {
+            await finding.getByText(/Operations administrator/).waitFor();
+            await finding.getByText('Line 1 · 2026-04-10', {exact:true}).waitFor();
+            await finding.getByText('Coverage ended 2026-04-09. Verify renewal.', {exact:true}).waitFor();
+            assert.equal(await finding.getByRole('button',{name:'Verify service site'}).count(),0);
+            assert.ok(await finding.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          }
           if (process.env.PLAN_SHOTS) await finding.screenshot({path:process.env.PLAN_SHOTS+paging.specialist+'-hold-'+width+'.png'});
           await page.goto(origin+'/operations?tab=Claims&view=Integration');
           await page.getByLabel('Team view').waitFor();

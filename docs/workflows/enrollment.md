@@ -57,7 +57,10 @@ E --> T{Unique route for this system and location?}
 T -->|No| U[Pricing verifies the site and contract for this claim]
 T -->|Yes| V[Compare the dated schedule for this claim]
 U -->|Corrected assignment| E
-D -->|Missing or conflicting| F[Benefits opens the affected claim in Mixed-file holds and checks coverage]
+D -->|No enrollment on date| BOUNDS[Show the closest prior end and next start or no enrollment for this patient]
+D -->|Overlapping| COUNT[Show how many enrollments cover the line without selecting a plan]
+BOUNDS --> F[Benefits opens the affected claim in Mixed-file holds and checks coverage]
+COUNT --> F
 F --> G[Benefits compares dated response with patient record]
 G -->|Verified| H[Return for eligibility recheck]
 G -->|Unresolved| I[Keep hold and document missing evidence]

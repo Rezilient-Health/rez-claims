@@ -84,3 +84,28 @@ test('outdated roster blocks the affected date and leaves no route to site confi
   assert.equal(compound.lines[1]?.evidence, undefined);
   assert.throws(() => parseRoster({ ...roster, verifiedThrough: '2026-02-29' }));
 });
+
+test('Benefits sees only the affected patient’s nearest enrollment dates and overlap count', () => {
+  const day = { ...claim, lines: [{ ...claim.lines[0]!, serviceDate: '2026-06-15' }] };
+  const early = { ...coverage, end: '2026-06-14' };
+  const later = { ...coverage, start: '2026-06-16' };
+  const unrelated = { ...coverage, personId: '00000000-0000-4000-8000-000000000002' };
+  const check = (terms: Extract<EmployerChange, {action: 'add_coverage'}>[], expected: object) => {
+    const result = compare([registration, route, unrelated, ...terms])(day, personId);
+    assert.equal(result.owner, 'Benefits');
+    const line = result.lines[0]!;
+    assert.equal(line.date, '2026-06-15');
+    assert.deepEqual(line.enrollmentGap, expected);
+    assert.ok(!line.routes && !line.evidence && !line.site && !line.group && !line.plan);
+  };
+  check([], { matches: 0 });
+  check([early], { matches: 0, previousEnd: early.end });
+  check([later], { matches: 0, nextStart: later.start });
+  check([later, early, { ...early, end: '2026-02-01' }], {
+    matches: 0, previousEnd: early.end, nextStart: later.start,
+  });
+  check([coverage, { ...coverage, group: 'SYN-B' }], { matches: 2 });
+  assert.equal(compare(null)(day, personId).lines[0]!.enrollmentGap, undefined);
+  const inclusive = compare()(claim, personId);
+  assert.ok(inclusive.lines.every(l => l.evidence?.covered && !l.enrollmentGap));
+});

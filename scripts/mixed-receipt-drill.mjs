@@ -288,7 +288,11 @@ await browserSandbox(async ({ url, root: base, db }) => {
       south.version = 'SYN-LAB-SOUTH';
       south.entries[0].rateCents = 13500;
       await directory.importReference(south);
+      await directory.operate({action:'add_coverage', group:'SYN-E', plan:'SYN-PLAN-0', revision:4,
+        ...period, end:'2026-04-09', eligibilityId:'SYN-FAMILY', individual:'SYN-IND-2',
+        personId:detail.claims[2].claimsPatientId});
       const comparisons = await compare();
+      assert.deepEqual(comparisons[2].lines[0].enrollmentGap, {matches:0, previousEnd:'2026-04-09'});
       assert.deepEqual(comparisons.map(c => c.outcome), ['Site required',process.argv.includes('--stale') ? 'Roster update required' : 'Eligibility check failed','No coverage']);
       const assignments = async role => (await receipts.mixedQueue(role)).rows.map(r => [r.claim, r.outcome]);
       assert.deepEqual(await assignments('benefits'), [

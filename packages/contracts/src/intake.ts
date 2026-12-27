@@ -92,6 +92,11 @@ export const MixedEligibility = z.object({
     issue: z.string().optional(),
     verifiedThrough: z.iso.date().optional(),
     providerReview: z.literal(true).optional(),
+    enrollmentGap: z.strictObject({
+      matches: z.int().nonnegative(),
+      previousEnd: z.iso.date().optional(),
+      nextStart: z.iso.date().optional(),
+    }).optional(),
     group: z.string().optional(),
     plan: z.string().optional(),
     roster: z.string().optional(),
