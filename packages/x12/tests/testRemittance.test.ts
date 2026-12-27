@@ -211,3 +211,38 @@ for (const form of ['837P', '837I'] as const) {
     }
   });
 }
+
+for (const form of ['837P', '837I'] as const) {
+  test(form + ' independently checks archived paid totals even when the supplied allocation agrees', () => {
+    for (const defect of ['payment', 'claim', 'service', 'zero', 'duplicate']) {
+      const { batch, profile } = exampleRemittance(form);
+      let text = new TextDecoder().decode(buildTestRemittance(batch, profile));
+      const claim = batch.claims[1]!;
+      const line = claim.lines[0]!;
+      const offset = text.indexOf('CLP*SYN-B');
+      assert.ok(offset > 0);
+      const last = text.slice(offset);
+      if (defect === 'payment') {
+        batch.amount++;
+        text = text.replace('175.00', '175.01');
+      } else if (defect === 'claim') {
+        claim.billed++;
+        text = text.replace('CLP*SYN-B*1*70.00', 'CLP*SYN-B*1*70.01');
+      } else if (defect === 'service') {
+        line.contractual++;
+        text = text.slice(0, offset) + last.replace('CAS*CO*45*15.00', 'CAS*CO*45*15.01');
+      } else if (defect === 'zero') {
+        // Balanced, but the paid-only profile cannot establish a zero disposition.
+        batch.amount -= claim.paid;
+        claim.paid = line.paid = 0;
+        line.contractual = line.billed;
+        text = text.slice(0, offset).replace('175.00', '120.00') +
+          last.replaceAll('55.00', '0.00').replace('CAS*CO*45*15.00', 'CAS*CO*45*70.00');
+      } else {
+        claim.reference = batch.claims[0]!.reference;
+        text = text.replace('CLP*SYN-B', 'CLP*SYN-A');
+      }
+      assert.throws(() => checkTest835Output(new TextEncoder().encode(text), batch), /OUTPUT_MISMATCH/, defect);
+    }
+  });
+}

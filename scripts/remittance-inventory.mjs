@@ -33,6 +33,17 @@ const cases = [
     (text) => text.replace('CAS*PR*3*', 'CAS*PR*1*'),
   ],
   [
+    'Archived amount and file agree but exceed claim payments',
+    'OUTPUT_MISMATCH',
+    'Finance',
+    'Hold release and compare the bank trace and original allocation to each claim before rebuilding',
+    undefined,
+    (text, archived) => {
+      archived.amount++;
+      return text.replace('BPR*I*175.00', 'BPR*I*175.01');
+    },
+  ],
+  [
     'No profile',
     'TEST_SCOPE_REQUIRED',
     'Admin',
@@ -206,7 +217,7 @@ export function remittanceInventory() {
       try {
         const generated = buildTestRemittance(input.batch, input.profile);
         if (changeOutput) {
-          const candidate = new TextEncoder().encode(changeOutput(new TextDecoder().decode(generated)));
+          const candidate = new TextEncoder().encode(changeOutput(new TextDecoder().decode(generated), input.batch));
           checkTest835Output(candidate, input.batch);
         }
         bytes = generated;

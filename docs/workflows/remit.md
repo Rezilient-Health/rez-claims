@@ -15,7 +15,9 @@ Rate --> B
 Mods -->|Yes| Readback{Generated 835 matches approved trace, controls, payee, lines and adjustments?}
 Readback -->|Changed responsibility or reason| Copay
 Readback -->|Other mismatch| I
-Readback -->|Yes| J{Release authorized for this route?}
+Readback -->|Yes| Totals{Distinct claims, controls and lines with positive paid services and independent cent totals at each level?}
+Totals -->|No| I
+Totals -->|Yes| J{Release authorized for this route?}
 J -->|No| K[Retain test evidence without delivery]
 J -->|Yes| Proof{Finance approval, timing and any outbound copy match the archived 835?}
 Proof -->|Missing or disputed| O
