@@ -156,6 +156,23 @@ export function followup({ url, root, db, name }, store, incident, originalPolic
                       [scope.replay, scope.claim],
                     )
                   ).rows[0].id;
+              if (!funding) {
+                for (const [id, action] of [[scope.claim, 'JOB_RETRY'], [claim, 'JOB_STARTED']]) {
+                  const altered = await target.db.query(
+                    `UPDATE audit_events SET action='MISSING_TEST_EVENT'
+                     WHERE id=(SELECT id FROM audit_events WHERE entity='claim_job'
+                       AND entity_id=(SELECT job_id FROM local_claims WHERE id=$1)
+                       AND action=$2 LIMIT 1) RETURNING id`,
+                    [id, action],
+                  );
+                  assert.equal(altered.rowCount, 1);
+                  await assert.rejects(inspect(), /INCIDENT_HISTORY_CHANGED/);
+                  await target.db.query('UPDATE audit_events SET action=$1 WHERE id=$2', [
+                    action, altered.rows[0].id,
+                  ]);
+                  assert.deepEqual((await inspect())[0], closed);
+                }
+              }
               const {
                 rows: [{ review }],
               } = await target.db.query('SELECT review FROM local_claims WHERE id=$1', [claim]);

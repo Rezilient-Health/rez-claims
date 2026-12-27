@@ -8,11 +8,27 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1721 · Worker recovery · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · Lane 8 rehearsal · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 26, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 26 · Lane 8 rehearsal · RP-1755
+
+Previous · 8.4 worker audit checks passed locally. Current · 8.5–8.9 [isolated rehearsal and open gates](READINESS.md) verified locally. No release approval.
+
+Next · Review the [restore workflow](workflows/recovery.md) revision 03bad37679 and [queue ownership](workflows/service-clock.md) revision 58a07ce89a. Recheck the merged build and collect dated recovery and partner evidence. Next queued · 9.1 internal employee access regression. Live Okta remains deferred.
+
+## December 26 · 8.4 Monitoring recovery · RP-1755
+
+Previous · #470 and #471 merged. Full checks passed on [main 1f385a68](https://github.com/Rezilient-Health/rez-claims/actions/runs/52001951795).
+
+Current · Engineering needs consistent worker audit counts for both the exhausted pricing job and its linked replay. Closing the alert leaves the original hold intact.
+
+Validation · A restored closure previously survived a missing retry. The restore drill now rejects a missing original retry or replay start and recognizes the same signed closure after repair. All 604 local tests and 22 workflow guides passed. Checked manual and assisted recovery, role restrictions and three display widths.
+
+Next · Review [queue ownership](workflows/service-clock.md) revision 58a07ce89a. Continue with 8.5 restore and rollback. Production authority and recovery targets remain open.
 
 ## December 26 · 8.3 Worker reliability · RP-1721
 

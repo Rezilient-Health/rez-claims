@@ -62,7 +62,9 @@ AF -->|Deposit only or inconsistent| C
 AF -->|Yes| R
 AC -->|Dead letter| AJ{Original held and linked replay pricing verified?}
 AJ -->|No| C
-AJ -->|Yes| R
+AJ -->|Yes| Attempts{Worker audit counts match both jobs?}
+Attempts -->|No| C
+Attempts -->|Yes| R
 AC -->|Expected feed| TT{One verified receipt exclusive to this delivery and no other matches?}
 TT -->|No| C
 TT -->|Yes| R
@@ -106,3 +108,5 @@ Open **Service clock** for the calendar, target, reminder, waiting policy, revis
 For a delayed 835, the trusted internal host identifies the original document and, for an unconfirmed response, the specific archived receipt. Recording a response requires separate review. Operations can close a rejection follow-up only after documenting the rejection review. The original rejection remains in history. Finance verifies settlement and reconciliation separately. Neither action establishes Epic posting. A missing alert, changed evidence or unverified outcome cannot close a case.
 
 If access changes during a save, the service discards the action and its paired audit entry together. Check the current employer and reopen the queue with a fresh grant before reviewing the case again. A valid browser session alone cannot authorize a changed assignment. The same grant check protects preparation of posting history exports.
+
+For an exhausted pricing job, Engineering verifies the original failure and linked replay before closing the alert. Each job needs one queue record, one start per attempt, one retry or lease recovery per nonfinal attempt and the correct final outcome. If counts disagree, restore the missing evidence and recheck. A replay leaves the original hold and payment unchanged.

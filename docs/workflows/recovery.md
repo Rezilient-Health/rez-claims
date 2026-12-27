@@ -31,7 +31,9 @@ O -->|Yes| D1{Separate rollback drill requested?}
 D1 -->|No| P
 D1 -->|Yes| D2[Use a fresh synthetic case. Run prior and candidate builds in order]
 D2 --> D3{Service history and expected files intact after each poll and shutdown?}
-D3 -->|Yes| D4{One publication audited per case?}
+D3 -->|Yes| D5{All 14 submissions and 12 mixed claims match except the first 835 publication?}
+D5 -->|No| H
+D5 -->|Yes| D4{One publication audited per case?}
 D4 -->|No| H
 D4 -->|Yes| P
 D3 -->|No| H

@@ -116,6 +116,33 @@ async function remittanceRecovery(tx: Tx, scope: Extract<RecoveryCase, { documen
     digest: digest([signal.alert!.digest, ...facts, resolution]) } };
 }
 
+// A terminal event alone cannot establish that the worker exhausted or completed
+// the recorded attempts. Alert delivery is independent of the attempt lifecycle.
+async function verifiedJobOutcome(
+  tx: Tx,
+  job: { id: string; attempts: number; max_attempts: number },
+  outcome: 'JOB_DEAD' | 'JOB_DONE',
+) {
+  const events = await tx.audit_events.findMany({
+    where: { entity: 'claim_job', entity_id: job.id, action: { not: 'JOB_ALERTED' } },
+    select: { id: true, action: true, actor: true },
+  });
+  const count = (action: string) => events.filter((e) => e.action === action).length;
+  const terminal = events.filter((e) => e.action === outcome);
+  if (
+    job.attempts < 1 ||
+    job.attempts > job.max_attempts ||
+    events.some((e) => e.actor !== 'system') ||
+    events.length !== 2 * job.attempts + 1 ||
+    count('JOB_QUEUED') !== 1 ||
+    count('JOB_STARTED') !== job.attempts ||
+    count('JOB_RETRY') + count('JOB_RECOVERED') !== job.attempts - 1 ||
+    terminal.length !== 1
+  )
+    throw Error('INCIDENT_HISTORY_CHANGED');
+  return terminal[0]!.id;
+}
+
 // Preserve the original alert key after it disappears from the live alert list.
 // No monetary amounts, patient data or raw evidence leave the host.
 export async function incidentRecovery(tx: Tx, input: RecoveryCase) {
@@ -192,10 +219,7 @@ export async function incidentRecovery(tx: Tx, input: RecoveryCase) {
     row.payment_state !== 'NONE'
   )
     throw Error('INVALID_DEAD_LETTER');
-  const audit = await tx.audit_events.findMany({
-    where: { entity: 'claim_job', entity_id: failure, action: 'JOB_DEAD' },
-  });
-  if (audit.length !== 1 || audit[0]!.actor !== 'system') throw Error('INCIDENT_HISTORY_CHANGED');
+  const failureEvent = await verifiedJobOutcome(tx, job, 'JOB_DEAD');
   const lastFailure = job.last_error;
   if (lastFailure !== 'TRANSIENT' && lastFailure !== 'LEASE_EXPIRED')
     throw Error('INVALID_DEAD_LETTER');
@@ -213,7 +237,7 @@ export async function incidentRecovery(tx: Tx, input: RecoveryCase) {
       deadLetterRecorded: true,
     },
   });
-  const facts = [signal.alert!.digest, failure, stop.id, audit[0]!.id];
+  const facts = [signal.alert!.digest, failure, stop.id, failureEvent];
   if (scope.replay) {
     const start = await tx.local_replay_starts.findFirstOrThrow({
       where: {
@@ -242,11 +266,8 @@ export async function incidentRecovery(tx: Tx, input: RecoveryCase) {
       replay,
       replay.events.some((e) => e.action === 'REVIEW_HELD') ? 'REVIEW_HELD' : 'REVIEW_REQUIRED',
     );
-    const done = await tx.audit_events.findMany({
-      where: { entity: 'claim_job', entity_id: replay.job.id, action: 'JOB_DONE' },
-    });
-    if (done.length !== 1 || done[0]!.actor !== 'system') throw Error('UNVERIFIED_REPLAY');
-    facts.push(start.event_id, replay.receipt.sha256, result.id, done[0]!.id);
+    const done = await verifiedJobOutcome(tx, replay.job, 'JOB_DONE');
+    facts.push(start.event_id, replay.receipt.sha256, result.id, done);
   }
   return {
     ...signal,

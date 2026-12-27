@@ -1,4 +1,4 @@
-# Local readiness review · December 25, 2026
+# Local readiness review · December 26, 2026
 
 [Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
 
@@ -9,6 +9,18 @@ Rebuild the review packet with `node scripts/release-review.mjs` in a clean chec
 The December 24 isolated pilot exercised 14 baselines under each settlement order, interrupted replies, grouped remittances, rejected facility responses and returns. Restore preserved one simulated settlement and one pending 835 through restart. Rollback to worker `685b483` and redeployment preserved the exchange. The extra-file test stopped recovery. Repeat the exercise on the proposed release and obtain independent bank, partner and posting evidence before a live restart.
 
 Signed local employee tests covered revoked and expired sessions, same-role workspace changes, independent Finance approval and persistent sign-out. Security still needs to confirm identity registration, grants, external-user exclusion and cutover evidence. Keep live Okta last.
+
+## December 26 · Lane 8 rehearsal
+
+| Item | Local evidence | Outstanding decision |
+| --- | --- | --- |
+| 8.1–8.2 | Two employer queues, twelve competing actions, concurrent acknowledgment, transfer, withdrawal during a delayed read, revocation and closure passed. | Operations must approve owner and backup assignments, deadlines and calendars. |
+| 8.3–8.4 | An incomplete failed job or replay history prevents verification of a signed closure. Repair restores the same closure. | Engineering must confirm retry rules and notification destinations. |
+| 8.5 | Two fresh restore checks passed. A separately compiled worker from main 1f385a68 and the candidate retained 14 submissions, 12 mixed claims, one simulated $125 settlement and one 835. An extra file and an altered unpaid claim were each rejected. | Repeat [rollback](OPERATIONS.md#pilot-incident-and-rollback--rp-1755) on the selected builds. Agree on recovery targets and obtain independent reconciliation. |
+| 8.6 | 210 claims, 165 priced, 240 competing actions, 180 stale responses, 15 remittances and zero dead jobs. The simulated ledger settled $1,875. Mixed-file access and conflicting receipts were checked separately. | Agree on representative volume and latency targets. This is a correctness drill. |
+| 8.7 | Checked interrupted saves, keyboard and touch paths, role controls and layouts at 320, 768 and 1440 pixels. | Complete device acceptance and accessibility review. |
+| 8.8 | All 24 Demo claims passed. Both manual and assisted paths covered returns and rejected responses in both settlement orders. Demo made no service monitor request. | Review presentation scenarios separately from operational acceptance. |
+| 8.9 | Under each remittance timing, 14 baseline comparisons and 11 fault cases passed. Grouped claims reconciled separately. | Keep every gate below open until dated evidence is verified for the exact release. |
 
 ## Launch decision · RP-1755 · December 24, 2026
 

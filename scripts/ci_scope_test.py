@@ -98,6 +98,12 @@ class ValidationScope(unittest.TestCase):
         plan = select("pull_request", set(DRILLS) | {"scripts/recovery.mjs", "apps/web/src/main.tsx", "scripts/stage-schedules.py"})
         self.assertTrue(all(enabled for key, enabled in plan.items() if key != "full"))
 
+    def test_rollback_inputs(self):
+        for name in ("worker-rollback", "worker-rollback.test", "pilot-backup", "registry-backup"):
+            plan = select("pull_request", {f"scripts/{name}.mjs"})
+            self.assertTrue(plan["restore"] and plan["postgres"], name)
+        self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["restore"])
+
     def test_dispatch_restore(self):
         for path in ("apps/api/src/createApiServer.ts", "scripts/operator-lab.mjs",
                      "packages/contracts/src/reportLab.ts", "packages/domain/src/reportLab.ts",
