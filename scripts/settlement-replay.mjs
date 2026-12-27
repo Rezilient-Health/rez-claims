@@ -18,6 +18,21 @@ await sandbox(async ({ url, db }) => {
     readVerifiedArchive: async (hash) => files.get(hash),
   };
   const workspace = tasks.workspace(host);
+  const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+  async function register(bytes) {
+    const sha256 = hash(bytes);
+    files.set(sha256, bytes);
+    const prior = new Set((await receipts.list()).map((row) => row.id));
+    assert.equal(await receipts.record({
+      sourceHash: sha256, sha256, size: bytes.length, archiveRef: sha256 + '.bin',
+    }), 'recorded');
+    const added = (await receipts.list()).filter((row) => !prior.has(row.id));
+    assert.equal(added.length, 1);
+    const { id } = added[0];
+    await register837(receipts, host, id, route);
+    await verifyTestControls(receipts, host);
+    return { id, sha256 };
+  }
   const actor = (role) => ({
     role,
     employeeId: randomUUID(),
@@ -71,18 +86,7 @@ await sandbox(async ({ url, db }) => {
               '*',
           ),
       );
-      const hash = (bytes) => createHash('sha256').update(bytes).digest('hex'),
-        sha256 = hash(bytes);
-      files.set(sha256, bytes);
-      await receipts.record({
-        sourceHash: sha256,
-        sha256,
-        size: bytes.length,
-        archiveRef: sha256 + '.bin',
-      });
-      const id = (await receipts.list())[0].id;
-      await register837(receipts, host, id, route);
-      await verifyTestControls(receipts, host);
+      const { id, sha256 } = await register(bytes);
       const unpaidOriginal = {
         original,
         form,
@@ -118,6 +122,40 @@ await sandbox(async ({ url, db }) => {
           assert.equal(replayed.taskId, current.taskId);
         return current;
       };
+      // A mismatched first read must not reserve the control. Test an unpaid
+      // void separately because that route can otherwise offer confirmation.
+      const voidControl = 'SYN-VOID-' + form;
+      const { id: voidId, sha256: voidHash } = await register(
+        Buffer.from(file(form[3] + '-void').toString().replace('SYN-ORIGINAL', voidControl)),
+      );
+      const voidOriginal = 'SYN-VOID-OLD-' + form;
+      assignments.set(voidId + '/1', {
+        id: voidId, ordinal: 1, sha256: voidHash,
+        unpaidOriginal: { ...unpaidOriginal, original: voidOriginal, payerControl: voidControl },
+      });
+      const voidPrior = { ...prior, payerControl: voidControl, claimId: voidOriginal };
+      for (const [receipt, record] of [[id, prior], [voidId, voidPrior]]) {
+        histories.set(receipt, { history: [{ ...record, claimId: record.claimId + '-OTHER' }] });
+        const conflict = await workspace.process(receipt, 1);
+        assert.equal(conflict.evidence.followup, 'VERIFY_ORIGINAL');
+        assert.equal(conflict.evidence.owner, 'reviewer');
+        assert.ok(!conflict.evidence.unpaidVoid && !conflict.evidence.replacement);
+        assert.equal((await workspace.process(receipt, 1)).taskId, conflict.taskId);
+        assert.equal((await db.query(
+          'SELECT task_id FROM local_original_links WHERE payer_control=$1', [record.payerControl],
+        )).rowCount, 0);
+        histories.set(receipt, { history: [record] });
+      }
+      const voidAssignment = assignments.get(voidId + '/1');
+      assignments.set(voidId + '/1', { id: voidId, ordinal: 1, sha256: voidHash });
+      const unlinked = await workspace.process(voidId, 1);
+      assert.equal(unlinked.evidence.followup, 'VERIFY_ORIGINAL');
+      assert.equal(unlinked.evidence.owner, 'reviewer');
+      assert.ok(!unlinked.evidence.unpaidVoid);
+      assignments.set(voidId + '/1', voidAssignment);
+      const alignedVoid = await workspace.process(voidId, 1);
+      assert.equal(alignedVoid.evidence.followup, 'CONFIRM_VOID');
+      assert.equal(alignedVoid.evidence.unpaidVoid.original, voidOriginal);
       const unpaid = await repeat();
       assert.equal(unpaid.evidence.owner, 'pricing');
       assert.deepEqual(
@@ -161,12 +199,29 @@ await sandbox(async ({ url, db }) => {
       assert.equal(
         (await db.query('select count(*) from local_schedule_tasks where receipt_id=$1', [id]))
           .rows[0].count,
-        '2',
+        '3',
       );
       assert.equal(
         (await db.query('select count(*) from local_ledger_entries')).rows[0].count,
         '0',
       );
+      // The history and bank can agree with each other but identify a different
+      // claim than the archived assignment for this same payer control.
+      const verified = histories.get(id);
+      const conflicting = structuredClone(verified);
+      const other = original + '-OTHER';
+      conflicting.history[0].claimId = other;
+      conflicting.settlement.original = other;
+      conflicting.settlement.posting.original = other;
+      histories.set(id, conflicting);
+      const held = await workspace.process(id, 1);
+      assert.equal(held.evidence.followup, 'VERIFY_ORIGINAL', form + ' conflicting original');
+      assert.equal(held.evidence.owner, 'reviewer');
+      assert.equal((await repeat()).taskId, held.taskId);
+      assert.ok(!held.evidence.exposure && !held.evidence.replacement && !held.evidence.settlement);
+      assert.deepEqual(held.evidence.gate.matches, []);
+      histories.set(id, verified);
+      assert.deepEqual((await repeat()).evidence.exposure.adjustment, adjustment);
       // A missing bank record cannot restore Pricing authority.
       const settled = histories.get(id);
       histories.set(id, { history: [prior] });
@@ -190,7 +245,7 @@ await sandbox(async ({ url, db }) => {
       assert.equal(hash(bytes), sha256);
       console.log(
         form,
-        'stale confirmation rejected before refresh and after recovery, Finance retained ownership through missing history',
+        'conflicting originals held on receipt and settlement, stale confirmation rejected before refresh and after recovery, Finance retained ownership through missing history',
       );
       console.log(
         form,

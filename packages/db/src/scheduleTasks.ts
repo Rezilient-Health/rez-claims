@@ -205,6 +205,12 @@ export function createScheduleTasks(
           const linkedOriginal = followup && candidate && !item.issues.length &&
             item.form === candidate.form && item.prior.length === 1 &&
             item.prior[0] === candidate.payerControl ? candidate.original : undefined;
+          // A settled route may contain only a Finance step. Verify the history
+          // identity separately before exposing amounts or recording a link.
+          const historyLink = history && followup && correctionReview(item, policy, history.history);
+          if (assignment && historyLink && 'original' in historyLink &&
+              historyLink.original !== linkedOriginal)
+            followup = { step: 'VERIFY_ORIGINAL', role: 'reviewer', paymentAllowed: false };
           const unpaidRoute = followup?.step === 'COMPARE_REPLACEMENT' || followup?.step === 'CONFIRM_VOID';
           // History-only workspaces can also return an unpaid route without
           // a managed receipt assignment. Check the same archived claim there.
@@ -301,17 +307,14 @@ export function createScheduleTasks(
           }
           // The policy transaction holds the employer/group lock. A later
           // correction for a different submission cannot reuse an authorization.
-          if (history && followup && followup.step !== 'VERIFY_ORIGINAL') {
-            const link = correctionReview(item, policy, history.history);
-            if (link && 'original' in link) {
-              const priorApproval = await tx.local_dispute_events.findUnique({
-                where: { authorization_key: digest([policy.organization, policy.group, link.original]) },
-                select: { task: { select: { receipt_id: true, ordinal: true } } },
-              });
-              if (priorApproval && (priorApproval.task.receipt_id !== receiptId ||
-                  priorApproval.task.ordinal !== ordinal))
-                followup = { step: 'VERIFY_PRIOR_FINANCES', role: 'finance', paymentAllowed: false };
-            }
+          if (historyLink && 'original' in historyLink && followup && followup.step !== 'VERIFY_ORIGINAL') {
+            const priorApproval = await tx.local_dispute_events.findUnique({
+              where: { authorization_key: digest([policy.organization, policy.group, historyLink.original]) },
+              select: { task: { select: { receipt_id: true, ordinal: true } } },
+            });
+            if (priorApproval && (priorApproval.task.receipt_id !== receiptId ||
+                priorApproval.task.ordinal !== ordinal))
+              followup = { step: 'VERIFY_PRIOR_FINANCES', role: 'finance', paymentAllowed: false };
           }
           // A retry belongs to the same receipt and claim. A second submission
           // needs review even before the first has any financial history.

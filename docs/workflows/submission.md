@@ -21,7 +21,9 @@ I -->|Original| J[Check dependent and professional or facility terms]
 I -->|Replacement or void| K[Require a unique original and settlement history]
 I -->|Interim or late| L[Compare stay and prior bills]
 I -->|Nonpayment| M[Confirm reporting policy]
-K --> V{Prior offset or authorization on another claim?}
+K --> SOURCE{Does scoped history identify the same original as the assigned payer control?}
+SOURCE -->|Missing or conflicting| F1
+SOURCE -->|Yes| V{Prior offset or authorization on another claim?}
 V -->|Yes| N[Finance reviews prior financial effects]
 V -->|No| U{Original linked to a different receipt or claim?}
 U -->|Yes| F1[Claims reviewer verifies original before continuing]

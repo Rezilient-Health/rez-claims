@@ -8,11 +8,24 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1790 · Lane 1 workflow coverage · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 · Lane 2 correction linkage · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 26, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 26 · Lane 2 original claim linkage · RP-1724
+
+Previous · [#473](https://github.com/Rezilient-Health/rez-claims/pull/473) merged and [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52044324834) passed.
+
+Current · A payment history could identify a different original under the same payer control. Finance saw a proposed adjustment on the first read and a hold on retry. The [routing check](workflows/submission.md) now compares the scoped claim identity with the assigned original before creating the link or showing payment evidence. A conflict stays with Claims Review until corrected evidence arrives.
+
+- **2.1–2.3** · The [replay](SCOPE_LANES.md#lane-2-replay-check) holds conflicts on 837P and 837I replacements and voids. A failed first read leaves no payer control reservation. Corrected history restores the signed comparison across changed, added and removed lines.
+- **2.4–2.5** · Conflicting settlement evidence hides the adjustment on the first read. Missing financial history retains Finance ownership. Managed tests cover unpaid voids, repeated offsets and staged remittance.
+- **2.6–2.8** · The schedule inbox drill covers dispute closure, independent authorization, competing submissions and linked 835 evidence. The replay proposed a $4 supplement and a $5 recovery without a ledger posting.
+- **2.9** · Confirm authority for dispute decisions, adjustments, recoveries and deadlines with Finance and the business owner. No production authorization or partner delivery is enabled.
+
+Next · Review the 837 routing revision 368f48f8eb and verify the merged build. Continue with the Lane 3 plan and fee schedule audit after validation.
 
 ## December 26 · Lane 1 decision coverage · RP-1790 and RP-1789
 
