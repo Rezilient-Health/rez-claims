@@ -32,6 +32,7 @@ export async function claimsPatients(tx: Prisma.TransactionClient, claimId?: str
     where: { namespace: 'synthetic-v1', ...(personId ? { id: personId } : {}) },
     orderBy: { person_token: 'asc' },
   });
+  await requireExpectedVisits(tx, people);
   const history = await verifiedEmployerHistory(tx);
   const rows = await tx.$queryRaw<
     {
@@ -127,6 +128,28 @@ const mixedSources = JSON.stringify(
     };
   }),
 );
+
+// A partial restore can lose both the encounter and its link. Start from
+// committed source receipts so surviving rows cannot mask missing visits.
+async function requireExpectedVisits(tx: Prisma.TransactionClient, people: { id: string }[]) {
+  if (!people.length) return;
+  const gaps = await tx.$queryRaw<{ missing: number }[]>`
+    SELECT 1 AS missing
+    FROM jsonb_to_recordset(${mixedSources}::jsonb) sample(digest text, visits jsonb)
+    JOIN inbound_files f ON f.sha256=sample.digest AND f.duplicate_of IS NULL
+    CROSS JOIN LATERAL jsonb_each(sample.visits) expected(segment, visit)
+    JOIN local_claim_people p ON p.person_token=expected.visit->>'memberId'
+    WHERE p.namespace='synthetic-v1' AND p.id=ANY(${people.map(p => p.id)}::uuid[])
+      AND (EXISTS (SELECT FROM audit_events a WHERE a.entity='inbound_file'
+            AND a.action='MIXED_CLAIMS_INDEXED' AND a.entity_id=f.receipt_id)
+        OR EXISTS (SELECT FROM local_mixed_claims c WHERE c.receipt_id=f.receipt_id))
+      AND NOT EXISTS (
+        SELECT FROM local_mixed_claims c JOIN local_mixed_people l ON l.claim_id=c.id
+        WHERE c.receipt_id=f.receipt_id AND c.segment=expected.segment::int AND l.person_id=p.id
+      )
+    LIMIT 1`;
+  if (gaps.length) throw Error('PATIENT_LINK_MISMATCH');
+}
 
 function encounters(personId?: string) {
   // Include a failing row for the expected patient when an encounter was
@@ -233,6 +256,7 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
     ORDER BY (name IS NULL), latest DESC NULLS LAST, id
     LIMIT ${registryPageSize} OFFSET ${directoryPage * registryPageSize}`;
   if (summaries.some((row) => !row.valid)) throw Error('PATIENT_LINK_MISMATCH');
+  await requireExpectedVisits(tx, summaries);
   if (request.revision && summaries[0]?.revision !== request.revision)
     throw Error('REGISTRY_CHANGED');
   if (!summaries.length) {

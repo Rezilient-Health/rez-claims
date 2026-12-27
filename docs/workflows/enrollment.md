@@ -24,10 +24,16 @@ RECORD -->|No| BENEFITS[Benefits checks enrollment before funding]
 SITE -->|No| BASE[Report group or site setup only]
 C[Identify the patient from the 837] --> MIXED{Known mixed submission?}
 MIXED -->|Yes| VERIFY[Check receipt size and every saved visit against its original segment]
-VERIFY --> CHECK
+VERIFY --> COMPLETE{Every expected visit linked to this patient?}
+COMPLETE -->|No| STOP
+COMPLETE -->|Yes| CHECK
 MIXED -->|No| CHECK{Encounter and individual evidence agree?}
 CHECK -->|No| STOP[Withhold the identity link and verify original receipt]
-CHECK -->|Yes| D{Unique enrollment on service date?}
+CHECK -->|Yes| PREVIEW{Mixed routing preview?}
+PREVIEW -->|No| D{Unique enrollment on service date?}
+PREVIEW -->|Yes| TOKEN{Archived patient token matches one person on the dated roster?}
+TOKEN -->|No| F
+TOKEN -->|Yes| D
 IDENTITY --> CHECK
 D -->|Yes| AUDIT{Mixed receipt employer history verified?}
 AUDIT -->|Group audit conflict| WITHHOLD[Admin checks all patients linked to that group. Continue unrelated claims]
@@ -51,7 +57,10 @@ E --> T{Unique route for this system and location?}
 T -->|No| U[Pricing verifies the site and contract for this claim]
 T -->|Yes| V[Compare the dated schedule for this claim]
 U -->|Corrected assignment| E
-D -->|Missing or conflicting| F[Benefits opens the affected claim in Mixed-file holds and checks coverage]
+D -->|No enrollment on date| BOUNDS[Show the closest prior end and next start or no enrollment for this patient]
+D -->|Overlapping| COUNT[Show how many enrollments cover the line without selecting a plan]
+BOUNDS --> F[Benefits opens the affected claim in Mixed-file holds and checks coverage]
+COUNT --> F
 F --> G[Benefits compares dated response with patient record]
 G -->|Verified| H[Return for eligibility recheck]
 G -->|Unresolved| I[Keep hold and document missing evidence]

@@ -49,9 +49,20 @@ export function ReceiptEligibility({ review, receipt, claim, assigned }: Origin 
       <span>{review.outcome === 'Roster update required' && review.lines.some(line => line.providerReview)
         ? 'Benefits must obtain an updated roster and verify provider participation for each flagged date.'
         : next[review.outcome]}</span>
-      {review.lines.map(({lineNo, date, group, plan, roster, verifiedThrough, providerReview, evidence, issue, routes, site}) => (
+      {review.lines.map(({lineNo, date, group, plan, roster, verifiedThrough, providerReview, enrollmentGap, evidence, issue, routes, site}) => (
         <div key={lineNo}>
           <b>Line {lineNo} · {date}</b>
+          {enrollmentGap && <strong>
+            {enrollmentGap.matches > 1
+              ? `${enrollmentGap.matches} enrollments cover this date. Verify which applies.`
+              : enrollmentGap.previousEnd && enrollmentGap.nextStart
+                ? `Coverage ended ${enrollmentGap.previousEnd} and resumes ${enrollmentGap.nextStart}.`
+                : enrollmentGap.previousEnd
+                  ? `Coverage ended ${enrollmentGap.previousEnd}. Verify renewal.`
+                  : enrollmentGap.nextStart
+                    ? `Coverage starts ${enrollmentGap.nextStart}. Verify the effective date.`
+                    : 'No enrollment recorded for this patient.'}
+          </strong>}
           {group && <span>{group} · {plan}</span>}
           {roster && <span>Roster · {roster}</span>}
           {verifiedThrough && <span>Verified through {verifiedThrough}</span>}

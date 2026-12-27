@@ -18,11 +18,31 @@ export function mixedEligibility(
     personId: string): MixedEligibility => {
     const dates = claim.lines.map(l => l.serviceDate);
     const combined = resolve({ personId, dates });
+    // Only the affected patient's adjacent boundaries belong in a gap finding.
+    // Do not disclose another enrollment's plan, group, member or subscriber IDs.
+    const terms = history?.filter(r => r.action === 'add_coverage' && r.personId === personId);
     const lines = claim.lines.map(({ lineNo, serviceDate: date }): Line => {
       const line = { lineNo, date };
       if (!history) return { ...line, issue: 'History unavailable' };
       const coverage = resolve({ personId, dates: [date] });
-      if ('reason' in coverage) return { ...line, issue: coverage.reason };
+      if ('reason' in coverage) {
+        const issue = coverage.reason;
+        if (issue !== 'No coverage' && issue !== 'Overlapping coverage') return { ...line, issue };
+        let matches = 0;
+        let previousEnd: string | undefined;
+        let nextStart: string | undefined;
+        for (const term of terms ?? []) {
+          if (term.action !== 'add_coverage') continue;
+          if (term.end < date) {
+            if (!previousEnd || term.end > previousEnd) previousEnd = term.end;
+          } else if (term.start > date) {
+            if (!nextStart || term.start < nextStart) nextStart = term.start;
+          } else matches++;
+        }
+        return { ...line, issue, enrollmentGap: matches ? { matches } : {
+          matches, ...(previousEnd && { previousEnd }), ...(nextStart && { nextStart }),
+        } };
+      }
       const { group, plan } = coverage;
       if (claim.syntheticParties && claim.syntheticParties.groupNumber !== group)
         return { ...line, group, plan, issue: 'Group conflict' };

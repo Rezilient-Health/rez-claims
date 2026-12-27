@@ -17,6 +17,27 @@ function remit(control, trace, clp, payerControl = 'SYN-ORIGINAL') {
 }
 import assert from 'node:assert/strict';
 
+// SchedulePanel mounts only after the verified overview. Give that read the
+// same deadline as Queue.tsx, then retain the standard UI interaction timeout.
+// Fail on the first rejected read, even if the app would poll again.
+export async function openScheduleQueue(page, employee) {
+  const origin = new URL(page.url()).origin;
+  const read = (path, timeout) => page.waitForResponse(
+    r => r.url() === origin + path && r.request().method() === 'GET', { timeout },
+  );
+  const [session, overview, inbox] = await Promise.all([
+    read('/api/session', 6000),
+    read('/api/operations', 35000),
+    read('/api/schedule-inbox', 41000),
+    page.goto(origin + '/'),
+  ]);
+  assert.equal(session.status(), 200);
+  if (employee) assert.equal((await session.json()).workspaceKey, employee.workspaceKey);
+  assert.equal(overview.status(), 200);
+  assert.equal(inbox.status(), 200);
+  return inbox.json();
+}
+
 export async function verifyAdjustment({
   history,
   alternate,
@@ -54,7 +75,7 @@ export async function verifyAdjustment({
   assert.equal(zero.exposure.adjustment, undefined);
   assert.equal(zero.exposure.chain, undefined);
   selectActor(finance);
-  await page.reload();
+  await openScheduleQueue(page, finance);
   await panel.locator('.schedule-row').filter({ hasText: zero.taskId.slice(0, 8) }).click();
   await panel.getByText(/Verify why a bank entry exists/).waitFor();
   assert.equal(await panel.getByText(/Replacement · Supplement/).count(), 0);
@@ -71,7 +92,7 @@ export async function verifyAdjustment({
   assert.equal(conflict.exposure.adjustment, undefined);
   assert.equal(conflict.exposure.chain, undefined);
   selectActor(finance);
-  await page.reload();
+  await openScheduleQueue(page, finance);
   await panel.locator('.schedule-row').filter({ hasText: conflict.taskId.slice(0, 8) }).click();
   await panel.getByText(/Verify the bank trace and original amount/).waitFor();
   assert.equal(await panel.getByText(/835 correction ·/).count(), 0);
@@ -119,7 +140,7 @@ export async function verifyAdjustment({
   }
   const reopen = async (employee, label) => {
     selectActor(employee);
-    await page.reload();
+    await openScheduleQueue(page, employee);
     const row = panel.locator('.schedule-row').filter({ hasText: recovery.taskId.slice(0, 8) });
     await row.getByText('Replacement · Recovery', { exact: true }).waitFor();
     await row.getByText(label, { exact: true }).waitFor();
@@ -152,7 +173,7 @@ export async function verifyAdjustment({
       const held = (await workspace.inbox(independent)).rows.find(r => r.taskId === recovery.taskId);
       assert.equal(held.reason, 'VERIFY_DISPUTE_HISTORY');
       assert.deepEqual(held.disputes, []);
-      await page.reload();
+      await openScheduleQueue(page);
       await panel.locator('.schedule-row').filter({ hasText: 'Verify the dispute history' }).click();
       await panel.getByText('Dispute history could not be verified').waitFor();
       assert.equal(await panel.getByLabel('Dispute decision').count(), 0);
@@ -207,7 +228,7 @@ export async function verifyAdjustment({
     ...directDecision, sequence: 2, decision: 'DECLINE', reference: 'SYN-DIRECTD',
   });
   selectActor(other);
-  await page.reload();
+  await openScheduleQueue(page, other);
   await panel.locator('.schedule-row').filter({ hasText: direct.taskId.slice(0, 8) }).click();
   const menu = panel.getByLabel('Dispute decision');
   const archived = panel.locator('.declined-evidence').filter({ hasText: 'SYN-DIRECTP' });
@@ -301,7 +322,7 @@ export async function verifyAdjustment({
   await assert.rejects(workspace.command(finance, { ...decision, sequence: 1 }));
   const open = async (actor) => {
     selectActor(actor);
-    await page.reload();
+    await openScheduleQueue(page, actor);
     await panel
       .locator('.schedule-row')
       .filter({ hasText: task.taskId.slice(0, 8) })
@@ -548,7 +569,7 @@ export async function verifyPostingOnly(workspace,id,history,finance,other,prici
   await assert.rejects(workspace.command(pricing,cmd));
   for(const changes of [{confirmed:false},{sequence:2},{requestId:fresh.taskId},{action:'STAGE_CORRECTION'}])
     await assert.rejects(workspace.command(finance,{...cmd,...changes}));
-  await page.reload();
+  await openScheduleQueue(page);
   await panel.locator('.schedule-row').filter({hasText:fresh.taskId.slice(0,8)}).click();
   const button=panel.getByRole('button',{name:'Confirm corrected posting'});
   await button.waitFor();
@@ -578,7 +599,7 @@ export async function verifyPostingOnly(workspace,id,history,finance,other,prici
   assert.ok(!csv.includes('SYN-AFTER')&&!csv.includes('STAGE_CORRECTION'));
 
   assert.equal((await db.query("SELECT count(*) FROM audit_events WHERE entity_id=$1 AND action='CONFIRM_POSTING' AND employee_role='finance'",[fresh.taskId])).rows[0].count,'1');
-  await page.reload();
+  await openScheduleQueue(page);
   await panel.locator('.schedule-row').filter({hasText:fresh.taskId.slice(0,8)}).click();
   await panel.getByText(/Finance must review a separate/).waitFor();
   assert.equal(await button.count(),0);

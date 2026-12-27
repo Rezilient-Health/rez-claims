@@ -4,15 +4,27 @@
 
 [Detailed work items by lane](SCOPE_LANES.md)
 
-[Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
+[Build order and Jira coverage](BUILD_GOAL.md) · Plan comparison checks passed on main. Production publication stays disabled.
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1788 · Lane 3 plan and schedule checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1732 · Lane 4 identity, eligibility and pricing · local verification** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 27, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 27 · Lane 4 identity, eligibility and pricing · RP-1732
+
+Previous · [#475](https://github.com/Rezilient-Health/rez-claims/pull/475) merged at fa66583c and [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52150302866) passed.
+
+Current · [Lane 4 verification](SCOPE_LANES.md#lane-4-verification) covers all eleven items. A partial restore could hide a dependent visit. Swapping two encounters under the same family could select the wrong schedule. Both conditions now block the affected record. Benefits can see the service date and nearest enrollment boundaries or overlap count. The revised [enrollment diagram](workflows/enrollment.md) requires separate approval.
+
+QA · In Operations open a held mixed receipt as Benefits. Check a service between two coverage periods and a service with two matches. Compare the dates with the patient record at phone and desktop widths. Verify that no schedule is selected for an ambiguous identity and that an unrelated subscriber remains accessible. Review the same evidence with assistance off.
+
+Status · 605 local checks and 13 database integration tests passed. The mixed batch produced two independent visit amounts and withheld both unresolved line amounts. No financial entries were created. [Identity and pilot boundaries](DECISIONS.md#identity-and-pilot-boundaries) remain open.
+
+Next · Validate recovery and review the combined change. After main validation, verify independent funding and payee controls in Lane 5.1, RP-1750.
 
 ## December 27 · Lane 3 plan and fee schedule checks · RP-1788
 

@@ -15,7 +15,8 @@ import { browserSandbox } from './lab-db.mjs';
 const bytes = mixedFixture();
 const { companions } = JSON.parse(bytes.toString());
 const period = { start: '2026-01-01', end: '2026-12-31' };
-const enrollments = companions.map((_, i) => ({
+const enrollments = companions.map(({ companion }, i) => ({
+  patientToken: companion.memberId,
   ...period,
   issuer: 'SYN-I',
   group: i === 1 ? 'SYN-B' : 'SYN-A',
@@ -75,6 +76,11 @@ await browserSandbox(async ({ url, root: base, db }) => {
         ['SYN-A', 'SYN-V2', 'SYN-FA', 1],
       ],
     );
+    const swapped = structuredClone(inputs);
+    swapped[0].encounter = inputs[2].encounter;
+    const mismatched = await review(swapped);
+    assert.equal(mismatched.claims[0].reason, 'IDENTITY_CONFLICT');
+    assert.deepEqual(mismatched.claims.slice(1), baseline.claims.slice(1));
     const missing = structuredClone(inputs);
     delete missing[0].encounter.individual;
     const held = await review(missing);
@@ -282,7 +288,11 @@ await browserSandbox(async ({ url, root: base, db }) => {
       south.version = 'SYN-LAB-SOUTH';
       south.entries[0].rateCents = 13500;
       await directory.importReference(south);
+      await directory.operate({action:'add_coverage', group:'SYN-E', plan:'SYN-PLAN-0', revision:4,
+        ...period, end:'2026-04-09', eligibilityId:'SYN-FAMILY', individual:'SYN-IND-2',
+        personId:detail.claims[2].claimsPatientId});
       const comparisons = await compare();
+      assert.deepEqual(comparisons[2].lines[0].enrollmentGap, {matches:0, previousEnd:'2026-04-09'});
       assert.deepEqual(comparisons.map(c => c.outcome), ['Site required',process.argv.includes('--stale') ? 'Roster update required' : 'Eligibility check failed','No coverage']);
       const assignments = async role => (await receipts.mixedQueue(role)).rows.map(r => [r.claim, r.outcome]);
       assert.deepEqual(await assignments('benefits'), [
@@ -874,6 +884,41 @@ await browserSandbox(async ({ url, root, db }) => {
     );
     console.log('Repeat sample import and no-overwrite conflict passed.');
   } finally {
+    await receipts.close();
+  }
+});
+
+// Simulate a partial restore where an encounter and its link are both absent.
+// An intact sibling claim must not make the dependent's shorter history look valid.
+await browserSandbox(async ({ url, root, db }) => {
+  const receipts = createReceiptStore(url);
+  const local = createLocalClaims(url);
+  try {
+    const family = await loadMixedSample(root, receipts, 'family');
+    const { claims } = await receipts.detail(family.original);
+    const history = (index) => local.registryPage({ mode: 'claim', claim: claims[index].claimId, historyPage: 0 });
+    const child = await history(1);
+    const subscriber = await history(5);
+    assert.equal(child.historyTotal, 5);
+    await db.query('BEGIN');
+    try {
+      await db.query('ALTER TABLE local_mixed_people DISABLE TRIGGER preserve_mixed_person');
+      await db.query('ALTER TABLE local_mixed_claims DISABLE TRIGGER preserve_mixed_claim');
+      await db.query('DELETE FROM local_mixed_people WHERE claim_id=$1', [claims[0].claimId]);
+      await db.query('DELETE FROM local_mixed_claims WHERE id=$1', [claims[0].claimId]);
+      await db.query('ALTER TABLE local_mixed_claims ENABLE TRIGGER preserve_mixed_claim');
+      await db.query('ALTER TABLE local_mixed_people ENABLE TRIGGER preserve_mixed_person');
+      await db.query('COMMIT');
+    } catch (error) {
+      await db.query('ROLLBACK');
+      throw error;
+    }
+    await assert.rejects(history(1), /PATIENT_LINK_MISMATCH/);
+    await assert.rejects(local.patients(claims[1].claimId), /PATIENT_LINK_MISMATCH/);
+    assert.deepEqual(await history(5), subscriber);
+    assert.equal((await db.query('SELECT count(*)::int n FROM local_mixed_claims')).rows[0].n, 5);
+  } finally {
+    await local.close();
     await receipts.close();
   }
 });

@@ -114,6 +114,26 @@ RP-1731–1740 · Risks R01–R03, R06–R08, R15
 
 **Exit test** — Process a mixed employer and dependent batch with clean, unsupported and ambiguous lines. Verify each financial result independently and keep unauthorized cases held.
 
+### Lane 4 verification
+
+December 27, 2026 · Synthetic evidence only. The ticket and acceptance package for each check appear above. Manual and assisted review use the same holds and require an authorized person to confirm a decision.
+
+| Item | Evidence and expected result | Owner and open decision |
+| --- | --- | --- |
+| Item 4.1 | `mixed-receipt-drill.mjs` removes both a visit and its link. Withhold the incomplete history and preserve independent subscriber access. | Benefits and Privacy · R15 |
+| Item 4.2 | `mixed-dependent-proof.mjs` swaps two encounters. Hold mismatched identities before selecting a schedule. | Benefits · R15 |
+| Item 4.3 | `mixedEligibility.test.ts` and the mixed receipt browser drill verify inclusive dates, gaps, overlaps and stale evidence. Show only the affected patient's coverage boundaries. | Benefits · R06, R15 |
+| Item 4.4 | `submission.test.mjs` and `roster-reply-browser.mjs` distinguish billing, rendering and attending participation and retain the dated reply. | Benefits · R15 |
+| Item 4.5 | `provider-review-browser.mjs` verifies the recipient independently. An NPI and TIN match alone cannot authorize a payment. | Finance · R01–R03 |
+| Item 4.6 | Schedule gate and inbox tests verify scoped methods and separate reviewers. Unsupported methods remain held. | Finance, Pricing role · R06–R07 |
+| Item 4.7 | Duplicate review and acknowledgment drills preserve the compared pair and isolate rejected responses from unrelated confirmations. | Claims Review and Integration · R08 |
+| Item 4.8 | Investigation, specialist return and plan rule drills retain the hold after a finding. Check the rule and supporting evidence separately from a corrected rate requiring repricing. | Claims Review, Benefits and Finance · R06–R08 |
+| Item 4.9 | Benefit lab tests and the copay browser drill check individual and family limits, late services, reversals and rollover without assigning liability. | Benefits · R06 |
+| Item 4.10 | Balance tests reject one-cent changes. All 13 individual holds block approval. The local worker checks both remittance timings. | Claims Review and Finance · R06–R08 |
+| Item 4.11 | [Decision owners and required evidence](DECISIONS.md#identity-and-pilot-boundaries) remain open. Keep live identity linking and unsupported processing disabled. | Initiative owner · R01–R03, R06–R08, R15 |
+
+**Mixed batch exit result** · Each $300 visit used its own schedule. The first allowed $125 with a $175 adjustment. The second allowed $110 with a $190 adjustment. The ambiguous $50 lab line and unsupported $600 facility line had no payable or adjustment amount. Neither became a zero-payment decision. The comparison created no postings.
+
 ## 5. Funding, bank payments, 835 and Epic reconciliation
 
 RP-1746–1748, RP-1750–1752, RP-1754, RP-1803 · Risks R01–R05, R09, R11–R12
