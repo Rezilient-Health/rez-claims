@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { createApiServer } from '@rez-claims/api';
 import { matchesTimeline } from '@rez-claims/contracts';
 import { verifyPostingCase } from './posting-followup.mjs';
 import assert from 'node:assert/strict';
@@ -72,6 +74,27 @@ await sandbox(async (lab) => {
     const b = 'facility';
     await check(1, 500000, 0, 0, 0, 0);
     for (const name of [a, b]) await store.command(await command(name, 'approve'), 'reviewer');
+    // A partial response that omits the entire journal must block export
+    // just as an explicit null journal does. Restore evidence without edits.
+    const approved = await snapshot();
+    const { ledger, ...partialRun } = approved;
+    let result = partialRun;
+    const server = createApiServer(undefined, undefined, { ...store, list: async () => [result] });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const download = () => fetch('http://127.0.0.1:' + server.address().port + '/api/payment-register.csv?batch=' + batch);
+      for (result of [partialRun, { ...partialRun, ledger: null }]) {
+        const response = await download();
+        assert.equal(response.status, 409);
+        assert.equal(response.headers.has('content-disposition'), false);
+        assert.equal(registerOnHold(result), true);
+      }
+      result = approved;
+      assert.equal((await download()).status, 200);
+    } finally {
+      await new Promise(resolve => server.close(resolve));
+    }
     const items = (await Promise.all([claim(a), claim(b)])).map(({ id, version }) => ({ id, version }));
     const group = { action: 'group', batch, total: 52500, items };
     await assert.rejects(store.operate({ ...group, total: 52501 }));
@@ -305,6 +328,8 @@ await sandbox(async (lab) => {
     disputedClose(c => { file(c).respondedAt = '2020-01-01T00:00:00Z'; });
     disputedClose(c => { step(c, 'RECONCILE').at = '2999-01-01T00:00:00Z'; });
     disputedClose((c, sibling) => { step(sibling, 'SETTLE').bank_reference = settle.bankReference.toUpperCase(); });
+    disputedClose((c, sibling) => { sibling.id = c.id.toUpperCase(); });
+    disputedClose((c, sibling) => { sibling.id = settle.bankReference.toUpperCase(); });
     disputedClose((c, sibling) => { file(sibling).id = file(c).id; });
     disputedClose((c, sibling) => { file(sibling).sha256 = file(c).sha256; });
     const early = structuredClone(reconciled);

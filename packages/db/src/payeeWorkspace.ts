@@ -149,6 +149,7 @@ export function payeeWorkspace(
         const uniqueSignoff = async (id: string) =>
           (await tx.audit_events.count({ where: { entity: 'schedule_task', entity_id: id } })) === 1;
         if (
+          task.policy_revision !== policy.revision ||
           review.event.actor !== 'pricing' ||
           review.event.employee_role !== 'pricing' ||
           !review.event.employee_id ||
@@ -184,6 +185,7 @@ export function payeeWorkspace(
             approval.outcome !== 'CONFIRM_PROVIDER' ||
             approval.task.receipt_id !== receipt_id ||
             approval.task.ordinal !== ordinal ||
+            approval.task.policy_revision !== policy.revision ||
             approval.task.policy_hash !== task.policy_hash ||
             approval.task.revision >= task.revision ||
             approval.event.entity !== 'schedule_task' ||

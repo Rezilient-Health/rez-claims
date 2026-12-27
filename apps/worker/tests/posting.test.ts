@@ -282,6 +282,17 @@ for (const form of ['837I', '837P'] as const)
       };
       const inspect = (evidence: unknown, original = originalReport) =>
         inspectTestPosting(files, batch, profile, { ...scope, originalReport: original }, evidence);
+      // A restored report can have a current digest but contradict its
+      // preserved Finance comparison. Do not attach that amount to a reversal.
+      const inconsistent = structuredClone(stored);
+      inconsistent.data.source = inconsistent.result.source = 'SYN-INCONSISTENT';
+      inconsistent.data.rows[0].posted--;
+      const restored = Buffer.from(JSON.stringify(inconsistent));
+      await files.archive('posting-SYN-INCONSISTENT.json', restored);
+      await assert.rejects(inspect({ ...reverse, source: 'SYN-RECHECK' }, {
+        source: inconsistent.data.source,
+        sha256: createHash('sha256').update(restored).digest('hex'),
+      }), /INVALID_REVERSAL_SOURCE/);
       const secondScope = { ...scope, employee: 'SYN-SECOND', originalReport };
       for (const source of [scope.employee, secondScope.employee])
         await assert.rejects(

@@ -6,7 +6,7 @@ Packet[Offline Finance review for the candidate and environment] --> Evidence{Se
 Evidence -->|Missing, declined or stale| Block[Request dated owner evidence and keep release on hold]
 Evidence -->|References current| VerifySource[Check original record and signer authority. Deployment remains on hold]
 VerifySource --> FinanceEvidenceRecord[Record independent review separately. No payment authority from the packet]
-A[Pricing confirms original service comparison. Payment stays blocked] --> SIGN{One verified audit record for each required decision?}
+A[Pricing confirms original service comparison. Payment stays blocked] --> SIGN{Each required review has one audit record and matches the active policy version and hash?}
 SIGN -->|No| AUDIT[Pricing or Benefits verifies its findings. Finance reconciles enrollment history. Withhold recipient and funding details]
 AUDIT --> K
 SIGN -->|Yes| BR{Required Benefits findings match archived lines and active roster?}
@@ -54,7 +54,9 @@ S -->|Yes| Scope{One directory revision across all payees in each scope?}
 Scope -->|No| K
 Scope -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
 T1 -->|No| K
-T1 -->|Yes| B[Group eligible payments by verified account, payee and batch]
+T1 -->|Yes| IDS{Claim IDs valid and unique across all payment states regardless of UUID case?}
+IDS -->|No| CONFLICT[Finance reconciles claim references before any batch approval] --> K
+IDS -->|Yes| B[Group eligible payments by verified account, payee and batch]
 B --> SINGLE{One run per employer account, payee and batch across mappings?}
 SINGLE -->|No| SPLIT[Finance checks the grouping conflict without combining or paying claims] --> K
 SINGLE -->|Yes| GRANT{Same independent Finance approver still authorized at comparison?}
@@ -92,6 +94,10 @@ T -->|Missing, repeated fields or conflicting amount| U[Finance holds funds and 
 U --> T
 T -->|Rejected| H
 T -->|Accepted or settled| I[Track bank trace and remittance]
+I --> Follow[Pin original claim, version, reference and Finance signer during settlement, reconciliation or return lookup]
+Follow --> Active{Bank proof matches and originating session still authorized at commit?}
+Active -->|No| Denied[Keep prior state. Refresh bank evidence and access]
+Active -->|Yes| Posted[Record the decision once with the original signer]
 A -.->|Separate connector check only| TEST[Separate test transfer rehearsal. No claims] --> LOOK{Unique test lookup for the same reference and amount?}
 LOOK -->|Missing proof or conflicting receipt| UNKNOWN[Keep outcome unknown. Check the original reference without resubmitting]
 LOOK -->|Exact acceptance| RECEIPT[Show verified test receipt only]

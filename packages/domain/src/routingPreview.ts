@@ -270,15 +270,21 @@ export function previewFunding(rows: readonly Candidate[], mode: FundingMode) {
   const seen = new Set<string>(),
     duplicates = new Set<string>();
   for (const row of rows) {
-    if (seen.has(row.id)) duplicates.add(row.id);
-    seen.add(row.id);
+    // Match the batch approval check, including claims already paid or reserved.
+    const id = row.id.trim().toLowerCase();
+    if (seen.has(id)) duplicates.add(id);
+    seen.add(id);
   }
   for (const [i, row] of pending.entries()) {
     const route = routes[i]!;
     const item = { id: row.id, scenario: row.scenario };
     const amount = row.review?.total;
     const hold = (owner: string, reason: string) => exceptions.push({ ...item, owner, reason });
-    if (duplicates.has(row.id)) {
+    if (!row.id || row.id.trim() !== row.id) {
+      hold('Finance', 'Verify claim reference');
+      continue;
+    }
+    if (duplicates.has(row.id.toLowerCase())) {
       hold('Finance', 'Duplicate claim reference');
       continue;
     }

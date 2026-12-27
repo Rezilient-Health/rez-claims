@@ -2372,7 +2372,10 @@ export function createLocalClaims(
         { isolationLevel: 'RepeatableRead' },
       );
     },
-    async operate(input: OpsCommand, employee?: EmployeeAudit, authorized?: () => Promise<boolean>) {
+    async operate(selected: OpsCommand, operator?: EmployeeAudit, authorized?: () => Promise<boolean>) {
+      // A return lookup must stay bound to the original claim and signer.
+      const input = { ...selected };
+      const employee = operator && { ...operator };
       const confirmSession = async () => {
         if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
       };
@@ -3512,8 +3515,12 @@ export function createLocalClaims(
         }
       });
     },
-    async command(command: LocalCommand, role: Operator = 'sandbox', employee?: EmployeeAudit,
+    async command(selected: LocalCommand, role: Operator = 'sandbox', operator?: EmployeeAudit,
       authorized?: () => Promise<boolean>) {
+      // Snapshot the selection before bank I/O. The originating session and
+      // persisted claim are still checked independently at each gate.
+      const command = { ...selected };
+      const employee = operator && { ...operator };
       if (employee && employee.role !== role) throw Error('ROLE_DENIED');
       if (!allowed(role, command.action)) throw Error('ROLE_DENIED');
       if (command.action === 'retry') {
@@ -3550,14 +3557,9 @@ export function createLocalClaims(
         return;
       }
       if (bank && command.action === 'initiate') {
-        // The caller can refresh the selected claim during bank I/O. Keep
-        // inspection, authorization and the receipt on the original request.
-        // The live grant and persisted claim are still checked at each gate.
-        const instruction = { ...command };
-        const signer = employee && { ...employee };
         await dispatchReserved(bank, (step) =>
           db.$transaction(async (tx) => {
-            const result = await applyClaim(tx, instruction, undefined, role, signer, step);
+            const result = await applyClaim(tx, command, undefined, role, employee, step);
             // Access may change during lookup or balance retrieval. Roll back an
             // unsigned authorization before any POST. Once authorized, retain
             // the bank response even if the initiating session has ended.

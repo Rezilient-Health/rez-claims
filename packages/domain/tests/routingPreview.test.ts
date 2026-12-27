@@ -237,6 +237,25 @@ test('only verified unpaid approvals enter the proposal, with no fallback payee 
     0,
   );
 });
+test('funding preview holds repeated claim IDs across payment states and ignores UUID case', () => {
+  const id = 'a677ab6b-049b-4f54-a874-3e56324eaa3a';
+  const pending = { ...approvals[0]!, id };
+  const separate = approvals[1]!;
+  for (const payment of ['NONE', 'RESERVED', 'SETTLED', 'RETURNED']) {
+    const copy = { ...pending, id: id.toUpperCase(), payment };
+    const result = previewFunding([copy, separate, pending], 'Mixed employers');
+    assert.deepEqual(result.groups.flatMap(g => g.items.map(i => i.id)), [separate.id]);
+    assert.deepEqual(result.exceptions.map(e => e.id), payment === 'NONE' ? [copy.id, id] : [id]);
+    assert.ok(result.exceptions.every(e => e.owner === 'Finance' && e.reason === 'Duplicate claim reference'));
+    assert.equal(fundingCheck(result, new Map()).status, 'Resolve claim exceptions');
+  }
+  for (const invalid of ['', ' ', id + ' ']) {
+    const result = previewFunding([{ ...pending, id: invalid }], 'Mixed employers');
+    assert.equal(result.groups.length, 0);
+    assert.equal(result.exceptions[0]?.reason, 'Verify claim reference');
+  }
+});
+
 test('multiple payees share one balance and surplus cannot cross employers', () => {
   const review = previewFunding(approvals, 'Mixed employers');
   const inputs = new Map<string, string>();

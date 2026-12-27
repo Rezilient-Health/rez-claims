@@ -261,6 +261,13 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
         throw Error('OBJECT_CONTENT_CONFLICT');
     }
     if (outstanding.size) throw Error('VERIFY_PUBLICATION');
+    // A pickup can remove the last outbound copy. After a partial restore
+    // even a clock alone signals a prior release with an unknown trace.
+    // Block new controls too until Finance can account for that trace.
+    for (const key of keys) {
+      const delivery = /^delivery-([0-9]{9})-(?:clock|pickup|reply)\.json$/.exec(key);
+      if (delivery && !byControl.has(delivery[1]!)) throw Error('VERIFY_PUBLICATION');
+    }
   }
 
   async readDeliveryRecord(key: string): Promise<Buffer | null> {

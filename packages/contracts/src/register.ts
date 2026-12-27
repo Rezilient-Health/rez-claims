@@ -91,11 +91,20 @@ export function registerHoldReason(batch: LocalRuns[number]) {
   const approval =
     batch.claims.some((c) => c.approvalAuditIssue) ||
     batch.reservationGroups?.some((group) => !group.verified);
-  const bank = batch.claims.some((c) => c.bankIssue && !c.approvalAuditIssue);
+  // The claim UUID doubles as the remittance trace. A balanced ledger can
+  // still contain ambiguous references after a partial restore.
+  const traces = new Set(batch.claims.map(c => c.id.toLowerCase()));
+  const bank = traces.size !== batch.claims.length || batch.claims.some(c =>
+    (c.bankIssue && !c.approvalAuditIssue) ||
+    (c.bankDispatch && c.bankDispatch.state !== 'PENDING' && traces.has(c.bankDispatch.reference.toLowerCase())) ||
+    c.events.some(e =>
+      (e.bank_reference && traces.has(e.bank_reference.toLowerCase())) ||
+      (e.action === 'PAYMENT_RETURNED' && e.evidence_ref && traces.has(e.evidence_ref.toLowerCase()))));
   if (bank && approval) return 'approval, reservation and bank records';
   if (bank) return 'bank history and payment references';
   if (approval) return 'approval and reservation records';
-  if (batch.ledger !== undefined && !ledgerMatches(batch)) return 'ledger postings and claim history';
+  if (!batch.ledger) return 'ledger availability';
+  if (!ledgerMatches(batch)) return 'ledger postings and claim history';
   return null;
 }
 
