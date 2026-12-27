@@ -95,7 +95,8 @@ export function registerHoldReason(batch: LocalRuns[number]) {
   if (bank && approval) return 'approval, reservation and bank records';
   if (bank) return 'bank history and payment references';
   if (approval) return 'approval and reservation records';
-  if (batch.ledger !== undefined && !ledgerMatches(batch)) return 'ledger postings and claim history';
+  if (!batch.ledger) return 'ledger availability';
+  if (!ledgerMatches(batch)) return 'ledger postings and claim history';
   return null;
 }
 

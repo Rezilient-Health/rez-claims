@@ -2,7 +2,9 @@
 
 ```mermaid
 flowchart TD
-Funding{Opening or replenishment matches journal and Finance audit?} -->|No| Pause[Withhold balances and verify funding for the entire account]
+Journal{Run ledger present with verified balances?} -->|No| Missing[Pause totals and payment register downloads. Finance verifies the ledger before retrying]
+Missing --> Journal
+Journal -->|Yes| Funding{Opening or replenishment matches journal and Finance audit?} -->|No| Pause[Withhold balances and verify funding for the entire account]
 Pause --> Funding
 Funding -->|Yes| Chain{Same claim and full amount in order from reservation through each recorded step?}
 Chain -->|No| Pause
