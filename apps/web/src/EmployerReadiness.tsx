@@ -4,7 +4,7 @@ import { employerPeriod } from '@rez-claims/domain/routing-preview';
 
 const actions: Record<string, string> = {
   networkChanged: 'The provider network changed. Check each network period separately.',
-  scheduleChanged: 'The fee schedule changed. Check each schedule period separately.',
+  scheduleChanged: 'The fee schedule changed. Verify both versions with Finance.',
   contractChanged: 'The contract changed. Verify the applicable terms with Finance.',
   fundingChanged: 'The funding account changed. Confirm the dated assignment with Finance.',
   comparisonOff: 'Claim comparison is off. Verify the dated site assignment with Admin.',
@@ -68,7 +68,7 @@ export function EmployerReadiness({
       <p>
         Choose a site and claim type to check whether one network, contract, fee schedule and
         funding account cover all selected dates.
-        These checks do not enable processing or payments.
+        This checks assignments only. Verify the roster with Benefits and schedule contents with Finance before use. Processing and payments stay off.
       </p>
       <div className="op-fields">
         <label>
@@ -133,6 +133,7 @@ export function EmployerReadiness({
               <strong>{result.clear ? (form ? 'Claim comparison setup verified' : 'Sample setup checks passed') : 'Setup needs review'}</strong>{' '}
               · {group}
             </p>
+            {site && <p>Selected site · <strong>{site}</strong></p>}
             {result.windows.map((window) => (
               <div key={window.date}>
                 <p>

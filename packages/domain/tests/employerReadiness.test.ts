@@ -218,3 +218,26 @@ test('claim and Admin comparisons agree on intervening site changes for both for
     }
   }
 });
+
+test('financial changes remain visible with comparison off at either end or a missing first day', () => {
+  const comparison = { forms: 'BOTH', network: 'SYN-N1', confirmed: true } as const;
+  for (const form of ['PB', 'HB_OUTPATIENT'] as const) {
+    for (const offFirst of [true, false]) {
+      const first = { ...route, end: '2026-06-30', ...(offFirst ? {} : { comparison }) };
+      const last = { ...route, start: '2026-07-01', ...(offFirst ? { comparison } : {}),
+        schedule: 'SYN-V2', contract: 'SYN-C2', funding: 'SYN-F2' };
+      for (const from of ['2025-12-31', first.end]) {
+        const args = [[registration, member, last, first] as EmployerChange[], group, from, last.start, group, 'admin', route] as const;
+        const result = employerPeriod(...args, { form });
+        assert.equal(result.clear, false);
+        assert.equal(result.windows?.filter(w => w.gaps.includes('comparisonOff')).length, 1);
+        assert.deepEqual(result.windows?.at(-1)?.changes, {
+          scheduleChanged: { initial: route.schedule, current: last.schedule },
+          contractChanged: { initial: route.contract, current: last.contract },
+          fundingChanged: { initial: route.funding, current: last.funding },
+        });
+        assert.deepEqual(employerPeriod(...args).windows?.at(-1)?.changes, {});
+      }
+    }
+  }
+});
