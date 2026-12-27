@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Certification,
   CertificationLog,
+  certificationIdIssue,
   certificationCases,
   certificationPreparation,
   certificationFollowUp,
@@ -353,8 +354,8 @@ function RecordPanel({
               base: log.length,
             });
             if (!parsed.success) return setError('Check the date, references and confirmation.');
-            if (parsed.data.action !== 'prepare' && stream.references.has(parsed.data.reference))
-              return setError('This evidence ID was already recorded. Use a new ID for this result or reply.');
+            const issue = certificationIdIssue(stream, parsed.data);
+            if (issue) return setError(issue);
             setError('');
             mutation.mutate(parsed.data);
           }}

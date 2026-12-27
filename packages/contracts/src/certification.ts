@@ -101,6 +101,15 @@ export function progressFor(entries: Certification[]) {
   return { results, evidence, passed, response, missingPair, complete: passed === certificationCases.length };
 }
 
+// Plan documents and correction records may be shared across test plans.
+// Neither can stand in for an independent result or written partner reply.
+function supportingIds(entry: Certification): string[] {
+  if (entry.action === 'prepare')
+    return [entry.contact, entry.enrollment, entry.owner, entry.guide, entry.criteria, entry.pair];
+  return entry.action === 'test' && entry.original && entry.corrected
+    ? [entry.original, entry.corrected] : [];
+}
+
 // One stream per saved template version and direction. Old plans stay visible
 // in history but cannot supply results after a configuration change.
 export function certificationStream(
@@ -116,16 +125,21 @@ export function certificationStream(
   // Results and replies need independent proof across the profile's full
   // history. Preserve legacy conflicts for review without counting them.
   const references = new Set<string>();
+  const supporting = new Set<string>();
   const duplicates = new Set<string>();
   for (const { entry } of history) {
-    if (entry.key !== key || entry.action === 'prepare') continue;
+    if (entry.key !== key) continue;
+    for (const id of supportingIds(entry)) supporting.add(id);
+    if (entry.action === 'prepare') continue;
     if (references.has(entry.reference)) duplicates.add(entry.reference);
     references.add(entry.reference);
   }
   let conflict = false;
   for (const { entry } of log) {
     if (entry.action === 'prepare') conflict = false;
-    else if (duplicates.has(entry.reference)) conflict = true;
+    if (supportingIds(entry).some(id => references.has(id)) ||
+        (entry.action !== 'prepare' && (duplicates.has(entry.reference) || supporting.has(entry.reference))))
+      conflict = true;
   }
   const stale = conflict || (!!previous && previous.settingsRevision !== settingsRevision);
   const last = stale ? undefined : previous;
@@ -140,8 +154,18 @@ export function certificationStream(
     : state.complete ? 'Awaiting reply'
     : failed.length ? failed.length + ' to retest'
     : state.passed + ' / ' + certificationCases.length + ' passed';
-  return { log, previous, stale, conflict, references, last, state, nextCase, summary,
+  return { log, previous, stale, conflict, references, supporting, last, state, nextCase, summary,
     plan: plan?.action === 'prepare' ? plan : undefined };
+}
+
+export function certificationIdIssue(stream: ReturnType<typeof certificationStream>, entry: Certification) {
+  if (supportingIds(entry).some(id => stream.references.has(id)))
+    return 'Use source IDs separate from recorded results and replies.';
+  if (entry.action === 'prepare') return;
+  if (stream.references.has(entry.reference))
+    return 'This evidence ID was already recorded. Use a new ID for this result or reply.';
+  if (stream.supporting.has(entry.reference))
+    return 'This ID identifies a plan source or correction record. Use independent evidence for this result or reply.';
 }
 
 // Coordination is read-only. Only a dated, confirmed entry can change evidence.

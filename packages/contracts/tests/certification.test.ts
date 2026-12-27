@@ -114,6 +114,15 @@ test('certification summaries isolate revisions and prioritize failed cases over
   history.push({ actor: 'admin', at, entry: { ...plan, base: 5 } });
   assert.equal(stream().conflict, false);
   assert.equal(stream().references.has('SYN-REUSED'), true);
+  // Legacy source reuse in another direction cannot substantiate a pass.
+  history.push({ actor: 'admin', at, entry: { ...passed, base: 6, reference: 'SYN-PROOF' } });
+  history.push({ actor: 'admin', at, entry: { ...plan, format: '835', pair: 'SYN-PROOF' } });
+  assert.equal(stream().conflict, true);
+  assert.equal(stream().state.passed, 0);
+  assert.equal(certificationStream(history, draft, '835', 2).conflict, true);
+  history.push({ actor: 'admin', at, entry: { ...plan, base: 7 } });
+  assert.equal(stream().conflict, false);
+  assert.equal(stream().state.passed, 0);
 });
 
 test('confirm a different reply transport only for the active response route', () => {
