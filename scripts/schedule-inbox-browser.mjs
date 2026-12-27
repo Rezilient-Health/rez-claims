@@ -1,4 +1,4 @@
-import { verifyAdjustment, verifyRemittanceOnly, verifyPostingOnly } from './finance-adjustment.mjs';
+import { openScheduleQueue, verifyAdjustment, verifyRemittanceOnly, verifyPostingOnly } from './finance-adjustment.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { browserSandbox } from './lab-db.mjs';
@@ -156,7 +156,7 @@ await browserSandbox(async ({ url, root, db }) => {
           assert.ok(!held.exposure && !held.replacement && !held.comparable && !held.guidance);
           assert.deepEqual(held.lines, []);
           current = pricing;
-          await page.goto(origin + '/');
+          await openScheduleQueue(page, current);
           await panel.locator('.schedule-row').filter({hasText: handoff.taskId.slice(0, 8)}).click();
           await panel.getByText('Response due 2099-02-01').waitFor();
           assert.equal(await panel.getByLabel('Finding', {exact:true}).count(), 0);
@@ -215,7 +215,7 @@ await browserSandbox(async ({ url, root, db }) => {
           assert.equal(held.evidence.owner, 'finance');
           assert.equal(held.evidence.followup, reason);
           assert.ok(!held.evidence.settlement && !held.evidence.exposure.adjustment);
-          await page.goto(origin + '/');
+          await openScheduleQueue(page, current);
           await panel.locator('.schedule-row').filter({ hasText: action }).click();
           await panel.getByText(detail, {exact:false}).waitFor();
           assert.equal(await panel.locator('option[value="CONFIRM_COMPARISON"]').count(), 0);
@@ -249,7 +249,7 @@ await browserSandbox(async ({ url, root, db }) => {
         assert.equal((await workspace.inbox(finance)).rows.length, 2);
         assert.equal((await workspace.inbox(finance)).rows[0].reason, 'AWAIT_ACKNOWLEDGMENT');
         current = finance;
-        await page.goto(origin + '/');
+        await openScheduleQueue(page, current);
         const replacementTask = await workspace.process(ids[1], 1);
         await panel.locator('.schedule-row').filter({hasText: replacementTask.taskId.slice(0,8)}).click();
         await panel.getByText(/Prior financial activity/).waitFor();
@@ -312,7 +312,7 @@ await browserSandbox(async ({ url, root, db }) => {
           }),
           /DISPUTE_OPEN/,
         );
-        await page.reload();
+        await openScheduleQueue(page, current);
         await panel.locator('.schedule-row').filter({ hasText: 'Dispute response due' }).click();
         for (const [choice, ref, expected] of [
           ['ESCALATE', 'SYN-ESC1', 'Escalated for independent review'],
@@ -332,10 +332,14 @@ await browserSandbox(async ({ url, root, db }) => {
               /INDEPENDENT_REVIEW_REQUIRED/,
             );
             current = person('finance');
-            await page.reload();
-            await panel
-              .locator('.schedule-row')
-              .filter({ hasText: 'Independent review due' })
+            const inbox = await openScheduleQueue(page, current);
+            const task = inbox.rows.find(r => r.taskId === updated.taskId);
+            const escalation = task?.disputes?.find(d => d.requestId === original.taskId)?.events.at(-1);
+            assert.equal(escalation?.decision, 'ESCALATE');
+            assert.equal(escalation.mine, false);
+            await panel.locator('.schedule-row')
+              .filter({ hasText: updated.taskId.slice(0, 8) })
+              .filter({ hasText: 'Independent review due 2099-01-01' })
               .click();
           }
           await panel.getByLabel('Dispute decision').selectOption(choice);
@@ -394,7 +398,7 @@ await browserSandbox(async ({ url, root, db }) => {
             assert.equal(blocked.reason, 'VERIFY_DISPUTE_HISTORY');
             assert.deepEqual(blocked.disputes, []);
             if (field === 'employee_id') {
-              await page.reload();
+              await openScheduleQueue(page, current);
               await panel.locator('.schedule-row').filter({hasText:'Verify the dispute history'}).click();
               await panel.getByText('Dispute history could not be verified').waitFor();
               assert.equal(await panel.getByLabel('Dispute decision').count(), 0);
@@ -467,7 +471,7 @@ await browserSandbox(async ({ url, root, db }) => {
         };
         await assert.rejects(workspace.command(finance, cmd), /STALE_REVIEW/);
         current = pricing;
-        await page.goto(origin + '/');
+        await openScheduleQueue(page, current);
         await panel.locator('.schedule-row').filter({ hasText: 'Review' }).click();
         await panel.getByRole('combobox').selectOption('CONFIRM_COMPARISON');
         assert.ok(await button('Record finding').isDisabled());
@@ -480,7 +484,7 @@ await browserSandbox(async ({ url, root, db }) => {
         await panel.getByRole('checkbox').check();
         await button('Record finding').click();
         await panel.getByText(/Finding recorded/).waitFor();
-        await page.reload();
+        await openScheduleQueue(page, current);
         await panel.locator('.schedule-row').filter({ hasText: 'Recorded' }).click();
         await panel.getByText(/Comparison confirmed/).waitFor();
         await assert.rejects(workspace.command(pricing, cmd), /STALE_REVIEW/);
