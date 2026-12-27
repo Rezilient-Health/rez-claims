@@ -29,7 +29,9 @@ T -->|No| C
 T -->|Yes| Proof{Original report and saved Finance comparison agree on service, event, amount and disposition?}
 Proof -->|No| C
 Proof -->|Yes| H[Compare original posted amount and independent bank return]
-E -->|Full| History{Approval, reservation, settlement, 835 release and acknowledgment verified before reconciliation?}
+E -->|Full| Traces{Unique claim traces distinct from bank and return references across the run?}
+Traces -->|No| Conflict
+Traces -->|Yes| History{Approval, reservation, settlement, 835 release and acknowledgment verified before reconciliation?}
 History -->|Missing, conflicting or reused| Conflict[Route disputed history to Finance under RP-1802 and withhold sign-off]
 Conflict --> C
 History -->|Yes| Actors{Designated reviewer approved before designated approver reserved funds?}

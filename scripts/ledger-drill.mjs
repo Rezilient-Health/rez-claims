@@ -328,6 +328,8 @@ await sandbox(async (lab) => {
     disputedClose(c => { file(c).respondedAt = '2020-01-01T00:00:00Z'; });
     disputedClose(c => { step(c, 'RECONCILE').at = '2999-01-01T00:00:00Z'; });
     disputedClose((c, sibling) => { step(sibling, 'SETTLE').bank_reference = settle.bankReference.toUpperCase(); });
+    disputedClose((c, sibling) => { sibling.id = c.id.toUpperCase(); });
+    disputedClose((c, sibling) => { sibling.id = settle.bankReference.toUpperCase(); });
     disputedClose((c, sibling) => { file(sibling).id = file(c).id; });
     disputedClose((c, sibling) => { file(sibling).sha256 = file(c).sha256; });
     const early = structuredClone(reconciled);
