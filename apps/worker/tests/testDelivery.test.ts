@@ -215,6 +215,14 @@ for (const form of ['837P', '837I'] as const)
       const proofPath = join(root, 'archive', 'approval-' + control + '.json');
       const proof = await readFile(proofPath, 'utf8');
       try {
+        // After pickup a partial restore can leave only delivery history.
+        // Neither a retry nor a new control may republish this payment.
+        await rm(proofPath);
+        const remaining = (await readdir(join(root, 'archive'))).sort();
+        await assert.rejects(send(), /VERIFY_PUBLICATION/);
+        await assert.rejects(reissue('000000108', trace), /VERIFY_PUBLICATION/);
+        assert.deepEqual((await readdir(join(root, 'archive'))).sort(), remaining);
+        assert.deepEqual(await readdir(join(root, 'outbound')), []);
         await writeFile(proofPath, proof.slice(0, -1) + ',"tr\\u0061ce":"SYN-OTHER"}');
         await assert.rejects(reissue('000000106', trace), /VERIFY_PUBLICATION/);
         await writeFile(proofPath, JSON.stringify({ ...receipt, trace: 'SYN-OTHER' }));

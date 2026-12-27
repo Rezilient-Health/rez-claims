@@ -21,7 +21,10 @@ Totals -->|Yes| J{Release authorized for this route?}
 J -->|No| K[Retain test evidence without delivery]
 J -->|Yes| Proof{Finance approval, timing and any outbound copy match the archived 835?}
 Proof -->|Missing or disputed| O
-Proof -->|Verified or first release| N{Payment trace and interchange control still paired across both indexes?}
+Proof -->|Verified or first release| History{Every recorded delivery has a verified control or trace receipt?}
+History -->|No| Restore[Hold publication across the route. Finance restores missing approval evidence and verifies prior pickup]
+Restore --> Proof
+History -->|Yes| N{Payment trace and interchange control still paired across both indexes?}
 N -->|New pair| Pending{Same pending 835 and any required exchange retry authorized?}
 Pending -->|No| Hold[Operations checks queued document and retry history before another attempt]
 Pending -->|Yes| C[Rezilient places 835 in outbound S3]
