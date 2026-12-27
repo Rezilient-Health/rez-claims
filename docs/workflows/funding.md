@@ -54,7 +54,9 @@ S -->|Yes| Scope{One directory revision across all payees in each scope?}
 Scope -->|No| K
 Scope -->|Yes| T1{One comparison date and one current version per enrollment across accounts?}
 T1 -->|No| K
-T1 -->|Yes| B[Group eligible payments by verified account, payee and batch]
+T1 -->|Yes| IDS{Claim IDs valid and unique across all payment states regardless of UUID case?}
+IDS -->|No| CONFLICT[Finance reconciles claim references before any batch approval] --> K
+IDS -->|Yes| B[Group eligible payments by verified account, payee and batch]
 B --> SINGLE{One run per employer account, payee and batch across mappings?}
 SINGLE -->|No| SPLIT[Finance checks the grouping conflict without combining or paying claims] --> K
 SINGLE -->|Yes| GRANT{Same independent Finance approver still authorized at comparison?}

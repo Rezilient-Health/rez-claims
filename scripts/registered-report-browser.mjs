@@ -842,6 +842,35 @@ await browserSandbox((lab) =>
       console.log('Mobile ledger withheld conflicting totals and scoped exports, then recovered.');
       const funding = page.getByRole('region', { name: 'Funding simulation' });
       await funding.getByText('2 awaiting reservation · 2 proposed batches').waitFor();
+      // A second representation of a claim must not create another funding
+      // group or an ambiguous link, even when its UUID uses different casing.
+      const fundingUrl = '**/api/local-runs?batch=' + batch;
+      const duplicateClaim = async route => {
+        const response = await route.fetch({ url: api + '/api/local-runs?batch=' + batch });
+        const json = await response.json();
+        const claims = json.find(r => r.id === batch).claims;
+        const copy = claims.find(c => c.scenario === 'facility');
+        copy.id = claims.find(c => c.scenario === 'multi-line').id.toUpperCase();
+        await route.fulfill({response, json});
+      };
+      const fundingViewport = page.viewportSize();
+      await page.route(fundingUrl, duplicateClaim);
+      try {
+        await page.reload();
+        await funding.getByText('2 awaiting reservation · 0 proposed batches').waitFor();
+        assert.equal(await funding.getByText('Finance · Duplicate claim reference').count(), 2);
+        assert.equal(await funding.getByRole('link').count(), 0);
+        assert.equal(await funding.getByLabel(/Available dollars/).count(), 0);
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({width, height:900});
+          assert.ok(await funding.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          if (process.env.FUNDING_SHOTS)
+            await funding.screenshot({path: process.env.FUNDING_SHOTS + width + '.png'});
+        }
+      } finally {
+        await page.unroute(fundingUrl, duplicateClaim);
+        await page.setViewportSize(fundingViewport);
+      }
       // A directory match must never override a disputed source document.
       const facilityAck = (await lab.db.query(
         "SELECT id,sha256 FROM local_documents WHERE claim_id=$1 AND kind='999'",

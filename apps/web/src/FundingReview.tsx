@@ -55,7 +55,9 @@ export function FundingReview({ batch }: { batch: LocalRuns[number] }) {
           )}
           {review.exceptions.map((e, i) => (
             <div className="op-line" key={i}>
-              {link(e)}
+              {e.reason === 'Duplicate claim reference' || e.reason === 'Verify claim reference'
+                ? <span>{human(e.scenario.toUpperCase().replaceAll('-', '_'))}</span>
+                : link(e)}
               <strong className="routing-held">
                 {e.owner} · {e.reason.includes('_') ? label(e.reason) : e.reason}
               </strong>
