@@ -79,7 +79,10 @@ export class S3ExchangeAdapter implements ClaimFileExchangePort {
           listed.set(key, { etag: item.ETag, size: item.Size });
           result.push({ key, size: item.Size, modifiedAt: item.LastModified, revision: item.ETag });
         }
-        if (!page.IsTruncated) break;
+        if (!page.IsTruncated) {
+          if (page.NextContinuationToken !== undefined) throw new Error();
+          break;
+        }
         token = page.NextContinuationToken;
         if (!token || tokens.has(token)) throw new Error();
         tokens.add(token);
@@ -92,11 +95,12 @@ export class S3ExchangeAdapter implements ClaimFileExchangePort {
   }
   private async read(Bucket: string, Key: string, size?: number, IfMatch?: string) {
     if (size !== undefined && size > this.layout.maxBytes) throw new Error();
-    const { Body, ContentLength } = await this.client.send(
+    const { Body, ContentLength, ETag } = await this.client.send(
       new GetObjectCommand({ Bucket, Key, IfMatch }),
     );
     if (!Body) throw new Error();
     if (
+      (IfMatch !== undefined && ETag !== IfMatch) ||
       ContentLength === undefined ||
       !Number.isSafeInteger(ContentLength) ||
       ContentLength < 0 ||

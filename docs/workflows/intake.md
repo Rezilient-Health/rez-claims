@@ -2,7 +2,12 @@
 
 ```mermaid
 flowchart TD
-A[Receive 837 from FinThrive] --> B[Archive original and verify receipt]
+A[Receive 837 from FinThrive] --> LIST{Complete listing and stable file?}
+LIST -->|No| WAIT[Integration checks the source and repeats discovery before intake]
+WAIT --> LIST
+LIST -->|Yes| REV{For S3, do the returned ETag and size match the listed object?}
+REV -->|Missing or changed| WAIT
+REV -->|Yes or other verified transport| B[Archive original and verify receipt]
 B --> HISTORY{Receipt, original and control events agree in order?}
 HISTORY -->|No| VERIFY[Operations verifies original evidence before retry or restart]
 VERIFY --> HISTORY

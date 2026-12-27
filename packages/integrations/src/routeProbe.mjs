@@ -138,7 +138,7 @@ export async function routeProbe(flow, { transport, path, authentication }) {
               return { ChecksumSHA256: createHash('sha256').update(input.Body).digest('base64') };
             }
             const copy = storage.get(input.Key);
-            return { ContentLength: copy.length, Body: { transformToByteArray: async () => copy } };
+            return { ETag: id, ContentLength: copy.length, Body: { transformToByteArray: async () => copy } };
           },
         },
         {

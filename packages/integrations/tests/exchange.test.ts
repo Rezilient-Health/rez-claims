@@ -50,7 +50,7 @@ test('poll all pages, pin reads and verify archive on replay and same-size repla
       if (input.Bucket === layout.exchangeBucket) {
         assert.equal(cmd.input.IfMatch, version);
         assert.equal(cmd.input.Key, entry.Key);
-        return body(version === 'version1' ? bytes : Buffer.from('second'));
+        return { ...body(version === 'version1' ? bytes : Buffer.from('second')), ETag: version };
       }
       return body(corrupt ? Buffer.from('broken') : copies.get(cmd.input.Key!)!);
     }
@@ -185,4 +185,38 @@ test('archive recovery bounds the read and requires the original digest without 
   assert.deepEqual(await exchange.readVerifiedArchive(digest), bytes);
   const missing = new S3ExchangeAdapter(client(() => { throw Error('private key'); }), layout);
   await assert.rejects(missing.readVerifiedArchive(digest), { message: 'ARCHIVE_READ_FAILED' });
+});
+
+test('incomplete S3 discovery and unconfirmed same-size reads cannot create receipts', async () => {
+  let tag: string | undefined;
+  let consumed = 0, closed = 0, writes = 0;
+  let incomplete = false;
+  const exchange = new S3ExchangeAdapter(client(cmd => {
+    if (cmd instanceof ListObjectsV2Command)
+      return { Contents: [entry], IsTruncated: false, NextContinuationToken: incomplete ? 'next' : undefined };
+    if (cmd instanceof PutObjectCommand) {
+      writes++;
+      return {};
+    }
+    assert.equal(cmd.input.IfMatch, entry.ETag);
+    return { ETag: tag, ContentLength: bytes.length, Body: {
+      destroy() { closed++; },
+      async transformToByteArray() { consumed++; return bytes; },
+    } };
+  }), layout);
+  const poll = new InboundReceiptPoller(exchange, {
+    async record() { assert.fail('Unexpected receipt'); },
+  });
+  for (tag of [undefined, 'replacement']) {
+    assert.equal((await poll.poll(Date.now())).failed, 1);
+  }
+  assert.deepEqual([closed, consumed, writes], [2, 0, 0]);
+  tag = entry.ETag;
+  incomplete = true;
+  await assert.rejects(exchange.listInbound(), /EXCHANGE_LIST_FAILED/);
+  await assert.rejects(exchange.readInbound('sub/test'), /EXCHANGE_READ_FAILED/);
+  incomplete = false;
+  await exchange.listInbound();
+  assert.deepEqual(await exchange.readInbound('sub/test'), bytes);
+  assert.deepEqual([closed, consumed, writes], [2, 1, 0]);
 });
