@@ -1,13 +1,21 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import type { PlanEvent } from '@rez-claims/contracts';
+import { Reference, referenceTemplate, parseRoster, type PlanEvent } from '@rez-claims/contracts';
 const { impact }: typeof import('../dist/planImpact.js') = await import(
   new URL('../../dist/planImpact.js', import.meta.url).href
 );
 const { planManager }: typeof import('../dist/planManager.js') = await import(
   new URL('../../dist/planManager.js', import.meta.url).href
 );
+
+const { localProposal }: typeof import('../dist/localReference.js') = await import(
+  new URL('../../dist/localReference.js', import.meta.url).href
+);
+const schedule = randomUUID(), roster = randomUUID();
+const proposal = localProposal(null);
+const source = Reference.parse(referenceTemplate);
+const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 const group = 'SYN-A',
   plan = 'SYN-P',
@@ -76,8 +84,8 @@ function fixture(id: string, person: string | null, dates = [start]) {
       })),
     },
     review: {
-      roster: randomUUID(),
-      schedule: randomUUID(),
+      roster,
+      schedule,
       eligible: true,
       lines: dates.map((serviceDate) => ({
         code: 'ZERO',
@@ -92,9 +100,32 @@ function fixture(id: string, person: string | null, dates = [start]) {
   };
 }
 
-// Allow claim, batch identity and claim-scoped correspondence reads only.
+// Use the same verified default references for all claims in this batch.
+function references() {
+  return {
+    local_batches: { findMany: async () => [{ id: draft.batch, reference_version: null }] },
+    local_references: { findMany: async () => [] },
+    roster_snapshots: { findMany: async () => [{
+      id: roster, source_hash: digest(source.roster), records: parseRoster(source.roster),
+    }] },
+    fee_schedules: { findMany: async () => [{
+      id: schedule, version: proposal.version, status: proposal.status, signed_by: null,
+      source_doc_ref: proposal.sourceDocRef, source_sha256: proposal.sourceSha256,
+      import_hash: digest(proposal), effective_from: new Date(proposal.effectiveFrom),
+      effective_through: new Date(proposal.effectiveThrough),
+      entries: proposal.entries.map(e => ({
+        schedule_id: schedule, entry_id: e.id, setting: e.setting, code_system: e.codeSystem,
+        code_start: e.codeStart, code_end: e.codeEnd, modifiers: e.modifiers,
+        basis: e.basis, rate_cents: e.rateCents, percent_bps: e.percentBps,
+      })),
+    }] },
+  };
+}
+
+
 function reader(...claims: ReturnType<typeof fixture>[]) {
   return {
+    ...references(),
     local_claims: { findMany: async () => claims },
     $queryRaw: async (sql: TemplateStringsArray, _join: unknown, _filter: unknown, batches: { values: string[][] }) => {
       const text = sql.join(' ');
@@ -218,6 +249,7 @@ test('publication rechecks each eligible held line once and refuses stale eviden
   const snapshot = await impact(reader(held, additional, paid), lib, target);
   const calls: unknown[] = [];
   const tx = {
+    ...references(),
     $queryRaw: async (_sql: unknown, ids: string[]) => {
       assert.deepEqual(ids, [claim, additional.id]);
       return [held, additional];
@@ -281,7 +313,11 @@ test('comparison preserves recorded cents, distinguishes missing pricing and bin
   assert.equal(row.comparison?.afterCents, 125);
   assert.match(row.comparison!.nextCheck, /related visit/);
   held.review.schedule = randomUUID();
-  assert.notEqual((await read()).digest, snapshot.digest);
+  const changed = await read();
+  assert.notEqual(changed.digest, snapshot.digest);
+  assert.equal(changed.rows[0]?.status, 'unresolved');
+  assert.equal(changed.rows[0]?.payableCents, null);
+  held.review.schedule = schedule;
   line.units = '2';
   const missing = (await read()).rows[0]!;
   assert.equal(missing.payableCents, null);

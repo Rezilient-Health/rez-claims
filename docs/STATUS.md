@@ -8,11 +8,21 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1724 · Lane 2 correction linkage · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1788 · Lane 3 plan and schedule checks · awaiting review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 26, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 27, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 27 · Lane 3 plan and fee schedule checks · RP-1788
+
+Previous · [#474](https://github.com/Rezilient-Health/rez-claims/pull/474) merged and [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52050540143) passed.
+
+Current · A restored fee schedule could disagree with the rates used by a held claim even when the recorded service totals balanced. The [plan comparison](PLAN_MANAGER.md) now checks the fee schedule and roster before preview, publication and active reassessment. A mismatch withholds the amounts and prevents a linked hold from being published. History retains the original decision.
+
+Local evidence · [Lane 3 checks](SCOPE_LANES.md#lane-3-verification), 604 automated checks, restore drills and workflow rendering at 320, 768 and 1440 pixels passed. The catalog revision 75ed071b2c awaits review.
+
+Next · Verify the merged build and obtain written authority for schedule publication and reimbursement rules. Continue with Lane 4 patient identity and enrollment checks under RP-1732 after validation. Production activation remains blocked.
 
 ## December 26 · Lane 2 original claim linkage · RP-1724
 
