@@ -8,11 +8,23 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1750 · Lane 5 funding, remittance and posting · local verification** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1805 · Lane 6 employer setup and exchange · local verification** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 27, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 27 · Lane 6 employer setup and exchange · RP-1805
+
+Previous · [#477](https://github.com/Rezilient-Health/rez-claims/pull/477) merged at 898f4cc9. [Main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52178038708) passed on retry after a patient navigation timeout. Two isolated Operations runs also passed.
+
+Current · [Lane 6 verification](SCOPE_LANES.md#lane-6-verification) covers employer assignments, partner profiles, file recovery, acknowledgments, EDI inspection and separate certification records for inbound 837P, inbound 837I and outbound 835.
+
+QA · In Settings, review a Test template. Set TA1 to On error with an issuer and a 15 minute window. Preview an interchange rejection at 15 and 16 minutes. Verify only TA1 appears. In Explore format, search the 837I example for SV202 and move between both lines with Enter and Shift+Enter. In Certification, verify a plan source ID cannot serve as the written reply.
+
+Status · Offline evidence only. Integrations still needs the written partner agreement, routes, test dates, results and separate Epic posting evidence. Review [open decisions](RISK_REGISTER.md) before external testing.
+
+Next · Validate the combined changes and the resulting main commit before Lane 7.1 Operations reporting under RP-1743.
 
 ## December 27 · Lane 5 funding, remittance and posting · RP-1750
 
