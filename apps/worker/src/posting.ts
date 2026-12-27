@@ -89,6 +89,40 @@ export async function inspectTestPosting(
       pr3: l.responsibility,
     })),
   );
+  // Use one comparison for new evidence and the original posting behind a reversal.
+  function compareLine(e: typeof expected[number], row?: Report['rows'][number], source?: string, reversedAmount?: number) {
+    let outcome: Outcome = 'MISSING';
+    const serviceVerified = !!row && isDeepStrictEqual(row.service, e.service);
+    if (row && !serviceVerified) outcome = 'UNMATCHED';
+    else if (row) {
+      if (row.reversedEvent) {
+        outcome = 'REVERSED';
+      } else if (row.posted > e.paid || row.co45 !== e.co45 || row.pr3 !== e.pr3)
+        outcome = 'VARIANCE';
+      else if (row.posted === 0) outcome = 'ZERO';
+      else if (row.posted < e.paid) outcome = 'PARTIAL';
+      else outcome = row.workqueue ? 'UNMATCHED' : 'FULL';
+    }
+    return {
+      ...e,
+      outcome,
+      ...(row?.reversedEvent &&
+        source && reversedAmount !== undefined && {
+          originalPosting: {
+            source,
+            event: row.reversedEvent,
+            posted: reversedAmount,
+          },
+        }),
+      serviceVerified,
+      observedService: row?.service ?? null,
+      observedCents: row?.posted ?? null,
+      posted: serviceVerified ? row.posted : null,
+      outstanding: serviceVerified ? e.paid - row.posted : null,
+      ...(row && { event: row.event }),
+      ...(row?.workqueue && { workqueue: row.workqueue }),
+    };
+  }
   const report = evidence === undefined ? undefined : TestPostingReport.safeParse(evidence);
   if (report && !report.success) throw Error('INVALID_POSTING_REPORT');
   const data = report?.data;
@@ -127,6 +161,13 @@ export async function inspectTestPosting(
     const authority = TestPostingScope.parse(archived.result?.scope);
     if (
       prior.source !== original.source ||
+      archived.result.source !== prior.source ||
+      archived.result.billing !== prior.billing ||
+      archived.result.trace !== prior.trace ||
+      archived.result.payee !== prior.payee ||
+      archived.result.interchange !== prior.interchange ||
+      !Array.isArray(archived.result.lines) ||
+      archived.result.lines.length !== expected.length ||
       postingTimeKey(prior.observedAt) >= postingTimeKey(data.observedAt) ||
       authority.employer !== scope.employer ||
       authority.digest !== scope.digest ||
@@ -141,7 +182,7 @@ export async function inspectTestPosting(
     )
       throw Error('INVALID_REVERSAL_SOURCE');
     requireIndependentPosting(batch, [scope.employee, authority.employee], prior, data);
-    const services = new Map(expected.map((e) => [key(e.claim, e.control, e.line), e.service]));
+    const services = new Map(expected.map((e, index) => [key(e.claim, e.control, e.line), { e, index }]));
     const originals = new Map(prior.rows.map((p) => [p.event, p]));
     const uniqueLines = new Set(prior.rows.map((p) => key(p.claim, p.control, p.line)));
     if (originals.size !== prior.rows.length || uniqueLines.size !== prior.rows.length)
@@ -158,14 +199,16 @@ export async function inspectTestPosting(
       if (!row.reversedEvent) continue;
       const previous = originals.get(row.reversedEvent);
       const service = key(row.claim, row.control, row.line);
+      const match = services.get(service);
       if (
         !previous ||
         previous.reversedEvent ||
         previous.workqueue ||
         previous.posted <= 0 ||
         key(previous.claim, previous.control, previous.line) !== service ||
-        !services.has(service) ||
-        !isDeepStrictEqual(services.get(service), previous.service) ||
+        !match ||
+        !isDeepStrictEqual(match.e.service, previous.service) ||
+        !isDeepStrictEqual(archived.result.lines[match.index], compareLine(match.e, previous)) ||
         !isDeepStrictEqual(previous.service, row.service) ||
         originals.has(row.event)
       )
@@ -179,44 +222,15 @@ export async function inspectTestPosting(
     const id = key(e.claim, e.control, e.line);
     const row = rows.get(id);
     rows.delete(id);
-    let outcome: Outcome = 'MISSING';
-    const serviceVerified = !!row && isDeepStrictEqual(row.service, e.service);
+    const line = compareLine(e, row, original?.source, linked.get(id));
+    const { outcome, serviceVerified } = line;
     const serviceDifferences = !row ? null : !row.service ? ['service'] :
       (['procedure', 'modifiers', 'revenue', 'date', 'units'] as const).filter(
         field => !isDeepStrictEqual(row.service?.[field], e.service[field]),
       );
-    if (row && !serviceVerified) outcome = 'UNMATCHED';
-    else if (row) {
-      if (row.reversedEvent) {
-        outcome = 'REVERSED';
-      } else if (row.posted > e.paid || row.co45 !== e.co45 || row.pr3 !== e.pr3)
-        outcome = 'VARIANCE';
-      else if (row.posted === 0) outcome = 'ZERO';
-      else if (row.posted < e.paid) outcome = 'PARTIAL';
-      else outcome = row.workqueue ? 'UNMATCHED' : 'FULL';
-    }
-    const line = {
-      ...e,
-      outcome,
-      ...(row?.reversedEvent &&
-        original && {
-          originalPosting: {
-            source: original.source,
-            event: row.reversedEvent,
-            posted: linked.get(id)!,
-          },
-        }),
-      serviceVerified,
-      observedService: row?.service ?? null,
-      observedCents: row?.posted ?? null,
-      posted: serviceVerified ? row.posted : null,
-      outstanding: serviceVerified ? e.paid - row.posted : null,
-      event: row?.event,
-      workqueue: row?.workqueue,
-    };
     // Positive differences mean Epic reported more than the 835. A reversed
     // posting is an observation, never a fresh adjustment or recovery amount.
-    const allocatable = serviceVerified && !row.workqueue && !row.reversedEvent;
+    const allocatable = !!row && serviceVerified && !row.workqueue && !row.reversedEvent;
     // The raw observed outcome stays in the archive. An unresolved queue
     // takes precedence over a zero or partial payment in review guidance.
     const reviewOutcome = row?.workqueue && !row.reversedEvent ? 'UNMATCHED' : outcome;
