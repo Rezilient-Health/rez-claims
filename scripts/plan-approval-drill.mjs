@@ -139,6 +139,46 @@ await browserSandbox((lab) =>
       store.planChange({ ...approve, digest: preview.digest }, 'admin', admin),
       /STALE/,
     );
+    // A restored reference can change without touching the claim's review JSON.
+    const schedule = (await lab.db.query(
+      "SELECT review->>'schedule' AS id FROM local_claims WHERE id=$1", [second.id],
+    )).rows[0].id;
+    async function withChangedRate(check) {
+      const adjust = (delta) => lab.db.query(
+        "UPDATE fee_schedule_entries SET rate_cents=rate_cents+$2 WHERE schedule_id=$1 AND entry_id='SYN-1'",
+        [schedule, delta],
+      );
+      assert.equal((await adjust(1)).rowCount, 1);
+      try {
+        await check();
+      } finally {
+        await adjust(-1);
+      }
+    }
+    async function withChangedRoster(check) {
+      const { rows: [roster] } = await lab.db.query(
+        "SELECT id, source_hash FROM roster_snapshots WHERE id=(SELECT (review->>'roster')::uuid FROM local_claims WHERE id=$1)",
+        [second.id],
+      );
+      const change = (hash) => lab.db.query('UPDATE roster_snapshots SET source_hash=$1 WHERE id=$2', [hash, roster.id]);
+      await change('0'.repeat(64));
+      try {
+        await check();
+      } finally {
+        await change(roster.source_hash);
+      }
+    }
+    for (const mutate of [withChangedRate, withChangedRoster]) {
+      await mutate(async () => {
+        const stale = await store.planImpact(draft.id, 'admin', admin);
+        assert.equal(stale.rows.filter(r => r.status === 'unresolved' && r.payableCents === null &&
+          r.comparison.afterCents === null && /Finance and Benefits/.test(r.comparison.nextCheck)).length, 2);
+        assert.notEqual(stale.digest, linked.digest);
+        await assert.rejects(store.planChange(approve, 'admin', admin), /STALE/);
+        await assert.rejects(store.planChange({...approve, digest: stale.digest}, 'admin', admin), /STALE/);
+      });
+    }
+    assert.equal((await store.planImpact(draft.id, 'admin', admin)).digest, linked.digest);
     for (const contributor of [recorder, verifier]) {
       for (const command of [approve, {...approve,action:'reject'},
         {...approve,action:'reject',correction:'SOURCE'}]) {
@@ -309,6 +349,10 @@ await browserSandbox((lab) =>
     assert.equal(saved.rechecks.length, 2);
     assert.ok(saved.rechecks.every((r) => r.finding === 'BUNDLE'));
     await assert.rejects(store.planChange(approve, 'admin', admin), /STALE/);
+    await withChangedRate(async () => {
+      assert.deepEqual(await store.planReassessments('reviewer'), []);
+      assert.deepEqual(await store.planDecision(decision.id, 'admin', admin), saved);
+    });
     assert.equal((await store.planReassessments('reviewer')).length, 2);
     assert.deepEqual(await fingerprint(), baseline);
     console.log('Attributed rule review, two scoped rechecks and unchanged balances passed.');

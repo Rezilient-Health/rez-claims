@@ -1,6 +1,6 @@
 import { requirePlanCorrespondence } from './planHistory.js';
 import { isDeepStrictEqual } from 'node:util';
-import { balancedReview, pricingDigest, sameEnrollment } from './planImpact.js';
+import { balancedReview, planReferenceCheck, pricingDigest, sameEnrollment } from './planImpact.js';
 import { CanonicalClaim, LocalReview, type PlanEvent, type PlanImpact } from '@rez-claims/contracts';
 import { resolvePlan, type Enrollment } from '@rez-claims/domain';
 import type { Prisma } from './generated/prisma/client.js';
@@ -40,11 +40,12 @@ export async function recheckHeldLines(
       AND claim_state = 'HELD' AND payment_state = 'NONE' AND remit_state = 'NONE'
     ORDER BY id FOR UPDATE`;
   await requirePlanCorrespondence(tx, ids);
+  const verified = await planReferenceCheck(tx, eligible.map(c => c.batch_id));
   const claims = new Map(
     eligible.map((c) => {
       const parsed = CanonicalClaim.safeParse(c.canonical).data;
       const review = LocalReview.safeParse(c.review).data;
-      if (!parsed || !review || !balancedReview(parsed, review)) throw Error('STALE');
+      if (!parsed || !review || !verified(c.batch_id, review) || !balancedReview(parsed, review)) throw Error('STALE');
       return [c.id, { ...c, parsed, pricing: pricingDigest(parsed, review) }] as const;
     }),
   );

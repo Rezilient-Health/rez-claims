@@ -1,3 +1,4 @@
+import { issueLookup } from './localReference.js';
 import { invalidPlanCorrespondence } from './planHistory.js';
 import { patientLinkIssues } from './patientLinkIssues.js';
 import { createHash } from 'node:crypto';
@@ -42,6 +43,17 @@ export function serviceDigest(
   return createHash('sha256').update(JSON.stringify([
     service, review.lines[index], review.schedule, review.roster, review.eligible,
   ])).digest('hex');
+}
+
+export async function planReferenceCheck(tx: Prisma.TransactionClient, batchIds: string[]) {
+  const batches = await tx.local_batches.findMany({
+    where: { id: { in: [...new Set(batchIds)] } },
+    select: { id: true, reference_version: true },
+  });
+  const versions = new Map(batches.map(b => [b.id, b.reference_version]));
+  const lookup = await issueLookup(tx, [...versions.values()]);
+  return (batch: string, review: LocalReview) =>
+    versions.has(batch) && !lookup(versions.get(batch) ?? null, review, false, false).referenceIssues?.length;
 }
 
 // A matched service alone cannot establish a payable when another line or
@@ -163,6 +175,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
     orderBy: { id: 'asc' },
   });
   const invalidLinks = await patientLinkIssues(tx,[...new Set(claims.map(c=>c.batch_id))]);
+  const verified = await planReferenceCheck(tx, claims.map(c => c.batch_id));
   const damaged = await invalidPlanCorrespondence(tx, claims.map(c => c.id));
   const evidence: unknown[] = [];
   for (const c of claims) {
@@ -239,6 +252,7 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
         status: 'excluded',
         reason: 'Outside the proposed effective dates',
       };
+      let referenceIssue = false;
       if (date >= rule.start && date <= rule.end) {
         if (!active || current.status === 'Group conflict') {
           row.status = 'unresolved';
@@ -264,6 +278,11 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
           row.status = 'unresolved';
           row.payableCents = null;
           row.reason = 'Plan correspondence needs verification';
+        } else if (review && !verified(c.batch_id, review)) {
+          row.status = 'unresolved';
+          row.payableCents = null;
+          referenceIssue = true;
+          row.reason = 'Fee schedule or roster no longer matches the claim';
         } else if (row.payableCents === null) {
           row.status = 'unresolved';
           row.reason = 'Missing or inconsistent service pricing';
@@ -301,6 +320,8 @@ export async function impact(tx: Prisma.TransactionClient, lib: Library, target:
       if (row.status === 'unresolved' && active && current.status !== 'Group conflict' &&
           (current.publicationMismatch || damaged.has(c.id)))
         row.comparison.nextCheck = 'Benefits and Admin must reconcile plan records with the audit trail. Keep the hold.';
+      if (referenceIssue)
+        row.comparison.nextCheck = 'Verify the dated fee schedule and roster with Finance and Benefits before rechecking.';
       // Claim-specific evidence never replaces the published provision. Only compare
       // a verified response on its own in-scope single-line hold.
       if (!linked && row.status === 'held' && canonical.lines.length === 1) {

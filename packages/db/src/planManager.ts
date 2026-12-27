@@ -18,7 +18,7 @@ import {
 } from '@rez-claims/contracts';
 import { claimForm, planRoute, resolvePlan, scheduleHold } from '@rez-claims/domain';
 import type { PrismaClient, Prisma } from './generated/prisma/client.js';
-import { balancedReview, impact, pricingDigest, serviceDigest, sameEnrollment } from './planImpact.js';
+import { balancedReview, planReferenceCheck, impact, pricingDigest, serviceDigest, sameEnrollment } from './planImpact.js';
 import { recheckHeldLines } from './planRecheck.js';
 import { verifiedEmployerHistory } from './employerEvidence.js';
 
@@ -489,6 +489,7 @@ export function planManager(db: PrismaClient) {
                 ] as const,
             ),
           );
+          const verified = await planReferenceCheck(tx, checks.map(c => c.batch_id));
           const invalidLinks = await patientLinkIssues(tx,[...new Set(checks.map(c=>c.batch_id))]);
           const damaged = await invalidPlanCorrespondence(tx, checks.map(c => c.claim));
           const result: PlanReassessments = [];
@@ -522,7 +523,7 @@ export function planManager(db: PrismaClient) {
             if (!service || service.code !== row.service || service.serviceDate !== row.date) continue;
             const review = LocalReview.safeParse(check.review).data;
             const billed = CanonicalClaim.shape.billedCents.safeParse(check.billed).data;
-            if (!lines || !review || billed === undefined || !balancedReview({ lines, billedCents: billed }, review))
+            if (!lines || !review || !verified(check.batch_id, review) || billed === undefined || !balancedReview({ lines, billedCents: billed }, review))
               continue;
             if (row.pricingDigest && pricingDigest({ lines, billedCents: billed }, review) !== row.pricingDigest) continue;
             if (row.serviceDigest && serviceDigest(service, review, index) !== row.serviceDigest) continue;
