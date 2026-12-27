@@ -2,6 +2,8 @@
 
 ```mermaid
 flowchart TD
+COPY[Copy a template without identifiers, alias, issuers or deadlines] --> GUIDE[Admin checks the guide for selected transactions and saves a separate Test draft]
+GUIDE --> A
 A[Admin selects the saved Test profile and direction] --> REV{Revision and audit history verified?}
 REV -->|No| STOP[Withhold history. Operations verifies the original records]
 REV -->|Yes| P[Check IDs, routes, acknowledgment issuers, windows and release timing]

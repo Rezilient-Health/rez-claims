@@ -33,6 +33,13 @@ const value = (v: string | boolean | undefined) => typeof v === 'boolean' ? (v ?
   !v || v === 'Confirm' ? 'To confirm' : v;
 
 function download(p: EdiProfile, revision: string) {
+  const inbound = p.professional || p.institutional;
+  const included = (k: Field) => {
+    if (typeof p[k] === 'boolean' || k.endsWith('Issuer') || k.endsWith('Minutes')) return false;
+    if (intakeResponses.some(r => r.key === k)) return inbound;
+    if (k === 'remitReply' || k === 'release' || k === 'batching') return p.remittance;
+    return true;
+  };
   const guide = [
     '# ' + p.partner + ' and Rezilient · ' + p.employer,
     '', 'EDI companion guide · ' + revision + ' · ' + p.environment + ' planning only',
@@ -44,9 +51,9 @@ function download(p: EdiProfile, revision: string) {
         (k === 'remittance' ? 'Rezilient → ' + p.partner : p.partner + ' → Rezilient');
     }),
     '', '## Exchange settings', '',
-    ...fields.filter((k) => typeof p[k] !== 'boolean' && !k.endsWith('Issuer') && !k.endsWith('Minutes'))
+    ...fields.filter(included)
       .map((k) => '- ' + names[k] + ' — ' + value(p[k])),
-    ...((p.professional || p.institutional) ? intakeResponses.filter(r => p[r.key] !== 'Not requested').map(r => {
+    ...(inbound ? intakeResponses.filter(r => p[r.key] !== 'Not requested').map(r => {
       const minutes = p[r.window] || p.deadline;
       const issuer = p[r.issuer] === 'Trading partner' ? p.partner : value(p[r.issuer]);
       return '- ' + r.label + ' issuer — ' + issuer + ' · Window — ' + (minutes ? minutes + ' minutes' : 'To confirm');
@@ -55,7 +62,9 @@ function download(p: EdiProfile, revision: string) {
     '- Confirm sender, receiver, payer and payee identifiers for each direction.',
     '- Confirm test and production directories, file naming, encryption and pickup schedules separately.',
     '- Verify response deadlines, rejection handling, retries and duplicate controls.',
-    '- Validate professional and institutional examples with matching remittances and payment traces.',
+    ...(p.professional ? ['- Validate professional claims against the agreed 837P examples.'] : []),
+    ...(p.institutional ? ['- Validate institutional claims against the agreed 837I examples.'] : []),
+    ...(p.remittance ? ['- Match 835 remittances to claims and payment traces.'] : []),
     '- Record acceptance from both EDI teams and the designated plan and Finance owners.', '',
   ].join('\n');
   const url = URL.createObjectURL(new Blob([guide], { type: 'text/markdown;charset=utf-8' }));
@@ -125,7 +134,7 @@ function Editor({ library, disabled, settings, settingsRevision }: { settings: O
     load({ ...blankEdiProfile(), professional: draft.professional, institutional: draft.institutional,
       remittance: draft.remittance, transport: draft.transport, ta1: draft.ta1, syntax: draft.syntax,
       claim: draft.claim, remitReply: draft.remitReply, batching: draft.batching, release: draft.release,
-      duplicate: draft.duplicate, reused: draft.reused, deadline: draft.deadline });
+      duplicate: draft.duplicate, reused: draft.reused });
   }
   const save = useMutation({
     retry: false,
@@ -262,8 +271,8 @@ function Editor({ library, disabled, settings, settingsRevision }: { settings: O
         </>}
         {section === 'Delivery' && <div className="edi-fields">
           {field('transport', ['Confirm', 'S3', 'SFTP', 'HTTPS'])}{field('routeAlias')}
-          {field('release', ['Confirm', 'Initiation', 'Settlement'])}
-          {field('batching', ['Confirm', 'By payee', 'By payment', 'One claim'])}
+          {draft.remittance && field('release', ['Confirm', 'Initiation', 'Settlement'])}
+          {draft.remittance && field('batching', ['Confirm', 'By payee', 'By payment', 'One claim'])}
         </div>}
         {section === 'Certification' && (base && !dirty && draft.environment==='Test'
           ? <CertificationPanel settings={settings} settingsRevision={settingsRevision} key={JSON.stringify([id,base.version])} draft={base} older={older}/>

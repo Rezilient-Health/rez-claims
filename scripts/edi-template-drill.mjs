@@ -515,6 +515,12 @@ await browserSandbox(async ({ url, root, db }) => {
       await click('Save draft');
       await panel.getByText(/Saved draft v2/).waitFor();
       await stale();
+      await click('Copy template');
+      await click('Responses');
+      assert.equal(await field('Response window (minutes)').inputValue(), '');
+      await field('Partner template').selectOption('finthrive|wakemed|test');
+      await click('Responses');
+      assert.equal(await field('Response window (minutes)').inputValue(), '60');
       await field('Version history').selectOption('1');
       await panel.getByText(/Earlier draft/).waitFor();
       await click('Certification');
@@ -536,6 +542,37 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.match(guide, /TA1 · Interchange — On error/);
       assert.match(guide, /TA1 issuer — FinThrive · Window — 15 minutes/);
       assert.match(guide, /999 issuer — Rezilient/);
+      const readGuide = async () => {
+        const event = page.waitForEvent('download');
+        await click('Download guide');
+        return readFile(await (await event).path(), 'utf8');
+      };
+      const toggle = (type) => panel.locator('.edi-guide').filter({ hasText: type }).click();
+      await click('Transactions');
+      await toggle('835');
+      await toggle('837I');
+      await click('Delivery');
+      assert.equal(await field('835 release').count(), 0);
+      assert.equal(await field('835 grouping').count(), 0);
+      const professional = await readGuide();
+      assert.match(professional, /837P/);
+      assert.match(professional, /TA1 issuer — FinThrive/);
+      assert.doesNotMatch(professional, /835|837I|institutional/);
+      if (process.env.CERT_SHOTS) {
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({width, height: 860});
+          await panel.screenshot({path:process.env.CERT_SHOTS+'inbound-'+width+'.png'});
+        }
+        await page.setViewportSize(initialSize);
+      }
+      await click('Transactions');
+      await toggle('835');
+      await toggle('837P');
+      const remittance = await readGuide();
+      assert.match(remittance, /835 release/);
+      assert.doesNotMatch(remittance, /837P|837I|TA1|999|277CA/);
+      await click('Discard edits');
+      assert.equal(await readGuide(), guide);
       await click('Copy template');
       await click('Responses');
       assert.equal(await field('TA1 issuer').inputValue(), 'Confirm');
