@@ -299,3 +299,5 @@ if (process.send) {
       'INITIATION',
     ),
   );
+
+if (!process.send) await import('./payment-routing-drill.mjs');

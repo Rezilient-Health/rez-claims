@@ -298,6 +298,7 @@ model local_claims {
  review Json?
  claim_state String
  payment_state String @default("NONE")
+ payment_connection String? @db.Uuid
  remit_state String @default("NONE")
  reasons String[]
  version Int @default(0)

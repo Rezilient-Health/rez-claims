@@ -140,3 +140,13 @@ Use an approved dedicated HTTPS hostname and a trusted TLS terminator on the sam
 The listener discards query values and redirects to the fixed local Payments tab. It cannot change account or payment state. Before a hosted test, verify all three routes through the approved HTTPS host and verify that unrelated paths are unavailable. Local route tests do not establish external connectivity.
 
 Run `npm run build`, then `npm run test:direct` with the local drill database available. The drill starts its own temporary web preview and uses a fixture transport. Run `node --test scripts/merchant-return.test.mjs` to check redirect behavior independently.
+
+## Routing a reserved claim
+
+The local claims store accepts an optional server-side `PaymentRoutes` registry. This remains an isolated test configuration. A connection represents one immutable adapter and credential scope for a synthetic funding account (the batch ID). Assign a new connection UUID when replacing either. Never reuse an ID for a different destination. The default application does not register a bank.
+
+1. At reservation, resolve the selected connection for the funding account. Require funding, claim payout, lookup, settlement and return capabilities. A merchant charge capability alone cannot authorize a claim. Persist the connection UUID with the claim in the reservation transaction. Roll back the entire group if the connection changes between members.
+2. Use that original connection for initiation, delayed confirmation, settlement, reconciliation and returns. A changed selection applies only to new reservations. If the original connection is unavailable, disabled or out of scope, hold the operation. Restore access to the original connection and look up the existing reference. Never resubmit an uncertain payment through a replacement.
+3. Keep older unbound reservations on the original single-bank workflow. The multi-connection registry refuses to infer a destination for them. An unconfigured store cannot initiate a bound reservation.
+
+Run `node scripts/bank-dispatch-drill.mjs` after building the API and worker. The drill includes a separate two-adapter exercise in a disposable database. It verifies a dropped confirmation, restart, revoked access, late lookup, settlement, duplicate return, group rollback and subsequent reservation. Both adapters are synthetic. Provider onboarding, external settlement and Finance acceptance require separate evidence.

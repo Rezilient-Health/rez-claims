@@ -49,3 +49,4 @@ export {correctionReview,financeReview,followupRoute,type FollowupEvidence} from
 export * from './identityReview.js';
 export * from './participation.js';
 export * from './payee.js';
+export { PaymentRoutes, type PaymentCapability, type SandboxConnection } from './paymentRoutes.js';
