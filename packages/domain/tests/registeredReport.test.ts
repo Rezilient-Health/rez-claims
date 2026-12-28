@@ -380,3 +380,17 @@ test('compare employer savings only for matching periods, references and complet
   delete baseline.groups[0]!.benchmark;
   assert.match(compare().reason!, /baseline needs/);
 });
+
+test('employer totals reject repeated claims and malformed lines before coverage or benchmark selection', () => {
+  const id = crypto.randomUUID();
+  const double = { settled: 12000, returned: 0 };
+  assert.throws(() => registeredReport(batch, [{ ...claim, id }, { ...claim, id: id.toUpperCase() }],
+    [], double), /INVALID_REPORT_CLAIM_ID/);
+  for (const lines of [[1], [1,1], [1,0], [1,2,3]]) {
+    const source = { digest: 'a'.repeat(64), lines };
+    assert.throws(() => registeredReport(batch, [{ ...claim, id, source }], [], ledger), /INVALID_REPORT_LINES/);
+  }
+  const dates = ['2026-01-01', '2026-02-29'];
+  assert.throws(() => registeredReport(batch, [{ ...claim, dates }], [term], ledger), /INVALID_SERVICE_DATE/);
+  assert.throws(() => firstServiceInPeriod(dates, { from: term.start, through: term.end }), /INVALID_SERVICE_DATE/);
+});

@@ -32,7 +32,7 @@ VALID -->|No| STOP[Withhold inconsistent report and close action. Recheck the so
 VALID -->|Yes| G1{All service lines linked?}
 G1 -->|No| G2[Withhold overall differences. Separate pending claims and compare only complete claims]
 G1 -->|Yes| G3[Show shortfalls and excesses separately for payments and adjustments]
-D -->|Registered payments| U[Verify full ledger, group, plan, site and first service period]
+D -->|Registered payments| U[Verify unique claims, dated lines and full ledger before grouping by plan, site and first service period]
 D -->|Audience preview| H[Hide prior detail while verifying recipient, group, period and site]
 H --> SCOPE{Internal role, recipient, purpose and employer match a preview grant?}
 SCOPE -->|No| C
