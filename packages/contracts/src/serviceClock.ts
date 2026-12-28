@@ -400,7 +400,11 @@ export const ServiceBoard = z.array(
     }
     if (row.reason === 'Posting discrepancy') {
       const p = row.posting;
-      if (!p || row.team !== 'Finance' || row.feed || row.alert) return false;
+      // A backup on the general payment queue has no posting authority.
+      if (!p || row.team !== 'Finance' || row.feed || row.alert ||
+          initialOwners.primary !== 'Finance' ||
+          history.some(e => e.role !== 'Finance' || e.step === 'transfer' ||
+            !e.postingDigest || e.alertDigest !== undefined)) return false;
       // A posting comparison is only available after verified settlement.
       // Rebuild its projection independently before showing totals or closure.
       const b = p.balances;

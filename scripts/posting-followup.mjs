@@ -271,6 +271,16 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     await act('close', 3, updated.posting.digest);
     const [closedCase] = await monitor();
     assert.equal(closedCase.clock.status, 'Closed');
+    for (const patch of [{ postingDigest: undefined }, { alertDigest: 'a'.repeat(64) }]) {
+      const ambiguous = structuredClone(closedCase);
+      Object.assign(ambiguous.history[0], patch);
+      assert.equal(ServiceBoard.safeParse([ambiguous]).success, false);
+    }
+    const backup = structuredClone(held);
+    [backup.initialOwners.primary, backup.initialOwners.backup] = ['Operations', 'Finance'];
+    [backup.clock.primary, backup.clock.backup] = ['Operations', 'Finance'];
+    if (backup.clock.notify) backup.clock.notify = backup.clock.status === 'Overdue' ? 'Finance' : 'Operations';
+    assert.equal(ServiceBoard.safeParse([backup]).success, false);
     const changed = structuredClone(closedCase);
     changed.posting.digest = 'f'.repeat(64);
     assert.equal(ServiceBoard.safeParse([changed]).success, false, 'different posting at closure');
