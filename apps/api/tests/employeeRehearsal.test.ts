@@ -165,3 +165,46 @@ test('managed API rechecks role, scope and workspace and preserves sign-out attr
   }
   assert.equal(revoked.size, 1);
 });
+
+test('directory outage invalidates workspaces and rollback requires a fresh sign-in', async () => {
+  const { app, prepare, state, events, options } = await fixture();
+  const first = await app.finish('browser', await prepare());
+  assert.ok(first);
+  state.outage = true;
+  assert.equal(await app.access(first), null);
+  state.outage = false;
+  assert.equal(await app.access(first), null);
+  const second = await app.finish('browser', await prepare());
+  assert.ok(second);
+  const pending = await prepare();
+  await app.stop();
+  assert.deepEqual(events.at(-1), { action: 'stopped' });
+  assert.throws(() => app.start('browser'), /SIGN_IN_UNAVAILABLE/);
+  assert.equal(await app.access(second), null);
+  assert.equal(await app.finish('browser', pending), null);
+  const restored = await employeeRehearsal(options);
+  assert.equal(await restored.access(second), null);
+  assert.equal(await restored.finish('browser', pending), null);
+  const fresh = await restored.finish('browser', await prepare('browser', {}, restored));
+  assert.ok(fresh && await restored.access(fresh));
+});
+
+test('stopping during exchange blocks issuance even when the stop recorder fails', async () => {
+  const { options, prepare, events } = await fixture();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const app = await employeeRehearsal({
+    ...options,
+    async redeem(input) { await gate; return options.redeem(input); },
+    async record(event) {
+      if (event.action === 'stopped') throw Error('OFFLINE');
+      await options.record(event);
+    },
+  });
+  const pending = app.finish('browser', await prepare('browser', {}, app));
+  await assert.rejects(app.stop(), /OFFLINE/);
+  release();
+  assert.equal(await pending, null);
+  assert.throws(() => app.start('browser'), /SIGN_IN_UNAVAILABLE/);
+  assert.deepEqual(events, [{ action: 'denied' }]);
+});

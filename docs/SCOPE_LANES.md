@@ -284,6 +284,18 @@ RP-1744 · Final implementation only · Dependent on authorized tenant setup
 
 **Exit test** — Verify approved employees can reach only their assigned workspace and revoked or external identities cannot regain access. Leave activation pending separate approval.
 
+### Lane 9 verification
+
+[Employee access](EMPLOYEE_ACCESS.md) uses synthetic evidence throughout. All live steps remain deferred.
+
+| Check | Local verification and open dependency |
+| --- | --- |
+| Item 9.1 | Employee and workspace identifiers reject ambiguous UUIDs. Managed sign-out and revocation apply to both review modes. |
+| Item 9.2 | [Registration comparison](../scripts/employee-registration.mjs) checks the dated metadata. Security and the tenant team must supply authorized values. |
+| Item 9.3 | [Offline exchange](../apps/api/src/employeeRehearsal.ts) exercises one-use callbacks, cancellation and expiry. Live transport remains disabled. |
+| Item 9.4 | [API tests](../apps/api/tests/employeeRehearsal.test.ts) check internal roles, unauthorized identities, grant loss and workspace isolation. Repeat on the assigned tenant before acceptance. |
+| Item 9.5 | Rollback discards open exchanges and sessions. Require a new login and separate authorization after recovery. No cutover approved. |
+
 ## Requirements across all lanes
 
 Apply the [eight engineering rules](../agent-ref.md#claims-workflow-and-delivery-requirements). Keep manual and assisted permissions aligned. Every changed workflow needs a diagram, revision-specific approval, a named role, explicit employee confirmation where applicable, an audit trail and desktop and mobile tests. Keep unapproved processing disabled. Preserve independent Demo history. Verify PR and main CI separately. Track external commitments apart from local completion.

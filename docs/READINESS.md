@@ -8,6 +8,8 @@ Rebuild the review packet with `node scripts/release-review.mjs` in a clean chec
 
 The December 24 isolated pilot exercised 14 baselines under each settlement order, interrupted replies, grouped remittances, rejected facility responses and returns. Restore preserved one simulated settlement and one pending 835 through restart. Rollback to worker `685b483` and redeployment preserved the exchange. The extra-file test stopped recovery. Repeat the exercise on the proposed release and obtain independent bank, partner and posting evidence before a live restart.
 
+See the [employee release checklist](EMPLOYEE_ACCESS.md) for offline registration, callback and rollback verification. Keep live employee sign-in disabled pending separate tenant and release approval.
+
 Signed local employee tests covered revoked and expired sessions, same-role workspace changes, independent Finance approval and persistent sign-out. Security still needs to confirm identity registration, grants, external-user exclusion and cutover evidence. Keep live Okta last.
 
 ## December 27 · Readiness checks
