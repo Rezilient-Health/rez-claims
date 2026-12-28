@@ -85,7 +85,7 @@ EXPORT -->|No| BLOCKCSV[Withhold export and check original records]
 EXPORT -->|Yes| AUDITHISTORY{Employer policies match and independent events are unique and chronological?}
 AUDITHISTORY -->|No| BLOCKCSV
 AUDITHISTORY -->|Yes| AUDITCOMPARE[Compare line total with settlement, original 835 and posting. Link staged documents to authorization]
-AUDITCOMPARE --> CSV[Record export preparation and recheck the employee before download]
+AUDITCOMPARE --> CSV[Record employee, final revision, row count and file digest. Recheck session before download]
 OWNER -->|Escalate once| ESC[Request independent review and retain hold]
 ESC --> SECOND[Different employee on the owning team reviews response]
 SECOND -->|Propose adjustment| AMTS

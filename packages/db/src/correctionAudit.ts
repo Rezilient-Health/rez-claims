@@ -334,8 +334,12 @@ export async function correctionAudit(
         link.amount,
       );
     }
+  const contents = rows.join('\r\n') + '\r\n';
   await tx.audit_events.create({
     data: {
+      export_revision: (proof?.task ?? auth.task).revision,
+      export_rows: rows.length - 1,
+      export_sha256: hash(contents),
       actor: 'finance',
       employee_id: actor.employeeId,
       employee_role: 'finance',
@@ -344,5 +348,5 @@ export async function correctionAudit(
       action: 'PREPARE_CORRECTION_AUDIT',
     },
   });
-  return rows.join('\r\n') + '\r\n';
+  return contents;
 }
