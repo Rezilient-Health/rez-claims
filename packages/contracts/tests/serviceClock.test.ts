@@ -269,6 +269,15 @@ test('service routes validate 835 acceptance and review ownership before queue a
   assert.ok(valid(project('Review overdue', 'Benefits')));
   assert.equal(valid(project('Review overdue', 'Finance')), false);
   assert.equal(valid(project('Bank return', 'Operations')), false);
+  for (const [reason, flag] of [
+    ['Reservation mismatch', 'missingApproval'],
+    ['Bank confirmation pending', 'sourceHold'],
+    ['Approval audit conflict', 'missingActors'],
+  ] as const) {
+    assert.ok(valid(project(reason, 'Finance', { [flag]: true })));
+    assert.equal(valid(project('Bank return', 'Finance', { [flag]: true })), false);
+    assert.equal(valid(project('Review overdue', 'Benefits', { [flag]: true })), false);
+  }
   const overdue = (extra = {}) => project('Delivery overdue', 'Operations', extra);
   for (const delivery of [['835'], ['999', '277CA'], ['TA1']]) {
     assert.ok(valid(overdue({ delivery })));
