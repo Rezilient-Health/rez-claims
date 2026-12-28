@@ -41,7 +41,7 @@ H1 -->|No| C
 H1 -->|Yes| H2[Apply site and period filters. Include returns through the cutoff]
 H2 --> I{Recipient purpose}
 I -->|Employer| J[Aggregate utilization and plan funding. Withhold incomplete savings]
-I -->|Carrier| K[Authorized claim detail only]
+I -->|Carrier| K[Verify each authorized claim amount and payment date against source records]
 I -->|Stop loss| L[Authorized person totals only]
 J --> J1[Separate unpaid plan liability from returned payments. Exclude member cost share]
 J1 --> VERSION

@@ -27,9 +27,7 @@ function unique<T>(rows: T[], key: (r: T) => string) {
 // leave the service. Balanced totals alone cannot identify a substituted person.
 export function verifyReportOwners(
   report: ReportResult,
-  selected: readonly (Pick<ReportLine,
-    'claim' | 'encounter' | 'person' | 'site' | 'system' | 'service' | 'liability' | 'net'
-  > & { group: string })[],
+  selected: readonly (ReportLine & { group: string })[],
 ) {
   if (report.audience === 'employer') return;
   const fail = () => { throw Error('REPORT_OWNER_MISMATCH'); };
@@ -41,7 +39,10 @@ export function verifyReportOwners(
       const source = claims.get(row.claim);
       if (!source || source.person !== row.person || source.encounter !== row.encounter ||
           source.service !== row.service || source.site !== row.site || source.system !== row.system ||
-          source.liability !== row.liability || source.net !== row.net) fail();
+          source.lines !== row.lines || source.billed !== row.billed || source.allowed !== row.allowed ||
+          source.member !== row.member || source.liability !== row.liability ||
+          source.payment !== row.payment || source.returnDate !== row.returnDate ||
+          source.gross !== row.gross || source.returned !== row.returned || source.net !== row.net) fail();
       claims.delete(row.claim);
     }
     if (claims.size) fail();
@@ -162,10 +163,17 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
   function checked(output: unknown) {
     const report = ReportResult.parse(output);
     if (report.audience === 'employer') return report;
-    const evidence = scoped.filter(c => selected.has(c.claim)).map(c => ({
-      ...c,
-      net: byClaim.get(c.claim)!.reduce((sum, e) => sum + (e.kind === 'paid' ? e.cents : -e.cents), 0),
-    }));
+    const evidence = scoped.filter(c => selected.has(c.claim)).map(c => {
+      const entries = byClaim.get(c.claim)!;
+      const payment = entries.find(item => item.kind === 'paid');
+      const reversal = entries.find(item => item.kind === 'returned');
+      return {
+        ...c,
+        payment: payment?.date ?? null, returnDate: reversal?.date ?? null,
+        gross: payment?.cents ?? 0, returned: reversal?.cents ?? 0,
+        net: entries.reduce((sum, e) => sum + (e.kind === 'paid' ? e.cents : -e.cents), 0),
+      };
+    });
     verifyReportOwners(report, evidence);
     return report;
   }

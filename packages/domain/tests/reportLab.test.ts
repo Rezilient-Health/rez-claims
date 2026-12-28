@@ -287,6 +287,14 @@ test('carrier and stop-loss rows must reconcile to each selected person even wit
     assert.throws(() => verifyReportOwners(report, evidence.slice(1)), /OWNER_MISMATCH/);
     assert.throws(() => verifyReportOwners(report, [...evidence, ...evidence]), /OWNER_MISMATCH/);
   }
+  for (const field of ['lines','billed','allowed','member','gross','returned'] as const) {
+    const shifted = evidence.map((row, i) => ({ ...row, [field]: row[field] + (i === 0 ? 1 : i === 1 ? -1 : 0) }));
+    assert.throws(() => verifyReportOwners(carrier, shifted), /OWNER_MISMATCH/);
+  }
+  for (const field of ['payment','returnDate'] as const) {
+    const changed = evidence.map(row => ({ ...row, [field]: '2026-12-31' }));
+    assert.throws(() => verifyReportOwners(carrier, changed), /OWNER_MISMATCH/);
+  }
   const renamed = ReportResult.parse({ ...carrier, detail: carrier.detail.map(row =>
     row.person === 'SYN-P1' ? { ...row, person: 'SYN-P3' } : row) });
   assert.throws(() => verifyReportOwners(renamed, evidence), /OWNER_MISMATCH/);
