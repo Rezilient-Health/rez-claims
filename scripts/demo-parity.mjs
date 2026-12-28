@@ -111,6 +111,14 @@ async function walkthrough(assisted) {
       assert.deepEqual(demo.list(), beforeRecovery);
     };
     await page.setViewportSize({ width: 320, height: 740 });
+    const breakdown = page.locator('.priced-lines');
+    await breakdown.waitFor();
+    assert.deepEqual(await breakdown.locator('div:last-child > strong > b:visible').allTextContents(),
+      ['Billed', 'Adjusted', 'On 835']);
+    await page.getByText('The bank returned $1,060.00 in full. Net paid is $0.00.', {exact:true}).waitFor();
+    assert.ok(await breakdown.evaluate(el => el.scrollWidth <= el.clientWidth));
+    if (process.env.PARITY_SHOTS)
+      await breakdown.screenshot({path: process.env.PARITY_SHOTS + '/return-' + assisted + '.png'});
     await resume();
     await button('Close claim actions', drawer).tap();
     await drawer.waitFor({ state: 'detached' });
