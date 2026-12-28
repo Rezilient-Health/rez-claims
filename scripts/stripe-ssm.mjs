@@ -63,9 +63,7 @@ export async function rehearsal(args, read = readParameter, send = fetch, start 
       !settings ||
       Object.keys(settings).some(
         (k) => !['account', 'reference', 'key', 'email', 'testBank'].includes(k),
-      ) ||
-      typeof settings.key !== 'string' ||
-      !settings.key.startsWith('rk_test_')
+      )
     )
       throw Error();
     const provider = stripeSandbox(settings, (url, options) => {

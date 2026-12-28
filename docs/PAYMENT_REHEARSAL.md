@@ -59,7 +59,7 @@ Older records keep their original signatures. If a legacy audit event has no mat
 
 For the standard local stack, use this option in place of the private JSON file and its Compose overlay. Keep the same recipient, optional test bank and exercise UUID across restarts.
 
-1. In the AWS test account in `us-east-1`, create **SecureString** `/rez-claims/sandbox/stripe/rehearsal` through Parameter Store. Enter the JSON fields in the table above as one object. Use a fresh restricted `rk_test_` key. Keep the publishable key, claims, bank routing details and patient data out of the object. Restrict read access to `ssm:GetParameter` for that parameter and the needed KMS decrypt permission. Keep write access separate.
+1. In the AWS test account in `us-east-1`, create **SecureString** `/rez-claims/sandbox/stripe/rehearsal` through Parameter Store. Enter the JSON fields in the table above as one object. Use a restricted `rk_test_` key where possible. A dedicated sandbox can also use `sk_test_` with broader test permissions. Keep the publishable key, claims, bank routing details and patient data out of the object. Restrict read access to `ssm:GetParameter` for that parameter and the needed KMS decrypt permission. Keep write access separate.
 2. Allow the key to read the test recipient, balance and transfer history. Bank testing also needs connected bank and payout reads. Finance submission requires test transfer write access and, if enabled, test payout write access. A successful read check cannot establish write permission.
 3. With Node 24, current workspace dependencies and a running local database, run these commands from the checkout root.
 

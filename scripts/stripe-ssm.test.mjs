@@ -48,6 +48,13 @@ test('check is read only and never starts the API', async () => {
   const result = await rehearsal(['check'], fixture, mock, assert.fail);
   assert.equal(result, 'Test funds available. Transfer only.');
 });
+test('standard sandbox key passes the same read-only checks', async () => {
+  const standard = () => fixture({ key: 'sk_test_' + 'x'.repeat(24) });
+  assert.equal(
+    await rehearsal(['check'], standard, mock, assert.fail),
+    'Test funds available. Transfer only.',
+  );
+});
 test('explicit start forwards validated settings only after test bank verification', async () => {
   let forwarded;
   const config = { testBank: 'ba_TestOnly' };
@@ -62,12 +69,13 @@ test('explicit start forwards validated settings only after test bank verificati
   assert.deepEqual(forwarded, { ...settings, ...config });
   assert.match(result, /Awaiting connected funds/);
 });
-test('wrong parameter, plaintext, full keys, live keys and malformed values fail before networking', async () => {
+test('wrong parameter, plaintext, publishable keys, live keys and malformed values fail before networking', async () => {
   let calls = 0;
   for (const row of [
     { ...fixture(), Name: '/wrong' },
     { ...fixture(), Type: 'String' },
-    fixture({ key: 'sk_test_' + 'x'.repeat(24) }),
+    fixture({ key: 'pk_test_' + 'x'.repeat(24) }),
+    fixture({ key: 'sk_live_' + 'x'.repeat(24) }),
     fixture({ key: 'rk_live_' + 'x'.repeat(24) }),
     fixture({ account: [settings.account] }),
     fixture({ extra: 'unexpected' }),
