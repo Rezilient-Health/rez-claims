@@ -1,27 +1,18 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
-import { createLocalClaims, paymentSetup } from '@rez-claims/db';
-import { mockBank } from '@rez-claims/integrations';
+import { createLocalClaims, paymentRuntime } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { operatorLab } from './operator-lab.mjs';
 import { checkPhonePanel } from './phone-layout.mjs';
 
-await browserSandbox(lab => stage(lab, 1, async ({ ids: [account] }) => {
-  const bank = await mockBank();
-  const id = randomUUID();
-  const routes = paymentSetup(lab.url, [{
-    profile: {
-      id, account, organization: 'SYN-TEST', provider: 'sandbox-bank',
-      destination: '•••• 0101', environment: 'sandbox', credentialRef: randomUUID(), endpointRef: randomUUID(),
-    },
-    bank: {
-      id, account, enabled: () => true, adapter: bank.client,
-      capabilities: ['claimPayouts', 'funding', 'lookup', 'settlement', 'returns'],
-    },
-  }], () => true);
+await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => {
+  const scope = { organization: 'SYN-TEST', group: 'SYN-GROUP' };
+  const routes = await paymentRuntime({
+    CLAIMS_PAYMENT_REGISTRY: 'sandbox', CLAIMS_MANAGED_TEST: 'on',
+    CLAIMS_ENV: 'local', CLAIMS_DATA_MODE: 'synthetic',
+  }, lab.url, scope, () => ({ ...scope, accounts: [account, second] }));
   const store = createLocalClaims(lab.url, undefined, false, routes);
   const api = await operatorLab(store);
   const browser = await chromium.launch();
@@ -67,6 +58,14 @@ await browserSandbox(lab => stage(lab, 1, async ({ ids: [account] }) => {
       }
     };
     await page.goto(settings);
+    const funding = panel.getByRole('combobox', { name: 'Funding account' });
+    await funding.selectOption(second);
+    await panel.getByRole('definition').filter({ hasText: 'SYN-TEST · ' + second.slice(0, 8) }).waitFor();
+    await funding.selectOption(account);
+    const selector = panel.getByRole('combobox', { name: 'Bank connection' });
+    await selector.selectOption({ index: 1 });
+    await panel.getByText('Alternate test bank · Sandbox').waitFor();
+    await selector.selectOption({ index: 0 });
     await tap('Connect');
     await tap('Cancel');
     await tap('Connect');
@@ -98,7 +97,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ ids: [account] }) => {
     await tap('Disable connection');
     await tap('Confirm deactivation');
     await button('Reconnect').waitFor();
-    assert.equal(bank.submissions(), 0);
+    assert.equal((await lab.db.query('SELECT * FROM sandbox_bank_receipts')).rowCount, 0);
     console.log('Admin setup, Finance verification, selection, history, disable and phone layout passed.');
   } finally {
     await browser.close();
@@ -106,6 +105,5 @@ await browserSandbox(lab => stage(lab, 1, async ({ ids: [account] }) => {
     api.close();
     await store.close();
     await routes.close();
-    bank.close();
   }
 }));

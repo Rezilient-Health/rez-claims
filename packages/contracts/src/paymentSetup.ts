@@ -48,3 +48,10 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
   })),
 }));
 export type PaymentSetupBoard = z.infer<typeof PaymentSetupBoard>;
+
+// Provisioned by the managed sandbox host only. No bank addresses or keys.
+export const SandboxRegistry = z.strictObject({
+  organization: PaymentSetupProfile.shape.organization,
+  group: z.string().regex(/^SYN-[A-Z0-9-]{1,28}$/),
+  accounts: z.array(z.uuidv4().regex(/^[a-f0-9-]+$/)).min(1).max(20),
+}).refine(input => new Set(input.accounts).size === input.accounts.length);

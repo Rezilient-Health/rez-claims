@@ -303,4 +303,5 @@ if (process.send) {
 if (!process.send) {
   await import('./payment-routing-drill.mjs');
   await import('./payment-setup-drill.mjs');
+  await import('./payment-runtime-drill.mjs');
 }

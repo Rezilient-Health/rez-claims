@@ -61,6 +61,8 @@ export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
     onSettled: async () => { await list.refetch(); },
   });
   const row = selected ? list.data?.find(item => item.id === selected) : list.data?.[0];
+  const accounts = [...new Map(list.data?.map(item => [item.account, item.organization])).entries()];
+  const connections = list.data?.filter(item => item.account === row?.account) ?? [];
   const busy = update.isPending || list.isFetching;
   return <section className="panel payment-settings" aria-label="Payment integrations">
     <header><h2>Payment integrations</h2>
@@ -69,14 +71,26 @@ export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
     {list.isError ? <p role="alert">Unable to verify your connections. Refresh to try again.</p> :
       !list.data ? <p role="status">Checking connections…</p> :
       !list.data.length ? <p>No sandbox connections are assigned to your organizations.</p> : <>
-        {(list.data.length > 1 || !row) && <label>Organization and connection
-          <select value={row?.id ?? ''} disabled={busy} onChange={e => { update.reset(); pick(e.target.value); }}>
-            {!row && <option value="">Choose a connection</option>}
-            {list.data.map(item => <option key={item.id} value={item.id}>
-              {item.organization} · {banks[item.provider]} · {item.destination} · {item.account.slice(0, 8)}
-            </option>)}
-          </select>
-        </label>}
+        {(list.data.length > 1 || !row) && <div className="connection-selectors">
+          {(accounts.length > 1 || !row) && <label>Funding account
+            <select value={row?.account ?? ''} disabled={busy} onChange={e => {
+              const first = list.data?.find(item => item.account === e.target.value);
+              if (first) { update.reset(); pick(first.id); }
+            }}>
+              {!row && <option value="">Choose an account</option>}
+              {accounts.map(([id, organization]) => <option key={id} value={id}>
+                {organization} · {id.slice(0, 8)}
+              </option>)}
+            </select>
+          </label>}
+          {connections.length > 1 && <label>Bank connection
+            <select value={row?.id} disabled={busy} onChange={e => { update.reset(); pick(e.target.value); }}>
+              {connections.map(item => <option key={item.id} value={item.id}>
+                {banks[item.provider]} · {item.destination}
+              </option>)}
+            </select>
+          </label>}
+        </div>}
         {update.isError && <p role="alert">Update unconfirmed. Review the latest status and your role before trying again.</p>}
         {row && <Connection key={[row.id, row.revision, row.profileRevision, row.available, update.failureCount].join(':')}
           row={row} finance={role === 'finance'} busy={busy} save={update.mutate} />}

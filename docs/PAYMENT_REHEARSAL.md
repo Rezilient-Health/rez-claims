@@ -184,3 +184,30 @@ In an employee workspace with the sandbox registry configured, open **Operations
 2. As a different Finance employee, open **Verify readiness**. Confirm the funding account, payee destination and payout readiness separately. Leave the review pending if any evidence is missing.
 3. Return to Integration admin to select the verified connection. Review recent activity and confirm that no payment was created. Disable and reconnect to repeat the checks.
 4. Run `node scripts/payment-settings-browser.mjs` against a local build with disposable PostgreSQL. The browser drill tests both roles and verifies the confirmation controls at phone, tablet and desktop widths. Set `SCOPE_SHOTS` to a private directory to capture the synthetic panels.
+
+### Enable the managed synthetic registry
+
+Start with the [dedicated employee workspace](SCHEDULE_PROCESSING.md). Keep the normal local preview, Demo and merchant test processes separate. Use the dedicated managed database for a single synthetic organization and employer group. Prepare synthetic local runs first. Choose the full UUIDs of ready, error-free local batches belonging to this workspace. Exclude S3 exchange batches. Each batch represents an isolated funding account.
+
+Create a private `.local/managed/payment-registry.json` using the exact synthetic organization and group in the trusted workspace. Replace the example account with a prepared batch ID.
+
+```json
+{
+  "organization": "SYN-ORG",
+  "group": "SYN-GROUP",
+  "accounts": ["df7f73b5-9aff-4d25-8ef0-4dc348118029"]
+}
+```
+
+Validate the configuration before starting the isolated stack.
+
+```sh
+docker compose -f compose.yaml -f compose.managed-test.yaml -f compose.payment-test.yaml --profile app config --quiet
+docker compose -f compose.yaml -f compose.managed-test.yaml -f compose.payment-test.yaml --profile app up -d --build --wait
+```
+
+The final overlay enables only the managed sandbox registry. The employee gateway supplies verified grants. Sign in through that gateway, open Settings → Payment integrations and select the funding account. Both test banks share that batch's balance. The alternate bank intentionally drops the first reply. Confirm the original receipt through lookup. Bank receipts survive API restart. Finance must confirm settlement separately. A return in the isolated bank book is evidence for a separate return posting. Neither adapter sends funds outside the local database.
+
+Do not remove old accounts from the registry while they have outstanding work. Disable new use through the settings workflow. Preserve the managed database and original registry mapping. Removing the overlay hides setup and blocks dispatch for bound reservations until their original registry is restored.
+
+Run `node scripts/payment-runtime-drill.mjs` for the isolated receiver exercise. It covers disabled and invalid configuration, separate workspace scopes, a provider switch, lost response, restart, separate settlement, a synthetic bank return and duplicate protection. This is distinct from Stripe provider verification.

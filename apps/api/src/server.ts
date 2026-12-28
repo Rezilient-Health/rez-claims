@@ -1,7 +1,7 @@
 import { configuredLab } from './connect.js';
 import { importSPKI } from 'jose';
 import { scopedEmployeeAccess } from './employeeAccess.js';
-import { managedRuntime } from '@rez-claims/db';
+import { managedRuntime, paymentRuntime } from '@rez-claims/db';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { readFileSync } from 'node:fs';
 import { stripeSandbox } from '@rez-claims/integrations';
@@ -16,7 +16,6 @@ try {
   const url = parseLocalDatabaseUrl(process.env.DATABASE_URL);
   const preview = createPreview('.local/review');
   const intake = url ? createReceiptStore(url) : undefined;
-  const local = url ? createLocalClaims(url) : undefined;
   const enabled = process.env.CLAIMS_STRIPE_REHEARSAL;
   if (
     enabled &&
@@ -56,6 +55,9 @@ try {
         managed.sessions,
       )
     : undefined;
+  const registry = await paymentRuntime(process.env, url, verify ? managed : undefined,
+    () => JSON.parse(readFileSync('/run/secrets/claims_payment_registry', 'utf8')));
+  const local = url ? createLocalClaims(url, undefined, false, registry) : undefined;
   const direct = configuredLab(process.env, url);
   const server = createApiServer(
     preview,
@@ -70,6 +72,7 @@ try {
     direct,
   );
   server.once('close', () => {
+    void registry?.close().catch(() => { process.exitCode = 1; });
     void direct?.close().catch(() => { process.exitCode = 1; });
     void managed?.close().catch(() => {
       process.exitCode = 1;

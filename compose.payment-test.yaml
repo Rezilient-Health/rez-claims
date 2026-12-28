@@ -1,0 +1,10 @@
+# Apply only after compose.managed-test.yaml, with isolated synthetic runs.
+services:
+  api:
+    environment:
+      CLAIMS_PAYMENT_REGISTRY: sandbox
+    secrets:
+      - claims_payment_registry
+secrets:
+  claims_payment_registry:
+    file: ./.local/managed/payment-registry.json

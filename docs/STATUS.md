@@ -14,13 +14,13 @@ Updated: December 28, 2026 (America/Denver). The dedicated rez-claims-demo prefi
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
-## December 28 · Next phase on resume · RP-1750
+## December 28 · Payment integrations in progress · RP-1750
 
-Previous · Stripe listener checks and local payment rehearsals passed. Hosted onboarding and external transaction outcomes remain unverified.
+Previous · The signed employee setup and independent Finance review passed browser tests. Original reservations retain their connection through a switch. The merchant exercise uses a separate direct-charge workflow.
 
-Current · [Payment integrations, Lane 5.3](BUILD_GOAL.md#payment-integrations) has priority on resume. Stripe is the first sandbox adapter. Finance and Integration have yet to select a production provider.
+Current · [Lane 5.3](BUILD_GOAL.md#payment-integrations) includes an opt-in [managed synthetic payment registry](PAYMENT_REHEARSAL.md#enable-the-managed-synthetic-registry). Two local banks share an employer-funded account. The isolated database exercise verified different banks on professional and institutional claims, recovery after a lost reply and restart, independent settlement confirmation and a duplicate return. This does not establish a production provider, real settlement or partner posting.
 
-Next action · Verify existing Stripe setup, event delivery and Finance readiness through the shared connector interface. Next queued · Test portability with a second fixture adapter and assess QuickBooks capabilities. Preserve the separate employer-funded payout gate.
+Next action · Verify the managed host deployment and role-specific setup guidance. Confirm an authorized test seller, fee and isolated HTTPS return host before external Stripe testing. Next queued · Assess QuickBooks capabilities and remaining Lane 5 exit evidence. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
 
 ## December 28 · Direct merchant sandbox · RP-1750
 
@@ -30,7 +30,7 @@ Current · Finance can test hosted setup guidance, direct payments, refunds and 
 
 Validation · Separate snapshot and thin listeners connected successfully. Locally signed fixtures passed both routes.
 
-Next · Confirm the test application fee and secure preview origin. Then run hosted onboarding and verify sandbox event delivery before recording payment results. The claims build remains paused.
+Next · Confirm the test application fee and secure preview origin. Then run hosted onboarding and verify sandbox event delivery before recording payment results.
 
 ## December 28 · Stripe Connect payout rehearsal · RP-1750
 
