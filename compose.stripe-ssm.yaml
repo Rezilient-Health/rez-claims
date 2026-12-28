@@ -1,0 +1,9 @@
+services:
+  api:
+    environment:
+      CLAIMS_STRIPE_REHEARSAL: test
+    secrets:
+      - stripe_rehearsal
+secrets:
+  stripe_rehearsal:
+    environment: CLAIMS_SSM_REHEARSAL_JSON

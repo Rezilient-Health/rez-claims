@@ -17,6 +17,10 @@ type Settings = {
 export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
   const { key, account, email, reference, testBank } = config;
   if (
+    typeof key !== 'string' ||
+    typeof account !== 'string' ||
+    typeof email !== 'string' ||
+    typeof reference !== 'string' ||
     (testBank !== undefined &&
       (typeof testBank !== 'string' || !/^ba_[a-zA-Z0-9]{8,}$/.test(testBank))) ||
     !/^(sk|rk)_test_[a-zA-Z0-9]{12,}$/.test(key) ||

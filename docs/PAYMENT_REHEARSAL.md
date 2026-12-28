@@ -54,3 +54,36 @@ The separate signed employee workflow hides the standalone $1 test. Run `node sc
 Finance must match each signed enrollment decision to a saved result before relying on a recipient. A missing final revocation can leave an apparently valid sequence ending in approval. New audit events identify the employer, contract, plan, site and mapping together by a digest. A missing result blocks that mapping across directory revisions, including new enrollment decisions. Other verified mappings remain available.
 
 Older records keep their original signatures. If a legacy audit event has no matching result and no scope, hold all enrollment checks in that database. Operations must recover the original result and verify the backup before Finance rechecks. Never replace a missing decision with a new approval. A restored revocation keeps funding blocked.
+
+## AWS Parameter Store option
+
+For the standard local stack, use this option in place of the private JSON file and its Compose overlay. Keep the same recipient, optional test bank and exercise UUID across restarts.
+
+1. In the AWS test account in `us-east-1`, create **SecureString** `/rez-claims/sandbox/stripe/rehearsal` through Parameter Store. Enter the JSON fields in the table above as one object. Use a fresh restricted `rk_test_` key. Keep the publishable key, claims, bank routing details and patient data out of the object. Restrict read access to `ssm:GetParameter` for that parameter and the needed KMS decrypt permission. Keep write access separate.
+2. Allow the key to read the test recipient, balance and transfer history. Bank testing also needs connected bank and payout reads. Finance submission requires test transfer write access and, if enabled, test payout write access. A successful read check cannot establish write permission.
+3. With Node 24, current workspace dependencies and a running local database, run these commands from the checkout root.
+
+```sh
+aws sso login --profile test-sso
+npm run build
+npm run stripe:ssm -- check
+```
+
+The check reads the encrypted configuration via AWS CLI and issues only Stripe GET requests. It reports balance readiness and existing exercise activity without printing credentials or recipient identifiers. A shortfall can be expected before funding. For an existing transfer, recover the original receipt before any further action.
+
+4. To explicitly replace the local simulator with the test connector, run the following on a trusted development host. The last command recreates only the API and clears its in-memory simulation.
+
+```sh
+docker compose --profile app build api
+npm run stripe:ssm -- start
+```
+
+The launcher passes decrypted JSON through the Compose child process environment to a [Compose secret](https://docs.docker.com/reference/compose-file/secrets/). Only the API mounts it. Protect the Docker host, process environment and container storage accordingly. Do not trace the launcher or dump its environment. Repeat the start command after rotation. To return to the simulator, recreate the API with `docker compose -f compose.yaml --profile app up -d --no-deps --force-recreate api`.
+
+5. Verify the recipient in Finance. The separate transfer and optional bank payout each require human confirmation. Capture the masked receipts and verify the outcome in Stripe before changing the reference. A sandbox result supplies no evidence of production ACH settlement.
+
+### Integration boundary
+
+WakeMed funds the intended claims workflow. The Finance rehearsal models a transfer to a test provider account and an optional payout from that account to its test bank. The test amount is independent of fee-schedule pricing. Keep 835 delivery through FinThrive and Epic posting reconciliation separate. Before any production design decision, confirm account ownership, provider onboarding, funding authority, supported payout rails and reconciliation evidence. Design durable, authenticated event handling with duplicate and out-of-order delivery tests before relying on asynchronous outcomes.
+
+Invoicing, Billing and Tax would require separate decisions about the customer, invoice terms, recurring charges and tax treatment. This exercise does not provision those products or charge patients.
