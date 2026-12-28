@@ -193,6 +193,7 @@ export function createApiServer(
         Promise<{ request: string; csv: string }>;
     }
   ) | undefined,
+  direct?: ReturnType<typeof import('./connect.js').merchantLab>,
 ) {
   function assignedMonitor(viewer: VerifiedEmployee) {
     if (viewer.role === 'observer') return;
@@ -237,6 +238,10 @@ export function createApiServer(
     try {
       if (request.method === 'GET' && request.url === '/healthz')
         return send(200, { status: 'ok' });
+      if (request.url === '/webhook' && direct && lab) {
+        const status = await direct.webhook(request);
+        return send(status, { received: status === 200 });
+      }
       let role: Operator;
       let simulationKey: string | undefined;
       let employee: VerifiedEmployee | undefined;
@@ -285,6 +290,18 @@ export function createApiServer(
       const attribution = employee
         ? { employeeId: employee.employeeId, role: employee.role }
         : undefined;
+      if (request.url === '/api/direct-test' || request.url === '/api/direct-test/guide') {
+        if (!direct || !lab) return send(404, { error: 'unavailable' });
+        if (role !== 'finance' || !simulationKey || !displayed) return send(403, { error: 'permission_denied' });
+        try {
+          if (request.url === '/api/direct-test/guide')
+            return request.method === 'GET' ? send(200, await direct.guide()) : send(405, {error:'read_only'});
+          if (request.method === 'GET') return send(200, await direct.view());
+          if (request.method !== 'POST' || request.headers['x-synthetic-run'] !== '1')
+            return send(403, { error: 'permission_denied' });
+          return send(200, await direct.action(request.headers['x-merchant-action'], 'finance:' + simulationKey));
+        } catch { return send(409, { error: 'check_sandbox' }); }
+      }
       if (request.url === '/api/recovery-status') {
         if (!lab) return send(404, { error: 'unavailable' });
         if (request.method !== 'GET') return send(405, { error: 'read_only' });

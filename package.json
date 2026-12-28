@@ -13,6 +13,8 @@
     "apps/*"
   ],
   "scripts": {
+    "stripe:merchant": "node scripts/merchant-api.mjs",
+    "test:direct": "node scripts/direct-test.mjs",
     "stripe:ssm": "node scripts/stripe-ssm.mjs",
     "build": "npm run db:generate && tsc -b && npm run build --workspace @rez-claims/web",
     "typecheck": "npm run db:generate && tsc -b && npm run typecheck --workspace @rez-claims/web",

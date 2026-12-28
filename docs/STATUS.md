@@ -14,6 +14,14 @@ Updated: December 28, 2026 (America/Denver). The dedicated rez-claims-demo prefi
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
+## December 28 · Direct merchant sandbox · RP-1750
+
+Previous · The local transfer and payout recovery rehearsal passed with mocked Stripe responses.
+
+Current · Finance can test hosted setup guidance, direct payments, refunds and disputes in the isolated [merchant exercise](PAYMENT_REHEARSAL.md#direct-merchant-test-in-operations). SDK fixture checks and local browser validation passed. No provider or workflow approval is implied.
+
+Next · Resolve the Stripe CLI restriction on shared thin and snapshot destinations. Confirm the test application fee and secure preview origin. Then run hosted onboarding and verify sandbox event delivery before recording payment results. The claims build remains paused.
+
 ## December 28 · Stripe Connect payout rehearsal · RP-1750
 
 Previous · The isolated transfer test stopped at the connected account. Main validation passed for #481.

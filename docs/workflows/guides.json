@@ -636,5 +636,6 @@
       "Restore version",
       "Verification results"
     ]
-  }
+  },
+  "direct-test": {"group": "Finance", "summary": "Test direct seller payments independently of claims.", "steps": [["Finance", "Create the test seller", "Review the seller before onboarding."], ["Seller", "Connect in Stripe", "Verify the bank and card capability separately."], ["Finance", "Confirm the test order", "Review signed payment, refund, dispute and payout events."]], "question": "Is the seller ready for the selected test?", "yes": "Confirm the order and platform fee.", "no": "Resume onboarding or inspect the outstanding requirements.", "evidence": ["Card payment capability", "Order reference", "Signed Stripe events"]}
 }

@@ -719,3 +719,32 @@ model schedule_source_orders {
   schedule_id String @id @db.Uuid
   entry_ids String[]
 }
+
+model sandbox_merchants {
+  id String @id
+  account String? @unique
+  created DateTime @default(now()) @db.Timestamptz(3)
+  orders sandbox_orders[]
+}
+model sandbox_orders {
+  id String @id
+  seller String
+  merchant sandbox_merchants @relation(fields:[seller],references:[id])
+  kind String
+  amount Int
+  fee Int
+  intent String? @unique
+  refund String? @unique
+  state String @default("pending")
+  created DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([seller,kind])
+}
+model sandbox_events {
+  id String @id
+  seller String
+  actor String
+  action String
+  intent String?
+  created DateTime @default(now()) @db.Timestamptz(3)
+  @@index([seller,created])
+}

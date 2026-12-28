@@ -112,6 +112,7 @@ const workflows = JSON.parse(
   readFileSync(new URL('../docs/workflows/catalog.json', import.meta.url)),
 );
 const sources = {
+  merchant: 'direct-test.mjs',
   recovery: 'recovery-handoff.test.mjs',
   enrollment: 'enrollment-drill.mjs',
   clock: 'service-clock-drill.mjs',
@@ -124,6 +125,7 @@ const sources = {
   managed: 'managed-processing.mjs',
 };
 const families = {
+  merchant: 1750,
   recovery: 1755,
   enrollment: 1750,
   clock: 1804,

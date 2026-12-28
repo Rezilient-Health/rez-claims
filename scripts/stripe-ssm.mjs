@@ -49,6 +49,20 @@ function startApi(settings) {
   );
 }
 
+// A staged key is sufficient here. The direct seller is bound separately in PostgreSQL.
+export function merchantSecret(read = readParameter) {
+  try {
+    const row = read();
+    if (row.Name === parameter && row.Type === 'SecureString') {
+      const { key } = JSON.parse(row.Value);
+      if (typeof key === 'string' && /^(sk|rk)_test_[a-zA-Z0-9]{12,}$/.test(key)) return key;
+    }
+  } catch {
+    // Never forward CLI stderr or JSON errors that may contain a credential.
+  }
+  throw Error('Check test-sso access and the Stripe sandbox SecureString.');
+}
+
 export async function rehearsal(args, read = readParameter, send = fetch, start = startApi) {
   if (args.length !== 1 || !['check', 'start'].includes(args[0]))
     throw Error('Choose check or start.');

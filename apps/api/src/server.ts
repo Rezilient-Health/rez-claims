@@ -1,3 +1,4 @@
+import { configuredLab } from './connect.js';
 import { importSPKI } from 'jose';
 import { scopedEmployeeAccess } from './employeeAccess.js';
 import { managedRuntime } from '@rez-claims/db';
@@ -55,6 +56,7 @@ try {
         managed.sessions,
       )
     : undefined;
+  const direct = configuredLab(process.env, url);
   const server = createApiServer(
     preview,
     intake,
@@ -64,8 +66,11 @@ try {
     undefined,
     undefined,
     managed ? () => managed.workspace : undefined,
+    undefined,
+    direct,
   );
   server.once('close', () => {
+    void direct?.close().catch(() => { process.exitCode = 1; });
     void managed?.close().catch(() => {
       process.exitCode = 1;
     });

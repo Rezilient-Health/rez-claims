@@ -15,3 +15,4 @@ export { createServiceDesk } from './serviceDesk.js';
 export {serviceMonitor,monitorAlert,missedFeed,monitorFeeds} from './serviceMonitor.js';
 export { createEnrollmentHistory } from './enrollmentHistory.js';
 export { postingFollowup } from './postingFollowup.js';
+export {stripeWorkspace} from './stripeWorkspace.js';

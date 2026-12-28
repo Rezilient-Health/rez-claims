@@ -28,6 +28,7 @@ import { MixedReceipt } from './MixedReceipt.js';
 import { AlertPanel } from './AlertPanel.js';
 import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
 import { PilotEvidence } from './PilotEvidence.js';
+import { StripeConnectPanel } from './StripeConnectPanel.js';
 import { PaymentRehearsal } from './PaymentRehearsal.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
 import { RemittanceLines } from './RemittanceLines.js';
@@ -1383,6 +1384,7 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
+          {simulation && role === 'finance' && <StripeConnectPanel />}
           {role === 'finance' && <PayeePanel />}
           {simulation && allowed(role, 'group') && (
             <PaymentRehearsal finance={role === 'finance'} />

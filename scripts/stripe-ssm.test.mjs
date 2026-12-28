@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parameter, rehearsal } from './stripe-ssm.mjs';
+import { parameter, rehearsal, merchantSecret } from './stripe-ssm.mjs';
 
 const settings = {
   key: 'rk_test_' + 'x'.repeat(24),
@@ -106,4 +106,23 @@ test('provider and CLI failures cannot echo sensitive text or start the API', as
     );
   }
   assert.equal(started, false);
+});
+
+test('merchant uses only the staged test key and refuses plaintext or live keys', () => {
+  assert.equal(
+    merchantSecret(() => fixture({ configured: false })),
+    settings.key,
+  );
+  assert.throws(() => merchantSecret(() => ({ ...fixture(), Type: 'String' })), /SecureString/);
+  assert.throws(
+    () => merchantSecret(() => fixture({ key: 'sk_live_' + 'x'.repeat(20) })),
+    /SecureString/,
+  );
+  assert.throws(
+    () =>
+      merchantSecret(() => {
+        throw Error(settings.key);
+      }),
+    (e) => !e.message.includes(settings.key),
+  );
 });
