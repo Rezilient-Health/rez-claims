@@ -23,7 +23,7 @@ AA -->|No| A
 F2 --> A
 F3 --> A
 F4 --> A
-A --> POLICY{Source team valid and one original owner pair per queue revision?}
+A --> POLICY{Valid source team, one owner pair per queue and consistent hours per calendar revision?}
 POLICY -->|No| C
 POLICY -->|Yes| B{Authorized primary or backup?}
 B -->|No| C[Deny access]

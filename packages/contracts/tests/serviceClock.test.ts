@@ -302,3 +302,20 @@ test('only verified outcomes can resolve response or reconciliation alerts', () 
   assert.equal(valid('Reconciliation overdue', 'Finance', 'MATCH_REQUIRED'), false);
   assert.equal(valid('Reconciliation overdue', 'Finance', 'REPLY_ACCEPTED'), false);
 });
+
+test('one calendar revision cannot represent conflicting hours across queues', () => {
+  const { calendar, shifts, targetMinutes, remindBefore, pauseExternal } = policy;
+  const clock = { calendar, shifts, targetMinutes, remindBefore, pauseExternal };
+  const changed = { ...clock, shifts: [[at(8), at(17)]] };
+  assert.throws(() => ServicePolicy.parse({ ...policy, queueClocks: { Finance: changed } }));
+  assert.throws(() => ServicePolicy.parse({ ...policy, queueClocks: {
+    Finance: { ...changed, calendar: 'SYN-OTHER' },
+    Benefits: { ...clock, calendar: 'SYN-OTHER' },
+  } }));
+  const shared = ServicePolicy.parse({ ...policy, queueClocks: {
+    'External follow-up': { ...clock, targetMinutes: 120 },
+    Benefits: { ...clock, pauseExternal: false },
+  } });
+  assert.equal(serviceClock(shared, item, resume, at(84)).dueAt, at(84));
+  assert.equal(serviceClock(shared, item, resume, at(84)).notify, 'Benefits');
+});
