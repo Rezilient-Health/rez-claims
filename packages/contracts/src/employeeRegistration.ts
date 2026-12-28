@@ -11,7 +11,7 @@ const endpoint = z.string().max(512).refine(value => {
   } catch {
     return false;
   }
-});
+}, { abort: true });
 const registration = z.strictObject({
   environment: z.enum(['rehearsal', 'test', 'production']),
   revision: reference,

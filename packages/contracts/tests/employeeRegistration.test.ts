@@ -30,6 +30,7 @@ test('registration compares every field without exposing submitted values or aut
 });
 test('even matching incomplete or unscoped registration metadata stays blocked', () => {
   for (const change of [
+    { issuer: "invalid" }, { callback: "" }, { signedOut: "relative/path" },
     { callback: 'https://app.invalid/*' }, { signedOut: expected.callback },
     { callback: 'https://other.invalid/callback' }, { issuer: 'http://directory.invalid/claims' },
     { callback: 'https://app.invalid/callback?flag' }, { employeesOnly: false },
