@@ -585,6 +585,8 @@ export const ManagedSettings = z
       ctx.addIssue({ code: 'custom', message: 'Duplicate or mixed scope' });
   });
 export type ManagedSettings = z.infer<typeof ManagedSettings>;
+// UUIDs identify the same database record regardless of letter case.
+// Issuer subjects are opaque strings and retain their original case.
 export const ManagedSessions = z
   .array(
     z.strictObject({
@@ -598,8 +600,8 @@ export const ManagedSessions = z
   )
   .refine(
     (rows) =>
-      new Set(rows.map((r) => r.tokenId)).size === rows.length &&
-      new Set(rows.map((r) => r.workspaceKey)).size === rows.length,
+      new Set(rows.map((r) => r.tokenId.toLowerCase())).size === rows.length &&
+      new Set(rows.map((r) => r.workspaceKey.toLowerCase())).size === rows.length,
   );
 
 export const EmployeeGrants = z
@@ -615,7 +617,7 @@ export const EmployeeGrants = z
   )
   .refine(
     (rows) =>
-      new Set(rows.map((r) => r.grantId)).size === rows.length &&
+      new Set(rows.map((r) => r.grantId.toLowerCase())).size === rows.length &&
       new Set(rows.map((r) => r.sub)).size === rows.length &&
-      new Set(rows.map((r) => r.employeeId)).size === rows.length,
+      new Set(rows.map((r) => r.employeeId.toLowerCase())).size === rows.length,
   );
