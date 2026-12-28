@@ -263,6 +263,7 @@ export function postingPosition(
     events = new Set<string>();
   const register = paymentRegister(run);
   const linked: PostingAmounts[] = [];
+  const comparable: PostingAmounts[] = [];
   const rows = selected.map(({ grant, posting }) => {
     const check = compareLocalClose(run, grant, posting);
     if (check.auth.employee !== viewer) throw Error('CLOSE_DISABLED');
@@ -330,8 +331,10 @@ export function postingPosition(
         events.add(event.toLowerCase());
       }
     }
-    for (const line of check.lines)
-      linked.push({ ...line, adjusted: line.adjustment! });
+    const amounts = check.lines.map(line => ({ ...line, adjusted: line.adjustment! }));
+    linked.push(...amounts);
+    // Only whole claims with independent, complete evidence enter the comparison.
+    if (!check.unlinked.length && postingVariances(amounts, 0)) comparable.push(...amounts);
     const posted =
       check.unlinked.length || check.lines.some((l) => l.workqueue || l.posted === null)
         ? null
@@ -361,8 +364,19 @@ export function postingPosition(
     return Number(total);
   }
   const unknown = rows.filter((r) => r.posted === null).length;
+  const count = (status: string) => rows.filter(row => row.status === status).length;
+  const matched = count('Ready for Finance review');
   return {
     rows,
+    followUp: {
+      matched,
+      postingPending: count('Posting pending'),
+      settlementOrRemittancePending: count('Settlement or remittance pending'),
+      returned: count('Returned'),
+      discrepancies: count('Posting discrepancy'),
+      comparableLines: comparable.length,
+      comparableVariances: postingVariances(comparable, 0),
+    },
     totals: {
       billed: sum('billed'),
       allowed: sum('allowed'),
@@ -375,7 +389,7 @@ export function postingPosition(
       posted: unknown ? null : sum('posted'),
       variances: unknown ? null : postingVariances(linked, 0),
       postingDifference: unknown ? null : sum('postingDifference'),
-      discrepancies: rows.filter((r) => r.status === 'Posting discrepancy').length,
+      discrepancies: count('Posting discrepancy'),
     },
   };
 }

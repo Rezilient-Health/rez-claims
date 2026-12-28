@@ -41,7 +41,7 @@
 }
 @container (min-width:700px) {
   .ops .queue-aging .op-fields {
-    grid-template-columns: 1fr 1fr auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   }
 }
 .queue-aging .aging-gaps {

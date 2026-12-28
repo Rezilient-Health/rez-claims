@@ -16,6 +16,7 @@ function remit(control, trace, clp, payerControl = 'SYN-ORIGINAL') {
   return { document, approvedDigest: createHash('sha256').update(document).digest('hex') };
 }
 import assert from 'node:assert/strict';
+import { checkCorrectionOrder } from '../packages/db/dist/correctionAudit.js';
 
 // SchedulePanel mounts only after the verified overview. Give that read the
 // same deadline as Queue.tsx, then retain the standard UI interaction timeout.
@@ -442,6 +443,15 @@ export async function verifyAdjustment({
   assert.deepEqual(entries.map(e=>e[17]),['OPEN','PROPOSE','AUTHORIZE','ORIGINAL','REVERSAL','SUBSEQUENT']);
   assert.deepEqual(entries.slice(-3).map(e=>Number(e[18])),[100,-100,3000]);
   assert.notEqual(entries[1][13],entries[2][13]);
+  const decisions = entries.slice(0, 4).map(row => ({ id: row[10], at: new Date(row[11]) }));
+  checkCorrectionOrder(decisions);
+  const sameTime = { ...decisions[3], at: decisions[2].at };
+  checkCorrectionOrder([...decisions.slice(0, 3), sameTime]);
+  for (const changed of [
+    { ...sameTime, at: new Date(sameTime.at.getTime() - 1) },
+    { ...sameTime, at: new Date(NaN) },
+    { ...sameTime, id: decisions[0].id },
+  ]) assert.throws(() => checkCorrectionOrder([...decisions.slice(0, 3), changed]), /INVALID_SEQUENCE/);
   assert.ok(entries[0].slice(19).every(value => value === 'NA'));
   assert.equal(entries[1][24], 'NA');
   for(const row of entries.slice(2)){
@@ -465,7 +475,7 @@ export async function verifyAdjustment({
   const [saved]=await Promise.all([page.waitForEvent('download'),download.click()]);
   assert.equal(await (await import('node:fs/promises')).readFile(await saved.path(),'utf8'),audit);
   await saved.delete();
-  assert.equal((await db.query("SELECT 1 FROM audit_events WHERE entity='correction_export' AND entity_id=$1",[task.taskId])).rowCount,2);
+  await verifyExportReceipt(db, task.taskId, audit, 2);
   await page.unroute('**/api/schedule-inbox');
   await open(other);
   assert.equal(await stageButton.count(), 0);
@@ -592,6 +602,7 @@ export async function verifyPostingOnly(workspace,id,history,finance,other,prici
   await verifyRestoredProof(db, workspace, finance, task.taskId, fresh.taskId, id, cmd);
   const csv=await workspace.correctionExport(finance,task.taskId);
   const records=csv.trim().split('\r\n').map(line=>line.split(','));
+  await verifyExportReceipt(db, task.taskId, csv, 1);
   assert.equal(records.at(-1)[14],'CONFIRM_POSTING');
   assert.equal(records.at(-2)[23],'100');
   assert.equal(records.at(-1)[23],'900');
@@ -654,4 +665,24 @@ async function verifyRestoredProof(db, workspace, actor, request, current, recei
     await db.query(`ALTER TABLE ${table} ENABLE TRIGGER ${trigger}`);
   }
   assert.equal((await workspace.process(receipt, 1)).taskId, current);
+}
+
+async function verifyExportReceipt(db, request, contents, expected) {
+  const { rows } = await db.query(
+    `SELECT id, employee_id, employee_role, export_revision, export_rows, export_sha256
+       FROM audit_events WHERE entity='correction_export' AND entity_id=$1`, [request]);
+  const lines = contents.trim().split('\r\n');
+  assert.equal(rows.length, expected);
+  for (const row of rows) {
+    assert.ok(row.employee_id);
+    assert.equal(row.employee_role, 'finance');
+    assert.equal(row.export_revision, Number(lines.at(-1).split(',')[5]));
+    assert.equal(row.export_rows, lines.length - 1);
+    assert.equal(row.export_sha256, createHash('sha256').update(contents).digest('hex'));
+    await assert.rejects(db.query('UPDATE audit_events SET export_rows=1 WHERE id=$1', [row.id]), /immutable/);
+    await assert.rejects(db.query('DELETE FROM audit_events WHERE id=$1', [row.id]), /immutable/);
+  }
+  await assert.rejects(db.query(
+    `INSERT INTO audit_events (actor,entity,entity_id,action)
+     VALUES ('finance','correction_export',$1,'PREPARE_CORRECTION_AUDIT')`, [request]), /required/);
 }

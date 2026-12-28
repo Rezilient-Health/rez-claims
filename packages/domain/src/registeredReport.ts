@@ -1,7 +1,7 @@
 import {
   TestBenchmark,
   RegisteredReport,
-  type ServicePeriod,
+  ServicePeriod,
   type EmployerChange,
 } from '@rez-claims/contracts';
 
@@ -17,9 +17,15 @@ type Claim = {
   events: { action: string; amount: number | null }[];
 };
 // Synthetic cohort only. Retain all lines and later returns for a claim.
-export function firstServiceInPeriod(dates: string[], period: ServicePeriod) {
+function firstService(dates: string[]) {
   if (!dates.length) throw Error('MISSING_SERVICE_DATE');
-  const first = dates.reduce((a, b) => (a < b ? a : b));
+  for (const date of dates)
+    if (!ServicePeriod.safeParse({from: date, through: date}).success) throw Error('INVALID_SERVICE_DATE');
+  return dates.reduce((a, b) => (a < b ? a : b));
+}
+export function firstServiceInPeriod(dates: string[], period: ServicePeriod) {
+  const first = firstService(dates);
+  ServicePeriod.parse(period);
   return period.from <= first && first <= period.through;
 }
 type Coverage = Extract<EmployerChange, { action: 'add_coverage' }>;
@@ -89,14 +95,24 @@ export function registeredReport(
   const routes = history.filter((r) => r.action === 'add_route');
   const buckets = new Map<string, { key: Attribution; rows: Entry[] }>();
   const all: Entry[] = [];
+  const claimIds = new Set<string>();
   for (const c of claims) {
+    firstService(c.dates);
+    if (c.id !== undefined) {
+      const key = c.id.toLowerCase();
+      if (!key || claimIds.has(key)) throw Error('INVALID_REPORT_CLAIM_ID');
+      claimIds.add(key);
+    }
+    if (c.source && (c.source.lines.length !== c.dates.length ||
+      new Set(c.source.lines).size !== c.dates.length ||
+      c.source.lines.some(line => !Number.isSafeInteger(line) || line < 1)))
+      throw Error('INVALID_REPORT_LINES');
     const approval = c.events.filter((e) => e.action === 'APPROVE');
     if (
       approval.length !== 1 ||
       approval[0]!.amount !== c.approved ||
       !Number.isSafeInteger(c.billed) ||
-      c.billed < c.approved ||
-      !c.dates.length
+      c.billed < c.approved
     )
       throw Error('UNVERIFIED_APPROVAL');
     const pay = c.events.filter((e) => e.action === 'SETTLE');

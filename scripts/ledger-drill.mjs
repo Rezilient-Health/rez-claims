@@ -293,6 +293,19 @@ await sandbox(async (lab) => {
     assert.equal(all.totals.posted,null);
     assert.equal(all.totals.unknown,1);
     assert.equal(all.totals.variances,null);
+    assert.deepEqual(all.followUp, {
+      matched: 1, postingPending: 1, settlementOrRemittancePending: 0, returned: 0,
+      discrepancies: 0, comparableLines: 1, comparableVariances: position().totals.variances,
+    });
+    const incomplete = postingPosition(reconciled, [
+      {grant, posting:{...posting, lines:[{...posting.lines[0],posted:12499}]}},
+      {grant:{...grant,claim:other.id,version:other.version}},
+    ]);
+    assert.equal(incomplete.totals.posted, null);
+    assert.equal(incomplete.followUp.comparableVariances.below, 1);
+    assert.equal(incomplete.followUp.postingPending, 1);
+    assert.equal(incomplete.followUp.discrepancies, 1);
+    assert.equal(position({lines:[{...posting.lines[0],line:2}]}).followUp.comparableVariances, null);
     const otherDoc = other.documents.find(d => d.kind === '835');
     const otherBank = other.events.find(e => e.bank_reference).bank_reference;
     // Corrupt only the read model. A matching posted amount and document
@@ -379,6 +392,8 @@ await sandbox(async (lab) => {
         posted: line.posted + delta, adjustment: line.adjustment - delta }] } };
     };
     const balanced = postingPosition(reconciled, [offset(first, -100), offset(second, 100)]);
+    assert.equal(balanced.followUp.discrepancies, 2);
+    assert.deepEqual(balanced.followUp.comparableVariances, balanced.totals.variances);
     assert.equal(balanced.totals.postingDifference, 0);
     assert.equal(balanced.totals.outstanding, 0);
     assert.equal(balanced.totals.discrepancies, 2);

@@ -37,7 +37,16 @@ await browserSandbox((lab) =>
             if (process.env.QUEUE_SHOTS)
               await panel.screenshot({ path: process.env.QUEUE_SHOTS + width + '.png' });
           }
+          const reason = panel.getByLabel('Exception reason');
+          await reason.selectOption({ label: 'Zero payment' });
+          await panel.getByText(/1 open · 1 overdue for review/).waitFor();
+          assert.equal(await panel.locator('.aging-row').count(), 1);
+          await panel.getByLabel('Work stage').selectOption('Payment');
+          await panel.getByText('No matching work.').waitFor();
+          assert.equal(await reason.inputValue(), 'Zero payment');
+          await panel.getByLabel('Work stage').selectOption('');
           await checkPhonePanel(page, panel);
+          await reason.selectOption('');
           await panel.getByRole('button', { name: 'Overdue reviews only' }).click();
           assert.equal(await panel.locator('.aging-row').count(), 1);
           assert.equal(

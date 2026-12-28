@@ -37,6 +37,7 @@ function timingIssue(row: CaseRow, timing: ReturnType<typeof queueTiming>) {
 
 export function QueueAging({ rows }: { rows: CaseRow[] }) {
   const [team, setTeam] = useState(''),
+    [reason, setReason] = useState(''),
     [stage, setStage] = useState(''),
     [incomplete, showIncomplete] = useState(false),
     [late, showLate] = useState(false),
@@ -55,6 +56,7 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
   const threshold = Number(savedAlertSettings().review);
   const now = Date.now();
   const teamCounts = new Map<string, number>();
+  const options = new Set<string>();
   const items = rows
     .flatMap((row) => {
       const timing = queueTiming(row, now, threshold);
@@ -64,6 +66,11 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
         !!assignment && t.team === assignment.team && t.stage === assignment.stage;
       if (assignment && !work.some(ownsReview)) work.push(assignment);
       const active = work.filter(t => t.team && (!stage || stage === t.stage));
+      if (!active.length) return [];
+      // Filter on the reviewer-facing label so aliases share a single option.
+      const labels = [...new Set(reasons(row).map(label))];
+      for (const name of labels) options.add(name);
+      if (reason && !labels.includes(reason)) return [];
       const matching = active.filter(t => !team || team === t.team);
       const reviewing = matching.some(ownsReview);
       // One claim may involve multiple teams. Only the review owner
@@ -74,7 +81,7 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
       for (const owner of new Set(filtered.map(t => t.team!)))
         teamCounts.set(owner, (teamCounts.get(owner) ?? 0) + 1);
       const tasks = late || incomplete ? filtered.filter(t => !team || team === t.team) : matching;
-      return matching.length ? [{ row, timing, tasks, reviewing, issue: reviewing ? issue : undefined, due: reviewing && !!timing.overdue }] : [];
+      return matching.length ? [{ row, labels, timing, tasks, reviewing, issue: reviewing ? issue : undefined, due: reviewing && !!timing.overdue }] : [];
     })
     .sort(
       (a, b) =>
@@ -146,6 +153,14 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
               ))}
           </select>
         </label>
+        <label>
+          Exception reason
+          <select value={reason} onChange={(event) => { setReason(event.target.value); show(5); }}>
+            <option value="">All reasons</option>
+            {reason && !options.has(reason) && <option value={reason}>{reason} · 0</option>}
+            {[...options].sort().map(name => <option key={name}>{name}</option>)}
+          </select>
+        </label>
         <button
           className="claim-button"
           aria-pressed={late}
@@ -158,7 +173,7 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
         </button>
       </div>
       {!visible.length && <p role="status">No matching work.</p>}
-      {visible.slice(0, count).map(({ row, timing, tasks, reviewing, issue }) => (
+      {visible.slice(0, count).map(({ row, labels, timing, tasks, reviewing, issue }) => (
         <div className="aging-row" key={row.id}>
           <div>
             {tasks.map((t) => (
@@ -169,7 +184,7 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
                 <div>{t.title}</div>
               </div>
             ))}
-            <small>{reasons(row).map(label).join(' · ')}</small>
+            <small>{labels.join(' · ')}</small>
           </div>
           <div>
             Claim age · {elapsed(timing.age)}

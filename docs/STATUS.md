@@ -8,11 +8,21 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1805 · Lane 6 employer setup and exchange · local verification** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1756 · Lane 7 reporting and audit · local verification** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 27, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 27 · Lane 7 reporting and audit · RP-1756
+
+Previous · [Lane 6](https://github.com/Rezilient-Health/rez-claims/pull/478) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52192026636) on 1fd9bacb. Partner certification remains open.
+
+Current · [Lane 7 verification](SCOPE_LANES.md#lane-7-verification) covers exception filtering, posting differences, registered employer totals, recipient detail, correction chronology and export receipts. The combined workspace suite passed 623 tests.
+
+QA · In Operations → Reports → Queue aging, select an exception and change stage. Confirm the reason stays selected even if no work matches. In Audience preview, compare the recipient, fields and totals against the sample CSV. Changing the scope requires a new preview.
+
+Next · Confirm combined checks and main validation before Lane 8.1 queue ownership under RP-1804. Reporting, Finance and Privacy still need to confirm each reporting agreement. External delivery remains disabled.
 
 ## December 27 · Lane 6 employer setup and exchange · RP-1805
 

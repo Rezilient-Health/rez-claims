@@ -5,7 +5,7 @@ flowchart TD
 A[Internal employee selects a report and period] --> B{Role group and purpose permitted?}
 B -->|No| C[Deny view and export]
 B -->|Yes| D{Which evidence set?}
-D -->|Queue| E[Count claims by team and stage]
+D -->|Queue| E[Count claims by team, stage and exception reason]
 E --> O1[Keep the review deadline with the assigned team during separate evidence checks]
 O1 --> O2{Initial review event present?}
 O2 -->|No| O3[Flag missing timing and label the run start estimate]
@@ -30,9 +30,9 @@ TRACE --> G[Require independent posting evidence]
 G --> VALID{Finance scope, bank, 835 and service totals consistent with the reported status?}
 VALID -->|No| STOP[Withhold inconsistent report and close action. Recheck the source]
 VALID -->|Yes| G1{All service lines linked?}
-G1 -->|No| G2[Withhold posting differences until matched]
+G1 -->|No| G2[Withhold overall differences. Separate pending claims and compare only complete claims]
 G1 -->|Yes| G3[Show shortfalls and excesses separately for payments and adjustments]
-D -->|Registered payments| U[Verify full ledger, group, plan, site and first service period]
+D -->|Registered payments| U[Verify unique claims, dated lines and full ledger before grouping by plan, site and first service period]
 D -->|Audience preview| H[Hide prior detail while verifying recipient, group, period and site]
 H --> SCOPE{Internal role, recipient, purpose and employer match a preview grant?}
 SCOPE -->|No| C
@@ -41,7 +41,7 @@ H1 -->|No| C
 H1 -->|Yes| H2[Apply site and period filters. Include returns through the cutoff]
 H2 --> I{Recipient purpose}
 I -->|Employer| J[Aggregate utilization and plan funding. Withhold incomplete savings]
-I -->|Carrier| K[Authorized claim detail only]
+I -->|Carrier| K[Verify each authorized claim amount and payment date against source records]
 I -->|Stop loss| L[Authorized person totals only]
 J --> J1[Separate unpaid plan liability from returned payments. Exclude member cost share]
 J1 --> VERSION
@@ -81,7 +81,7 @@ A2 --> A3[Require separate written approval for each revision. External delivery
 
 Internal synthetic review only. No Yuzu delivery, partner access, payment authority or production export. The employee role and selected audience determine sample scope. The stop-loss view covers only SYN-A for Finance and administration. Confirm the actual recipient, agreement, purpose, minimum fields, delivery channel, retention, access audit and plan terms before enabling a production route. Returns reduce net paid without changing the reference savings calculation.
 
-In **Operations → Reports → Queue aging**, open **Timing evidence** to compare UTC timestamps. The review threshold follows the first review event. A transfer changes only the team wait. Use **Incomplete timing only** with the team, stage and overdue filters to isolate missing or disputed records. Keep overdue alerts based on estimates or conflicting dates separate from confirmed overdue counts. Review the claim audit before acting. These filters do not modify ownership or pause a service clock.
+In **Operations → Reports → Queue aging**, filter by **Exception reason** to count each matching claim once. Clear the reason to restore the full stage. Open **Timing evidence** to compare UTC timestamps. The review threshold follows the first review event. A transfer changes only the team wait. Use **Incomplete timing only** with the team, stage and overdue filters to isolate missing or disputed records. Keep overdue alerts based on estimates or conflicting dates separate from confirmed overdue counts. Review the claim audit before acting. These filters do not modify ownership or pause a service clock.
 
 Use **Operations → Reports → Payment follow-up** to review approved claims in the selected date range and source. The billed amount in a stage includes only those approved claims. The wider payment position includes known charges on other submissions. Billed less approved describes the difference in this workflow. Confirm contractual adjustments against independent service evidence.
 
