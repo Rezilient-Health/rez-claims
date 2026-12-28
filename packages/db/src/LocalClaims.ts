@@ -1,3 +1,4 @@
+import type { StoredPaymentRoutes } from './paymentSetup.js';
 import { publicationFields, workerPublication } from './publicationAudit.js';
 import { requirePlanCorrespondence } from './planHistory.js';
 import { incidentRecovery } from './incidentRecovery.js';
@@ -560,7 +561,7 @@ export function createLocalClaims(
   url: string,
   exchangeId?: string,
   extended = false,
-  bank?: SyntheticClaimBank | PaymentRoutes,
+  bank?: SyntheticClaimBank | PaymentRoutes | StoredPaymentRoutes,
   reference?: TestBenchmark,
 ) {
   const benchmark = reference === undefined ? undefined : TestBenchmark.parse(reference);
@@ -575,7 +576,7 @@ export function createLocalClaims(
     claim: { batch_id: string; payment_connection: string | null },
     operation: 'lookup' | 'payout' | 'settlement' | 'returns',
   ): SyntheticClaimBank {
-    if (bank?.kind === 'sandbox-payment-routes')
+    if (bank?.kind === 'sandbox-payment-routes' || bank?.kind === 'stored-payment-routes')
       return bank.resolve(claim.batch_id, claim.payment_connection, operation);
     if (claim.payment_connection || bank?.kind !== 'loopback-claims-bank') throw Error('BANK_MISMATCH');
     return bank;
@@ -1502,8 +1503,9 @@ export function createLocalClaims(
       data: {
         claim_state: state,
         payment_state: payment,
-        ...(action === 'reserve' && payment === 'RESERVED' && bank?.kind === 'sandbox-payment-routes'
-          ? { payment_connection: bank.reserve(batch_id) } : {}),
+        ...(action === 'reserve' && payment === 'RESERVED' && bank && bank.kind !== 'loopback-claims-bank'
+          ? { payment_connection: bank.kind === 'stored-payment-routes'
+              ? await bank.reserve(tx, batch_id) : bank.reserve(batch_id) } : {}),
         remit_state: remit,
         reasons,
         version: { increment: 1 },
@@ -1783,6 +1785,7 @@ export function createLocalClaims(
     );
   }
   return {
+    ...(bank?.kind === 'stored-payment-routes' ? { paymentSetup: bank.access } : {}),
     ...ediDrafts(db),
     async settingsRevision() {
       const row = await db.local_settings.findUnique({ where: { id: 1 }, select: { version: true } });

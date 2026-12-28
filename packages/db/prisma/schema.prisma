@@ -749,3 +749,24 @@ model sandbox_events {
   created DateTime @default(now()) @db.Timestamptz(3)
   @@index([seller,created])
 }
+
+model sandbox_payment_bindings {
+ id String @id @db.Uuid
+ account String @db.Uuid
+ credential_scope String @unique @db.Uuid
+ fingerprint String @db.Char(64)
+ @@unique([account,id])
+}
+
+model sandbox_payment_steps {
+ account String @db.Uuid
+ revision Int
+ connection String @db.Uuid
+ command String
+ result String
+ employee String @db.Uuid
+ role String
+ audit String @unique @db.Uuid
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ @@id([account,revision])
+}

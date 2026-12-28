@@ -1,4 +1,4 @@
-import { PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
+import { PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
 import { TimelineRequest, PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
@@ -168,6 +168,7 @@ export function createApiServer(
     references?(): Promise<Reference[]>;
     importReference?(input: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
+    paymentSetup?: import('@rez-claims/db').StoredPaymentRoutes['access'];
     list(before?: string, batchId?: string, withCoverage?: boolean, reviewExport?: string): Promise<LocalRuns>;
     command(command: LocalCommand, role: Operator, employee?: EmployeeAudit,
       authorized?: () => Promise<boolean>): Promise<void>;
@@ -412,6 +413,35 @@ export function createApiServer(
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
+      if (path === '/api/payment-integrations') {
+        if (!local?.paymentSetup) return send(404, { error: 'unavailable' });
+        if (!employee || !displayed || (role !== 'admin' && role !== 'finance'))
+          return send(403, { error: 'permission_denied' });
+        let command: PaymentSetupCommand | undefined;
+        if (request.method === 'POST') {
+          if (request.headers['content-type'] !== 'application/json' ||
+              request.headers['x-synthetic-run'] !== '1')
+            return send(403, { error: 'permission_denied' });
+          let body = '';
+          request.setEncoding('utf8');
+          for await (const chunk of request) {
+            body += chunk;
+            if (body.length > 1024) return send(413, { error: 'too_large' });
+          }
+          try { command = PaymentSetupCommand.parse(JSON.parse(body)); }
+          catch { return send(400, { error: 'invalid_request' }); }
+          if (!(await maySubmit())) return;
+        } else if (request.method !== 'GET') return send(405, { error: 'invalid_method' });
+        try {
+          const board = await readForSession(local.paymentSetup(employee, currentAccess, command));
+          if (board) return send(200, board.data);
+          return;
+        } catch (error) {
+          if (error instanceof Error && error.message === 'ROLE_DENIED')
+            return send(403, { error: 'permission_denied' });
+          return send(409, { error: 'payment_setup_changed' });
+        }
+      }
       if (path === '/api/schedule-payees') {
         response.setHeader('Cache-Control', 'no-store');
         const workspace = employee && scheduleAccess?.(employee);

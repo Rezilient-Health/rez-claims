@@ -150,3 +150,28 @@ The local claims store accepts an optional server-side `PaymentRoutes` registry.
 3. Keep older unbound reservations on the original single-bank workflow. The multi-connection registry refuses to infer a destination for them. An unconfigured store cannot initiate a bound reservation.
 
 Run `node scripts/bank-dispatch-drill.mjs` after building the API and worker. The drill includes a separate two-adapter exercise in a disposable database. It verifies a dropped confirmation, restart, revoked access, late lookup, settlement, duplicate return, group rollback and subsequent reservation. Both adapters are synthetic. Provider onboarding, external settlement and Finance acceptance require separate evidence.
+
+## Persistent payment setup · sandbox
+
+The optional `paymentSetup` store accepts server-registered synthetic adapters, scoped profile references and an organization grant resolver. Pass the store as the bank argument of `createLocalClaims`. Only an authenticated employee workspace with a matching grant can access `/api/payment-integrations`. The standard runtime leaves the registry unconfigured. This exercise does not authorize external access.
+
+```mermaid
+flowchart TD
+  A[Integration admin confirms connection] --> B[Test funding access and required capabilities]
+  B -->|Missing access| C[Record failed test and correct access]
+  C --> B
+  B -->|Passed| D[Independent Finance review]
+  D -->|Confirm funding, payee and payout readiness| E[Verified]
+  E --> F[Integration admin selects for new reservations]
+  F --> G[Reserve against this connection]
+  G --> H[Separate Finance authorization and bank checks]
+  F -->|Disable| I[Hold new use and preserve history]
+  I -->|Reconnect same identity| B
+  F -->|Select another verified connection| J[Keep earlier reservations on original connection]
+```
+
+Every accepted action writes an immutable account revision and an attributed audit event together. The employee must confirm the current profile and account revision. A separate Finance reviewer must attest to all three checks. The verifier cannot select their own decision by changing roles. A disabled connection needs a fresh test and verification before existing work can resume. Selection is a separate step for future reservations. No setup step initiates a payment.
+
+The connection list returns a masked destination and supported capabilities. It omits endpoint and credential references. Changing the provider, endpoint reference, credential scope, organization, destination or capabilities requires a new connection identity. Keep the original configuration for pending work. Resolve credential values only on the server.
+
+Run `node scripts/payment-setup-drill.mjs` after building the API and worker. The drill uses disposable synthetic organizations and a loopback bank. It is also part of the existing bank dispatch check. Hosted vendor authorization and business approval remain open.

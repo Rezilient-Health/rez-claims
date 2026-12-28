@@ -16,3 +16,4 @@ export {serviceMonitor,monitorAlert,missedFeed,monitorFeeds} from './serviceMoni
 export { createEnrollmentHistory } from './enrollmentHistory.js';
 export { postingFollowup } from './postingFollowup.js';
 export {stripeWorkspace} from './stripeWorkspace.js';
+export { paymentSetup, type StoredPaymentRoutes } from './paymentSetup.js';
