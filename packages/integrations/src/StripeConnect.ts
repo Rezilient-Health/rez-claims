@@ -113,15 +113,14 @@ export function connectGateway(config: ConnectSettings, transport?: typeof fetch
       return a.id;
     },
     async onboard(account: string) {
-      const destination = origin + '/operations?tab=Payments';
       const link = await sdk.v2.core.accountLinks.create(
         {
           account,
           use_case: {
             type: 'account_onboarding',
             account_onboarding: {
-              refresh_url: destination + '&connect=refresh',
-              return_url: destination + '&connect=return',
+              refresh_url: origin + '/sandbox/refresh',
+              return_url: origin + '/sandbox/return',
             },
           },
         },
@@ -142,7 +141,7 @@ export function connectGateway(config: ConnectSettings, transport?: typeof fetch
             application_fee_amount: order.fee,
             payment_method: cards[order.kind],
             confirm: true,
-            return_url: origin + '/operations?tab=Payments',
+            return_url: origin + '/sandbox/payment',
             metadata: { exercise: order.id },
           },
           { stripeAccount: account, idempotencyKey: 'charge-' + order.id },

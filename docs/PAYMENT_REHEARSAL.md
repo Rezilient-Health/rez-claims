@@ -95,7 +95,7 @@ This independent exercise tests a buyer purchase from a synthetic seller. The pr
 ### Setup for the sandbox operator
 
 1. Use an isolated local synthetic database with migrations applied. Run `npm run build`. Keep the existing transfer overlay off. Never expose the local role simulator through a public tunnel.
-2. Enable `CLAIMS_DIRECT_TEST=on` only in a private development API process. Use the variable names in `.env.example`. Provide a stable seller UUID, synthetic Rezilient email, two-letter country, seller HTTPS website and a non-local HTTPS preview origin that routes back to Operations. Confirm the actual sandbox fee in cents (0–99) before enabling. Each order is USD 1.00. The automated fixture uses five cents only for the test.
+2. Enable `CLAIMS_DIRECT_TEST=on` only in a private development API process. Use the variable names in `.env.example`. Provide a stable seller UUID, synthetic Rezilient email, two-letter country, seller HTTPS website and a dedicated HTTPS return origin as described below. Confirm the actual sandbox fee in cents (0–99) before enabling. Each order is USD 1.00. The automated fixture uses five cents only for the test.
 3. Use the normal local database and API environment with the values in step 2 and the two signing secrets. Run `npm run stripe:merchant` from the built checkout to load the existing test key from SSM into the loopback API process. This launcher ignores the transfer recipient and leaves SSM unchanged. Alternatively supply the sandbox secret server-side through secure environment injection. Never paste it into a shell command. Provide the snapshot and thin signing secrets. Set API version `2026-12-16.endive`. Signed events are stored as minimal activity records, deduplicated by Stripe event ID. Use the separate webhook destinations below. Each route verifies its own signature and event format without falling back to the other route.
 4. Open Operations → Payments in the Finance simulation. Choose **Guide me through setup**. Create one test seller. The server associates its Accounts v2 ID with the configured seller UUID. The seller has both merchant and customer configurations and a full Stripe Dashboard.
 5. Choose **Continue with Stripe**. Complete hosted onboarding using Stripe test values. Never send a bank number or onboarding link to an agent. If a link expires, return to the authenticated panel and request a fresh one. Refresh status after returning. Card acceptance, visibility of a default USD bank and payout capability are separate checks. When Stripe limits access to bank evidence, the seller verifies it in their own Dashboard.
@@ -124,3 +124,19 @@ stripe listen --all-thin --events-from all --forward-to http://127.0.0.1:4310/we
 ```
 
 Pass each listener's signing secret privately to the API as `STRIPE_TEST_SNAPSHOT_SECRET` or `STRIPE_TEST_THIN_SECRET` respectively. Keep the CLI output private. Resume the Finance exercise after starting the API. Confirm a real sandbox account update arrives on the thin route and a sandbox payment event arrives on the snapshot route. Match the seller's activity history to Stripe before recording acceptance. Unrelated signed accounts are acknowledged without applying changes. A successful HTTP response alone is insufficient evidence.
+
+## Hosted onboarding return path
+
+Run `npm run stripe:return` in a separate process with only the public `STRIPE_TEST_ORIGIN`, `CLAIMS_DIRECT_TEST=on`, `CLAIMS_ENV=local` and `CLAIMS_DATA_MODE=synthetic`. The listener binds to 127.0.0.1 port 44319. Keep API keys, signing secrets and database access out of this process.
+
+Use an approved dedicated HTTPS hostname and a trusted TLS terminator on the same machine. Preserve the configured Host, overwrite X-Forwarded-Proto with https, disable query logging, and forward only GET requests to the three exact paths below. Deny every other path. Never expose the local web app, role simulator or API. Use the same dedicated origin in the merchant API. Keep the private Finance app on 127.0.0.1 port 4311 in the browser running the exercise.
+
+| Browser return | Finance action |
+| --- | --- |
+| `/sandbox/return` | Refresh status and verify account capabilities and bank readiness. |
+| `/sandbox/refresh` | Choose Continue with Stripe and confirm a fresh onboarding link if needed. |
+| `/sandbox/payment` | Refresh the original order and compare signed provider events before retrying. |
+
+The listener discards query values and redirects to the fixed local Payments tab. It cannot change account or payment state. Before a hosted test, verify all three routes through the approved HTTPS host and verify that unrelated paths are unavailable. Local route tests do not establish external connectivity.
+
+Run `npm run build`, then `npm run test:direct` with the local drill database available. The drill starts its own temporary web preview and uses a fixture transport. Run `node --test scripts/merchant-return.test.mjs` to check redirect behavior independently.

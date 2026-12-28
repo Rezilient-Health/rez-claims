@@ -1,3 +1,4 @@
+import { preview } from 'vite';
 import assert from 'node:assert/strict';
 import { randomUUID, createHmac } from 'node:crypto';
 import { once } from 'node:events';
@@ -81,7 +82,13 @@ const adapter = connectGateway(config, async (input, options) => {
       ],
     });
   if (url.pathname === '/v2/core/account_links') {
-    assert.equal(JSON.parse(options.body).use_case.type, 'account_onboarding');
+    assert.deepEqual(JSON.parse(options.body).use_case, {
+      type: 'account_onboarding',
+      account_onboarding: {
+        refresh_url: config.origin + '/sandbox/refresh',
+        return_url: config.origin + '/sandbox/return',
+      },
+    });
     return reply({ url: 'https://connect.stripe.com/fixture' });
   }
   assert.equal(headers.get('stripe-account'), account);
@@ -96,6 +103,7 @@ const adapter = connectGateway(config, async (input, options) => {
     });
   }
   assert.equal(url.pathname, '/v1/payment_intents');
+  assert.equal(form.get('return_url'), config.origin + '/sandbox/payment');
   assert.equal(form.get('amount'), '100');
   assert.equal(form.get('application_fee_amount'), '5');
   assert.equal(form.has('transfer_data[destination]'), false);
@@ -147,7 +155,13 @@ await browserSandbox(async ({ url }) => {
   await once(api, 'listening');
   const host = 'http://127.0.0.1:' + api.address().port;
   const browser = await chromium.launch();
+  let web;
   try {
+    web = await preview({
+      configFile: false,
+      root: 'apps/web',
+      preview: { host: '127.0.0.1', port: 0, strictPort: true },
+    });
     const page = await browser.newPage();
     page.setDefaultTimeout(9000);
     await page.route('**/api/**', async (route) => {
@@ -162,7 +176,7 @@ await browserSandbox(async ({ url }) => {
     assert.equal(signin.status(), 200);
     await page.goto(
       'http://127.0.0.1:' +
-        Number(process.env.CLAIMS_DRILL_PORT ?? 4311) +
+        web.httpServer.address().port +
         '/operations?tab=Payments',
     );
     const panel = page.getByRole('region', { name: 'Direct charge sandbox' });
@@ -283,6 +297,7 @@ await browserSandbox(async ({ url }) => {
     );
   } finally {
     await browser.close();
+    await web?.close();
     api.close();
     api.closeAllConnections();
     await lab.close();
