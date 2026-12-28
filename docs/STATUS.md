@@ -14,6 +14,14 @@ Updated: December 28, 2026 (America/Denver). The dedicated rez-claims-demo prefi
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
+## December 28 · Next phase on resume · RP-1750
+
+Previous · Stripe listener checks and local payment rehearsals passed. Hosted onboarding and external transaction outcomes remain unverified.
+
+Current · [Payment integrations, Lane 5.3](BUILD_GOAL.md#payment-integrations) has priority on resume. Stripe is the first sandbox adapter. Finance and Integration have yet to select a production provider.
+
+Next action · Verify existing Stripe setup, event delivery and Finance readiness through the shared connector interface. Next queued · Test portability with a second fixture adapter and assess QuickBooks capabilities. Preserve the separate employer-funded payout gate.
+
 ## December 28 · Direct merchant sandbox · RP-1750
 
 Previous · The local transfer and payout recovery rehearsal passed with mocked Stripe responses.
