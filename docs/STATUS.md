@@ -24,7 +24,9 @@ The disposable Compose drill passed with a managed worker, 14 synthetic submissi
 
 The [setup guide](PAYMENT_REHEARSAL.md#setup-guidance-and-access-failures) now reflects role, missing capabilities and prior participation. A test assistant prioritized a manual check after an unexplained failure. Invalid or stale suggestions cannot change the connection. API and web builds, 113 contract tests, the browser drill and four bank drills passed. Standard Compose keeps model access off.
 
-Next action · Audit Lane 5 exit evidence from employer funding through posting. Next queued · Close independent gaps and confirm an authorized test seller, fee and isolated HTTPS return host before external Stripe testing. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
+The [funded claim drill](SCOPE_LANES.md#lane-5-verification) passed at initiation and settlement. The test distinguishes a bank return from a later posting reversal and blocks a reversal referencing the wrong report.
+
+Next action · Check test outbound transport and provider prerequisites against the remaining Lane 5 requirements. Next queued · Close independent gaps and confirm an authorized test seller, fee and isolated HTTPS return host before external Stripe testing. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
 
 ## December 28 · Direct merchant sandbox · RP-1750
 

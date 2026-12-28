@@ -238,7 +238,9 @@ The final overlay enables only the managed sandbox registry. The employee gatewa
 
 Do not remove old accounts from the registry while they have outstanding work. Disable new use through the settings workflow. Preserve the managed database and original registry mapping. Removing the overlay hides setup and blocks dispatch for bound reservations until their original registry is restored.
 
-Run `node scripts/payment-runtime-drill.mjs` for the isolated receiver exercise. It covers disabled and invalid configuration, separate workspace scopes, a provider switch, lost response, restart, separate settlement, a synthetic bank return and duplicate protection. This is distinct from Stripe provider verification.
+Run `node scripts/payment-runtime-drill.mjs` for the isolated receiver exercise. It covers disabled and invalid configuration, separate workspace scopes, a provider switch, lost response, restart, separate settlement, a synthetic bank return and duplicate protection. Run it against disposable local data only. For each of the two release timings, the drill maps synthetic companion records into paid professional and institutional test 835s. It checks the claim reference, payment trace, service amounts and adjustments before comparing archived files, pickup and acknowledgment. See [remittance delivery](workflows/remit.md).
+
+The test compares independent posting reports and checks that a bank return keeps the unpaid amount in the register after restart. A disputed reversal shows the observed zero without allocating a second balance. The unaffected claim remains eligible for Finance review. See [settlement and returns](workflows/settlement.md). These local files and reports provide no evidence of Stripe settlement, FinThrive delivery or Epic posting.
 
 ### Exercise the managed payment host
 

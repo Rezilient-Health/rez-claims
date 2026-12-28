@@ -155,6 +155,8 @@ RP-1746–1748, RP-1750–1752, RP-1754, RP-1803 · Risks R01–R05, R09, R11–
 
 ### Lane 5 verification
 
+December 28 · The [funded claim drill](../scripts/payment-runtime-drill.mjs) follows one professional and one facility claim through both release timings using synthetic rates and two local bank connections. Each run balances $900 billed against $375 in contractual adjustments and $525 paid. A $125 bank return leaves $400 net paid and $125 outstanding. A separate posting reversal requires the original professional report. Neither the facility report nor the bank return can substitute for it. Finance retains recovery authority.
+
 December 27 · Synthetic fixtures only. Finance retains payment authority. Each workflow below has a manual path. No model, file acknowledgment or test report authorizes payment or proves acceptance in Epic.
 
 | Item | Local evidence | Required follow-up |
