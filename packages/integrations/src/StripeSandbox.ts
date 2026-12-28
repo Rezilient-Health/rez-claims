@@ -1,21 +1,35 @@
-import { parseSyntheticObject, type BankPort, type BankRecord, type Payout } from '@rez-claims/domain';
+import {
+  parseSyntheticObject,
+  type BankPort,
+  type BankRecord,
+  type Payout,
+} from '@rez-claims/domain';
 
-type Settings = { key: string; account: string; email: string; reference: string };
+type Settings = {
+  key: string;
+  account: string;
+  email: string;
+  reference: string;
+  testBank?: string;
+};
 
-// One test transfer to a preconfigured connected account. No card, bank, or claim inputs.
+// Fixed sandbox transfer and optional payout. No claim or bank details from the browser.
 export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
-  const { key, account, email, reference } = config;
+  const { key, account, email, reference, testBank } = config;
   if (
-    !/^sk_test_[a-zA-Z0-9]{12,}$/.test(key) ||
+    (testBank !== undefined &&
+      (typeof testBank !== 'string' || !/^ba_[a-zA-Z0-9]{8,}$/.test(testBank))) ||
+    !/^(sk|rk)_test_[a-zA-Z0-9]{12,}$/.test(key) ||
     !/^acct_[a-zA-Z0-9]{8,}$/.test(account) ||
     !/^[a-z0-9._+-]+@rezilienthealth\.com$/i.test(email) ||
     !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(reference)
   )
     throw Error('INVALID_TEST_CONFIGURATION');
   const group = 'rez-claims-demo-' + reference;
-  async function request(path: string, body?: URLSearchParams) {
+  async function request(path: string, body?: URLSearchParams, connected = false) {
     const headers = new Headers({ authorization: 'Bearer ' + key });
-    if (body) headers.set('Idempotency-Key', group);
+    if (connected) headers.set('Stripe-Account', account);
+    if (body) headers.set('Idempotency-Key', connected ? group + '-payout' : group);
     const response = await send('https://api.stripe.com/v1/' + path, {
       headers,
       redirect: 'error',
@@ -52,7 +66,7 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
       state: 'ACCEPTED',
     };
   }
-  async function availableCents() {
+  async function availableCents(connected = false) {
     const recipient = await request('accounts/' + account);
     if (
       recipient.object !== 'account' ||
@@ -66,7 +80,8 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
       recipient.capabilities.transfers !== 'active'
     )
       throw Error('CHECK_TEST_RECIPIENT');
-    const balance = await request('balance');
+    if (connected && recipient.payouts_enabled !== true) throw Error('PAYOUTS_DISABLED');
+    const balance = await request('balance', undefined, connected);
     if (
       balance.object !== 'balance' ||
       balance.livemode !== false ||
@@ -109,5 +124,93 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
       );
     },
   };
-  return { bank, reference, recipient: 'Rezilient · acct …' + account.slice(-4) };
+  function payoutRecord(row: Record<string, unknown>, transfer: string) {
+    const metadata = row.metadata as Record<string, unknown> | undefined;
+    const status = row.status;
+    if (
+      row.object !== 'payout' ||
+      row.livemode !== false ||
+      row.amount !== 100 ||
+      row.currency !== 'usd' ||
+      row.destination !== testBank ||
+      row.automatic !== false ||
+      row.type !== 'bank_account' ||
+      row.method !== 'standard' ||
+      metadata?.rehearsal !== reference ||
+      metadata.transfer !== transfer ||
+      typeof row.id !== 'string' ||
+      !/^po_[a-zA-Z0-9]+$/.test(row.id) ||
+      !(
+        status === 'pending' ||
+        status === 'in_transit' ||
+        status === 'paid' ||
+        status === 'failed' ||
+        status === 'canceled'
+      )
+    )
+      throw Error('UNVERIFIED_PAYOUT');
+    return { id: row.id, status } as const;
+  }
+
+  const payout = testBank && {
+    destination: 'Test bank …' + testBank.slice(-4),
+    async funds() {
+      const destination = await request('accounts/' + account + '/external_accounts/' + testBank);
+      if (
+        destination.object !== 'bank_account' ||
+        destination.id !== testBank ||
+        destination.country !== 'US' ||
+        destination.currency !== 'usd' ||
+        (destination.account !== undefined && destination.account !== account) ||
+        (destination.livemode !== undefined && destination.livemode !== false) ||
+        typeof destination.status !== 'string' ||
+        !['new', 'validated', 'verified'].includes(destination.status)
+      )
+        throw Error('CHECK_TEST_BANK');
+      return availableCents(true);
+    },
+    async lookup(transfer: string) {
+      // Dedicated sandbox bank. Never infer absence from a partial page.
+      const list = await request('payouts?limit=100&destination=' + testBank, undefined, true);
+      if (list.object !== 'list' || list.has_more !== false || !Array.isArray(list.data))
+        throw Error('UNVERIFIED_PAYOUT');
+      const matches = list.data.filter((row) => {
+        if (
+          row?.object !== 'payout' ||
+          row.livemode !== false ||
+          row.destination !== testBank ||
+          !row.metadata ||
+          typeof row.metadata !== 'object' ||
+          Array.isArray(row.metadata)
+        )
+          throw Error('UNVERIFIED_PAYOUT');
+        return row.metadata.rehearsal === reference || row.metadata.transfer === transfer;
+      });
+      if (matches.length > 1) throw Error('UNVERIFIED_PAYOUT');
+      return matches.length ? payoutRecord(matches[0], transfer) : null;
+    },
+    async submit(transfer: string) {
+      return payoutRecord(
+        await request(
+          'payouts',
+          new URLSearchParams({
+            amount: '100',
+            currency: 'usd',
+            destination: testBank,
+            method: 'standard',
+            'metadata[rehearsal]': reference,
+            'metadata[transfer]': transfer,
+          }),
+          true,
+        ),
+        transfer,
+      );
+    },
+  };
+  return {
+    bank,
+    reference,
+    recipient: 'Rezilient · acct …' + account.slice(-4),
+    ...(payout ? { payout } : {}),
+  };
 }

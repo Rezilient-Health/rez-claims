@@ -14,6 +14,14 @@ Updated: December 28, 2026 (America/Denver). The dedicated rez-claims-demo prefi
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
+## December 28 · Stripe Connect payout rehearsal · RP-1750
+
+Previous · The isolated transfer test stopped at the connected account. Main validation passed for #481.
+
+Current · [Operations payment rehearsal](PAYMENT_REHEARSAL.md) optionally continues to a separate Finance confirmation for a fixed test bank payout. Local mocked checks cover transfer and payout recovery, terminal status changes, receipt mismatch, permissions and mobile layout. No claim, ledger, bank settlement or 835 is authorized by this exercise.
+
+Next · Verify both receipts in a dedicated Stripe sandbox after the account owner configures a test connected account, external test bank and scoped API access. Keep production payment authority and live integrations disabled.
+
 ## December 28 · Lane 9 employee access · RP-1744
 
 Previous · Lane 8 merged in #480 and main validation passed.

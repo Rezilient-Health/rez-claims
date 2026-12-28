@@ -64,19 +64,35 @@ try {
     key: 'sk_test_' + 'x'.repeat(24),
     email: 'fixture@rezilienthealth.com',
     account: 'acct_SyntheticOnly',
+    testBank: 'ba_SyntheticOnly',
     reference: crypto.randomUUID(),
   };
   const transfers = [];
+  const payouts = [];
+  let payoutVisible = false;
   let available = 0,
     visible = false;
   const stripe = stripeSandbox(config, async (url, options) => {
     const target = new URL(url);
+    if (
+      target.pathname ===
+      '/v1/accounts/' + config.account + '/external_accounts/' + config.testBank
+    )
+      return Response.json({
+        object: 'bank_account',
+        id: config.testBank,
+        account: config.account,
+        currency: 'usd',
+        country: 'US',
+        status: 'new',
+      });
     if (target.pathname === '/v1/accounts/' + config.account)
       return Response.json({
         object: 'account',
         id: config.account,
         email: config.email,
         capabilities: { transfers: 'active' },
+        payouts_enabled: true,
       });
     if (target.pathname === '/v1/balance')
       return Response.json({
@@ -84,6 +100,30 @@ try {
         livemode: false,
         available: [{ currency: 'usd', amount: available }],
       });
+    if (target.pathname === '/v1/payouts') {
+      assert.equal(new Headers(options.headers).get('Stripe-Account'), config.account);
+      if (options.method === 'POST') {
+        const form = options.body;
+        payouts.push({
+          object: 'payout',
+          id: 'po_fixture',
+          livemode: false,
+          automatic: false,
+          type: 'bank_account',
+          method: 'standard',
+          status: 'pending',
+          amount: Number(form.get('amount')),
+          currency: form.get('currency'),
+          destination: form.get('destination'),
+          metadata: {
+            rehearsal: form.get('metadata[rehearsal]'),
+            transfer: form.get('metadata[transfer]'),
+          },
+        });
+        throw Error('Lost payout reply');
+      }
+      return Response.json({ object: 'list', data: payoutVisible ? payouts : [], has_more: false });
+    }
     assert.equal(target.pathname, '/v1/transfers');
     if (options.method === 'POST') {
       const form = options.body;
@@ -102,7 +142,7 @@ try {
     }
     return Response.json({ object: 'list', data: visible ? transfers : [], has_more: false });
   });
-  await browserSandbox(async ({url}) => {
+  await browserSandbox(async ({ url }) => {
     const attempts = await mkdtemp(join(tmpdir(), 'claims-stripe-test-'));
     const store = createLocalClaims(url);
     let remote, host;
@@ -145,7 +185,7 @@ try {
       // The browser starts in sandbox and signs in only after the read-only check.
       await page.route('**/api/**', async (route) => {
         const url = new URL(route.request().url());
-        const response = await route.fetch({url: host + url.pathname + url.search});
+        const response = await route.fetch({ url: host + url.pathname + url.search });
         if (url.pathname === path) replies.push(await response.text());
         await route.fulfill({ response });
       });
@@ -186,10 +226,46 @@ try {
       await checkPhonePanel(page, panel);
       assert.equal(transfers.length, 1);
       assert.equal(await button('New simulation').count(), 0);
-      for (const sensitive of [config.email, config.account, config.key])
+      const capture = async (stage) => {
+        await checkPhonePanel(page, panel);
+        if (!process.env.SCOPE_SHOTS) return;
+        for (const width of [320, 768, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await panel.screenshot({ path: join(process.env.SCOPE_SHOTS, stage + width + '.png') });
+        }
+        await page.setViewportSize({ width: 320, height: 740 });
+      };
+      await button('Check payout status').tap();
+      await button('Confirm $1.00 test payout').waitFor();
+      await capture('ready');
+      await button('Cancel').tap();
+      assert.equal(payouts.length, 0);
+      await button('Check payout status').tap();
+      await button('Confirm $1.00 test payout').tap();
+      await panel.getByText(/Payout uncertain/).waitFor();
+      await stop();
+      await start();
+      await login();
+      await page.reload();
+      await button('Check transfer status').tap();
+      await button('Check payout status').tap();
+      await panel.getByText(/Payout uncertain/).waitFor();
+      payoutVisible = true;
+      await button('Check payout status').tap();
+      await panel.getByText(/Payout pending/).waitFor();
+      payouts[0].status = 'paid';
+      await button('Check payout status').tap();
+      await panel.getByText(/reports this test payout as paid/).waitFor();
+      await capture('paid');
+      payouts[0].status = 'failed';
+      await button('Check payout status').tap();
+      await panel.getByText(/Test payout failed/).waitFor();
+      assert.equal(payouts.length, 1);
+      assert.equal(transfers.length, 1);
+      for (const sensitive of [config.email, config.account, config.testBank, config.key])
         assert.ok(!replies.join('').includes(sensitive));
       console.log(
-        'Mock Stripe Connect finance restriction, shortfall, delayed receipt after API restart and redaction passed.',
+        'Mock Stripe Connect transfer and payout, Finance restriction, shortfall, restart, status changes and redaction passed.',
       );
     } finally {
       if (remote?.listening) await stop();

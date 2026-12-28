@@ -422,7 +422,7 @@
       [
         "Finance approver",
         "Authorize the next step",
-        "Hold split runs for one account, payee and batch. Check the original claim and reviewer. The earlier approval must cover the full reserved amount. Hold payment if the record is missing or inconsistent. Check a pending payout without resending."
+        "Hold split runs for one account, payee and batch. Check the original claim and reviewer. The earlier approval must cover the full reserved amount. Hold payment if the record is missing or inconsistent. Check a pending payout without resending. In the separate Stripe rehearsal, confirm the test transfer and test bank payout independently. Neither changes claim balances."
       ]
     ],
     "question": "Are funds and authority confirmed?",

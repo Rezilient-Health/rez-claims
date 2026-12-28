@@ -500,3 +500,27 @@
 .partner-checks li {
   margin-bottom: 8px;
 }
+.ops .payment-rehearsal .op-line .tools {
+  padding: 4px 0 0;
+  gap: 10px;
+}
+.ops .payment-rehearsal .op-line .tools button {
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.ops .payment-rehearsal .op-line .tools .link {
+  border: 1px solid #aec6ff;
+  background: white;
+}
+@media (max-width: 540px) {
+  .ops .payment-rehearsal .op-line .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ops .payment-rehearsal .op-line .tools button {
+    width: 100%;
+    text-align: center;
+  }
+}

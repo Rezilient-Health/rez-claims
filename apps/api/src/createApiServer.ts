@@ -300,7 +300,7 @@ export function createApiServer(
         let action = 'status';
         if (request.method === 'POST' && request.headers['x-synthetic-run'] === '1') {
           const next = request.headers['x-rehearsal-action'];
-          if (typeof next !== 'string' || !['check', 'confirm', 'reset', 'cancel'].includes(next))
+          if (typeof next !== 'string' || !['check', 'confirm', 'reset', 'cancel', 'check-payout', 'confirm-payout', 'cancel-payout'].includes(next))
             return send(400, { error: 'invalid_action' });
           action = next;
         } else if (request.method !== 'GET') return send(403, { error: 'permission_denied' });
