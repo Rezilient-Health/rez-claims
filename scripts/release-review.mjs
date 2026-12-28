@@ -267,6 +267,20 @@ export function inspectReleaseEvidence(result, rows, environment, configurationR
     gates: checked.slice(0, result.decisions.length),
     finance: checked.slice(result.decisions.length, financeEnd),
     operations: checked.slice(financeEnd),
+    // Keep the proposed team separate from the authority named in a controlled record.
+    followUp: checked.map(({ name, status }, index) => {
+      const { proposedCoordinator, required, item, ticket, workflow } = decisions[index];
+      const diagram = workflow && result.revisions.find(r => r.id === workflow);
+      return {
+        name, status, proposedCoordinator, required,
+        ...(workflow ? { item, ticket, workflow, diagramReview: diagram?.review ?? 'missing record' } : {}),
+        next: status === 'verify source' ? 'Verify the source and decision authority'
+          : status === 'declined' ? 'Resolve the objection before requesting another decision'
+          : status === 'pending' ? 'Follow up with the decision owner'
+          : status === 'missing' ? 'Request a decision for this candidate'
+          : 'Request a current record for this candidate and configuration',
+      };
+    }),
   };
 }
 

@@ -1,4 +1,4 @@
-# Local readiness review · December 26, 2026
+# Local readiness review · December 27, 2026
 
 [Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
 
@@ -9,6 +9,10 @@ Rebuild the review packet with `node scripts/release-review.mjs` in a clean chec
 The December 24 isolated pilot exercised 14 baselines under each settlement order, interrupted replies, grouped remittances, rejected facility responses and returns. Restore preserved one simulated settlement and one pending 835 through restart. Rollback to worker `685b483` and redeployment preserved the exchange. The extra-file test stopped recovery. Repeat the exercise on the proposed release and obtain independent bank, partner and posting evidence before a live restart.
 
 Signed local employee tests covered revoked and expired sessions, same-role workspace changes, independent Finance approval and persistent sign-out. Security still needs to confirm identity registration, grants, external-user exclusion and cutover evidence. Keep live Okta last.
+
+## December 27 · Readiness checks
+
+See [Lane 8 verification](SCOPE_LANES.md#lane-8-verification) for the latest isolated tests. The [incident runbook](OPERATIONS.md#pilot-incident-and-rollback--rp-1755) now covers recovery of Finance export receipts. The separately built prior worker used main `0145aa3d`. Repeat recovery against the actual release and production recovery objectives before any cutover.
 
 ## December 26 · Lane 8 rehearsal
 
@@ -125,6 +129,8 @@ Use opaque references of up to 96 characters beginning with a letter or digit an
 The same input array accepts optional Finance records. For each, copy the exact `name` and add the 64-character `workflowRevision` from the corresponding `financeDecisions` entry on the reviewed candidate. All nine standard fields are still required. Never relabel an older decision with a new revision. Use the version actually reviewed. A changed workflow requires fresh review. General gate entries retain the nine-field format.
 
 Check `evidenceReview.finance` for all ten items. A Money movement record leaves the individual items open. HB and PB require independent payee and Epic records. The other six decisions cover grouping, bank method, release authority, 835 timing, zero payment and returns. Consult [Finance and posting authority](DECISIONS.md#finance-and-posting-authority) for coordinators and holds. Record external confirmation internally. No partner account is needed.
+
+Use `evidenceReview.followUp` to route each of the 26 decisions. Each entry names the proposed coordinating team, evidence required, current status and next action. For Finance and operational decisions, check the linked ticket and diagram review independently. A current partner record can still have a missing or changed diagram approval. Resolve declined decisions with their owners and obtain fresh evidence when the configuration or revision changes. Only a controlled record can identify the actual decision authority.
 
 Review `evidenceReview.gates` for missing or stale records. An approved entry that matches the candidate, environment, configuration and time shows **verify source**. Independently check the decision, signer authority, exceptions and supporting material in the controlled system. Owner and record references stay out of the output. A successful command only means the report was generated. Deployment stays on hold.
 

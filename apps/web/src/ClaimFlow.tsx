@@ -450,6 +450,8 @@ export function ClaimFlow({
   const rejected = docs.find((d) => d.rejection);
   const remit = index >= 10;
   const payment = paymentStatus(c);
+  const returned = payment === 'Returned';
+  const amountLabel = returned ? 'On 835' : remit ? 'Paid' : 'Allowed';
   const stage =
     c.stage === 'duplicateClosed'
       ? 'Closed · Duplicate'
@@ -685,7 +687,7 @@ export function ClaimFlow({
             </EvidenceGrid>
           </section>
           <h3>
-            {remit
+            {returned ? 'Original 835 · Payment returned' : remit
               ? '835 remittance summary'
               : priced
                 ? 'Pricing breakdown'
@@ -697,41 +699,43 @@ export function ClaimFlow({
           <Link className="claim-button" to={reviewUrl(c)}>
             Review 837
           </Link>
-          <div className="flow-lines">
+          <div className={priced ? 'flow-lines priced-lines' : 'flow-lines'}>
             <div>
               <strong>Service</strong>
               <strong>Billed</strong>
               {priced && (
                 <>
                   <strong>Adjusted</strong>
-                  <strong>{remit ? 'Paid' : 'Allowed'}</strong>
+                  <strong>{amountLabel}</strong>
                 </>
               )}
             </div>
             {c.pricedLines.map((l) => (
               <div key={l.label}>
                 <span>{l.label}</span>
-                <span>{money(l.billed)}</span>
+                <span><b>Billed</b>{money(l.billed)}</span>
                 {priced && (
                   <>
-                    <span>{money(l.adjustment)}</span>
-                    <span>{money(l.allowed)}</span>
+                    <span><b>Adjusted</b>{money(l.adjustment)}</span>
+                    <span><b>{amountLabel}</b>{money(l.allowed)}</span>
                   </>
                 )}
               </div>
             ))}
             <div>
               <strong>Total</strong>
-              <strong>{money(total.billed)}</strong>
+              <strong><b>Billed</b>{money(total.billed)}</strong>
               {priced && (
                 <>
-                  <strong>{money(total.adjustment)}</strong>
-                  <strong>{money(total.allowed)}</strong>
+                  <strong><b>Adjusted</b>{money(total.adjustment)}</strong>
+                  <strong><b>{amountLabel}</b>{money(total.allowed)}</strong>
                 </>
               )}
             </div>
           </div>
-          {priced && (
+          {returned ? (
+            <p className="hint">The bank returned {money(total.allowed)} in full. Net paid is $0.00.</p>
+          ) : priced && (
             <p className="hint">
               Illustrative amounts · {money(total.billed)} billed = {money(total.allowed)} payable +{' '}
               {money(total.adjustment)} adjusted. No member responsibility in this example.

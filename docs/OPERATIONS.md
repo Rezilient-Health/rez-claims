@@ -414,6 +414,10 @@ For funding and pricing alerts, retain the signed service log fingerprint separa
 
 Run `node scripts/batch-shortfall.mjs --restore` and `node scripts/pricing-job-browser.mjs --restore` in the disposable Compose lab. The drills challenge only a restored copy. Both reject a one-cent change and a duplicate closure. The Finance drill removes the reservation audit and the Engineering drill substitutes a schedule ID. Both must block even when the service history matches.
 
+Run `node scripts/schedule-inbox-browser.mjs --restore` in the disposable recovery lab. Compare all Finance correction export receipts before requesting another export. A restored export must reproduce the same revision and file digest, add one receipt for the requesting employee and preserve every earlier receipt. If any comparison fails, stop and have Finance and Engineering reconcile the snapshot against the original audit record. A new export cannot replace missing history.
+
+On December 27 the separately compiled worker from main `0145aa3d` and candidate `3d47880a` preserved employee sign-outs, failed jobs, controls, service clocks, one simulated $125 settlement and one 835 across rollback and redeployment.
+
 The follow-up rollback exercise with worker 4bc391b and the candidate based on fea97c5 preserved one 835, the settlement, failed jobs, controls and deadlines. Production rollback approval remains open.
 
 On December 22 the synthetic rollback used worker 685b483 against the candidate schema based on 5e0e126. The schema retained the newer plan attribution checks. The worker pair preserved the service records, pending failure, controls and one simulated $125 settlement with one 835. This exercise does not establish production rollback compatibility.

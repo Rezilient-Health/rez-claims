@@ -8,11 +8,21 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1756 · Lane 7 reporting and audit · local verification** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1755 · Lane 8 operational readiness · local verification** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 27, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+
+## December 27 · Lane 8 operational readiness · RP-1755
+
+Previous · [Lane 7](https://github.com/Rezilient-Health/rez-claims/pull/479) merged at 0145aa3d and [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52206301085) passed.
+
+Current · [Lane 8 verification](SCOPE_LANES.md#lane-8-verification) covers queue ownership, service clocks, worker contention, alerts, recovery, employee isolation, device layouts and Demo parity. The [release review](READINESS.md#check-controlled-record-references) lists follow-up for each decision. Deployment stays on hold.
+
+QA · On a phone, check each service amount in Claim review. In Demo, review a returned settlement with assistance off and on. Compare the original 835 to net paid after the return. Verify the Finance resolution survives reload.
+
+Next · Check the combined changes and resulting main commit before Lane 9.1 employee access under RP-1744. Security and the tenant team must approve registration and cutover separately. Live login stays disabled.
 
 ## December 27 · Lane 7 reporting and audit · RP-1756
 

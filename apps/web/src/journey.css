@@ -112,8 +112,11 @@
 .run-layout .next-step .run-actions .link {
   order: 2;
 }
+.run-layout .run-line span b {
+  display: none;
+}
 .run-layout .run-lines {
-  gap: 0;
+  gap: 0 8px;
   margin: 16px 0;
 }
 .run-layout .run-lines > b,
@@ -366,5 +369,39 @@
     overflow-y: auto;
     overflow-wrap: anywhere;
     --claim-action-width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .run-layout .run-lines {
+    display: block;
+  }
+  .run-layout .run-lines > b {
+    display: none;
+  }
+  .run-layout .run-line {
+    display: block;
+    padding-block: 8px;
+    border-block: 1px solid #e1eaf2;
+  }
+  .run-layout .run-line + .run-line {
+    border-top: 0;
+  }
+  .run-layout .run-line span {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    border: 0;
+  }
+  .run-layout .run-line span:first-child {
+    font-weight: 700;
+  }
+  .run-layout .run-line span b {
+    display: inline;
+    color: #52677a;
+    font-weight: 500;
   }
 }

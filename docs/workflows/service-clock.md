@@ -6,7 +6,7 @@ XA{Session employee matches monitor and employer grant?} -->|No| C
 XA -->|Yes| X[Check expected feed or operational alert]
 X --> XB{Grant still current after read or error?}
 XB -->|No| C
-XB -->|Yes| T{Validate source and route}
+XB -->|Yes| T{Validate source, route and issue-specific payment evidence}
 T -->|Missing feed| T1[Match employer, source and due slot. Verify receipt IDs and file hashes]
 T1 --> F1[Failed file queue]
 T -->|Failed delivery| F1
@@ -23,7 +23,7 @@ AA -->|No| A
 F2 --> A
 F3 --> A
 F4 --> A
-A --> POLICY{Source team valid and one original owner pair per queue revision?}
+A --> POLICY{Valid source team, one owner pair per queue and consistent hours per calendar revision?}
 POLICY -->|No| C
 POLICY -->|Yes| B{Authorized primary or backup?}
 B -->|No| C[Deny access]

@@ -79,8 +79,15 @@ export function validAlertOwner(kind: z.infer<typeof AlertKind>, alert: {
   team: z.infer<typeof AlertTeam>;
   responseProblem?: z.infer<typeof ResponseProblem> | undefined;
   missingAcceptance?: boolean | undefined;
+  missingApproval?: boolean | undefined;
+  missingActors?: unknown;
+  sourceHold?: boolean | undefined;
 }) {
   const { team, responseProblem, missingAcceptance } = alert;
+  if (alert.missingApproval && kind !== 'Reservation mismatch') return false;
+  if (alert.missingActors && kind !== 'Approval audit conflict') return false;
+  if (alert.sourceHold && !['Bank confirmation pending', 'Bank payout rejected', 'Rejected payout on hold'].includes(kind))
+    return false;
   if (kind === 'Remittance mismatch')
     return !!responseProblem && team === remittanceTeam(responseProblem, missingAcceptance);
   if (responseProblem || missingAcceptance) return false;
@@ -147,27 +154,21 @@ export const Alerts = z.object({
           claim: z.uuid().nullable(),
           since: z.iso.datetime(),
         })
-        .refine(({ kind, team, delivery, claim, responseProblem, missingAcceptance, missingApproval }) => {
-          if (kind === 'Replay evidence conflict' && (claim !== null || missingApproval)) return false;
-          if (!validAlertOwner(kind, { team, responseProblem, missingAcceptance })) return false;
+        .refine(row => {
+          const { kind, claim, delivery, missingApproval, missingActors, sourceHold } = row;
+          if ((missingApproval || missingActors || sourceHold) && !claim) return false;
+          if (kind === 'Replay evidence conflict' && claim !== null) return false;
+          if (!validAlertOwner(kind, row)) return false;
           if (kind === 'Remittance mismatch') return !!claim && !delivery;
           if (kind === 'Delivery overdue' ? !claim || !delivery : !!delivery) return false;
           return kind !== 'Review overdue' || !!claim;
         })
-        .refine(({ sourceHold, kind, claim }) =>
-          !sourceHold || (!!claim && ['Bank confirmation pending', 'Bank payout rejected', 'Rejected payout on hold'].includes(kind)),
-        )
         .refine(({ job, kind, claim }) => {
           if (!job) return kind !== 'Dead letter' && kind !== 'Job stalled';
           if (!claim || job.attempts > job.limit) return false;
           if (kind === 'Dead letter') return job.status === 'DEAD' && job.attempts === job.limit;
           return kind === 'Job stalled' && job.status !== 'DEAD';
-        })
-        .refine(
-          (row) =>
-            !row.missingActors ||
-            (row.kind === 'Approval audit conflict' && !!row.claim && !row.missingApproval),
-        ),
+        }),
     )
     .max(10),
 });

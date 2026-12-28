@@ -113,6 +113,15 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     for (const width of [320,390,430,768,1440]) {
       await page.setViewportSize({width,height:900});
       await page.evaluate(() => document.fonts.ready);
+      const service = page.locator('.claim-record .run-line').first();
+      const labels = service.locator('span b:visible');
+      if (width <= 480) {
+        assert.deepEqual(await labels.allTextContents(), ['Billed', 'Adjusted', 'Payable']);
+        assert.ok(await service.evaluate(el => el.scrollWidth <= el.clientWidth));
+      } else {
+        assert.equal(await labels.count(), 0);
+        assert.equal(await page.locator('.run-lines > b:visible').count(), 4);
+      }
       const sizes = await menus.evaluateAll(nodes => nodes.map(el => {
         const box = el.getBoundingClientRect();
         return [box.x, box.width, box.height, getComputedStyle(el).paddingLeft];

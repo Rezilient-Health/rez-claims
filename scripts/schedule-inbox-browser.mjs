@@ -12,7 +12,9 @@ import {
 import { register837, verifyTestControls } from '../apps/worker/dist/claimArchive.js';
 import { file, library, policy, schedule } from './schedule-task-fixtures.mjs';
 import { route } from './submission-fixtures.mjs';
-await browserSandbox(async ({ url, root, db }) => {
+const restore = process.argv.includes('--restore');
+const lab = restore ? await import('./recovery-lab.mjs') : undefined;
+await (lab?.sandbox ?? browserSandbox)(async ({ name, url, root, db }) => {
   const receipts = createReceiptStore(url),
     local = createLocalClaims(url),
     schedules = createScheduleStore(url, 'synthetic-fixtures');
@@ -514,6 +516,39 @@ await browserSandbox(async ({ url, root, db }) => {
         await verifyTestControls(receipts, host);
         current = finance;
         await verifyPostingOnly(workspace,postingId,posting,finance,person('finance'),pricing,page,panel,db);
+        if (lab) {
+          // Compare the original receipts before making any new export on the restored database.
+          const receiptsFor = async client => (await client.query(
+            "SELECT * FROM audit_events WHERE entity='correction_export' ORDER BY id",
+          )).rows;
+          const expected = await receiptsFor(db);
+          assert.ok(expected.length >= 3);
+          const dump = lab.archiveDatabase('pg_dump', name, ['-Fc', '--no-owner', '--no-acl']);
+          await lab.sandbox(async target => {
+            lab.archiveDatabase('pg_restore', target.name,
+              ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'], dump);
+            assert.deepEqual(await receiptsFor(target.db), expected);
+            const restored = createScheduleTasks(target.url, library, async id =>
+              id === remitId ? correction : id === postingId ? posting : history);
+            try {
+              const csv = await restored.workspace(host).correctionExport(finance, requestId);
+              const after = await receiptsFor(target.db);
+              const added = after.filter(row => !expected.some(old => old.id === row.id));
+              assert.equal(added.length, 1);
+              assert.equal(added[0].employee_id, finance.employeeId);
+              assert.equal(added[0].entity_id, requestId);
+              assert.equal(added[0].export_sha256, createHash('sha256').update(csv).digest('hex'));
+              assert.ok(expected.some(row => row.entity_id === requestId &&
+                row.export_sha256 === added[0].export_sha256 && row.export_revision === added[0].export_revision));
+              assert.deepEqual(after.filter(row => row.id !== added[0].id), expected);
+              await assert.rejects(target.db.query('DELETE FROM audit_events WHERE id=$1', [expected[0].id]), /immutable/);
+            } finally {
+              await restored.close();
+            }
+          }, { migrate: false });
+          assert.deepEqual(await receiptsFor(db), expected);
+          console.log('Restored Finance receipts matched and one new export reproduced the original correction.');
+        }
         await workspace.command(admin, {
           ...activate,
           previous: 1,

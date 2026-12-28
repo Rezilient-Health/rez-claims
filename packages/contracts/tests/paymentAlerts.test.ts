@@ -14,6 +14,9 @@ test('posting identity alerts require an affected claim and unique missing actio
   const accepts = (changes: object) =>
     Alerts.safeParse({ total: 1, rows: [{ ...row, ...changes }] }).success;
   assert.ok(accepts({}));
+  assert.ok(accepts({kind: 'Reservation mismatch', missingApproval: true}));
+  assert.equal(accepts({kind: 'Reservation mismatch', missingApproval: true, claim: null}), false);
+  assert.equal(accepts({kind: 'Bank return', missingApproval: true}), false);
   for (const missingActors of [['APPROVE'], ['RESERVE'], ['APPROVE', 'RESERVE']])
     assert.ok(accepts({ missingActors }));
   for (const missingActors of [[], ['INITIATE'], ['APPROVE', 'APPROVE'], ['RESERVE', 'APPROVE']])

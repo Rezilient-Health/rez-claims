@@ -135,7 +135,14 @@ await browserSandbox(async ({ db, url, root, name }) => {
     await assert.rejects(jobs.fail(last), /STALE_LEASE/);
     await assert.rejects(jobs.complete(last, persist), /STALE_LEASE/);
     assert.equal((await engineering())[0].job.lastFailure, "TRANSIENT");
-    assert.equal(await jobs.recoverOne(last.id), "DEAD");
+    // Multiple restarted workers may observe the same expired final attempt.
+    // Only one may settle it. Neither stale callback can create another event.
+    const recoveries = await Promise.all(Array.from({ length: 6 }, () => jobs.recoverOne(last.id)));
+    assert.equal(recoveries.filter(result => result === "DEAD").length, 1);
+    assert.equal(recoveries.filter(result => result === null).length, 5);
+    await assert.rejects(jobs.fail(last), /STALE_LEASE/);
+    await assert.rejects(jobs.complete(last, persist), /STALE_LEASE/);
+    assert.equal(effects, 0);
     await worker.close();
     worker = await localRuns(url, root);
     await db.query(

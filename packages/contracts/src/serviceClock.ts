@@ -41,7 +41,19 @@ export const ServicePolicy = z
     ...timing,
     queueClocks: z.partialRecord(queues, clockFields.refine(validTiming)).optional(),
   })
-  .refine(validTiming);
+  .refine(validTiming)
+  .refine(policy => {
+    // Within one revision a calendar reference must identify a single
+    // set of working hours, even when queues have different deadlines.
+    const calendars = new Map<string, string>();
+    for (const clock of [policy, ...Object.values(policy.queueClocks ?? {})]) {
+      if (!clock) return false;
+      const hours = JSON.stringify(clock.shifts);
+      if (calendars.has(clock.calendar) && calendars.get(clock.calendar) !== hours) return false;
+      calendars.set(clock.calendar, hours);
+    }
+    return true;
+  }, 'Use a distinct calendar reference for different shifts');
 export type ServicePolicy = z.infer<typeof ServicePolicy>;
 
 const Case = z.strictObject({
@@ -400,7 +412,11 @@ export const ServiceBoard = z.array(
     }
     if (row.reason === 'Posting discrepancy') {
       const p = row.posting;
-      if (!p || row.team !== 'Finance' || row.feed || row.alert) return false;
+      // A backup on the general payment queue has no posting authority.
+      if (!p || row.team !== 'Finance' || row.feed || row.alert ||
+          initialOwners.primary !== 'Finance' ||
+          history.some(e => e.role !== 'Finance' || e.step === 'transfer' ||
+            !e.postingDigest || e.alertDigest !== undefined)) return false;
       // A posting comparison is only available after verified settlement.
       // Rebuild its projection independently before showing totals or closure.
       const b = p.balances;

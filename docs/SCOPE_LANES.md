@@ -254,6 +254,22 @@ RP-1720–1721, RP-1743, RP-1754–1757, RP-1804 · Risks R08–R15
 
 **Exit test** — Run an end-to-end pilot rehearsal, interrupt it, restore service and reconcile all claims and payments. Record every unverified launch gate.
 
+### Lane 8 verification
+
+These are isolated engineering checks. The [posting](workflows/posting.md) and [service clock](workflows/service-clock.md) revisions require separate review. The [launch gates](READINESS.md#launch-decision--rp-1755--december-24-2026) remain open.
+
+| Item | Verification | Outstanding decision |
+| --- | --- | --- |
+| Item 8.1 | [Posting follow-up](../scripts/posting-followup.mjs) keeps posting evidence with Finance across service review. | Operations confirms named primary and backup coverage for every queue. |
+| Item 8.2 | [Calendar tests](../packages/contracts/tests/serviceClock.test.ts) reject conflicting shifts for a shared calendar within a policy revision. Transfers use the receiving team’s schedule. | Confirm time zones, business hours, suspension rules and escalation targets. |
+| Item 8.3 | [Pricing recovery](../scripts/pricing-job-browser.mjs) races six workers on one expired final attempt. Only one failure remains. The backlog drill delivered 52 documents and recovered 104 existing files. | Engineering confirms retries and restart authority. |
+| Item 8.4 | [Payment alerts](../packages/contracts/tests/paymentAlerts.test.ts) and service board checks reject evidence for a different payment issue. Acknowledgment and closure remain distinct. | Operations confirms destinations and escalation timing. |
+| Item 8.5 | [Restored receipts](../scripts/schedule-inbox-browser.mjs) reproduced the correction digest and added one receipt. Two fresh handoff checks and [worker rollback](../scripts/worker-rollback.mjs) retained the settlement and one 835. | Agree on recovery objectives and test the selected prior release. |
+| Item 8.6 | [Contention](../scripts/contention.mjs) processed 210 claims with 180 stale attempts out of 240. All 15 settlements matched their own bank reference, audit and 835. Mixed receipts, revoked access and delayed responses were tested separately. | Engineering and Operations confirm representative load and latency. |
+| Item 8.7 | [Role checks](../scripts/manual-roles-browser.mjs) covered 320, 390, 430, 768 and 1440 pixels. Mixed-file tests exercised keyboard and touch. Session changes hid stale evidence. | Review on target devices with assistive technology. |
+| Item 8.8 | [Demo parity](../scripts/demo-parity.mjs) distinguished the original 835 from zero net paid after a return. All 24 scenarios passed. Both paths restored the interrupted Finance decision. | Confirm presentation scripts independently of operational acceptance. |
+| Item 8.9 | [Pilot](../scripts/pilot-evidence.mjs) compared 14 baselines and 11 faults per timing option. The [review packet](../scripts/release-review.mjs) routes 26 decisions for verification. | Confirm each decision, partner result, diagram revision and launch authority. |
+
 ## 9. Live Okta integration
 
 RP-1744 · Final implementation only · Dependent on authorized tenant setup

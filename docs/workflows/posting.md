@@ -43,7 +43,7 @@ Independent -->|Yes| J{All amounts agree?}
 J -->|No| G
 J -->|Yes| K[Present comparison for independent Finance review]
 H --> L
-G --> L[Finance acknowledges discrepancy and retains original posting]
+G --> L[Finance owns every step with posting evidence. General queue backup cannot take over]
 L --> M[Request corrected report and record wait]
 M --> N{Newer report matches all lines, trace and adjustments?}
 N -->|No| M

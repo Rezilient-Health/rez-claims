@@ -50,20 +50,22 @@ if (import.meta.main) {
   const start = Date.now();
   await sandbox(async (lab) =>
     stage(lab, count, async ({ store, worker, rows }) => {
+      const settlements = new Map();
       const intakeMs = Date.now() - start;
       for (let i = 0; i < rows.length; i += 3) {
         await Promise.all(
           rows.slice(i, i + 3).map(async (c) => {
             let version = c.version;
             for (const action of ['approve', 'reserve', 'initiate', 'settle']) {
+              const references = Array.from({ length: 4 }, () => randomUUID());
               const attempts = await Promise.allSettled(
-                Array.from({ length: 4 }, () =>
+                references.map((bankReference) =>
                   store.command({
                     id: c.id,
                     action,
                     version,
                     ...(action === 'settle'
-                      ? { confirmedCents: 12500, bankReference: randomUUID() }
+                      ? { confirmedCents: 12500, bankReference }
                       : {}),
                   }),
                 ),
@@ -71,6 +73,8 @@ if (import.meta.main) {
               assert.equal(attempts.filter((r) => r.status === 'fulfilled').length, 1);
               for (const attempt of attempts)
                 if (attempt.status === 'rejected') assert.match(attempt.reason.message, /STALE/);
+              if (action === 'settle')
+                settlements.set(c.id, references[attempts.findIndex((r) => r.status === 'fulfilled')]);
               version++;
             }
           }),
@@ -92,6 +96,15 @@ if (import.meta.main) {
         dead: 0,
         cents: 12500 * count,
       });
+      // Batch totals alone cannot detect a winning reference attached to a different claim.
+      const linked = await lab.db.query(`
+        SELECT e.claim_id, e.bank_reference
+        FROM local_events e JOIN local_documents d ON d.claim_id=e.claim_id
+        WHERE e.action='SETTLE' AND e.amount=12500 AND d.kind='835'
+          AND d.sent_at IS NOT NULL AND d.sha256 IS NOT NULL
+          AND EXISTS (SELECT 1 FROM audit_events a WHERE a.entity_id=e.claim_id AND a.action='SETTLE')`);
+      assert.equal(linked.rowCount, count);
+      assert.deepEqual(new Map(linked.rows.map((row) => [row.claim_id, row.bank_reference])), settlements);
       console.log(
         JSON.stringify({
           ...summary,

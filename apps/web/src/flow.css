@@ -422,3 +422,31 @@
   color: #506680;
   overflow-wrap: anywhere;
 }
+
+.flow-lines > div > * > b {
+  display: none;
+}
+@media (max-width: 480px) {
+  .priced-lines > div:first-child {
+    display: none;
+  }
+  .priced-lines > div:has(> :nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    font-size: 14px;
+  }
+  .priced-lines > div > :first-child {
+    font-weight: 700;
+  }
+  .priced-lines > div > :not(:first-child) {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    overflow-wrap: anywhere;
+  }
+  .priced-lines > div > * > b {
+    display: inline;
+    color: #52677a;
+    font-weight: 500;
+  }
+}

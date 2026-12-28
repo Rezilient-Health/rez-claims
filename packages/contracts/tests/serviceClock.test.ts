@@ -269,6 +269,15 @@ test('service routes validate 835 acceptance and review ownership before queue a
   assert.ok(valid(project('Review overdue', 'Benefits')));
   assert.equal(valid(project('Review overdue', 'Finance')), false);
   assert.equal(valid(project('Bank return', 'Operations')), false);
+  for (const [reason, flag] of [
+    ['Reservation mismatch', 'missingApproval'],
+    ['Bank confirmation pending', 'sourceHold'],
+    ['Approval audit conflict', 'missingActors'],
+  ] as const) {
+    assert.ok(valid(project(reason, 'Finance', { [flag]: true })));
+    assert.equal(valid(project('Bank return', 'Finance', { [flag]: true })), false);
+    assert.equal(valid(project('Review overdue', 'Benefits', { [flag]: true })), false);
+  }
   const overdue = (extra = {}) => project('Delivery overdue', 'Operations', extra);
   for (const delivery of [['835'], ['999', '277CA'], ['TA1']]) {
     assert.ok(valid(overdue({ delivery })));
@@ -301,4 +310,21 @@ test('only verified outcomes can resolve response or reconciliation alerts', () 
   assert.ok(valid('Reconciliation overdue', 'Finance', 'MATCH_VERIFIED'));
   assert.equal(valid('Reconciliation overdue', 'Finance', 'MATCH_REQUIRED'), false);
   assert.equal(valid('Reconciliation overdue', 'Finance', 'REPLY_ACCEPTED'), false);
+});
+
+test('one calendar revision cannot represent conflicting hours across queues', () => {
+  const { calendar, shifts, targetMinutes, remindBefore, pauseExternal } = policy;
+  const clock = { calendar, shifts, targetMinutes, remindBefore, pauseExternal };
+  const changed = { ...clock, shifts: [[at(8), at(17)]] };
+  assert.throws(() => ServicePolicy.parse({ ...policy, queueClocks: { Finance: changed } }));
+  assert.throws(() => ServicePolicy.parse({ ...policy, queueClocks: {
+    Finance: { ...changed, calendar: 'SYN-OTHER' },
+    Benefits: { ...clock, calendar: 'SYN-OTHER' },
+  } }));
+  const shared = ServicePolicy.parse({ ...policy, queueClocks: {
+    'External follow-up': { ...clock, targetMinutes: 120 },
+    Benefits: { ...clock, pauseExternal: false },
+  } });
+  assert.equal(serviceClock(shared, item, resume, at(84)).dueAt, at(84));
+  assert.equal(serviceClock(shared, item, resume, at(84)).notify, 'Benefits');
 });
