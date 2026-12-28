@@ -1493,9 +1493,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                             <span>
                               {l.code} × {l.units}
                             </span>
-                            <span>{money(l.billed)}</span>
-                            <span>{l.adjustment === null ? '—' : money(l.adjustment)}</span>
-                            <span>{l.paid === null ? '—' : money(l.paid)}</span>
+                            <span><b>Billed</b>{money(l.billed)}</span>
+                            <span><b>Adjusted</b>{l.adjustment === null ? '—' : money(l.adjustment)}</span>
+                            <span><b>Payable</b>{l.paid === null ? '—' : money(l.paid)}</span>
                           </div>
                         ))}
                       </div>
