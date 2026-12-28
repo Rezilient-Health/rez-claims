@@ -55,6 +55,7 @@
   overflow-wrap: anywhere;
 }
 .ops .setup-results ul {
+  overflow-wrap: anywhere;
   margin: 12px 22px;
   padding-left: 18px;
   line-height: 1.5;

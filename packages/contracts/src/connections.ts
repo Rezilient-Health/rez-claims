@@ -78,11 +78,12 @@ export const Connections = z.record(z.enum(routes), Connection).superRefine((pro
     for (const other of routes) {
       if (flow === other) continue;
       const d = profiles[other];
-      if (c.endpoint === d.endpoint && c.port === d.port && c.path.startsWith(d.path))
+      if (c.endpoint === d.endpoint && c.port === d.port &&
+          (c.path.startsWith(d.path) || d.path.startsWith(c.path)))
         ctx.addIssue({
           code: 'custom',
           path: [flow, 'path'],
-          message: 'Choose a separate directory.',
+          message: 'This path overlaps ' + flows[other] + '. Choose separate paths on this endpoint.',
         });
     }
   }

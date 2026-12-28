@@ -59,6 +59,32 @@ await browserSandbox(async ({ root, url }) => {
         await page.reload();
         await page.getByText('SYN-NET-A · Professional comparison', { exact: true }).waitFor();
         assert.equal(await select.inputValue(), '');
+        await store.operate({
+          action: 'add_route', revision: 3, group: 'SYN-A', plan: 'SYN-BASIC',
+          system: 'SYN-X', location: 'SYN-NORTH', contract: 'SYN-AY',
+          schedule: 'SYN-V3', funding: 'SYN-FC', start: '2027-01-01', end: '2027-12-31',
+        });
+        await page.reload();
+        const setup = page.getByRole('region', { name: 'Employer setup check' });
+        await setup.getByLabel('Setup service date').fill('2026-12-31');
+        await setup.getByLabel('Check through').fill('2027-01-01');
+        await setup.getByLabel('Proposed reporting group').selectOption('SYN-A');
+        await setup.getByLabel('Required plan and site').selectOption({ label: 'SYN-BASIC · SYN-X · SYN-NORTH' });
+        await setup.getByRole('status').getByText('Selected site · SYN-BASIC · SYN-X · SYN-NORTH').waitFor();
+        for (const form of ['PB', 'HB_OUTPATIENT']) {
+          await setup.getByLabel('Required claim type').selectOption(form);
+          await setup.getByText(/Claim comparison is off/).waitFor();
+          for (const change of ['SYN-V1 → SYN-V3', 'SYN-AX → SYN-AY', 'SYN-FA → SYN-FC'])
+            await setup.getByText(change, { exact: true }).waitFor();
+          for (const width of [1440, 320]) {
+            await page.setViewportSize({ width, height: 860 });
+            assert.ok(await setup.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            if (process.env.FLOW_SHOTS)
+              await setup.screenshot({ path: process.env.FLOW_SHOTS + form + width + '.png' });
+          }
+        }
+        await setup.getByLabel('Required claim type').selectOption('');
+        assert.equal(await setup.getByText(/SYN-V1 → SYN-V3/).count(), 0);
         console.log(
           'Admin route starts off, requires confirmation after a revision change, persists after reload and fits all three widths.',
         );

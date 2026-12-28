@@ -2,7 +2,19 @@
 
 ```mermaid
 flowchart TD
-A[Receive 837 from FinThrive] --> B[Archive original and verify receipt]
+START{Check a received file or preview draft terms?} -->|Received file| A
+START -->|Offline preview| DRAFT[Admin previews a Test draft and elapsed minutes separately from intake] --> CASE{Duplicate or unresolved control reuse?}
+CASE -->|Yes| ORIGINAL[Verify original or hold for Operations. No new response]
+CASE -->|No| RULE[Apply required and error-only responses up to the first failed level]
+RULE --> TERMS{Rule, issuer and response window confirmed?}
+TERMS -->|No| ASK[Admin obtains written terms]
+TERMS -->|Yes| TIME[Preview issuer and time remaining. Integration verifies late replies before retry. No send]
+A[Receive 837 from FinThrive] --> LIST{Complete listing and stable file?}
+LIST -->|No| WAIT[Integration checks the source and repeats discovery before intake]
+WAIT --> LIST
+LIST -->|Yes| OBJECTMATCH{For S3, do the returned ETag and size match the listed object?}
+OBJECTMATCH -->|Missing or changed| WAIT
+OBJECTMATCH -->|Yes or other verified transport| B[Archive original and verify receipt]
 B --> HISTORY{Receipt, original and control events agree in order?}
 HISTORY -->|No| VERIFY[Operations verifies original evidence before retry or restart]
 VERIFY --> HISTORY

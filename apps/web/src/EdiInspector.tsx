@@ -123,13 +123,28 @@ export function EdiInspector({ profile, identify, evidence }: {
     const role = ['NM1','N1','REF'].includes(r[0]) && explain(r,1,outbound,profile).decoded;
     return role || segmentName(r[0]);
   }
+  const needle = query.trim().toLowerCase();
   const matches = segments.flatMap((r,i) => {
-    const needle = query.trim().toLowerCase();
-    const at = !needle || label(r).toLowerCase().includes(needle) || r[0].toLowerCase().includes(needle)
-      ? 1 : positions(r).find(n => r[n]?.toLowerCase().includes(needle) ||
-        (position(r[0],n) + ' ' + explain(r,n,outbound,profile).title).toLowerCase().includes(needle));
+    if (!needle || r[0].toLowerCase() === needle) return [{ i, at: 1 }];
+    // A reference can itself contain a field name. Prefer the actual position
+    // in this segment, even when that position is an omitted required field.
+    const slots = positions(r);
+    const exact = slots.find(n => position(r[0], n).toLowerCase() === needle);
+    const at = exact ?? (label(r).toLowerCase().includes(needle) || r[0].toLowerCase().includes(needle)
+      ? 1 : slots.find(n => r[n]?.toLowerCase().includes(needle) ||
+        (position(r[0],n) + ' ' + explain(r,n,outbound,profile).title).toLowerCase().includes(needle)));
     return at === undefined ? [] : [{ i, at }];
   });
+  const selectedMatch = matches.findIndex(m => m.i === index && m.at === field);
+  function stepMatch(reverse: boolean) {
+    const start = selectedMatch < 0 ? (reverse ? matches.length - 1 : 0)
+      : (selectedMatch + (reverse ? -1 : 1) + matches.length) % matches.length;
+    const match = matches[start];
+    if (match) {
+      jump(match.i);
+      inspect(match.at);
+    }
+  }
   const [cursor, setCursor] = useState<number>();
   const tabStop = matches.find(match => match.i === (cursor ?? index))?.i ?? matches[0]?.i;
   function reset() {
@@ -197,7 +212,12 @@ export function EdiInspector({ profile, identify, evidence }: {
     <div className="x12-layout">
       <div>
         <label>Find a segment or field
-          <input type="search" placeholder="ISA06, payer, CLM…" autoComplete="off" value={query} onChange={e => search(e.target.value)} />
+          <input type="search" placeholder="ISA06, payer, CLM…" autoComplete="off" value={query} onChange={e => search(e.target.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' || !needle || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              stepMatch(event.shiftKey);
+            }} />
         </label>
         <div ref={list} className="x12-list" aria-label="Segments" role="toolbar" aria-orientation="vertical"
           onBlur={event => {
@@ -229,6 +249,12 @@ export function EdiInspector({ profile, identify, evidence }: {
             </button>;
           })}
         </div>
+        {needle && matches.length > 0 && <div className="x12-results" role="group" aria-label="Search results">
+          <span aria-live="polite">{selectedMatch < 0 ? matches.length === 1 ? '1 matching segment' : matches.length + ' matching segments' :
+            'Match ' + (selectedMatch + 1) + ' of ' + matches.length}</span>
+          {matches.length > 1 && <button type="button" onClick={() => stepMatch(true)}>Previous</button>}
+          <button type="button" disabled={matches.length === 1 && selectedMatch === 0} onClick={() => stepMatch(false)}>{matches.length === 1 ? 'Show match' : 'Next'}</button>
+        </div>}
       </div>
       <div className="x12-inspect" key={index}>
         <strong>{index+1} · {row[0]} · {segmentName(row[0])}</strong>

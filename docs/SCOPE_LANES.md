@@ -187,6 +187,23 @@ RP-1723–1728, RP-1733, RP-1747–1748, RP-1754, RP-1805 · Risks R03, R10–R1
 
 **Exit test** — Demonstrate an isolated round trip for both forms with recoverable errors. Confirm partner acceptance independently. External users remain file-exchange participants only.
 
+### Lane 6 verification
+
+December 27 · All checks use isolated examples. Admin and Integration can complete these checks without AI. Assistance cannot attest to a test, change configuration, schedule a response or authorize a release.
+
+| Item | Local evidence | Required follow-up |
+| --- | --- | --- |
+| Item 6.1 | [Employer setup](workflows/enrollment.md) reports dated schedule, contract and funding changes even with comparison off. The site and claim type checks do not activate processing. | Benefits verifies roster and network sources. Finance verifies the schedule and funding assignment. |
+| Item 6.2 | [Template drill](../scripts/edi-template-drill.mjs) checks separate versions by employer, partner and environment. Copy clears deadlines and identifiers. Downloads omit excluded transactions. | Integrations obtains the partner guide and confirms identifiers separately for each environment. |
+| Item 6.3 | [Offline route tests](../apps/api/tests/routes.test.ts) cover permissions, stale settings, retries and synthetic endpoints. Admin sees both sides of an overlapping directory. | Infrastructure verifies access and retention with scoped credentials before partner testing. |
+| Item 6.4 | [Archive recovery](../scripts/claim-archive-drill.mjs) checks stable input, interrupted writes, damaged copies and replay. [Quarantine tests](../scripts/submission.test.mjs) keep work and retry evidence outside exchange folders. | Infrastructure confirms storage retention, completion signals and recovery procedures. |
+| Item 6.5 | [Intake](workflows/intake.md) covers mixed files and controls. The preview uses the same draft rules as certification. [Response faults](../scripts/acknowledgment-drill.mjs) block release until evidence agrees. | Integrations confirms TA1, 999 and 277CA issuers, clocks and escalation terms. |
+| Item 6.6 | [Received files](../scripts/mixed-receipt-browser.mjs) and [templates](../scripts/edi-template-drill.mjs) preserve segment positions, omitted fields and service navigation. Exact field IDs take precedence within a matching segment. | Integrations compares representative pairs with the agreed guide. |
+| Item 6.7 | [Test preparation](workflows/certification.md) keeps enrollment, contact, owner, criteria, guide, sample pair and date separate from result IDs on the current revision. | Integrations obtains actual enrollment, contacts, test files and dates. |
+| Item 6.8 | [Certification rehearsal](../scripts/certification-drill.mjs) covers seven cases per direction, a failed pickup, retest and independent reply. Previous conflicts remain in history. | FinThrive written results remain open for all three directions. WakeMed verifies HB and PB posting independently. |
+
+**Local exit evidence** · Both `npm run test:exchange -- --browser --restore` and the same command with `--facility` passed over loopback HTTP and SFTP. Each run verified 14 synthetic scenarios, archive integrity, a single 835, delayed and corrupt responses, rejection review, restart, bank timeout, reconciliation and return. The [S3 drill](../scripts/claim-archive-drill.mjs) uses a separate in-memory adapter. None of these exercises verifies access to FinThrive folders.
+
 ## 7. Reporting and audit
 
 RP-1721, RP-1743, RP-1752, RP-1756 · Risks R09, R13–R15

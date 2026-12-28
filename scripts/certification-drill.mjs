@@ -62,6 +62,7 @@ export async function checkCertification(page, panel, local, origin, headers, db
     reference: 'SYN-A',
   };
   const response = { ...scope, action: 'response', result: 'Accepted', reference: 'SYN-WRITTEN' };
+  for (const name of refs) assert.equal(await post({ ...test, reference: plan[name] }), 400);
   assert.equal(await post({ ...test, confirmed: false }), 400);
   assert.equal(await post({ ...test, date: '2026-01-01' }), 400);
   assert.equal(await post({ ...test, base: 0, format: '835' }), 400);
@@ -111,7 +112,12 @@ export async function checkCertification(page, panel, local, origin, headers, db
     );
   }
   assert.equal(await post({ ...response, base: 8 }), 400);
+  assert.equal(await post({ ...plan, base: 8, pair: test.reference }), 400);
+  assert.equal(await post({ ...test, base: 8, scenario: 'Correction', original: test.reference,
+    corrected: 'SYN-CLAIM-C', reference: 'SYN-FRESH' }), 400);
   assert.equal(await post({ ...test, base: 8, scenario: 'Replay', reference: 'SYN-RETRY' }), 200);
+  for (const reference of [plan.criteria, 'SYN-CLAIM-A', 'SYN-CLAIM-B'])
+    assert.equal(await post({ ...response, base: 9, reference }), 400);
   assert.equal(await post({ ...response, base: 9 }), 200);
   assert.equal(await post({ ...response, base: 10, reference: 'SYN-OTHER' }), 400);
   await page.reload();
@@ -147,7 +153,20 @@ export async function checkCertification(page, panel, local, origin, headers, db
   assert.equal(await scenario.evaluate(el => el.validity.valueMissing), true);
   await scenario.selectOption('Replay');
   await region.locator('[name=result]').selectOption('Pass');
+  await region.locator('[name=reference]').fill(plan.guide);
+  await region.locator('[name=date]').fill(plan.date);
+  await region.getByRole('checkbox').check();
+  await click('Record test result');
+  await region.getByText(/This ID identifies a plan source/).waitFor();
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({width, height:840});
+    assert.ok(await region.evaluate(el => el.scrollWidth <= el.clientWidth));
+    if (process.env.CERT_SHOTS)
+      await region.locator('form').screenshot({path:process.env.CERT_SHOTS+'source-conflict-'+width+'.png'});
+  }
+  await page.setViewportSize(original);
   await region.locator('[name=reference]').fill('SYN-WRITTEN');
+  assert.equal(await region.getByRole('checkbox').isChecked(), false);
   await region.locator('[name=date]').fill(plan.date);
   await region.getByRole('checkbox').check();
   await click('Record test result');

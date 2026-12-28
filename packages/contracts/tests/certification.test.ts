@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Certification, certificationCases, verifyEntry, certificationFollowUp, template, certificationStream, type CertificationLog, ediKey, certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
+import { previewIntake, intakeCases, Certification, certificationCases, verifyEntry, certificationFollowUp, template, certificationStream, type CertificationLog, ediKey, certificationPreparation, defaults, EdiProfile, wakeMedDraft } from '@rez-claims/contracts';
 
 const settings = { ...defaults, environment: 'test-preview' as const };
 const profile = EdiProfile.parse({
@@ -114,6 +114,15 @@ test('certification summaries isolate revisions and prioritize failed cases over
   history.push({ actor: 'admin', at, entry: { ...plan, base: 5 } });
   assert.equal(stream().conflict, false);
   assert.equal(stream().references.has('SYN-REUSED'), true);
+  // Legacy source reuse in another direction cannot substantiate a pass.
+  history.push({ actor: 'admin', at, entry: { ...passed, base: 6, reference: 'SYN-PROOF' } });
+  history.push({ actor: 'admin', at, entry: { ...plan, format: '835', pair: 'SYN-PROOF' } });
+  assert.equal(stream().conflict, true);
+  assert.equal(stream().state.passed, 0);
+  assert.equal(certificationStream(history, draft, '835', 2).conflict, true);
+  history.push({ actor: 'admin', at, entry: { ...plan, base: 7 } });
+  assert.equal(stream().conflict, false);
+  assert.equal(stream().state.passed, 0);
 });
 
 test('confirm a different reply transport only for the active response route', () => {
@@ -180,4 +189,30 @@ test('legacy correction results remain readable but cannot authorize a fresh acc
   assert.equal(current().state.complete, true);
   assert.equal(current().state.response, '');
   verifyEntry(draft, entries, { ...reply, base: entries.length, reference: 'SYN-FINAL' }, scope.date);
+});
+
+test('response preview stops at the failed level and keeps partner windows separate', () => {
+  for (const professional of [true, false]) {
+    const draft = { ...profile, professional, institutional: !professional, ta1Minutes: '15' };
+    const rows = (scenario: keyof typeof intakeCases, elapsed = 60) =>
+      previewIntake(draft, scenario, elapsed).responses.map(r => [r.label, r.issuer, r.rejected, r.status, r.remaining]);
+    const rejection = [['TA1', 'Trading partner', true, 'Overdue', -45]];
+    assert.deepEqual(rows('interchange'), rejection);
+    assert.deepEqual(rows('reused'), rejection);
+    assert.deepEqual(rows('duplicate'), []);
+    assert.deepEqual(rows('syntax'), [['999', 'Rezilient', true, 'Due now', 0]]);
+    assert.deepEqual(rows('claim', 59), [
+      ['999', 'Rezilient', false, 'Within window', 1],
+      ['277CA', 'Rezilient', true, 'Within window', 1],
+    ]);
+    assert.deepEqual(rows('accepted').map(row => row[2]), [false, false]);
+    assert.deepEqual(previewIntake({ ...draft, ta1: 'Not requested' }, 'reused', 0).responses, []);
+    assert.deepEqual(previewIntake({ ...draft, environment: 'Production' }, 'accepted', 0).responses, []);
+    for (const patch of [{ deadline: '' }, { syntaxIssuer: 'Confirm' as const }, { syntax: 'Confirm' as const }]) {
+      const result = previewIntake({ ...draft, ...patch }, 'syntax', 100);
+      assert.equal(result.responses[0]?.remaining, null);
+      assert.equal(result.responses[0]?.status, 'Confirm response terms');
+    }
+    assert.throws(() => rows('accepted', -1));
+  }
 });

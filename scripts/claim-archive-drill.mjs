@@ -54,7 +54,7 @@ async function recoverArchivedBatch(url, db, receipts) {
         assert.ok(command instanceof GetObjectCommand);
         assert.equal(input.Key, 'in/batch.837');
         assert.equal(input.IfMatch, 'v1');
-        return { ContentLength: source.length, Body: { transformToByteArray: async () => source } };
+        return { ETag: 'v1', ContentLength: source.length, Body: { transformToByteArray: async () => source } };
       }
       assert.equal(input.Bucket, layout.archiveBucket);
       assert.equal(input.Key, key);

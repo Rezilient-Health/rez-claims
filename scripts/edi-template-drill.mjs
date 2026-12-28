@@ -39,6 +39,27 @@ await browserSandbox(async ({ url, root, db }) => {
       await page.getByRole('heading', { name: /^Integration routes/ }).waitFor();
       assert.equal(await panel.isVisible(), false);
       const editor=page.locator('.connection-editor');
+      const prefix = editor.getByLabel('Object prefix', { exact: true });
+      const originalPrefix = await prefix.inputValue();
+      await prefix.fill(before.connections.archive.path + 'nested/');
+      const testRoute = editor.getByRole('button', {name:'Test synthetic route'});
+      assert.ok(await testRoute.isDisabled());
+      await editor.getByText(/This path overlaps Original files/).waitFor();
+      await editor.getByRole('button', {name:/Original files/}).click();
+      await editor.getByText(/This path overlaps 837 claims/).waitFor();
+      const routeSize = page.viewportSize();
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({width, height:860});
+        assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.CERT_SHOTS)
+          await editor.screenshot({path:process.env.CERT_SHOTS+'conflict-'+width+'.png'});
+      }
+      await page.setViewportSize(routeSize);
+      await editor.getByRole('button', {name:/835 remittances/}).click();
+      await editor.getByText(/Before testing, check these routes .*837 claims.*Original files/).waitFor();
+      await editor.getByRole('button', {name:/837 claims/}).click();
+      await prefix.fill(originalPrefix);
+      assert.ok(await testRoute.isEnabled());
       await editor.getByRole('button',{name:/Settlement and returns/}).click();
       const statusPath = editor.getByLabel('API path');
       const originalPath = await statusPath.inputValue();
@@ -192,6 +213,21 @@ await browserSandbox(async ({ url, root, db }) => {
       await page.evaluate(() => window.finishLocalRead());
       await viewer.getByText(/Abbreviated 835 example/).waitFor();
       assert.equal(await viewer.getByText(/TEST-LOCAL-ONLY/).count(), 0);
+      await load(data.replace('TEST-LOCAL-ONLY', 'TEST-CLM02'));
+      await viewer.getByText(/Local test file/).waitFor();
+      await find.fill('clm02');
+      await find.press('Enter');
+      await viewer.locator('.x12-detail strong').filter({hasText:/CLM02/}).waitFor();
+      await find.fill('SV202');
+      const searchResults = viewer.getByRole('group', {name:'Search results'});
+      await find.press('Enter');
+      await searchResults.getByText('Match 1 of 2').waitFor();
+      await find.press('Shift+Enter');
+      await searchResults.getByText('Match 2 of 2').waitFor();
+      await searchResults.getByRole('button',{name:'Next'}).click();
+      await searchResults.getByText('Match 1 of 2').waitFor();
+      await searchResults.getByRole('button',{name:'Previous'}).click();
+      await searchResults.getByText('Match 2 of 2').waitFor();
       await load(data.replace('SE*', 'SE*99'));
       await viewer.getByText(/trailer count differs/).waitFor();
       await find.fill('SV202');
@@ -496,6 +532,28 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.ok(await panel.getByRole('button', {name:'Save draft'}).isDisabled());
       await field('TA1 window (minutes)').fill('15');
       await field('999 issuer').selectOption('Rezilient');
+      const preview = panel.locator('details').filter({hasText:'Preview 837 responses'});
+      await preview.locator('summary').click();
+      await field('Intake outcome').selectOption('interchange');
+      await field('Minutes elapsed').fill('15');
+      await preview.getByText('Due now').waitFor();
+      await field('Minutes elapsed').fill('16');
+      await preview.getByText('Overdue · 1 min').waitFor();
+      await preview.getByText('FinThrive', {exact:true}).waitFor();
+      assert.equal(await preview.getByText(/277CA|999 ·/).count(), 0);
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({width, height:860});
+        assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.CERT_SHOTS)
+          await preview.screenshot({path:process.env.CERT_SHOTS+'preview-'+width+'.png'});
+      }
+      await field('Minutes elapsed').fill('');
+      await preview.getByRole('alert').waitFor();
+      assert.equal(await preview.getByText(/Overdue/).count(), 0);
+      await field('Minutes elapsed').fill('16');
+      await field('Intake outcome').selectOption('syntax');
+      await preview.getByText('Confirm response terms').waitFor();
+      await preview.locator('summary').click();
       const owners = panel.locator('.edi-ownership');
       for (const width of [1440, 768, 320]) {
         await page.setViewportSize({width, height: 860});
@@ -515,6 +573,12 @@ await browserSandbox(async ({ url, root, db }) => {
       await click('Save draft');
       await panel.getByText(/Saved draft v2/).waitFor();
       await stale();
+      await click('Copy template');
+      await click('Responses');
+      assert.equal(await field('Response window (minutes)').inputValue(), '');
+      await field('Partner template').selectOption('finthrive|wakemed|test');
+      await click('Responses');
+      assert.equal(await field('Response window (minutes)').inputValue(), '60');
       await field('Version history').selectOption('1');
       await panel.getByText(/Earlier draft/).waitFor();
       await click('Certification');
@@ -536,6 +600,37 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.match(guide, /TA1 · Interchange — On error/);
       assert.match(guide, /TA1 issuer — FinThrive · Window — 15 minutes/);
       assert.match(guide, /999 issuer — Rezilient/);
+      const readGuide = async () => {
+        const event = page.waitForEvent('download');
+        await click('Download guide');
+        return readFile(await (await event).path(), 'utf8');
+      };
+      const toggle = (type) => panel.locator('.edi-guide').filter({ hasText: type }).click();
+      await click('Transactions');
+      await toggle('835');
+      await toggle('837I');
+      await click('Delivery');
+      assert.equal(await field('835 release').count(), 0);
+      assert.equal(await field('835 grouping').count(), 0);
+      const professional = await readGuide();
+      assert.match(professional, /837P/);
+      assert.match(professional, /TA1 issuer — FinThrive/);
+      assert.doesNotMatch(professional, /835|837I|institutional/);
+      if (process.env.CERT_SHOTS) {
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({width, height: 860});
+          await panel.screenshot({path:process.env.CERT_SHOTS+'inbound-'+width+'.png'});
+        }
+        await page.setViewportSize(initialSize);
+      }
+      await click('Transactions');
+      await toggle('835');
+      await toggle('837P');
+      const remittance = await readGuide();
+      assert.match(remittance, /835 release/);
+      assert.doesNotMatch(remittance, /837P|837I|TA1|999|277CA/);
+      await click('Discard edits');
+      assert.equal(await readGuide(), guide);
       await click('Copy template');
       await click('Responses');
       assert.equal(await field('TA1 issuer').inputValue(), 'Confirm');

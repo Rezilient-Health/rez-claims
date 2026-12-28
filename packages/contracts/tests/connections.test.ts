@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Settings, defaults, template, flows } from '@rez-claims/contracts';
+import { Settings, defaults, template, flows, Connections } from '@rez-claims/contracts';
 
 test('existing settings keep their original directories and acquire the other synthetic profiles', () => {
   const { connections, ...base } = defaults;
@@ -46,4 +46,24 @@ test('only valid offline connection profiles and disjoint paths can be saved', (
     }).success,
     false,
   );
+});
+
+test('equal and nested prefixes identify both routes on a shared endpoint', () => {
+  const { archive, inbound } = defaults.connections;
+  for (const path of [archive.path, archive.path + 'inbox/', 'rez-claims-demo/shared/']) {
+    const archivePath = path.endsWith('/shared/') ? path + 'private/' : archive.path;
+    const profiles = {
+      ...defaults.connections,
+      archive: { ...archive, path: archivePath },
+      inbound: { ...inbound, path },
+    };
+    const result = Connections.safeParse(profiles);
+    assert.ok(!result.success);
+    assert.deepEqual(result.error.issues.map(issue => issue.path), [['inbound', 'path'], ['archive', 'path']]);
+    assert.ok(result.error.issues[0]!.message.includes(flows.archive));
+    assert.ok(result.error.issues[1]!.message.includes(flows.inbound));
+    assert.ok(Connections.safeParse({
+      ...profiles, inbound: { ...profiles.inbound, endpoint: 'separate.invalid' },
+    }).success);
+  }
 });

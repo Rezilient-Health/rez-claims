@@ -111,7 +111,8 @@ export function employerPeriod(
   const starts = [...boundaries].sort();
   const windows = [];
   // A continuous membership can outlast the assignment used by a single claim.
-  let initial: { network: string; contract: string; schedule: string; funding: string } | undefined;
+  let initialNetwork: string | undefined;
+  let initial: { contract: string; schedule: string; funding: string } | undefined;
   for (const [i, start] of starts.entries()) {
     const result = employerReadiness(relevant, group, start, reportingGroup, role);
     if (result.error) return { error: result.error } as const;
@@ -129,17 +130,20 @@ export function employerPeriod(
             result.gaps.push('claimType');
           if (request.network && comparison.network !== request.network)
             result.gaps.push('network');
-          if (start === from) initial = { network: comparison.network, contract, schedule, funding };
-          if (initial) {
-            const current = { network: comparison.network, contract, schedule, funding };
-            for (const field of ['network', 'schedule', 'contract', 'funding'] as const) {
-              if (field === 'network' && request.network) continue;
-              if (current[field] === initial[field]) continue;
-              const reason = field + 'Changed';
-              result.gaps.push(reason);
-              changes[reason] = { initial: initial[field], current: current[field] };
-            }
+          if (start === from) initialNetwork = comparison.network;
+          if (!request.network && initialNetwork && initialNetwork !== comparison.network) {
+            result.gaps.push('networkChanged');
+            changes.networkChanged = { initial: initialNetwork, current: comparison.network };
           }
+        }
+        // The dated financial assignments exist even when comparison is off.
+        const current = { contract, schedule, funding };
+        initial ??= current;
+        for (const field of ['schedule', 'contract', 'funding'] as const) {
+          if (current[field] === initial[field]) continue;
+          const reason = field + 'Changed';
+          result.gaps.push(reason);
+          changes[reason] = { initial: initial[field], current: current[field] };
         }
       }
     }

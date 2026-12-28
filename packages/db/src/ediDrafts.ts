@@ -1,6 +1,7 @@
 import {
   Certification,
   CertificationLog,
+  certificationIdIssue,
   CertificationRecord,
   verifyEntry,
   certificationStream,
@@ -135,7 +136,7 @@ export function ediDrafts(db: PrismaClient) {
           const entries = stream.log.map(e => e.entry);
           const timestamps = await tx.$queryRaw<{ now: Date }[]>`SELECT CURRENT_TIMESTAMP AS now`;
           verifyEntry(draft, entries, entry, timestamps[0]!.now.toISOString().slice(0, 10));
-          if (entry.action !== 'prepare' && (stream.conflict || stream.references.has(entry.reference)))
+          if ((entry.action !== 'prepare' && stream.conflict) || certificationIdIssue(stream, entry))
             throw Error('INVALID_EVIDENCE');
           const row = await tx.edi_certification.create({
             data: {
