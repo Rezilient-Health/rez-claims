@@ -637,3 +637,28 @@ test('changes to PR targets, heads or selected jobs invalidate a checkout snapsh
   ]) assert.throws(() => verifyOpenSnapshot([pull], [{...pull,...patch}]), /Open PRs changed/);
   assert.throws(() => verifyOpenSnapshot([pull], [pull, another]), /Open PRs changed/);
 });
+
+test('release follow-up separates local workflow approval from external evidence', () => {
+  const [pb, hb, outbound, support] = release.operationalDecisions.map(({ name, workflowRevision }) =>
+    ({ ...sample[0], name, workflowRevision }));
+  const result = inspectReleaseEvidence(release, [
+    { ...support, decision: 'pending' }, pb, { ...hb, decision: 'declined' },
+    { ...outbound, workflowRevision: '0'.repeat(64) },
+  ], 'pilot', 'config-4', Date.UTC(2026, 11, 23));
+  assert.equal(result.followUp.length, 26);
+  const [professional, institutional, remit, coverage, targets] = result.followUp.slice(18);
+  assert.equal(professional.name, pb.name);
+  assert.equal(professional.status, 'verify source');
+  assert.equal(professional.diagramReview, 'missing record');
+  assert.equal(professional.ticket, 'RP-1805');
+  assert.match(professional.next, /authority/);
+  assert.match(institutional.next, /objection/);
+  assert.equal(remit.status, 'workflow changed');
+  assert.match(remit.next, /current record/);
+  assert.match(coverage.next, /Follow up/);
+  assert.equal(targets.status, 'missing');
+  assert.equal(targets.proposedCoordinator, 'Operations');
+  assert.ok(result.followUp.every(r => r.required && r.proposedCoordinator && r.next));
+  assert.doesNotMatch(JSON.stringify(result), /owner-ref|record-42/);
+  assert.equal(release.deployment, 'HOLD');
+});
