@@ -20,7 +20,9 @@ Previous · The signed employee setup and independent Finance review passed brow
 
 Current · [Lane 5.3](BUILD_GOAL.md#payment-integrations) includes an opt-in [managed synthetic payment registry](PAYMENT_REHEARSAL.md#enable-the-managed-synthetic-registry). Two local banks share an employer-funded account. The isolated database exercise verified different banks on professional and institutional claims, recovery after a lost reply and restart, independent settlement confirmation and a duplicate return. This does not establish a production provider, real settlement or partner posting.
 
-Next action · Verify the managed host deployment and role-specific setup guidance. Confirm an authorized test seller, fee and isolated HTTPS return host before external Stripe testing. Next queued · Assess QuickBooks capabilities and remaining Lane 5 exit evidence. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
+The disposable Compose drill passed with a managed worker, 14 synthetic submissions, reviewer exclusion, independent Finance verification and retained selection after API restart. The [QuickBooks review](PAYMENT_REHEARSAL.md#quickbooks-capability-review--december-28-2026) keeps accounting evaluation separate from bank submission. No authorized QuickBooks test company was verified.
+
+Next action · Verify role-specific guided setup against the manual path. Confirm an authorized test seller, fee and isolated HTTPS return host before external Stripe testing. Next queued · Audit the remaining Lane 5 exit evidence. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
 
 ## December 28 · Direct merchant sandbox · RP-1750
 

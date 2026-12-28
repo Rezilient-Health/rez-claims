@@ -211,3 +211,22 @@ The final overlay enables only the managed sandbox registry. The employee gatewa
 Do not remove old accounts from the registry while they have outstanding work. Disable new use through the settings workflow. Preserve the managed database and original registry mapping. Removing the overlay hides setup and blocks dispatch for bound reservations until their original registry is restored.
 
 Run `node scripts/payment-runtime-drill.mjs` for the isolated receiver exercise. It covers disabled and invalid configuration, separate workspace scopes, a provider switch, lost response, restart, separate settlement, a synthetic bank return and duplicate protection. This is distinct from Stripe provider verification.
+
+### Exercise the managed payment host
+
+With Docker running and the workspace built, run `node scripts/payment-host-drill.mjs` from the repository root. The drill creates a unique Compose project with loopback ports, its own database, an ephemeral signing key and synthetic employee grants. It stages one funded batch, starts the managed worker and API, checks reviewer exclusion, and walks through connection, testing, independent Finance verification and selection. It then restarts the API and checks that Finance still sees the selected connection. The project and its volumes are removed on exit. This exercise does not contact Stripe or use the browser role simulator.
+
+### QuickBooks capability review · December 28, 2026
+
+Keep QuickBooks out of the claims bank selector. No QuickBooks adapter or authorized sandbox company has been verified here. Finance can evaluate accounting sync separately from the choice of bank.
+
+| Capability | Evidence and decision |
+| --- | --- |
+| Accounting and reporting | The [BillPayment entity](https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/billpayment) can represent a vendor payment. Evaluate read-back against an existing synthetic settlement. Enable neither sync nor reporting until Finance approves the mapping. |
+| Merchant collection | [Customer charges](https://developer.intuit.com/app/developer/qbpayments/docs/api/resources/all-entities/charges/) have a different direction from paying a provider. Keep collection disabled for claims. |
+| Funding and provider payout | [Intuit Developer Support](https://help.developer.intuit.com/s/question/0D5TR00001cQaWJ0A0/is-supported-api-or-partner-access-available-to-submit-us-quickbooks-bill-pay-ach-payments-and-mailed-checks) confirms that the public accounting API cannot initiate Bill Pay ACH or mailed checks. Require separate partner documentation and authorization before proposing a payment adapter. |
+| Lookup, events, settlement and returns | An accounting record cannot establish a bank outcome. Continue to require the original payment connection and bank evidence. Never use accounting sync to trigger a second payout, release a hold, issue an 835 or confirm Epic posting. |
+
+For an accounting pilot, Integration must obtain an authorized US test company and development app under the [Intuit sandbox guidance](https://static.developer.intuit.com/output_html/qbo/docs/develop/sandboxes/sandbox-faqs.html). Bind consent to the intended company and employer scope. Start with synthetic records and a read-only application workflow. Keep all writes disabled pending independent Finance approval.
+
+Compare vendor, currency, amount and payment reference to the immutable settlement. Exercise an exact match, partial payment, missing entry, ambiguous duplicate, reversal, disconnected account and wrong company. Record the comparison and route differences to Finance. A retry must preserve the same accounting link and leave the original settlement, remittance and posting statuses unchanged.
