@@ -1,3 +1,6 @@
+import { createApiServer } from '@rez-claims/api';
+import { commandWorkspace } from '@rez-claims/contracts';
+import { once } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
@@ -99,4 +102,66 @@ test('callback lifetime and employee session expiry use separate deadlines', asy
   assert.ok(renewed);
   assert.notEqual((await app.access(renewed))?.workspaceKey, actor.workspaceKey);
   assert.equal(await app.access(first), null);
+});
+
+test('only assigned employees with exactly one current grant in this employer can enter', async () => {
+  const { app, prepare, state, grant, events } = await fixture();
+  for (const claims of [
+    { kind: 'partner' }, { assigned: false }, { sub: 'SYN-OTHER' },
+    { role: 'admin' }, { groups: ['finance', 'reviewer'] },
+    { aud: 'different-app' }, { iss: 'https://other.invalid' }, { nonce: 'old' },
+  ]) assert.equal(await app.finish('browser', await prepare('browser', claims)), null);
+  for (const grants of [
+    [], [{ ...grant, organization: 'SYN-OTHER' }], [{ ...grant, group: 'OTHER' }],
+    [grant, { ...grant, grantId: randomUUID(), role: 'finance' }],
+    [{ ...grant, role: 'partner' }],
+  ]) {
+    state.grants = grants;
+    assert.equal(await app.finish('browser', await prepare()), null);
+  }
+  assert.equal(events.length, 13);
+  assert.ok(events.every(e => JSON.stringify(e) === '{"action":"denied"}'));
+});
+
+test('managed API rechecks role, scope and workspace and preserves sign-out attribution', async t => {
+  const { app, prepare, state, grant, revoked } = await fixture();
+  const server = createApiServer(undefined, undefined, undefined, app.access);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== 'string');
+  const base = 'http://127.0.0.1:' + addr.port + '/api/';
+  let previous = '';
+  for (const role of ['reviewer', 'finance', 'observer', 'admin', 'pricing', 'benefits']) {
+    state.grants = [{ ...grant, grantId: randomUUID(), role }];
+    const authorization = await app.finish('browser', await prepare());
+    assert.ok(authorization);
+    const read = () => fetch(base + 'session', { headers: { authorization } });
+    const res = await read();
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    const session = await res.json();
+    assert.equal(session.canSignOut, true);
+    assert.equal(session.role, role);
+    assert.equal(Object.hasOwn(session, 'employeeId'), false);
+    assert.equal(Object.hasOwn(session, 'sub'), false);
+    const workspace = commandWorkspace(session.role, session.workspaceKey);
+    const logout = (key: string) => fetch(base + 'session/logout', {
+      method: 'POST', headers: { authorization, 'x-claims-workspace': key },
+    });
+    if (previous) assert.equal((await logout(previous)).status, 401);
+    previous = workspace;
+    if (role === 'reviewer') {
+      assert.equal((await logout(workspace)).status, 200);
+    } else {
+      const before = state.grants;
+      state.grants = [];
+      assert.equal((await read()).status, 401);
+      state.grants = before;
+    }
+    assert.equal((await read()).status, 401);
+    assert.equal((await logout(workspace)).status, 401);
+  }
+  assert.equal(revoked.size, 1);
 });
