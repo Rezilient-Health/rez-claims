@@ -30,6 +30,7 @@ DRILLS = {
     "scripts/copay-browser.mjs": "plans",
     "scripts/edi-template-drill.mjs": "templates",
     "scripts/bank-review-browser.mjs": "bank",
+    "scripts/payment-settings-browser.mjs": "bank",
     "scripts/dispatch-restore.mjs": "dispatch_restore",
     "scripts/prior-browser.mjs": "prior",
     "scripts/workspace-action-browser.mjs": "workspace",
@@ -175,6 +176,9 @@ def select(event, paths):
         }))) or "dispatch_restore" in flags,
         bank=(runtime and (full or bool(paths & {
             "apps/web/src/PaymentStages.tsx", "apps/web/src/paymentStages.css",
+            "apps/web/src/PaymentIntegrations.tsx", "apps/web/src/paymentIntegrations.css",
+            "packages/db/src/paymentSetup.ts", "packages/contracts/src/paymentSetup.ts",
+            "packages/domain/src/paymentRoutes.ts",
         }))) or "bank" in flags,
         diagrams=runtime or "diagrams" in flags,
         alerts=runtime or "alerts" in flags,

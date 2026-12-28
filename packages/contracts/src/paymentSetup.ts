@@ -28,3 +28,23 @@ export const PaymentSetupProfile = z.strictObject({
   credentialRef: z.uuidv4(),
 });
 export type PaymentSetupProfile = z.infer<typeof PaymentSetupProfile>;
+
+export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
+  credentialRef: true, endpointRef: true,
+}).extend({
+  profileRevision: z.string().regex(/^[a-f0-9]{64}$/),
+  capabilities: z.array(z.enum(['merchantCharges', 'claimPayouts', 'funding', 'lookup',
+    'settlement', 'returns', 'events', 'accounting', 'reporting'])),
+  revision: z.int().nonnegative(),
+  available: z.boolean(),
+  current: z.boolean(),
+  status: z.enum(['new','connected','failed','tested','verified','selected','disabled']),
+  history: z.array(z.strictObject({
+    revision: z.int().positive(),
+    role: z.enum(['admin','finance']),
+    command: z.enum(['connect','test','verify','select','disable','reconnect']),
+    result: z.enum(['connected','tested','failed','verified','selected','disabled']),
+    at: z.iso.datetime(),
+  })),
+}));
+export type PaymentSetupBoard = z.infer<typeof PaymentSetupBoard>;

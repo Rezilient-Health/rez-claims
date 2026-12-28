@@ -1,3 +1,4 @@
+import { PaymentIntegrations } from './PaymentIntegrations.js';
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
@@ -217,7 +218,7 @@ export type ClaimsPosition = {
   status: string;
 };
 type Action = OpsCommand | LocalCommand;
-export function Operations({ simulation, monitor, position }: { simulation: boolean; monitor?:boolean; position: MutableRefObject<ClaimsPosition | null> }) {
+export function Operations({ simulation, monitor, position, paymentIntegrations = false }: { paymentIntegrations?: boolean; simulation: boolean; monitor?:boolean; position: MutableRefObject<ClaimsPosition | null> }) {
   const { read: readEvidence } = useWorkspaceEvidence();
   async function read(url: string, signal: AbortSignal) {
     const r = await readEvidence('/api/' + url, { signal });
@@ -1385,6 +1386,8 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
           {simulation && role === 'finance' && <StripeConnectPanel />}
+          {paymentIntegrations && role === 'finance' &&
+            <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">Payment integrations</Link>}
           {role === 'finance' && <PayeePanel />}
           {simulation && allowed(role, 'group') && (
             <PaymentRehearsal finance={role === 'finance'} />
@@ -1808,12 +1811,13 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <PlanManager role={role} />}
       {tab === 'Settings' && (
-        <SettingsMenu data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
+        <SettingsMenu paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}
     </main>
   );
 }
-function SettingsMenu({ data, save, editable, disabled }: {
+function SettingsMenu({ data, save, editable, disabled, paymentIntegrations }: {
+  paymentIntegrations: boolean;
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
   const [params, navigate] = useSearchParams();
@@ -1821,6 +1825,7 @@ function SettingsMenu({ data, save, editable, disabled }: {
     ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
+    ...(paymentIntegrations ? [{ id: 'payments', name: 'Payment integrations' }] : []),
     ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
   ];
   const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;
@@ -1840,7 +1845,9 @@ function SettingsMenu({ data, save, editable, disabled }: {
     </nav>
     {editable && <div hidden={active.id !== 'edi'}><EdiTemplates settings={data.settings} disabled={disabled} settingsRevision={data.version} /></div>}
     {editable && active.id === 'workflows' && <WorkflowLibrary />}
-    <div hidden={active.id === 'edi' || active.id === 'workflows'}>
+    {active.id === 'payments' && (data.role === 'finance' || data.role === 'admin') &&
+      <PaymentIntegrations role={data.role} />}
+    <div hidden={active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;

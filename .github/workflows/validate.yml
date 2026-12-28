@@ -264,6 +264,8 @@ jobs:
         run: node scripts/investigation-drill.mjs
       - if: steps.scope.outputs.bank == 'true'
         run: node scripts/bank-review-browser.mjs
+      - if: steps.scope.outputs.bank == 'true'
+        run: node scripts/payment-settings-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/patient-link-browser.mjs
       - if: steps.scope.outputs.full == 'true'

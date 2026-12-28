@@ -175,3 +175,12 @@ Every accepted action writes an immutable account revision and an attributed aud
 The connection list returns a masked destination and supported capabilities. It omits endpoint and credential references. Changing the provider, endpoint reference, credential scope, organization, destination or capabilities requires a new connection identity. Keep the original configuration for pending work. Resolve credential values only on the server.
 
 Run `node scripts/payment-setup-drill.mjs` after building the API and worker. The drill uses disposable synthetic organizations and a loopback bank. It is also part of the existing bank dispatch check. Hosted vendor authorization and business approval remain open.
+
+### Review the setup in Operations
+
+In an employee workspace with the sandbox registry configured, open **Operations → Settings → Payment integrations**. Finance can also open it from **Payments**. The standard runtime hides this section until the server supplies a registry. The synthetic Connect seller exercise remains separate.
+
+1. As Integration admin, choose an assigned connection, review the masked destination, connect and test. Check the latest test result before handing off.
+2. As a different Finance employee, open **Verify readiness**. Confirm the funding account, payee destination and payout readiness separately. Leave the review pending if any evidence is missing.
+3. Return to Integration admin to select the verified connection. Review recent activity and confirm that no payment was created. Disable and reconnect to repeat the checks.
+4. Run `node scripts/payment-settings-browser.mjs` against a local build with disposable PostgreSQL. The browser drill tests both roles and verifies the confirmation controls at phone, tablet and desktop widths. Set `SCOPE_SHOTS` to a private directory to capture the synthetic panels.

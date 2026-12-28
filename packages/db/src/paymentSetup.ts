@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PaymentSetupCommand, PaymentSetupProfile, VerifiedEmployee } from '@rez-claims/contracts';
+import { PaymentSetupBoard, PaymentSetupCommand, PaymentSetupProfile, VerifiedEmployee } from '@rez-claims/contracts';
 import { PaymentRoutes, type SandboxConnection, type SyntheticClaimBank } from '@rez-claims/domain';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import { claimsAdapter } from './claimsAdapter.js';
@@ -124,11 +124,15 @@ export function paymentSetup(
     const board = await db.$transaction(async tx => Promise.all(visible.map(async p => ({
       id: p.id, account: p.account, provider: p.provider, organization: p.organization,
       environment: p.environment, destination: p.destination, profileRevision: p.fingerprint,
+      history: (await tx.sandbox_payment_steps.findMany({
+        where: { connection: p.id }, orderBy: { revision: 'desc' }, take: 10,
+        select: { command: true, result: true, role: true, revision: true, created_at: true },
+      })).map(({ created_at, ...step }) => ({ ...step, at: created_at.toISOString() })),
       capabilities: [...p.capabilities], available: p.enabled() === true, ...await state(tx, p),
     }))), { isolationLevel: 'RepeatableRead' });
     await authorize();
     if (!visible.every(allowed)) throw Error('ROLE_DENIED');
-    return board;
+    return PaymentSetupBoard.parse(board);
   }
 
   async function reserve(tx: Tx, account: string) {

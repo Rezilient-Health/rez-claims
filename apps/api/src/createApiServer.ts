@@ -344,6 +344,8 @@ export function createApiServer(
           role,
           expiresAt: employee?.expiresAt ?? null,
           workspaceKey: employee?.workspaceKey,
+          ...(employee && local?.paymentSetup && (role === 'admin' || role === 'finance')
+            ? { paymentIntegrations: true } : {}),
           ...(employee && assignedMonitor(employee)?{serviceMonitor:true}:{}),
           ...(employee && scheduleAccess?.(employee) && role!=='observer'?{scheduleReview:true}:{}),
         });
