@@ -220,6 +220,22 @@ RP-1721, RP-1743, RP-1752, RP-1756 · Risks R09, R13–R15
 
 **Exit test** — Reconcile totals to independent claim and ledger records and reconstruct a corrected claim from its export without exposing another employer's data.
 
+### Lane 7 verification
+
+Use [reporting](workflows/reporting.md) and [schedule decisions](workflows/schedule-gates.md) with synthetic data. Both diagram revisions need their own review. The same evidence and permissions apply with assistance on or off. Recommendations cannot attest to a review, authorize corrections or export reports.
+
+| Item | Verification | Outstanding decision |
+| --- | --- | --- |
+| Item 7.1 | [Queue aging](../scripts/queue-aging-browser.mjs) filters exception labels alongside stage, owner and time. One overdue zero payment stays with its reviewer. Desktop and phone checked. | Operations confirms service windows and backup owners (R13). |
+| Item 7.2 | [Ledger comparison](../scripts/ledger-drill.mjs) checks settled and returned amounts against database balances. A missing posting withholds the combined difference. Comparable lines still show a one-cent shortfall. Equal overages and shortfalls remain separate. | Finance confirms posting and recovery authority (R09). |
+| Item 7.3 | [Employer cohorts](../scripts/registered-report-browser.mjs) reconcile two plans and sites. Repeated claim IDs, incomplete line keys and invalid dates block attribution. Missing benchmark coverage withholds savings. | Benefits confirms enrollment sources. Finance approves the benchmark (R14–R15). |
+| Item 7.4 | [Audience tests](../packages/domain/tests/reportLab.test.ts) check each carrier amount and date independently and stop-loss totals per person. Changed scope cancels pending downloads. No Yuzu or external delivery. | Privacy approves recipient, purpose and fields per group (R14–R15). |
+| Item 7.5 | [Investigation history](../scripts/investigation-drill.mjs) and [correction checks](../scripts/finance-adjustment.mjs) verify employee decisions and reject duplicate or backward correction events. Sequence orders tied timestamps. | Finance confirms dispute authority and separation of duties (R09). |
+| Item 7.6 | [Finance export](../packages/db/src/correctionAudit.ts) links the original 100 cents, reversal of 100 and replacement of 3000 to the independent authorization. Wrong roles and a different employer are denied. A separate posting-only correction changes 100 to 900 without another 835. | Reporting and Privacy confirm retention of export evidence (R14). |
+| Item 7.7 | [Preview and CSV](../scripts/report-browser.mjs) compare the recipient, exact fields, version and scope for all three audiences. Use the [decision worksheet](DECISIONS.md#recipient-decision-worksheet) for each revision. | Written approvals pending for each recipient and channel (R14–R15). |
+
+Apply the correction export migration together with the updated writer before Finance downloads resume. A receipt records preparation, not successful delivery. Compare its SHA-256 with the exact CSV bytes and count data rows without the header. Earlier receipts retain unknown file details. During rollback keep export preparation disabled until the writer can supply the required fields. Preserve existing history.
+
 ## 8. Operational readiness and service levels
 
 RP-1720–1721, RP-1743, RP-1754–1757, RP-1804 · Risks R08–R15
