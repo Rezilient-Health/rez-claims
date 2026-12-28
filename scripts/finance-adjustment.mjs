@@ -16,6 +16,7 @@ function remit(control, trace, clp, payerControl = 'SYN-ORIGINAL') {
   return { document, approvedDigest: createHash('sha256').update(document).digest('hex') };
 }
 import assert from 'node:assert/strict';
+import { checkCorrectionOrder } from '../packages/db/dist/correctionAudit.js';
 
 // SchedulePanel mounts only after the verified overview. Give that read the
 // same deadline as Queue.tsx, then retain the standard UI interaction timeout.
@@ -442,6 +443,15 @@ export async function verifyAdjustment({
   assert.deepEqual(entries.map(e=>e[17]),['OPEN','PROPOSE','AUTHORIZE','ORIGINAL','REVERSAL','SUBSEQUENT']);
   assert.deepEqual(entries.slice(-3).map(e=>Number(e[18])),[100,-100,3000]);
   assert.notEqual(entries[1][13],entries[2][13]);
+  const decisions = entries.slice(0, 4).map(row => ({ id: row[10], at: new Date(row[11]) }));
+  checkCorrectionOrder(decisions);
+  const sameTime = { ...decisions[3], at: decisions[2].at };
+  checkCorrectionOrder([...decisions.slice(0, 3), sameTime]);
+  for (const changed of [
+    { ...sameTime, at: new Date(sameTime.at.getTime() - 1) },
+    { ...sameTime, at: new Date(NaN) },
+    { ...sameTime, id: decisions[0].id },
+  ]) assert.throws(() => checkCorrectionOrder([...decisions.slice(0, 3), changed]), /INVALID_SEQUENCE/);
   assert.ok(entries[0].slice(19).every(value => value === 'NA'));
   assert.equal(entries[1][24], 'NA');
   for(const row of entries.slice(2)){

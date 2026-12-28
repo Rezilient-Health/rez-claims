@@ -31,6 +31,19 @@ export const correctionEvidence = {
 } as const;
 type Review = Prisma.local_schedule_reviewsGetPayload<{ include: typeof correctionEvidence }>;
 
+// The dispute sequence orders events that share a millisecond. Do not
+// reorder a restored history to conceal a backwards clock or repeated event.
+export function checkCorrectionOrder(events: readonly { id: string; at: Date }[]) {
+  let previous = -Infinity;
+  const seen = new Set<string>();
+  for (const { id, at } of events) {
+    const time = at.getTime();
+    if (!Number.isFinite(time) || time < previous || seen.has(id)) throw Error('INVALID_SEQUENCE');
+    previous = time;
+    seen.add(id);
+  }
+}
+
 // Shared by the inbox, reprocessing and audit export. Verification never
 // writes an export event or grants permission to read a financial report.
 export function verifyCorrection(
@@ -189,6 +202,7 @@ export function verifyCorrection(
     if (e.sequence !== i + 1) throw Error('INVALID_SEQUENCE');
     verifySigner(e.task, e.event, i ? 'DISPUTE_' + e.decision : 'DISPUTE');
   }
+  checkCorrectionOrder([...events.map(e => e.event), (proof ?? staged)!.event]);
   if (proof) verifySigner(proof.task, proof.event, 'CONFIRM_POSTING');
   if (staged) verifySigner(auth.task, staged.event, 'STAGE_CORRECTION');
   return { events, first, auth, staged, adjustment, chain };
