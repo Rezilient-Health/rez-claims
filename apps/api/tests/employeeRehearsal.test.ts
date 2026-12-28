@@ -1,0 +1,102 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID, createHash } from 'node:crypto';
+import { generateKeyPair, SignJWT } from 'jose';
+import { employeeRehearsal } from '@rez-claims/api/employee-rehearsal';
+
+async function fixture() {
+  const keys = await generateKeyPair('ES256');
+  const scope = { organization: 'SYN-ORG', group: 'SYN-GROUP' };
+  const grant = { ...scope, employeeId: randomUUID(), grantId: randomUUID(), sub: 'SYN-USER', role: 'reviewer' };
+  const revoked = new Set<string>();
+  const events: object[] = [];
+  const codes = new Map<string, { jwt: string; challenge: string }>();
+  const state = { grants: [grant], outage: false, failAudit: false };
+  const options = {
+    ...scope, directoryKey: keys.publicKey,
+    grants: () => {
+      if (state.outage) throw Error('OFFLINE');
+      return state.grants;
+    },
+    ledger: {
+      async revoked(id: string) { return revoked.has(id); },
+      async end(id: string) { revoked.add(id); },
+    },
+    async record(event: { action: string }) {
+      if (state.failAudit && event.action === 'issued') throw Error('UNAVAILABLE');
+      events.push(event);
+    },
+    async redeem(input: { code: string; verifier: string; callback: string }) {
+      const saved = codes.get(input.code);
+      codes.delete(input.code);
+      if (!saved || createHash('sha256').update(input.verifier).digest('base64url') !== saved.challenge ||
+        input.callback !== 'https://app.invalid/callback') throw Error('EXCHANGE_REFUSED');
+      return saved.jwt;
+    },
+  };
+  const app = await employeeRehearsal(options);
+  async function prepare(binding = 'browser', extra = {}, target = app) {
+    const { state, challenge, nonce } = target.start(binding);
+    const code = randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    const jwt = await new SignJWT({ sub: grant.sub, kind: 'employee', assigned: true,
+      nonce, iss: 'https://directory.invalid/claims', aud: 'synthetic-client',
+      iat: now, exp: now + 90, ...extra })
+      .setProtectedHeader({ alg: 'ES256' }).sign(keys.privateKey);
+    codes.set(code, { jwt, challenge });
+    return { state, code };
+  }
+  return { app, state, grant, revoked, events, prepare, options };
+}
+
+test('one callback issues one grant-bound workspace and logout revokes it', async () => {
+  const { app, grant, events, prepare, revoked } = await fixture();
+  const reply = await prepare();
+  const [first, second] = await Promise.all([app.finish('browser', reply), app.finish('browser', reply)]);
+  assert.ok(first);
+  assert.equal(second, null);
+  const actor = await app.access(first);
+  assert.ok(actor);
+  assert.equal(actor.employeeId, grant.employeeId);
+  assert.equal(actor.role, grant.role);
+  assert.ok(actor.expiresAt <= Date.now() + 90000);
+  await app.access.signOut(actor);
+  assert.equal(revoked.size, 1);
+  assert.equal(await app.access(first), null);
+  const fresh = await app.finish('browser', await prepare());
+  assert.ok(fresh);
+  assert.notEqual((await app.access(fresh))?.workspaceKey, actor.workspaceKey);
+  assert.deepEqual(events, [{ action: 'denied' }, ...Array(2).fill({
+    action: 'issued', employeeId: grant.employeeId, role: grant.role,
+  })]);
+});
+
+test('cancellation, expiry, wrong browser and unavailable recording leave no session', async () => {
+  const { app, prepare, events, state } = await fixture();
+  const cancelled = await prepare();
+  assert.equal(await app.finish('browser', { state: cancelled.state, error: 'access_denied' }), null);
+  assert.equal(await app.finish('browser', cancelled), null);
+  assert.equal(await app.finish('other', await prepare()), null);
+  assert.equal(await app.finish('browser', await prepare('browser', { exp: 1 })), null);
+  state.failAudit = true;
+  assert.equal(await app.finish('browser', await prepare()), null);
+  assert.deepEqual(events, [{ action: 'cancelled' }, ...Array(4).fill({ action: 'denied' })]);
+});
+
+test('callback lifetime and employee session expiry use separate deadlines', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const { app, prepare } = await fixture();
+  const old = await prepare();
+  t.mock.timers.tick(120000);
+  assert.equal(await app.finish('browser', old), null);
+  const first = await app.finish('browser', await prepare());
+  assert.ok(first);
+  const actor = await app.access(first);
+  assert.ok(actor);
+  t.mock.timers.tick(actor.expiresAt - Date.now());
+  assert.equal(await app.access(first), null);
+  const renewed = await app.finish('browser', await prepare());
+  assert.ok(renewed);
+  assert.notEqual((await app.access(renewed))?.workspaceKey, actor.workspaceKey);
+  assert.equal(await app.access(first), null);
+});
