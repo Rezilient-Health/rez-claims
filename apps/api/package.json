@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./employee-rehearsal": {
+      "types": "./dist/employeeRehearsal.d.ts",
+      "import": "./dist/employeeRehearsal.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
