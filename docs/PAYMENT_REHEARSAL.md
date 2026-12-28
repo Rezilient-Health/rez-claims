@@ -96,7 +96,7 @@ This independent exercise tests a buyer purchase from a synthetic seller. The pr
 
 1. Use an isolated local synthetic database with migrations applied. Run `npm run build`. Keep the existing transfer overlay off. Never expose the local role simulator through a public tunnel.
 2. Enable `CLAIMS_DIRECT_TEST=on` only in a private development API process. Use the variable names in `.env.example`. Provide a stable seller UUID, synthetic Rezilient email, two-letter country, seller HTTPS website and a non-local HTTPS preview origin that routes back to Operations. Confirm the actual sandbox fee in cents (0–99) before enabling. Each order is USD 1.00. The automated fixture uses five cents only for the test.
-3. Use the normal local database and API environment with the values in step 2 and the two signing secrets. Run `npm run stripe:merchant` from the built checkout to load the existing test key from SSM into the loopback API process. This launcher ignores the transfer recipient and leaves SSM unchanged. Alternatively supply the sandbox secret server-side through secure environment injection. Never paste it into a shell command. Provide the snapshot and thin signing secrets. Set API version `2026-12-16.endive`. Signed events are stored as minimal activity records, deduplicated by Stripe event ID. The combined CLI forwarding command is blocked on Stripe CLI 1.57.0. Separate forwarding destinations require confirmation before external testing.
+3. Use the normal local database and API environment with the values in step 2 and the two signing secrets. Run `npm run stripe:merchant` from the built checkout to load the existing test key from SSM into the loopback API process. This launcher ignores the transfer recipient and leaves SSM unchanged. Alternatively supply the sandbox secret server-side through secure environment injection. Never paste it into a shell command. Provide the snapshot and thin signing secrets. Set API version `2026-12-16.endive`. Signed events are stored as minimal activity records, deduplicated by Stripe event ID. Use the separate webhook destinations below. Each route verifies its own signature and event format without falling back to the other route.
 4. Open Operations → Payments in the Finance simulation. Choose **Guide me through setup**. Create one test seller. The server associates its Accounts v2 ID with the configured seller UUID. The seller has both merchant and customer configurations and a full Stripe Dashboard.
 5. Choose **Continue with Stripe**. Complete hosted onboarding using Stripe test values. Never send a bank number or onboarding link to an agent. If a link expires, return to the authenticated panel and request a fresh one. Refresh status after returning. Card acceptance, visibility of a default USD bank and payout capability are separate checks. When Stripe limits access to bank evidence, the seller verifies it in their own Dashboard.
 6. Confirm the purchase, refund, decline and disputed purchase individually. The API uses Stripe test payment methods, including the dispute fixture corresponding to the test card ending 0259. A full refund returns the purchase amount and leaves the application fee in place. Check the direct charges in the connected Dashboard and platform fee separately. No transfer or payout is initiated by this exercise.
@@ -107,3 +107,20 @@ This independent exercise tests a buyer purchase from a synthetic seller. The pr
 The Finance workspace can read `GET /api/direct-test/guide` for the same next step as the manual panel. The response contains only a title and instructions. It carries no permission to create an account, access a bank, accept terms, charge a card or issue a refund. Any future assistant should consume this projection using the existing authorized workspace. Do not expose the raw workspace to an external assistant.
 
 Run `npm run test:direct` with an isolated local preview and disposable PostgreSQL runner. This uses mocked Stripe HTTP responses and real SDK signature verification. It does not establish external sandbox acceptance.
+
+
+### Verify sandbox webhook listeners
+
+Run `npm run stripe:listeners` on the built checkout with the Stripe CLI installed, test-sso signed in and the sandbox key staged in Parameter Store. This short POSIX probe connects two Stripe CLI listeners to a temporary loopback verifier, checks locally signed fixtures in both directions, then stops both processes. It creates no payments or accounts and retains no signing secrets. Passing the probe establishes listener connectivity and signature handling only. The browser drill separately checks the application routes and database.
+
+For an interactive test, start these in separate private terminals with sandbox authentication. Use the API port configured for the exercise.
+
+```sh
+stripe listen --all-snapshot --events-from all --forward-to http://127.0.0.1:4310/webhook --forward-connect-to http://127.0.0.1:4310/webhook
+```
+
+```sh
+stripe listen --all-thin --events-from all --forward-to http://127.0.0.1:4310/webhook/thin
+```
+
+Pass each listener's signing secret privately to the API as `STRIPE_TEST_SNAPSHOT_SECRET` or `STRIPE_TEST_THIN_SECRET` respectively. Keep the CLI output private. Resume the Finance exercise after starting the API. Confirm a real sandbox account update arrives on the thin route and a sandbox payment event arrives on the snapshot route. Match the seller's activity history to Stripe before recording acceptance. Unrelated signed accounts are acknowledged without applying changes. A successful HTTP response alone is insufficient evidence.

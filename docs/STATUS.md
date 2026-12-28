@@ -20,7 +20,9 @@ Previous · The local transfer and payout recovery rehearsal passed with mocked 
 
 Current · Finance can test hosted setup guidance, direct payments, refunds and disputes in the isolated [merchant exercise](PAYMENT_REHEARSAL.md#direct-merchant-test-in-operations). SDK fixture checks and local browser validation passed. No provider or workflow approval is implied.
 
-Next · Resolve the Stripe CLI restriction on shared thin and snapshot destinations. Confirm the test application fee and secure preview origin. Then run hosted onboarding and verify sandbox event delivery before recording payment results. The claims build remains paused.
+Validation · Separate snapshot and thin listeners connected successfully. Locally signed fixtures passed both routes.
+
+Next · Confirm the test application fee and secure preview origin. Then run hosted onboarding and verify sandbox event delivery before recording payment results. The claims build remains paused.
 
 ## December 28 · Stripe Connect payout rehearsal · RP-1750
 

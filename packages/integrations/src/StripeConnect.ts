@@ -184,10 +184,10 @@ export function connectGateway(config: ConnectSettings, transport?: typeof fetch
               : 'refund review',
       };
     },
-    verify(raw: Buffer, signature: string) {
-      try {
+    verify(raw: Buffer, signature: string, format: 'thin' | 'snapshot') {
+      if (format === 'thin') {
         const e = sdk.parseEventNotification(raw, signature, thin);
-        if (e.livemode !== false) throw Error();
+        if (e.livemode !== false || !e.id || !e.type.startsWith('v2.')) throw Error();
         if (
           !/^v2\.core\.account(?:\.updated|\[requirements\]\.updated|\[configuration\.[a-z_]+\]\.capability_status_updated)$/.test(
             e.type,
@@ -202,20 +202,21 @@ export function connectGateway(config: ConnectSettings, transport?: typeof fetch
         )
           throw Error();
         return { id: e.id, type: e.type, account: e.related_object.id, intent: null };
-      } catch {
-        const e = sdk.webhooks.constructEvent(raw, signature, snapshot);
-        if (e.livemode !== false) throw Error();
-        if (!snapshotTypes.includes(e.type)) return null;
-        if (!e.account) return null;
-        const obj = e.data.object;
-        const intent =
-          obj.object === 'payment_intent'
-            ? obj.id
-            : 'payment_intent' in obj && typeof obj.payment_intent === 'string'
-              ? obj.payment_intent
-              : null;
-        return { id: e.id, type: e.type, account: e.account, intent };
       }
+      if (format !== 'snapshot') throw Error();
+      const e = sdk.webhooks.constructEvent(raw, signature, snapshot);
+      if (e.livemode !== false || !e.id || e.object !== 'event' || e.type.startsWith('v2.'))
+        throw Error();
+      if (!snapshotTypes.includes(e.type)) return null;
+      if (!e.account) return null;
+      const obj = e.data.object;
+      const intent =
+        obj.object === 'payment_intent'
+          ? obj.id
+          : 'payment_intent' in obj && typeof obj.payment_intent === 'string'
+            ? obj.payment_intent
+            : null;
+      return { id: e.id, type: e.type, account: e.account, intent };
     },
   };
 }

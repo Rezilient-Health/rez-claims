@@ -12,5 +12,6 @@ export interface SellerAdapter {
   verify(
     raw: Buffer,
     signature: string,
+    format: 'thin' | 'snapshot',
   ): { id: string; account: string; intent: string | null; type: string } | null;
 }

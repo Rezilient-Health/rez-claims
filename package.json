@@ -13,6 +13,7 @@
     "apps/*"
   ],
   "scripts": {
+    "stripe:listeners": "node scripts/stripe-listeners.mjs",
     "stripe:merchant": "node scripts/merchant-api.mjs",
     "test:direct": "node scripts/direct-test.mjs",
     "stripe:ssm": "node scripts/stripe-ssm.mjs",

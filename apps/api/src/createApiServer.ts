@@ -238,7 +238,7 @@ export function createApiServer(
     try {
       if (request.method === 'GET' && request.url === '/healthz')
         return send(200, { status: 'ok' });
-      if (request.url === '/webhook' && direct && lab) {
+      if ((request.url === '/webhook' || request.url === '/webhook/thin') && direct && lab) {
         const status = await direct.webhook(request);
         return send(status, { received: status === 200 });
       }

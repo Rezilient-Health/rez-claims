@@ -106,6 +106,7 @@ export function merchantLab(
     }
   }
   async function webhook(req: IncomingMessage) {
+    if (req.url !== '/webhook' && req.url !== '/webhook/thin') return 404;
     const signature = req.headers['stripe-signature'];
     if (req.method !== 'POST' || typeof signature !== 'string') return 400;
     let event;
@@ -117,7 +118,11 @@ export function merchantLab(
         if (n > 512000) return 413;
         chunks.push(chunk);
       }
-      event = gateway.verify(Buffer.concat(chunks), signature);
+      event = gateway.verify(
+        Buffer.concat(chunks),
+        signature,
+        req.url === '/webhook/thin' ? 'thin' : 'snapshot',
+      );
     } catch {
       return 400;
     }

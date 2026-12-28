@@ -204,13 +204,20 @@ await browserSandbox(async ({ url }) => {
     await panel.getByText('Payment succeeded').waitFor();
     assert.deepEqual(charged, ['payment', 'decline', 'dispute']);
     await assert.rejects(lab.action('payment', 'finance'));
-    const webhook = async (type, id, secret = config.snapshot, acct = account) => {
+    const webhook = async (
+      type,
+      id,
+      secret = config.snapshot,
+      acct = account,
+      route,
+      live = false,
+    ) => {
       const thin = type.startsWith('v2.');
       const payload = JSON.stringify({
         type,
         id,
         object: thin ? 'v2.core.event' : 'event',
-        livemode: false,
+        livemode: live,
         account: acct,
         related_object: { id: acct, type: 'v2.core.account' },
         data: { object: { object: 'dispute', payment_intent: 'pi_dispute' } },
@@ -219,13 +226,32 @@ await browserSandbox(async ({ url }) => {
       const sig = createHmac('sha256', secret)
         .update(t + '.' + payload)
         .digest('hex');
-      const result = await fetch(host + '/webhook', {
+      const result = await fetch(host + (route ?? (thin ? '/webhook/thin' : '/webhook')), {
         method: 'POST',
         headers: { 'stripe-signature': 't=' + t + ',v1=' + sig },
         body: payload,
       });
       return result.status;
     };
+    const thinType = 'v2.core.account[requirements].updated';
+    const snapshotType = 'charge.dispute.created';
+    for (const [type, secret, route] of [
+      [thinType, config.snapshot, '/webhook/thin'],
+      [snapshotType, config.thin, '/webhook'],
+      [thinType, config.thin, '/webhook'],
+      [snapshotType, config.snapshot, '/webhook/thin'],
+      [thinType, config.snapshot, '/webhook'],
+      [snapshotType, config.thin, '/webhook/thin'],
+    ])
+      assert.equal(await webhook(type, 'evt_mixed', secret, account, route), 400);
+    assert.equal(
+      await webhook(thinType, 'evt_live', config.thin, account, '/webhook/thin', true),
+      400,
+    );
+    assert.equal(
+      await webhook(snapshotType, 'evt_live', config.snapshot, account, '/webhook', true),
+      400,
+    );
     assert.equal(await webhook('charge.dispute.created', 'evt_bad', 'wrong'), 400);
     assert.equal(
       await webhook('charge.dispute.created', 'evt_other', config.snapshot, 'acct_other'),
