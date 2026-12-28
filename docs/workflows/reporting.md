@@ -30,7 +30,7 @@ TRACE --> G[Require independent posting evidence]
 G --> VALID{Finance scope, bank, 835 and service totals consistent with the reported status?}
 VALID -->|No| STOP[Withhold inconsistent report and close action. Recheck the source]
 VALID -->|Yes| G1{All service lines linked?}
-G1 -->|No| G2[Withhold posting differences until matched]
+G1 -->|No| G2[Withhold overall differences. Separate pending claims and compare only complete claims]
 G1 -->|Yes| G3[Show shortfalls and excesses separately for payments and adjustments]
 D -->|Registered payments| U[Verify full ledger, group, plan, site and first service period]
 D -->|Audience preview| H[Hide prior detail while verifying recipient, group, period and site]
