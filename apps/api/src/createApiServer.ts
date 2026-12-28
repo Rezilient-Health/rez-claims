@@ -1,4 +1,4 @@
-import { PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
+import { SetupQuestion, PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
 import { TimelineRequest, PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
@@ -168,6 +168,7 @@ export function createApiServer(
     references?(): Promise<Reference[]>;
     importReference?(input: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
+    paymentDiagnostic?: import('@rez-claims/db').StoredPaymentRoutes['diagnose'];
     paymentSetup?: import('@rez-claims/db').StoredPaymentRoutes['access'];
     list(before?: string, batchId?: string, withCoverage?: boolean, reviewExport?: string): Promise<LocalRuns>;
     command(command: LocalCommand, role: Operator, employee?: EmployeeAudit,
@@ -415,10 +416,15 @@ export function createApiServer(
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
-      if (path === '/api/payment-integrations') {
+      const diagnostic = path === '/api/payment-integrations/diagnostic';
+      if (path === '/api/payment-integrations' || diagnostic) {
+        response.setHeader('Cache-Control', 'no-store');
         if (!local?.paymentSetup) return send(404, { error: 'unavailable' });
         if (!employee || !displayed || (role !== 'admin' && role !== 'finance'))
           return send(403, { error: 'permission_denied' });
+        if (diagnostic && (!local.paymentDiagnostic || role !== 'admin' || request.method !== 'POST'))
+          return send(403, { error: 'permission_denied' });
+        let question: SetupQuestion | undefined;
         let command: PaymentSetupCommand | undefined;
         if (request.method === 'POST') {
           if (request.headers['content-type'] !== 'application/json' ||
@@ -430,11 +436,22 @@ export function createApiServer(
             body += chunk;
             if (body.length > 1024) return send(413, { error: 'too_large' });
           }
-          try { command = PaymentSetupCommand.parse(JSON.parse(body)); }
+          try {
+            if (diagnostic) question = SetupQuestion.parse(JSON.parse(body));
+            else command = PaymentSetupCommand.parse(JSON.parse(body));
+          }
           catch { return send(400, { error: 'invalid_request' }); }
           if (!(await maySubmit())) return;
         } else if (request.method !== 'GET') return send(405, { error: 'invalid_method' });
         try {
+          if (diagnostic) {
+            if (!question || !local.paymentDiagnostic) return send(403, { error: 'permission_denied' });
+            const result = await readForSession(local.paymentDiagnostic(employee, currentAccess, question));
+            if (result) return send(200, result.data);
+            return;
+          }
+          if (local.paymentDiagnostic && role === 'admin')
+            response.setHeader('x-setup-diagnostic', 'available');
           const board = await readForSession(local.paymentSetup(employee, currentAccess, command));
           if (board) return send(200, board.data);
           return;

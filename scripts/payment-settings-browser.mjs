@@ -66,6 +66,8 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await selector.selectOption({ index: 1 });
     await panel.getByText('Alternate test bank · Sandbox').waitFor();
     await selector.selectOption({ index: 0 });
+    await tap('Setup guide');
+    await panel.getByText(/Match the employer and masked destination/).waitFor();
     await tap('Connect');
     await tap('Cancel');
     await tap('Connect');
@@ -74,9 +76,20 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await tap('Confirm test');
     await panel.getByText('Finance review', { exact: true }).waitFor();
     assert.equal(await button('Verify readiness').count(), 0);
+    await panel.getByText(/Finance must independently match/).waitFor();
+    viewer = await api.issue('finance', {}, admin.employeeId);
+    await page.goto(root + 'Payments');
+    await page.getByRole('link', { name: 'Payment integrations' }).tap();
+    await panel.getByText('Independent review needed').waitFor();
+    await panel.getByText(/Another Finance employee/).waitFor();
+    assert.equal(await button('Verify readiness').count(), 0);
+    await capture('handoff');
     viewer = finance;
     await page.goto(root + 'Payments');
     await page.getByRole('link', { name: 'Payment integrations' }).tap();
+    await tap('Setup guide');
+    await panel.getByText(/independent enrollment evidence/).waitFor();
+    await capture('guide');
     await tap('Verify readiness');
     assert.equal(await button('Disable connection').count(), 0);
     const confirm = button('Confirm verification');
@@ -89,6 +102,9 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await panel.getByText('Verified', { exact: true }).waitFor();
     viewer = admin;
     await page.goto(settings);
+    await tap('Setup guide');
+    await panel.getByText(/Monitor pending payments/).waitFor();
+    await tap('Hide guide');
     await tap('Use for new reservations');
     await tap('Confirm selection');
     await panel.getByText('Selected for payments').waitFor();
@@ -98,6 +114,35 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await tap('Confirm deactivation');
     await button('Reconnect').waitFor();
     assert.equal((await lab.db.query('SELECT * FROM sandbox_bank_receipts')).rowCount, 0);
+    // Isolate rendering of an unavailable bank and a diagnostic reply. The setup
+    // drill covers these requests against the actual API with a test provider.
+    let requests = 0;
+    await page.route('**/api/payment-integrations', async route => {
+      assert.equal(route.request().method(), 'GET');
+      const response = await route.fetch();
+      const rows = await response.json();
+      rows[0].status = 'failed';
+      rows[0].history = [];
+      await route.fulfill({response, json: rows, headers: {...response.headers(), 'x-setup-diagnostic':'available'}});
+    });
+    await page.route('**/api/payment-integrations/diagnostic', async route => {
+      assert.deepEqual(Object.keys(route.request().postDataJSON()).sort(),
+        ['account','connection','profileRevision','revision']);
+      requests++;
+      if (requests === 1) return route.fulfill({status:409, json:{}});
+      await route.fulfill({json:{first:'balance',finding:'unconfirmed'}});
+    });
+    await page.goto(settings);
+    await tap('Prioritize checks with AI');
+    await panel.getByText(/Guidance unavailable/).waitFor();
+    assert.equal(await button('Test connection').isEnabled(), true);
+    await tap('Prioritize checks with AI');
+    await panel.getByText(/AI suggested order/).waitFor();
+    assert.match(await panel.getByRole('listitem').first().innerText(), /valid available balance/);
+    await capture('diagnostic');
+    await selector.selectOption({index:1});
+    assert.equal(await panel.getByText(/AI suggested order/).count(), 0);
+    assert.equal(requests, 2);
     console.log('Admin setup, Finance verification, selection, history, disable and phone layout passed.');
   } finally {
     await browser.close();

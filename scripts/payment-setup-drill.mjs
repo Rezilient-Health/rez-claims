@@ -24,7 +24,14 @@ await browserSandbox(lab => stage(lab, 2, async ({ rows, ids }) => {
   }
   const profile = definition(ids[0], 'SYN-TEST');
   const hidden = definition(ids[1], 'SYN-OTHER');
-  const open = () => paymentSetup(lab.url, [profile, hidden], (_, organization) => organization === 'SYN-TEST');
+  let calls = 0, output = { first: 'availability', finding: 'unconfirmed' };
+  const assistant = { async complete({evidence}) {
+    calls++;
+    assert.deepEqual(evidence, { viewer: 'admin', owner: 'admin', status: 'failed', step: 'test',
+      available: true, conflict: false, missing: [], recentTests:['failed'], action: 'test' });
+    return JSON.stringify(output);
+  } };
+  const open = () => paymentSetup(lab.url, [profile, hidden], (_, organization) => organization === 'SYN-TEST', assistant);
   let setup = open();
   let store = createLocalClaims(lab.url, undefined, false, setup);
   let api = await operatorLab(store);
@@ -34,10 +41,10 @@ await browserSandbox(lab => stage(lab, 2, async ({ rows, ids }) => {
     await setup.close();
   };
   try {
-    const call = async (person, body, expected = 200) => {
+    const call = async (person, body, expected = 200, diagnostic = false) => {
       const { jwt } = person;
       const session = await (await api.request(jwt, undefined, 'session')).json();
-      const res = await fetch(api.endpoint + 'payment-integrations', {
+      const res = await fetch(api.endpoint + 'payment-integrations' + (diagnostic ? '/diagnostic' : ''), {
         method: body ? 'POST' : 'GET',
         headers: {
           authorization: 'Bearer ' + jwt,
@@ -49,6 +56,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ rows, ids }) => {
       const data = await res.json();
       assert.equal(res.status, expected, JSON.stringify(data));
       if (expected !== 200) return;
+      if (diagnostic) return data;
       assert.equal(data.length, 1);
       assert.equal(data[0].organization, 'SYN-TEST');
       for (const value of [profile.profile.credentialRef, profile.profile.endpointRef, hidden.profile.id])
@@ -81,8 +89,27 @@ await browserSandbox(lab => stage(lab, 2, async ({ rows, ids }) => {
     row = await call(admin, command('test'));
     assert.equal(row.status, 'failed');
     await call(finance, command('verify'), 409);
+    const question = { account:row.account, connection:row.id, revision:row.revision,
+      profileRevision:row.profileRevision };
+    await call(admin, question, 409, true);
     healthy = true;
+    await call(finance, question, 403, true);
+    await call(admin, { ...question, confirmed:true }, 400, true);
+    await call(admin, { ...question, connection:hidden.profile.id }, 409, true);
+    assert.equal(calls, 0);
+    assert.deepEqual(await call(admin, question, 200, true), output);
+    output = { ...output, action:'select' };
+    await call(admin, question, 409, true);
+    assert.equal((await call(admin)).revision, question.revision);
+    assert.equal(calls, 2);
     row = await call(admin, command('test'));
+    await call(admin, question, 409, true);
+    assert.equal(calls, 2);
+    const diagnosticAudit = await lab.db.query(
+      "SELECT action FROM audit_events WHERE entity_id=$1 AND employee_id=$2 AND action LIKE 'PAYMENT_DIAGNOSTIC_%'",
+      [row.id, admin.employeeId]);
+    assert.deepEqual(diagnosticAudit.rows, [{action:'PAYMENT_DIAGNOSTIC_AVAILABILITY_REVISION_' + question.revision}]);
+    assert.equal((await call(duplicate)).independent, false);
     await call(duplicate, command('verify'), 403);
     await call(admin, command('verify'), 403);
     await call(finance, { ...command('verify'), payeeVerified: false }, 400);

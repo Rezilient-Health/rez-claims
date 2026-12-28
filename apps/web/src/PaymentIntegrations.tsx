@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { PaymentSetupBoard, type PaymentSetupCommand, localFundingExample } from '@rez-claims/contracts';
+import { SetupAdvice, setupDiagnostics, paymentChecks as required, paymentReadiness, setupChecklist, PaymentSetupBoard, type PaymentSetupCommand, localFundingExample } from '@rez-claims/contracts';
 import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
 import './paymentIntegrations.css';
 
@@ -24,29 +24,21 @@ const guidance = {
   select: 'New reservations will use this connection. Existing payments stay with their original bank.',
   disable: 'This pauses new use and access to pending payments. Reconnection requires a new test and Finance review.',
 };
-const required = [
-  ['funding', 'Funding'], ['claimPayouts', 'Payouts'], ['lookup', 'Status'],
-  ['settlement', 'Settlement'], ['returns', 'Returns'],
-] as const;
-const next: Record<Row['status'], Action | undefined> = {
-  new: 'connect', disabled: 'reconnect', failed: 'test', connected: 'test',
-  tested: 'verify', verified: 'select', selected: undefined,
-};
-
 export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
   const { read, confirm } = useWorkspaceEvidence();
   const submit = useWorkspaceSubmit();
   const [selected, pick] = useState('');
-  const list = useQuery({
+  const query = useQuery({
     queryKey: ['payment-integrations', role], retry: false, gcTime: 0, refetchInterval: 60000,
     queryFn: async ({ signal }) => {
       const response = await read(path, { signal });
       if (!response.ok) throw Error();
       const rows = PaymentSetupBoard.parse(await response.json());
       await confirm(signal);
-      return rows;
+      return { rows, diagnostic: response.headers.get('x-setup-diagnostic') === 'available' };
     },
   });
+  const list = { data: query.data?.rows, refetch: query.refetch, isFetching: query.isFetching, isError: query.isError };
   const update = useMutation({
     ...immediateCommand,
     mutationFn: async (command: PaymentSetupCommand) => {
@@ -92,23 +84,38 @@ export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
           </label>}
         </div>}
         {update.isError && <p role="alert">Update unconfirmed. Review the latest status and your role before trying again.</p>}
-        {row && <Connection key={[row.id, row.revision, row.profileRevision, row.available, update.failureCount].join(':')}
-          row={row} finance={role === 'finance'} busy={busy} save={update.mutate} />}
+        {row && <Connection key={[row.id, row.revision, row.profileRevision, row.available, row.independent, role, query.data?.diagnostic, update.failureCount].join(':')}
+          diagnostic={!!query.data?.diagnostic} row={row} finance={role === 'finance'} busy={busy} save={update.mutate} />}
       </>}
   </section>;
 }
 
-function Connection({ row, finance, busy, save }: {
+function Connection({ row, finance, busy, save, diagnostic }: {
+  diagnostic: boolean;
   row: Row; finance: boolean; busy: boolean; save: (command: PaymentSetupCommand) => void;
 }) {
   const [choice, choose] = useState<Action>();
   const [checks, setChecks] = useState([false, false, false]);
   const [guide, show] = useState(false);
-  const action = next[row.status];
-  const owner = action === 'verify' ? 'Finance' : 'Integration admin';
-  const canAct = action && (action === 'verify') === finance;
+  const evidence = paymentReadiness(row, finance ? 'finance' : 'admin');
+  const { action, conflict, missing } = evidence;
+  const owner = evidence.owner === 'finance' ? 'Finance' : 'Integration admin';
+  const instructions = setupChecklist(evidence);
+  const submit = useWorkspaceSubmit();
+  const advice = useMutation({
+    ...immediateCommand,
+    mutationFn: async () => {
+      const response = await submit(path + '/diagnostic', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+        body: JSON.stringify({
+          account: row.account, connection: row.id, revision: row.revision, profileRevision: row.profileRevision,
+        }),
+      });
+      if (!response.ok) throw Error();
+      return SetupAdvice.parse(await response.json());
+    },
+  });
   const disable = !finance && row.status !== 'new' && row.status !== 'disabled';
-  const missing = required.filter(([key]) => !row.capabilities.includes(key));
   const blocked = !row.available || missing.length > 0;
   const test = row.history.find(event => event.command === 'test');
   function confirm() {
@@ -143,7 +150,7 @@ function Connection({ row, finance, busy, save }: {
         <p>Last access test · {test.result === 'tested' ? 'Passed' : 'Failed'} · {new Date(test.at).toLocaleString()}</p>}
     </div>
     <div className="connection-step">
-      <header><strong>{choice ? labels[choice] : blocked ? 'Integration review required' : action ? 'Next step · ' + owner : 'Ready for new reservations'}</strong>
+      <header><strong>{choice ? labels[choice] : blocked ? 'Integration review required' : conflict ? 'Independent review needed' : evidence.step ? 'Next step · ' + owner : 'Ready for new reservations'}</strong>
         {!choice && <button className="claim-button" aria-expanded={guide} onClick={() => show(!guide)}>
           {guide ? 'Hide guide' : 'Setup guide'}
         </button>}
@@ -164,15 +171,24 @@ function Connection({ row, finance, busy, save }: {
             onClick={confirm}>Confirm {choice === 'verify' ? 'verification' : ({select:'selection', connect:'connection', reconnect:'reconnection', disable:'deactivation', test:'test'} as const)[choice]}</button>
         </div>
       </> : <>
-        <p>{blocked ? 'Keep payments on hold until the connection is ready.' : action ? guidance[action] : 'Finance still approves each payment separately.'}</p>
-        {guide && <ol>
-          <li>Integration connects the assigned bank and checks access.</li>
-          <li>Finance verifies the funding account, provider and destination independently.</li>
-          <li>Integration selects the connection. Earlier reservations keep their original bank.</li>
-        </ol>}
+        {guide ? <ol aria-label="Setup checklist">
+          {instructions.map(line => <li key={line}>{line}</li>)}
+        </ol> : <p>{blocked ? 'Keep affected payments on hold.' : conflict ? instructions[1]
+          : action ? guidance[action] : instructions[0]}</p>}
+        {row.status === 'failed' && action === 'test' && <>
+          {diagnostic && !advice.isSuccess && <button className="claim-button"
+            disabled={busy || advice.isPending} onClick={() => advice.mutate()}>
+            {advice.isPending ? 'Checking…' : 'Prioritize checks with AI'}
+          </button>}
+          {advice.isError && <p role="alert">Guidance unavailable. Use the checks below or refresh.</p>}
+          <strong>{advice.data ? 'AI suggested order · Cause unconfirmed' : 'Before retrying'}</strong>
+          <ol>{Object.entries(setupDiagnostics)
+            .sort(([a], [b]) => Number(b === advice.data?.first) - Number(a === advice.data?.first))
+            .map(([key, line]) => <li key={key}>{line}</li>)}</ol>
+        </>}
         <div className="connection-actions">
           {disable && <button className="claim-button" disabled={busy} onClick={() => choose('disable')}>{labels.disable}</button>}
-          {canAct && <button className="claim-button primary" disabled={busy || (blocked && action !== 'test')}
+          {action && <button className="claim-button primary" disabled={busy}
             onClick={() => choose(action)}>{labels[action]}</button>}
         </div>
       </>}

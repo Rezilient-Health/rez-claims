@@ -1785,7 +1785,7 @@ export function createLocalClaims(
     );
   }
   return {
-    ...(bank?.kind === 'stored-payment-routes' ? { paymentSetup: bank.access } : {}),
+    ...(bank?.kind === 'stored-payment-routes' ? { paymentSetup: bank.access, ...(bank.diagnose ? { paymentDiagnostic: bank.diagnose } : {}) } : {}),
     ...ediDrafts(db),
     async settingsRevision() {
       const row = await db.local_settings.findUnique({ where: { id: 1 }, select: { version: true } });

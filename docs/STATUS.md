@@ -22,7 +22,9 @@ Current · [Lane 5.3](BUILD_GOAL.md#payment-integrations) includes an opt-in [ma
 
 The disposable Compose drill passed with a managed worker, 14 synthetic submissions, reviewer exclusion, independent Finance verification and retained selection after API restart. The [QuickBooks review](PAYMENT_REHEARSAL.md#quickbooks-capability-review--december-28-2026) keeps accounting evaluation separate from bank submission. No authorized QuickBooks test company was verified.
 
-Next action · Verify role-specific guided setup against the manual path. Confirm an authorized test seller, fee and isolated HTTPS return host before external Stripe testing. Next queued · Audit the remaining Lane 5 exit evidence. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
+The [setup guide](PAYMENT_REHEARSAL.md#setup-guidance-and-access-failures) now reflects role, missing capabilities and prior participation. A test assistant prioritized a manual check after an unexplained failure. Invalid or stale suggestions cannot change the connection. API and web builds, 113 contract tests, the browser drill and four bank drills passed. Standard Compose keeps model access off.
+
+Next action · Audit Lane 5 exit evidence from employer funding through posting. Next queued · Close independent gaps and confirm an authorized test seller, fee and isolated HTTPS return host before external Stripe testing. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
 
 ## December 28 · Direct merchant sandbox · RP-1750
 

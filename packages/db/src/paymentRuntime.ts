@@ -3,7 +3,7 @@ import { SandboxRegistry, type PaymentSetupProfile } from '@rez-claims/contracts
 import type { Payout, SyntheticClaimBank, BankRecord } from '@rez-claims/domain';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import { claimsAdapter } from './claimsAdapter.js';
-import { paymentSetup } from './paymentSetup.js';
+import { paymentSetup, type SetupAssistant } from './paymentSetup.js';
 
 type Tx = Prisma.TransactionClient;
 type Scope = { organization: string; group: string };
@@ -79,6 +79,7 @@ function fixtureBank(db: PrismaClient, profile: PaymentSetupProfile): SyntheticC
 
 export async function paymentRuntime(
   env: NodeJS.ProcessEnv, url: string | undefined, scope: Scope | undefined, source: () => unknown,
+  assistant?: SetupAssistant,
 ) {
   if (env.CLAIMS_PAYMENT_REGISTRY === undefined) return;
   if (env.CLAIMS_PAYMENT_REGISTRY !== 'sandbox' || env.CLAIMS_MANAGED_TEST !== 'on' ||
@@ -110,7 +111,7 @@ export async function paymentRuntime(
     if (ready !== accounts.length || known.some(b => !definitions.some(d =>
       d.profile.id === b.id && d.profile.account === b.account))) throw mismatch();
     const setup = paymentSetup(url, definitions, (viewer, org) =>
-      org === organization && (viewer.role === 'admin' || viewer.role === 'finance'));
+      org === organization && (viewer.role === 'admin' || viewer.role === 'finance'), assistant);
     return { ...setup, async close() { await Promise.all([setup.close(), db.$disconnect()]); } };
   } catch (error) {
     await db.$disconnect();

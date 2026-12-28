@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PaymentSetupBoard, PaymentSetupCommand, PaymentSetupProfile, VerifiedEmployee } from '@rez-claims/contracts';
+import { SetupQuestion, SetupAdvice, paymentReadiness, PaymentSetupBoard, PaymentSetupCommand, PaymentSetupProfile, VerifiedEmployee } from '@rez-claims/contracts';
 import { PaymentRoutes, type SandboxConnection, type SyntheticClaimBank } from '@rez-claims/domain';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import { claimsAdapter } from './claimsAdapter.js';
@@ -11,10 +11,20 @@ const mismatch = () => Error('BANK_MISMATCH');
 
 // The host supplies trusted account grants and resolves credential references.
 // No submitted endpoint, credential, organization, grant or adapter is accepted.
+export type SetupAssistant = {
+  complete(input: {
+    instructions: string;
+    evidence: ReturnType<typeof paymentReadiness>;
+    schema: object;
+    signal: AbortSignal;
+  }): Promise<string>;
+};
+
 export function paymentSetup(
   url: string,
   definitions: readonly Definition[],
   assigned: (employee: VerifiedEmployee, organization: string) => boolean,
+  assistant?: SetupAssistant,
 ) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   const profiles = definitions.map(({ profile, bank }) => {
@@ -54,6 +64,14 @@ export function paymentSetup(
     await tx.local_batches.findFirstOrThrow({ where: { id: account, ready: true, s3_demo: false, problem: null } });
   }
 
+  // Check all previous steps, including those outside the displayed history.
+  async function independent(tx: Tx, connection: string, actor: VerifiedEmployee) {
+    return !(await tx.sandbox_payment_steps.findFirst({
+      where: { connection, role: actor.role === 'admin' ? 'finance' : 'admin', employee: actor.employeeId },
+      select: { revision: true },
+    }));
+  }
+
   async function access(
     viewer: VerifiedEmployee, session: () => Promise<boolean>, input?: PaymentSetupCommand,
   ) {
@@ -80,11 +98,8 @@ export function paymentSetup(
         if (!permitted[cmd.action].includes(status)) throw mismatch();
         // A role change cannot turn the preparer into the independent verifier
         // or let that verifier select their own decision for future payments.
-        const independentRole = cmd.action === 'verify' ? 'admin' :
-          cmd.action === 'select' ? 'finance' : undefined;
-        if (independentRole && await tx.sandbox_payment_steps.findFirst({
-          where: { connection: p.id, role: independentRole, employee: actor.employeeId },
-        })) throw Error('ROLE_DENIED');
+        if ((cmd.action === 'verify' || cmd.action === 'select') && !await independent(tx, p.id, actor))
+          throw Error('ROLE_DENIED');
       };
       let result: string = {
         connect: 'connected', reconnect: 'connected', disable: 'disabled', verify: 'verified',
@@ -128,11 +143,63 @@ export function paymentSetup(
         where: { connection: p.id }, orderBy: { revision: 'desc' }, take: 10,
         select: { command: true, result: true, role: true, revision: true, created_at: true },
       })).map(({ created_at, ...step }) => ({ ...step, at: created_at.toISOString() })),
+      independent: await independent(tx, p.id, actor),
       capabilities: [...p.capabilities], available: p.enabled() === true, ...await state(tx, p),
     }))), { isolationLevel: 'RepeatableRead' });
     await authorize();
     if (!visible.every(allowed)) throw Error('ROLE_DENIED');
     return PaymentSetupBoard.parse(board);
+  }
+
+  // Only a fresh, unexplained test failure has multiple checks to prioritize.
+  // Use the same authorized snapshot before and after the asynchronous call.
+  async function diagnose(viewer: VerifiedEmployee, session: () => Promise<boolean>, input: SetupQuestion) {
+    const request = SetupQuestion.parse(input);
+    if (!assistant || viewer.role !== 'admin') throw Error('ROLE_DENIED');
+    async function inspect() {
+      const rows = await access(viewer, session);
+      const row = rows.find(item => item.id === request.connection && item.account === request.account);
+      if (!row || row.profileRevision !== request.profileRevision || row.revision !== request.revision)
+        throw mismatch();
+      const evidence = paymentReadiness(row, 'admin');
+      if (evidence.status !== 'failed' || evidence.action !== 'test') throw mismatch();
+      return evidence;
+    }
+    const evidence = await inspect();
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 15000);
+    try {
+      const raw = await Promise.race([
+        assistant.complete({
+          evidence,
+          instructions: 'A synthetic claims bank access test failed. Review recent tests, newest first. Prioritize one manual diagnostic check. Scope covers authorization, availability covers an outage, balance covers a malformed response. No root cause is confirmed. Never approve, change connections or request bank data.',
+          schema: { type: 'object', additionalProperties: false, required: ['first','finding'],
+            properties: { first: { type:'string', enum:['scope','availability','balance'] },
+              finding: { type:'string', enum:['unconfirmed'] } } },
+          signal: controller.signal,
+        }),
+        new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(mismatch()), {once:true})),
+      ]);
+      if (typeof raw !== 'string' || raw.length > 256) throw mismatch();
+      const advice = SetupAdvice.parse(JSON.parse(raw));
+      await inspect();
+      await db.$transaction(async tx => {
+        await lock(tx, request.account);
+        const p = profiles.find(profile => profile.id === request.connection && profile.account === request.account);
+        if (!p || !p.enabled() || !assigned({ ...viewer }, p.organization)) throw mismatch();
+        const current = await state(tx, p);
+        if (current.revision !== request.revision || current.status !== 'failed') throw mismatch();
+        await tx.audit_events.create({ data: {
+          entity: 'payment_connection', entity_id: p.id, actor: 'sandbox admin',
+          employee_id: viewer.employeeId, employee_role: viewer.role,
+          action: ('payment_diagnostic_' + advice.first + '_revision_' + current.revision).toUpperCase(),
+        } });
+        if (!await session() || viewer.expiresAt <= Date.now()) throw Error('SERVICE_DENIED');
+      });
+      return advice;
+    } finally {
+      clearTimeout(deadline);
+    }
   }
 
   async function reserve(tx: Tx, account: string) {
@@ -161,6 +228,6 @@ export function paymentSetup(
       async submit(payment) { await check(); return client.submit(payment); },
     };
   }
-  return { kind: 'stored-payment-routes' as const, access, reserve, resolve, close: () => db.$disconnect() };
+  return { kind: 'stored-payment-routes' as const, access, ...(assistant ? { diagnose } : {}), reserve, resolve, close: () => db.$disconnect() };
 }
 export type StoredPaymentRoutes = ReturnType<typeof paymentSetup>;

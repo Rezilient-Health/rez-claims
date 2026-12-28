@@ -185,6 +185,34 @@ In an employee workspace with the sandbox registry configured, open **Operations
 3. Return to Integration admin to select the verified connection. Review recent activity and confirm that no payment was created. Disable and reconnect to repeat the checks.
 4. Run `node scripts/payment-settings-browser.mjs` against a local build with disposable PostgreSQL. The browser drill tests both roles and verifies the confirmation controls at phone, tablet and desktop widths. Set `SCOPE_SHOTS` to a private directory to capture the synthetic panels.
 
+### Setup guidance and access failures
+
+The setup guide uses the same role, revision and readiness checks as the manual flow. Changing roles cannot make an employee independent of their earlier work. Another qualified employee must take over. An unavailable bank or missing capability requires Integration review.
+
+```mermaid
+flowchart TD
+  A[Integration tests the connection] --> B{Access confirmed?}
+  B -->|Yes| C[Independent Finance review]
+  B -->|No| D{Known access or capability gap?}
+  D -->|Yes| E[Integration restores access or requests a supported connection]
+  E --> F[Refresh readiness]
+  F --> A
+  D -->|No| G[Check authorization, service status and balance response]
+  G --> H{Use an authorized assistant?}
+  H -->|Yes| I[Suggest first check and record the revision]
+  H -->|No or unavailable| J[Integration investigates manually]
+  I --> J
+  J -->|Issue addressed| A
+  J -->|Evidence missing| K[Keep on hold]
+  C -->|All checks confirmed| L[Independent Integration admin selects bank]
+  C -->|Unconfirmed| K
+  L --> M[New reservations only]
+```
+
+The optional diagnostic requires an explicitly supplied server-side assistant. Standard Compose supplies none. The setup host can inject a provider with a `complete` method into `paymentRuntime`. The model sees only the role, readiness flags, allowed next step, missing capabilities and up to three recent test outcomes. It may prioritize one of three manual checks. The cause remains unconfirmed. All three checks remain available even when the request times out or output fails validation. Only the local test provider has been exercised.
+
+The API rechecks employee access and the connection revision before returning guidance. The audit records the suggested check, employee, connection and revision separately from approval. No assistant can attest to funding, select a bank or submit a payment through this endpoint.
+
 ### Enable the managed synthetic registry
 
 Start with the [dedicated employee workspace](SCHEDULE_PROCESSING.md). Keep the normal local preview, Demo and merchant test processes separate. Use the dedicated managed database for a single synthetic organization and employer group. Prepare synthetic local runs first. Choose the full UUIDs of ready, error-free local batches belonging to this workspace. Exclude S3 exchange batches. Each batch represents an isolated funding account.

@@ -38,6 +38,7 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
   revision: z.int().nonnegative(),
   available: z.boolean(),
   current: z.boolean(),
+  independent: z.boolean(),
   status: z.enum(['new','connected','failed','tested','verified','selected','disabled']),
   history: z.array(z.strictObject({
     revision: z.int().positive(),
@@ -55,3 +56,83 @@ export const SandboxRegistry = z.strictObject({
   group: z.string().regex(/^SYN-[A-Z0-9-]{1,28}$/),
   accounts: z.array(z.uuidv4().regex(/^[a-f0-9-]+$/)).min(1).max(20),
 }).refine(input => new Set(input.accounts).size === input.accounts.length);
+
+export const paymentChecks = [
+  ['funding', 'Funding'], ['claimPayouts', 'Payouts'], ['lookup', 'Status'],
+  ['settlement', 'Settlement'], ['returns', 'Returns'],
+] as const;
+
+type Step = Exclude<PaymentSetupCommand['action'], 'disable'>;
+const steps: Record<PaymentSetupBoard[number]['status'], Step | null> = {
+  new: 'connect', disabled: 'reconnect', failed: 'test', connected: 'test',
+  tested: 'verify', verified: 'select', selected: null,
+};
+
+// This is the entire evidence boundary for a setup assistant. Do not spread the
+// connection, workspace, staff history or bank data into an assistance request.
+export function paymentReadiness(row: PaymentSetupBoard[number], viewer: 'finance' | 'admin') {
+  const missing = paymentChecks.filter(([key]) => !row.capabilities.includes(key)).map(([key]) => key);
+  const blocked = !row.available || missing.length > 0;
+  const step = steps[row.status];
+  const owner = blocked ? 'admin' : step === 'verify' ? 'finance' : step ? 'admin' : null;
+  const conflict = !blocked && viewer === owner && !row.independent &&
+    (step === 'verify' || step === 'select');
+  const action = viewer === owner && !conflict && !blocked ? step : null;
+  const recentTests = row.history.filter(event => event.command === 'test').slice(0, 3)
+    .map(event => event.result === 'tested' ? 'passed' : 'failed');
+  return { viewer, owner, step, action, conflict, missing, recentTests, available: row.available, status: row.status };
+}
+
+export type SetupEvidence = ReturnType<typeof paymentReadiness>;
+export function setupChecklist(e: SetupEvidence): string[] {
+  if (!e.available || e.missing.length) {
+    const missing = paymentChecks.filter(([key]) => e.missing.includes(key)).map(([, label]) => label);
+    return [
+      ...(e.available ? [] : ['Integration must restore access to the original connection.']),
+      ...(missing.length ? ['Ask Integration to confirm support for ' + missing.join(', ').toLowerCase() + '.'] : []),
+      'Keep affected payments on hold. Refresh after the access review.',
+    ];
+  }
+  if (e.conflict) return [
+    'You took part in an earlier step under a different role.',
+    e.step === 'verify' ? 'Another Finance employee must verify this connection.'
+      : 'Another Integration admin must select this connection.',
+  ];
+  if (e.owner && e.owner !== e.viewer) return e.owner === 'finance'
+    ? ['The access test passed. Finance must independently match the funding account, provider and destination.',
+       'Refresh after Finance verifies readiness. Selection is a separate step.']
+    : ['Integration must complete the current setup step.',
+       e.step === 'select' ? 'New reservations can use this bank only after selection.'
+         : 'Wait for a successful access test before verifying the funding and enrollment records.'];
+  switch (e.step) {
+    case 'connect': return ['Match the employer and masked destination to the approved setup request.',
+      'Confirm the connection, then test access before handing off to Finance.'];
+    case 'reconnect': return ['Check why access was disabled before reconnecting the same destination.',
+      'Repeat the access test and independent Finance review before selection.'];
+    case 'test': return [e.status === 'failed' ?
+      'The last test failed. Check access and bank availability before retrying. The cause is unconfirmed.'
+      : 'Check that the bank supports all five required functions.',
+      'Run the read-only test. A pass sends this connection to Finance for review.'];
+    case 'verify': return ['Match the employer funding account to the approved funding record.',
+      'Compare the payee and masked destination with independent enrollment evidence.',
+      'Confirm payout readiness separately. Leave verification open if any evidence is missing.'];
+    case 'select': return ['Confirm that Finance verified this destination and that the change is authorized.',
+      'Selection affects new reservations only. Monitor pending payments at their original bank.'];
+    case null: return ['New reservations use this connection. Earlier reservations keep their original bank.',
+      e.viewer === 'finance' ? 'Check each payment separately before release.' : 'Keep prior connections available for reconciliation.'];
+  }
+}
+
+// The assistant can prioritize these checks, never submit a setup command.
+export const SetupQuestion = base.omit({ confirmed: true });
+export type SetupQuestion = z.infer<typeof SetupQuestion>;
+export const setupDiagnostics = {
+  scope: 'Check that the assigned sandbox authorization still covers this funding source.',
+  availability: 'Check the bank service status and the time of the last failed test.',
+  balance: 'Verify that the bank returned a valid available balance.',
+};
+export const SetupAdvice = z.strictObject({
+  first: z.enum(['scope','availability','balance']),
+  finding: z.literal('unconfirmed'),
+});
+export type SetupAdvice = z.infer<typeof SetupAdvice>;
