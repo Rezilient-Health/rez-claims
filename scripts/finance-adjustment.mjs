@@ -23,6 +23,9 @@ import { checkCorrectionOrder } from '../packages/db/dist/correctionAudit.js';
 // Fail on the first rejected read, even if the app would poll again.
 export async function openScheduleQueue(page, employee) {
   const origin = new URL(page.url()).origin;
+  // Retire the previous document before listening. A finding can refresh its
+  // session during navigation and Chromium discards that response body.
+  await page.goto('about:blank');
   const read = (path, timeout) => page.waitForResponse(
     r => r.url() === origin + path && r.request().method() === 'GET', { timeout },
   );
