@@ -17,6 +17,7 @@ import { createLocalClaims, paymentRuntime } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { operatorLab } from './operator-lab.mjs';
+import { checkTestTransport } from './payment-s3-rehearsal.mjs';
 
 const env = {
   CLAIMS_PAYMENT_REGISTRY: 'sandbox',
@@ -176,6 +177,7 @@ async function releaseOutput(claim, receipt, timing, files, employee) {
   const sent = await publishTest835(files, batch, profile, release);
   assert.deepEqual(await publishTest835(files, batch, profile, release), sent);
   assert.equal(await files.outboundDigest(sent.key), digest);
+  await checkTestTransport(files, sent);
   const track = (event) => trackTest835(files, sent, 10, event);
   assert.equal((await track({ sent: 1, due: 6 })).status, 'Awaiting pickup');
   const pickup = { key: sent.key, digest, trace, at: 3 };
