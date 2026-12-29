@@ -1,3 +1,4 @@
+import { DemoPreference, useDemoPreference, WorkspaceContext, WorkspaceLinks, type WorkspaceState } from './OperationsTeams.js';
 import { ScheduleEnabled } from './SchedulePanel.js';
 import { QueueNavigation, queueNavigation } from './queueNavigation.js';
 import { WorkspaceEvidence, WorkspaceSubmit } from './commandAccess.js';
@@ -148,6 +149,8 @@ function Workspace() {
   const location = useLocation();
   const demo = useMatch('/demo/*');
   const publicDemo = !!demo;
+  const preference = useDemoPreference();
+  const [navigation, setNavigation] = useState<WorkspaceState>();
   const session = useEmployeeSession(!publicDemo);
   const workspace = publicDemo
     ? 'demo'
@@ -164,6 +167,8 @@ function Workspace() {
   const scope = role && !publicDemo ? commandWorkspace(role, session.data?.workspaceKey) : undefined;
   useLayoutEffect(() => interrupt(null), [location.pathname]);
   return (
+    <WorkspaceContext.Provider value={setNavigation}>
+    <DemoPreference.Provider value={preference}>
     <QueueNavigation.Provider value={queue}>
       <header>
         <div className="bar">
@@ -176,15 +181,15 @@ function Workspace() {
               <Icon name="queue" />
               Review queue
             </NavLink>
-            <NavLink to="/activity">
+            <NavLink to="/activity" className={({isActive}) => isActive || navigation?.active === 'Activity' ? 'active' : ''}>
               <Icon name="history" />
               Activity
             </NavLink>
-            <NavLink to="/operations">Operations</NavLink>
-            <NavLink to="/demo">
+            <WorkspaceLinks state={navigation} role={role ?? undefined} />
+            {preference.visible && <NavLink to="/demo">
               <Icon name="file" />
               Demo
-            </NavLink>
+            </NavLink>}
           </nav>
           {!publicDemo && session.data && !session.isError && (
             <EmployeeSession
@@ -272,6 +277,8 @@ function Workspace() {
         </ScopedWorkspace>
       )}
     </QueueNavigation.Provider>
+    </DemoPreference.Provider>
+    </WorkspaceContext.Provider>
   );
 }
 createRoot(document.getElementById('root')!).render(

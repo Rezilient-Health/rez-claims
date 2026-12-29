@@ -161,22 +161,36 @@ await browserSandbox((lab) =>
       await search.waitFor();
       assert.equal(await search.inputValue(), 'zero-pay');
       const nav = page.getByRole('navigation', { name: 'Operations' });
-      const workspaces = ['Operations', 'Integration', 'Benefits & Claims', 'Finance', 'Activity', 'Pipeline', 'Settings'];
-      const shortcuts = {
-        Integration: ['Team queue', 'Files', 'Exceptions'],
-        Operations: ['Overview', 'Team queue', 'Files', 'Exceptions', 'Reports'],
-        Benefits: ['Team queue', 'Plan rules', 'Patients', 'Exceptions'],
-        Finance: ['Payments', 'Team queue', 'Reports'],
-        'Claims Review': ['Team queue', 'Plan rules', 'Patients', 'Exceptions'],
-      };
-      for (const [index, section] of ['Overview', 'Claims', 'Claims', 'Payments', 'Activity', 'Claims', 'Settings'].entries()) {
-        const link = nav.getByRole('link', { name: workspaces[index], exact: true });
+      const main = page.getByRole('navigation', { name: 'Main' });
+      const workspaces = ['Operations', 'Integration', 'Benefits & Claims', 'Finance', 'Pipeline', 'Settings'];
+      await page.setViewportSize({ width: 1280, height: 760 });
+      for (const [index, section] of ['Overview', 'Claims', 'Claims', 'Payments', 'Claims', 'Settings'].entries()) {
+        const link = main.getByRole('link', { name: workspaces[index], exact: true });
         await link.click();
         await page.waitForURL(url => url.searchParams.get('tab') === section);
         assert.equal(await link.getAttribute('aria-current'), 'location');
-        if (section === 'Activity') await page.getByRole('heading', { name: 'Recent claim activity' }).waitFor();
+
         if (index === 1) assert.equal(await page.getByLabel('Team view').inputValue(), 'Integration');
+        if (section === 'Settings') {
+          const toggle = page.getByRole('switch',{name:'Show Demo in header'});
+          const demo = main.getByRole('link',{name:'Demo',exact:true});
+          await toggle.waitFor();
+          assert.equal(await demo.count(),0);
+          await toggle.click();
+          await demo.waitFor();
+          await page.reload();
+          await demo.waitFor();
+          await toggle.click();
+          await demo.waitFor({state:'detached'});
+          await page.getByRole('navigation', {name:'Settings sections'}).getByRole('link',{name:'Audit'}).click();
+          await page.getByRole('navigation',{name:'Audit views'}).waitFor();
+          assert.equal(await link.getAttribute('aria-current'), 'location');
+        }
         if (workspaces[index] === 'Pipeline') {
+          await page.getByRole('link', {name:'Files',exact:true}).click();
+          await page.getByRole('link', {name:/View all receipts/}).waitFor();
+          assert.equal(await link.getAttribute('aria-current'), 'location');
+          await page.getByRole('link',{name:'Claim pipeline',exact:true}).click();
           assert.equal(await page.getByLabel('Team view').inputValue(), 'All teams');
           const bar = page.getByRole('group', { name: 'Pipeline status' });
           const counts = (await bar.locator('b').allTextContents()).map(Number);
@@ -202,16 +216,23 @@ await browserSandbox((lab) =>
           await page.setViewportSize({ width, height: 760 });
           const picker = nav.getByLabel('Operations section');
           assert.equal(await picker.isVisible(), width < 1280);
-          const expected = shortcuts[view];
-          assert.deepEqual(await nav.locator('.workspace-tabs a').allTextContents(), workspaces);
-          assert.deepEqual(await picker.locator('optgroup').first().locator('option').allTextContents(), expected);
-          if (width === 1280) assert.deepEqual(await nav.locator('.workspace-tools a').allTextContents(), expected);
+          assert.deepEqual(await main.locator('.workspace-tabs a').allTextContents(), workspaces);
+          for (const [group, value] of [['Settings','Audit'],['Pipeline','Files']])
+            assert.equal(await picker.locator('optgroup[label="'+group+'"] option[value="'+value+'"]').count(),1);
+          const teamBox = await nav.getByLabel('Team view').boundingBox();
+          const peer = await (width === 1280 ? nav.getByLabel('More sections') : picker).boundingBox();
+          assert.ok(Math.abs(teamBox.y - peer.y) <= 1);
+          if (process.env.NAV_SHOTS && view === 'Integration') await nav.screenshot({path:process.env.NAV_SHOTS+width+'.png'});
           const choices = await picker.locator('option:not(:disabled)').evaluateAll(nodes => nodes.map(n => n.value));
-          assert.equal(choices.length, 15);
+          assert.ok(choices.includes('Pipeline'));
+          assert.equal(choices.length, 16);
           assert.equal(new Set(choices).size, choices.length);
           assert.ok(await nav.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
         }
         await page.setViewportSize({ width: 320, height: 760 });
+        await nav.getByLabel('Operations section').selectOption('Pipeline');
+        await page.getByRole('group',{name:'Pipeline status'}).waitFor();
+        assert.equal(await nav.getByLabel('Team view').inputValue(), 'All teams');
       }
       await page.goto(root + '/operations');
       const panel = page.locator('details').filter({ has: page.getByLabel('Suggested team') });

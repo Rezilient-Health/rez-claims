@@ -7,7 +7,7 @@ import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
 import { PipelineFilters, PipelineWork, pipelineEntry } from './ClaimPipeline.js';
-import { OperationsTeams, teamView, teamCounts, taskView } from './OperationsTeams.js';
+import { DemoSetting, OperationsTeams, teamView, teamCounts, taskView } from './OperationsTeams.js';
 import { useContext, useEffect, useMemo, type MutableRefObject } from 'react';
 import { PayeePanel } from './PayeePanel.js';
 import { ServiceMonitor } from './ServiceMonitor.js';
@@ -624,13 +624,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       <div className="eyebrow">WakeMed / Synthetic operations</div>
       <div className="row run-heading">
         <h1>Operations</h1>
+        <OperationsTeams connectionPage={connectionPage} tab={tab} view={view} visible={visibleTabs} reset={resetTab}
+          navigate={navigate} counts={counts} stale={index.isError}
+          pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
         <Link className="link" to="/runs">
           Local claims <Icon name="next" />
         </Link>
       </div>
-      <OperationsTeams connectionPage={connectionPage} tab={tab} view={view} visible={visibleTabs} reset={resetTab}
-        navigate={navigate} counts={counts} stale={index.isError}
-        pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
       {view === 'Integration' && tab === 'Claims' && !requestedRun && (
         <div className="integration-heading">
           <h2>Integration work queue</h2>
@@ -1182,10 +1182,14 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                     </div>
                   ))}
               <section className="panel">
-                <div className="tools">
+                <div className={pipeline || tab === 'Files' ? 'tools pipeline-tools' : 'tools'}>
                   <h2>
                     {pipeline ? 'Claim pipeline' : showMixed && mixedCount ? 'Claims in runs' : scoped ? view + ' claims' : tab} <em>{list.length}</em>
                   </h2>
+                  {pipeline && <Link className="claim-button" onClick={resetTab}
+                    to="/operations?tab=Files&view=All+teams">Files</Link>}
+                  {tab === 'Files' && <Link className="claim-button" onClick={resetTab}
+                    to="/operations?tab=Claims&view=All+teams">Claim pipeline</Link>}
                   <input
                     type="search"
                     aria-label="Search across runs"
@@ -1941,12 +1945,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       {connectionPage && (role === 'admin' || role === 'finance') && <PaymentIntegrations role={role}
         hold={activeHold?.connection === targetConnection ? activeHold : undefined} />}
       {tab === 'Settings' && !connectionPage && (
-        <SettingsMenu directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
+        <SettingsMenu mayAudit={mayAudit} directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}
     </main>
   );
 }
-function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, sandboxFinance, directTest }: {
+function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, sandboxFinance, directTest, mayAudit }: {
+  mayAudit: boolean;
   sandboxFinance: boolean; directTest: boolean; paymentIntegrations: boolean;
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
@@ -1961,6 +1966,7 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
   ];
   const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;
   return <>
+    <DemoSetting />
     <nav className="settings-sections" aria-label="Settings sections">
       {sections.map(({ id, name }) => (
         <button key={id} className="claim-button" aria-pressed={active.id === id}
@@ -1973,6 +1979,7 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
             }
           }}>{name}</button>
       ))}
+      {mayAudit && <Link className="claim-button" to="/operations?tab=Audit&view=All+teams">Audit</Link>}
     </nav>
     {editable && <div hidden={active.id !== 'edi'}><EdiTemplates settings={data.settings} disabled={disabled} settingsRevision={data.version} /></div>}
     {active.id === 'onboarding' && allowed(data.role, 'register_employer') &&

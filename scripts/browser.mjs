@@ -185,6 +185,9 @@ try {
     await nav('Activity');
     await check('.event');
     assert.ok(!calls.includes('/api/preview'));
+    if (width === 390) await p.locator('.workspace-menu').click();
+    await nav('Settings');
+    await p.getByRole('switch',{name:'Show Demo in header'}).click();
     await nav('Demo');
     await check('table tbody tr');
     assert.ok(p.url().endsWith('/demo/queue'));

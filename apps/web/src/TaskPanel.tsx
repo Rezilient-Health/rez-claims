@@ -65,7 +65,9 @@ export function TaskPanel({
           return <div className="claim-blocker" key={message} role="group" aria-label={t.stage + ' responsibility'}>
             <div>
               <strong>Blocked pending {owner}</strong>
-              <p>{reason && <>{reason} · </>}<span>{t.title}</span></p>
+              {t.title === currentStep
+                ? reason && <p>{reason}</p>
+                : <p>{reason && <>{reason} · </>}<span>{t.title}</span></p>}
             </div>
             <CopyFollowUp message={message} />
           </div>;

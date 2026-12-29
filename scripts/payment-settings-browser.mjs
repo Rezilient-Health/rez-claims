@@ -102,7 +102,8 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second], rows:
     }
     await unmapped.getByRole('link',{name:'Review organization'}).click();
     await page.getByRole('region',{name:'Organization onboarding'}).waitFor();
-    await page.unroute('**/api/payment-integrations', otherOnly);
+    // Let any onboarding refresh finish before restoring the real test board.
+    await page.unrouteAll({ behavior: 'wait' });
     await page.goto(root+'Overview');
     await page.getByRole('link',{name:'Integration',exact:true}).click();
     await page.getByRole('heading',{name:'Integration work queue'}).waitFor();
