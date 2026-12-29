@@ -667,6 +667,7 @@ test('readiness assessment maps each item and original package to the current ch
   const result = packet(candidate, checklist, scope, risks, diagrams, readApprovals());
   const { packages, revisions, risks: register, financeDecisions, operationalDecisions } = result;
   const assessment = read('PLATFORM_READINESS');
+  assert.ok(assessment.includes('The catalog contains ' + revisions.length + ' workflows.'));
   const table = assessment.split('\n').filter(line => line.startsWith('| '))
     .map(line => line.split('|').slice(1, -1).map(field => field.trim()));
   const items = table.filter(([title]) => /^\d+\.\d+ /.test(title));
