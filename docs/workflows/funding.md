@@ -98,10 +98,18 @@ I --> Follow[Pin original claim, version, reference and Finance signer during se
 Follow --> Active{Bank proof matches and originating session still authorized at commit?}
 Active -->|No| Denied[Keep prior state. Refresh bank evidence and access]
 Active -->|Yes| Posted[Record the decision once with the original signer]
-A -.->|Operations Connect sandbox only| SC[Integration binds one synthetic run, provider, bank and schedule]
+A -.->|Operations Connect sandbox only| SC[Integration binds a dedicated Stripe sandbox account to one payer, employer group and run]
 SC --> SF{Independent Finance verification and active test grant?}
 SF -->|No| K
-SF -->|Yes| SR[Claims Review approves calculated payable. Finance reserves employer funds]
+SF -->|Yes| VerifyPayer[Claims Review approves calculated payable. Finance checks the payer account and test bank]
+VerifyPayer --> PayerReady{Payer balance covers claim?}
+PayerReady -->|No| Deposit{Explicit sandbox funding allowance and independent Finance confirmation?}
+Deposit -->|No| K
+Deposit -->|Yes| AddTest[Record one request. Submit test card funding once]
+AddTest --> FundProof{Confirmed test receipt and sufficient available balance?}
+FundProof -->|No| SH
+FundProof -->|Yes| SR[Finance reserves employer funds]
+PayerReady -->|Yes| SR
 SR --> SA{Independent Finance confirms payee and amount?}
 SA -->|No| SW[Hold reservation. No transfer]
 SA -->|Yes| ST[Record instruction and one opaque transfer attempt]

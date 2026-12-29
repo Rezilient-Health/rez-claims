@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PaymentSetupBoard, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
-import { useWorkspaceEvidence } from './commandAccess.js';
+import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
 import { money } from './demoModel.js';
 import './operationsPayout.css';
 
@@ -56,6 +56,33 @@ function Instruction({
   route: Row;
   receipt: NonNullable<Row['stripe']>;
 }) {
+  const submit = useWorkspaceSubmit();
+  const cache = useQueryClient();
+  const [confirmFunding, setConfirmFunding] = useState(false);
+  const funding = useMutation({
+    ...immediateCommand,
+    mutationFn: async (action: 'fund' | 'balance') => {
+      const response = await submit('/api/payment-integrations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+        body: JSON.stringify({
+          action,
+          account: batch.id,
+          connection: route.id,
+          revision: route.revision,
+          profileRevision: route.profileRevision,
+          ...(action === 'fund' ? { cents: receipt.fundingCents } : {}),
+          confirmed: true,
+        }),
+      });
+      if (!response.ok) throw Error();
+      PaymentSetupBoard.parse(await response.json());
+    },
+    onSettled: async (_data, _error, action) => {
+      if (action === 'fund') setConfirmFunding(false);
+      await cache.invalidateQueries({ queryKey: ['operations', 'payout', batch.id, claim.id] });
+    },
+  });
   const [confirmed, check] = useState(false);
   const { id, version, review, payment, bankDispatch } = claim;
   const { amount, events } = receipt;
@@ -77,6 +104,29 @@ function Instruction({
   let label = '';
   let command: LocalCommand | undefined;
   let approval = false;
+  const short = receipt.available !== null && receipt.available < amount;
+  const canFund =
+    payment === 'NONE' &&
+    short &&
+    !receipt.bound &&
+    receipt.enabled &&
+    active &&
+    !blocked &&
+    !mismatch &&
+    !!balances &&
+    route.independent &&
+    receipt.fundingState === 'none' &&
+    receipt.fundingCents !== null;
+  const step =
+    payment === 'RECONCILED'
+      ? 4
+      : payment === 'SETTLED'
+        ? 3
+        : payment === 'INITIATED'
+          ? 2
+          : payment === 'RESERVED'
+            ? 1
+            : 0;
   if (mismatch || !balances || blocked)
     message = 'Verify the claim, schedule and ledger before continuing.';
   else if (!receipt.enabled && !receipt.bound)
@@ -87,6 +137,15 @@ function Instruction({
     message = 'Reserved on another connection. Keep the original instruction.';
   else if (last === 'failed' || last === 'canceled')
     message = 'Payout stopped. Finance must reconcile the transfer before recovery. Do not resend.';
+  else if (receipt.fundingState === 'requested')
+    message =
+      'Funding unconfirmed. Reconcile the original request before continuing. Do not resend.';
+  else if (payment === 'NONE' && receipt.available === null)
+    message = 'Check this payer’s available balance before reserving funds.';
+  else if (payment === 'NONE' && short)
+    message = canFund
+      ? 'Fund this payer before reserving the claim. Funding alone never pays the provider.'
+      : 'Insufficient payer funds. Ask Finance to verify this account and any pending funding.';
   else if (payment === 'NONE' || payment === 'AWAITING_FUNDS') {
     if (balances.available < amount)
       message = 'Insufficient employer funds. Review funding with Finance.';
@@ -116,7 +175,10 @@ function Instruction({
       };
     }
   } else if (payment === 'INITIATED' && bankDispatch?.state === 'ACCEPTED') {
-    message = 'Finance can record settlement only when Stripe confirms the payout was paid.';
+    message =
+      last === 'pending' || last === 'in_transit'
+        ? 'Payout pending. Check again after the bank updates its status.'
+        : 'Finance can record settlement only when Stripe confirms the payout was paid.';
     label = 'Check and record settlement';
     command = {
       id,
@@ -143,59 +205,128 @@ function Instruction({
         </strong>
         <span>Test funds only</span>
       </div>
-      <p>
-        WakeMed funds this claim. Rezilient administers payment to the synthetic billing provider.
-      </p>
-      <dl>
+      <div className="payer-path">
         <div>
-          <dt>Provider NPI</dt>
-          <dd>…{receipt.providerSuffix}</dd>
+          <small>Payer · …{receipt.platformSuffix}</small>
+          <strong>{receipt.payer}</strong>
         </div>
         <div>
-          <dt>Recipient · Test bank</dt>
-          <dd>
-            …{receipt.recipient} · …{route.destination.slice(-4)}
-          </dd>
+          <small>Administrator</small>
+          <strong>Rezilient</strong>
         </div>
         <div>
-          <dt>Synthetic schedule</dt>
-          <dd>
-            {receipt.schedule.slice(0, 8)} · {review?.lines.map((l) => l.entryId).join(', ')}
-          </dd>
+          <small>Provider · …{receipt.providerSuffix}</small>
+          <strong>{money(amount)}</strong>
         </div>
-        <div>
-          <dt>Employer available</dt>
-          <dd>{balances ? money(balances.available) : 'Check ledger'}</dd>
-        </div>
-        <div>
-          <dt>Billed</dt>
-          <dd>{claim.submission ? money(claim.submission.billedCents) : 'Check 837'}</dd>
-        </div>
-        <div>
-          <dt>Adjusted</dt>
-          <dd>{adjustment === null ? 'Check schedule' : money(adjustment)}</dd>
-        </div>
-        <div>
-          <dt>Member responsibility</dt>
-          <dd>
-            {claim.submission && adjustment !== null
-              ? money(claim.submission.billedCents - adjustment - amount)
-              : 'Check 837'}
-          </dd>
-        </div>
-        <div>
-          <dt>Approved payable</dt>
-          <dd>{money(amount)}</dd>
-        </div>
-        <div>
-          <dt>Stripe at last funding check</dt>
-          <dd>{receipt.available === null ? 'Refresh at next check' : money(receipt.available)}</dd>
-        </div>
-        <div>
-          <dt>835 release policy</dt>
-          <dd>{batch.trigger === 'INITIATION' ? 'On initiation' : 'On settlement'}</dd>
-        </div>
-      </dl>
+      </div>
+      <ol className="payment-steps">
+        {['Funding', 'Dispatch', 'Settlement', '835 & ledger'].map((name, i) => (
+          <li key={name} aria-current={i === step ? 'step' : undefined} data-done={i < step}>
+            {name}
+          </li>
+        ))}
+      </ol>
+      <div className="ops-event">
+        <span>Payer balance at last check</span>
+        <strong>
+          {receipt.available === null ? 'Awaiting verification' : money(receipt.available)}
+        </strong>
+      </div>
+      {payment === 'NONE' && active && !blocked && !confirmFunding && (
+        <button
+          className="claim-button"
+          disabled={funding.isPending}
+          onClick={() => funding.mutate('balance')}
+        >
+          Check payer balance
+        </button>
+      )}
+      {receipt.fundingRef && <p>Test funding confirmed · {receipt.fundingRef}</p>}
+      {canFund &&
+        receipt.fundingCents !== null &&
+        (confirmFunding ? (
+          <div className="fund-confirm">
+            <p>
+              Add {money(receipt.fundingCents)} to {receipt.payer} · …{receipt.platformSuffix} using{' '}
+              {receipt.offline ? 'simulated funds' : 'a Stripe test card'}? Test fees may reduce the
+              available amount.
+            </p>
+            <button
+              className="claim-button primary"
+              disabled={funding.isPending}
+              onClick={() => funding.mutate('fund')}
+            >
+              Confirm test funding
+            </button>
+            <button
+              className="claim-button"
+              disabled={funding.isPending}
+              onClick={() => setConfirmFunding(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            className="claim-button primary"
+            disabled={funding.isPending}
+            onClick={() => setConfirmFunding(true)}
+          >
+            Fund account · {money(receipt.fundingCents)}
+          </button>
+        ))}
+      {funding.isError && (
+        <p role="alert">Unable to verify funding. Check the account history before proceeding.</p>
+      )}
+      <details>
+        <summary>Payment details and fee schedule</summary>
+        <dl>
+          <div>
+            <dt>Provider NPI</dt>
+            <dd>…{receipt.providerSuffix}</dd>
+          </div>
+          <div>
+            <dt>Recipient · Test bank</dt>
+            <dd>
+              …{receipt.recipient} · …{route.destination.slice(-4)}
+            </dd>
+          </div>
+          <div>
+            <dt>Synthetic schedule</dt>
+            <dd>
+              {receipt.schedule.slice(0, 8)} · {review?.lines.map((l) => l.entryId).join(', ')}
+            </dd>
+          </div>
+          <div>
+            <dt>Employer available</dt>
+            <dd>{balances ? money(balances.available) : 'Check ledger'}</dd>
+          </div>
+          <div>
+            <dt>Billed</dt>
+            <dd>{claim.submission ? money(claim.submission.billedCents) : 'Check 837'}</dd>
+          </div>
+          <div>
+            <dt>Adjusted</dt>
+            <dd>{adjustment === null ? 'Check schedule' : money(adjustment)}</dd>
+          </div>
+          <div>
+            <dt>Member responsibility</dt>
+            <dd>
+              {claim.submission && adjustment !== null
+                ? money(claim.submission.billedCents - adjustment - amount)
+                : 'Check 837'}
+            </dd>
+          </div>
+          <div>
+            <dt>Approved payable</dt>
+            <dd>{money(amount)}</dd>
+          </div>
+          <div>
+            <dt>835 release policy</dt>
+            <dd>{batch.trigger === 'INITIATION' ? 'On initiation' : 'On settlement'}</dd>
+          </div>
+        </dl>
+      </details>
       {events.map((e) => (
         <div className="ops-event" key={e.stage}>
           <strong>
@@ -215,7 +346,7 @@ function Instruction({
       {command && (
         <button
           className="claim-button primary"
-          disabled={!can(command.action) || (approval && !confirmed)}
+          disabled={funding.isPending || !can(command.action) || (approval && !confirmed)}
           onClick={() => {
             if (command) {
               check(false);

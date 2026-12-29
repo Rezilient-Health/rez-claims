@@ -8,6 +8,8 @@ const base = z.strictObject({
   confirmed: z.literal(true),
 });
 export const PaymentSetupCommand = z.discriminatedUnion('action', [
+  base.extend({action:z.literal('balance')}),
+  base.extend({action:z.literal('fund'), cents:z.int().min(50).max(500000)}),
   base.extend({ action: z.enum(['connect', 'test', 'disable', 'reconnect', 'select']) }),
   base.extend({
     action: z.literal('verify'),
@@ -41,6 +43,8 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
   independent: z.boolean(),
   status: z.enum(['new','connected','failed','tested','verified','selected','disabled']),
   stripe: z.strictObject({
+    payer: z.string(), platformSuffix:z.string().length(4), fundingCents:z.int().nullable(),
+    fundingState:z.enum(['none','requested','confirmed']), fundingRef:z.string().nullable(),
     offline: z.boolean(), claim: z.uuid(), schedule: z.uuid(), providerSuffix: z.string().regex(/^[0-9]{4}$/),
     recipient: z.string().regex(/^[a-zA-Z0-9]{4}$/), amount: z.int().positive(),
     available: z.int().nonnegative().nullable(), enabled: z.boolean(), bound: z.boolean(),
@@ -71,7 +75,7 @@ export const paymentChecks = [
   ['settlement', 'Settlement'], ['returns', 'Returns'],
 ] as const;
 
-type Step = Exclude<PaymentSetupCommand['action'], 'disable'>;
+type Step = Exclude<PaymentSetupCommand['action'], 'disable'|'fund'|'balance'>;
 const steps: Record<PaymentSetupBoard[number]['status'], Step | null> = {
   new: 'connect', disabled: 'reconnect', failed: 'test', connected: 'test',
   tested: 'verify', verified: 'select', selected: null,
@@ -153,6 +157,8 @@ export const OperationsGrant = z.strictObject({
   organization: PaymentSetupProfile.shape.organization, group: z.string().regex(/^SYN-[A-Z0-9-]{1,28}$/),
   batch: z.uuidv4(), claim: z.uuidv4(), schedule: z.uuid(), billingNpi: z.string().regex(/^\d{10}$/),
   amount: z.int().positive().max(500000), authorized: z.boolean(),
+  payer: z.string().regex(/^[A-Za-z][A-Za-z0-9 .-]{1,45}$/),
+  fundingCents: z.int().min(50).max(500000).optional(),
   platform: z.string().regex(/^acct_[a-zA-Z0-9]{8,}$/),
   account: z.string().regex(/^acct_[a-zA-Z0-9]{8,}$/),
   testBank: z.string().regex(/^ba_[a-zA-Z0-9]{8,}$/),

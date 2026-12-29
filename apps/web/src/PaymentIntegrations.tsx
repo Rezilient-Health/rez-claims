@@ -6,7 +6,7 @@ import './paymentIntegrations.css';
 
 const path = '/api/payment-integrations';
 type Row = PaymentSetupBoard[number];
-type Action = PaymentSetupCommand['action'];
+type Action = Exclude<PaymentSetupCommand['action'],'fund'|'balance'>;
 const banks = { 'stripe-connect-test': 'Stripe Connect test', 'sandbox-bank': 'Test bank', 'sandbox-alternate': 'Alternate test bank' };
 const statuses = {
   new: 'Setup required', connected: 'Test required', failed: 'Test failed', tested: 'Finance review',
@@ -138,7 +138,8 @@ function Connection({ row, finance, busy, save, diagnostic }: {
         <span role="status">{statuses[row.status]}</span></header>
       <dl>
         <div><dt>Funding account</dt><dd>{row.organization} · {row.account.slice(0, 8)}</dd></div>
-        <div><dt>Provider</dt><dd>{localFundingExample.payee}</dd></div>
+        {row.stripe ? <div><dt>Payer · Stripe account</dt><dd>{row.stripe.payer} · …{row.stripe.platformSuffix}</dd></div> :
+          <div><dt>Provider</dt><dd>{localFundingExample.payee}</dd></div>}
         {row.stripe && <><div><dt>Claim</dt><dd>{row.stripe.claim.slice(0,8)}</dd></div>
           <div><dt>Provider NPI · Recipient</dt><dd>…{row.stripe.providerSuffix} · …{row.stripe.recipient}</dd></div></>}
         <div><dt>Destination</dt><dd>{row.destination}</dd></div>

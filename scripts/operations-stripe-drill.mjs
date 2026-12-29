@@ -23,7 +23,14 @@ const staff = (role) => ({
 
 export function wire(grant) {
   const { account, platform, email, testBank, amount } = grant;
-  const state = { transfers: [], payouts: [], funds: 0, connected: 0, interval: 'manual' };
+  const state = {
+    deposits: 0,
+    transfers: [],
+    payouts: [],
+    funds: 0,
+    connected: 0,
+    interval: 'manual',
+  };
   state.send = async (url, { headers, body }) => {
     const path = new URL(url).pathname.slice(4);
     const connected = headers.get('Stripe-Account');
@@ -47,7 +54,24 @@ export function wire(grant) {
         currency: 'usd',
         country: 'US',
       };
-    else if (path === 'balance')
+    else if (path === 'payment_intents') {
+      assert.equal(connected, null);
+      assert.equal(body.get('payment_method'), 'pm_card_bypassPending');
+      assert.equal(body.get('amount'), String(grant.fundingCents));
+      assert.ok(headers.get('Idempotency-Key').endsWith('-fund'));
+      assert.equal(state.deposits++, 0);
+      state.funds = grant.fundingCents;
+      data = {
+        object: 'payment_intent',
+        livemode: false,
+        status: 'succeeded',
+        currency: 'usd',
+        amount: state.funds,
+        amount_received: state.funds,
+        id: 'pi_Funded1',
+        metadata: { funding: body.get('metadata[funding]') },
+      };
+    } else if (path === 'balance')
       data = {
         object: 'balance',
         livemode: false,
@@ -89,6 +113,14 @@ export function wire(grant) {
                   rehearsal: body.get('metadata[rehearsal]'),
                 },
               };
+        if (path === 'transfers') {
+          assert.ok(state.funds >= amount);
+          state.funds -= amount;
+          state.connected += amount;
+        } else {
+          assert.ok(state.connected >= amount);
+          state.connected -= amount;
+        }
         rows.push(data);
         if (previewOnly && path === 'payouts')
           setTimeout(() => {
@@ -106,7 +138,7 @@ const previewOnly = process.env.CLAIMS_OFFLINE_PREVIEW === '1';
 if (import.meta.main)
   for (const scenario of previewOnly ? ['professional'] : ['professional', 'facility'])
     await browserSandbox((lab) =>
-      stage(lab, 1, async ({ ids: [batch], store, worker }) => {
+      stage(lab, 2, async ({ ids: [batch, second], store, worker }) => {
         const snapshot = async () => (await store.list(undefined, batch))[0];
         const current = async () => (await snapshot()).claims.find((c) => c.scenario === scenario);
         const c = await current();
@@ -118,6 +150,8 @@ if (import.meta.main)
           schedule: c.review.schedule,
           amount: c.review.total,
           billingNpi: c.submission.billingNpi,
+          payer: 'WakeMed',
+          fundingCents: c.review.total + 500,
           authorized: true,
           key: 'sk_test_' + 'x'.repeat(24),
           email: 'fixture@rezilienthealth.com',
@@ -126,7 +160,7 @@ if (import.meta.main)
           testBank: 'ba_Example1',
         };
         const mock = wire(grant);
-        if (process.env.CLAIMS_PAYOUT_BROWSER === '1') mock.funds = 500000;
+
         const open = () =>
           paymentRuntime(env, lab.url, scope, () => ({ ...scope, accounts: [batch] }), undefined, {
             read: () => grant,
@@ -165,7 +199,76 @@ if (import.meta.main)
             await browserFlow(api, batch, id, mock, current, worker, scenario);
             return;
           }
+          // A second run cannot silently spend a platform already dedicated to another payer.
+          const other = (await store.list(undefined, second))[0].claims.find(
+            (x) => x.scenario === scenario,
+          );
+          const otherGrant = {
+            ...grant,
+            claim: other.id,
+            batch: second,
+            schedule: other.review.schedule,
+            billingNpi: other.submission.billingNpi,
+            payer: 'Other employer',
+          };
+          const otherRegistry = await paymentRuntime(
+            env,
+            lab.url,
+            scope,
+            () => ({ ...scope, accounts: [second] }),
+            undefined,
+            {
+              read: () => otherGrant,
+              open: (cfg, cents) => ({ ...stripeOperations(cfg, cents, mock.send), offline: true }),
+            },
+          );
+          try {
+            const otherRow = (await otherRegistry.access(admin, async () => true)).find(
+              (r) => r.stripe,
+            );
+            await assert.rejects(
+              otherRegistry.access(admin, async () => true, {
+                action: 'connect',
+                account: second,
+                connection: otherRow.id,
+                revision: 0,
+                profileRevision: otherRow.profileRevision,
+                confirmed: true,
+              }),
+              /BANK_MISMATCH/,
+            );
+            assert.equal(
+              (await otherRegistry.access(admin, async () => true)).find((r) => r.stripe).status,
+              'new',
+            );
+          } finally {
+            await otherRegistry.close();
+          }
+          const selected = await active();
+          const funding = {
+            action: 'fund',
+            account: batch,
+            connection: selected.id,
+            profileRevision: selected.profileRevision,
+            revision: selected.revision,
+            cents: grant.fundingCents,
+            confirmed: true,
+          };
+          const add = (cmd, who = finance) => registry.access(who, async () => true, cmd);
+          await assert.rejects(add(funding, admin));
+          await assert.rejects(add({ ...funding, account: randomUUID() }));
+          await assert.rejects(add({ ...funding, cents: 1 + grant.fundingCents }));
+          mock.funds = grant.amount;
+          await assert.rejects(add(funding));
+          mock.funds = 0;
+          assert.equal(mock.deposits, 0);
+          const deposits = await Promise.allSettled([add(funding), add(funding)]);
+          assert.equal(deposits.filter((d) => d.status === 'fulfilled').length, 1);
+          assert.equal(mock.deposits, 1);
+          assert.equal((await active()).stripe.fundingState, 'confirmed');
+          assert.equal(mock.transfers.length, 0);
           await api.run('finance', { id, version: version + 1, action: 'reserve' });
+          mock.funds = 0;
           const init = { id, version: version + 2, action: 'initiate' };
           await assert.rejects(api.run('finance', init));
           const command = {
@@ -188,6 +291,9 @@ if (import.meta.main)
           registry = await open();
           local = createLocalClaims(lab.url, undefined, false, registry);
           api = await operatorLab(local);
+          await assert.rejects(add(funding));
+          assert.equal(mock.deposits, 1);
+          assert.equal((await active()).stripe.fundingState, 'confirmed');
           mock.connected = grant.amount;
           await assert.rejects(api.run('finance', { ...init, lookupOnly: true }));
           assert.equal(mock.payouts.length, 0);
@@ -274,7 +380,6 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
     }
   }
   try {
-    mock.funds = mock.connected = 500000;
     await page.goto(
       'http://127.0.0.1:' +
         web.httpServer.address().port +
@@ -284,7 +389,7 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
         id,
     );
     if (previewOnly) {
-      await button(/Reserve /).waitFor();
+      await button(/Fund account/).waitFor();
       console.log('Offline only', page.url(), id);
       const until = Date.now() + 235000;
       while (Date.now() < until) {
@@ -293,6 +398,16 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
       }
       return;
     }
+    await button(/Check payer balance/).click();
+    await button(/Fund account/).click();
+    await capture('fund');
+    await button(/Cancel/).click();
+    assert.equal(mock.deposits, 0);
+    await button(/Fund account/).click();
+    await button(/Confirm test funding/).click();
+    await panel.getByText(/Test funding confirmed/).waitFor();
+    assert.equal(mock.deposits, 1);
+    assert.equal(mock.transfers.length, 0);
     await button(/Reserve /).click();
     await button(/Authorize/).waitFor();
     assert.ok(await button(/Authorize/).isDisabled());
