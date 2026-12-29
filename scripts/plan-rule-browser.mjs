@@ -77,7 +77,7 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
       if(role==='benefits') await store.command({id:initial.id,version:initial.version,action:'review_update',
         owner:'BENEFITS',operation:'ESCALATE',note:'Verify the plan.'},'reviewer');
       await open(batch);
-      const toggle=page.getByRole('switch');
+      const toggle=page.locator('button.review-path');
       if(role==='reviewer')await page.getByLabel('What needs resolution?').selectOption('PLAN');
       else await button('Check with plan administrator').click();
       await toggle.click();
@@ -119,7 +119,7 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
       await page.getByRole('link',{name:held.id.slice(0,8).toUpperCase(),exact:true}).waitFor({timeout:5000});
     }
     await open(ids[0]);
-    await page.getByRole('switch').click();
+    await page.locator('button.review-path').click();
     await page.getByLabel('What needs resolution?').selectOption('PLAN');
     await click(ids[0],'Record external request','REQUEST');
     await assert.rejects(store.command(request,'reviewer'));
@@ -219,7 +219,7 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     const reason = page.getByLabel('What evidence is missing?');
     assert.match(await reason.inputValue(),/deductible balances/);
     assert.ok(await button('Save and keep on hold').isDisabled());
-    await page.getByRole('switch').click();
+    await page.locator('button.review-path').click();
     await page.getByText(/Source · Member cost share/).waitFor();
     assert.equal(await button('Investigate with AI').count(),0);
     if(process.env.PLAN_SHOTS) await page.getByRole('region',{name:'Zero payment resolution'}).screenshot({path:process.env.PLAN_SHOTS+'evidence.png'});
@@ -435,7 +435,7 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     await page.getByText('Operations · Compare corrected schedule',{exact:true}).waitFor();
     await page.getByRole('link',{name:first.id.slice(0,8).toUpperCase(),exact:true}).click();
     await price.getByText('Schedule correction pending').waitFor();
-    await page.getByRole('switch').click();
+    await page.locator('button.review-path').click();
     await finding.selectOption('SOURCE_DISPUTE');
     assert.ok(await button('Return for clarification').isDisabled());
     await price.getByRole('checkbox').check();
@@ -449,12 +449,12 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     const log = reviewAuditCsv((await store.list(undefined,ids[0]))[0],first.id);
     for (const step of ['PRICE_REVIEW','RATE_DISPUTE','SOURCE_DISPUTE']) assert.match(log,new RegExp('PLAN_SUPPORT_'+step));
     await enterReply('SYN-THIRD','INCOMPLETE');
-    await page.getByRole('switch').click();
+    await page.locator('button.review-path').click();
     const second = await current(ids[1]);
     await store.command({id:second.id,version:second.version,action:'review_update',owner:'BENEFITS',
       operation:'ESCALATE', note:'Verify the plan.'},'reviewer');
     await open(ids[1]);
-    await page.getByRole('switch').click();
+    await page.locator('button.review-path').click();
     await button('Check with plan administrator').click();
     await click(ids[1],'Record external request','REQUEST');
     const waiting = await current(ids[1]);

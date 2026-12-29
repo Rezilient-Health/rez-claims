@@ -16,7 +16,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     const policy = process.env.CLAIMS_MANUAL_DIST;
     let role;
     await page.route('**/api/operator', route => route.fulfill({ json: { role } }));
-    await page.addInitScript(pref => localStorage.setItem('rez-claims:synthetic-guidance', pref), policy ? 'on' : 'off');
+    if (policy) await page.addInitScript(() => localStorage.setItem('rez-claims:synthetic-guidance', 'on'));
     async function open(next, width = 1440) {
       role = next;
       await page.setViewportSize({width, height: 900});
@@ -24,7 +24,8 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       await page.getByRole('group', {name: /^Viewing as /}).waitFor();
       if (width < 1100) await button('Claim actions').click();
       assert.equal(await page.locator('.ai-launch').count(), 0);
-      if (policy || ['finance','admin','observer'].includes(role)) assert.equal(await page.locator('.ai-controls').count(), 0);
+      assert.equal(await page.locator('.ai-controls').count(), 0);
+      if (policy || ['finance','admin','observer'].includes(role)) assert.equal(await page.locator('.review-path').count(), 0);
     }
     const capture = async (name, target) => {
       assert.ok(await target.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
@@ -34,6 +35,25 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       await page.goto(origin + '/demo/flow?claim=WM-10472');
       await button('Restart demo').waitFor();
       assert.equal(await page.locator('.ai-controls,.ai-launch').count(), 0);
+    }
+    if (!policy) {
+      role = 'reviewer';
+      const held = (await store.list(undefined, batch))[0].claims.find(c => c.scenario === 'unlisted');
+      const view = origin + '/runs?batch=' + batch + '&claim=' + held.id;
+      const actions = page.getByRole('region', {name:'Claim actions'});
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({width, height:900});
+        await page.goto(view);
+        if (width < 1100) await button('Claim actions').click();
+        if (width < 1100) await button('Back to guidance').click();
+        await actions.getByText('AI recommendation', {exact:true}).waitFor();
+        assert.equal(await page.locator('.ai-controls').count(), 0);
+        await capture('context-' + width, actions);
+        await button('Use manual workflow').click();
+        assert.equal(await actions.locator('.ai-launch').count(), 0);
+        await button('Back to guidance').waitFor();
+      }
+      assert.equal((await store.list(undefined, batch))[0].claims.find(c => c.id === held.id).version, held.version);
     }
     await open('finance');
     await decision.waitFor();

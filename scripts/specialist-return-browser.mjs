@@ -192,7 +192,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     await page.reload();
     const decision = page.getByRole('region', { name: 'Zero payment resolution' });
     await decision.waitFor();
-    const assist = page.getByRole('switch', {name:'Show AI investigation guidance'});
+    const assist = page.locator('button.review-path');
     await page.locator('.assisted-finding').waitFor();
     await assist.click();
     await page.locator('.assisted-finding').waitFor({state:'detached'});

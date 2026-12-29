@@ -193,10 +193,10 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       assert.doesNotMatch(text, /SYN-INVALID|Claims patient ID/);
       await checkPhonePanel(page, card);
       await checkResizing(page, card);
-      const toggle = page.getByRole('switch', { name: 'Show AI investigation guidance' });
+      const toggle = page.locator('button.review-path');
       const actions = page.getByRole('region', { name: 'Claim actions' });
       for (const on of [true, false]) {
-        if ((await toggle.getAttribute('aria-checked')) !== String(on)) await toggle.click();
+        if (((await toggle.innerText()) === 'Use manual workflow') !== on) await toggle.click();
         await actions.getByText(/Operations · Registry link differs/).first().waitFor();
         assert.equal(await actions.getByRole('button', { name: 'Approve as priced' }).count(), 0);
       }

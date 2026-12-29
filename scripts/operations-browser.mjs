@@ -400,20 +400,24 @@ operations: try {
       assert.equal(c.claim, review ? 'REVIEW' : reject ? 'REJECTED' : 'HELD', name);
       await scenarioPage.goto(root + '/runs?batch=' + run + '&claim=' + c.id);
       await card.waitFor();
-      if (!reject) {
-        const ai = scenarioPage.getByRole('switch', { name: 'Show AI investigation guidance' });
-        if ((await ai.getAttribute('aria-checked')) === 'true') await ai.click();
+      if (review) {
+        assert.equal(await card.locator('.ai-launch, .review-path').count(), 0);
+      } else if (!reject) {
+        const ai = scenarioPage.locator('button.review-path');
+        if ((await ai.innerText()) === 'Use manual workflow') await ai.click();
       }
       if (name === 'zero-pay') {
         await card.getByRole('region', {name: 'Zero payment resolution'}).getByRole('combobox').waitFor();
         assert.equal(await approve.count(), 0);
         continue;
       }
-      await card.getByRole('button', { name: 'Review manually' }).click();
+      if (review && !await card.getByRole('button', { name: 'Review manually' }).count())
+        await scenarioPage.locator('.run-detail summary').filter({hasText: 'Review team'}).click();
+      else await card.getByRole('button', { name: 'Review manually' }).click();
       assert.equal(await approve.count(), Number(review), name);
       assert.equal(await card.getByRole('button', { name: 'Reserve funds' }).count(), 0, name);
       if (!reject)
-        await card.getByRole('button', { name: 'Escalate to selected specialist' }).waitFor();
+        await scenarioPage.getByRole('button', { name: 'Escalate to selected specialist' }).waitFor();
       if (name === 'possible-duplicate') {
         assert.ok(
           await card.getByRole('button', { name: 'Confirm separate encounter' }).isDisabled(),
@@ -1712,10 +1716,11 @@ operations: try {
   await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await closePlan();
+  assert.equal(await assist.count(), 0);
   const headerSize = () =>
-    p.locator('.ai-controls').evaluate((el) => [el.offsetWidth, el.offsetHeight]);
+    p.locator('.claim-summary').evaluate((el) => [el.offsetWidth, el.offsetHeight]);
   const enabledSize = await headerSize();
-  await assist.click();
+  await button('Use manual workflow').click();
   const nextCard = p.locator('.flow-detail .next-step');
   await nextCard.getByText('What happens next').waitFor();
   await checkEvidenceOrder(p);
@@ -1738,7 +1743,7 @@ operations: try {
   assert.equal(await button('Escalate with AI').count(), 0);
   assert.equal(await nextCard.getByText('AI recommendation').count(), 0);
   assert.deepEqual(await headerSize(), enabledSize);
-  await assist.click();
+  await button('Back to guidance').click();
   await nextCard.getByText('AI recommendation').waitFor();
   await checkEvidenceOrder(p);
   await nextCard.getByText('Escalate to Pricing.', { exact: true }).waitFor();

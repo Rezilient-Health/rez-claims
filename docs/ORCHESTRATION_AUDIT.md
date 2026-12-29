@@ -1,5 +1,36 @@
 # Guided assistance for claims · orchestration audit
 
+## December 29 · Role and scenario review
+
+The [scenario inventory](SCENARIO_INVENTORY.md) covers 323 decision keys across 22 detailed workflows and one platform overview. Of these, 155 require a human decision, 114 specify checks and 54 describe comparisons. The 52 Demo keys are included in those totals. These counts measure mapped decisions, not unique claims, live model calls or approved workflows. All 23 diagram revisions still require sign-off.
+
+The synthetic inventory contains 26 professional, 17 institutional and one dental input. The gated comparison profile holds 40 and routes four to review. Separate suites exercise 18 intake cases and 42 remittance cases. Two balanced remittance cases reach review and 40 negative cases stop. The 14 Operations walkthrough scenarios are a smaller, separate exercise.
+
+| Decision | Who acts | Evidence and stopping point |
+| --- | --- | --- |
+| Intake, controls and duplicates | Integration and Claims Review | Match envelope, submission and prior claim. Separate file replay from encounter review. Keep an ambiguous replacement or void held. |
+| Member and provider | Benefits | Compare identity, enrollment and dated roster to each service. Obtain missing records externally and record the response internally. Recheck before returning. |
+| Rate and modifier exceptions | Finance · Pricing | Compare service, setting, dates and modifier order to the approved schedule. Hold missing or ambiguous rates for correction. |
+| Zero payment or missing rule | Claims Review and Benefits | Identify rate versus plan cause. Request dated authority when missing. A returned specialist note alone cannot lift a hold. |
+| Complete pricing | Claims Review | Compare evidence and totals. Approve explicitly or refer through Review team. Skip generic investigations. |
+| Payer connection | Integration then Finance | Resolve missing routing or setup before reservation. Distinguish verified from active. Never copy an unrelated payer connection. |
+| Reservation and payout | Finance | Inspect account, available funds, payee and destination. Check an uncertain dispatch against the original trace before retrying. |
+| 835 publication and response | Integration | Check the document and reply controls independently of bank settlement. Investigate a rejection without resending funds. |
+| Settlement and recovery | Finance | Compare the trace, amount, ledger and remittance. Preserve original history when recording returns. Epic posting needs separate evidence. |
+
+### What still needs explicit coverage
+
+* The funding diagram covers reservation and authorization. The direct-test keys cover merchant testing. Neither proves the full organization onboarding and claim connector lifecycle. Add dedicated decision keys and reviewed diagrams for missing payer mapping, verification, activation, revocation and reassignment with outstanding reservations. Exercise wrong-organization, stale enrollment and simultaneous activation cases before rollout.
+* Integration is a queue view over admin tasks. Pricing is a Finance specialty. The decision library still uses legacy role names. Validate effective grants separately before treating a visible role as authority.
+* The recorded guidance and role checklists run locally. A comparison needs authorized current evidence before a model can add value. Keep approvals manual and require partner evidence for FinThrive acknowledgments and Epic posting. An unsupported format, missing contractual rule or unverified destination must remain blocked.
+
+### Verification
+
+Run `npm run test:guided` and `node scripts/workflow-coverage.mjs` for inventory and diagram checks. Run `node --test scripts/ledger-queue.test.mjs` for task ownership and concurrent remittance and settlement. Against a disposable browser database run `scripts/manual-roles-browser.mjs` and `scripts/isolated-operations.mjs` with Node. Check that switching review paths preserves the claim revision, only the responsible role receives guidance and a clean claim opens without an investigation prompt.
+
+## Historical findings
+
+
 **RP-1790 / RP-1738 · 20 December 2026 · revision 8c4a5ca · findings for review**
 
 The most valuable result of an investigation may be a precise explanation of why the claim cannot proceed. The reviewer needs the evidence checked, the missing fact, the responsible team and a way to resume when the fact arrives. A recorded checklist is useful for instructions. It cannot establish a contractual fact.

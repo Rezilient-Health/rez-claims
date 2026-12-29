@@ -300,7 +300,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
   const followUpTeam = c && !manualZero && !c.escalated && c.claim === 'HELD'
     && returnedReferral(c.reasons, c.updates);
   const showAssistance = !followUpTeam && !!canAssist && !pricingRecovery && !!c && (!manualZero || initialZeroReview(c)) &&
-    ['HELD', 'REVIEW'].includes(c.claim);
+    (c.claim === 'HELD' || (c.claim === 'REVIEW' && (c.escalated || c.reasons.length > 0)));
   const finance = role === 'finance' || role === 'sandbox';
   const operations = role === 'admin' || role === 'sandbox';
   const teamForm = c && !manualZero &&
@@ -940,7 +940,6 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                       )}
                     </JourneyHeader>
                   </section>
-                  {(showAssistance || (manualZero && canAssist)) && assistance.control}
                 </div>
                 <button
                   type="button"
@@ -1048,6 +1047,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                       )}
                       </>}
                     </LocalGuidance>
+                    {(showAssistance || (manualZero && canAssist)) && assistance.control}
                     {!holdReason && balances && c.payment === 'NONE' && c.claim === 'APPROVED' && (
                       <p>
                         Available funds · <b>{money(balances.available)}</b>

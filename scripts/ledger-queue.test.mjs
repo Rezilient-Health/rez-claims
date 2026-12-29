@@ -69,3 +69,25 @@ test('pending reassessment keeps independent evidence checks visible until each 
   assert.deepEqual(exceptionTeams(held), ['Reviewer']);
   assert.equal(claimTasks({ ...held, reassessmentPending: false })[0].title, 'Investigate hold');
 });
+
+test('role checklists follow the active payment and exchange tasks independently', async () => {
+  const { taskDecision } = await import('../apps/web/src/claimTasks.ts');
+  const { inventory } = await import('./scenario-inventory.mjs');
+  const library = new Map(inventory().decisions.map(row => [row.key, row.owner]));
+  for (const [payment, remit, expected] of [
+    ['NONE', 'NONE', ['local/reserve']],
+    ['AWAITING_FUNDS', 'NONE', ['local/replenish']],
+    ['RESERVED', 'NONE', ['local/review_payout']],
+    ['INITIATED', 'SENT', ['local/acknowledge', 'local/settle']],
+    ['SETTLED', 'ACKNOWLEDGED', ['local/reconcile']],
+    ['RECONCILED', 'ACKNOWLEDGED', []],
+  ]) {
+    const tasks = claimTasks({ ...claim, payment, remit, docs: [] });
+    assert.deepEqual(tasks.map(taskDecision).filter(Boolean), expected);
+    for (const t of tasks.filter(taskDecision)) {
+      assert.equal(library.get(taskDecision(t)), t.team === 'admin' ? 'Operations' : 'Finance');
+      assert.equal(taskDecision({ ...t, setup: true }), undefined);
+      assert.equal(taskDecision({ ...t, team: 'reviewer' }), undefined);
+    }
+  }
+});

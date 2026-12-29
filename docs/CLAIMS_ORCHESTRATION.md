@@ -1,6 +1,6 @@
 # Claims investigation orchestration
 
-The unit of work is one unresolved decision on one claim revision. A reviewer should be able to close the screen, switch off AI or hand off to another team without losing the finding. The claim and its audit history own that state.
+The unit of work is one unresolved decision on one claim revision. A reviewer should be able to close the screen, continue manually or hand off to another team without losing the finding. The claim and its audit history own that state.
 
 See the [scenario instructions and replay suite](GUIDED_ASSISTANCE.md) and [audit findings](ORCHESTRATION_AUDIT.md). The fixture adapter runs offline.
 

@@ -5,7 +5,8 @@ import { Icon } from './Icon.js';
 import { useState } from 'react';
 import { taskView } from './OperationsTeams.js';
 import { label } from './ReviewReason.js';
-import { blocksProgress, claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
+import { decisions } from './decisionLibrary.js';
+import { taskDecision, blocksProgress, claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
 import { traceBlocked } from './ReservationGroups.js';
 type Batch = LocalRuns[number];
 type Responsibility = ReturnType<typeof claimTasks>[number];
@@ -64,7 +65,7 @@ export function TaskPanel({
           return <div className="claim-blocker" key={message} role="group" aria-label={t.stage + ' responsibility'}>
             <div>
               <strong>Blocked pending {owner}</strong>
-              <p>{reason && <>{reason} · </>}{t.title}</p>
+              <p>{reason && <>{reason} · </>}<span>{t.title}</span></p>
             </div>
             <CopyFollowUp message={message} />
           </div>;
@@ -102,14 +103,17 @@ export function RoleStep({ claim, batch, role, fallback }: {
       <p>No action needed from you. You can still review the evidence and audit trail.</p>
     </> : <strong>Complete</strong>;
   }
+  const key = taskDecision(mine);
+  const check = key && decisions.instruction(key);
   const instructions: Record<string, string> = {
+    'Review pricing': 'Compare the billed amount, adjustments and payable amount with the effective schedule before approval.',
     'Verify run ledger': 'Compare the payment register with the bank postings. Resolve any difference before moving funds.',
     'Reserve funds': 'Compare the approved amount with available funds before reserving payment.',
     'Review payout': 'Check the reserved amount and provider before initiating the payout.',
     'Verify settlement': 'Match the bank confirmation to the payment trace and approved amount.',
     'Reconcile payment': 'Compare the settlement with the acknowledged 835 before reconciling.',
     'Follow up on return': 'Check the return reference in Payments. Keep the original settlement and 835 on file.',
-    'Match 835 response': 'Select the simulated clearinghouse response for this 835. A rejection blocks reconciliation.',
+    'Match 835 response': 'Match the reply to this published 835. A rejection blocks reconciliation.',
     'Confirm archived 835 reply': 'Compare the archived response with the published 835 before recording it.',
     'Investigate rejected 835': 'Review the rejection and original file. Do not repeat the bank payment.',
     'Await corrected 835 instructions': 'Keep the original file on hold until correction instructions arrive.',
@@ -117,5 +121,11 @@ export function RoleStep({ claim, batch, role, fallback }: {
   return <>
     <strong>{mine.title}</strong>
     <p>{instructions[mine.title] ?? (tasks.length === 1 ? fallback : 'Check the evidence for your team before continuing.')}</p>
+    {check && <details className="reply-evidence" key={key}>
+      <summary>What to verify</summary>
+      <p>{check.question}</p>
+      <p>Compare {check.evidence.join(', ')}.</p>
+      <p>If evidence is missing · {check.missing}.</p>
+    </details>}
   </>;
 }

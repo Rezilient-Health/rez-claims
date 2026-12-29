@@ -302,3 +302,25 @@ export function blocksProgress(t: Task, c: LocalClaim, paymentEvidenceBlocked: b
     default: return false;
   }
 }
+
+// Only the current task owner gets a checklist. Never inherit a payout
+// instruction when setup or an integrity hold replaces the payment task.
+export function taskDecision(t: Task) {
+  if (t.setup || !t.team) return;
+  if (t.team === 'reviewer' && t.title === 'Review pricing') return 'local/approve';
+  if (t.team === 'admin' && t.stage === 'Remittance') {
+    if (['Match 835 response', 'Confirm archived 835 reply'].includes(t.title)) return 'local/acknowledge';
+    if (t.title === 'Investigate rejected 835') return 'response/REJECTION_REVIEW';
+  }
+  if (t.team !== 'finance') return;
+  switch (t.title) {
+    case 'Reserve funds': return 'local/reserve';
+    case 'Check funding': return 'local/replenish';
+    case 'Review payout': return 'local/review_payout';
+    case 'Check bank confirmation': return 'local/initiate';
+    case 'Verify settlement': return 'local/settle';
+    case 'Verify run ledger': return 'response/RECONCILIATION';
+    case 'Reconcile payment': return 'local/reconcile';
+    case 'Follow up on return': return 'ops/review_return';
+  }
+}

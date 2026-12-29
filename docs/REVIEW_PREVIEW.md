@@ -113,7 +113,7 @@ This action records evidence only. It cannot authorize payment, resolve a hold, 
 
 ### Verify a saved comparison
 
-In Local Claims, turn on **AI assistance**, open the investigation and select **Show evidence**. Expand **Saved comparison** to see what matched, what differed and the reviewer’s finding. A possible duplicate uses the finding for its original intake pair. A zero-payment comparison still requires Pricing to check the dated rate.
+In Local Claims, open the investigation from Claim actions and select **Show evidence**. Expand **Saved comparison** to see what matched, what differed and the reviewer’s finding. A possible duplicate uses the finding for its original intake pair. A zero-payment comparison still requires Pricing to check the dated rate.
 
 In **Operations → Audit**, search for either full claim ID and open **Reviewer comparison**. A historical snapshot shows the states at confirmation. If a status changed, check the latest claim before acting. If verification fails, ask Operations to check the original receipts and review event. The app hides disputed comparison details and pauses assisted updates. Older comparisons without a recorded event link cannot be verified.
 

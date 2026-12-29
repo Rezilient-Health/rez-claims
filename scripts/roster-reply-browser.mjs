@@ -65,7 +65,7 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     await box.getByRole('link',{name:'Back to review queue'}).click();
     await page.waitForURL(url=>url.pathname==='/');
     await open();
-    await page.getByRole('switch').click();
+    await page.locator('button.review-path').click();
     await page.setViewportSize({width:320,height:900});
     await button('Claim actions').click();
     await box.getByText(/Specialist finding saved/).waitFor();
