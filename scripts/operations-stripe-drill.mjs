@@ -430,7 +430,9 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
         if (process.env.SCOPE_SHOTS) await card.screenshot({path:process.env.SCOPE_SHOTS + '/' + scenario + 'ready' + width + '.png'});
       }
       await card.getByRole('button', {name:'Confirm verification'}).click();
-      await card.getByText('Verified', {exact:true}).waitFor();
+      await card.getByText('Connection verified · Activation pending', {exact:true}).waitFor();
+      await card.getByText('Payment on hold', {exact:true}).waitFor();
+      await card.getByText(/Integration must activate it/).waitFor();
       await page.goto(new URL('/operations?tab=Claims&view=Integration',page.url()).href);
       const holds = page.getByRole('region', { name:'Payment connection queue' });
       await holds.getByText('Activate verified connection').waitFor();

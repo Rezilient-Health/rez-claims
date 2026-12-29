@@ -36,3 +36,12 @@
 .connection-selectors { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:12px }
 .ops .panel.payment-settings > p { padding:0 }
 .connection-step .route-checks { display:grid; gap:8px; line-height:1.5; overflow-wrap:anywhere; }
+
+.connection-payment-hold {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px;
+  background:#fff8e9; border-radius:10px; padding:14px 16px; line-height:1.5;
+}
+.connection-payment-hold strong { color:#844600 }
+.connection-payment-hold span { color:#435871; font-size:13px }
+.ops .payment-settings .connection-payment-hold p { flex-basis:100%; margin:0; padding:0 }
+.connection-summary header span[data-connection-state="verified"] { color:#844600; background:#fff2d8 }

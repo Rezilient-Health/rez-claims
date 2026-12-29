@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { SetupAdvice, setupDiagnostics, paymentChecks as required, paymentReadiness, setupChecklist, PaymentSetupBoard, type PaymentSetupCommand, localFundingExample } from '@rez-claims/contracts';
 import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
+import type { SetupHold } from './paymentRouting.js';
 import './paymentIntegrations.css';
 
 const path = '/api/payment-integrations';
@@ -11,7 +12,7 @@ type Action = Exclude<PaymentSetupCommand['action'],'fund'|'balance'>;
 const banks = { 'stripe-connect-test': 'Stripe Connect test', 'sandbox-bank': 'Test bank', 'sandbox-alternate': 'Alternate test bank' };
 const statuses = {
   new: 'Setup required', connected: 'Test required', failed: 'Test failed', tested: 'Finance review',
-  verified: 'Verified', selected: 'Selected for payments', disabled: 'Disabled',
+  verified: 'Connection verified · Activation pending', selected: 'Active for new payments', disabled: 'Disabled',
 };
 const outcomes = {
   connected: 'Connected', tested: 'Connection test passed', failed: 'Connection test failed',
@@ -19,14 +20,14 @@ const outcomes = {
 };
 const labels = {
   connect: 'Connect', reconnect: 'Reconnect', test: 'Test connection', verify: 'Verify readiness',
-  select: 'Use for new reservations', disable: 'Disable connection',
+  select: 'Activate connection', disable: 'Disable connection',
 };
 const guidance = {
   connect: 'Confirm the organization and masked destination before connecting this sandbox bank.',
   reconnect: 'Reconnect the same destination, then test access and repeat Finance review.',
   test: 'Check funding access and support for payouts, status, settlement and returns. No money moves.',
   verify: 'Compare the funding source and destination with the approved enrollment. Verify readiness only if all three checks pass.',
-  select: 'New reservations will use this connection. Existing payments stay with their original bank.',
+  select: 'Activate this connection for new reservations. Existing payments stay with their original bank. Finance must still authorize payment.',
   disable: 'This pauses new use and access to pending payments. Reconnection requires a new test and Finance review.',
 };
 export function usePaymentBoard(queryKey: string[], enabled = true) {
@@ -50,7 +51,7 @@ export function usePaymentBoard(queryKey: string[], enabled = true) {
 }
 class TemporaryReadFailure extends Error {}
 
-export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
+export function PaymentIntegrations({ role, hold }: { role: 'finance' | 'admin'; hold?: SetupHold }) {
   const query = usePaymentBoard(['operations', 'payment-routing', role]);
   const [params] = useSearchParams();
   const selected = params.get('connection') ?? '';
@@ -59,11 +60,12 @@ export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
     <Link className="connection-back" to={integration ? '/operations?tab=Claims&view=Integration' : '/operations?tab=Payments&view=Finance'}>
       ← {integration ? 'Integration work queue' : 'Finance queue'}
     </Link>
-    <PaymentSetupPanel key={selected} initial={selected} role={role} query={query} />
+    <PaymentSetupPanel key={selected} initial={selected} hold={hold} role={role} query={query} />
   </>;
 }
 
-export function PaymentSetupPanel({ role, connection, query, initial }: {
+export function PaymentSetupPanel({ role, connection, query, initial, hold }: {
+  hold?: SetupHold;
   initial?: string;
   role: 'finance' | 'admin'; connection?: string; query: ReturnType<typeof usePaymentBoard>;
 }) {
@@ -94,6 +96,13 @@ export function PaymentSetupPanel({ role, connection, query, initial }: {
     {list.isError ? <p role="alert">Unable to verify your connections. Refresh to try again.</p> :
       !list.data ? <p role="status">Checking connections…</p> :
       !list.data.length ? <p>No sandbox connections are assigned to your organizations.</p> : <>
+        {hold && hold.connection === row?.id && <div role="status" className="connection-payment-hold">
+          <strong>Payment on hold</strong>
+          <span>Claim {hold.claim.slice(0, 8).toUpperCase()} · Approved · {hold.owner}</span>
+          <p>{hold.title === 'Activate verified connection'
+            ? 'Finance verified the connection. Integration must activate it before Finance can reserve funds. Activation does not send a payment.'
+            : hold.reason}</p>
+        </div>}
         {!connection && !initial && (list.data.length > 1 || !row) && <div className="connection-selectors">
           {(accounts.length > 1 || !row) && <label>Funding account
             <select value={row?.account ?? ''} disabled={busy} onChange={e => {
@@ -193,7 +202,7 @@ function Connection({ row, finance, busy, save, diagnostic, focused, targeted }:
     <div className="connection-grid">
     <div className="connection-summary">
       <header><strong>{banks[row.provider]} · Sandbox</strong>
-        <span role="status">{statuses[row.status]}</span></header>
+        <span role="status" data-connection-state={row.status}>{statuses[row.status]}</span></header>
       {focused && row.stripe ? <p>{row.stripe.payer} · Account …{row.stripe.platformSuffix}<br/>Provider …{row.stripe.providerSuffix} · Recipient …{row.stripe.recipient}<br/>Test bank {row.destination}</p> : <>
       {row.stripe?.singleOperator && <p>One sandbox operator can complete setup and payment. Each step requires confirmation.</p>}
       <dl>
@@ -237,7 +246,7 @@ function Connection({ row, finance, busy, save, diagnostic, focused, targeted }:
         <div className="connection-actions">
           <button className="claim-button" disabled={busy} onClick={() => { choose(undefined); setChecks([false,false,false]); }}>Cancel</button>
           <button className="claim-button primary" disabled={busy || (choice === 'verify' && (row.stripe ? !stripeReview || !readiness.isSuccess : !checks.every(Boolean)))}
-            onClick={confirm}>Confirm {choice === 'verify' ? 'verification' : ({select:'selection', connect:'connection', reconnect:'reconnection', disable:'deactivation', test:'test'} as const)[choice]}</button>
+            onClick={confirm}>Confirm {choice === 'verify' ? 'verification' : ({select:'activation', connect:'connection', reconnect:'reconnection', disable:'deactivation', test:'test'} as const)[choice]}</button>
         </div>
       </> : <>
         {stripeReview ? <p>Check the payer balance, provider and bank automatically. No funds move.</p>

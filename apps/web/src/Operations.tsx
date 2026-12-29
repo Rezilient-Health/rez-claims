@@ -604,6 +604,10 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       }
     />
   );
+  const targetConnection = params.get('connection');
+  const selectedRoute = board.data?.rows.find(r => r.id === targetConnection);
+  const holdId = params.get('holdClaim') ?? selectedRoute?.stripe?.claim;
+  const activeHold = connectionPage && !stale && holdId ? holds.get(holdId) : undefined;
   const setupItems = [...holds.entries()].filter(([, h]) => h.owner === view);
   function resetTab() {
     selectPipeline('');
@@ -1925,7 +1929,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <PlanManager role={role} />}
-      {connectionPage && (role === 'admin' || role === 'finance') && <PaymentIntegrations role={role} />}
+      {connectionPage && (role === 'admin' || role === 'finance') && <PaymentIntegrations role={role}
+        hold={activeHold?.connection === targetConnection ? activeHold : undefined} />}
       {tab === 'Settings' && !connectionPage && (
         <SettingsMenu directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}

@@ -45,14 +45,14 @@ export function setupHold(board: PaymentSetupBoard, account: string, claim: stri
             ? 'The connection needs a successful test before Finance review.'
             : 'The payment account needs to be connected before funds can be reserved.';
   return {
-    title, reason,
+    title, reason, connection: row.id, claim,
     payer: row.stripe?.payer ?? row.organization,
     provider: row.stripe ? 'Stripe Connect' : 'Test bank',
     owner: finance ? 'Finance' : 'Integration',
     url:
       '/operations?tab=Settings&section=payments&view=' +
       (finance ? 'Finance' : 'Integration') +
-      ('&connection=' + row.id),
+      ('&connection=' + row.id + '&holdClaim=' + claim),
   };
 }
 

@@ -156,15 +156,15 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     }
     await capture('verify');
     await confirm.tap();
-    await panel.getByText('Verified', { exact: true }).waitFor();
+    await panel.getByText('Connection verified · Activation pending', { exact: true }).waitFor();
     viewer = admin;
     await page.goto(settings);
     await panel.getByRole('list', { name: 'Setup checklist' }).waitFor();
     assert.equal(await button('Setup guide').count(), 0);
     await panel.getByText(/Monitor pending payments/).waitFor();
-    await tap('Use for new reservations');
-    await tap('Confirm selection');
-    await panel.getByText('Selected for payments', { exact: true }).waitFor();
+    await tap('Activate connection');
+    await tap('Confirm activation');
+    await panel.getByText('Active for new payments', { exact: true }).waitFor();
     await panel.locator('summary').tap();
     await capture('selected');
     await tap('Disable connection');
