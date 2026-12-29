@@ -371,6 +371,7 @@ async function requireIndependentFinance(
   id: string,
   action: 'reserve' | 'initiate',
   employee?: EmployeeAudit,
+  solo = false,
 ) {
   const records = await tx.audit_events.findMany({
     where: { entity: 'local_claim', entity_id: id, action: { in: ['APPROVE', 'RESERVE'] } },
@@ -391,10 +392,10 @@ async function requireIndependentFinance(
       : reservations.length !== 1 ||
         !reservations[0]?.employee_id ||
         reservations[0].employee_role !== 'finance' ||
-        reservations[0].employee_id.toLowerCase() === reviewer.toLowerCase())
+        (solo ? reservations[0].employee_id !== employee.employeeId : reservations[0].employee_id.toLowerCase() === reviewer.toLowerCase()))
   )
     throw Error('EMPLOYEE_EVIDENCE_REQUIRED');
-  if (employee.employeeId.toLowerCase() === reviewer.toLowerCase()) throw Error('INDEPENDENT_FINANCE_REQUIRED');
+  if (solo ? employee.employeeId !== reviewer : employee.employeeId.toLowerCase() === reviewer.toLowerCase()) throw Error('INDEPENDENT_FINANCE_REQUIRED');
 }
 async function event(
   tx: Tx,
@@ -1196,6 +1197,9 @@ export function createLocalClaims(
         },
       ],
     });
+    const solo = bank?.kind === 'stored-payment-routes' && employee?.role === 'finance' &&
+      (command.action === 'reserve' || command.action === 'initiate') &&
+      await bank.solo(tx, batch_id, id, employee.employeeId, c.payment_connection);
     if (['approve', 'reserve', 'review_payout', 'propose_line'].includes(command.action))
       await requireClosedReview(tx, c, c.events);
     if (command.action === 'propose_line') {
@@ -1329,7 +1333,7 @@ export function createLocalClaims(
       state === 'APPROVED' &&
       ['NONE', 'AWAITING_FUNDS'].includes(payment)
     ) {
-      await requireIndependentFinance(tx, id, 'reserve', employee);
+      await requireIndependentFinance(tx, id, 'reserve', employee, solo);
       await verifyBank(tx, id);
       const group = {
         employerId: batch_id,
@@ -1379,7 +1383,7 @@ export function createLocalClaims(
       }
     } else if (action === 'initiate' && payment === 'RESERVED') {
       if (c.payment_connection !== connection) throw Error('BANK_MISMATCH');
-      await requireIndependentFinance(tx, id, 'initiate', employee);
+      await requireIndependentFinance(tx, id, 'initiate', employee, solo);
       await verifyBank(tx, id);
       // Restored bank conflicts can also leave a gap in the claim timeline.
       // Surface the Finance hold first, then require complete review before dispatch.
@@ -1505,7 +1509,7 @@ export function createLocalClaims(
         payment_state: payment,
         ...(action === 'reserve' && payment === 'RESERVED' && bank && bank.kind !== 'loopback-claims-bank'
           ? { payment_connection: bank.kind === 'stored-payment-routes'
-              ? await bank.reserve(tx, batch_id, id) : bank.reserve(batch_id) } : {}),
+              ? await bank.reserve(tx, batch_id, id, solo ? employee?.employeeId : undefined) : bank.reserve(batch_id) } : {}),
         remit_state: remit,
         reasons,
         version: { increment: 1 },

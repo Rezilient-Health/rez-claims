@@ -1,3 +1,4 @@
+import { Queue } from './Queue.js';
 import { OperationsPayout } from './OperationsPayout.js';
 import { PaymentIntegrations } from './PaymentIntegrations.js';
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
@@ -77,6 +78,7 @@ import { FileDetail } from './Intake.js';
 import { Icon } from './Icon.js';
 import './operations.css';
 const tabs = [
+  'Activity',
   'Overview',
   'Claims',
   'Patients',
@@ -632,6 +634,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
         ) : (
           <p role="alert">Patient history requires registry access.</p>
         ))}
+      {tab === 'Activity' && <Queue activity role={role} />}
       {tab === 'Overview' && (
         <>
           <div className="cards">
@@ -1164,8 +1167,10 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                           reason={reasons(r).length && !r.escalated
                             ? <ReviewBadge row={r} open={() => showNote(r)} /> : null}>
                           <span className="claim-event-title">{state} · {r.type === '837I' ? 'Institutional' : r.type === '837P' ? 'Professional' : 'Invalid file'}</span>
-                          <span className="claim-event-work">{relevant.map(t => taskView(t) === 'Integration'
-                            ? 'Integration · ' + t.title : taskLabel(t)).join(' · ')}</span>
+                          <span className="claim-event-work">{relevant.map(t => {
+                            const action = taskView(t) === 'Integration' ? 'Integration · ' + t.title : taskLabel(t);
+                            return scoped ? action : t.stage + ' · ' + action;
+                          }).join(' · ')}</span>
                           <span className="claim-event-meta">
                             {r.patientLinkProblems ? patientLinkSummary(r) : r.member || 'Member unavailable'}
                             {' · Run '}{short(r.batch)}
@@ -1270,6 +1275,12 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           )}
         </>
       )}
+      {tab === 'Payments' && simulation && (
+        <div className="payment-mode">
+          <strong>Local payments only</strong>
+          <span>Stripe dispatch is blocked. Switching teams cannot provide independent Finance approval.</span>
+        </div>
+      )}
       {paymentFocus && (
         <section className="panel claim-payment" tabIndex={-1} aria-label="Claim payment">
           {location.state?.fromReviewQueue && (
@@ -1284,6 +1295,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           )}
           {run && detail.isPending ? (
             <p role="status">Loading claim payment…</p>
+          ) : !stale && batch && c && focus && info && run === batch.id &&
+            c.receipt === focus.receipt && c.claim === 'REVIEW' && focus.claim === 'REVIEW' ? (
+            <>
+              <h2>Awaiting Claims Review</h2>
+              <p>Claims Review must approve this claim before Finance can check funds and authorize payment.</p>
+              <Link className="claim-button" to={path('Payments')}>Payment batches</Link>
+            </>
           ) : !payment || !batch || !focus || !c || !info || !paymentCurrent || stale ? (
             <>
               <h2>Payment unavailable</h2>

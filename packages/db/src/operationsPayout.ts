@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { LocalReview, type OperationsGrant, type PaymentSetupBoard } from '@rez-claims/contracts';
 import type { BankPort, BankRecord, Payout } from '@rez-claims/domain';
 import type { PrismaClient, Prisma } from './generated/prisma/client.js';
@@ -8,6 +9,7 @@ type Receipt = { id: string; status: 'pending' | 'in_transit' | 'paid' | 'failed
 type Event = { stage: Stage; reference: string | null; recorded: Date };
 export type OperationsGateway = {
   offline?: true;
+  fund(cents: number): Promise<string>;
   bank: BankPort;
   payout: {
     funds(): Promise<number>;
@@ -26,9 +28,69 @@ export function operationsPayout(
 ) {
   const { claim, batch, amount, schedule, billingNpi } = grant;
   const instruction = Object.freeze({ clientReference: reference, amountCents: amount });
+  let checked = false;
   let balance: number | null = null;
 
+  const platform = createHash('sha256').update(grant.platform).digest('hex');
+  const { organization, group, payer, fundingCents } = grant;
+  type Tx = Prisma.TransactionClient;
+  async function checkOwner(tx: Tx) {
+    const match = await tx.$queryRaw<unknown[]>`
+      SELECT 1 FROM sandbox_payer_batches b JOIN sandbox_payer_accounts a USING(platform_hash)
+      WHERE b.batch=${batch}::uuid AND a.platform_hash=${platform}
+        AND a.organization=${organization} AND a.employer_group=${group} AND a.payer=${payer}`;
+    if (match.length !== 1) throw mismatch();
+  }
+  async function bind(tx: Tx) {
+    await tx.$executeRaw`INSERT INTO sandbox_payer_accounts(platform_hash,organization,employer_group,payer)
+      VALUES (${platform},${organization},${group},${payer}) ON CONFLICT DO NOTHING`;
+    await tx.$executeRaw`INSERT INTO sandbox_payer_batches(batch,platform_hash)
+      VALUES (${batch}::uuid,${platform}) ON CONFLICT DO NOTHING`;
+    await checkOwner(tx);
+  }
+  const funding = (tx: Tx) => tx.$queryRaw<
+    { stage: 'confirmed' | 'requested'; reference: string | null }[]
+  >`
+    SELECT stage, reference FROM sandbox_funding_events WHERE claim_id=${claim}::uuid
+      AND connection=${connection}::uuid ORDER BY stage`;
+  async function prepare(tx: Tx, employee: string, cents: number) {
+    const row = await validate(tx, claim);
+    const approvals = await tx.audit_events.findMany({
+      where: { entity: 'local_claim', entity_id: claim, action: 'APPROVE' },
+    });
+    if (
+      !grant.authorized ||
+      !fundingCents ||
+      cents !== fundingCents ||
+      row.claim_state !== 'APPROVED' ||
+      row.payment_state !== 'NONE' ||
+      row.payment_connection ||
+      approvals.length !== 1 ||
+      !approvals[0]?.employee_id ||
+      approvals[0].employee_role !== 'reviewer' ||
+      (approvals[0].employee_id.toLowerCase() === employee.toLowerCase() && employee !== grant.sandboxOperator) ||
+      (await funding(tx)).length
+    )
+      throw mismatch();
+    await logFunding(tx, employee, cents, null);
+  }
+  async function logFunding(tx: Tx, employee: string, cents: number, ref: string | null) {
+    const stage = ref ? 'confirmed' : 'requested';
+    await tx.$executeRaw`INSERT INTO sandbox_funding_events(claim_id,connection,stage,cents,employee,reference)
+      VALUES (${claim}::uuid,${connection}::uuid,${stage},${cents},${employee}::uuid,${ref})`;
+    await tx.audit_events.create({
+      data: {
+        entity: 'local_claim',
+        entity_id: claim,
+        employee_id: employee,
+        employee_role: 'finance',
+        actor: 'sandbox finance',
+        action: 'STRIPE_TEST_FUNDING_' + stage.toUpperCase(),
+      },
+    });
+  }
   async function validate(tx: Prisma.TransactionClient, id: string, reserved = false) {
+    await checkOwner(tx);
     if (id !== claim) throw mismatch();
     const row = await tx.local_claims.findUniqueOrThrow({ where: { id } });
     const review = LocalReview.parse(row.review);
@@ -112,6 +174,7 @@ export function operationsPayout(
 
   async function availableCents() {
     balance = null;
+    await checkOwner(db);
     await gateway.payout.funds();
     balance = await gateway.bank.availableCents();
     return balance;
@@ -148,6 +211,7 @@ export function operationsPayout(
       if (events.length) throw Error('BANK_OUTCOME_UNKNOWN');
       if (!issue) return null;
       ready();
+      if ((await funding(db))[0]?.stage === 'requested') throw Error('BANK_OUTCOME_UNKNOWN');
       if ((await availableCents()) < amount) throw Error('AWAITING_FUNDS');
       await record('sending');
       balance = null;
@@ -173,15 +237,43 @@ export function operationsPayout(
     return result(payout.status === 'paid' ? 'SETTLED' : 'ACCEPTED');
   }
   return {
+    singleOperator: (employee: string, id = claim) =>
+      grant.authorized && id === claim && !!employee && employee === grant.sandboxOperator,
+    async checkBalance() {
+      checked = false;
+      await availableCents();
+      checked = true;
+    },
+    requireBalance() {
+      if (!checked || balance === null || balance < amount) throw Error('AWAITING_FUNDS');
+    },
+    bind,
     validate,
+    prepare,
+    async checkShortfall() {
+      if ((await availableCents()) >= amount) throw mismatch();
+    },
+    async fund(employee: string, cents: number) {
+      balance = null;
+      const ref = await gateway.fund(cents);
+      await db.$transaction((tx) => logFunding(tx, employee, cents, ref));
+      await availableCents();
+      checked = true;
+    },
     async report(tx: Prisma.TransactionClient): Promise<Status> {
       const row = await tx.local_claims.findUniqueOrThrow({ where: { id: claim } });
+      const event = (await funding(tx))[0];
       return {
+        payer,
+        platformSuffix: grant.platform.slice(-4),
+        fundingCents: fundingCents ?? null,
+        fundingState: event?.stage ?? 'none',
+        fundingRef: event?.reference ? 'pi_…' + event.reference.slice(-4) : null,
         offline: gateway.offline === true,
         claim,
         schedule,
         amount,
-        available: balance,
+        available: grant.sandboxOperator && !checked ? null : balance,
         enabled: grant.authorized,
         bound: row.payment_connection === connection,
         providerSuffix: billingNpi.slice(-4),

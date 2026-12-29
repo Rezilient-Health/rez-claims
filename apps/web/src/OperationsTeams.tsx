@@ -2,27 +2,19 @@ import type { CaseRow, Operator } from '@rez-claims/contracts';
 import { Link } from 'react-router-dom';
 import { claimTasks } from './claimTasks.js';
 
-// Only the most frequent destinations belong on the workspace bar.
-const sections = {
-  'All teams': ['Exceptions'],
-  Integration: ['Files', 'Exceptions'],
-  Operations: ['Exceptions', 'Reports'],
-  Benefits: ['Benefits', 'Patients'],
-  'Claims Review': ['Exceptions', 'Files'],
-  Finance: ['Payments', 'Reports'],
-};
+const teamViews = ['All teams', 'Integration', 'Operations', 'Benefits', 'Claims Review', 'Finance'] as const;
+export type TeamView = typeof teamViews[number];
+
 const tools = [
-  ['Claim processing', ['Files', 'Exceptions', 'Payments']],
+  ['Claim processing', ['Overview', 'Claims', 'Files', 'Exceptions', 'Payments']],
   ['Coverage and rates', ['Patients', 'Employers', 'Benefits', 'Reference data']],
   ['Reporting and audit', ['Reports', 'Audit']],
   ['Administration', ['Settings', 'Access', 'Tests']],
 ] as const;
 
-export type TeamView = keyof typeof sections;
-export const teamViews = Object.keys(sections) as TeamView[];
-
 export function teamView(role: Operator, requested: string | null): TeamView {
-  if (requested && Object.hasOwn(sections, requested)) return requested as TeamView;
+  const match = teamViews.find(team => team === requested);
+  if (match) return match;
   switch (role) {
     case 'reviewer': return 'Claims Review';
     case 'pricing':
@@ -65,62 +57,95 @@ export function OperationsTeams({ view, tab, visible, reset, navigate, counts, s
   pendingTeam: TeamView | undefined;
   stale: boolean;
 }) {
-  const primary = ['Overview', 'Claims', ...sections[view], 'Audit'].filter(t => visible.includes(t));
+  const queue = (team: TeamView) => ({ tab: 'Claims', view: team });
+  const destinations = {
+    Operations: { tab: 'Overview', view: 'All teams' },
+    'Benefits & Claims': queue(view === 'Benefits' ? 'Benefits' : 'Claims Review'),
+    Finance: { tab: 'Payments', view: 'Finance' },
+    Activity: { tab: 'Activity', view: 'All teams' },
+    Pipeline: queue('All teams'),
+    Settings: { tab: 'Settings', view: 'All teams' },
+  };
+  type Area = keyof typeof destinations;
+  function area(): Area {
+    if (['Settings', 'Access', 'Tests', 'Reference data', 'Employers'].includes(tab)) return 'Settings';
+    if (['Activity', 'Audit'].includes(tab)) return 'Activity';
+    if (tab === 'Claims' && view === 'All teams') return 'Pipeline';
+    if (tab === 'Payments' || (view === 'Finance' && ['Claims', 'Reports', 'Exceptions'].includes(tab))) return 'Finance';
+    if (['Benefits', 'Patients'].includes(tab) ||
+        (['Claims', 'Exceptions'].includes(tab) && ['Benefits', 'Claims Review'].includes(view))) return 'Benefits & Claims';
+    return 'Operations';
+  }
+  const active = area();
+  const menus: Record<Area, string[]> = {
+    Operations: ['Overview', 'Claims', 'Files', 'Exceptions', 'Reports'],
+    'Benefits & Claims': ['Claims', 'Benefits', 'Patients', 'Exceptions'],
+    Finance: ['Payments', 'Claims', 'Reports'],
+    Activity: ['Activity', 'Audit'],
+    Pipeline: ['Claims'],
+    Settings: ['Settings', 'Reference data', 'Employers', 'Access', 'Tests'],
+  };
+  const primary = menus[active].filter(t => visible.includes(t));
   const more = visible.filter(t => !primary.includes(t));
-  const destination = (section: string, team = view) =>
-    new URLSearchParams({ tab: section, view: team });
-  function select(section: string, team = view) {
-    reset();
-    navigate(destination(section, team));
+  function target(section: string) {
+    let team = view;
+    if (section === 'Payments') team = 'Finance';
+    if (section === 'Claims' && active === 'Benefits & Claims' && team !== 'Benefits') team = 'Claims Review';
+    if (section === 'Claims' && active === 'Finance') team = 'Finance';
+    return new URLSearchParams({ tab: section, view: team });
   }
   const title = (section: string) => {
     switch (section) {
-      case 'Overview': return 'Pipeline';
-      case 'Claims': return view === 'All teams' ? 'All claims' : 'Team queue';
+      case 'Claims': return target(section).get('view') === 'All teams' ? 'All claims' : 'Team queue';
       case 'Benefits': return 'Plan rules';
+      case 'Activity': return 'Recent activity';
+      case 'Settings': return 'Configuration';
       default: return section;
     }
   };
   const options = (tabs: string[]) =>
     tabs.map(t => <option key={t} value={t}>{title(t)}</option>);
-  const groups = tools.map(([label, items]) => {
+  const groups = [...tools, ['History', ['Activity']] as const].map(([label, items]) => {
     const entries = items.filter(t => more.includes(t));
     return entries.length ? <optgroup key={label} label={label}>{options(entries)}</optgroup> : null;
   });
   return (
     <nav className="operations-nav" aria-label="Operations">
-      <label className="team-view">
-        Team view
-        <select value={view} onChange={e => select('Claims', e.target.value as TeamView)}>
-          {teamViews.map(team => (
-            <option key={team} value={team}>
-              {team}{team !== 'All teams' && team !== pendingTeam && !stale ? ' · ' + (counts.get(team) ?? 0) : ''}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="section-view">
-        Workspace
-        <select className="operation-picker" aria-label="Operations section"
-          value={visible.includes(tab) ? tab : ''} onChange={e => select(e.target.value)}>
-          <option value="" disabled>Choose section</option>
-          <optgroup label={view}>{options(primary)}</optgroup>
+      <div className="workspace-tabs">
+        {(Object.keys(destinations) as Area[]).map(name =>
+          <Link key={name} to={'/operations?' + new URLSearchParams(destinations[name])}
+            onClick={reset} aria-current={name === active ? 'location' : undefined}>{name}</Link>)}
+      </div>
+      <div className="workspace-tools">
+        <label className="team-view">
+          Team view
+          <select value={view} onChange={e => { reset(); navigate(new URLSearchParams(queue(e.target.value as TeamView))); }}>
+            {teamViews.map(team => (
+              <option key={team} value={team}>
+                {team}{team !== 'All teams' && team !== pendingTeam && !stale ? ' · ' + (counts.get(team) ?? 0) : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="section-view">
+          Section
+          <select className="operation-picker" aria-label="Operations section"
+            value={visible.includes(tab) ? tab : ''} onChange={e => { reset(); navigate(target(e.target.value)); }}>
+            <option value="" disabled>Choose section</option>
+            <optgroup label={active}>{options(primary)}</optgroup>
+            {groups}
+          </select>
+        </label>
+        {primary.map(t => (
+          <Link key={t} to={'/operations?' + target(t)} onClick={reset}
+            aria-current={t === tab ? 'page' : undefined}>{title(t)}</Link>
+        ))}
+        <select className="operations-more" aria-label="More sections"
+          value="" onChange={e => { reset(); navigate(target(e.target.value)); }}>
+          <option value="" disabled>More tools</option>
           {groups}
         </select>
-      </label>
-      {primary.map(t => (
-        <Link key={t} to={'/operations?' + destination(t)} onClick={reset}
-          aria-current={t === tab ? 'page' : undefined}>
-          {title(t)}
-        </Link>
-      ))}
-      {!!more.length && (
-        <select className="operations-more" data-active={more.includes(tab)} aria-label="More sections"
-          value={more.includes(tab) ? tab : ''} onChange={e => select(e.target.value)}>
-          <option value="" disabled>Tools</option>
-          {groups}
-        </select>
-      )}
+      </div>
     </nav>
   );
 }

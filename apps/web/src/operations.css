@@ -906,6 +906,17 @@
   }
 }
 
+.ops .payment-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  color: #294c73;
+  background: #e1edff;
+  line-height: 1.5;
+}
 .ops .operations-nav {
   height: auto;
   order: initial;
@@ -937,31 +948,41 @@
   color: var(--rez-primary);
 }
 .ops .operations-nav .section-view { display: none; }
+.ops .workspace-tabs, .ops .workspace-tools {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ops .workspace-tabs { border-bottom: 1px solid #d9e4ef; padding-bottom: 8px; }
 .ops .operations-nav a {
-  height: auto;
-  border: none;
   min-height: 44px;
   padding: 0 12px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   border-radius: 8px;
   font-weight: 600;
   color: #47617d;
 }
+.ops .workspace-tabs a:last-child, .ops .operations-more { margin-left: auto; }
 .ops .operations-nav a:hover { background: #f1f6fc; }
-.ops .operations-nav a[aria-current], .ops .operations-more[data-active=true] {
-  color: #174bcb;
-  background: #eaf2ff;
-}
-.ops .operations-more { margin-left: auto; }
+.ops .operations-nav a[aria-current=page] { color: #174bcb; background: #eaf2ff; }
+.ops .operations-nav a[aria-current=location] { color: white; background: var(--rez-primary); }
 @media (max-width: 1060px) {
-  .ops .operations-nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .ops .workspace-tools { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
   .ops .operations-nav .section-view, .ops .operations-nav .team-view { display: grid; gap: 5px; }
   .ops .operations-nav select { width: 100%; font-size: 14px; }
-  .ops .operations-nav a, .ops .operations-nav .operations-more { display: none; }
+  .ops .workspace-tools a, .ops .operations-nav .operations-more { display: none; }
+}
+@media (max-width: 800px) {
+  .ops .workspace-tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .ops .workspace-tabs a { text-align: center; padding: 3px; font-size: 13px; }
+  .ops .workspace-tabs a:last-child { margin-left: 0; }
 }
 @media (max-width: 440px) {
-  .ops .operations-nav { grid-template-columns: minmax(0,1fr); }
+  .ops .workspace-tools { grid-template-columns: minmax(0,1fr); }
   .ops .operations-nav .section-view, .ops .operations-nav .team-view {
     grid-template-columns: 76px minmax(0,1fr);
   }

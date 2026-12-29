@@ -6,12 +6,12 @@ import { generateKeyPair, SignJWT } from 'jose';
 import { createApiServer, syntheticEmployeeAccess } from '@rez-claims/api';
 
 // Ephemeral issuer for the disposable drill. No credential endpoint or persistent key.
-export async function operatorLab(store) {
+export async function operatorLab(store, sandboxOperator) {
   const { publicKey, privateKey } = await generateKeyPair('ES256');
   const issuer = 'https://synthetic.invalid';
   const audience = 'rez-claims-demo';
   const sessions = new Map();
-  async function issue(role, overrides = {}, employeeId = randomUUID()) {
+  async function issue(role, overrides = {}, employeeId = sandboxOperator ?? randomUUID()) {
     const sub = randomUUID(),
       jti = randomUUID();
     const now = Math.floor(Date.now() / 1000);

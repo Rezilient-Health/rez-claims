@@ -161,13 +161,22 @@ await browserSandbox((lab) =>
       await search.waitFor();
       assert.equal(await search.inputValue(), 'zero-pay');
       const nav = page.getByRole('navigation', { name: 'Operations' });
+      const workspaces = ['Operations', 'Benefits & Claims', 'Finance', 'Activity', 'Pipeline', 'Settings'];
       const shortcuts = {
-        Integration: ['Files', 'Exceptions'],
-        Operations: ['Exceptions', 'Reports'],
-        Benefits: ['Plan rules', 'Patients'],
-        Finance: ['Payments', 'Reports'],
-        'Claims Review': ['Exceptions', 'Files'],
+        Integration: ['Overview', 'Team queue', 'Files', 'Exceptions', 'Reports'],
+        Operations: ['Overview', 'Team queue', 'Files', 'Exceptions', 'Reports'],
+        Benefits: ['Team queue', 'Plan rules', 'Patients', 'Exceptions'],
+        Finance: ['Payments', 'Team queue', 'Reports'],
+        'Claims Review': ['Team queue', 'Plan rules', 'Patients', 'Exceptions'],
       };
+      for (const [index, section] of ['Overview', 'Claims', 'Payments', 'Activity', 'Claims', 'Settings'].entries()) {
+        const link = nav.getByRole('link', { name: workspaces[index], exact: true });
+        await link.click();
+        await page.waitForURL(url => url.searchParams.get('tab') === section);
+        assert.equal(await link.getAttribute('aria-current'), 'location');
+        if (section === 'Activity') await page.getByRole('heading', { name: 'Recent claim activity' }).waitFor();
+        if (index === 4) assert.equal(await page.getByLabel('Team view').inputValue(), 'All teams');
+      }
       for (const view of views) {
         await page.getByLabel('Team view').selectOption(view);
         await page.getByRole('heading', { name: new RegExp(view + ' claims') }).waitFor();
@@ -177,11 +186,12 @@ await browserSandbox((lab) =>
           await page.setViewportSize({ width, height: 760 });
           const picker = nav.getByLabel('Operations section');
           assert.equal(await picker.isVisible(), width < 1280);
-          const expected = ['Pipeline', 'Team queue', ...shortcuts[view], 'Audit'];
+          const expected = shortcuts[view];
+          assert.deepEqual(await nav.locator('.workspace-tabs a').allTextContents(), workspaces);
           assert.deepEqual(await picker.locator('optgroup').first().locator('option').allTextContents(), expected);
-          if (width === 1280) assert.deepEqual(await nav.getByRole('link').allTextContents(), expected);
+          if (width === 1280) assert.deepEqual(await nav.locator('.workspace-tools a').allTextContents(), expected);
           const choices = await picker.locator('option:not(:disabled)').evaluateAll(nodes => nodes.map(n => n.value));
-          assert.equal(choices.length, 14);
+          assert.equal(choices.length, 15);
           assert.equal(new Set(choices).size, choices.length);
           assert.ok(await nav.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
         }

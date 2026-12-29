@@ -1,4 +1,4 @@
-import { reservationAudit } from './reservationAudit.js';
+import { reservationAudit, sandboxSigner } from './reservationAudit.js';
 import { syntheticApprover } from '@rez-claims/domain';
 import { Prisma } from './generated/prisma/client.js';
 
@@ -87,7 +87,7 @@ export async function bankFindings(
       SELECT (${reservationAudit}) AND (d.claim_id IS NULL OR EXISTS (
         SELECT FROM audit_events reviewer WHERE reviewer.entity='local_claim'
           AND reviewer.entity_id=c.id AND reviewer.action='APPROVE'
-          AND reviewer.employee_id<>d.employee_id)) AS valid
+          AND (reviewer.employee_id<>d.employee_id OR d.employee_id IN (${sandboxSigner})))) AS valid
     ) approval
     LEFT JOIN LATERAL (
       SELECT count(*) FILTER (WHERE action='BANK_DISPATCH_AUTHORIZED') AS authorizations,

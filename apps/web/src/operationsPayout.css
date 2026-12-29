@@ -67,3 +67,64 @@
   width: 100%;
   min-height: 44px;
 }
+
+.ops-payout .payer-path,
+.ops-payout .payment-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+.ops-payout .payer-path div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  background: white;
+  border-radius: 9px;
+}
+.ops-payout .payer-path small {
+  color: #45607f;
+}
+.ops-payout .payment-steps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+}
+.ops-payout .payment-steps li {
+  padding: 8px;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 13px;
+  color: #47617d;
+}
+.ops-payout .payment-steps li[aria-current] {
+  background: #062448;
+  color: white;
+}
+.ops-payout .payment-steps li[data-done='true'] {
+  background: #d8f3e5;
+  color: #105039;
+}
+.ops-payout summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #1646ba;
+  padding: 12px 0;
+}
+.ops-payout .fund-confirm {
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 620px) {
+  .ops-payout .payer-path {
+    grid-template-columns: 1fr;
+  }
+  .ops-payout .payer-path div {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .ops-payout .payment-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

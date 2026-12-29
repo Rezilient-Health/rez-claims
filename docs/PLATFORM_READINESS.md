@@ -11,7 +11,7 @@
 
 ### Review Operations by team
 
-Use [Team view](OPERATIONS_WORKSPACE.md#team-views) to open Integration, Operations, Benefits, Claims Review or Finance. Check that **Pipeline** still shows the shared overview. Open **Team queue** and inspect one claim before changing teams. On mobile use **Workspace**. Only permitted sessions have the separate **Audit** tab. Verify that changing the view cannot expand access or move a task to another owner.
+Use [Team view](OPERATIONS_WORKSPACE.md#team-views) to open Integration, Operations, Benefits, Claims Review or Finance. Check that **Pipeline** shows claim stages, assigned roles and actions across teams. Open **Team queue** and inspect one claim before changing teams. On mobile use **Section**. Only permitted sessions have **Activity → Audit**. Verify that changing the view cannot expand access or move a task to another owner.
 
 ## Evidence boundaries
 

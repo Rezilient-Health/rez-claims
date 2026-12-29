@@ -18,17 +18,17 @@ Benefits checks missing, conflicting or expired coverage and failed eligibility 
 | Claims Review | Review, holds and specialist findings | Reviewer |
 | Finance | Pricing, payments and reconciliation | Pricing or Finance |
 
-Sandbox and observer sessions start with **All teams**. Integration uses existing permissions. Pricing and Finance retain separate action permissions. Switching views changes the list and navigation only. **Pipeline** opens the shared overview. **Team queue** opens the selected team's assignments and becomes **All claims** in the All teams view. The other shortcuts follow the work.
+Sandbox and observer sessions start with **All teams**. Integration uses existing permissions. Pricing and Finance retain separate action permissions. Switching views changes the list and navigation only. The five workspaces share one set of claim records.
 
-| Team | Shortcuts |
+| Workspace | Start here |
 | --- | --- |
-| Integration | Files, Exceptions |
-| Operations | Exceptions, Reports |
-| Benefits | Plan rules, Patients when authorized |
-| Claims Review | Exceptions, Files |
-| Finance | Payments, Reports |
+| Operations | Check volume and alerts, then open Files or Exceptions. Choose Integration for transport tasks. |
+| Benefits & Claims | Start with Claims Review or select Benefits for coverage work. Use Plan rules and the permitted patient registry for evidence. |
+| Finance | Open Payments, the team queue or Reports. The no-sign-in workspace can only exercise local payments. Team selection cannot authorize Stripe dispatch. |
+| Activity | Review recent claim events. Administrators, observers and sandbox sessions can also open Audit. |
+| Pipeline | Search across teams for a claim. Review each current stage, responsible role and next action, then open the claim for its history. |
 
-**Audit** appears separately for administrators, observers and sandbox sessions. Use **Tools** for other permitted sections grouped by claim processing, coverage and rates, reporting and audit, and administration. On smaller screens choose **Team view** and **Workspace**. The same permissions apply to bookmarked pages.
+**Settings** groups configuration, reference data, employer administration, access and tests. **More tools** lists other sections. On smaller screens use **Section**. Bookmarks and workspace shortcuts enforce the same permissions.
 
 Open a claim by selecting its row or pressing Enter. Recent activity opens the same review. Back to Claims restores the last search, status and page in that session. Specialist alerts can open exception, replay or payment evidence directly. Return to alerts to resume the same page.
 

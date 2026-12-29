@@ -6,7 +6,7 @@ import './paymentIntegrations.css';
 
 const path = '/api/payment-integrations';
 type Row = PaymentSetupBoard[number];
-type Action = PaymentSetupCommand['action'];
+type Action = Exclude<PaymentSetupCommand['action'],'fund'|'balance'>;
 const banks = { 'stripe-connect-test': 'Stripe Connect test', 'sandbox-bank': 'Test bank', 'sandbox-alternate': 'Alternate test bank' };
 const statuses = {
   new: 'Setup required', connected: 'Test required', failed: 'Test failed', tested: 'Finance review',
@@ -52,7 +52,7 @@ export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
     },
     onSettled: async () => { await list.refetch(); },
   });
-  const row = selected ? list.data?.find(item => item.id === selected) : list.data?.[0];
+  const row = selected ? list.data?.find(item => item.id === selected) : list.data?.find(item => item.stripe?.singleOperator) ?? list.data?.[0];
   const accounts = [...new Map(list.data?.map(item => [item.account, item.organization])).entries()];
   const connections = list.data?.filter(item => item.account === row?.account) ?? [];
   const busy = update.isPending || list.isFetching;
@@ -100,7 +100,9 @@ function Connection({ row, finance, busy, save, diagnostic }: {
   const evidence = paymentReadiness(row, finance ? 'finance' : 'admin');
   const { action, conflict, missing } = evidence;
   const owner = evidence.owner === 'finance' ? 'Finance' : 'Integration admin';
-  const instructions = setupChecklist(evidence);
+  const instructions = row.stripe?.singleOperator && row.status === 'tested' && !finance && !evidence.conflict
+    ? ['Open Finance to verify the funding account and destination.', 'Return here to select the verified account.']
+    : setupChecklist(evidence);
   const submit = useWorkspaceSubmit();
   const advice = useMutation({
     ...immediateCommand,
@@ -136,9 +138,11 @@ function Connection({ row, finance, busy, save, diagnostic }: {
     <div className="connection-summary">
       <header><strong>{banks[row.provider]} · Sandbox</strong>
         <span role="status">{statuses[row.status]}</span></header>
+      {row.stripe?.singleOperator && <p>One sandbox operator can complete setup and payment. Each step requires confirmation.</p>}
       <dl>
         <div><dt>Funding account</dt><dd>{row.organization} · {row.account.slice(0, 8)}</dd></div>
-        <div><dt>Provider</dt><dd>{localFundingExample.payee}</dd></div>
+        {row.stripe ? <div><dt>Payer · Stripe account</dt><dd>{row.stripe.payer} · …{row.stripe.platformSuffix}</dd></div> :
+          <div><dt>Provider</dt><dd>{localFundingExample.payee}</dd></div>}
         {row.stripe && <><div><dt>Claim</dt><dd>{row.stripe.claim.slice(0,8)}</dd></div>
           <div><dt>Provider NPI · Recipient</dt><dd>…{row.stripe.providerSuffix} · …{row.stripe.recipient}</dd></div></>}
         <div><dt>Destination</dt><dd>{row.destination}</dd></div>

@@ -10,7 +10,7 @@ type Settings = {
 
 // Fixed sandbox transfer and optional payout. No claim or bank details from the browser.
 export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
-  return stripeTransport(config, send, 100);
+  return rehearsalTransport(config, send, 100);
 }
 
 // The scheduled-amount path is isolated from configured Stripe credentials.
@@ -24,7 +24,7 @@ export function stripeClaimFixture(payment: Payout, send: typeof fetch) {
     send === globalThis.fetch
   )
     throw Error('INVALID_TEST_TRANSFER');
-  return stripeTransport(
+  return rehearsalTransport(
     {
       key: 'sk_test_' + 'x'.repeat(24),
       account: 'acct_SyntheticOnly',
@@ -37,13 +37,18 @@ export function stripeClaimFixture(payment: Payout, send: typeof fetch) {
   );
 }
 
+function rehearsalTransport(config: Settings, send: typeof fetch, cents: number) {
+  const { bank, reference, recipient, payout } = stripeTransport(config, send, cents);
+  return { bank, reference, recipient, ...(payout ? { payout } : {}) };
+}
+
 // Only the managed Operations host supplies this immutable test instruction.
 export function stripeOperations(config: Settings & { platform: string; testBank: string }, cents: number, send: typeof fetch = fetch) {
   if (!Number.isSafeInteger(cents) || cents <= 0 || !/^acct_[a-zA-Z0-9]{8,}$/.test(config.platform) ||
       config.account === config.platform || !config.testBank) throw Error('INVALID_TEST_CONFIGURATION');
   const route = stripeTransport(config, send, cents, config.platform);
   if (!route.payout) throw Error('INVALID_TEST_CONFIGURATION');
-  return { bank: route.bank, payout: route.payout };
+  return { bank: route.bank, payout: route.payout, fund: route.fund };
 }
 
 function stripeTransport(config: Settings, send: typeof fetch, cents: number, platform?: string) {
@@ -66,7 +71,7 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
   async function request(path: string, body?: URLSearchParams, connected = false) {
     const headers = new Headers({ authorization: 'Bearer ' + key });
     if (connected) headers.set('Stripe-Account', account);
-    if (body) headers.set('Idempotency-Key', connected ? group + '-payout' : group);
+    if (body) headers.set('Idempotency-Key', connected ? group + '-payout' : path === 'payment_intents' ? group + '-fund' : group);
     const response = await send('https://api.stripe.com/v1/' + path, {
       headers,
       redirect: 'error',
@@ -133,6 +138,23 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
     if (!usd.length) return 0;
     if (usd.length !== 1 || !Number.isSafeInteger(usd[0].amount)) throw Error('INVALID_TEST_BALANCE');
     return Math.max(0, usd[0].amount);
+  }
+  async function fund(amount: number) {
+    if (!platform || !Number.isSafeInteger(amount) || amount < 50 || amount > 500000)
+      throw Error('INVALID_TEST_CONFIGURATION');
+    if (await availableCents() >= cents) throw Error('ALREADY_FUNDED');
+    const receipt = await request('payment_intents', new URLSearchParams({
+      amount: String(amount), currency: 'usd', confirm: 'true',
+      payment_method: 'pm_card_bypassPending', 'payment_method_types[]': 'card',
+      'metadata[funding]': reference,
+    }));
+    if (receipt.object !== 'payment_intent' || receipt.livemode !== false ||
+        receipt.status !== 'succeeded' || receipt.currency !== 'usd' ||
+        receipt.amount !== amount || receipt.amount_received !== amount ||
+        (receipt.metadata as {funding?:string})?.funding !== reference ||
+        typeof receipt.id !== 'string' || !/^pi_[A-Za-z0-9]{4,}$/.test(receipt.id))
+      throw Error('UNVERIFIED_TEST_FUNDING');
+    return receipt.id;
   }
   const bank: BankPort = {
     availableCents,
@@ -249,6 +271,7 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
   };
   return {
     bank,
+    fund,
     reference,
     recipient: 'Rezilient · acct …' + account.slice(-4),
     ...(payout ? { payout } : {}),

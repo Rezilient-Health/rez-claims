@@ -52,7 +52,7 @@ operations: try {
   const button = (name) => p.getByRole('button', { name, exact: true });
   const tab = async (name) => {
     const nav = p.getByRole('navigation', { name: 'Operations' });
-    const label = { Overview: 'Pipeline', Claims: /^(All claims|Team queue)$/, Benefits: 'Plan rules' }[name] ?? name;
+    const label = { Overview: 'Overview', Claims: /^(All claims|Team queue)$/, Benefits: 'Plan rules' }[name] ?? name;
     const link = nav.getByRole('link', { name: label, exact: true });
     await nav.waitFor();
     if (await nav.getByLabel('Operations section').isVisible()) return nav.getByLabel('Operations section').selectOption(name);

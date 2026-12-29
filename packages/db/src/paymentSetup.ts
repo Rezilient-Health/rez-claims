@@ -89,60 +89,90 @@ export function paymentSetup(
     if (input) {
       const cmd = PaymentSetupCommand.parse(input);
       const p = visible.find(row => row.id === cmd.connection && row.account === cmd.account);
-      if (!p || (cmd.action === 'verify' ? 'finance' : 'admin') !== actor.role) throw Error('ROLE_DENIED');
+      if (!p || (cmd.action === 'verify' || cmd.action === 'fund' || cmd.action === 'balance' ? 'finance' : 'admin') !== actor.role) throw Error('ROLE_DENIED');
       const validate = async (tx: Tx) => {
         const { status, revision } = await state(tx, p);
         if (revision !== cmd.revision || cmd.profileRevision !== p.fingerprint) throw mismatch();
         const permitted: Record<PaymentSetupCommand['action'], string[]> = {
-          connect: ['new'], test: ['connected', 'failed'], verify: ['tested'],
+          balance: ['selected'], fund: ['selected'], connect: ['new'], test: ['connected', 'failed'], verify: ['tested'],
           select: ['verified'], disable: ['connected', 'failed', 'tested', 'verified', 'selected'],
           reconnect: ['disabled'],
         };
         if (!permitted[cmd.action].includes(status)) throw mismatch();
         // A role change cannot turn the preparer into the independent verifier
         // or let that verifier select their own decision for future payments.
-        if ((cmd.action === 'verify' || cmd.action === 'select') && !await independent(tx, p.id, actor))
+        if ((cmd.action === 'verify' || cmd.action === 'select' || cmd.action === 'fund') && !p.stripe?.singleOperator(actor.employeeId) && !await independent(tx, p.id, actor))
           throw Error('ROLE_DENIED');
       };
-      let result: string = {
-        connect: 'connected', reconnect: 'connected', disable: 'disabled', verify: 'verified',
-        test: 'tested', select: 'selected',
-      }[cmd.action];
-      if (cmd.action === 'test') {
-        // Health is read-only and runs without a transaction or reservation lock.
+      if(cmd.action === 'balance') {
+        if (!p.stripe || !p.enabled()) throw mismatch();
+        await db.$transaction(async tx=>{ await lock(tx,p.account); await validate(tx); });
+        await p.stripe.checkBalance();
+        await db.$transaction(async tx => {
+          await lock(tx,p.account);
+          await validate(tx);
+          await authorize();
+          await tx.audit_events.create({data:{
+            entity:'payment_connection', entity_id:p.id, actor:'sandbox finance',
+            employee_id:actor.employeeId, employee_role:actor.role, action:'PAYER_BALANCE_CHECKED',
+          }});
+        });
+      } else if(cmd.action === 'fund') {
+        const stripe=p.stripe;
+        if(!stripe || !p.enabled()) throw mismatch();
+        await stripe.checkShortfall();
+        // Commit the one-shot intent before the external call. An ambiguous
+        // response stays on hold for reconciliation, including after restart.
+        await db.$transaction(async tx=>{
+          await lock(tx,p.account);
+          await validate(tx);
+          await stripe.prepare(tx,actor.employeeId,cmd.cents);
+          await authorize();
+        });
+        await authorize();
+        await stripe.fund(actor.employeeId,cmd.cents);
+      } else {
+        let result: string = {
+          connect: 'connected', reconnect: 'connected', disable: 'disabled', verify: 'verified',
+          test: 'tested', select: 'selected',
+        }[cmd.action];
+        if (cmd.action === 'test') {
+          // Health is read-only and runs without a transaction or reservation lock.
+          await db.$transaction(async tx => {
+            await lock(tx, p.account);
+            await validate(tx);
+          });
+          try {
+            const cents = await routes.resolve(p.account, p.id, 'payout').availableCents();
+            if (!Number.isSafeInteger(cents) || cents < 0) result = 'failed';
+          } catch { result = 'failed'; }
+        }
         await db.$transaction(async tx => {
           await lock(tx, p.account);
           await validate(tx);
+          if (cmd.action === 'select' || cmd.action === 'verify') routes.resolve(p.account, p.id, 'payout');
+          if (cmd.action === 'connect') await p.stripe?.bind(tx);
+          if (cmd.action === 'connect') await tx.sandbox_payment_bindings.create({
+            data: { id: p.id, account: p.account, credential_scope: p.credentialRef, fingerprint: p.fingerprint },
+          });
+          const audit = await tx.audit_events.create({ data: {
+            entity: 'payment_connection', entity_id: p.id,
+            actor: 'sandbox ' + actor.role, employee_id: actor.employeeId, employee_role: actor.role,
+            action: ('payment_' + cmd.action + '_' + result).toUpperCase(),
+          } });
+          await tx.sandbox_payment_steps.create({ data: {
+            account: p.account, connection: p.id, revision: cmd.revision + 1,
+            employee: actor.employeeId, role: actor.role, command: cmd.action, result, audit: audit.id,
+          } });
+          await authorize();
+          if (!allowed(p)) throw Error('ROLE_DENIED');
         });
-        try {
-          const cents = await routes.resolve(p.account, p.id, 'payout').availableCents();
-          if (!Number.isSafeInteger(cents) || cents < 0) result = 'failed';
-        } catch { result = 'failed'; }
       }
-      await db.$transaction(async tx => {
-        await lock(tx, p.account);
-        await validate(tx);
-        if (cmd.action === 'select' || cmd.action === 'verify') routes.resolve(p.account, p.id, 'payout');
-        if (cmd.action === 'connect') await tx.sandbox_payment_bindings.create({
-          data: { id: p.id, account: p.account, credential_scope: p.credentialRef, fingerprint: p.fingerprint },
-        });
-        const audit = await tx.audit_events.create({ data: {
-          entity: 'payment_connection', entity_id: p.id,
-          actor: 'sandbox ' + actor.role, employee_id: actor.employeeId, employee_role: actor.role,
-          action: ('payment_' + cmd.action + '_' + result).toUpperCase(),
-        } });
-        await tx.sandbox_payment_steps.create({ data: {
-          account: p.account, connection: p.id, revision: cmd.revision + 1,
-          employee: actor.employeeId, role: actor.role, command: cmd.action, result, audit: audit.id,
-        } });
-        await authorize();
-        if (!allowed(p)) throw Error('ROLE_DENIED');
-      });
     }
     const board = await db.$transaction(async tx => Promise.all(visible.map(async p => ({
       id: p.id, account: p.account, provider: p.provider, organization: p.organization,
       environment: p.environment, destination: p.destination, profileRevision: p.fingerprint,
-      ...(p.stripe ? {stripe:await p.stripe.report(tx)} : {}),
+      ...(p.stripe ? {stripe:{...await p.stripe.report(tx),singleOperator:p.stripe.singleOperator(actor.employeeId)}} : {}),
       history: (await tx.sandbox_payment_steps.findMany({
         where: { connection: p.id }, orderBy: { revision: 'desc' }, take: 10,
         select: { command: true, result: true, role: true, revision: true, created_at: true },
@@ -206,7 +236,16 @@ export function paymentSetup(
     }
   }
 
-  async function reserve(tx: Tx, account: string, claim?: string) {
+  async function solo(tx: Tx, account: string, claim: string, employee: string, bound: string | null) {
+    await lock(tx, account);
+    const p = profiles.find(row => row.account === account && row.stripe?.singleOperator(employee, claim));
+    if (!p || !p.enabled()) return false;
+    const current = await state(tx, p);
+    if (bound) return p.id === bound && ['selected','verified'].includes(current.status);
+    return current.current;
+  }
+
+  async function reserve(tx: Tx, account: string, claim?: string, singleOperator?: string) {
     await lock(tx, account);
     const selected = await tx.sandbox_payment_steps.findFirst({
       where: { account, result: 'selected' }, orderBy: { revision: 'desc' },
@@ -216,6 +255,14 @@ export function paymentSetup(
     if (p.stripe) {
       if (!claim) throw mismatch();
       await p.stripe.validate(tx,claim);
+      if (singleOperator) {
+        if (!p.stripe.singleOperator(singleOperator,claim)) throw mismatch();
+        p.stripe.requireBalance();
+        await tx.audit_events.create({data:{
+          entity:'sandbox_operator', entity_id:claim, actor:p.id, action:'STRIPE_SINGLE_OPERATOR',
+          employee_id:singleOperator, employee_role:'finance',
+        }});
+      }
       if (!(await p.stripe.report(tx)).enabled) throw mismatch();
     }
     routes.resolve(account, p.id, 'payout');
@@ -237,6 +284,6 @@ export function paymentSetup(
       async submit(payment) { await check(); return client.submit(payment); },
     };
   }
-  return { kind: 'stored-payment-routes' as const, access, ...(assistant ? { diagnose } : {}), reserve, resolve, close: () => db.$disconnect() };
+  return { kind: 'stored-payment-routes' as const, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
 }
 export type StoredPaymentRoutes = ReturnType<typeof paymentSetup>;
