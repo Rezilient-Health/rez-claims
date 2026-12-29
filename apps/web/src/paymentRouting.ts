@@ -9,6 +9,12 @@ export function setupHold(board: PaymentSetupBoard, account: string, claim: stri
   const hold = paymentBlocker(board, account, claim);
   if (!hold) return;
   const { row, blocked, unauthorized, finance } = hold;
+  if (!row) return {
+    title: 'Check payer mapping', owner: 'Integration', connection: null, claim,
+    payer: 'Payer mapping required', provider: 'No matching connection',
+    reason: 'Verify the organization and funding route before setup. Do not use another payer’s account.',
+    url: '/operations?tab=Settings&section=onboarding&view=Integration',
+  };
   const title = unauthorized
     ? 'Review payment routing'
     : blocked || row.status === 'failed'

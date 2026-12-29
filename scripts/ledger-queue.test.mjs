@@ -91,3 +91,33 @@ test('role checklists follow the active payment and exchange tasks independently
     }
   }
 });
+
+test('only the matching active payment route releases a new reservation to Finance', async () => {
+  const { setupHold, routeTasks } = await import('../apps/web/src/paymentRouting.ts');
+  const { taskDecision } = await import('../apps/web/src/claimTasks.ts');
+  const approved = { ...claim, payment: 'NONE', remit: 'NONE', docs: [] };
+  const active = { account: 'payer', id: 'bank', provider: 'sandbox-bank', current: true,
+    status: 'selected', available: true, capabilities: ['funding','claimPayouts','lookup','settlement','returns'] };
+  const stripe = { ...active, provider: 'stripe-connect-test', stripe: { claim: 'other', enabled: true } };
+  const hold = rows => setupHold(rows, 'payer', claim.id);
+  for (const board of [[], [{ ...active, account: 'other' }], [{ ...stripe, current: false }]]) {
+    const missing = hold(board);
+    assert.equal(missing.connection, null);
+    assert.match(missing.url, /section=onboarding/);
+    assert.equal(missing.owner, 'Integration');
+    const [blocked] = routeTasks(claimTasks(approved), missing);
+    assert.equal(blocked.team, 'admin');
+    assert.equal(taskDecision(blocked), undefined);
+  }
+  assert.equal(hold([stripe]).title, 'Review payment routing');
+  assert.equal(hold([{ ...active, available: false }]).owner, 'Integration');
+  for (const status of ['new','connected','failed','disabled','tested','verified']) {
+    const pending = hold([{ ...active, current: false, status }]);
+    assert.equal(pending.owner, status === 'tested' ? 'Finance' : 'Integration');
+    assert.equal(taskDecision(routeTasks(claimTasks(approved), pending)[0]), undefined);
+  }
+  assert.equal(hold([active]), undefined);
+  assert.equal(taskDecision(routeTasks(claimTasks(approved), hold([active]))[0]), 'local/reserve');
+  const reserved = claimTasks({ ...approved, payment: 'RESERVED' });
+  assert.deepEqual(routeTasks(reserved, hold([])), reserved);
+});

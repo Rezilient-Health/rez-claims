@@ -49,7 +49,7 @@ function Account({ role, children, ...props }: Props & { role: 'finance' | 'admi
         <strong>Payment on hold · {hold.owner}</strong>
         <div>{hold.payer} · {hold.provider} · Sandbox</div>
         <p>{hold.reason} The claim stays approved.</p>
-        {mine && <Link className="claim-button" to={hold.url}>Open payment configuration</Link>}
+        {mine && <Link className="claim-button" to={hold.url}>{hold.connection ? 'Open payment configuration' : 'Review organization'}</Link>}
         <button className="claim-button" disabled={route.isFetching} onClick={() => route.refetch()}>Refresh status</button>
       </section>
     );

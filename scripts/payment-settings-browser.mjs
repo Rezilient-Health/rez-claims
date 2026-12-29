@@ -75,7 +75,34 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second], rows:
     await page.getByText('Blocked pending Integration', {exact:true}).waitFor();
     assert.equal(await page.getByText('Waiting for Finance',{exact:true}).count(),0);
     assert.deepEqual(reads, []);
-    viewer = admin;
+    // A scoped board may contain a valid connection for a different payer only.
+    const otherOnly = async route => {
+      assert.equal(route.request().method(), 'GET');
+      const response = await route.fetch();
+      const rows = (await response.json()).filter(r => r.account === second);
+      assert.ok(rows.length);
+      await route.fulfill({response, json:rows});
+    };
+    await page.route('**/api/payment-integrations', otherOnly);
+    for (viewer of [finance, admin]) {
+      await page.goto(new URL('/runs?batch='+account+'&claim='+example.id, root).href);
+      const hold = page.locator('.payment-hold');
+      await hold.getByText(/No matching connection/).waitFor();
+      await page.getByText('Blocked pending Integration', {exact:true}).waitFor();
+      assert.equal(await hold.getByRole('link').count(), Number(viewer === admin));
+      assert.equal(await page.getByRole('button', {name:'Reserve funds',exact:true}).count(),0);
+    }
+    await page.goto(root+'Claims&view=Integration');
+    const unmapped = page.getByRole('region',{name:'Payment connection queue'});
+    await unmapped.getByText('Check payer mapping').waitFor();
+    for (const width of [390,1440]) {
+      await page.setViewportSize({width,height:900});
+      assert.ok(await unmapped.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      if (process.env.SCOPE_SHOTS) await unmapped.screenshot({path:process.env.SCOPE_SHOTS+'/mapping'+width+'.png'});
+    }
+    await unmapped.getByRole('link',{name:'Review organization'}).click();
+    await page.getByRole('region',{name:'Organization onboarding'}).waitFor();
+    await page.unroute('**/api/payment-integrations', otherOnly);
     await page.goto(root+'Overview');
     await page.getByRole('link',{name:'Integration',exact:true}).click();
     await page.getByRole('heading',{name:'Integration work queue'}).waitFor();

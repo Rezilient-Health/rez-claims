@@ -103,7 +103,9 @@ export function paymentBlocker<T extends PaymentRouteState>(board: T[], account:
   if (stripe?.stripe?.bound) return;
   const row = stripe ?? routes.find(r => r.current) ??
     routes.find(r => !r.stripe && r.status !== 'new') ?? routes.find(r => !r.stripe);
-  if (!row) return;
+  // An empty scoped result is different from a usable binding. Never
+  // substitute a different account or another claim's unselected grant.
+  if (!row) return { row: null, blocked: true, unauthorized: false, finance: false };
   const { blocked, owner } = checks(row);
   const unauthorized = !!row.stripe && (!row.stripe.enabled || row.stripe.claim !== claim);
   if (row.current && !blocked && !unauthorized) return;

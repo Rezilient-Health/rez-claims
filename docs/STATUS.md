@@ -1,5 +1,10 @@
 # Current work and conversation handoff
 
+**December 29 · RP-1750 · [#486](https://github.com/Rezilient-Health/rez-claims/pull/486) · awaiting_review**
+
+After role guidance, the [funding workflow](workflows/funding.md) routes unmatched payment accounts to Integration. Claims stay approved. Test with an unrelated payer, then verify the correct connection and activate it for new reservations. Review the funding diagram revision before acceptance. Next, validate role grants and the evidence available for assisted decisions. Live activation remains blocked.
+
+
 [Scenario inventory](SCENARIO_INVENTORY.md) · 1.2 local coverage includes synthetic comparisons and manual alternatives. Approval remains open.
 
 [Detailed work items by lane](SCOPE_LANES.md)

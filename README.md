@@ -22,7 +22,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| Payment integrations and team views · #482 | Platform review · RP-1718 · release on hold | Check [item and package evidence](docs/PLATFORM_READINESS.md). | Confirm launch decisions and partner test scope. |
+| Payment integrations and team views · #482 | RP-1750 · [Payer routing](docs/workflows/funding.md) awaiting review | Verify missing mappings stay with Integration and active routes return to Finance. | Validate role grants and authorized evidence. Release remains on hold. |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

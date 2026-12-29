@@ -46,7 +46,16 @@ N -->|Pending changed expired or revoked| K
 N -->|Exact revision verified| Y{Current employer route matches site, network, schedule and funding on every service date?}
 Y -->|No| Z[Admin verifies assignment and Finance refreshes. Keep payment on hold]
 Z --> Y
-Y -->|Yes| P{Separate positive claim approval and funding authority?}
+Y -->|Yes| MAP{Approved claim with a matching payment account in the registry?}
+MAP -->|Mapping missing| ORG[Integration checks organization and provisions the authorized funding route. Never substitute another payer] --> Y
+MAP -->|New reservation| ROUTEREADY{Connection active and permitted for this claim?}
+ROUTEREADY -->|Missing or disabled| SETUP[Integration connects or restores and tests the route]
+SETUP --> TESTED{Capabilities and access verified?}
+TESTED -->|No| SETUP
+TESTED -->|Yes| VERIFYROUTE[Finance compares funding and recipient evidence manually or with guidance]
+VERIFYROUTE -->|Failed| SETUP
+VERIFYROUTE -->|Confirmed| ACTIVE[Integration explicitly activates for new reservations] --> ROUTEREADY
+ROUTEREADY -->|Yes| P{Separate positive claim approval and funding authority?}
 P -->|No| Q[Hold for claims review and Finance authority]
 P -->|Yes| S{Claim approval and payee evidence match the same organization, group, contract, plan and site?}
 S -->|No| K

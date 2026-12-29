@@ -283,8 +283,10 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const board = usePaymentBoard(['operations','payment-routing',data?.role ?? ''], checkSetup);
   const holds = useMemo(() => {
     const map = new Map<string, NonNullable<ReturnType<typeof setupHold>>>();
-    if (checkSetup && board.isSuccess) for (const r of data?.rows ?? []) {
-      if (r.claim !== 'APPROVED' || r.payment !== 'NONE') continue;
+    if (!checkSetup || !board.isSuccess || !data) return map;
+    const eligible = new Set(data.runs.filter(run => !run.s3).map(run => run.id));
+    for (const r of data.rows) {
+      if (r.claim !== 'APPROVED' || r.payment !== 'NONE' || !eligible.has(r.batch)) continue;
       const hold = setupHold(board.data.rows, r.batch, r.id);
       if (hold) map.set(r.id,hold);
     }
@@ -661,7 +663,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                 </div>
               </div>
               <Link className="claim-button primary" to={mine ? h.url : review(item)}>
-                {mine ? 'Review connection' : 'View claim'}
+                {!mine ? 'View claim' : h.connection ? 'Review connection' : 'Review organization'}
               </Link>
             </div>;
           })}
