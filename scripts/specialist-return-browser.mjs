@@ -403,11 +403,19 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     }
     assert.deepEqual((await current()).updates, original.updates);
     await page.setViewportSize({width:1440,height:950});
-    await field.fill(draft);
-    await page.getByLabel(/I reviewed the claim evidence/).check();
+    // Wait for the desktop form after the narrow error-state check. Enter
+    // on an exiting drawer or a still-disabled button sends no request.
+    await page.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
+    const desktopForm = page.locator('.local-workflow-stack');
+    await desktopForm.getByLabel('Specialist note', { exact: true }).fill(draft);
+    await desktopForm.getByLabel(/I reviewed the claim evidence/).check();
+    const submitReturn = desktopForm.getByRole('button', {
+      name: 'Resolve and return to review', exact: true,
+    }).and(page.locator('button:enabled'));
+    await submitReturn.waitFor();
     const [returned] = await Promise.all([
       page.waitForResponse(r => r.url() === origin + '/api/local-runs' && r.request().method() === 'POST'),
-      button('Resolve and return to review').press('Enter'),
+      submitReturn.press('Enter'),
     ]);
     assert.ok(returned.ok(), 'Benefits return failed with status ' + returned.status());
     const handoff = returned.request().postDataJSON();
