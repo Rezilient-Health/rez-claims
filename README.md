@@ -12,7 +12,7 @@ Download the HTML and open it in a browser to explore handoffs, fee calculations
 
 **Acceptance gap review · Partner decisions open** · [Current scope](docs/SCOPE_REVIEW.md) · [Open risk register](docs/RISK_REGISTER.md)
 
-[Platform readiness and acceptance evidence](docs/PLATFORM_READINESS.md) · [Access gates](docs/EMPLOYEE_ACCESS.md) · [Schedule controls](docs/SCHEDULE_PROCESSING.md) · [837 coverage](docs/SUBMISSION_COVERAGE.md) · [Scenario instructions](docs/GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+[Platform readiness and acceptance evidence](docs/PLATFORM_READINESS.md) · [Access gates](docs/EMPLOYEE_ACCESS.md) · [Schedule controls](docs/SCHEDULE_PROCESSING.md) · [837 coverage](docs/SUBMISSION_COVERAGE.md) · [Scenario instructions](docs/GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/review) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -34,7 +34,7 @@ Try the [payment authorization test](http://127.0.0.1:4311/operations?tab=Paymen
 
 On a phone, use the section picker under **Operations**. Queue and payment rows show labeled fields. In **Demo**, open **View steps** to see the full claim sequence.
 
-Start with the four status cards on the [Review queue](http://127.0.0.1:4311/). Use **Filter by Team** beside the employer filter to see each team’s queue. Each claim shows its current tasks and responsible teams. See [role handoffs](docs/OPERATIONS_WORKSPACE.md#role-handoffs) for simultaneous bank and remittance work. In Demo, the AI switch stays visible when restarting. Guidance follows the new run.
+The [Review dashboard](http://127.0.0.1:4311/) opens on **Pipeline**. Choose a status to see matching claims and the team responsible for each next step. Switch to **Activity** for recent events or open the [Review queue](http://127.0.0.1:4311/review). Use **Filter by Team** beside the employer filter to see each team’s queue. Each claim shows its current tasks and responsible teams. See [role handoffs](docs/OPERATIONS_WORKSPACE.md#role-handoffs) for simultaneous bank and remittance work. In Demo, the AI switch stays visible when restarting. Guidance follows the new run.
 
 The main **Review queue** opens the same submissions as **Operations → Claims**. Select a claim for its next action and payment progress. Expand **Claims identity** for the stable synthetic person ID. See [private schedule review](docs/OPERATIONS_WORKSPACE.md#proposed-schedule-review) for proposed workbook review. The [Demo queue](http://127.0.0.1:4311/demo/queue) keeps its separate presentation history.
 

@@ -639,7 +639,10 @@ operations: try {
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'Review', exact: true })
       .tap();
-    await queue.getByRole('navigation',{name:'Review views'}).getByRole('link',{name:'Review queue'}).tap();
+    const views = queue.getByRole('navigation', { name: 'Review views' });
+    await views.getByRole('link', { name: 'Activity' }).tap();
+    await queue.getByRole('heading', { name: 'Recent claim activity' }).waitFor();
+    await views.getByRole('link', { name: 'Review queue' }).tap();
     await queue.locator('tbody tr td a').first().waitFor();
     assert.equal(await queue.locator('tbody tr td a').first().innerText(), id);
     assert.equal(new URL(queue.url()).searchParams.get('page'), '1');

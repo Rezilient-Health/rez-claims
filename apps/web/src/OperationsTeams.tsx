@@ -1,6 +1,7 @@
 import type { CaseRow, Operator } from '@rez-claims/contracts';
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { QueueNavigation } from './queueNavigation.js';
 import { claimTasks } from './claimTasks.js';
 
 const teamViews = ['All teams', 'Integration', 'Operations', 'Benefits', 'Claims Review', 'Finance'] as const;
@@ -99,15 +100,17 @@ export function ReviewTabs({ active, reset }: {
   active: 'Pipeline' | 'Review queue' | 'Activity';
   reset?: () => void;
 }) {
+  const { back, reviewState } = useContext(QueueNavigation);
   return <nav className="review-tabs" aria-label="Review views">
-    {Object.entries({ Pipeline: pipelinePath, 'Review queue': '/review', Activity: '/activity' })
-      .map(([label, to]) => <Link key={label} to={to} onClick={reset}
+    {Object.entries({ Pipeline: pipelinePath, 'Review queue': back, Activity: '/activity' })
+      .map(([label, to]) => <Link key={label} to={to} state={reviewState} onClick={reset}
         aria-current={active === label ? 'page' : undefined}>{label}</Link>)}
   </nav>;
 }
 
 export function WorkspaceLinks({ state, role }: { state?: WorkspaceState | undefined; role?: Operator | undefined }) {
   const location = useLocation();
+  const { reviewState } = useContext(QueueNavigation);
   const [expanded, expand] = useState(false);
   useLayoutEffect(() => expand(false), [location.key]);
   const destinations = workspaces(state?.view ?? (role === 'benefits' ? 'Benefits' : undefined));
@@ -115,7 +118,7 @@ export function WorkspaceLinks({ state, role }: { state?: WorkspaceState | undef
   const review = active === 'Pipeline' || active === 'Activity' ||
     ['/review', '/activity', '/runs'].includes(location.pathname);
   return <>
-    <Link to={pipelinePath} onClick={state?.reset}
+    <Link to={pipelinePath} state={reviewState} onClick={state?.reset}
       aria-current={review ? 'location' : undefined}>Review</Link>
     <button className="workspace-menu" aria-expanded={expanded} aria-controls="workspaces"
       onClick={() => expand(!expanded)}>Workspaces</button>
