@@ -1,3 +1,4 @@
+import { EmployerFilter } from './EmployerFilter.js';
 import { ClaimEvent, claimUrl as url } from './ClaimEvent.js';
 import { SchedulePanel } from './SchedulePanel.js';
 import { MixedQueuePanel } from './MixedQueue.js';
@@ -9,7 +10,7 @@ import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './Escalat
 import { QueueNavigation } from './queueNavigation.js';
 import { useQuery } from '@tanstack/react-query';
 import { Overview, type CaseRow, type Operator } from '@rez-claims/contracts';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useContext, useEffect, useState } from 'react';
 import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
 import { Icon } from './Icon.js';
@@ -35,6 +36,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
   const now = useReviewTime();
   const [params, set] = useSearchParams();
   const go = useNavigate();
+  const location = useLocation();
   const { origin } = useContext(QueueNavigation);
   const [noteId, show] = useState<string>();
   const {
@@ -101,13 +103,24 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
     </div>
   );
   const all = data.rows;
-  if (activity)
+  const employer = params.get('employer') ?? '';
+  if (activity) {
+    const byId = new Map(all.filter(r => !employer || r.coverageLabel === employer).map(r => [r.id, r]));
+    const events = data.activity.filter(event => byId.has(event.claim));
     return (
       <section className="panel">
         {refreshNotice}
-        <h2>Recent claim activity</h2>
-        {data.activity.map((e, i) => {
-          const r = all.find((r) => r.id === e.claim);
+        <div className="review-activity-heading">
+          <h2>Recent claim activity</h2>
+          <EmployerFilter rows={all} value={employer} change={value => {
+            const next = new URLSearchParams(params);
+            if (value) next.set('employer', value);
+            else next.delete('employer');
+            set(next, { replace: true, state: location.state });
+          }} />
+        </div>
+        {events.map((e, i) => {
+          const r = byId.get(e.claim);
           return (
             r && (
               <ClaimEvent key={i} row={r} at={e.at}>
@@ -116,16 +129,13 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
             )
           );
         })}
-        {!data.activity.length && <p className="empty">No activity yet.</p>}
+        {!events.length && <p className="empty">No activity yet.</p>}
       </section>
     );
+  }
   const search = params.get('search') ?? '',
     status = params.get('status') ?? '',
     reason = params.get('reason') ?? '';
-  const labels = Array.from(
-    new Set(all.flatMap((r) => (r.coverageLabel ? [r.coverageLabel] : []))),
-  ).sort();
-  const employer = params.get('employer') ?? '';
   // A new visit starts with the employee's team. Preserve cross-team links and explicit filters.
   const homeTeam = Object.hasOwn(teamNames, data.role) ? data.role : '';
   const team = params.get('team') ?? (params.size === 0 ? homeTeam : '');
@@ -253,20 +263,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
             value={search}
             onChange={(e) => change({ search: e.target.value })}
           />
-          {(labels.length > 0 || employer) && (
-            <select
-              aria-label="Employer coverage"
-              value={employer}
-              onChange={(e) => change({ employer: e.target.value })}
-            >
-              <option value="">All employer groups</option>
-              {Array.from(new Set([...labels, ...(employer ? [employer] : [])])).map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          )}
+          <EmployerFilter rows={all} value={employer} change={employer => change({ employer })} />
           <select
             aria-label="Filter by Team"
             value={team}
@@ -314,7 +311,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
             <WaitFilters clock={clock} wait={wait} change={change} />
           </div>
         )}
-        {(labels.length > 0 || employer) && (
+        {(all.some(r => r.coverageLabel) || employer) && (
           <small>
             Employer groups reflect simulated enrollment on all service dates. Pricing stays tied to
             the original run.

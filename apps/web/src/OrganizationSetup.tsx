@@ -56,6 +56,7 @@ export function OrganizationSetup({ payments }: { payments: boolean }) {
     event.preventDefault();
     if (locked || draft || step === 2) return;
     const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (!values.groupName) delete values.groupName;
     const parsed = EmployerChange.safeParse(
       step === 0
         ? { ...values, action: 'register_employer', revision: 0 }
@@ -126,9 +127,10 @@ export function OrganizationSetup({ payments }: { payments: boolean }) {
                 {step === 0
                   ? 'Use the issuer and roster from the approved eligibility source.'
                   : 'Use approved references for one site. Claim comparison starts off.'}{' '}
-                Enter synthetic SYN- codes only.
+                Use synthetic names and SYN- reference codes.
               </p>
               <fieldset disabled={locked || !!draft} className="org-fields">
+                {step === 0 && <label>Group name (optional)<input name="groupName" maxLength={80} autoComplete="off" /></label>}
                 {Object.entries(fields).map(([name, title]) => (
                   <label key={name}>
                     {title}

@@ -69,6 +69,7 @@ export function Employers({
   function submit(event: FormEvent<HTMLFormElement>, action: EmployerChange['action']) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
+    if (!fields.groupName) delete fields.groupName;
     const network = fields.network;
     delete fields.network;
     const confirmed = fields.confirmed === 'on';
@@ -132,6 +133,7 @@ export function Employers({
           <summary>Register a group</summary>
           <form className="op-fields" onSubmit={(e) => submit(e, 'register_employer')}>
             {field('group', 'Group code', 'SYN-A')}
+            <label>Group name (optional)<input name="groupName" maxLength={80} autoComplete="off" /></label>
             {field('issuer', 'Identifier issuer', 'SYN-ISSUER')}
             {field('roster', 'Roster version', 'SYN-LAB-1')}
             <small>
@@ -273,7 +275,7 @@ export function Employers({
                 </strong>
                 <span>
                   {c.action === 'register_employer'
-                    ? c.issuer + ' · ' + c.roster
+                    ? [c.groupName, c.issuer, c.roster].filter(Boolean).join(' · ')
                     : c.action === 'add_route'
                       ? [
                           c.plan,

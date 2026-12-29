@@ -2087,6 +2087,9 @@ export function createLocalClaims(
         return groups;
       }
       const label = coverageProjection(enrollment);
+      const names = new Map((enrollment ?? []).flatMap(({ change }) =>
+        change.action === 'register_employer' && change.groupName
+          ? [[change.group, change.groupName] as const] : []));
       const revokedByBatch = groupRows(revoked, (r) => r.batch_id);
       const supportByClaim = new Map(evidenceSteps.map(({ id, step, plan, pricing }) => [id, { allowanceMismatch: pricing || undefined, supportStep: step ?? undefined, planStep: plan ?? undefined }]));
       const routingByClaim = groupRows(escalations, (e) => e.claim_id);
@@ -2154,6 +2157,9 @@ export function createLocalClaims(
             )?.evidence_ref;
             const claim = c.canonical === null ? null : CanonicalClaim.safeParse(c.canonical).data;
             const invalid = claim === undefined;
+            const coverageLabel = withCoverage && !invalid && !patients.has(c.id) && !changed.has(c.id)
+              ? label(b, c.person_id, claim?.lines) : undefined;
+            const groupName = coverageLabel && names.get(coverageLabel);
             return {
               id: c.id,
               batch: b.id,
@@ -2165,9 +2171,8 @@ export function createLocalClaims(
               type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
               ...(invalid ? { submissionIssue: true } : {}),
-              ...(withCoverage && !invalid && !patients.has(c.id) && !changed.has(c.id)
-                ? { coverageLabel: label(b, c.person_id, claim?.lines) }
-                : {}),
+              ...(coverageLabel ? { coverageLabel } : {}),
+              ...(groupName ? { groupName } : {}),
               member: patients.has(c.id) ? '' : claim?.memberId ?? '',
               ...(patients.has(c.id) ? { patientLinkProblems: patients.get(c.id) } : {}),
               owner: c.owner,

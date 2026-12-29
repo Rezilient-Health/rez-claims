@@ -4,6 +4,16 @@ Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](h
 
 Use the main header to change workspaces. On narrow screens, open the workspace menu next to Review. **Settings → Show Demo in header** turns the Demo shortcut on or off for this browser. It starts hidden. Direct walkthrough links still work. This preference changes neither permissions nor claim processing.
 
+Open **Settings → Developer tools → Local claims** to manage synthetic runs.
+
+## Employer filters in Review
+
+Review starts with all employer groups available to the current session. Use **Settings → Organization onboarding** to record an optional group name with the group ID when registering a group. The Employers registration form accepts the same field. Only use synthetic names in this workspace.
+
+Pipeline, Review queue and Activity share the selected employer group. The name selector appears when claims have verified named groups. Each option includes its ID so groups with the same name stay separate. Both selectors filter by the same ID. Unnamed groups remain available by ID. Coverage exceptions appear separately in the ID selector. Activity filters the events in the recent feed.
+
+These labels describe enrollment for the service dates. They do not assign identity ownership, determine the payer, change payment routing or expand access. Disputed enrollment history cannot supply a group name.
+
 ## Team views
 
 Choose **Team view** to open assigned claims. The number beside a team counts distinct claims with work for that team before search and status filters. A claim can have separate tasks for two teams. Operational alerts have their own count and owner filter. The schedule inbox is separate. A direct link to a run shows that run across teams.

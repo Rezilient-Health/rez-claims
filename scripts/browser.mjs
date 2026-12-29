@@ -22,7 +22,8 @@ try {
       await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       'Horizontal overflow',
     );
-  await p.goto(root + '/review');
+  await p.goto(root + '/operations?tab=Settings');
+  await p.getByRole('button', { name: 'Developer tools' }).click();
   await p.getByRole('link', { name: 'Local claims' }).click();
   await click('Run tools');
   await summary('Reference data');

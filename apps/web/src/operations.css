@@ -1123,7 +1123,7 @@
 .ops .finance-import .claim-button { min-height: 44px; margin: 0; }
 
 .run-heading .review-tabs {
-  height:auto; order:initial; margin:0 auto 0 6px; padding:4px; gap:2px;
+  height:auto; order:2; margin:0 0 0 auto; padding:4px; gap:2px;
   border:1px solid #d6e2ef; border-radius:11px; background:white;
 }
 .review-tabs a {
@@ -1217,3 +1217,18 @@
 .ops .audit-switch { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px }
 .ops .audit-switch a { min-height:44px; display:flex; align-items:center; justify-content:center; text-decoration:none }
 .ops .audit-switch [aria-current] { background:#001d3e; color:white; border-color:#001d3e }
+
+.run-heading:has(.review-tabs) h1 { margin:0; }
+.review-activity-heading { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:20px 22px; }
+.review-activity-heading select, .pipeline-tools select[aria-label^="Employer"] {
+  height:44px; max-width:100%; min-width:0; text-overflow:ellipsis;
+}
+@media (max-width: 600px) {
+  .review-activity-heading { padding:14px; }
+  .review-activity-heading select { width:100%; }
+}
+
+.review-activity-heading select, .pipeline-tools select[aria-label^="Employer"] { width:min(100%, 220px); }
+@media (max-width:740px) {
+  .review-activity-heading select, .ops .pipeline-tools select[aria-label^="Employer"] { width:100%; }
+}

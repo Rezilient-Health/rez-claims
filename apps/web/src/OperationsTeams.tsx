@@ -101,9 +101,19 @@ export function ReviewTabs({ active, reset }: {
   reset?: () => void;
 }) {
   const { back, reviewState } = useContext(QueueNavigation);
+  const { search } = useLocation();
+  const employer = new URLSearchParams(search).get('employer');
+  function scoped(path: string) {
+    const [base, query] = path.split('?');
+    const params = new URLSearchParams(query);
+    if (params.get('employer') !== employer) params.delete('page');
+    if (employer) params.set('employer', employer);
+    else params.delete('employer');
+    return base + (params.size ? '?' + params : '');
+  }
   return <nav className="review-tabs" aria-label="Review views">
     {Object.entries({ Pipeline: pipelinePath, 'Review queue': back, Activity: '/activity' })
-      .map(([label, to]) => <Link key={label} to={to} state={reviewState} onClick={reset}
+      .map(([label, to]) => <Link key={label} to={scoped(to)} state={reviewState} onClick={reset}
         aria-current={active === label ? 'page' : undefined}>{label}</Link>)}
   </nav>;
 }

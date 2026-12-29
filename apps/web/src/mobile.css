@@ -574,3 +574,14 @@
 @container (max-width: 480px) {
   .live-list .queue-fields, .live-list .queue-fields + .queue-wait-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.live-list .queue-fields:has(> :nth-child(6)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.live-list .queue-fields:has(> :nth-child(6)) input { grid-column: auto; }
+@container (max-width: 750px) {
+  .live-list .queue-fields:has(> :nth-child(6)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 480px) {
+  .live-list .queue-fields:has(> :nth-child(6)) { grid-template-columns: minmax(0,1fr); }
+}

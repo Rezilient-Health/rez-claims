@@ -72,17 +72,9 @@ function ReviewHome({ role }: { role: Operator | null | undefined }) {
   const activity = useMatch('/activity');
   return (
     <main>
-      <div className="eyebrow">
-        WakeMed <span>/</span> Raleigh, NC
-      </div>
       <div className="row run-heading">
         <h1>Review</h1>
         <ReviewTabs active={activity ? 'Activity' : 'Review queue'} />
-        {!activity && (
-          <NavLink className="link" to="/runs">
-            Local claims <Icon name="next" />
-          </NavLink>
-        )}
       </div>
       <Queue activity={!!activity} role={role} />
     </main>

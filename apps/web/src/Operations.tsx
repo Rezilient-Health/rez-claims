@@ -4,6 +4,7 @@ import { OperationsPayout } from './OperationsPayout.js';
 import { setupHold, routeTasks } from './paymentRouting.js';
 import { PaymentIntegrations, usePaymentBoard } from './PaymentIntegrations.js';
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
+import { EmployerFilter } from './EmployerFilter.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
 import { PipelineFilters, PipelineWork, pipelineEntry } from './ClaimPipeline.js';
@@ -488,8 +489,11 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const action = inExceptions && focus ? exceptionAction(focus, owner) : undefined;
   const financeAction = action?.team === 'finance';
   const pipeline = tab === 'Claims' && view === 'All teams' && !requestedRun;
+  const reviewPage = pipeline || tab === 'Files' || tab === 'Activity';
+  const employer = pipeline ? params.get('employer') ?? '' : '';
   const candidates = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
+      (!employer || r.coverageLabel === employer) &&
       (!scoped || tasksFor(r).some(t => taskView(t) === view)) &&
       (tab !== 'Exceptions' || !owner || exceptionTeams(r).includes(owner)) &&
       (!params.get('run') || focus || r.batch === params.get('run')) &&
@@ -621,17 +625,14 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   }
   return (
     <main className="ops">
-      <div className="eyebrow">WakeMed / Synthetic operations</div>
+      {!reviewPage && <div className="eyebrow">Synthetic operations</div>}
       <div className="row run-heading">
-        <h1>{pipeline || tab === 'Files' || tab === 'Activity' ? 'Review' : 'Operations'}</h1>
-        {(pipeline || tab === 'Files' || tab === 'Activity') &&
+        <h1>{reviewPage ? 'Review' : 'Operations'}</h1>
+        {reviewPage &&
           <ReviewTabs active={tab === 'Activity' ? 'Activity' : 'Pipeline'} reset={resetTab} />}
         <OperationsTeams connectionPage={connectionPage} tab={tab} view={view} visible={visibleTabs} reset={resetTab}
           navigate={navigate} counts={counts} stale={index.isError}
           pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
-        <Link className="link" to="/runs">
-          Local claims <Icon name="next" />
-        </Link>
       </div>
       {view === 'Integration' && tab === 'Claims' && !requestedRun && (
         <div className="integration-heading">
@@ -1190,6 +1191,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                   <h2>
                     {pipeline ? 'Claim pipeline' : showMixed && mixedCount ? 'Claims in runs' : scoped ? view + ' claims' : tab} <em>{list.length}</em>
                   </h2>
+                  {pipeline && <EmployerFilter rows={rows} value={employer} change={value => {
+                    const next = new URLSearchParams(params);
+                    if (value) next.set('employer', value);
+                    else next.delete('employer');
+                    turn(0);
+                    setParams(next, { replace: true, state: location.state });
+                  }} />}
                   {pipeline && <Link className="claim-button" onClick={resetTab}
                     to="/operations?tab=Files&view=All+teams">Files</Link>}
                   {tab === 'Files' && <Link className="claim-button" onClick={resetTab}
@@ -1963,6 +1971,7 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
     ...(allowed(data.role, 'register_employer') ? [{ id: 'onboarding', name: 'Organization onboarding' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
+    { id: 'developer', name: 'Developer tools' },
     ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: sandboxFinance ? 'Payment integrations' : 'Connections setup' }] : []),
     ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
   ];
@@ -1983,6 +1992,10 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
       ))}
       {mayAudit && <Link className="claim-button" to="/operations?tab=Audit&view=All+teams">Audit</Link>}
     </nav>
+    {active.id === 'developer' && <section className="panel tools">
+      <h2>Local runs</h2>
+      <Link className="claim-button" to="/runs">Local claims</Link>
+    </section>}
     {editable && <div hidden={active.id !== 'edi'}><EdiTemplates settings={data.settings} disabled={disabled} settingsRevision={data.version} /></div>}
     {active.id === 'onboarding' && allowed(data.role, 'register_employer') &&
       <OrganizationSetup payments={paymentIntegrations && data.role === 'admin'} />}
@@ -1990,7 +2003,7 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
     {active.id === 'payments' && sandboxFinance && <SandboxPaymentSettings directTest={directTest} />}
     {active.id === 'payments' && !sandboxFinance && paymentIntegrations && (data.role === 'finance' || data.role === 'admin') &&
       <PaymentIntegrations role={data.role} />}
-    <div hidden={active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
+    <div hidden={active.id === 'developer' || active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;
