@@ -804,10 +804,9 @@ operations: try {
     .getByText(/Reservation matched/)
     .first()
     .waitFor();
-  await p
-    .getByText(/Batch .*RESERVED/)
-    .first()
-    .waitFor();
+  const reservedRow = p.locator('.finance-row').filter({ has: p.locator('a[href*="' + claimId + '"]') });
+  await reservedRow.getByText(/Reservation matched.*Batch [a-f0-9]{8}/i).waitFor();
+  await reservedRow.locator('.finance-fields').getByText(/^Payment\s*Reserved$/).waitFor();
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
   await p.locator('.claim-evidence .identity > summary').click();
   await p.getByText('Organization unassigned · MPI not linked').waitFor();
@@ -2056,6 +2055,10 @@ operations: try {
     .locator('a[href*="' + claimId + '"]')
     .filter({ hasText: 'View payment' })
     .click();
+  await claimPayment.waitFor();
+  assert.equal(await p.getByRole('heading', { name: 'Settlement review' }).count(), 0);
+  assert.equal(await p.getByRole('region', { name: 'Funding simulation' }).count(), 0);
+  assert.equal(await p.locator('.finance-tools').count(), 0);
   await claimPayment.getByRole('link', { name: 'Open claim' }).click();
   assert.equal(new URL(p.url()).searchParams.get('claim'), claimId);
   await p

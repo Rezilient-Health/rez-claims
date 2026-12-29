@@ -1,5 +1,17 @@
 # Payment authorization rehearsal
 
+## Review a claim payment
+
+1. In **Operations → Payments**, select the run. Compare **Available** in the run ledger with the amount awaiting reservation. A paused ledger requires verification before posting.
+2. Check each approved claim and its payment and 835 status. Choose **View payment** for the outstanding amount, trace and audit trail. **Open claim** continues the individual claim workflow. **View payment batch** returns to the same run.
+3. For an eligible batch, **Approve and reserve batch** sets funds aside. A separate payout action is required. If funding falls short, resolve the shortage before retrying the entire batch.
+4. **Settlement review** lists exceptions and payments ready to reconcile before the statement controls. Compare the bank confirmation with the claim trace and acknowledged 835. An imported statement alone does not record settlement.
+5. **Outstanding by run** shows unpaid balances across runs. **Compare funding scenarios** opens a separate local comparison. It cannot authorize payments or change the run ledger.
+
+## Check a connection separately
+
+The connection test below uses a fixed amount. Claim payment tests use approved schedule amounts.
+
 Open [Operations → Payments](http://127.0.0.1:4311/operations?tab=Payments). In the Finance sandbox, follow **Payment integrations** to Settings. Choose **Transfer and bank payout** if a workflow selector appears. In the local sandbox, choose **Check recipient and funds**, review the test recipient and choose **Confirm $1.00 test transfer** within two minutes. Cancel invalidates the confirmation. Refresh to see the recorded reference and receipt. **New simulation** resets only the local test bank.
 
 The default exercise needs no subscription, vendor login or external connection. The bank deliberately drops the initial reply. The API checks the original reference and shows acceptance only after matching the receipt. A local API restart clears this in-memory exercise. The full [Demo pipeline](http://127.0.0.1:4311/demo/pipeline) and claim payment register are independent.

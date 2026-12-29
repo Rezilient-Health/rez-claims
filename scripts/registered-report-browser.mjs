@@ -841,6 +841,8 @@ await browserSandbox((lab) =>
         assert.equal((await fetch(url)).status, 200, url);
       console.log('Mobile ledger withheld conflicting totals and scoped exports, then recovered.');
       const funding = page.getByRole('region', { name: 'Funding simulation' });
+      const openFunding = () => page.getByText('Compare funding scenarios', { exact: true }).click();
+      await openFunding();
       await funding.getByText('2 awaiting reservation · 2 proposed batches').waitFor();
       // A second representation of a claim must not create another funding
       // group or an ambiguous link, even when its UUID uses different casing.
@@ -857,6 +859,7 @@ await browserSandbox((lab) =>
       await page.route(fundingUrl, duplicateClaim);
       try {
         await page.reload();
+        await openFunding();
         await funding.getByText('2 awaiting reservation · 0 proposed batches').waitFor();
         assert.equal(await funding.getByText('Finance · Duplicate claim reference').count(), 2);
         assert.equal(await funding.getByRole('link').count(), 0);
@@ -881,6 +884,7 @@ await browserSandbox((lab) =>
       );
       await setFacilityAck('0'.repeat(64));
       await page.reload();
+      await openFunding();
       await funding.getByText('Operations · Check acknowledgments').waitFor();
       await funding.getByText('2 awaiting reservation · 1 proposed batch').waitFor();
       assert.equal(await funding.getByLabel('Available dollars for SYN-A SYN-FA').count(), 0);
@@ -890,11 +894,13 @@ await browserSandbox((lab) =>
       await setFacilityAck(facilityAck.sha256);
       await setHash('2'.repeat(64));
       await page.reload();
+      await openFunding();
       await funding.getByText('2 awaiting reservation · 0 proposed batches').waitFor();
       assert.equal(await funding.getByText('Benefits · Eligibility needs verification').count(), 2);
       assert.equal(await funding.getByLabel(/Available dollars/).count(), 0);
       await setHash(roster.source_hash);
       await page.reload();
+      await openFunding();
       await funding.getByText('2 awaiting reservation · 2 proposed batches').waitFor();
       await funding.getByText('SYN-A · SYN-FA').click();
       await funding.getByRole('link', { name: 'Facility' }).waitFor();
@@ -918,6 +924,7 @@ await browserSandbox((lab) =>
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.deepEqual(await store.list(undefined, batch), beforeFunding);
       await page.goto(payments + baseline);
+      await openFunding();
       await funding.getByLabel('Funding scenario').selectOption('Missing payee');
       await funding.getByText('Finance · Missing payee').waitFor();
       await funding.getByText('1 awaiting reservation · 0 proposed batches').waitFor();
