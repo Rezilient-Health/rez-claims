@@ -1,3 +1,4 @@
+import type { StoredPaymentRoutes } from './paymentSetup.js';
 import { publicationFields, workerPublication } from './publicationAudit.js';
 import { requirePlanCorrespondence } from './planHistory.js';
 import { incidentRecovery } from './incidentRecovery.js';
@@ -30,6 +31,7 @@ import {
   type BankRecord,
   type BankStep,
   type SyntheticClaimBank,
+  type PaymentRoutes,
 } from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
 import { bankFindings, bankIssues, verifyBank, bankPosting, lockBankReference, postedEvent } from './bankEvidence.js';
@@ -559,7 +561,7 @@ export function createLocalClaims(
   url: string,
   exchangeId?: string,
   extended = false,
-  bank?: SyntheticClaimBank,
+  bank?: SyntheticClaimBank | PaymentRoutes | StoredPaymentRoutes,
   reference?: TestBenchmark,
 ) {
   const benchmark = reference === undefined ? undefined : TestBenchmark.parse(reference);
@@ -570,17 +572,27 @@ export function createLocalClaims(
     transactionOptions: { timeout: 15000 },
   });
   const jobs = createJobStore(url, policy);
+  function paymentClient(
+    claim: { batch_id: string; payment_connection: string | null },
+    operation: 'lookup' | 'payout' | 'settlement' | 'returns',
+  ): SyntheticClaimBank {
+    if (bank?.kind === 'sandbox-payment-routes' || bank?.kind === 'stored-payment-routes')
+      return bank.resolve(claim.batch_id, claim.payment_connection, operation);
+    if (claim.payment_connection || bank?.kind !== 'loopback-claims-bank') throw Error('BANK_MISMATCH');
+    return bank;
+  }
   async function lookupDispatch(
     id: string,
     employee: EmployeeAudit | undefined,
     reference?: string,
+    operation: 'settlement' | 'returns' = 'settlement',
   ) {
     if (!bank) return;
-    if (bank.kind !== 'loopback-claims-bank' || employee?.role !== 'finance')
+    if (employee?.role !== 'finance')
       throw Error('FORBIDDEN');
     const saved = await db.local_bank_dispatch.findUnique({
       where: { claim_id: id },
-      include: { claim: { select: { batch_id: true } } },
+      include: { claim: { select: { batch_id: true, payment_connection: true } } },
     });
     if (!saved || saved.outcome !== 'ACCEPTED') throw Error('BANK_MISMATCH');
     await requireGrant(
@@ -592,7 +604,8 @@ export function createLocalClaims(
     // An exact repeat is resolved against the recorded posting inside the lock.
     if (reference && (await postedEvent(db, reference))) return;
     const request = Object.freeze({ clientReference: id, amountCents: saved.amount });
-    const result = await bank.lookup(request).catch(() => null);
+    const client = paymentClient(saved.claim, operation);
+    const result = await client.lookup(request).catch(() => null);
     if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
     return verifiedBankRecord(request, result);
   }
@@ -677,6 +690,7 @@ export function createLocalClaims(
     employee?: EmployeeAudit,
     bankStep?: BankStep,
     proof?: BankRecord,
+    connection: string | null = null,
   ) {
     const id = command.id;
     // Match Plan Manager lock order before taking the claim write lock.
@@ -1364,6 +1378,7 @@ export function createLocalClaims(
         posting = amount;
       }
     } else if (action === 'initiate' && payment === 'RESERVED') {
+      if (c.payment_connection !== connection) throw Error('BANK_MISMATCH');
       await requireIndependentFinance(tx, id, 'initiate', employee);
       await verifyBank(tx, id);
       // Restored bank conflicts can also leave a gap in the claim timeline.
@@ -1488,6 +1503,9 @@ export function createLocalClaims(
       data: {
         claim_state: state,
         payment_state: payment,
+        ...(action === 'reserve' && payment === 'RESERVED' && bank && bank.kind !== 'loopback-claims-bank'
+          ? { payment_connection: bank.kind === 'stored-payment-routes'
+              ? await bank.reserve(tx, batch_id) : bank.reserve(batch_id) } : {}),
         remit_state: remit,
         reasons,
         version: { increment: 1 },
@@ -1767,6 +1785,7 @@ export function createLocalClaims(
     );
   }
   return {
+    ...(bank?.kind === 'stored-payment-routes' ? { paymentSetup: bank.access, ...(bank.diagnose ? { paymentDiagnostic: bank.diagnose } : {}) } : {}),
     ...ediDrafts(db),
     async settingsRevision() {
       const row = await db.local_settings.findUnique({ where: { id: 1 }, select: { version: true } });
@@ -2381,7 +2400,7 @@ export function createLocalClaims(
       };
       const proof =
         input.action === 'return_payment'
-          ? await lookupDispatch(input.id, employee, input.reference)
+          ? await lookupDispatch(input.id, employee, input.reference, 'returns')
           : undefined;
       await db.$transaction(
         async (tx) => {
@@ -2687,11 +2706,16 @@ export function createLocalClaims(
           // Each subsequent member reads the ledger inside this transaction.
           // Roll the decision back with the entire group on any failed hold.
           if (input.reportShortfall) await audit(trace, 'GROUP_SHORTFALL', 'simulated approver');
+          let groupConnection: string | null | undefined;
           for (const item of input.items) {
             await applyClaim(tx, { action: 'reserve', ...item }, trace, employee?.role, employee);
-            await tx.local_claims.findFirstOrThrow({
+            const reserved = await tx.local_claims.findFirstOrThrow({
               where: { id: item.id, payment_state: input.reportShortfall ? 'AWAITING_FUNDS' : 'RESERVED' },
+              select: { payment_connection: true },
             });
+            if (groupConnection !== undefined && groupConnection !== reserved.payment_connection)
+              throw Error('BANK_MISMATCH');
+            groupConnection = reserved.payment_connection;
           }
           if (input.reportShortfall) {
             await requireRunLedger(tx, batch.id);
@@ -3557,9 +3581,14 @@ export function createLocalClaims(
         return;
       }
       if (bank && command.action === 'initiate') {
-        await dispatchReserved(bank, (step) =>
+        const claim = await db.local_claims.findUniqueOrThrow({
+          where: { id: command.id },
+          select: { batch_id: true, payment_connection: true, bank_dispatch: { select: { claim_id: true } } },
+        });
+        const client = paymentClient(claim, claim.bank_dispatch || command.lookupOnly ? 'lookup' : 'payout');
+        await dispatchReserved(client, (step) =>
           db.$transaction(async (tx) => {
-            const result = await applyClaim(tx, command, undefined, role, employee, step);
+            const result = await applyClaim(tx, command, undefined, role, employee, step, undefined, claim.payment_connection);
             // Access may change during lookup or balance retrieval. Roll back an
             // unsigned authorization before any POST. Once authorized, retain
             // the bank response even if the initiating session has ended.

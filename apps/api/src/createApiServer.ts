@@ -1,4 +1,4 @@
-import { PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
+import { SetupQuestion, PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
 import { TimelineRequest, PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
@@ -168,6 +168,8 @@ export function createApiServer(
     references?(): Promise<Reference[]>;
     importReference?(input: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
+    paymentDiagnostic?: import('@rez-claims/db').StoredPaymentRoutes['diagnose'];
+    paymentSetup?: import('@rez-claims/db').StoredPaymentRoutes['access'];
     list(before?: string, batchId?: string, withCoverage?: boolean, reviewExport?: string): Promise<LocalRuns>;
     command(command: LocalCommand, role: Operator, employee?: EmployeeAudit,
       authorized?: () => Promise<boolean>): Promise<void>;
@@ -193,6 +195,7 @@ export function createApiServer(
         Promise<{ request: string; csv: string }>;
     }
   ) | undefined,
+  direct?: ReturnType<typeof import('./connect.js').merchantLab>,
 ) {
   function assignedMonitor(viewer: VerifiedEmployee) {
     if (viewer.role === 'observer') return;
@@ -237,6 +240,10 @@ export function createApiServer(
     try {
       if (request.method === 'GET' && request.url === '/healthz')
         return send(200, { status: 'ok' });
+      if ((request.url === '/webhook' || request.url === '/webhook/thin') && direct && lab) {
+        const status = await direct.webhook(request);
+        return send(status, { received: status === 200 });
+      }
       let role: Operator;
       let simulationKey: string | undefined;
       let employee: VerifiedEmployee | undefined;
@@ -249,6 +256,7 @@ export function createApiServer(
           if (request.method !== 'GET') return send(403, { error: 'permission_denied' });
           return send(200, {
             mode: 'simulation',
+            ...(direct && session?.role === 'finance' ? { directTest: true } : {}),
             workspaceKey: simulationKey,
             role: session?.role ?? null,
             expiresAt: session?.expiresAt ?? null,
@@ -285,6 +293,18 @@ export function createApiServer(
       const attribution = employee
         ? { employeeId: employee.employeeId, role: employee.role }
         : undefined;
+      if (request.url === '/api/direct-test' || request.url === '/api/direct-test/guide') {
+        if (!direct || !lab) return send(404, { error: 'unavailable' });
+        if (role !== 'finance' || !simulationKey || !displayed) return send(403, { error: 'permission_denied' });
+        try {
+          if (request.url === '/api/direct-test/guide')
+            return request.method === 'GET' ? send(200, await direct.guide()) : send(405, {error:'read_only'});
+          if (request.method === 'GET') return send(200, await direct.view());
+          if (request.method !== 'POST' || request.headers['x-synthetic-run'] !== '1')
+            return send(403, { error: 'permission_denied' });
+          return send(200, await direct.action(request.headers['x-merchant-action'], 'finance:' + simulationKey));
+        } catch { return send(409, { error: 'check_sandbox' }); }
+      }
       if (request.url === '/api/recovery-status') {
         if (!lab) return send(404, { error: 'unavailable' });
         if (request.method !== 'GET') return send(405, { error: 'read_only' });
@@ -300,7 +320,7 @@ export function createApiServer(
         let action = 'status';
         if (request.method === 'POST' && request.headers['x-synthetic-run'] === '1') {
           const next = request.headers['x-rehearsal-action'];
-          if (typeof next !== 'string' || !['check', 'confirm', 'reset', 'cancel'].includes(next))
+          if (typeof next !== 'string' || !['check', 'confirm', 'reset', 'cancel', 'check-payout', 'confirm-payout', 'cancel-payout'].includes(next))
             return send(400, { error: 'invalid_action' });
           action = next;
         } else if (request.method !== 'GET') return send(403, { error: 'permission_denied' });
@@ -326,6 +346,8 @@ export function createApiServer(
           role,
           expiresAt: employee?.expiresAt ?? null,
           workspaceKey: employee?.workspaceKey,
+          ...(employee && local?.paymentSetup && (role === 'admin' || role === 'finance')
+            ? { paymentIntegrations: true } : {}),
           ...(employee && assignedMonitor(employee)?{serviceMonitor:true}:{}),
           ...(employee && scheduleAccess?.(employee) && role!=='observer'?{scheduleReview:true}:{}),
         });
@@ -395,6 +417,51 @@ export function createApiServer(
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
+      const diagnostic = path === '/api/payment-integrations/diagnostic';
+      if (path === '/api/payment-integrations' || diagnostic) {
+        response.setHeader('Cache-Control', 'no-store');
+        if (!local?.paymentSetup) return send(404, { error: 'unavailable' });
+        if (!employee || !displayed || (role !== 'admin' && role !== 'finance'))
+          return send(403, { error: 'permission_denied' });
+        if (diagnostic && (!local.paymentDiagnostic || role !== 'admin' || request.method !== 'POST'))
+          return send(403, { error: 'permission_denied' });
+        let question: SetupQuestion | undefined;
+        let command: PaymentSetupCommand | undefined;
+        if (request.method === 'POST') {
+          if (request.headers['content-type'] !== 'application/json' ||
+              request.headers['x-synthetic-run'] !== '1')
+            return send(403, { error: 'permission_denied' });
+          let body = '';
+          request.setEncoding('utf8');
+          for await (const chunk of request) {
+            body += chunk;
+            if (body.length > 1024) return send(413, { error: 'too_large' });
+          }
+          try {
+            if (diagnostic) question = SetupQuestion.parse(JSON.parse(body));
+            else command = PaymentSetupCommand.parse(JSON.parse(body));
+          }
+          catch { return send(400, { error: 'invalid_request' }); }
+          if (!(await maySubmit())) return;
+        } else if (request.method !== 'GET') return send(405, { error: 'invalid_method' });
+        try {
+          if (diagnostic) {
+            if (!question || !local.paymentDiagnostic) return send(403, { error: 'permission_denied' });
+            const result = await readForSession(local.paymentDiagnostic(employee, currentAccess, question));
+            if (result) return send(200, result.data);
+            return;
+          }
+          if (local.paymentDiagnostic && role === 'admin')
+            response.setHeader('x-setup-diagnostic', 'available');
+          const board = await readForSession(local.paymentSetup(employee, currentAccess, command));
+          if (board) return send(200, board.data);
+          return;
+        } catch (error) {
+          if (error instanceof Error && error.message === 'ROLE_DENIED')
+            return send(403, { error: 'permission_denied' });
+          return send(409, { error: 'payment_setup_changed' });
+        }
+      }
       if (path === '/api/schedule-payees') {
         response.setHeader('Cache-Control', 'no-store');
         const workspace = employee && scheduleAccess?.(employee);

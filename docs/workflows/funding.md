@@ -104,4 +104,12 @@ LOOK -->|Exact acceptance| RECEIPT[Show verified test receipt only]
 LOOK -->|Explicit absence before any attempt| READY[Check test recipient and balance. Require Finance confirmation]
 READY --> ONCE[Submit one test transfer and retain its reference]
 ONCE --> LOOK
+RECEIPT -->|Optional test bank configured| PayoutCheck[Finance checks the same transfer and connected test balance]
+PayoutCheck --> PayoutPrior{Prior payout or attempt?}
+PayoutPrior -->|Yes| PayoutStatus[Check exact test payout. Hold conflicts or unknown outcomes without resending]
+PayoutPrior -->|No| PayoutReady{Available funds and fresh Finance confirmation?}
+PayoutReady -->|No| WaitTest[Wait or cancel. No test payout]
+PayoutReady -->|Yes| PayoutOnce[Record attempt and submit once to the selected test bank]
+PayoutOnce --> PayoutStatus
+PayoutStatus --> ResultTest[Show pending, in transit, paid, failed or canceled. No ledger or 835 update]
 ```

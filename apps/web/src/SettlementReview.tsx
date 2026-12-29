@@ -108,10 +108,44 @@ export function SettlementReview({
             : money(report.unmatched) + ' settled and unreconciled'}
         </strong>
       </div>
-      <p>
-        {due.length} awaiting bank confirmation · {ready.length} ready to reconcile ·{' '}
-        {exceptions.length} exceptions
-      </p>
+      <div className="settlement-counts">
+        <span><b>{due.length}</b> Awaiting bank confirmation</span>
+        <span><b>{ready.length}</b> Ready to reconcile</span>
+        <span data-attention={exceptions.length > 0}><b>{exceptions.length}</b> Exceptions</span>
+      </div>
+      {exceptions.map((r) => (
+        <Link
+          key={r.trace}
+          className="op-line"
+          to={'/runs?batch=' + batch.id + '&claim=' + r.trace}
+        >
+          {r.scenario} · {r.hold || r.issues}
+          <strong>Review evidence ›</strong>
+        </Link>
+      ))}
+      {!batch.s3Demo && (<>
+          {ready.map((r) => (
+            <div className="op-line" key={r.trace}>
+              <strong>
+                {r.scenario} · {money(r.approvedCents)}
+              </strong>
+              <span>Bank confirmed · 835 acknowledged</span>
+              <button
+                className="run-button"
+                disabled={disabled || traceBlocked(batch, r.trace)}
+                onClick={() =>
+                  send({
+                    action: 'reconcile',
+                    id: r.trace,
+                    version: batch.claims.find((c) => c.id === r.trace)!.version,
+                  })
+                }
+              >
+                Reconcile payment
+              </button>
+            </div>
+          ))}
+      </>)}
       <BankLookup
         conflicts={conflicts}
         batch={batch}
@@ -139,9 +173,9 @@ export function SettlementReview({
         <p>Use the S3 rehearsal controls for this run.</p>
       ) : (
         <>
-          <div className="tools">
+          <div className="tools finance-import">
             <button
-              className="link"
+              className="claim-button"
               disabled={!due.length || disabled}
               onClick={() => set(example())}
             >
@@ -166,7 +200,7 @@ export function SettlementReview({
               />
             </label>
             {csv && (
-              <button className="link" onClick={() => set('')}>
+              <button className="claim-button" onClick={() => set('')}>
                 Clear statement
               </button>
             )}
@@ -298,39 +332,8 @@ export function SettlementReview({
                 </span>
               </div>
             ))}
-          {ready.map((r) => (
-            <div className="op-line" key={r.trace}>
-              <strong>
-                {r.scenario} · {money(r.approvedCents)}
-              </strong>
-              <span>Bank confirmed · 835 acknowledged</span>
-              <button
-                className="run-button"
-                disabled={disabled || traceBlocked(batch, r.trace)}
-                onClick={() =>
-                  send({
-                    action: 'reconcile',
-                    id: r.trace,
-                    version: batch.claims.find((c) => c.id === r.trace)!.version,
-                  })
-                }
-              >
-                Reconcile payment
-              </button>
-            </div>
-          ))}
         </>
       )}
-      {exceptions.map((r) => (
-        <Link
-          key={r.trace}
-          className="op-line"
-          to={'/runs?batch=' + batch.id + '&claim=' + r.trace}
-        >
-          {r.scenario} · {r.hold || r.issues}
-          <strong>Review evidence ›</strong>
-        </Link>
-      ))}
     </section>
   );
 }

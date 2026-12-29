@@ -1,4 +1,4 @@
-import { accessSync, constants, mkdirSync, lstatSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { TestPayment, Operator } from '@rez-claims/contracts';
@@ -43,10 +43,81 @@ export function paymentRehearsal(
     receipt: null,
   };
   function update(status: TestPayment['state'], receipt: string | null = null) {
+    delete state.payout;
+    if (status === 'accepted' && provider?.payout)
+      state.payout = { destination: provider.payout.destination, status: 'idle', id: null };
     state.state = status;
     state.confirmation = status === 'ready' ? randomUUID() : null;
     state.receipt = receipt;
     return { ...state };
+  }
+  const payoutMarker = marker && provider?.payout ? marker + '.payout' : undefined;
+  if (provider?.payout && !payoutMarker) throw Error('PAYOUT_STORAGE_REQUIRED');
+  let payoutExpires = 0;
+  async function runPayout(action: string, confirmation?: string) {
+    const payout = provider?.payout;
+    const transfer = state.receipt;
+    if (!provider || !payout || !transfer || state.state !== 'accepted' || !payoutMarker)
+      return null;
+    const confirming = action === 'confirm-payout';
+    if (confirming || action === 'cancel-payout') {
+      if (state.payout?.status !== 'ready' || !confirmation || confirmation !== state.confirmation)
+        return null;
+    } else if (action !== 'check-payout') return null;
+    function result(
+      status: NonNullable<TestPayment['payout']>['status'],
+      id: string | null = null,
+    ) {
+      state.payout = { destination: payout!.destination, status, id };
+      state.confirmation = status === 'ready' ? randomUUID() : null;
+      return { ...state };
+    }
+    state.confirmation = null;
+    if (action === 'cancel-payout') return result('idle');
+    if (confirming && now() >= payoutExpires) return result('expired');
+    busy = true;
+    let submitted = false;
+    try {
+      verifyStorage();
+      const payment = { clientReference: provider.reference, amountCents: 100 };
+      const original = await provider.bank.lookup(payment);
+      if (original?.state !== 'ACCEPTED' || original.bankReference !== transfer)
+        return update('unknown');
+      const prior = lstatSync(payoutMarker, { throwIfNoEntry: false });
+      if (prior && (!prior.isFile() || readFileSync(payoutMarker, 'utf8') !== transfer))
+        return result('unknown');
+      submitted = !!prior;
+      const existing = await payout.lookup(transfer);
+      const receiptFile = payoutMarker + '.receipt';
+      function verified(
+        record: NonNullable<Awaited<ReturnType<NonNullable<typeof payout>['lookup']>>>,
+      ) {
+        verifyStorage();
+        if (!lstatSync(receiptFile, { throwIfNoEntry: false }))
+          writeFileSync(receiptFile, record.id, { flag: 'wx', mode: 0o600, flush: true });
+        if (readFileSync(receiptFile, 'utf8') !== record.id) return result('unknown');
+        return result(record.status, record.id);
+      }
+      if (existing) return verified(existing);
+      if (prior || lstatSync(receiptFile, { throwIfNoEntry: false })) return result('unknown');
+      if ((await payout.funds()) < 100) return result('shortfall');
+      if (!confirming) {
+        payoutExpires = now() + 120000;
+        return result('ready');
+      }
+      if (now() >= payoutExpires) return result('expired');
+      verifyStorage();
+      submitted = true;
+      writeFileSync(payoutMarker, transfer, { flag: 'wx', mode: 0o600, flush: true });
+      const sent = await payout.submit(transfer);
+      writeFileSync(receiptFile, sent.id, { flag: 'wx', mode: 0o600, flush: true });
+      const proof = await payout.lookup(transfer);
+      return proof ? verified(proof) : result('unknown');
+    } catch {
+      return result(submitted ? 'unknown' : 'unavailable');
+    } finally {
+      busy = false;
+    }
   }
   return {
     close() {
@@ -56,6 +127,8 @@ export function paymentRehearsal(
       if (role !== 'finance' && role !== 'sandbox') return null;
       if (action === 'status') return { ...state, confirmation: null };
       if (busy || (provider && role !== 'finance')) return null;
+      if (action.endsWith('-payout')) return runPayout(action, confirmation);
+      if (state.payout && action !== 'check') return null;
       if (
         (action === 'confirm' || action === 'cancel') &&
         (!confirmation || confirmation !== state.confirmation)

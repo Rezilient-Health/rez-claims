@@ -188,12 +188,16 @@ test('replaced sandbox storage cannot enable or submit a test transfer', async (
 test('a rehearsal verifies each lookup and retains the first matched receipt across outages', async () => {
   const reference = crypto.randomUUID();
   const accepted = {
-    state: 'ACCEPTED' as const, clientReference: reference, amountCents: 100, bankReference: 'tr_first',
+    state: 'ACCEPTED' as const,
+    clientReference: reference,
+    amountCents: 100,
+    bankReference: 'tr_first',
   };
   let reply: BankRecord | null = null;
   let posts = 0;
   const lab = paymentRehearsal({
-    reference, recipient: 'Rezilient demo',
+    reference,
+    recipient: 'Rezilient demo',
     bank: {
       availableCents: async () => 100,
       lookup: async () => reply,
@@ -207,8 +211,12 @@ test('a rehearsal verifies each lookup and retains the first matched receipt acr
   const check = () => lab.run('finance', 'check');
   const ready = await check();
   assert.equal((await lab.run('finance', 'confirm', ready!.confirmation!))?.state, 'unknown');
-  for (reply of [null, { ...accepted, clientReference: crypto.randomUUID() },
-    { ...accepted, bankReference: 'tr_other' }, { ...accepted, amountCents: 99 }]) {
+  for (reply of [
+    null,
+    { ...accepted, clientReference: crypto.randomUUID() },
+    { ...accepted, bankReference: 'tr_other' },
+    { ...accepted, amountCents: 99 },
+  ]) {
     const result = await check();
     assert.equal(result?.state, 'unknown');
     assert.equal(result?.receipt, null);
@@ -222,5 +230,81 @@ test('a rehearsal verifies each lookup and retains the first matched receipt acr
   assert.equal((await check())?.state, 'unknown');
   reply = accepted;
   assert.equal((await check())?.state, 'accepted');
+  assert.equal(posts, 1);
+});
+
+test('test bank payout needs separate Finance confirmation and keeps the original payout through restart', async (t) => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'payment-payout-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const reference = crypto.randomUUID();
+  let available = 0,
+    posts = 0,
+    time = 0;
+  let receipt: { id: string; status: 'pending' } | null = null;
+  const provider = {
+    reference,
+    recipient: 'Rezilient test',
+    bank: {
+      async availableCents() {
+        return 100;
+      },
+      async lookup() {
+        return {
+          clientReference: reference,
+          amountCents: 100,
+          bankReference: 'tr_one',
+          state: 'ACCEPTED' as const,
+        };
+      },
+      async submit(): Promise<never> {
+        throw Error('no new transfer');
+      },
+    },
+    payout: {
+      destination: 'Test bank …Only',
+      async funds() {
+        return available;
+      },
+      async lookup() {
+        return receipt;
+      },
+      async submit() {
+        posts++;
+        receipt = { id: 'po_one', status: 'pending' };
+        return receipt;
+      },
+    },
+  };
+  const start = () => paymentRehearsal(provider, () => time, dir);
+  assert.throws(() => paymentRehearsal(provider));
+  const a = start();
+  assert.equal(await a.run('finance', 'check-payout'), null);
+  assert.equal((await a.run('finance', 'check'))?.state, 'accepted');
+  assert.equal(await a.run('sandbox', 'check-payout'), null);
+  assert.equal((await a.run('finance', 'check-payout'))?.payout?.status, 'shortfall');
+  available = 100;
+  const confirm = async () => (await a.run('finance', 'check-payout'))!.confirmation!;
+  const first = await confirm();
+  assert.equal(await a.run('finance', 'confirm', first), null);
+  assert.equal(await a.run('sandbox', 'confirm-payout', first), null);
+  time = 120000;
+  assert.equal((await a.run('finance', 'confirm-payout', first))?.payout?.status, 'expired');
+  assert.equal(posts, 0);
+  const proof = await confirm();
+  const replies = await Promise.all([
+    a.run('finance', 'confirm-payout', proof),
+    a.run('finance', 'confirm-payout', proof),
+  ]);
+  assert.equal(replies[0]?.payout?.id, 'po_one');
+  assert.equal(replies[1], null);
+  const b = start();
+  await b.run('finance', 'check');
+  receipt = null;
+  assert.equal((await b.run('finance', 'check-payout'))?.payout?.status, 'unknown');
+  receipt = { id: 'po_other', status: 'pending' };
+  assert.equal((await b.run('finance', 'check-payout'))?.payout?.status, 'unknown');
   assert.equal(posts, 1);
 });

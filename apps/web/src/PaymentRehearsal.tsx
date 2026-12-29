@@ -13,6 +13,21 @@ const messages = {
     'Unable to verify the recipient or funds. Check the test configuration and try again.',
 };
 
+const payoutMessages = {
+  idle: 'Check the connected account balance and payout status before continuing.',
+  ready: 'Confirm the test bank destination within two minutes.',
+  shortfall:
+    'The connected account needs $1.00 in available test funds. Check again after funds clear.',
+  expired: 'Confirmation expired. Check the payout again.',
+  unavailable: 'Unable to verify the test bank or balance. Check the sandbox configuration.',
+  unknown: 'Payout uncertain. Recheck the original reference. No second payout will be sent.',
+  pending: 'Payout pending in Stripe.',
+  in_transit: 'Test payout in transit.',
+  paid: 'Stripe reports this test payout as paid. No real money moved.',
+  failed: 'Test payout failed. Finance should review the failure in Stripe.',
+  canceled: 'Stripe canceled the test payout. Finance should review the original reference.',
+};
+
 export function PaymentRehearsal({ finance }: { finance: boolean }) {
   const { read: readEvidence } = useWorkspaceEvidence();
   const submitAction = useWorkspaceSubmit();
@@ -41,7 +56,8 @@ export function PaymentRehearsal({ finance }: { finance: boolean }) {
         headers: {
           'x-synthetic-run': '1',
           'x-rehearsal-action': action,
-          ...((action === 'confirm' || action === 'cancel') && data?.confirmation
+          ...(['confirm', 'cancel', 'confirm-payout', 'cancel-payout'].includes(action) &&
+          data?.confirmation
             ? { 'x-rehearsal-confirmation': data.confirmation }
             : {}),
         },
@@ -57,6 +73,8 @@ export function PaymentRehearsal({ finance }: { finance: boolean }) {
       wait(false);
     }
   }
+  const payout = data?.payout;
+  const payoutReady = payout?.status === 'ready' && !!data?.confirmation;
   const ready = data?.state === 'ready' && !!data.confirmation;
   const needsFinance = data?.mode === 'stripe' && !finance;
   const finished = data?.state === 'accepted';
@@ -83,11 +101,43 @@ export function PaymentRehearsal({ finance }: { finance: boolean }) {
             ? 'Checking test payment…'
             : needsFinance
               ? 'Switch to Finance to rehearse a Stripe transfer.'
-              : messages[data?.state === 'ready' && !ready ? 'idle' : (data?.state ?? 'idle')]}
+              : payout
+                ? 'Step 1 · Stripe transfer verified'
+                : messages[data?.state === 'ready' && !ready ? 'idle' : (data?.state ?? 'idle')]}
         </span>
         {error && <span role="alert">{error}</span>}
       </div>
-      {!needsFinance && (data || error) && (
+      {!needsFinance && payout && (
+        <div className="op-line">
+          <strong>Step 2 · Test bank payout</strong>
+          <span>{payout.destination} · $1.00 USD</span>
+          {payout.id && <span>Payout receipt · {payout.id}</span>}
+          <span role="status">
+            {payoutMessages[payout.status === 'ready' && !payoutReady ? 'idle' : payout.status]}
+          </span>
+          <div className="tools">
+            {payoutReady ? (
+              <>
+                <button
+                  disabled={busy}
+                  className="run-button"
+                  onClick={() => run('confirm-payout')}
+                >
+                  Confirm $1.00 test payout
+                </button>
+                <button disabled={busy} className="link" onClick={() => run('cancel-payout')}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button disabled={busy} className="run-button" onClick={() => run('check-payout')}>
+                Check payout status
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {!needsFinance && !payout && (data || error) && (
         <div className="tools">
           {ready && (
             <button disabled={busy} className="run-button" onClick={() => run('confirm')}>

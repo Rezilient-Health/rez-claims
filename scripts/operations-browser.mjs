@@ -52,9 +52,10 @@ operations: try {
   const button = (name) => p.getByRole('button', { name, exact: true });
   const tab = async (name) => {
     const nav = p.getByRole('navigation', { name: 'Operations' });
-    const link = nav.getByRole('link', { name, exact: true });
+    const label = { Overview: 'Pipeline', Claims: /^(All claims|Team queue)$/, Benefits: 'Plan rules' }[name] ?? name;
+    const link = nav.getByRole('link', { name: label, exact: true });
     await nav.waitFor();
-    if (p.viewportSize().width <= 740) return p.getByLabel('Operations section').selectOption(name);
+    if (await nav.getByLabel('Operations section').isVisible()) return nav.getByLabel('Operations section').selectOption(name);
     if (await link.count()) return link.click();
     return nav.getByLabel('More sections').selectOption(name);
   };
@@ -804,10 +805,9 @@ operations: try {
     .getByText(/Reservation matched/)
     .first()
     .waitFor();
-  await p
-    .getByText(/Batch .*RESERVED/)
-    .first()
-    .waitFor();
+  const reservedRow = p.locator('.finance-row').filter({ has: p.locator('a[href*="' + claimId + '"]') });
+  await reservedRow.getByText(/Reservation matched.*Batch [a-f0-9]{8}/i).waitFor();
+  await reservedRow.locator('.finance-fields').getByText(/^Payment\s*Reserved$/).waitFor();
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
   await p.locator('.claim-evidence .identity > summary').click();
   await p.getByText('Organization unassigned · MPI not linked').waitFor();
@@ -2056,6 +2056,10 @@ operations: try {
     .locator('a[href*="' + claimId + '"]')
     .filter({ hasText: 'View payment' })
     .click();
+  await claimPayment.waitFor();
+  assert.equal(await p.getByRole('heading', { name: 'Settlement review' }).count(), 0);
+  assert.equal(await p.getByRole('region', { name: 'Funding simulation' }).count(), 0);
+  assert.equal(await p.locator('.finance-tools').count(), 0);
   await claimPayment.getByRole('link', { name: 'Open claim' }).click();
   assert.equal(new URL(p.url()).searchParams.get('claim'), claimId);
   await p

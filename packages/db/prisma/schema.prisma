@@ -298,6 +298,7 @@ model local_claims {
  review Json?
  claim_state String
  payment_state String @default("NONE")
+ payment_connection String? @db.Uuid
  remit_state String @default("NONE")
  reasons String[]
  version Int @default(0)
@@ -718,4 +719,70 @@ model local_posting_confirmations {
 model schedule_source_orders {
   schedule_id String @id @db.Uuid
   entry_ids String[]
+}
+
+model sandbox_merchants {
+  id String @id
+  account String? @unique
+  created DateTime @default(now()) @db.Timestamptz(3)
+  orders sandbox_orders[]
+}
+model sandbox_orders {
+  id String @id
+  seller String
+  merchant sandbox_merchants @relation(fields:[seller],references:[id])
+  kind String
+  amount Int
+  fee Int
+  intent String? @unique
+  refund String? @unique
+  state String @default("pending")
+  created DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([seller,kind])
+}
+model sandbox_events {
+  id String @id
+  seller String
+  actor String
+  action String
+  intent String?
+  created DateTime @default(now()) @db.Timestamptz(3)
+  @@index([seller,created])
+}
+
+model sandbox_payment_bindings {
+ id String @id @db.Uuid
+ account String @db.Uuid
+ credential_scope String @unique @db.Uuid
+ fingerprint String @db.Char(64)
+ @@unique([account,id])
+}
+
+model sandbox_payment_steps {
+ account String @db.Uuid
+ revision Int
+ connection String @db.Uuid
+ command String
+ result String
+ employee String @db.Uuid
+ role String
+ audit String @unique @db.Uuid
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ @@id([account,revision])
+}
+
+model sandbox_bank_receipts {
+ claim_id String @id @db.Uuid
+ account String @db.Uuid
+ connection String @db.Uuid
+ amount Int
+ reference String @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ received_at DateTime @default(now()) @db.Timestamptz(3)
+ @@index([account])
+}
+
+model sandbox_bank_returns {
+ claim_id String @id @db.Uuid
+ reference String @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ received_at DateTime @default(now()) @db.Timestamptz(3)
 }

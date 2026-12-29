@@ -8,6 +8,7 @@ export const employeeSession = z.union([
   ManagedEmployee.extend({
     mode: z.literal('managed'),
     canSignOut: z.literal(true).optional(),
+    paymentIntegrations: z.literal(true).optional(),
     serviceMonitor: z.boolean().optional(),
     scheduleReview: z.boolean().optional(),
   }),
@@ -15,12 +16,14 @@ export const employeeSession = z.union([
     mode: z.literal('managed'),
     role: Operator.exclude(['sandbox']),
     expiresAt: z.null(),
+    paymentIntegrations: z.literal(true).optional(),
     serviceMonitor: z.boolean().optional(),
     scheduleReview: z.boolean().optional(),
     workspaceKey: z.never().optional(),
   }),
   z.strictObject({
     mode: z.literal('simulation'),
+    directTest: z.literal(true).optional(),
     role: Operator.nullable(),
     expiresAt: z.number().int().positive().nullable(),
     workspaceKey: z.uuidv4().optional(),

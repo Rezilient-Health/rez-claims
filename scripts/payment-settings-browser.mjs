@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+import { createLocalClaims, paymentRuntime } from '@rez-claims/db';
+import { browserSandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+import { operatorLab } from './operator-lab.mjs';
+import { checkPhonePanel } from './phone-layout.mjs';
+
+await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => {
+  const scope = { organization: 'SYN-TEST', group: 'SYN-GROUP' };
+  const routes = await paymentRuntime({
+    CLAIMS_PAYMENT_REGISTRY: 'sandbox', CLAIMS_MANAGED_TEST: 'on',
+    CLAIMS_ENV: 'local', CLAIMS_DATA_MODE: 'synthetic',
+  }, lab.url, scope, () => ({ ...scope, accounts: [account, second] }));
+  const store = createLocalClaims(lab.url, undefined, false, routes);
+  const api = await operatorLab(store);
+  const browser = await chromium.launch();
+  let web;
+  try {
+    const admin = await api.issue('admin');
+    const finance = await api.issue('finance');
+    let viewer = admin;
+    web = await preview({
+      configFile: false, root: 'apps/web',
+      preview: {
+        host: '127.0.0.1', port: 0, strictPort: true,
+        proxy: { '/api/': {
+          target: new URL(api.endpoint).origin,
+          configure(proxy) {
+            proxy.on('proxyReq', outgoing => outgoing.setHeader('authorization', 'Bearer ' + viewer.jwt));
+          },
+        } },
+      },
+    });
+    const root = 'http://127.0.0.1:' + web.httpServer.address().port + '/operations?tab=';
+    const page = await browser.newPage({ hasTouch: true });
+    page.setDefaultTimeout(9000);
+    page.on('pageerror', e => console.error(e.message));
+    const simulatorReads = [];
+    page.on('request', r => {
+      if (['/api/direct-test','/api/payment-rehearsal'].includes(new URL(r.url()).pathname))
+        simulatorReads.push(r.url());
+    });
+    const settings = root + 'Settings&section=payments&view=Integration';
+    const panel = page.getByRole('region', { name: 'Payment integrations' });
+    const button = name => panel.getByRole('button', { name, exact: true });
+    const tap = name => button(name).tap();
+    const capture = async name => {
+      await checkPhonePanel(page, panel);
+      for (const width of [320,390,430,768,1440]) {
+        await page.setViewportSize({ width, height: 1050 });
+        assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        for (const label of await panel.locator('.payment-attestation').all()) {
+          assert.ok(await label.evaluate(el => {
+            const check = el.querySelector('input').getBoundingClientRect();
+            const text = el.querySelector('span').getBoundingClientRect();
+            return check.right < text.left && text.top < check.bottom && text.bottom > check.top;
+          }), 'Keep each verification checkbox beside its label');
+        }
+        if (process.env.SCOPE_SHOTS)
+          await panel.screenshot({ path: process.env.SCOPE_SHOTS + '/' + name + width + '.png' });
+      }
+    };
+    await page.goto(settings);
+    const funding = panel.getByRole('combobox', { name: 'Funding account' });
+    await funding.selectOption(second);
+    await panel.getByRole('definition').filter({ hasText: 'SYN-TEST · ' + second.slice(0, 8) }).waitFor();
+    await funding.selectOption(account);
+    const selector = panel.getByRole('combobox', { name: 'Bank connection' });
+    await selector.selectOption({ index: 1 });
+    await panel.getByText('Alternate test bank · Sandbox').waitFor();
+    await selector.selectOption({ index: 0 });
+    await tap('Setup guide');
+    await panel.getByText(/Match the employer and masked destination/).waitFor();
+    await tap('Connect');
+    await tap('Cancel');
+    await tap('Connect');
+    await tap('Confirm connection');
+    await tap('Test connection');
+    await tap('Confirm test');
+    await panel.getByText('Finance review', { exact: true }).waitFor();
+    assert.equal(await button('Verify readiness').count(), 0);
+    await panel.getByText(/Finance must independently match/).waitFor();
+    viewer = await api.issue('finance', {}, admin.employeeId);
+    await page.goto(root + 'Payments');
+    await page.getByRole('link', { name: 'Payment integrations' }).tap();
+    await panel.getByText('Independent review needed').waitFor();
+    await panel.getByText(/Another Finance employee/).waitFor();
+    assert.equal(await button('Verify readiness').count(), 0);
+    await capture('handoff');
+    viewer = finance;
+    await page.goto(root + 'Payments');
+    await page.getByRole('link', { name: 'Payment integrations' }).tap();
+    await tap('Setup guide');
+    await panel.getByText(/independent enrollment evidence/).waitFor();
+    await capture('guide');
+    await tap('Verify readiness');
+    assert.equal(await button('Disable connection').count(), 0);
+    const confirm = button('Confirm verification');
+    for (const checkbox of await panel.getByRole('checkbox').all()) {
+      assert.equal(await confirm.isDisabled(), true);
+      await checkbox.tap();
+    }
+    await capture('verify');
+    await confirm.tap();
+    await panel.getByText('Verified', { exact: true }).waitFor();
+    viewer = admin;
+    await page.goto(settings);
+    await tap('Setup guide');
+    await panel.getByText(/Monitor pending payments/).waitFor();
+    await tap('Hide guide');
+    await tap('Use for new reservations');
+    await tap('Confirm selection');
+    await panel.getByText('Selected for payments').waitFor();
+    await panel.locator('summary').tap();
+    await capture('selected');
+    await tap('Disable connection');
+    await tap('Confirm deactivation');
+    await button('Reconnect').waitFor();
+    assert.equal((await lab.db.query('SELECT * FROM sandbox_bank_receipts')).rowCount, 0);
+    // Isolate rendering of an unavailable bank and a diagnostic reply. The setup
+    // drill covers these requests against the actual API with a test provider.
+    let requests = 0;
+    await page.route('**/api/payment-integrations', async route => {
+      assert.equal(route.request().method(), 'GET');
+      const response = await route.fetch();
+      const rows = await response.json();
+      rows[0].status = 'failed';
+      rows[0].history = [];
+      await route.fulfill({response, json: rows, headers: {...response.headers(), 'x-setup-diagnostic':'available'}});
+    });
+    await page.route('**/api/payment-integrations/diagnostic', async route => {
+      assert.deepEqual(Object.keys(route.request().postDataJSON()).sort(),
+        ['account','connection','profileRevision','revision']);
+      requests++;
+      if (requests === 1) return route.fulfill({status:409, json:{}});
+      await route.fulfill({json:{first:'balance',finding:'unconfirmed'}});
+    });
+    await page.goto(settings);
+    await tap('Prioritize checks with AI');
+    await panel.getByText(/Guidance unavailable/).waitFor();
+    assert.equal(await button('Test connection').isEnabled(), true);
+    await tap('Prioritize checks with AI');
+    await panel.getByText(/AI suggested order/).waitFor();
+    assert.match(await panel.getByRole('listitem').first().innerText(), /valid available balance/);
+    await capture('diagnostic');
+    await selector.selectOption({index:1});
+    assert.equal(await panel.getByText(/AI suggested order/).count(), 0);
+    assert.equal(requests, 2);
+    await page.goto(settings + '&test=seller');
+    await panel.getByRole('combobox', { name: 'Funding account' }).waitFor();
+    assert.equal(await page.getByRole('combobox', { name: 'Test workflow' }).count(), 0);
+    assert.deepEqual(simulatorReads, []);
+    console.log('Admin setup, Finance verification, selection, history, disable and phone layout passed.');
+  } finally {
+    await browser.close();
+    await web?.close();
+    api.close();
+    await store.close();
+    await routes.close();
+  }
+}));

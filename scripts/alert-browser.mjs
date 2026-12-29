@@ -160,11 +160,32 @@ await browserSandbox((lab) =>
       await page.getByRole('button', { name: 'Back to Claims' }).tap();
       await search.waitFor();
       assert.equal(await search.inputValue(), 'zero-pay');
+      const nav = page.getByRole('navigation', { name: 'Operations' });
+      const shortcuts = {
+        Integration: ['Files', 'Exceptions'],
+        Operations: ['Exceptions', 'Reports'],
+        Benefits: ['Plan rules', 'Patients'],
+        Finance: ['Payments', 'Reports'],
+        'Claims Review': ['Exceptions', 'Files'],
+      };
       for (const view of views) {
         await page.getByLabel('Team view').selectOption(view);
         await page.getByRole('heading', { name: new RegExp(view + ' claims') }).waitFor();
         assert.equal(await search.inputValue(), '');
         assert.equal(new URL(page.url()).searchParams.get('view'), view);
+        for (const width of [320, 768, 1280]) {
+          await page.setViewportSize({ width, height: 760 });
+          const picker = nav.getByLabel('Operations section');
+          assert.equal(await picker.isVisible(), width < 1280);
+          const expected = ['Pipeline', 'Team queue', ...shortcuts[view], 'Audit'];
+          assert.deepEqual(await picker.locator('optgroup').first().locator('option').allTextContents(), expected);
+          if (width === 1280) assert.deepEqual(await nav.getByRole('link').allTextContents(), expected);
+          const choices = await picker.locator('option:not(:disabled)').evaluateAll(nodes => nodes.map(n => n.value));
+          assert.equal(choices.length, 14);
+          assert.equal(new Set(choices).size, choices.length);
+          assert.ok(await nav.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
+        }
+        await page.setViewportSize({ width: 320, height: 760 });
       }
       await page.goto(root + '/operations');
       const panel = page.locator('details').filter({ has: page.getByLabel('Suggested team') });
@@ -332,6 +353,7 @@ await browserSandbox((lab) =>
         const source = fromRun
           ? root + '/runs?batch=' + ids[1] + '&claim=' + rows[1].id
           : root + '/operations?alerts=0&alertTeam=Finance';
+        const alert = panel.getByRole('button', { name: new RegExp(title) });
         if (fromRun) {
           // Exercise the deep link before its slow batch request has finished.
           const gate = Promise.withResolvers();
@@ -345,15 +367,27 @@ await browserSandbox((lab) =>
             await page.goto(source);
             await page.getByRole('button', { name: 'Run tools' }).tap();
             await panel.locator('summary').tap();
-            await panel.getByLabel('Suggested team').selectOption('Finance');
+            // Verify the requested team has rendered before the batch can change the panel.
+            const [response] = await Promise.all([
+              page.waitForResponse(r => {
+                const url = new URL(r.url());
+                return url.pathname === '/api/local-alerts' && url.searchParams.get('team') === 'Finance';
+              }),
+              panel.getByLabel('Suggested team').selectOption('Finance'),
+            ]);
+            assert.equal(response.status(), 200);
+            const entry = (await response.json()).rows.find(row => row.claim === rows[1].id &&
+              row.batch === ids[1] && row.kind === 'Approval audit conflict');
+            assert.deepEqual(entry?.missingActors, actions);
+            await alert.waitFor({ timeout: 8000 });
           } finally {
             gate.resolve();
             await page.unroute(path, waitForPanel);
           }
           await page.getByRole('button', { name: 'Audit trail', exact: true }).waitFor();
           assert.equal(await panel.getByLabel('Suggested team').inputValue(), 'Finance');
+          assert.equal(await panel.evaluate(el => el.open), true);
         } else await page.goto(source);
-        const alert = panel.getByRole('button', { name: new RegExp(title) });
         await alert.waitFor({ timeout: 8000 });
         await checkPhonePanel(page, panel);
         await alert.tap();

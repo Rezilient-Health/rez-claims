@@ -1,0 +1,204 @@
+import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { SetupAdvice, setupDiagnostics, paymentChecks as required, paymentReadiness, setupChecklist, PaymentSetupBoard, type PaymentSetupCommand, localFundingExample } from '@rez-claims/contracts';
+import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
+import './paymentIntegrations.css';
+
+const path = '/api/payment-integrations';
+type Row = PaymentSetupBoard[number];
+type Action = PaymentSetupCommand['action'];
+const banks = { 'sandbox-bank': 'Test bank', 'sandbox-alternate': 'Alternate test bank' };
+const statuses = {
+  new: 'Setup required', connected: 'Test required', failed: 'Test failed', tested: 'Finance review',
+  verified: 'Verified', selected: 'Selected for payments', disabled: 'Disabled',
+};
+const labels = {
+  connect: 'Connect', reconnect: 'Reconnect', test: 'Test connection', verify: 'Verify readiness',
+  select: 'Use for new reservations', disable: 'Disable connection',
+};
+const guidance = {
+  connect: 'Confirm the organization and masked destination before connecting this sandbox bank.',
+  reconnect: 'Reconnect the same destination, then test access and repeat Finance review.',
+  test: 'Check funding access and support for payouts, status, settlement and returns. No money moves.',
+  verify: 'Compare the funding source and destination with the approved enrollment. Verify readiness only if all three checks pass.',
+  select: 'New reservations will use this connection. Existing payments stay with their original bank.',
+  disable: 'This pauses new use and access to pending payments. Reconnection requires a new test and Finance review.',
+};
+export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
+  const { read, confirm } = useWorkspaceEvidence();
+  const submit = useWorkspaceSubmit();
+  const [selected, pick] = useState('');
+  const query = useQuery({
+    queryKey: ['payment-integrations', role], retry: false, gcTime: 0, refetchInterval: 60000,
+    queryFn: async ({ signal }) => {
+      const response = await read(path, { signal });
+      if (!response.ok) throw Error();
+      const rows = PaymentSetupBoard.parse(await response.json());
+      await confirm(signal);
+      return { rows, diagnostic: response.headers.get('x-setup-diagnostic') === 'available' };
+    },
+  });
+  const list = { data: query.data?.rows, refetch: query.refetch, isFetching: query.isFetching, isError: query.isError };
+  const update = useMutation({
+    ...immediateCommand,
+    mutationFn: async (command: PaymentSetupCommand) => {
+      if (!navigator.onLine) throw Error();
+      const result = await submit(path, {
+        method: 'POST', body: JSON.stringify(command),
+        headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+      });
+      if (!result.ok) throw Error();
+      PaymentSetupBoard.parse(await result.json());
+    },
+    onSettled: async () => { await list.refetch(); },
+  });
+  const row = selected ? list.data?.find(item => item.id === selected) : list.data?.[0];
+  const accounts = [...new Map(list.data?.map(item => [item.account, item.organization])).entries()];
+  const connections = list.data?.filter(item => item.account === row?.account) ?? [];
+  const busy = update.isPending || list.isFetching;
+  return <section className="panel payment-settings" aria-label="Payment integrations">
+    <header><h2>Payment integrations</h2>
+      <button className="claim-button" disabled={busy} onClick={() => void list.refetch()}>Refresh</button>
+    </header>
+    {list.isError ? <p role="alert">Unable to verify your connections. Refresh to try again.</p> :
+      !list.data ? <p role="status">Checking connections…</p> :
+      !list.data.length ? <p>No sandbox connections are assigned to your organizations.</p> : <>
+        {(list.data.length > 1 || !row) && <div className="connection-selectors">
+          {(accounts.length > 1 || !row) && <label>Funding account
+            <select value={row?.account ?? ''} disabled={busy} onChange={e => {
+              const first = list.data?.find(item => item.account === e.target.value);
+              if (first) { update.reset(); pick(first.id); }
+            }}>
+              {!row && <option value="">Choose an account</option>}
+              {accounts.map(([id, organization]) => <option key={id} value={id}>
+                {organization} · {id.slice(0, 8)}
+              </option>)}
+            </select>
+          </label>}
+          {connections.length > 1 && <label>Bank connection
+            <select value={row?.id} disabled={busy} onChange={e => { update.reset(); pick(e.target.value); }}>
+              {connections.map(item => <option key={item.id} value={item.id}>
+                {banks[item.provider]} · {item.destination}
+              </option>)}
+            </select>
+          </label>}
+        </div>}
+        {update.isError && <p role="alert">Update unconfirmed. Review the latest status and your role before trying again.</p>}
+        {row && <Connection key={[row.id, row.revision, row.profileRevision, row.available, row.independent, role, query.data?.diagnostic, update.failureCount].join(':')}
+          diagnostic={!!query.data?.diagnostic} row={row} finance={role === 'finance'} busy={busy} save={update.mutate} />}
+      </>}
+  </section>;
+}
+
+function Connection({ row, finance, busy, save, diagnostic }: {
+  diagnostic: boolean;
+  row: Row; finance: boolean; busy: boolean; save: (command: PaymentSetupCommand) => void;
+}) {
+  const [choice, choose] = useState<Action>();
+  const [checks, setChecks] = useState([false, false, false]);
+  const [guide, show] = useState(false);
+  const evidence = paymentReadiness(row, finance ? 'finance' : 'admin');
+  const { action, conflict, missing } = evidence;
+  const owner = evidence.owner === 'finance' ? 'Finance' : 'Integration admin';
+  const instructions = setupChecklist(evidence);
+  const submit = useWorkspaceSubmit();
+  const advice = useMutation({
+    ...immediateCommand,
+    mutationFn: async () => {
+      const response = await submit(path + '/diagnostic', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+        body: JSON.stringify({
+          account: row.account, connection: row.id, revision: row.revision, profileRevision: row.profileRevision,
+        }),
+      });
+      if (!response.ok) throw Error();
+      return SetupAdvice.parse(await response.json());
+    },
+  });
+  const disable = !finance && row.status !== 'new' && row.status !== 'disabled';
+  const blocked = !row.available || missing.length > 0;
+  const test = row.history.find(event => event.command === 'test');
+  function confirm() {
+    if (!choice || busy) return;
+    const base = {
+      account: row.account, connection: row.id, revision: row.revision,
+      profileRevision: row.profileRevision, confirmed: true as const,
+    };
+    if (choice === 'verify') {
+      if (!checks.every(Boolean)) return;
+      save({ ...base, action: choice, fundingVerified: true, payeeVerified: true, payoutVerified: true });
+    } else save({ ...base, action: choice });
+    choose(undefined);
+    setChecks([false, false, false]);
+  }
+  return <>
+    <div className="connection-grid">
+    <div className="connection-summary">
+      <header><strong>{banks[row.provider]} · Sandbox</strong>
+        <span role="status">{statuses[row.status]}</span></header>
+      <dl>
+        <div><dt>Funding account</dt><dd>{row.organization} · {row.account.slice(0, 8)}</dd></div>
+        <div><dt>Provider</dt><dd>{localFundingExample.payee}</dd></div>
+        <div><dt>Destination</dt><dd>{row.destination}</dd></div>
+      </dl>
+      <div className="connection-capabilities">
+        {required.map(([key, label]) => <span key={key} data-supported={row.capabilities.includes(key)}>
+          {row.capabilities.includes(key) ? '✓ ' : 'Missing · '}{label}
+        </span>)}
+      </div>
+      {test && row.status !== 'connected' && row.status !== 'disabled' &&
+        <p>Last access test · {test.result === 'tested' ? 'Passed' : 'Failed'} · {new Date(test.at).toLocaleString()}</p>}
+    </div>
+    <div className="connection-step">
+      <header><strong>{choice ? labels[choice] : blocked ? 'Integration review required' : conflict ? 'Independent review needed' : evidence.step ? 'Next step · ' + owner : 'Ready for new reservations'}</strong>
+        {!choice && <button className="claim-button" aria-expanded={guide} onClick={() => show(!guide)}>
+          {guide ? 'Hide guide' : 'Setup guide'}
+        </button>}
+      </header>
+      {blocked && <p role="alert">{!row.available ? 'Connection unavailable. ' : ''}
+        {missing.length ? 'Missing capabilities. ' : ''}Integration must restore access before use.</p>}
+      {choice ? <>
+        <p>{guidance[choice]}</p>
+        {choice === 'verify' && ['I verified the funding account.', 'I matched the provider and destination.', 'I verified payout readiness.'].map((text, i) =>
+          <label className="payment-attestation" key={text}>
+            <input type="checkbox" checked={checks[i]} disabled={busy}
+              onChange={() => setChecks(checks.map((value, index) => index === i ? !value : value))} />
+            <span>{text}</span>
+          </label>)}
+        <div className="connection-actions">
+          <button className="claim-button" disabled={busy} onClick={() => { choose(undefined); setChecks([false,false,false]); }}>Cancel</button>
+          <button className="claim-button primary" disabled={busy || (choice === 'verify' && !checks.every(Boolean))}
+            onClick={confirm}>Confirm {choice === 'verify' ? 'verification' : ({select:'selection', connect:'connection', reconnect:'reconnection', disable:'deactivation', test:'test'} as const)[choice]}</button>
+        </div>
+      </> : <>
+        {guide ? <ol aria-label="Setup checklist">
+          {instructions.map(line => <li key={line}>{line}</li>)}
+        </ol> : <p>{blocked ? 'Keep affected payments on hold.' : conflict ? instructions[1]
+          : action ? guidance[action] : instructions[0]}</p>}
+        {row.status === 'failed' && action === 'test' && <>
+          {diagnostic && !advice.isSuccess && <button className="claim-button"
+            disabled={busy || advice.isPending} onClick={() => advice.mutate()}>
+            {advice.isPending ? 'Checking…' : 'Prioritize checks with AI'}
+          </button>}
+          {advice.isError && <p role="alert">Guidance unavailable. Use the checks below or refresh.</p>}
+          <strong>{advice.data ? 'AI suggested order · Cause unconfirmed' : 'Before retrying'}</strong>
+          <ol>{Object.entries(setupDiagnostics)
+            .sort(([a], [b]) => Number(b === advice.data?.first) - Number(a === advice.data?.first))
+            .map(([key, line]) => <li key={key}>{line}</li>)}</ol>
+        </>}
+        <div className="connection-actions">
+          {disable && <button className="claim-button" disabled={busy} onClick={() => choose('disable')}>{labels.disable}</button>}
+          {action && <button className="claim-button primary" disabled={busy}
+            onClick={() => choose(action)}>{labels[action]}</button>}
+        </div>
+      </>}
+    </div>
+    </div>
+    {!!row.history.length && <details><summary>Recent activity · {row.history.length}</summary>
+      {row.history.map(event => <div className="connection-event" key={event.revision}>
+        <strong>{event.role === 'admin' ? 'Integration' : 'Finance'} · {labels[event.command]}{event.result === 'failed' ? ' failed' : ''}</strong>
+        <time>{new Date(event.at).toLocaleString()}</time>
+      </div>)}
+    </details>}
+  </>;
+}

@@ -55,3 +55,5 @@ export * from './serviceClock.js';
 export { syntheticPreparer, syntheticApprover } from './reservationActors.js';
 
 export { compareEmployeeRegistration } from './employeeRegistration.js';
+export {MerchantView, MerchantCommand,setupAdvice} from './connect.js';
+export * from './paymentSetup.js';

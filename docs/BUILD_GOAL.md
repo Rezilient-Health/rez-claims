@@ -8,6 +8,20 @@
 
 Continue from the [current handoff](STATUS.md) and preserve [all acceptance packages](PHASES.md). Apply the [eight delivery requirements](../agent-ref.md#claims-workflow-and-delivery-requirements) throughout. Use isolated synthetic tests and only newly created authorized objects under rez-claims-demo. Keep private data and workbooks out of Git and model prompts. No live inference, partner activation, real funds, unapproved pricing or implicit authority. Require human payment authorization.
 
+## Payment integrations
+
+**Next priority · RP-1750 · Lane 5.3**
+
+Stripe is the first sandbox adapter. Production payment provider selection remains open. QuickBooks is a candidate for evaluation. No vendor, payment rail, fee or production authority is approved by this priority change.
+
+1. **Finish Stripe setup first.** Verify the existing seller adapter, staged test credentials, split listeners and Finance guidance before extending them. Establish a secure HTTPS onboarding return path, confirm a synthetic fee and test seller, then verify hosted onboarding, bank readiness, purchase, decline, refund, dispute and both Stripe-generated event formats. Record separate evidence for each result. Never expose the local role simulator publicly.
+2. **Provide one Payment integrations settings area.** Integration administrators select a connector, environment and authorized organization, connect through hosted authorization where supported, test access, see missing permissions and reconnect or disable it. Finance verifies the funding source, payee and payout readiness independently. Show only supported actions and masked destinations. Scope credential references to each connection. Keep secrets and banking details outside chat, prompts, logs and client configuration.
+3. **Separate provider capabilities.** Define a common interface for setup, authorization, health, payment submission, lookup, returns, events and reconciliation. Declare capabilities independently for merchant charges, employer-funded disbursements, bank settlement, accounting sync and reporting. Unsupported operations stay disabled. Evaluate QuickBooks against documented capabilities and available sandbox access before promising a payout path. Prove portability with a fake second adapter and contract tests. Switching providers must leave existing orders and unresolved payments bound to their original connector and references.
+4. **Guide each role.** A human or authorized assistant can inspect redacted readiness and explain the next action. Keep the complete manual path. Require explicit human confirmation for connection changes, consent and money movement. Preserve independent preparation and release, audit history and role-based access. Never let an assistant approve its own action or silently change providers.
+5. **Prove the claims flow separately.** Test the WakeMed-funded, fee-schedule-priced claim through verified payee, reservation, approval, payout, status, return and reconciliation. Track the 835 to FinThrive and Epic posting independently. A direct merchant charge cannot satisfy a disbursement or settlement gate. Validate timeouts, duplicate events, retries, lost replies, insufficient funds, access revocation and provider outages. Preserve Operations and Demo separation, workflow diagrams, revision approvals and desktop/mobile QA.
+
+Apply these requirements within 5.1–5.3 and 5.10, retaining the original acceptance tests. When vendor access or policy is pending, continue independent adapter, manual workflow and contract-test work. Document gaps for Finance and Integration review before production selection.
+
 ## Engineering scope additions · December 21
 
 [Current scope and acceptance tests](SCOPE_REVIEW.md) and [risk register](RISK_REGISTER.md) extend the existing packages. Local evidence is under review across all lanes. [Contract decisions](DECISIONS.md#contract-evidence) remain open. Lane 1 coding ownership remains open. See the item-level ticket and acceptance package map in [Scope lanes](SCOPE_LANES.md). Collect partner prerequisites early. Preserve the nine-step sequence and keep live Okta last.

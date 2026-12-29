@@ -6,7 +6,7 @@ Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](h
 
 Choose **Team view** to open assigned claims. The number beside a team counts distinct claims with work for that team before search and status filters. A claim can have separate tasks for two teams. Operational alerts have their own count and owner filter. The schedule inbox is separate. A direct link to a run shows that run across teams.
 
-In **Operations → Claims**, the signed-in team’s total includes its mixed-file holds. Other team counts cover run assignments only. Switching views cannot retrieve another team’s mixed-file work. **Review hold** opens the assigned claim in its original receipt. Run filters apply to the run list only.
+In **Operations → Team queue**, the signed-in team’s total includes its mixed-file holds. Other team counts cover run assignments only. Switching views cannot retrieve another team’s mixed-file work. **Review hold** opens the assigned claim in its original receipt. Run filters apply to the run list only.
 
 Benefits checks missing, conflicting or expired coverage and failed eligibility checks. Operations checks an unavailable roster version. Claims Review confirms the dated system and location. A completed rate comparison leaves the site queue without releasing payment. Specialist requests move with the current handoff. Each claim is counted independently, even when two encounters share a patient or claim reference.
 
@@ -18,7 +18,17 @@ Benefits checks missing, conflicting or expired coverage and failed eligibility 
 | Claims Review | Review, holds and specialist findings | Reviewer |
 | Finance | Pricing, payments and reconciliation | Pricing or Finance |
 
-Sandbox and observer sessions start with **All teams**. Integration uses existing permissions. Pricing and Finance retain separate action permissions. Switching views changes the list and navigation only. More sections keeps other permitted tools available. The mobile section picker groups these same tools.
+Sandbox and observer sessions start with **All teams**. Integration uses existing permissions. Pricing and Finance retain separate action permissions. Switching views changes the list and navigation only. **Pipeline** opens the shared overview. **Team queue** opens the selected team's assignments and becomes **All claims** in the All teams view. The other shortcuts follow the work.
+
+| Team | Shortcuts |
+| --- | --- |
+| Integration | Files, Exceptions |
+| Operations | Exceptions, Reports |
+| Benefits | Plan rules, Patients when authorized |
+| Claims Review | Exceptions, Files |
+| Finance | Payments, Reports |
+
+**Audit** appears separately for administrators, observers and sandbox sessions. Use **Tools** for other permitted sections grouped by claim processing, coverage and rates, reporting and audit, and administration. On smaller screens choose **Team view** and **Workspace**. The same permissions apply to bookmarked pages.
 
 Open a claim by selecting its row or pressing Enter. Recent activity opens the same review. Back to Claims restores the last search, status and page in that session. Specialist alerts can open exception, replay or payment evidence directly. Return to alerts to resume the same page.
 

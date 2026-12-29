@@ -153,6 +153,14 @@ See [gate tests](../scripts/schedule-gates.test.mjs) and the [schedule workflow]
 
 Each row identifies the review owner and suggested check. The service validates any action. The regression column links to the applicable drill or instruction test. A decision-only test does not prove an end-to-end workflow. Use the [scope map](SCOPE_LANES.md) for remaining approvals and external dependencies.
 
+### merchant · RP-1750
+
+| Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
+| --- | --- | --- | --- | --- | --- | --- |
+| [merchant/setup](../docs/workflows/direct-test.md) | Finance | seller, bank, card capability | Review the test order | Continue hosted setup | Human | [merchant/setup](../scripts/direct-test.mjs) |
+| [merchant/charge](../docs/workflows/direct-test.md) | Finance | order, fee, confirmation | Submit the direct test payment | Leave the order unchanged | Human | [merchant/charge](../scripts/direct-test.mjs) |
+| [merchant/reconcile](../docs/workflows/direct-test.md) | Finance | receipt, signed event, payout | Record the sandbox result | Check the original payment in Stripe | Human | [merchant/reconcile](../scripts/direct-test.mjs) |
+
 ### recovery · RP-1755
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |

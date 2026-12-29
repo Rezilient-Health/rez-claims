@@ -8,6 +8,8 @@ See the [open risk register](RISK_REGISTER.md) and [scope review](SCOPE_REVIEW.m
 
 ## Finance and posting authority
 
+December 28 · RP-1750 · Hosted Stripe testing remains on hold. Finance and Integrations should repeat the same approved professional and facility examples in the sandbox once the test recipient, destination, funding, return host and permissions are verified. Use each claim’s fee-schedule payable amount. A merchant application fee applies only to a separate checkout test. No test fee or production payment provider has been chosen. Contracting and Finance still need to confirm professional rounding and rate selection before those proposed values can drive pricing.
+
 Open · Lane 5.10 · RP-1750, RP-1752 and RP-1803 · R01–R05, R07, R09, R11 and R12 · December 24, 2026
 
 | Proposed owner | Evidence needed | Until confirmed |

@@ -449,5 +449,6 @@
       "posting/MISSING",
       "posting/EXPORT_AUDIT"
     ]
-  }
+  },
+  {"id":"direct-test","title":"Direct charge sandbox","stage":"Finance","file":"docs/workflows/direct-test.md","coverage":["merchant/setup","merchant/charge","merchant/reconcile"]}
 ]

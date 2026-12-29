@@ -129,22 +129,148 @@ test('ambiguous Stripe test replies cannot establish absence, recipient, balance
   for (const [path, json] of [
     ['transfers', '{"object":"list","has_more":true,"has_more":false,"data":[]}'],
     ['transfers', '{"object":"list","has_more":false,"data":[{}],"d\\u0061ta":[]}'],
-    ['accounts', JSON.stringify({ object: 'account', id: config.account, email: config.email,
-      capabilities: { transfers: 'active' } }).replace('"active"', '"inactive","transfers":"active"')],
-    ['balance', '{"object":"balance","livemode":false,"available":[{"currency":"usd","amount":99.999999999999999999}]}'],
-    ['transfers', JSON.stringify({object:'list',has_more:false,data:[transfer]}).replace('"amount":100','"amount":0,"amount":100')],
+    [
+      'accounts',
+      JSON.stringify({
+        object: 'account',
+        id: config.account,
+        email: config.email,
+        capabilities: { transfers: 'active' },
+      }).replace('"active"', '"inactive","transfers":"active"'),
+    ],
+    [
+      'balance',
+      '{"object":"balance","livemode":false,"available":[{"currency":"usd","amount":99.999999999999999999}]}',
+    ],
+    [
+      'transfers',
+      JSON.stringify({ object: 'list', has_more: false, data: [transfer] }).replace(
+        '"amount":100',
+        '"amount":0,"amount":100',
+      ),
+    ],
   ] as const) {
     let posts = 0;
     const client = stripeSandbox(config, async (input, init) => {
-      if (init?.method === 'POST') { posts++; return Response.json(transfer); }
+      if (init?.method === 'POST') {
+        posts++;
+        return Response.json(transfer);
+      }
       const endpoint = new URL(String(input)).pathname.split('/')[2];
       if (endpoint === path) return new Response(json);
-      if (endpoint === 'transfers') return Response.json({ object:'list', has_more:false, data:[] });
-      if (endpoint === 'accounts') return Response.json({object:'account', id:config.account,
-        email:config.email, capabilities:{transfers:'active'}});
-      return Response.json({object:'balance',livemode:false,available:[{currency:'usd',amount:100}]});
+      if (endpoint === 'transfers')
+        return Response.json({ object: 'list', has_more: false, data: [] });
+      if (endpoint === 'accounts')
+        return Response.json({
+          object: 'account',
+          id: config.account,
+          email: config.email,
+          capabilities: { transfers: 'active' },
+        });
+      return Response.json({
+        object: 'balance',
+        livemode: false,
+        available: [{ currency: 'usd', amount: 100 }],
+      });
     });
     await assert.rejects(submitReserved(client.bank, request));
     assert.equal(posts, 0);
+  }
+});
+
+test('connected payout requires a dedicated bank, test-only key and unambiguous evidence', async () => {
+  const testBank = 'ba_TestBank01';
+  assert.equal(stripeSandbox(config).payout, undefined);
+  assert.throws(() => stripeSandbox({ ...config, testBank: 'card_Invalid' }));
+  assert.throws(() => stripeSandbox({ ...config, testBank, key: 'rk_live_' + 'a'.repeat(24) }));
+  const record = {
+    object: 'payout',
+    id: 'po_test',
+    currency: 'usd',
+    amount: 100,
+    type: 'bank_account',
+    method: 'standard',
+    automatic: false,
+    status: 'pending',
+    livemode: false,
+    destination: testBank,
+    metadata: { rehearsal: config.reference, transfer: transfer.id },
+  };
+  let data: unknown[] = [record];
+  let more = false;
+  const { payout } = stripeSandbox(
+    { ...config, testBank, key: 'rk_test_' + 'a'.repeat(24) },
+    async (input, init) => {
+      const url = new URL(String(input));
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get('Stripe-Account'), config.account);
+      assert.equal(url.pathname, '/v1/payouts');
+      if (init?.method === 'POST') {
+        assert.equal(headers.get('Idempotency-Key'), group + '-payout');
+        assert.deepEqual(Object.fromEntries(new URLSearchParams(String(init.body))), {
+          amount: '100',
+          currency: 'usd',
+          method: 'standard',
+          destination: testBank,
+          'metadata[rehearsal]': config.reference,
+          'metadata[transfer]': transfer.id,
+        });
+        return Response.json(record);
+      }
+      assert.equal(url.searchParams.get('destination'), testBank);
+      return Response.json({ object: 'list', data, has_more: more });
+    },
+  );
+  assert.ok(payout);
+  assert.deepEqual(await payout.submit(transfer.id), { id: record.id, status: 'pending' });
+  for (const status of ['pending', 'in_transit', 'paid', 'failed', 'canceled']) {
+    data = [{ ...record, status }];
+    assert.deepEqual(await payout.lookup(transfer.id), { id: record.id, status });
+  }
+  for (const change of [
+    { amount: 99 },
+    { livemode: true },
+    { currency: 'eur' },
+    { automatic: true },
+    { destination: 'ba_OtherBank' },
+    { status: 'complete' },
+    { metadata: { ...record.metadata, transfer: 'tr_other' } },
+  ]) {
+    data = [{ ...record, ...change }];
+    await assert.rejects(payout.lookup(transfer.id));
+  }
+  data = [record, record];
+  await assert.rejects(payout.lookup(transfer.id));
+  data = [];
+  more = true;
+  await assert.rejects(payout.lookup(transfer.id));
+});
+
+test('payout readiness rejects a different bank, owner, currency or disabled destination', async () => {
+  const testBank = 'ba_TestBank01';
+  for (const change of [
+    { id: 'ba_other' },
+    { account: 'acct_other' },
+    { currency: 'eur' },
+    { country: 'GB' },
+    { status: 'errored' },
+    { livemode: true },
+  ]) {
+    const client = stripeSandbox({ ...config, testBank }, async (input) => {
+      assert.equal(
+        String(input),
+        'https://api.stripe.com/v1/accounts/' + config.account + '/external_accounts/' + testBank,
+      );
+      return Response.json({
+        object: 'bank_account',
+        id: testBank,
+        account: config.account,
+        currency: 'usd',
+        country: 'US',
+        status: 'new',
+        ...change,
+      });
+    });
+    await assert.rejects(client.payout!.funds(), /CHECK_TEST_BANK/);
   }
 });

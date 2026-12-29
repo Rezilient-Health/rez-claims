@@ -39,6 +39,9 @@ The first field contains exact catalog keys or additional hold and plan outcomes
 | enrollment/prepare | Finance | Human | approved directory, dated authority | Is a new enrollment version required? | Record the pending version and block the old one | Request verified instructions |
 | enrollment/approve | Finance | Human | pending version, independent confirmation | Is the same mapping still approved? | Confirm the exact revision independently | Hold the enrollment for correction |
 | enrollment/revoke | Finance | Human | current revision, withdrawal evidence | Is the enrollment withdrawn? | Revoke the current version and keep funding blocked | Verify withdrawal authority |
+| merchant/setup | Finance | Human | seller, bank, card capability | Is the test seller ready? | Review the test order | Continue hosted setup |
+| merchant/charge | Finance | Human | order, fee, confirmation | Is the test charge approved? | Submit the direct test payment | Leave the order unchanged |
+| merchant/reconcile | Finance | Human | receipt, signed event, payout | Is each outcome supported? | Record the sandbox result | Check the original payment in Stripe |
 | recovery/prepare | Operations | Human | isolated synthetic database, paused worker, archive inventory | Is the source ready for a consistent backup? | Keep the manifest fingerprint separately | Stop and verify the source |
 | recovery/verify | Operations | Human | retained fingerprint, isolated restore, worker and payment history | Does the restore preserve all evidence declared for this revision? | Record the local result and retain production gates | Keep processing stopped and inspect the mismatch |
 | clock/acknowledge | Operations | Human | assignment, case revision | Does the employee own this queue item? | Confirm receipt | Ask the primary team to review |

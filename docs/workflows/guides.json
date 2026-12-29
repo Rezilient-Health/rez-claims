@@ -422,7 +422,7 @@
       [
         "Finance approver",
         "Authorize the next step",
-        "Hold split runs for one account, payee and batch. Check the original claim and reviewer. The earlier approval must cover the full reserved amount. Hold payment if the record is missing or inconsistent. Check a pending payout without resending."
+        "Hold split runs for one account, payee and batch. Check the original claim and reviewer. The earlier approval must cover the full reserved amount. Hold payment if the record is missing or inconsistent. Check a pending payout without resending. In the separate Stripe rehearsal, confirm the test transfer and test bank payout independently. Neither changes claim balances."
       ]
     ],
     "question": "Are funds and authority confirmed?",
@@ -636,5 +636,6 @@
       "Restore version",
       "Verification results"
     ]
-  }
+  },
+  "direct-test": {"group": "Finance", "summary": "Test direct seller payments independently of claims.", "steps": [["Finance", "Create the test seller", "Review the seller before onboarding."], ["Seller", "Connect in Stripe", "Verify the bank and card capability separately."], ["Finance", "Confirm the test order", "Review signed payment, refund, dispute and payout events."]], "question": "Is the seller ready for the selected test?", "yes": "Confirm the order and platform fee.", "no": "Resume onboarding or inspect the outstanding requirements.", "evidence": ["Card payment capability", "Order reference", "Signed Stripe events"]}
 }

@@ -19,6 +19,10 @@ try {
   await example.selectOption({ label: 'Employee · admin' });
   await page.getByText('Role granted · admin').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.equal(await page.getByLabel('Team view').inputValue(), 'Finance');
+  await page.goto(root + '/operations?tab=Audit&view=Operations');
+  await page.getByText('Audit access requires an admin or observer role.').waitFor();
+  assert.equal(await page.locator('.operations-nav option[value="Audit"]').count(), 0);
   await page.goto(root + '/operations?tab=Employers');
   await page.getByText(/Employer setup requires administrator access/).waitFor();
   assert.equal((await page.request.get(root + '/api/employers')).status(), 403);

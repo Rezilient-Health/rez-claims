@@ -353,6 +353,7 @@ Employee grants and unpaid replacement comparisons merged in #51. Follow the rev
 - [x] **D2.7** — Compare simultaneous service ordering in the synthetic benefit lab.
 - [x] **D2.6** — Compare member and plan amounts before and after each new event, including replays and benefit-year boundaries.
 - [x] **G1.12** — Build a human-confirmed $1 transfer with an offline path, a fixed sandbox destination and independent verification.
+- [ ] **RP-1750** Verify hosted sandbox onboarding, signed Stripe events, direct purchase, refund and dispute against the [direct charge diagram](workflows/direct-test.md). Keep claim disbursement evidence independent.
 - [ ] **G1.13** — Verify an authorized Stripe Connect sandbox account and transfer reference when provisioned.
 - [x] **H2.21** — Verify sandbox volume and recipient failure handling before confirmation.
 - [x] **H2.20** — Verify payment authorization recovery on mobile after a lost response.

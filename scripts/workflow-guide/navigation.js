@@ -5,7 +5,7 @@
     coverage: ['enrollment', 'provider', 'benefit-comparison'],
     pricing: ['pricing', 'schedule-gates', 'plans'],
     review: ['review', 'zero'],
-    funding: ['funding', 'settlement'],
+    funding: ['funding', 'settlement', 'direct-test'],
     remit: ['remit', 'posting'],
     owners: ['service-clock', 'reporting'],
     readiness: ['certification', 'recovery'],

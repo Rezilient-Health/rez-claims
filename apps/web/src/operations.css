@@ -908,28 +908,64 @@
 
 .ops .operations-nav {
   height: auto;
-  min-height: 58px;
-  gap: 18px;
-  flex-wrap: wrap;
-  overflow: visible;
-}
-.ops .operations-nav .team-view {
+  order: initial;
   display: flex;
-  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  margin: 12px 0;
+  border: 1px solid #d9e4ef;
+  border-radius: 12px;
+  background: white;
+}
+.ops .operations-nav label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   font-size: 13px;
-  color: #52677a;
+  color: #45607f;
   font-weight: 600;
 }
 .ops .operations-nav select {
-  padding: 0 12px;
+  padding: 0 10px;
   height: 44px;
   max-width: 100%;
   min-width: 0;
   font-weight: 600;
   color: var(--rez-primary);
 }
-.ops .operations-nav a { min-height: 52px; }
+.ops .operations-nav .section-view { display: none; }
+.ops .operations-nav a {
+  height: auto;
+  border: none;
+  min-height: 44px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  font-weight: 600;
+  color: #47617d;
+}
+.ops .operations-nav a:hover { background: #f1f6fc; }
+.ops .operations-nav a[aria-current], .ops .operations-more[data-active=true] {
+  color: #174bcb;
+  background: #eaf2ff;
+}
 .ops .operations-more { margin-left: auto; }
+@media (max-width: 1060px) {
+  .ops .operations-nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .ops .operations-nav .section-view, .ops .operations-nav .team-view { display: grid; gap: 5px; }
+  .ops .operations-nav select { width: 100%; font-size: 14px; }
+  .ops .operations-nav a, .ops .operations-nav .operations-more { display: none; }
+}
+@media (max-width: 440px) {
+  .ops .operations-nav { grid-template-columns: minmax(0,1fr); }
+  .ops .operations-nav .section-view, .ops .operations-nav .team-view {
+    grid-template-columns: 76px minmax(0,1fr);
+  }
+}
 .claim-event {
   display: flex;
   align-items: center;
@@ -962,16 +998,10 @@
 .operations-claims .event svg { position: absolute; right: 20px; }
 .operations-claims .review-badge { position: absolute; right: 54px; max-width: 170px; }
 @media (max-width: 1040px) {
-  .ops .operations-nav { gap: 10px; padding-bottom: 8px; }
-  .ops .operations-nav a { min-height: 44px; }
   .operations-claims .event { padding-right: 200px; }
   .operations-claims .review-badge { max-width: 145px; right: 44px; }
 }
 @media (max-width: 740px) {
-  .ops .operations-nav { display: grid; grid-template-columns: 1fr 1fr; align-items: end; }
-  .ops .operations-nav .team-view { display: grid; gap: 5px; min-width: 0; }
-  .ops .operations-nav select { font-size: 14px; padding-inline: 6px; width: 100%; }
-  .ops .operations-more { display: none; }
   .claim-event { flex-direction: column; align-items: stretch; }
   .claim-event .event { display: grid; grid-template-columns: 1fr auto; padding: 14px 38px 14px 14px; gap: 6px; }
   .claim-event .event > span { grid-column: 1 / -1; }
@@ -979,3 +1009,81 @@
   .claim-event .event svg { position: absolute; right: 12px; }
   .operations-claims .review-badge { position: static; align-self: start; max-width: 90%; margin: 0 14px 12px; min-height: 36px; }
 }
+
+.ops .finance-toolbar, .ops .finance-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ops .finance-toolbar h2 { margin: 0 auto 0 0; padding: 0; font-size: 22px; }
+.ops .finance-toolbar select { min-height: 44px; max-width: 100%; min-width: 0; }
+.ops .finance-overview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 20px;
+}
+.ops .finance-overview .ledger-summary { margin: 0; min-width: 0; padding: 18px; }
+.ops .finance-overview [aria-label="Run ledger"] { background: #061f40; color: white; }
+.ops .finance-overview [aria-label="Run ledger"] :is(dt,p,strong,dd + dd) { color: #d2e4fc; }
+.ops .finance-overview [aria-label="Run ledger"] dl { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.ops .finance-overview [aria-label="Run ledger"]:has([role="alert"]) { background: #fff6e2; color: #502d00; }
+.ops .finance-overview [aria-label="Run ledger"]:has([role="alert"]) :is(strong,p) { color: inherit; }
+.ops .finance-overview [aria-label="Batch funding"] { display: flex; flex-direction: column; }
+.ops .finance-overview [aria-label="Batch funding"] .ledger-heading { align-items: start; flex-direction: column; }
+.ops .finance-overview .batch-funding-actions { margin-top: auto; padding-top: 14px; }
+.ops .finance-overview .batch-funding-actions > * { flex: 1 1 170px; justify-content: center; text-align: center; }
+.ops .finance-title { margin: 4px 20px 14px; font-size: 16px; }
+.ops .finance-row { gap: 4px; padding-block: 16px; }
+.ops .finance-fields {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: 1.4fr repeat(3,1fr) auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.ops .finance-fields small { display: block; font-size: 13px; font-weight: 400; color: #45607f; margin-bottom: 4px; }
+.ops .finance-row .finance-evidence { font-size: 13px; color: #435f7e; text-align: left; width: 100%; }
+.ops .finance-evidence strong { color: #854500; }
+.ops .finance-tools > summary { padding: 18px 20px; color: var(--rez-action-blue); cursor: pointer; font-weight: 650; }
+.ops .finance-tools > .panel { border: 0; box-shadow: none; margin: 0; }
+.ops .finance-progress span { display: grid; flex: 1 1 125px; gap: 4px; color: #45607f; }
+.ops .finance-progress b { color: var(--rez-primary); }
+.ops .claim-payment { scroll-margin-top: 16px; }
+@media (max-width: 920px) {
+  .ops .finance-overview { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 680px) {
+  .ops .finance-toolbar > * { width: 100%; justify-content: center; }
+  .ops .finance-overview { padding: 12px; gap: 12px; }
+  .ops .finance-overview .ledger-summary { padding: 14px; }
+  .ops .finance-overview [aria-label="Run ledger"] dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ops .finance-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ops .finance-fields .claim-button { grid-column: 1/-1; justify-content: center; }
+  .ops .finance-row { padding: 14px; gap: 10px; }
+  .ops .finance-overview .batch-funding-actions > * { flex-basis: 100%; }
+}
+.ops .settlement-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,225px),1fr));
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+.ops .settlement-counts span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  color: #365172;
+  background: #eff5fc;
+  border-radius: 8px;
+}
+.ops .settlement-counts b { font-size: 18px; }
+.ops .settlement-counts [data-attention=true] { color: #854500; background: #fff6e2; }
+.ops .finance-import { align-items: end; }
+.ops .finance-import label { display: grid; gap: 6px; min-width: 0; }
+.ops .finance-import .claim-button { min-height: 44px; margin: 0; }

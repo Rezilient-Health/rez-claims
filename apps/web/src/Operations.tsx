@@ -1,3 +1,4 @@
+import { PaymentIntegrations } from './PaymentIntegrations.js';
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
@@ -28,6 +29,7 @@ import { MixedReceipt } from './MixedReceipt.js';
 import { AlertPanel } from './AlertPanel.js';
 import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
 import { PilotEvidence } from './PilotEvidence.js';
+import { StripeConnectPanel } from './StripeConnectPanel.js';
 import { PaymentRehearsal } from './PaymentRehearsal.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
 import { RemittanceLines } from './RemittanceLines.js';
@@ -216,7 +218,7 @@ export type ClaimsPosition = {
   status: string;
 };
 type Action = OpsCommand | LocalCommand;
-export function Operations({ simulation, monitor, position }: { simulation: boolean; monitor?:boolean; position: MutableRefObject<ClaimsPosition | null> }) {
+export function Operations({ simulation, monitor, position, directTest = false, paymentIntegrations = false }: { directTest?: boolean; paymentIntegrations?: boolean; simulation: boolean; monitor?:boolean; position: MutableRefObject<ClaimsPosition | null> }) {
   const { read: readEvidence } = useWorkspaceEvidence();
   async function read(url: string, signal: AbortSignal) {
     const r = await readEvidence('/api/' + url, { signal });
@@ -276,6 +278,9 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
   const focus = rows.find((c) => c.id === params.get('claim'));
   const paymentFocus =
     tab === 'Payments' && (!!params.get('claim') || params.getAll('claim').length > 1);
+  useEffect(() => {
+    if (paymentFocus) document.querySelector<HTMLElement>('.claim-payment')?.focus();
+  }, [paymentFocus, location.key]);
   const requestedRun = params.get('run');
   // Never substitute the latest run for a stale claim link.
   const run = paymentFocus
@@ -1265,7 +1270,7 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
         </>
       )}
       {paymentFocus && (
-        <section className="panel claim-payment" aria-label="Claim payment">
+        <section className="panel claim-payment" tabIndex={-1} aria-label="Claim payment">
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>
               Back to review queue
@@ -1307,7 +1312,10 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
                   <small>
                     Run {short(batch.id)} · Claim {short(c.id)}
                   </small>
-                  <h2>{focus.reservationIssue || focus.approvalAuditIssue ? 'Needs verification' : payment.verification}</h2>
+                  <h2>{focus.reservationIssue || focus.approvalAuditIssue ? 'Needs verification'
+                    : payment.verification === 'Awaiting settlement' && c.payment === 'NONE' ? 'Awaiting reservation'
+                    : payment.verification === 'Awaiting settlement' && c.payment === 'AWAITING_FUNDS' ? 'Awaiting funds'
+                    : payment.verification}</h2>
                 </div>
                 <ClaimAudit key={c.id} local={c} batch={batch} role={role} />
               </div>
@@ -1321,6 +1329,28 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
                 <span>
                   Outstanding<b>{money(payment.outstandingCents)}</b>
                 </span>
+              </div>
+              <div className="finance-progress">
+                <span>Payment <b>{focus.returned ? 'Returned' : human(c.payment)}</b></span>
+                <span>835 remittance <b>{human(c.remit)}</b></span>
+              </div>
+              <div className="payment-links">
+                {c.remit === 'REJECTED' && (
+                  <Link className="claim-button" to={path('Exceptions', batch.id, c.id)}>
+                    Review 835 rejection
+                  </Link>
+                )}
+                <Link className="claim-button primary" to={review(focus)}>
+                  {c.pendingReply && !c.responseIssue ? 'Review archived 835 reply' : 'Open claim'}
+                </Link>
+                <Link className="claim-button" to={path('Payments', batch.id)}>
+                  View payment batch
+                </Link>
+                {(c.serviceReviewKey || c.serviceReviewIssue || exception(focus)) && (
+                  <Link className="claim-button" to={path('Exceptions', batch.id, c.id)}>
+                    {c.serviceReviewKey || c.serviceReviewIssue ? 'Operations service review' : 'Review exception'}
+                  </Link>
+                )}
               </div>
               <p>Payment trace · {payment.trace}</p>
               {location.state?.paymentAlert && !focus.missingPaymentActor && (
@@ -1356,24 +1386,6 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
                 blocked={paymentBlocked(c) || !!focus.approvalAuditIssue || !!focus.submissionIssue ||
                   !!focus.comparisonIssue || !!focus.referenceIssues?.length} />
               <RemittanceReply claim={c} />
-              <div className="payment-links">
-                {c.remit === 'REJECTED' && (
-                  <Link className="claim-button" to={path('Exceptions', batch.id, c.id)}>
-                    Review 835 rejection
-                  </Link>
-                )}
-                <Link className="claim-button primary" to={review(focus)}>
-                  {c.pendingReply && !c.responseIssue ? 'Review archived 835 reply' : 'Open claim'}
-                </Link>
-                <Link className="claim-button" to={path('Payments', batch.id)}>
-                  View payment batch
-                </Link>
-                {(c.serviceReviewKey || c.serviceReviewIssue || exception(focus)) && (
-                  <Link className="claim-button" to={path('Exceptions', batch.id, c.id)}>
-                    {c.serviceReviewKey || c.serviceReviewIssue ? 'Operations service review' : 'Review exception'}
-                  </Link>
-                )}
-              </div>
             </>
           )}
         </section>
@@ -1383,27 +1395,29 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
-          {role === 'finance' && <PayeePanel />}
-          {simulation && allowed(role, 'group') && (
-            <PaymentRehearsal finance={role === 'finance'} />
-          )}
-          <section className="panel">
-            <div className="tools">
-              <h2>Payment batches</h2>
-              {selection}
-            </div>
+          <div className="finance-toolbar">
+            <h2>Payment batches</h2>
+            {selection}
+            {(simulation || paymentIntegrations) && role === 'finance' && (
+              <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">Payment integrations</Link>
+            )}
+          </div>
+          <section className="panel finance-batch">
+            {!batch && <p>{detail.isPending && run ? 'Loading payment batch…' : 'No payment batch available.'}</p>}
             {batch && (
               <>
+                <div className="finance-overview">
                 <LedgerSummary batch={batch} stale={stale || ledgerStale || !info || batch.id !== run} />
                 <section aria-label="Batch funding" className="ledger-summary">
                   <div className="ledger-heading">
-                    <h3>Batch funding</h3>
+                    <h3>{batch.s3Demo ? 'Funding unavailable' : !group.length ? 'No reservations due'
+                      : batchBlocked ? 'Reservation on hold' : batch.funded ? 'Review and reserve funds' : 'Funding required'}</h3>
                     <strong>{group.length} awaiting reservation · {money(total)}</strong>
                   </div>
                   {batch.s3Demo ? <p>Group reservations and returns are local only.</p>
                     : !group.length ? <p>No approved claims are waiting for funds.</p>
                     : batchBlocked ? <p>Finance can review the batch once all checks pass.</p>
-                    : batch.funded ? <p>Only approved unpaid claims qualify. Insufficient funds block the entire batch.</p>
+                    : batch.funded ? <p>Reserve the approved amount for these claims. Payment requires a separate step.</p>
                     : waiting ? <p>Shortfall · {money(total)}. Replenish the test account, then confirm the reservation.</p>
                     : <p>Shortfall · {money(total)}. No funds will be reserved.</p>}
                   <div className="batch-funding-actions">
@@ -1426,11 +1440,12 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
                           send({ action: 'group', batch: batch.id, total,
                             items: group.map(({ id, version }) => ({ id, version })) });
                       }}>Approve and reserve batch</button>}
-                    <Link className="claim-button" to={'/runs?batch=' + batch.id + (waiting ? '&claim=' + waiting.id : '')}>
+                    <Link className="claim-button" to={'/runs?batch=' + batch.id + (group.length ? '&claim=' + (waiting ?? group[0]).id : '')}>
                       Open funding and bank controls
                     </Link>
                   </div>
                 </section>
+                </div>
                 {incompleteGroup && (
                   <p role="alert">
                     Reservation paused. Refresh Operations and verify the approved claims against
@@ -1466,6 +1481,8 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
                     funds.
                   </p>
                 )}
+                <h3 className="finance-title">Approved claims · {batch.claims.filter(x => x.claim === 'APPROVED').length}</h3>
+                {!batch.claims.some(x => x.claim === 'APPROVED') && <p>Approved claims will appear here after claims review.</p>}
                 {batch.claims
                   .filter((x) => x.claim === 'APPROVED')
                   .map((x) => {
@@ -1474,14 +1491,20 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
                     const returned = x.events.find((e) => e.action === 'PAYMENT_RETURNED');
                     const trace = x.events.find((e) => e.action === 'RESERVE')?.evidence_ref;
                     return (
-                      <div className="op-line" key={x.id}>
-                        <Link to={'/runs?batch=' + batch.id + '&claim=' + x.id}>
-                          {x.scenario} · {money(x.review?.total ?? 0)}
-                        </Link>
-                        <Link className="claim-button" to={path('Payments', batch.id, x.id)}>
-                          View payment
-                        </Link>
-                        <span>
+                      <div className="op-line finance-row" key={x.id}>
+                        <div className="finance-fields">
+                          <Link to={'/runs?batch=' + batch.id + '&claim=' + x.id}>
+                            <small>Claim · {short(x.id)}</small>
+                            {human(x.scenario.toUpperCase().replaceAll('-', '_'))}
+                          </Link>
+                          <span><small>Approved</small>{x.review?.total != null ? money(x.review.total) : 'Unavailable'}</span>
+                          <span><small>Payment</small>{returned ? 'Returned' : human(x.payment)}</span>
+                          <span><small>835 remittance</small>{human(x.remit)}</span>
+                          <Link className="claim-button" to={path('Payments', batch.id, x.id)}>
+                            View payment
+                          </Link>
+                        </div>
+                        <span className="finance-evidence">
                           {x.bankDispatch?.state === 'PENDING' && (
                             <strong>Bank confirmation pending · </strong>
                           )}
@@ -1513,8 +1536,7 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
                             ? 'Check batch evidence'
                             : reservationEvidence(x.payment, x.review?.total ?? null, x.events)
                                 .label}{' '}
-                          · {trace && 'Batch ' + short(trace) + ' · '}
-                          {returned ? 'RETURNED' : x.payment} · {x.remit}
+                          {trace && ' · Batch ' + short(trace)}
                         </span>
                         {conflicts.has(x.id) && <p role="alert">Bank reference shared with another claim. Review the reference in Settlement review.</p>}
                         {!current && (
@@ -1619,21 +1641,13 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
               </>
             )}
           </section>
-          {batch && <ReservationGroups canBrowse={canBrowse} batch={batch} key={batch.id} />}
-          {batch && !batch.s3Demo && batch.ready && info && !info.replay && !info.replayIssue && !stale && (
-            ledgerBlocked ? (
-              <section className="panel" aria-label="Funding simulation">
-                <h2>Funding simulation paused</h2>
-                <p>Verify the run ledger in Payment batches before comparing funding proposals.</p>
-              </section>
-            ) : <FundingReview key={batch.id} batch={batch} />
-          )}
+          {batch && <ReservationGroups canBrowse={canBrowse} batch={batch} key={'reservations-' + batch.id} />}
           {batch && (
             <SettlementReview
               ledgerBlocked={ledgerBlocked}
               conflicts={conflicts}
               stale={stale}
-              key={batch.id}
+              key={'settlement-' + batch.id}
               batch={batch}
               rows={rows}
               disabled={
@@ -1653,6 +1667,23 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
               ) : null;
             })}
           </section>
+          {role === 'finance' && <PayeePanel />}
+          {simulation && role !== 'finance' && allowed(role, 'group') && (
+            <PaymentRehearsal finance={false} />
+          )}
+          {batch && !batch.s3Demo && batch.ready && info && !info.replay && !info.replayIssue && !stale && (
+            ledgerBlocked ? (
+              <section className="panel" aria-label="Funding simulation">
+                <h2>Funding simulation paused</h2>
+                <p>Verify the run ledger in Payment batches before comparing funding proposals.</p>
+              </section>
+            ) : (
+              <details key={'simulation-' + batch.id} className="panel finance-tools">
+                <summary>Compare funding scenarios</summary>
+                <FundingReview batch={batch} />
+              </details>
+            )
+          )}
         </>
       )}
       {tab === 'Reports' && !index.isError && <Reports data={data} />}
@@ -1806,12 +1837,13 @@ export function Operations({ simulation, monitor, position }: { simulation: bool
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <PlanManager role={role} />}
       {tab === 'Settings' && (
-        <SettingsMenu data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
+        <SettingsMenu directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}
     </main>
   );
 }
-function SettingsMenu({ data, save, editable, disabled }: {
+function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, sandboxFinance, directTest }: {
+  sandboxFinance: boolean; directTest: boolean; paymentIntegrations: boolean;
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
   const [params, navigate] = useSearchParams();
@@ -1819,6 +1851,7 @@ function SettingsMenu({ data, save, editable, disabled }: {
     ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
+    ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: 'Payment integrations' }] : []),
     ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
   ];
   const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;
@@ -1838,9 +1871,46 @@ function SettingsMenu({ data, save, editable, disabled }: {
     </nav>
     {editable && <div hidden={active.id !== 'edi'}><EdiTemplates settings={data.settings} disabled={disabled} settingsRevision={data.version} /></div>}
     {editable && active.id === 'workflows' && <WorkflowLibrary />}
-    <div hidden={active.id === 'edi' || active.id === 'workflows'}>
+    {active.id === 'payments' && sandboxFinance && <SandboxPaymentSettings directTest={directTest} />}
+    {active.id === 'payments' && !sandboxFinance && paymentIntegrations && (data.role === 'finance' || data.role === 'admin') &&
+      <PaymentIntegrations role={data.role} />}
+    <div hidden={active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
+  </>;
+}
+
+function SandboxPaymentSettings({ directTest }: { directTest: boolean }) {
+  const [params, navigate] = useSearchParams();
+  const seller = params.get('test') === 'seller';
+  if (seller && !directTest) return (
+    <section className="panel payment-settings" aria-label="Payment integrations">
+      <h2>Payment integrations</h2>
+      <p role="status">Stripe seller testing is unavailable in this workspace.</p>
+      <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">
+        Open transfer test
+      </Link>
+    </section>
+  );
+  return <>
+    <section className="panel payment-settings" aria-label="Payment integrations">
+      <header><h2>Payment integrations</h2><small>Finance · Sandbox</small></header>
+      {directTest && <label>Test workflow
+        <select value={seller ? 'seller' : 'transfer'} onChange={event => {
+          const next = new URLSearchParams(params);
+          next.delete('connect');
+          next.set('test', event.target.value);
+          navigate(next);
+        }}>
+          <option value="transfer">Transfer and bank payout</option>
+          <option value="seller">Stripe seller and purchases</option>
+        </select>
+      </label>}
+      <p>{seller
+        ? 'Set up a test seller and check card transactions. Seller proceeds stay separate from claim funds.'
+        : 'Verify a transfer to the configured test recipient. A bank payout requires a separate confirmation.'}</p>
+    </section>
+    {seller ? <StripeConnectPanel /> : <PaymentRehearsal finance />}
   </>;
 }
 

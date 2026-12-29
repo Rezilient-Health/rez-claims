@@ -14,6 +14,42 @@ Updated: December 28, 2026 (America/Denver). The dedicated rez-claims-demo prefi
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
+## December 28 · Payment integrations in progress · RP-1750
+
+Previous · The signed employee setup and independent Finance review passed browser tests. Original reservations retain their connection through a switch. The merchant exercise uses a separate direct-charge workflow.
+
+Current · [Lane 5.3](BUILD_GOAL.md#payment-integrations) includes an opt-in [managed synthetic payment registry](PAYMENT_REHEARSAL.md#enable-the-managed-synthetic-registry). Two local banks share an employer-funded account. The isolated database exercise verified different banks on professional and institutional claims, recovery after a lost reply and restart, independent settlement confirmation and a duplicate return. This does not establish a production provider, real settlement or partner posting.
+
+The disposable Compose drill passed with a managed worker, 14 synthetic submissions, reviewer exclusion, independent Finance verification and retained selection after API restart. The [QuickBooks review](PAYMENT_REHEARSAL.md#quickbooks-capability-review--december-28-2026) keeps accounting evaluation separate from bank submission. No authorized QuickBooks test company was verified.
+
+The [setup guide](PAYMENT_REHEARSAL.md#setup-guidance-and-access-failures) now reflects role, missing capabilities and prior participation. A test assistant prioritized a manual check after an unexplained failure. Invalid or stale suggestions cannot change the connection. API and web builds, 113 contract tests, the browser drill and four bank drills passed. Standard Compose keeps model access off.
+
+The [funded claim drill](SCOPE_LANES.md#lane-5-verification) passed at initiation and settlement. The test distinguishes a bank return from a later posting reversal and blocks a reversal referencing the wrong report.
+
+The [S3 rehearsal](../scripts/payment-s3-rehearsal.mjs) passed with both forms and a lost upload reply using an in-memory client. Finance now opens **Settings → Payment integrations** from Payments. The sandbox separates transfer and payout checks from the optional seller exercise. Managed workspaces query their authorized bank registry only.
+
+The [scheduled transfer exercise](PAYMENT_REHEARSAL.md#compare-a-scheduled-payment-locally) checks the synthetic approved payable against the transfer, payout and 835. Private rate preview remains isolated from adjudication. Hosted Stripe testing is pending.
+
+Next action · Review the combined Lane 5 candidate and verify outstanding provider prerequisites. Next queued · Reconcile the exit checklist and phase delivery evidence. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
+
+## December 28 · Direct merchant sandbox · RP-1750
+
+Previous · The local transfer and payout recovery rehearsal passed with mocked Stripe responses.
+
+Current · Finance can test hosted setup guidance, direct payments, refunds and disputes in the isolated [merchant exercise](PAYMENT_REHEARSAL.md#direct-merchant-test-in-operations). SDK fixture checks and local browser validation passed. No provider or workflow approval is implied.
+
+Validation · Separate snapshot and thin listeners connected successfully. Locally signed fixtures passed both routes.
+
+Next · Confirm the test application fee and secure preview origin. Then run hosted onboarding and verify sandbox event delivery before recording payment results.
+
+## December 28 · Stripe Connect payout rehearsal · RP-1750
+
+Previous · The isolated transfer test stopped at the connected account. Main validation passed for #481.
+
+Current · [Operations payment rehearsal](PAYMENT_REHEARSAL.md) optionally continues to a separate Finance confirmation for a fixed test bank payout. Local mocked checks cover transfer and payout recovery, terminal status changes, receipt mismatch, permissions and mobile layout. No claim, ledger, bank settlement or 835 is authorized by this exercise.
+
+Next · Verify both receipts in a dedicated Stripe sandbox after the account owner configures a test connected account, external test bank and scoped API access. Keep production payment authority and live integrations disabled.
+
 ## December 28 · Lane 9 employee access · RP-1744
 
 Previous · Lane 8 merged in #480 and main validation passed.

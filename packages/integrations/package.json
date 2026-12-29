@@ -17,6 +17,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1192.0",
     "@rez-claims/domain": "0.1.0",
-    "ssh2": "1.17.0"
+    "ssh2": "1.17.0",
+    "stripe": "23.4.0"
   }
 }
