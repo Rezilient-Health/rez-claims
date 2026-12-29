@@ -1,4 +1,4 @@
-import { DemoPreference, useDemoPreference, WorkspaceContext, WorkspaceLinks, type WorkspaceState } from './OperationsTeams.js';
+import { pipelinePath, ReviewTabs, DemoPreference, useDemoPreference, WorkspaceContext, WorkspaceLinks, type WorkspaceState } from './OperationsTeams.js';
 import { ScheduleEnabled } from './SchedulePanel.js';
 import { QueueNavigation, queueNavigation } from './queueNavigation.js';
 import { WorkspaceEvidence, WorkspaceSubmit } from './commandAccess.js';
@@ -76,7 +76,8 @@ function ReviewHome({ role }: { role: Operator | null | undefined }) {
         WakeMed <span>/</span> Raleigh, NC
       </div>
       <div className="row run-heading">
-        <h1>{activity ? 'Review activity' : 'Review queue'}</h1>
+        <h1>Review</h1>
+        <ReviewTabs active={activity ? 'Activity' : 'Review queue'} />
         {!activity && (
           <NavLink className="link" to="/runs">
             Local claims <Icon name="next" />
@@ -177,14 +178,6 @@ function Workspace() {
             <span>Claims</span>
           </div>
           <nav aria-label="Main">
-            <NavLink to={queue.back}>
-              <Icon name="queue" />
-              Review queue
-            </NavLink>
-            <NavLink to="/activity" className={({isActive}) => isActive || navigation?.active === 'Activity' ? 'active' : ''}>
-              <Icon name="history" />
-              Activity
-            </NavLink>
             <WorkspaceLinks state={navigation} role={role ?? undefined} />
             {preference.visible && <NavLink to="/demo">
               <Icon name="file" />
@@ -233,7 +226,8 @@ function Workspace() {
         >
           <ScheduleEnabled.Provider value={session.data?.mode==='managed' && !!session.data.scheduleReview}>
           <Routes>
-            <Route path="/" element={<ReviewHome role={session.data?.role} />} />
+            <Route path="/" element={<Navigate replace to={location.search ? '/review' + location.search : pipelinePath} />} />
+            <Route path="/review" element={<ReviewHome role={session.data?.role} />} />
             <Route
               path="/operations"
               element={<Operations directTest={session.data?.mode === 'simulation' && !!session.data.directTest} position={claimsPosition} paymentIntegrations={session.data?.mode==='managed' && !!session.data.paymentIntegrations} monitor={session.data?.mode==='managed' && !!session.data.serviceMonitor} simulation={session.data?.mode === 'simulation'} />}
@@ -268,7 +262,7 @@ function Workspace() {
               element={
                 <main>
                   <h1>Page not found</h1>
-                  <NavLink to="/">Back to review queue</NavLink>
+                  <NavLink to="/review">Back to review queue</NavLink>
                 </main>
               }
             />

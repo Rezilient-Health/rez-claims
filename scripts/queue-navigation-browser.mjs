@@ -165,7 +165,7 @@ try {
     const team = page.getByLabel('Filter by Team');
     for (const employee of ['benefits','pricing','finance','reviewer','admin','observer']) {
       sessionRole = role = employee;
-      await page.goto(root + '/');
+      await page.goto(root + '/review');
       await team.waitFor();
       assert.equal(await team.inputValue(), employee === 'observer' ? '' : employee);
       if (employee === 'pricing') {
@@ -195,7 +195,7 @@ try {
     });
     for (const employee of ['admin', 'reviewer']) {
       sessionRole = role = employee;
-      await page.goto(root + '/');
+      await page.goto(root + '/review');
       await queue.getByText('Operations · Check original 837').waitFor();
       await queue.getByText('Operations · Verify prior comparison').waitFor();
       await queue.getByText('Claims reviewer · Reassess prior claim').waitFor();

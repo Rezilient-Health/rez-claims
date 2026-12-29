@@ -490,7 +490,7 @@ await browserSandbox(async ({ url, db, root }) => {
         assert.equal(row.replacement.comparisonHold, reason);
         if (source === duplicate) {
           await withControlBrowser(root, receipts, async (page, origin) => {
-            await page.goto(origin + '/');
+            await page.goto(origin + '/review');
             const panel = page.getByRole('region', { name: 'Schedule review' });
             await panel.locator('.schedule-row').filter({ hasText: row.taskId.slice(0, 8) }).click();
             const detail = panel.locator('article').filter({ hasText: 'Check the original claim' });
@@ -507,7 +507,7 @@ await browserSandbox(async ({ url, db, root }) => {
         if (source === repeatedModifier) {
           assert.deepEqual(row.replacement.originalIssues, [{ control: 'OLD-C', issue: 'REPEATED_MODIFIER' }]);
           await withControlBrowser(root, receipts, async (page, origin) => {
-            await page.goto(origin + '/');
+            await page.goto(origin + '/review');
             const panel = page.getByRole('region', { name: 'Schedule review' });
             await panel.locator('.schedule-row').filter({ hasText: row.taskId.slice(0, 8) }).click();
             const detail = panel.locator('article').filter({ hasText: 'Original line OLD-C' });
@@ -652,7 +652,7 @@ await browserSandbox(async ({ url, db, root }) => {
       async (page, origin) => {
         const panel = page.getByRole('region', { name: 'Schedule review' });
         const open = async () => {
-          await page.goto(origin + '/');
+          await page.goto(origin + '/review');
           if (token === pricingToken) {
             await panel
               .locator('.schedule-row')
@@ -1080,7 +1080,7 @@ await browserSandbox(async ({ url, db, root }) => {
             if (field === 'delta_cents') {
               const recovery = await page.context().browser().newPage();
               recovery.setDefaultTimeout(6000);
-              await recovery.goto(origin + '/');
+              await recovery.goto(origin + '/review');
               const view = recovery.getByRole('region', { name: 'Schedule review' });
               await view.locator('.schedule-row').filter({ hasText: 'Verify the void history' }).click();
               await view.getByText('Void history could not be verified').waitFor();
@@ -1311,7 +1311,7 @@ await browserSandbox(async ({ url, db, root }) => {
     }
     const nextPricing = await issue('pricing');
     await withControlBrowser(root, receipts, async (page, origin) => {
-      await page.goto(origin + '/');
+      await page.goto(origin + '/review');
       const panel = page.getByRole('region', { name: 'Schedule review' });
       const current = panel.locator('.schedule-row').filter({ hasText: assisted.taskId.slice(0, 8) });
       await current.getByText('Compare the revised terms with the earlier request').click();
@@ -1373,7 +1373,7 @@ await browserSandbox(async ({ url, db, root }) => {
       root,
       receipts,
       async (page, origin) => {
-        await page.goto(origin + '/');
+        await page.goto(origin + '/review');
         const panel = page.getByRole('region', { name: 'Schedule review' });
         const expand = () =>
           panel
@@ -1566,7 +1566,7 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.equal(unchanged.codingHistory[0].mappingBlocked, true);
     await assert.rejects(respond(unchanged, 3, 'SYN-REUSE', 'MAPPING_CONFIRMED'), /REVIEW_NOT_ALLOWED/);
     await withControlBrowser(root, receipts, async (page, origin) => {
-      await page.goto(origin + '/');
+      await page.goto(origin + '/review');
       const panel = page.getByRole('region', { name: 'Schedule review' });
       await panel.getByLabel('Filter schedule work').selectOption('Waiting');
       await panel.getByText('Await a corrected mapping for line 2').click();
@@ -1617,7 +1617,7 @@ await browserSandbox(async ({ url, db, root }) => {
       root,
       receipts,
       async (page, origin) => {
-        await page.goto(origin + '/');
+        await page.goto(origin + '/review');
         const panel = page.getByRole('region', { name: 'Schedule review' });
         const filter = panel.getByLabel('Filter schedule work');
         const historyRow = panel.locator('.schedule-row').filter({ hasText: finalPricing.taskId.slice(0, 8) });

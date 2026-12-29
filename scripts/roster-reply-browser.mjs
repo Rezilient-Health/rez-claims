@@ -63,7 +63,7 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     assert.ok(await box.locator('details + details').count());
     if (process.env.ROSTER_SHOTS) await box.screenshot({path:process.env.ROSTER_SHOTS+'saved.png'});
     await box.getByRole('link',{name:'Back to review queue'}).click();
-    await page.waitForURL(url=>url.pathname==='/');
+    await page.waitForURL(url=>url.pathname==='/review');
     await open();
     await page.locator('button.review-path').click();
     await page.setViewportSize({width:320,height:900});

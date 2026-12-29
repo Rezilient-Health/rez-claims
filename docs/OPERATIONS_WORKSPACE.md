@@ -1,8 +1,8 @@
 # Claims operations
 
-Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake shows only the walkthrough submissions.
+Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is **Review → Pipeline**. Select a status card to filter the list. Counts reflect the search and state filters. **Review queue** shows work for the selected team and **Activity** shows recent claim events. Demo → File intake shows only the walkthrough submissions.
 
-Use the main header to change workspaces. On narrow screens, open the workspace menu next to Activity. **Settings → Show Demo in header** turns the Demo shortcut on or off for this browser. It starts hidden. Direct walkthrough links still work. This preference changes neither permissions nor claim processing.
+Use the main header to change workspaces. On narrow screens, open the workspace menu next to Review. **Settings → Show Demo in header** turns the Demo shortcut on or off for this browser. It starts hidden. Direct walkthrough links still work. This preference changes neither permissions nor claim processing.
 
 ## Team views
 
@@ -28,8 +28,8 @@ Sandbox and observer sessions start with **All teams**. Integration uses existin
 | Integration | Review transport tasks and payment connection holds. |
 | Benefits & Claims | Start with Claims Review or select Benefits for coverage work. Use Plan rules and the permitted patient registry for evidence. |
 | Finance | Open Payments, the team queue or Reports. The no-sign-in workspace can only exercise local payments. Team selection cannot authorize Stripe dispatch. |
-| Activity | Review recent claim events in chronological order. |
-| Pipeline | Search across teams for a claim. Review each current stage, responsible role and next action, then open the claim for its history. Choose Files to inspect inbound receipts, archives and outbound documents. |
+| Review → Activity | Review recent claim events in chronological order. |
+| Review → Pipeline | Search across teams for a claim. Review each current stage, responsible role and next action, then open the claim for its history. Choose Files to inspect inbound receipts, archives and outbound documents. |
 
 **Settings** groups configuration, reference data, employer administration, access and tests. Audit is available there to administrators, observers and sandbox sessions. **More tools** lists other sections. On smaller screens use **Section**. Bookmarks and workspace shortcuts enforce the same permissions.
 

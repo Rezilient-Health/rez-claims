@@ -149,7 +149,15 @@ await browserSandbox((lab) =>
         isMobile: true,
         viewport: { width: 320, height: 760 },
       });
-      await page.goto(root + '/operations?tab=Claims');
+      await page.goto(root + '/');
+      await page.getByRole('group', {name:'Pipeline status'}).waitFor();
+      const review = page.getByRole('navigation', {name:'Review views'});
+      assert.deepEqual(await review.getByRole('link').allTextContents(), ['Pipeline','Review queue','Activity']);
+      await review.getByRole('link',{name:'Review queue'}).click();
+      await page.getByLabel('Search claims').waitFor();
+      await review.getByRole('link',{name:'Activity'}).click();
+      await page.getByRole('heading',{name:'Recent claim activity'}).waitFor();
+      await review.getByRole('link',{name:'Pipeline'}).click();
       const search = page.getByLabel('Search across runs');
       await search.fill('zero-pay');
       const firstClaim = page.locator('.operations-claims .event').first();
@@ -162,7 +170,7 @@ await browserSandbox((lab) =>
       assert.equal(await search.inputValue(), 'zero-pay');
       const nav = page.getByRole('navigation', { name: 'Operations' });
       const main = page.getByRole('navigation', { name: 'Main' });
-      const workspaces = ['Operations', 'Integration', 'Benefits & Claims', 'Finance', 'Pipeline', 'Settings'];
+      const workspaces = ['Operations', 'Integration', 'Benefits & Claims', 'Finance', 'Review', 'Settings'];
       await page.setViewportSize({ width: 1280, height: 760 });
       for (const [index, section] of ['Overview', 'Claims', 'Claims', 'Payments', 'Claims', 'Settings'].entries()) {
         const link = main.getByRole('link', { name: workspaces[index], exact: true });
@@ -186,7 +194,7 @@ await browserSandbox((lab) =>
           await page.getByRole('navigation',{name:'Audit views'}).waitFor();
           assert.equal(await link.getAttribute('aria-current'), 'location');
         }
-        if (workspaces[index] === 'Pipeline') {
+        if (workspaces[index] === 'Review') {
           await page.getByRole('link', {name:'Files',exact:true}).click();
           await page.getByRole('link', {name:/View all receipts/}).waitFor();
           assert.equal(await link.getAttribute('aria-current'), 'location');
@@ -216,7 +224,7 @@ await browserSandbox((lab) =>
           await page.setViewportSize({ width, height: 760 });
           const picker = nav.getByLabel('Operations section');
           assert.equal(await picker.isVisible(), width < 1280);
-          assert.deepEqual(await main.locator('.workspace-tabs a').allTextContents(), workspaces);
+          assert.deepEqual(await main.locator('.workspace-tabs a').allTextContents(), workspaces.filter(w => w !== 'Review'));
           for (const [group, value] of [['Settings','Audit'],['Pipeline','Files']])
             assert.equal(await picker.locator('optgroup[label="'+group+'"] option[value="'+value+'"]').count(),1);
           const teamBox = await nav.getByLabel('Team view').boundingBox();

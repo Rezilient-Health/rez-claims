@@ -82,7 +82,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
           roster ? 'Roster update required' :
           employer ? 'History unavailable' :
           follow ? 'Follow-up history unavailable' : 'Site history unavailable');
-        await page.goto(origin+'/');
+        await page.goto(origin+'/review');
         await page.getByRole('region',{name:'Mixed-file holds'}).getByRole('button',{name:'Review hold'}).first().click();
         const held = page.locator('details[data-focused][open]').getByRole('region',{name:'Dated eligibility'});
         if (roster) {
@@ -103,7 +103,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.equal((await page.request.post(queueUrl,{data:command})).status(),403);
       assert.equal((await page.request.post(queueUrl,{headers,data:{...command,confirmed:false}})).status(),400);
       assert.equal((await page.request.post(queueUrl,{headers,data:{...command,fingerprint:'0'.repeat(64)}})).status(),409);
-      await page.goto(origin + '/');
+      await page.goto(origin + '/review');
       const queue = page.getByRole('region',{name:'Mixed-file holds'});
       await queue.getByRole('button',{name:'Review hold'}).tap();
       const card = page.getByRole('region',{name:'Specialist follow-up'});

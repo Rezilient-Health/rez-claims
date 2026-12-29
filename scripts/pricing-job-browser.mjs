@@ -245,7 +245,7 @@ await browserSandbox(async ({ db, url, root, name }) => {
       3,
     );
     const auditUrl = page.url();
-    await page.goto(origin + "/");
+    await page.goto(origin + "/review");
     await page.getByLabel("Filter by Team").selectOption("admin");
     const row = page
       .getByRole("row")

@@ -1122,31 +1122,45 @@
 .ops .finance-import label { display: grid; gap: 6px; min-width: 0; }
 .ops .finance-import .claim-button { min-height: 44px; margin: 0; }
 
+.run-heading .review-tabs {
+  height:auto; order:initial; margin:0 auto 0 6px; padding:4px; gap:2px;
+  border:1px solid #d6e2ef; border-radius:11px; background:white;
+}
+.review-tabs a {
+  min-height:38px; padding:0 14px; border:0; border-radius:7px; font-size:14px;
+  font-weight:600; white-space:nowrap; color:#42607d; justify-content:center;
+}
+.review-tabs a:hover { background:#edf4ff; }
+.review-tabs a[aria-current=page] { background:#e6efff; color:#144cce; }
 .ops .pipeline-status {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0 20px 16px;
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin:0 0 18px;
 }
 .pipeline-status button {
-  background: #eff5fb;
-  color: var(--rez-primary);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  min-height: 44px;
-  font: inherit;
-  font-size: 13px;
-  padding: 8px 4px;
-  cursor: pointer;
+  display:grid; gap:8px; text-align:left; background:white; color:var(--rez-primary);
+  border:1px solid #d6e2ef; border-radius:12px; min-height:98px; font:inherit;
+  font-size:14px; font-weight:600; padding:14px 16px; cursor:pointer;
 }
-.pipeline-status button:hover { border-color: #99baf3; }
-.pipeline-status button[aria-pressed=true] { background: var(--rez-action-blue); color: white; }
-.pipeline-status b { margin-inline-start: 4px; }
+.pipeline-status button:hover { border-color:#729fec; }
+.pipeline-status button[aria-pressed=true] { background:var(--rez-primary); color:white; }
+.pipeline-status b { font-size:26px; line-height:1.1; font-variant-numeric:tabular-nums; }
+.status-meter { height:4px; background:#e7eef7; border-radius:4px; overflow:hidden; }
+.status-meter span { display:block; height:100%; background:#2966ee; }
+.pipeline-status button[aria-pressed=true] .status-meter { background:#365472; }
+.pipeline-status button[aria-pressed=true] .status-meter span { background:#9ccaff; }
+@media (max-width: 1080px) {
+  .run-heading:has(.review-tabs) .operations-nav { width:100%; margin:0; order:4; }
+}
+@media (max-width:700px) {
+  .run-heading .review-tabs { width:100%; order:3; margin:0; }
+  .review-tabs a { flex:1; font-size:13px; padding:0 6px; min-height:44px; }
+  .pipeline-status button { min-height:76px; padding:10px; gap:6px; font-size:13px; }
+  .pipeline-status b { font-size:22px; }
+}
 @media (max-width: 940px) {
   .ops .pipeline-status { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 540px) {
-  .ops .pipeline-status { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 10px; }
+  .ops .pipeline-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .patient-registry .enrollment-guide {
   display: grid;

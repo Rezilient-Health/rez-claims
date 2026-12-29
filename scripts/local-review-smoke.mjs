@@ -44,7 +44,7 @@ try {
         'Horizontal overflow at ' + width);
     }
   };
-  await page.goto(origin);
+  await page.goto(origin + '/review');
   const team = page.getByRole('combobox', { name: 'Filter by Team' });
   await team.waitFor();
   await fit();

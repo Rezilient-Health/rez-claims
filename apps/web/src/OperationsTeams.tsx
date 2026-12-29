@@ -57,11 +57,10 @@ function workspaces(view?: TeamView) {
     Integration: queue('Integration'),
     'Benefits & Claims': queue(view === 'Benefits' ? 'Benefits' : 'Claims Review'),
     Finance: { tab: 'Payments', view: 'Finance' },
-    Pipeline: queue('All teams'),
     Settings: { tab: 'Settings', view: 'All teams' },
   };
 }
-type Area = keyof ReturnType<typeof workspaces> | 'Activity';
+type Area = keyof ReturnType<typeof workspaces> | 'Activity' | 'Pipeline';
 function area(view: TeamView, tab: string, connectionPage?: boolean): Area {
   if (connectionPage) return view === 'Integration' ? 'Integration' : 'Finance';
   if (view === 'Integration' && ['Claims', 'Exceptions'].includes(tab)) return 'Integration';
@@ -94,13 +93,30 @@ export function DemoSetting() {
   </label>;
 }
 
+export const pipelinePath = '/operations?tab=Claims&view=All+teams';
+
+export function ReviewTabs({ active, reset }: {
+  active: 'Pipeline' | 'Review queue' | 'Activity';
+  reset?: () => void;
+}) {
+  return <nav className="review-tabs" aria-label="Review views">
+    {Object.entries({ Pipeline: pipelinePath, 'Review queue': '/review', Activity: '/activity' })
+      .map(([label, to]) => <Link key={label} to={to} onClick={reset}
+        aria-current={active === label ? 'page' : undefined}>{label}</Link>)}
+  </nav>;
+}
+
 export function WorkspaceLinks({ state, role }: { state?: WorkspaceState | undefined; role?: Operator | undefined }) {
   const location = useLocation();
   const [expanded, expand] = useState(false);
   useLayoutEffect(() => expand(false), [location.key]);
   const destinations = workspaces(state?.view ?? (role === 'benefits' ? 'Benefits' : undefined));
   const active = location.pathname === '/operations/intake' ? 'Pipeline' : state?.active;
+  const review = active === 'Pipeline' || active === 'Activity' ||
+    ['/review', '/activity', '/runs'].includes(location.pathname);
   return <>
+    <Link to={pipelinePath} onClick={state?.reset}
+      aria-current={review ? 'location' : undefined}>Review</Link>
     <button className="workspace-menu" aria-expanded={expanded} aria-controls="workspaces"
       onClick={() => expand(!expanded)}>Workspaces</button>
     <div id="workspaces" className="workspace-tabs" data-open={expanded}>

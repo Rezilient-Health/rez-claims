@@ -558,7 +558,7 @@ operations: try {
     await queue.route('**/api/operations', (route) =>
       failure ? route.fulfill({ status: failure, json: {} }) : route.continue(),
     );
-    await queue.goto(root + '/');
+    await queue.goto(root + '/review');
     const retryQueue = () => queue.getByRole('button', { name: 'Retry', exact: true }).tap();
     await queue.getByText(/Unable to refresh claims/).waitFor();
     assert.equal(await queue.locator('tbody tr').count(), 0);
@@ -637,8 +637,9 @@ operations: try {
     await queue.locator('.flow-detail').waitFor();
     await queue
       .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Review queue' })
+      .getByRole('link', { name: 'Review', exact: true })
       .tap();
+    await queue.getByRole('navigation',{name:'Review views'}).getByRole('link',{name:'Review queue'}).tap();
     await queue.locator('tbody tr td a').first().waitFor();
     assert.equal(await queue.locator('tbody tr td a').first().innerText(), id);
     assert.equal(new URL(queue.url()).searchParams.get('page'), '1');

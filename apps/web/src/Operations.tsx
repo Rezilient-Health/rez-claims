@@ -7,7 +7,7 @@ import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
 import { PipelineFilters, PipelineWork, pipelineEntry } from './ClaimPipeline.js';
-import { DemoSetting, OperationsTeams, teamView, teamCounts, taskView } from './OperationsTeams.js';
+import { ReviewTabs, DemoSetting, OperationsTeams, teamView, teamCounts, taskView } from './OperationsTeams.js';
 import { useContext, useEffect, useMemo, type MutableRefObject } from 'react';
 import { PayeePanel } from './PayeePanel.js';
 import { ServiceMonitor } from './ServiceMonitor.js';
@@ -623,7 +623,9 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     <main className="ops">
       <div className="eyebrow">WakeMed / Synthetic operations</div>
       <div className="row run-heading">
-        <h1>Operations</h1>
+        <h1>{pipeline || tab === 'Files' || tab === 'Activity' ? 'Review' : 'Operations'}</h1>
+        {(pipeline || tab === 'Files' || tab === 'Activity') &&
+          <ReviewTabs active={tab === 'Activity' ? 'Activity' : 'Pipeline'} reset={resetTab} />}
         <OperationsTeams connectionPage={connectionPage} tab={tab} view={view} visible={visibleTabs} reset={resetTab}
           navigate={navigate} counts={counts} stale={index.isError}
           pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
@@ -683,6 +685,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           Refresh
         </button>
       </div>}
+      {pipeline && !stale && <PipelineFilters entries={entries} selected={pipelineState}
+        choose={state => { selectPipeline(state); turn(0); }} />}
       {showMixed && <MixedAssignments key={role} {...mixed} />}
       {mutation.isPending && <p role="status">{commandError ? 'Refreshing records…' : 'Saving…'}</p>}
       {commandError && (
@@ -1229,8 +1233,6 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                       ))}
                   </select>
                 </div>
-                {pipeline && !stale && <PipelineFilters entries={entries} selected={pipelineState}
-                  choose={state => { selectPipeline(state); turn(0); }} />}
                 {tab === 'Claims' ? (
                   <div className="operations-claims">
                     {list.slice(page * 12, page * 12 + 12).map(r => {

@@ -27,12 +27,17 @@ export function PipelineFilters({ entries, selected, choose }: {
   for (const { state } of entries.values()) counts.set(state, (counts.get(state) ?? 0) + 1);
   return (
     <div role="group" aria-label="Pipeline status" className="pipeline-status">
-      {['', ...states].map(state => (
+      {['', ...states].map(state => {
+        const total = state ? counts.get(state) ?? 0 : entries.size;
+        return (
         <button key={state} type="button" aria-pressed={selected === state}
           onClick={() => choose(state)}>
-          {state || 'All claims'} <b>{state ? counts.get(state) ?? 0 : entries.size}</b>
+          <span>{state || 'All claims'}</span>
+          <b>{total}</b>
+          <span aria-hidden="true" className="status-meter"><span style={{ width: entries.size ? (100 * total / entries.size) + '%' : '0%' }} /></span>
         </button>
-      ))}
+        );
+      })}
     </div>
   );
 }

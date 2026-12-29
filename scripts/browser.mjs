@@ -22,7 +22,7 @@ try {
       await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       'Horizontal overflow',
     );
-  await p.goto(root);
+  await p.goto(root + '/review');
   await p.getByRole('link', { name: 'Local claims' }).click();
   await click('Run tools');
   await summary('Reference data');
@@ -62,7 +62,7 @@ try {
   if ((await guidance.innerText()) === 'Use manual workflow') await guidance.click();
   await visible('Approval paused');
   assert.equal(await p.getByRole('button', { name: 'Approve as priced' }).count(), 0);
-  await p.goto(root);
+  await p.goto(root + '/review');
   await p
     .getByRole('button', { name: /Escalated/ })
     .first()
@@ -168,8 +168,10 @@ try {
       );
     };
     await p.goto('http://127.0.0.1:4311/');
+    await check('.pipeline-status');
+    assert.equal(await p.locator('h1').innerText(), 'Review');
+    await nav('Review queue', 'Review views');
     await check('table tbody tr');
-    assert.equal(await p.locator('h1').innerText(), 'Review queue');
     assert.ok(!calls.includes('/api/intake'));
     assert.ok(!calls.includes('/api/preview'));
     await p.getByLabel('Search claims').fill(receiptId);
@@ -182,7 +184,8 @@ try {
     await p.getByText('Settlement and remittance matched.', { exact: true }).waitFor();
     const closeActions = p.getByRole('button', { name: 'Close claim actions' });
     if (await closeActions.isVisible()) await closeActions.click();
-    await nav('Activity');
+    await nav('Review');
+    await nav('Activity', 'Review views');
     await check('.event');
     assert.ok(!calls.includes('/api/preview'));
     if (width === 390) await p.locator('.workspace-menu').click();
@@ -235,7 +238,8 @@ try {
     await check('.pipeline li');
     await p.locator('.pipe-secondary').first().click();
     await check('.flow-detail');
-    await nav('Review queue');
+    await nav('Review');
+    await nav('Review queue', 'Review views');
     await check('table tbody tr');
     assert.deepEqual(errors, []);
     await p.close();
