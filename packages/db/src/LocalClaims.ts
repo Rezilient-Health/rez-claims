@@ -168,7 +168,7 @@ const replayJoin = Prisma.sql`
   LEFT JOIN local_claims dest ON dest.batch_id = b.id AND dest.scenario = src.scenario
     AND dest.receipt_id <> src.receipt_id`;
 
-async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
+async function readAudit(tx: Tx, { cursor, search, entity }: AuditFilter) {
   const query = { contains: search, mode: 'insensitive' as const };
   const identifier = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(search);
   // Include existing batch events before pagination. Never synthesize a claim
@@ -188,6 +188,7 @@ async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
     : null;
   const rows = await tx.audit_events.findMany({
     where: {
+      ...(entity ? { entity } : {}),
       OR: [
         ...(comparisonEvents.length ? [{ id: { in: comparisonEvents.map((c) => c.event_id) } }] : []),
         { actor: query },

@@ -579,6 +579,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const canBrowse = allowed(role, 'register_employer');
   const auditTarget = focus?.id ?? (requestedRun && !params.get('claim') &&
     params.getAll('run').length === 1 && info?.id === requestedRun ? requestedRun : '');
+  const integrationAudit = params.get('section') === 'integration' && !requestedRun && !params.get('claim');
   const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
   const metrics = [
     ['Received today', String(volumes[0]), 'Claims'],
@@ -1785,7 +1786,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           !auditTarget && (requestedRun || params.get('claim')) ? (
             <p role="alert">Audit record unavailable. Check the run or claim ID.</p>
           ) : (
-            <Audit key={auditTarget} data={data} initialSearch={auditTarget} />
+            <>
+              <nav className="audit-switch" aria-label="Audit views">
+                <Link className="claim-button" aria-current={!integrationAudit ? 'page' : undefined} to="/operations?tab=Audit">All events</Link>
+                <Link className="claim-button" aria-current={integrationAudit ? 'page' : undefined} to="/operations?tab=Audit&section=integration">Integration audit</Link>
+              </nav>
+              <Audit key={integrationAudit ? 'integration' : auditTarget} data={data} initialSearch={auditTarget} integration={integrationAudit} />
+            </>
           )
         ) : (
           <p role="alert">Audit access requires an admin or observer role.</p>

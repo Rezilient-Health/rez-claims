@@ -1190,3 +1190,7 @@
   .integration-actions { width:100%; }
   .integration-actions .claim-button { flex:1 1 185px; }
 }
+
+.ops .audit-switch { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px }
+.ops .audit-switch a { min-height:44px; display:flex; align-items:center; justify-content:center; text-decoration:none }
+.ops .audit-switch [aria-current] { background:#001d3e; color:white; border-color:#001d3e }

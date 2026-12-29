@@ -224,7 +224,7 @@ function Connection({ row, finance, busy, save, diagnostic, focused, targeted }:
       </>}
     </div>
     <div className="connection-step">
-      <header><strong>{choice ? labels[choice] : blocked ? 'Integration review required' : conflict ? 'Independent review needed' : evidence.step ? 'Next step · ' + owner : 'Ready for new reservations'}</strong>
+      <header><strong>{choice ? labels[choice] : blocked ? 'Integration review required' : conflict ? 'Independent review needed' : evidence.step ? 'Next step · ' + owner : 'Ready for Finance'}</strong>
       </header>
       {blocked && <p role="alert">{!row.available ? 'Connection unavailable. ' : ''}
         {missing.length ? 'Missing capabilities. ' : ''}Integration must restore access before use.</p>}
@@ -249,7 +249,9 @@ function Connection({ row, finance, busy, save, diagnostic, focused, targeted }:
             onClick={confirm}>Confirm {choice === 'verify' ? 'verification' : ({select:'activation', connect:'connection', reconnect:'reconnection', disable:'deactivation', test:'test'} as const)[choice]}</button>
         </div>
       </> : <>
-        {stripeReview ? <p>Check the payer balance, provider and bank automatically. No funds move.</p>
+        {row.current && row.status === 'selected' && !blocked
+          ? <p>Eligible approved claims return to the Finance queue automatically. Finance checks funding and authorizes each payment.</p>
+          : stripeReview ? <p>Check the payer balance, provider and bank automatically. No funds move.</p>
           : !row.stripe && !focused && row.status !== 'failed' ? <ol aria-label="Setup checklist">
           {instructions.map(line => <li key={line}>{line}</li>)}
         </ol> : <p>{blocked ? 'Keep affected payments on hold.' : conflict ? instructions[1]
@@ -276,9 +278,6 @@ function Connection({ row, finance, busy, save, diagnostic, focused, targeted }:
       </>}
     </div>
     </div>
-    {!focused && !!row.history.length && <details><summary>Connection audit · {row.history.length}</summary>
-      <ConnectionEvents row={row} />
-    </details>}
   </>;
 }
 

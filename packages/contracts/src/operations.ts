@@ -406,6 +406,7 @@ export function assess(run: LocalRuns[number]) {
 }
 
 export const AuditFilter = z.strictObject({
+  entity: z.literal('payment_connection').optional(),
   search: z.string().trim().max(80).default(''),
   cursor: z.uuid().optional(),
 });

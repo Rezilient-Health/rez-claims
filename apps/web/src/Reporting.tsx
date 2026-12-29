@@ -261,17 +261,27 @@ const pricingActivity = new Map([
   ['JOB_DEAD', 'Pricing stopped after final attempt'],
 ]);
 
-export function Audit({ data, initialSearch }: { data: Overview; initialSearch: string }) {
+const connectionActions: Record<string, string> = {
+  PAYMENT_CONNECT_CONNECTED: 'Connection created',
+  PAYMENT_RECONNECT_CONNECTED: 'Connection restored',
+  PAYMENT_TEST_TESTED: 'Connection test passed',
+  PAYMENT_TEST_FAILED: 'Connection test failed',
+  PAYMENT_VERIFY_VERIFIED: 'Connection verified',
+  PAYMENT_SELECT_SELECTED: 'Connection activated',
+  PAYMENT_DISABLE_DISABLED: 'Connection disabled',
+};
+
+export function Audit({ data, initialSearch, integration = false }: { data: Overview; initialSearch: string; integration?: boolean }) {
   const [text, type] = useState(initialSearch);
   const [search, find] = useState(initialSearch);
   const [pages, page] = useState<string[]>([]);
   const cursor = pages.at(-1);
   const { read: readEvidence } = useWorkspaceEvidence();
   const result = useQuery({
-    queryKey: ['audit', search, cursor],
+    queryKey: ['audit', search, cursor, integration],
     queryFn: async () => {
       const res = await readEvidence(
-        '/api/audit?' + new URLSearchParams({ search, ...(cursor ? { cursor } : {}) }),
+        '/api/audit?' + new URLSearchParams({ search, ...(integration ? { entity: 'payment_connection' } : {}), ...(cursor ? { cursor } : {}) }),
       );
       if (!res.ok) throw Error();
       return AuditPage.parse(await res.json());
@@ -290,7 +300,7 @@ export function Audit({ data, initialSearch }: { data: Overview; initialSearch: 
           void result.refetch();
         }}
       >
-        <h2>Audit history</h2>
+        <h2>{integration ? 'Integration audit trail' : 'Audit history'}</h2>
         <input
           aria-label="Search audit history"
           type="search"
@@ -301,11 +311,11 @@ export function Audit({ data, initialSearch }: { data: Overview; initialSearch: 
         />
         <button className="run-button">Search events</button>
       </form>
-      <p>
+      {integration ? <p>Payment connection history across Integration and Finance. Search by action code, employee ID or connection ID.</p> : <p>
         Signed test actions show the employee ID and role. Other events show the simulated role or
         service. Search by employee ID for their actions or by claim ID for its history, including
         replays and reviewer comparisons involving either claim.
-      </p>
+      </p>}
       {result.isError && (
         <p role="alert">Audit history unavailable. Check your role and try again.</p>
       )}
@@ -316,13 +326,13 @@ export function Audit({ data, initialSearch }: { data: Overview; initialSearch: 
           <div key={row.id} className="op-line">
             <span>
               {new Date(row.at).toLocaleString()} ·{' '}
-              {row.employee_role ? human(row.employee_role.toUpperCase()) : row.actor}
+              {integration && row.employee_role === 'admin' ? 'Integration' : row.employee_role ? human(row.employee_role.toUpperCase()) : row.actor}
               {row.employee_id && (
                 <small className="audit-employee">Employee · {row.employee_id}</small>
               )}
             </span>
             <strong>
-              {row.entity === 'claim_job'
+              {integration ? (connectionActions[row.action] ?? human(row.action)) : row.entity === 'claim_job'
                 ? (pricingActivity.get(row.action) ?? human(row.action))
                 : human(row.action)}
             </strong>
@@ -352,7 +362,7 @@ export function Audit({ data, initialSearch }: { data: Overview; initialSearch: 
               </span>
             )}
             <details>
-              <summary>Identifiers</summary>Event · {row.id}
+              <summary>Identifiers</summary>{integration && <>Action · {row.action}<br /></>}Event · {row.id}
               <br />
               Record · {row.entity_id}
               {row.replay && (
