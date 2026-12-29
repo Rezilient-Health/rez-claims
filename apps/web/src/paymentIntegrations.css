@@ -34,3 +34,4 @@
  .connection-grid { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) }
 }
 .connection-selectors { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:12px }
+.ops .panel.payment-settings > p { padding:0 }

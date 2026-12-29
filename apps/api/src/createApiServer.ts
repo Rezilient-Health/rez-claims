@@ -256,6 +256,7 @@ export function createApiServer(
           if (request.method !== 'GET') return send(403, { error: 'permission_denied' });
           return send(200, {
             mode: 'simulation',
+            ...(direct && session?.role === 'finance' ? { directTest: true } : {}),
             workspaceKey: simulationKey,
             role: session?.role ?? null,
             expiresAt: session?.expiresAt ?? null,

@@ -35,7 +35,7 @@ export function returnServer(env) {
     }
     // Never forward incoming parameters or treat a redirect as proof of readiness.
     res.writeHead(303, {
-      Location: 'http://127.0.0.1:4311/operations?tab=Payments&connect=' + route,
+      Location: 'http://127.0.0.1:4311/operations?tab=Settings&section=payments&view=Finance&test=seller&connect=' + route,
     }).end();
   });
 }

@@ -37,6 +37,11 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     const page = await browser.newPage({ hasTouch: true });
     page.setDefaultTimeout(9000);
     page.on('pageerror', e => console.error(e.message));
+    const simulatorReads = [];
+    page.on('request', r => {
+      if (['/api/direct-test','/api/payment-rehearsal'].includes(new URL(r.url()).pathname))
+        simulatorReads.push(r.url());
+    });
     const settings = root + 'Settings&section=payments&view=Integration';
     const panel = page.getByRole('region', { name: 'Payment integrations' });
     const button = name => panel.getByRole('button', { name, exact: true });
@@ -143,6 +148,10 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await selector.selectOption({index:1});
     assert.equal(await panel.getByText(/AI suggested order/).count(), 0);
     assert.equal(requests, 2);
+    await page.goto(settings + '&test=seller');
+    await panel.getByRole('combobox', { name: 'Funding account' }).waitFor();
+    assert.equal(await page.getByRole('combobox', { name: 'Test workflow' }).count(), 0);
+    assert.deepEqual(simulatorReads, []);
     console.log('Admin setup, Finance verification, selection, history, disable and phone layout passed.');
   } finally {
     await browser.close();

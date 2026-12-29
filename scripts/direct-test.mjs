@@ -179,6 +179,22 @@ await browserSandbox(async ({ url }) => {
         web.httpServer.address().port +
         '/operations?tab=Payments',
     );
+    await page.getByRole('link', { name: 'Payment integrations' }).click();
+    const setup = page.getByRole('region', { name: 'Payment integrations' });
+    const selector = setup.getByRole('combobox', { name: 'Test workflow' });
+    await page.getByRole('region', { name: 'Payment authorization test' }).waitFor();
+    await selector.selectOption('seller');
+    await page.reload();
+    await selector.waitFor();
+    assert.equal(await selector.inputValue(), 'seller');
+    assert.equal(await page.getByRole('region', { name: 'Payment authorization test' }).count(), 0);
+    await checkPhonePanel(page, setup);
+    if (process.env.SCOPE_SHOTS) {
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await setup.screenshot({ path: process.env.SCOPE_SHOTS + '/financeSetup' + width + '.png' });
+      }
+    }
     const panel = page.getByRole('region', { name: 'Direct charge sandbox' });
     const click = (name) => panel.getByRole('button', { name, exact: true }).click();
     const confirm = async (name) => {

@@ -208,6 +208,7 @@ async function runRehearsal({ url }) {
         assert.equal(await panel.locator('button').count(), 0);
         await login();
         await page.reload();
+        await page.getByRole('link', { name: 'Payment integrations' }).tap();
         await panel.getByText('Stripe Connect sandbox').waitFor();
         await button('Check recipient and funds').tap();
         await panel.getByText(/Insufficient test funds/).waitFor();
@@ -224,7 +225,11 @@ async function runRehearsal({ url }) {
         await start();
         await login();
         await page.route('**/api/**', forward);
-        await page.goto(root + '/operations?tab=Payments');
+        await page.goto(root + '/operations?tab=Settings&section=payments&view=Finance&test=seller');
+        await page.getByText('Stripe seller testing is unavailable in this workspace.').waitFor();
+        assert.equal(await panel.count(), 0);
+        assert.equal(await page.getByRole('combobox', { name: 'Test workflow' }).count(), 0);
+        await page.getByRole('link', { name: 'Open transfer test' }).tap();
         await uncertain.waitFor();
         await panel.getByText('Test reference · ' + config.reference).waitFor();
         await checkPhonePanel(page, panel);
@@ -263,6 +268,7 @@ async function runRehearsal({ url }) {
         await login();
         await page.route('**/api/**', forward);
         await page.goto(root + '/operations?tab=Payments');
+        await page.getByRole('link', { name: 'Payment integrations' }).tap();
         await button('Check transfer status').tap();
         await button('Check payout status').tap();
         await panel.getByText(/Payout uncertain/).waitFor();

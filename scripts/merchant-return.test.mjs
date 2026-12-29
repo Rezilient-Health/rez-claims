@@ -40,7 +40,7 @@ test('only known HTTPS return paths reach fixed Finance destinations', async (t)
   for (const action of ['refresh', 'return', 'payment']) {
     const res = await visit('/sandbox/' + action + '?next=https://example.org&status=paid');
     assert.equal(res.statusCode, 303);
-    assert.equal(res.headers.location, 'http://127.0.0.1:4311/operations?tab=Payments&connect=' + action);
+    assert.equal(res.headers.location, 'http://127.0.0.1:4311/operations?tab=Settings&section=payments&view=Finance&test=seller&connect=' + action);
     assert.equal(res.headers['referrer-policy'], 'no-referrer');
     assert.equal(res.headers['cache-control'], 'no-store');
     assert.equal(res.headers['set-cookie'], undefined);

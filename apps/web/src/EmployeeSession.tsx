@@ -23,6 +23,7 @@ export const employeeSession = z.union([
   }),
   z.strictObject({
     mode: z.literal('simulation'),
+    directTest: z.literal(true).optional(),
     role: Operator.nullable(),
     expiresAt: z.number().int().positive().nullable(),
     workspaceKey: z.uuidv4().optional(),

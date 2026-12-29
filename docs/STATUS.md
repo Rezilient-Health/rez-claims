@@ -26,7 +26,9 @@ The [setup guide](PAYMENT_REHEARSAL.md#setup-guidance-and-access-failures) now r
 
 The [funded claim drill](SCOPE_LANES.md#lane-5-verification) passed at initiation and settlement. The test distinguishes a bank return from a later posting reversal and blocks a reversal referencing the wrong report.
 
-Next action · Check test outbound transport and provider prerequisites against the remaining Lane 5 requirements. Next queued · Close independent gaps and confirm an authorized test seller, fee and isolated HTTPS return host before external Stripe testing. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
+The [S3 rehearsal](../scripts/payment-s3-rehearsal.mjs) passed with both forms and a lost upload reply using an in-memory client. Finance now opens **Settings → Payment integrations** from Payments. The sandbox separates transfer and payout checks from the optional seller exercise. Managed workspaces query their authorized bank registry only.
+
+Next action · Review the combined Lane 5 candidate and verify outstanding provider prerequisites. Next queued · Close independent gaps and confirm an authorized test seller, fee and isolated HTTPS return host before external Stripe testing. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
 
 ## December 28 · Direct merchant sandbox · RP-1750
 

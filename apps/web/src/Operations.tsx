@@ -218,7 +218,7 @@ export type ClaimsPosition = {
   status: string;
 };
 type Action = OpsCommand | LocalCommand;
-export function Operations({ simulation, monitor, position, paymentIntegrations = false }: { paymentIntegrations?: boolean; simulation: boolean; monitor?:boolean; position: MutableRefObject<ClaimsPosition | null> }) {
+export function Operations({ simulation, monitor, position, directTest = false, paymentIntegrations = false }: { directTest?: boolean; paymentIntegrations?: boolean; simulation: boolean; monitor?:boolean; position: MutableRefObject<ClaimsPosition | null> }) {
   const { read: readEvidence } = useWorkspaceEvidence();
   async function read(url: string, signal: AbortSignal) {
     const r = await readEvidence('/api/' + url, { signal });
@@ -1385,12 +1385,11 @@ export function Operations({ simulation, monitor, position, paymentIntegrations 
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
-          {simulation && role === 'finance' && <StripeConnectPanel />}
-          {paymentIntegrations && role === 'finance' &&
+          {(simulation || paymentIntegrations) && role === 'finance' &&
             <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">Payment integrations</Link>}
           {role === 'finance' && <PayeePanel />}
-          {simulation && allowed(role, 'group') && (
-            <PaymentRehearsal finance={role === 'finance'} />
+          {simulation && role !== 'finance' && allowed(role, 'group') && (
+            <PaymentRehearsal finance={false} />
           )}
           <section className="panel">
             <div className="tools">
@@ -1811,13 +1810,13 @@ export function Operations({ simulation, monitor, position, paymentIntegrations 
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <PlanManager role={role} />}
       {tab === 'Settings' && (
-        <SettingsMenu paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
+        <SettingsMenu directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}
     </main>
   );
 }
-function SettingsMenu({ data, save, editable, disabled, paymentIntegrations }: {
-  paymentIntegrations: boolean;
+function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, sandboxFinance, directTest }: {
+  sandboxFinance: boolean; directTest: boolean; paymentIntegrations: boolean;
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
   const [params, navigate] = useSearchParams();
@@ -1825,7 +1824,7 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations }: {
     ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
-    ...(paymentIntegrations ? [{ id: 'payments', name: 'Payment integrations' }] : []),
+    ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: 'Payment integrations' }] : []),
     ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
   ];
   const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;
@@ -1845,11 +1844,46 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations }: {
     </nav>
     {editable && <div hidden={active.id !== 'edi'}><EdiTemplates settings={data.settings} disabled={disabled} settingsRevision={data.version} /></div>}
     {editable && active.id === 'workflows' && <WorkflowLibrary />}
-    {active.id === 'payments' && (data.role === 'finance' || data.role === 'admin') &&
+    {active.id === 'payments' && sandboxFinance && <SandboxPaymentSettings directTest={directTest} />}
+    {active.id === 'payments' && !sandboxFinance && paymentIntegrations && (data.role === 'finance' || data.role === 'admin') &&
       <PaymentIntegrations role={data.role} />}
     <div hidden={active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
+  </>;
+}
+
+function SandboxPaymentSettings({ directTest }: { directTest: boolean }) {
+  const [params, navigate] = useSearchParams();
+  const seller = params.get('test') === 'seller';
+  if (seller && !directTest) return (
+    <section className="panel payment-settings" aria-label="Payment integrations">
+      <h2>Payment integrations</h2>
+      <p role="status">Stripe seller testing is unavailable in this workspace.</p>
+      <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">
+        Open transfer test
+      </Link>
+    </section>
+  );
+  return <>
+    <section className="panel payment-settings" aria-label="Payment integrations">
+      <header><h2>Payment integrations</h2><small>Finance · Sandbox</small></header>
+      {directTest && <label>Test workflow
+        <select value={seller ? 'seller' : 'transfer'} onChange={event => {
+          const next = new URLSearchParams(params);
+          next.delete('connect');
+          next.set('test', event.target.value);
+          navigate(next);
+        }}>
+          <option value="transfer">Transfer and bank payout</option>
+          <option value="seller">Stripe seller and purchases</option>
+        </select>
+      </label>}
+      <p>{seller
+        ? 'Set up a test seller and check card transactions. Seller proceeds stay separate from claim funds.'
+        : 'Verify a transfer to the configured test recipient. A bank payout requires a separate confirmation.'}</p>
+    </section>
+    {seller ? <StripeConnectPanel /> : <PaymentRehearsal finance />}
   </>;
 }
 
