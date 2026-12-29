@@ -12,6 +12,10 @@ const statuses = {
   new: 'Setup required', connected: 'Test required', failed: 'Test failed', tested: 'Finance review',
   verified: 'Verified', selected: 'Selected for payments', disabled: 'Disabled',
 };
+const outcomes = {
+  connected: 'Connected', tested: 'Connection test passed', failed: 'Connection test failed',
+  verified: 'Readiness verified', selected: 'Selected for payments', disabled: 'Connection disabled',
+};
 const labels = {
   connect: 'Connect', reconnect: 'Reconnect', test: 'Test connection', verify: 'Verify readiness',
   select: 'Use for new reservations', disable: 'Disable connection',
@@ -222,11 +226,27 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
       </>}
     </div>
     </div>
-    {!!row.history.length && <details><summary>Recent activity · {row.history.length}</summary>
-      {row.history.map(event => <div className="connection-event" key={event.revision}>
-        <strong>{event.role === 'admin' ? 'Integration' : 'Finance'} · {labels[event.command]}{event.result === 'failed' ? ' failed' : ''}</strong>
-        <time>{new Date(event.at).toLocaleString()}</time>
-      </div>)}
+    {!focused && !!row.history.length && <details><summary>Connection audit · {row.history.length}</summary>
+      <ConnectionEvents row={row} />
     </details>}
   </>;
+}
+
+function ConnectionEvents({ row }: { row: Row }) {
+  return <>{row.history.map(event => <div className="connection-event" key={event.revision}>
+    <strong>{event.role === 'admin' ? 'Integration' : 'Finance'} · {outcomes[event.result]}</strong>
+    <time dateTime={event.at}>{new Date(event.at).toLocaleString()}</time>
+  </div>)}</>;
+}
+
+export function PaymentSetupAudit({ batch, claim }: { batch: string; claim: string }) {
+  const query = usePaymentBoard(['operations', 'payout', batch, claim]);
+  if (query.isError) return <p role="alert">Payment setup history unavailable.</p>;
+  if (query.isPending) return <p role="status">Checking payment setup history…</p>;
+  const row = query.data.rows.find(r => r.account === batch && r.stripe?.claim === claim);
+  if (!row?.history.length) return null;
+  return <details className="payment-setup-audit">
+    <summary>Payment setup · {row.history.length} recent events</summary>
+    <ConnectionEvents row={row} />
+  </details>;
 }

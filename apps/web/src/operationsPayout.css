@@ -205,3 +205,16 @@
 .claim-finance .connection-step .finance-next {
   margin-top: 0 !important;
 }
+.claim-finance .payment-settings > header .claim-button,
+.claim-finance .connection-step header .claim-button,
+.claim-record .run-states .audit-trigger {
+  min-inline-size: min(100%, 116px);
+}
+.claim-finance .claim-button,
+.claim-record .run-states .audit-trigger {
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 20px;
+  border-radius: 8px;
+}

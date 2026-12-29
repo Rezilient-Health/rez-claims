@@ -1,6 +1,5 @@
 import type { LocalRuns, Operator } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
-import { Link } from 'react-router-dom';
 import { claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
 import { traceBlocked } from './ReservationGroups.js';
 type Batch = LocalRuns[number];
@@ -17,7 +16,7 @@ export function TaskPanel({
 }) {
   const tasks = claimTasks(claim, traceBlocked(batch, claim.id), localLedgerHold(claim, batch));
   return (
-    <div className="claim-tasks">
+    <div className="claim-tasks" role="group" aria-label={'Viewing as ' + roleLabel(role)}>
       {tasks.sort((a, b) => Number(b.team === role) - Number(a.team === role)).map((t) => {
         return (
           <div key={t.stage + t.title} className="flow-role" role="group" aria-label={t.stage + ' responsibility'}>
@@ -32,16 +31,6 @@ export function TaskPanel({
           </div>
         );
       })}
-      {role !== 'sandbox' && (
-        <footer>
-          <span>Signed in as {roleLabel(role)}</span>
-          {role !== 'observer' && (
-            <Link className="claim-button" to={'/?team=' + role}>
-              My team's queue
-            </Link>
-          )}
-        </footer>
-      )}
     </div>
   );
 }

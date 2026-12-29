@@ -426,6 +426,12 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
     assert.equal(new URL(page.url()).searchParams.get('claim'), id);
     assert.equal(reads, 2);
     await page.unroute('**/api/payment-integrations');
+    await page.locator('.claim-tasks strong').filter({hasText: 'Finance'}).first().waitFor();
+    assert.equal(await page.getByRole('link', { name: "My team's queue" }).count(), 0);
+    await page.getByRole('button', { name: 'Audit trail', exact: true }).click();
+    const setupHistory = page.locator('.payment-setup-audit');
+    await setupHistory.locator('summary').click();
+    await setupHistory.getByText('Finance · Readiness verified', {exact: true}).waitFor();
     await page.goto(paymentUrl);
     await button(/Check payer balance/).click();
     await button(/Request funding/).click();

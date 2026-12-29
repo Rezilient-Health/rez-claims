@@ -32,6 +32,12 @@ Sandbox and observer sessions start with **All teams**. Integration uses existin
 
 Open a claim by selecting its row or pressing Enter. Recent activity opens the same review. Back to Claims restores the last search, status and page in that session. Specialist alerts can open exception, replay or payment evidence directly. Return to alerts to resume the same page.
 
+### Track claims across teams
+
+In **Pipeline**, search the run claims and narrow by state. The status buttons count each matching claim once. **Escalated** and **Rejected** have their own counts. **On hold** includes blocked claims and payment or delivery exceptions. **Complete** requires reconciliation with no outstanding work. Approval alone leaves the claim in progress.
+
+Open a row to see the owning role. If Finance and Integration both have work, the claim shows both tasks. Ownership describes responsibility for the next action and does not grant permission to act. For a linked Stripe sandbox claim, Finance and Integration admins can open **Audit trail → Payment setup** below Files and history to review the ten most recent connection events, including role, result and time. The connection history is separate from the payment ledger.
+
 ## Verify an original 837
 
 From the Review queue, open **Verify original 837** for the reason, then open the claim and select **Analyze 837**. Select a segment and field to inspect its meaning and submitted value. Compare the service lines with the stored claim. From File intake, select a receipt and use **Analyze 837** to inspect the same source. From an 835, use **Open original 837**.

@@ -1920,7 +1920,7 @@ operations: try {
   await p.waitForURL(root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
   await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'benefits' } }));
   await p.reload();
-  await p.getByText('Signed in as Benefits').waitFor();
+  await p.getByRole('group', { name: 'Viewing as Benefits', exact: true }).waitFor();
   await p.getByText(/Waiting for Pricing/).first().waitFor();
   assert.equal(await button('Investigate with AI').count(), 0);
   assert.equal(await p.getByLabel('Specialist note', {exact:true}).count(), 0);

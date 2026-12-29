@@ -1108,3 +1108,30 @@
 .ops .finance-import { align-items: end; }
 .ops .finance-import label { display: grid; gap: 6px; min-width: 0; }
 .ops .finance-import .claim-button { min-height: 44px; margin: 0; }
+
+.ops .pipeline-status {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 20px 16px;
+}
+.pipeline-status button {
+  background: #eff5fb;
+  color: var(--rez-primary);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+.pipeline-status button:hover { border-color: #99baf3; }
+.pipeline-status button[aria-pressed=true] { background: var(--rez-action-blue); color: white; }
+.pipeline-status b { margin-inline-start: 4px; }
+@media (max-width: 940px) {
+  .ops .pipeline-status { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+  .ops .pipeline-status { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 10px; }
+}

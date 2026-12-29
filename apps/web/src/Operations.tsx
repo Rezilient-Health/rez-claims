@@ -5,6 +5,7 @@ import { PaymentIntegrations } from './PaymentIntegrations.js';
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
+import { PipelineFilters, PipelineWork, pipelineEntry } from './ClaimPipeline.js';
 import { OperationsTeams, teamView, teamCounts, taskView } from './OperationsTeams.js';
 import { useContext, useEffect, useMemo, type MutableRefObject } from 'react';
 import { PayeePanel } from './PayeePanel.js';
@@ -220,6 +221,7 @@ export type ClaimsPosition = {
   page: number;
   query: string;
   status: string;
+  pipelineState: string;
 };
 type Action = OpsCommand | LocalCommand;
 export function Operations({ simulation, monitor, position, directTest = false, paymentIntegrations = false }: { directTest?: boolean; paymentIntegrations?: boolean; simulation: boolean; monitor?:boolean; position: MutableRefObject<ClaimsPosition | null> }) {
@@ -248,11 +250,12 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     position.current.workspace === workspace ? position.current : null);
   const [query, setQuery] = useState(saved?.query ?? '');
   const [status, filter] = useState(saved?.status ?? '');
+  const [pipelineState, selectPipeline] = useState(saved?.pipelineState ?? '');
   const [page, turn] = useState(saved?.page ?? 0);
   useEffect(() => {
     if (tab === 'Claims' && !params.get('claim'))
-      position.current = { key: location.key, workspace, page, query, status };
-  }, [tab, params, location.key, workspace, position, page, query, status]);
+      position.current = { key: location.key, workspace, page, query, status, pipelineState };
+  }, [tab, params, location.key, workspace, position, page, query, status, pipelineState]);
   const [file, inspect] = useState<IntakeResponse['receipts'][number]>();
   const [note, showNote] = useState<CaseRow>();
   const submitAction = useWorkspaceSubmit();
@@ -465,7 +468,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const owner = params.get('team') === 'Admin' ? 'Operations' : params.get('team');
   const action = inExceptions && focus ? exceptionAction(focus, owner) : undefined;
   const financeAction = action?.team === 'finance';
-  const list = (tab === 'Exceptions' ? issues : rows).filter(
+  const pipeline = tab === 'Claims' && view === 'All teams' && !requestedRun;
+  const candidates = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
       (!scoped || claimTasks(r).some(t => taskView(t) === view)) &&
       (tab !== 'Exceptions' || !owner || exceptionTeams(r).includes(owner)) &&
@@ -494,6 +498,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  const entries = new Map(pipeline ? candidates.map(r => [r.id, pipelineEntry(r)] as const) : []);
+  const list = pipeline && pipelineState ? candidates.filter(r => entries.get(r.id)?.state === pipelineState) : candidates;
   const selection = (
     <select
       aria-label="Select run"
@@ -582,6 +588,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     />
   );
   function resetTab() {
+    selectPipeline('');
     turn(0);
     filter('');
     setQuery('');
@@ -1115,7 +1122,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
               <section className="panel">
                 <div className="tools">
                   <h2>
-                    {showMixed && mixedCount ? 'Claims in runs' : scoped ? view + ' claims' : tab} <em>{list.length}</em>
+                    {pipeline ? 'Claim pipeline' : showMixed && mixedCount ? 'Claims in runs' : scoped ? view + ' claims' : tab} <em>{list.length}</em>
                   </h2>
                   <input
                     type="search"
@@ -1156,10 +1163,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                       ))}
                   </select>
                 </div>
+                {pipeline && !stale && <PipelineFilters entries={entries} selected={pipelineState}
+                  choose={state => { selectPipeline(state); turn(0); }} />}
                 {tab === 'Claims' ? (
                   <div className="operations-claims">
                     {list.slice(page * 12, page * 12 + 12).map(r => {
-                      const tasks = claimTasks(r);
+                      const entry = entries.get(r.id);
+                      const tasks = entry?.tasks ?? claimTasks(r);
                       const relevant = scoped ? tasks.filter(t => taskView(t) === view) : tasks;
                       const state = r.escalated ? 'Escalated' : r.claim === 'HELD' ? 'On hold'
                         : r.claim === 'REVIEW' ? 'Ready for review' : human(r.claim);
@@ -1167,11 +1177,11 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                         <ClaimEvent key={r.id} row={r} at={r.at}
                           reason={reasons(r).length && !r.escalated
                             ? <ReviewBadge row={r} open={() => showNote(r)} /> : null}>
-                          <span className="claim-event-title">{state} · {r.type === '837I' ? 'Institutional' : r.type === '837P' ? 'Professional' : 'Invalid file'}</span>
-                          <span className="claim-event-work">{relevant.map(t => {
+                          <span className="claim-event-title">{entry?.state ?? state} · {r.type === '837I' ? 'Institutional' : r.type === '837P' ? 'Professional' : 'Invalid file'}</span>
+                          {entry ? <PipelineWork entry={entry} /> : <span className="claim-event-work">{relevant.map(t => {
                             const action = taskView(t) === 'Integration' ? 'Integration · ' + t.title : taskLabel(t);
                             return scoped ? action : t.stage + ' · ' + action;
-                          }).join(' · ')}</span>
+                          }).join(' · ')}</span>}
                           <span className="claim-event-meta">
                             {r.patientLinkProblems ? patientLinkSummary(r) : r.member || 'Member unavailable'}
                             {' · Run '}{short(r.batch)}

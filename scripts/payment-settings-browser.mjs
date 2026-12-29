@@ -112,7 +112,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await tap('Hide guide');
     await tap('Use for new reservations');
     await tap('Confirm selection');
-    await panel.getByText('Selected for payments').waitFor();
+    await panel.getByText('Selected for payments', { exact: true }).waitFor();
     await panel.locator('summary').tap();
     await capture('selected');
     await tap('Disable connection');

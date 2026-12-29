@@ -324,8 +324,7 @@
 }
 
 .claim-tasks,
-.claim-tasks > div,
-.claim-tasks footer {
+.claim-tasks > div {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -340,11 +339,6 @@
 .claim-tasks > div {
   padding-block: 6px;
 }
-.claim-tasks footer {
-  margin-left: auto;
-  padding: 0;
-  background: transparent;
-}
 .run-layout .claim-record .run-states {
   padding: 12px 0 0;
   border-top: 1px solid #dbe5ee;
@@ -354,10 +348,6 @@
 @media (max-width: 600px) {
   .claim-record .run-states .audit-trigger {
     width: 100%;
-  }
-  .claim-tasks footer {
-    width: 100%;
-    justify-content: space-between;
   }
   .case-facts.no-assignee {
     gap: 6px;

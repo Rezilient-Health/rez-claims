@@ -21,7 +21,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       role = next;
       await page.setViewportSize({width, height: 900});
       await page.goto(url);
-      await page.getByText(/Signed in as/).first().waitFor();
+      await page.getByRole('group', {name: /^Viewing as /}).waitFor();
       if (width < 1100) await button('Claim actions').click();
       assert.equal(await page.locator('.ai-launch').count(), 0);
       if (policy || ['finance','admin','observer'].includes(role)) assert.equal(await page.locator('.ai-controls').count(), 0);

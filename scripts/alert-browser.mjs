@@ -175,7 +175,22 @@ await browserSandbox((lab) =>
         await page.waitForURL(url => url.searchParams.get('tab') === section);
         assert.equal(await link.getAttribute('aria-current'), 'location');
         if (section === 'Activity') await page.getByRole('heading', { name: 'Recent claim activity' }).waitFor();
-        if (index === 4) assert.equal(await page.getByLabel('Team view').inputValue(), 'All teams');
+        if (index === 4) {
+          assert.equal(await page.getByLabel('Team view').inputValue(), 'All teams');
+          const bar = page.getByRole('group', { name: 'Pipeline status' });
+          const counts = (await bar.locator('b').allTextContents()).map(Number);
+          assert.equal(counts.length, 6);
+          assert.equal(counts[0], counts.slice(1).reduce((a, b) => a + b, 0));
+          await bar.getByRole('button', { name: /^On hold/ }).click();
+          await search.fill('zero-pay');
+          await firstClaim.waitFor();
+          assert.match(await firstClaim.innerText(), /On hold/);
+          assert.ok(await firstClaim.locator('.claim-event-work b').count());
+          await bar.getByRole('button', { name: /^Complete/ }).click();
+          await firstClaim.waitFor({state:'hidden'});
+          await bar.getByRole('button', { name: /^All claims/ }).click();
+          await firstClaim.waitFor();
+        }
       }
       for (const view of views) {
         await page.getByLabel('Team view').selectOption(view);

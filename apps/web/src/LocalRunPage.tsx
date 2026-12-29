@@ -1751,7 +1751,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <b>{state === 'NONE' ? 'Not started' : readable(state!)}</b>
                       </div>
                     ))}
-                    <ClaimAudit local={c} batch={batch} role={session.isError ? undefined : session.data} />
+                    <ClaimAudit local={c} batch={batch} paymentIntegrations={!!paymentIntegrations} role={session.isError ? undefined : session.data} />
                   </div>
                 </div>
               </section>

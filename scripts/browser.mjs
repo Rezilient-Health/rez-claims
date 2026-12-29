@@ -73,13 +73,13 @@ try {
   assert.equal(await p.locator('.escalation-reason').innerText(), 'Please verify rate');
   await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'benefits' } }));
   await p.reload();
-  await visible('Signed in as Benefits');
+  await p.getByRole('group', { name: 'Viewing as Benefits', exact: true }).waitFor();
   await p.getByText(/Waiting for Pricing/).waitFor();
   assert.equal(await p.getByLabel('Specialist note').count(), 0);
   await p.unroute('**/api/operator');
   await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'pricing' } }));
   await p.reload();
-  await visible('Signed in as Pricing');
+  await p.getByRole('group', { name: 'Viewing as Pricing', exact: true }).waitFor();
   await p.getByLabel('Specialist note').fill('Checking the rate');
   const nextStep = p.getByRole('combobox', { name: 'Next step', exact: true });
   await nextStep.selectOption({ label: 'Keep with Pricing' });
