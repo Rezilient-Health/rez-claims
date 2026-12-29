@@ -182,8 +182,29 @@ if (import.meta.main)
         const active = async () =>
           (await registry.access(finance, async () => true)).find((r) => r.stripe);
         try {
+          await api.run('reviewer', { id, version, action: 'approve' });
           for (const action of ['connect', 'test', 'verify', 'select']) {
             const row = await active();
+            if (action === 'verify') {
+              const request = { action: 'balance', readiness: true, confirmed: true, account: batch,
+                connection: row.id, revision: row.revision, profileRevision: row.profileRevision };
+              await assert.rejects(registry.access(admin, async () => true, request));
+              const [checked] = (await registry.access(finance, async () => true, request)).filter(r => r.stripe);
+              assert.equal(checked.stripe.readinessCents, 0);
+              assert.equal(checked.status, 'tested');
+              assert.equal((await active()).stripe.readinessCents, undefined);
+              mock.interval = 'daily';
+              const {readiness, ...base} = request;
+              await assert.rejects(registry.access(finance, async () => true, {
+                ...base, action: 'verify', automatic: true,
+              }));
+              mock.interval = 'manual';
+              assert.equal((await active()).status, 'tested');
+              if (process.env.CLAIMS_PAYOUT_BROWSER === '1' && !previewOnly) {
+                await browserFlow(api, batch, id, mock, current, worker, scenario, true);
+                continue;
+              }
+            }
             await registry.access(action === 'verify' ? finance : admin, async () => true, {
               account: batch,
               connection: row.id,
@@ -192,12 +213,11 @@ if (import.meta.main)
               action,
               confirmed: true,
               ...(action === 'verify'
-                ? { fundingVerified: true, payeeVerified: true, payoutVerified: true }
+                ? { automatic: true }
                 : {}),
             });
           }
           assert.equal((await active()).status, 'selected');
-          await api.run('reviewer', { id, version, action: 'approve' });
           if (process.env.CLAIMS_PAYOUT_BROWSER === '1') {
             await browserFlow(api, batch, id, mock, current, worker, scenario);
             return;
@@ -357,7 +377,7 @@ if (import.meta.main)
       }),
     );
 
-async function browserFlow(api, batch, id, mock, current, worker, scenario) {
+async function browserFlow(api, batch, id, mock, current, worker, scenario, setup = false) {
   const { chromium } = await import('playwright');
   const { preview } = await import('vite');
   const viewer = await api.issue('finance');
@@ -393,6 +413,25 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
     }
   }
   try {
+    if (setup) {
+      await page.setViewportSize({ width: 1600, height: 950 });
+      await page.goto('http://127.0.0.1:' + web.httpServer.address().port + '/runs?batch=' + batch + '&claim=' + id);
+      const card = page.locator('.claim-finance');
+      for (const width of [1600, 390]) {
+        await page.setViewportSize({ width, height: 950 });
+        if (width === 390) await page.locator('button.local-launch').click();
+        if (width === 1600) await card.getByRole('button', {name: 'Check readiness'}).click();
+        assert.equal(await card.getByRole('checkbox').count(), 0);
+        await card.getByText(/Payment stays on hold/).waitFor();
+        await card.getByText(/Bank verified/).waitFor();
+        assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.SCOPE_SHOTS) await card.screenshot({path:process.env.SCOPE_SHOTS + '/' + scenario + 'ready' + width + '.png'});
+      }
+      await card.getByRole('button', {name:'Confirm verification'}).click();
+      await card.getByText('Verified', {exact:true}).waitFor();
+      assert.equal(mock.deposits + mock.transfers.length + mock.payouts.length, 0);
+      return;
+    }
     await page.goto(
       'http://127.0.0.1:' +
         web.httpServer.address().port +

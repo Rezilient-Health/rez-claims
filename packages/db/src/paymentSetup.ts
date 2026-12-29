@@ -86,35 +86,49 @@ export function paymentSetup(
     };
     await authorize();
     const visible = profiles.filter(allowed);
+    let readinessCents: number | undefined;
     if (input) {
       const cmd = PaymentSetupCommand.parse(input);
       const p = visible.find(row => row.id === cmd.connection && row.account === cmd.account);
       if (!p || (cmd.action === 'verify' || cmd.action === 'fund' || cmd.action === 'balance' ? 'finance' : 'admin') !== actor.role) throw Error('ROLE_DENIED');
+      const preview = cmd.action === 'balance' && cmd.readiness;
+      const automatic = preview || (cmd.action === 'verify' && !!p.stripe);
+      if (cmd.action === 'verify' && 'automatic' in cmd && !p.stripe) throw mismatch();
       const validate = async (tx: Tx) => {
         const { status, revision } = await state(tx, p);
         if (revision !== cmd.revision || cmd.profileRevision !== p.fingerprint) throw mismatch();
         const permitted: Record<PaymentSetupCommand['action'], string[]> = {
-          balance: ['selected'], fund: ['selected'], connect: ['new'], test: ['connected', 'failed'], verify: ['tested'],
+          balance: preview ? ['tested'] : ['selected'], fund: ['selected'], connect: ['new'], test: ['connected', 'failed'], verify: ['tested'],
           select: ['verified'], disable: ['connected', 'failed', 'tested', 'verified', 'selected'],
           reconnect: ['disabled'],
         };
         if (!permitted[cmd.action].includes(status)) throw mismatch();
         // A role change cannot turn the preparer into the independent verifier
         // or let that verifier select their own decision for future payments.
-        if ((cmd.action === 'verify' || cmd.action === 'select' || cmd.action === 'fund') && !p.stripe?.singleOperator(actor.employeeId) && !await independent(tx, p.id, actor))
+        if ((preview || cmd.action === 'verify' || cmd.action === 'select' || cmd.action === 'fund') && !p.stripe?.singleOperator(actor.employeeId) && !await independent(tx, p.id, actor))
           throw Error('ROLE_DENIED');
+        if (automatic) {
+          if (!p.stripe || !p.enabled()) throw mismatch();
+          await p.stripe.checkRoute(tx);
+        }
       };
+      if (automatic) {
+        await db.$transaction(async tx => { await lock(tx,p.account); await validate(tx); });
+        readinessCents = await p.stripe!.readiness();
+      }
       if(cmd.action === 'balance') {
         if (!p.stripe || !p.enabled()) throw mismatch();
-        await db.$transaction(async tx=>{ await lock(tx,p.account); await validate(tx); });
-        await p.stripe.checkBalance();
+        if (!preview) {
+          await db.$transaction(async tx=>{ await lock(tx,p.account); await validate(tx); });
+          await p.stripe.checkBalance();
+        }
         await db.$transaction(async tx => {
           await lock(tx,p.account);
           await validate(tx);
           await authorize();
           await tx.audit_events.create({data:{
             entity:'payment_connection', entity_id:p.id, actor:'sandbox finance',
-            employee_id:actor.employeeId, employee_role:actor.role, action:'PAYER_BALANCE_CHECKED',
+            employee_id:actor.employeeId, employee_role:actor.role, action:preview ? 'PAYOUT_ROUTE_CHECKED' : 'PAYER_BALANCE_CHECKED',
           }});
         });
       } else if(cmd.action === 'fund') {
@@ -172,7 +186,9 @@ export function paymentSetup(
     const board = await db.$transaction(async tx => Promise.all(visible.map(async p => ({
       id: p.id, account: p.account, provider: p.provider, organization: p.organization,
       environment: p.environment, destination: p.destination, profileRevision: p.fingerprint,
-      ...(p.stripe ? {stripe:{...await p.stripe.report(tx),singleOperator:p.stripe.singleOperator(actor.employeeId)}} : {}),
+      ...(p.stripe ? {stripe:{...await p.stripe.report(tx),
+        ...(input?.action === 'balance' && input.readiness && input.connection === p.id ? { readinessCents } : {}),
+        singleOperator:p.stripe.singleOperator(actor.employeeId)}} : {}),
       history: (await tx.sandbox_payment_steps.findMany({
         where: { connection: p.id }, orderBy: { revision: 'desc' }, take: 10,
         select: { command: true, result: true, role: true, revision: true, created_at: true },

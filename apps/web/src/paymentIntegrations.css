@@ -35,3 +35,4 @@
 }
 .connection-selectors { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:12px }
 .ops .panel.payment-settings > p { padding:0 }
+.connection-step .route-checks { display:grid; gap:8px; line-height:1.5; overflow-wrap:anywhere; }

@@ -139,6 +139,26 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
       return SetupAdvice.parse(await response.json());
     },
   });
+  const readiness = useMutation({
+    ...immediateCommand,
+    mutationFn: async () => {
+      const response = await submit(path, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+        body: JSON.stringify({
+          action: 'balance', readiness: true, confirmed: true, account: row.account,
+          connection: row.id, revision: row.revision, profileRevision: row.profileRevision,
+        }),
+      });
+      if (!response.ok) throw Error();
+      const checked = PaymentSetupBoard.parse(await response.json()).find(item =>
+        item.id === row.id && item.account === row.account && item.status === 'tested' &&
+        item.revision === row.revision && item.profileRevision === row.profileRevision &&
+        item.stripe?.claim === row.stripe?.claim && item.stripe?.amount === row.stripe?.amount);
+      if (checked?.stripe?.readinessCents === undefined) throw Error();
+      return checked.stripe.readinessCents;
+    },
+  });
+  const stripeReview = action === 'verify' && row.stripe;
   const disable = !focused && !finance && row.status !== 'new' && row.status !== 'disabled';
   const blocked = !row.available || missing.length > 0;
   const test = row.history.find(event => event.command === 'test');
@@ -148,7 +168,10 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
       account: row.account, connection: row.id, revision: row.revision,
       profileRevision: row.profileRevision, confirmed: true as const,
     };
-    if (choice === 'verify') {
+    if (choice === 'verify' && row.stripe) {
+      if (!stripeReview || !readiness.isSuccess) return;
+      save({ ...base, action: choice, automatic: true });
+    } else if (choice === 'verify') {
       if (!checks.every(Boolean)) return;
       save({ ...base, action: choice, fundingVerified: true, payeeVerified: true, payoutVerified: true });
     } else save({ ...base, action: choice });
@@ -186,8 +209,15 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
       {blocked && <p role="alert">{!row.available ? 'Connection unavailable. ' : ''}
         {missing.length ? 'Missing capabilities. ' : ''}Integration must restore access before use.</p>}
       {choice ? <>
-        <p>{guidance[choice]}</p>
-        {choice === 'verify' && ['I verified the funding account.', 'I matched the provider and destination.', 'I verified payout readiness.'].map((text, i) =>
+        {choice === 'verify' && row.stripe ? <>
+          {readiness.isPending && <p role="status">Checking payer, provider and bank…</p>}
+          {readiness.isError && <>
+            <p role="alert">Could not verify the payment route. Check the payer and provider enrollment with Integration before continuing.</p>
+            <button className="claim-button" disabled={busy} onClick={() => readiness.mutate()}>Retry checks</button>
+          </>}
+          {readiness.isSuccess && <RouteChecks stripe={row.stripe} available={readiness.data} destination={row.destination} />}
+        </> : <p>{guidance[choice]}</p>}
+        {choice === 'verify' && !row.stripe && ['I verified the funding account.', 'I matched the provider and destination.', 'I verified payout readiness.'].map((text, i) =>
           <label className="payment-attestation" key={text}>
             <input type="checkbox" checked={checks[i]} disabled={busy}
               onChange={() => setChecks(checks.map((value, index) => index === i ? !value : value))} />
@@ -195,11 +225,12 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
           </label>)}
         <div className="connection-actions">
           <button className="claim-button" disabled={busy} onClick={() => { choose(undefined); setChecks([false,false,false]); }}>Cancel</button>
-          <button className="claim-button primary" disabled={busy || (choice === 'verify' && !checks.every(Boolean))}
+          <button className="claim-button primary" disabled={busy || (choice === 'verify' && (row.stripe ? !stripeReview || !readiness.isSuccess : !checks.every(Boolean)))}
             onClick={confirm}>Confirm {choice === 'verify' ? 'verification' : ({select:'selection', connect:'connection', reconnect:'reconnection', disable:'deactivation', test:'test'} as const)[choice]}</button>
         </div>
       </> : <>
-        {!focused && row.status !== 'failed' ? <ol aria-label="Setup checklist">
+        {stripeReview ? <p>Check the payer balance, provider and bank automatically. No funds move.</p>
+          : !focused && row.status !== 'failed' ? <ol aria-label="Setup checklist">
           {instructions.map(line => <li key={line}>{line}</li>)}
         </ol> : <p>{blocked ? 'Keep affected payments on hold.' : conflict ? instructions[1]
           : action ? guidance[action] : instructions[0]}</p>}
@@ -217,7 +248,10 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
         <div className="connection-actions">
           {disable && <button className="claim-button" disabled={busy} onClick={() => choose('disable')}>{labels.disable}</button>}
           {action && <button className="claim-button primary" disabled={busy}
-            onClick={() => choose(action)}>{labels[action]}</button>}
+            onClick={() => {
+              choose(action);
+              if (stripeReview) readiness.mutate();
+            }}>{stripeReview ? 'Check readiness' : labels[action]}</button>}
         </div>
       </>}
     </div>
@@ -245,4 +279,20 @@ export function PaymentSetupAudit({ batch, claim }: { batch: string; claim: stri
     <summary>Payment setup · {row.history.length} recent events</summary>
     <ConnectionEvents row={row} />
   </details>;
+}
+
+function RouteChecks({ stripe, available, destination }: {
+  stripe: NonNullable<Row['stripe']>; available: number; destination: string;
+}) {
+  const usd = (cents: number) => '$' + (cents / 100).toFixed(2);
+  return <div className="route-checks" role="status">
+    <strong>{stripe.offline ? 'Simulated checks' : 'Stripe sandbox checks'}</strong>
+    <span>Funding account matched · {stripe.payer} …{stripe.platformSuffix}</span>
+    <span>Provider …{stripe.providerSuffix} matched to recipient …{stripe.recipient}</span>
+    <span>Bank verified · {destination} · Payouts enabled</span>
+    <strong>{usd(available)} available · {usd(stripe.amount)} payable</strong>
+    <span>{available < stripe.amount
+      ? 'Request ' + usd(stripe.amount - available) + ' more after setup. Payment stays on hold.'
+      : 'Funds available. Confirming setup does not authorize payment.'}</span>
+  </div>;
 }

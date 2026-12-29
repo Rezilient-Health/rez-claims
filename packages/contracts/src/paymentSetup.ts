@@ -7,10 +7,11 @@ const base = z.strictObject({
   profileRevision: z.string().regex(/^[a-f0-9]{64}$/),
   confirmed: z.literal(true),
 });
-export const PaymentSetupCommand = z.discriminatedUnion('action', [
-  base.extend({action:z.literal('balance')}),
+export const PaymentSetupCommand = z.union([
+  base.extend({action:z.literal('balance'), readiness:z.literal(true).optional()}),
   base.extend({action:z.literal('fund'), cents:z.int().min(50).max(500000)}),
   base.extend({ action: z.enum(['connect', 'test', 'disable', 'reconnect', 'select']) }),
+  base.extend({action:z.literal('verify'), automatic:z.literal(true)}),
   base.extend({
     action: z.literal('verify'),
     fundingVerified: z.literal(true),
@@ -47,6 +48,7 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
     fundingState:z.enum(['none','requested','confirmed']), fundingRef:z.string().nullable(),
     singleOperator: z.boolean().optional(), offline: z.boolean(), claim: z.uuid(), schedule: z.uuid(), providerSuffix: z.string().regex(/^[0-9]{4}$/),
     recipient: z.string().regex(/^[a-zA-Z0-9]{4}$/), amount: z.int().positive(),
+    readinessCents: z.int().nonnegative().optional(),
     available: z.int().nonnegative().nullable(), enabled: z.boolean(), bound: z.boolean(),
     events: z.array(z.strictObject({
       stage: z.enum(['sending','transferred','paying','pending','in_transit','paid','failed','canceled']),
