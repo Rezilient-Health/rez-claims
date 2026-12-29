@@ -38,11 +38,28 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     }
     if (!policy) {
       role = 'reviewer';
-      const held = (await store.list(undefined, batch))[0].claims.find(c => c.scenario === 'unlisted');
+      const { claims } = (await store.list(undefined, batch))[0];
+      const held = claims.find(c => c.scenario === 'unlisted');
+      const clean = claims.find(c => c.scenario === 'multi-line');
       const view = origin + '/runs?batch=' + batch + '&claim=' + held.id;
       const actions = page.getByRole('region', {name:'Claim actions'});
       for (const width of [1440, 390]) {
         await page.setViewportSize({width, height:900});
+        await page.goto(origin + '/runs?batch=' + batch + '&claim=' + clean.id);
+        const rates = page.locator('.claim-evidence .rates');
+        await rates.locator('> summary').click();
+        await rates.getByText('View line 2 in 837').click();
+        const source = page.getByRole('dialog', { name: 'Received 837' });
+        await source.getByText('6 · LX · Service line').waitFor();
+        await source.getByText(/Recorded service matches/).waitFor();
+        await page.keyboard.press('Escape');
+        await source.waitFor({state:'detached'});
+        if (width < 1100) await button('Claim actions').click();
+        await button('Approve as priced').waitFor();
+        assert.equal(await actions.locator('.ai-launch,.review-path').count(), 0);
+        await actions.getByText('What to verify').click();
+        await actions.getByText('Are all prerequisites complete for human adjudication?').waitFor();
+        await capture('clean-' + width, actions);
         await page.goto(view);
         if (width < 1100) await button('Claim actions').click();
         if (width < 1100) await button('Back to guidance').click();

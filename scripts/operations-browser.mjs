@@ -1628,10 +1628,16 @@ operations: try {
   ]) {
     const row = original[0].claims.find((c) => c.scenario === scenario);
     await p.goto(root + '/runs?batch=' + run + '&claim=' + row.id);
-    await button('Claim actions').click();
-    await p.locator('.ai-launch').click();
-    await button('Show evidence').click();
-    const evidence = plan.locator('.ai-evidence');
+    // Clean claims expose the same line evidence directly without an investigation.
+    const clean = scenario === 'multi-line';
+    const evidence = clean ? p.locator('.claim-evidence .rates') : plan.locator('.ai-evidence');
+    if (clean) {
+      await evidence.locator('> summary').click();
+    } else {
+      await button('Claim actions').click();
+      await p.locator('.ai-launch').click();
+      await button('Show evidence').click();
+    }
     await evidence.getByText(expected, { exact: false }).first().waitFor();
     if (scenario === 'unknown-provider') {
       await evidence
@@ -1651,7 +1657,7 @@ operations: try {
       await p.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
       await evidence.getByText('View line 2 in 837').waitFor();
     }
-    await closePlan();
+    if (!clean) await closePlan();
   }
   await p.setViewportSize({ width: 1280, height: 800 });
   const heldClaim = original[0].claims.find((c) => c.scenario === 'unlisted');
