@@ -252,6 +252,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('initiate'),
     lookupOnly: z.literal(true).optional(),
+    stripeAuthorization: z.strictObject({ connection: z.uuidv4(), confirmed: z.literal(true) }).optional(),
     id: z.uuid(),
     version: z.int().nonnegative(),
   }),

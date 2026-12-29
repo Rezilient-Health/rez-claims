@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { SetupQuestion, SetupAdvice, paymentReadiness, PaymentSetupBoard, PaymentSetupCommand, PaymentSetupProfile, VerifiedEmployee } from '@rez-claims/contracts';
-import { PaymentRoutes, type SandboxConnection, type SyntheticClaimBank } from '@rez-claims/domain';
+import { PaymentRoutes, type SandboxConnection, type ClaimRoute } from '@rez-claims/domain';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import { claimsAdapter } from './claimsAdapter.js';
 
-type Definition = { profile: PaymentSetupProfile; bank: SandboxConnection };
+type Definition = { profile: PaymentSetupProfile; bank: SandboxConnection;
+  stripe?: ReturnType<typeof import('./operationsPayout.js').operationsPayout> };
 type Tx = Prisma.TransactionClient;
 type Operation = Parameters<PaymentRoutes['resolve']>[2];
 const mismatch = () => Error('BANK_MISMATCH');
@@ -27,12 +28,14 @@ export function paymentSetup(
   assistant?: SetupAssistant,
 ) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
-  const profiles = definitions.map(({ profile, bank }) => {
+  const profiles = definitions.map(({ profile, bank, stripe }) => {
     const parsed = PaymentSetupProfile.parse(profile);
+    if ((parsed.provider === 'stripe-connect-test') !== !!stripe ||
+        (stripe ? bank.adapter !== stripe.adapter : bank.adapter.kind !== 'loopback-claims-bank')) throw mismatch();
     if (parsed.id !== bank.id || parsed.account !== bank.account) throw mismatch();
     const capabilities = [...new Set(bank.capabilities)].sort();
     const fingerprint = createHash('sha256').update(JSON.stringify([parsed, capabilities])).digest('hex');
-    return { ...parsed, fingerprint, capabilities, enabled: bank.enabled };
+    return { ...parsed, stripe, fingerprint, capabilities, enabled: bank.enabled };
   });
   for (const p of profiles) {
     if (profiles.some(q => q.account === p.account && q.organization !== p.organization) ||
@@ -139,6 +142,7 @@ export function paymentSetup(
     const board = await db.$transaction(async tx => Promise.all(visible.map(async p => ({
       id: p.id, account: p.account, provider: p.provider, organization: p.organization,
       environment: p.environment, destination: p.destination, profileRevision: p.fingerprint,
+      ...(p.stripe ? {stripe:await p.stripe.report(tx)} : {}),
       history: (await tx.sandbox_payment_steps.findMany({
         where: { connection: p.id }, orderBy: { revision: 'desc' }, take: 10,
         select: { command: true, result: true, role: true, revision: true, created_at: true },
@@ -202,18 +206,23 @@ export function paymentSetup(
     }
   }
 
-  async function reserve(tx: Tx, account: string) {
+  async function reserve(tx: Tx, account: string, claim?: string) {
     await lock(tx, account);
     const selected = await tx.sandbox_payment_steps.findFirst({
       where: { account, result: 'selected' }, orderBy: { revision: 'desc' },
     });
     const p = profiles.find(row => row.id === selected?.connection && row.account === account);
     if (!p || !(await state(tx, p)).current) throw mismatch();
+    if (p.stripe) {
+      if (!claim) throw mismatch();
+      await p.stripe.validate(tx,claim);
+      if (!(await p.stripe.report(tx)).enabled) throw mismatch();
+    }
     routes.resolve(account, p.id, 'payout');
     return p.id;
   }
 
-  function resolve(account: string, id: string | null, operation: Operation): SyntheticClaimBank {
+  function resolve(account: string, id: string | null, operation: Operation): ClaimRoute {
     const p = profiles.find(row => row.id === id && row.account === account);
     if (!p) throw mismatch();
     const client = routes.resolve(account, id, operation);
@@ -222,7 +231,7 @@ export function paymentSetup(
       if (!['selected', 'verified'].includes(status)) throw mismatch();
     };
     return {
-      kind: 'loopback-claims-bank',
+      kind: client.kind,
       async availableCents() { await check(); return client.availableCents(); },
       async lookup(payment) { await check(); return client.lookup(payment); },
       async submit(payment) { await check(); return client.submit(payment); },

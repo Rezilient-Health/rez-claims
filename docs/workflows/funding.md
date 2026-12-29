@@ -98,6 +98,20 @@ I --> Follow[Pin original claim, version, reference and Finance signer during se
 Follow --> Active{Bank proof matches and originating session still authorized at commit?}
 Active -->|No| Denied[Keep prior state. Refresh bank evidence and access]
 Active -->|Yes| Posted[Record the decision once with the original signer]
+A -.->|Operations Connect sandbox only| SC[Integration binds one synthetic run, provider, bank and schedule]
+SC --> SF{Independent Finance verification and active test grant?}
+SF -->|No| K
+SF -->|Yes| SR[Claims Review approves calculated payable. Finance reserves employer funds]
+SR --> SA{Independent Finance confirms payee and amount?}
+SA -->|No| SW[Hold reservation. No transfer]
+SA -->|Yes| ST[Record instruction and one opaque transfer attempt]
+ST --> SP{Unique transfer and available connected funds?}
+SP -->|No| SL[Look up original transfer. Wait for funds or investigate. Never resend]
+SP -->|Yes| SO[Record one connected payout attempt]
+SO --> SS{Verified payout status?}
+SS -->|Pending or in transit| SI[Keep in flight. Apply initiation policy only]
+SS -->|Failed or unknown| SH[Finance investigates. Retain references and hold funds]
+SS -->|Paid| SE[Verify settlement. Apply settlement policy if due. Match ledger and acknowledged remittance]
 A -.->|Separate connector check only| TEST[Separate test transfer rehearsal. No claims] --> LOOK{Unique test lookup for the same reference and amount?}
 LOOK -->|Missing proof or conflicting receipt| UNKNOWN[Keep outcome unknown. Check the original reference without resubmitting]
 LOOK -->|Exact acceptance| RECEIPT[Show verified test receipt only]

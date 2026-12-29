@@ -21,7 +21,7 @@ export {
   verifiedBankRecord,
   type BankStep,
   type PreparedPayout,
-  type SyntheticClaimBank,
+  type ClaimRoute, type SyntheticClaimBank,
   submitReserved,
   type BankPort,
   type Payout,

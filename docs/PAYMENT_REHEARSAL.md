@@ -8,6 +8,33 @@
 4. **Settlement review** lists exceptions and payments ready to reconcile before the statement controls. Compare the bank confirmation with the claim trace and acknowledged 835. An imported statement alone does not record settlement.
 5. **Outstanding by run** shows unpaid balances across runs. **Compare funding scenarios** opens a separate local comparison. It cannot authorize payments or change the run ledger.
 
+## Pay one synthetic claim through Stripe Connect
+
+RP-1750 adds a separate, default-off managed route. The standard local bank, fixed connectivity exercise, merchant test and Demo do not use it. The route supports one authorized synthetic professional or facility claim per deployment. It checks the stored schedule, billing NPI, roster evidence, positive approved amount and unbound reservation. Synthetic VISIT and SITE rates demonstrate the calculation only. They do not establish contract pricing.
+
+### Prepare the managed workspace
+
+1. Follow [managed employee setup](SCHEDULE_PROCESSING.md) and [registry setup](#enable-the-managed-synthetic-registry). Use an isolated copy with the original synthetic batch and archived evidence. Never attach the original Operations volume to the test deployment. Verify that the claim has no prior instruction on any copy. Keep one authoritative payment writer.
+2. Provision the server secret from the approved sandbox vault through the host's secret manager. Layer `compose.operations-stripe.yaml` after the managed and payment overlays. It mounts the JSON from `CLAIMS_OPERATIONS_TEST_GRANT` as a Docker secret. Keep it out of files, logs, browser requests and shell history. Do not enable the merchant or rehearsal overlays.
+3. The [grant schema](../packages/contracts/src/paymentSetup.ts) requires the workspace organization and group, batch UUID, claim UUID, schedule UUID, synthetic billing NPI, exact approved amount in cents, sandbox platform and connected account IDs, connected account test email, verified test bank ID, test key and an explicit authorization flag. The amount is a cross-check. Finance cannot edit the amount or payee in the browser. Leave authorization false until the specific test has approval. Verify available USD and manual payouts. Never supply live information.
+4. Integration opens **Operations → Settings → Payment integrations**, chooses the funding run and **Stripe Connect test**, confirms the masked destination and tests access. Independent Finance verifies funding, payee and payout readiness. Integration selects the verified route. Review the same checklist manually if guidance is unavailable.
+
+### Process and verify
+
+Claims Review confirms the 837 and rate and approves the claim. A different Finance employee opens **Operations → Finance → Payments → View payment**. Match the schedule, payable, employer balance, recipient and test bank before reserving. Check the independent verification box and authorize. One transfer funds the connected account. A separate payout sends the same amount to its test bank. Only opaque references, payment amounts, currency and destination information leave the service.
+
+Confirm transfer and payout references separately. A pending payout stays in flight. **Check and record settlement** performs a fresh provider lookup and requires paid status, amount and reference agreement. Inspect the linked 835 under the run's initiation or settlement policy. Reconcile after acknowledgment. Epic posting and external pickup need independent evidence.
+
+| Situation | Finance action |
+| --- | --- |
+| Missing or changed binding, stale approval or insufficient funds | Keep the hold. Integration verifies configuration and Finance rechecks funding. |
+| Lost response | Check status using the original reference. A missing reply never authorizes another send. |
+| Confirmed transfer without a payout attempt | Wait for connected funds. Confirm **Continue bank payout** to finish only the second leg. |
+| Failed, canceled, reversed or conflicting evidence | Stop and compare provider history with the ledger. No automatic refund, return posting or replacement. |
+| Rollback | Set authorization false and retain the same grant identity and database for lookup. Disable the connection to stop all access. Reconcile outstanding attempts before reconnecting. |
+
+After building, run `node scripts/operations-stripe-drill.mjs` and repeat with `CLAIMS_PAYOUT_BROWSER=1` against disposable local PostgreSQL. These tests inject offline Stripe responses and exercise the Operations API. Set `SCOPE_SHOTS` to a private directory for screenshots. A successful drill does not prove sandbox settlement. Review the [workflow](workflows/funding.md) separately before approval.
+
 ## Check a connection separately
 
 The connection test below uses a fixed amount. Claim payment tests use approved schedule amounts.

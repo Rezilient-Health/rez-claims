@@ -30,7 +30,7 @@ import {
   verifiedBankRecord,
   type BankRecord,
   type BankStep,
-  type SyntheticClaimBank,
+  type SyntheticClaimBank, type ClaimRoute,
   type PaymentRoutes,
 } from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
@@ -575,7 +575,7 @@ export function createLocalClaims(
   function paymentClient(
     claim: { batch_id: string; payment_connection: string | null },
     operation: 'lookup' | 'payout' | 'settlement' | 'returns',
-  ): SyntheticClaimBank {
+  ): ClaimRoute {
     if (bank?.kind === 'sandbox-payment-routes' || bank?.kind === 'stored-payment-routes')
       return bank.resolve(claim.batch_id, claim.payment_connection, operation);
     if (claim.payment_connection || bank?.kind !== 'loopback-claims-bank') throw Error('BANK_MISMATCH');
@@ -1505,7 +1505,7 @@ export function createLocalClaims(
         payment_state: payment,
         ...(action === 'reserve' && payment === 'RESERVED' && bank && bank.kind !== 'loopback-claims-bank'
           ? { payment_connection: bank.kind === 'stored-payment-routes'
-              ? await bank.reserve(tx, batch_id) : bank.reserve(batch_id) } : {}),
+              ? await bank.reserve(tx, batch_id, id) : bank.reserve(batch_id) } : {}),
         remit_state: remit,
         reasons,
         version: { increment: 1 },
@@ -3585,7 +3585,13 @@ export function createLocalClaims(
           where: { id: command.id },
           select: { batch_id: true, payment_connection: true, bank_dispatch: { select: { claim_id: true } } },
         });
-        const client = paymentClient(claim, claim.bank_dispatch || command.lookupOnly ? 'lookup' : 'payout');
+        const approval = command.stripeAuthorization;
+        if (approval && bank.kind !== 'stored-payment-routes') throw Error('BANK_MISMATCH');
+        const client = paymentClient(claim, (claim.bank_dispatch && !approval) || command.lookupOnly ? 'lookup' : 'payout');
+        if (approval && (client.kind !== 'stripe-connect-test' || approval.connection !== claim.payment_connection ||
+            approval.confirmed !== true || command.lookupOnly)) throw Error('BANK_MISMATCH');
+        if (client.kind === 'stripe-connect-test' && !approval && !command.lookupOnly)
+          throw Error('BANK_AUTHORIZATION_MISSING');
         await dispatchReserved(client, (step) =>
           db.$transaction(async (tx) => {
             const result = await applyClaim(tx, command, undefined, role, employee, step, undefined, claim.payment_connection);
@@ -3595,8 +3601,7 @@ export function createLocalClaims(
             if ((step === 'inspect' || step === 'authorize') && authorized && !(await authorized()))
               throw Error('SERVICE_DENIED');
             return result;
-          }),
-        );
+          }), !!approval);
         return;
       }
       const proof =

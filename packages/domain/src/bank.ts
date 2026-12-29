@@ -52,16 +52,18 @@ export async function submitReserved(bank: BankPort, payment: Payout) {
 }
 
 export type SyntheticClaimBank = BankPort & { readonly kind: 'loopback-claims-bank' };
+export type ClaimRoute = SyntheticClaimBank | (BankPort & { readonly kind: 'stripe-connect-test' });
 export type BankStep = 'inspect' | 'authorize' | BankRecord | { unmatched: BankRecord };
 export type PreparedPayout = { payment: Payout; pending: boolean };
 
 // Never keep a database lock across a connector call. Only the transaction
 // that first records authorization can issue the single outbound POST.
 export async function dispatchReserved(
-  bank: SyntheticClaimBank,
+  bank: ClaimRoute,
   run: (step: BankStep) => Promise<PreparedPayout | undefined>,
+  continuePayout = false,
 ) {
-  if (bank.kind !== 'loopback-claims-bank') throw Error('INVALID_TEST_BANK');
+  if (bank.kind !== 'loopback-claims-bank' && bank.kind !== 'stripe-connect-test') throw Error('INVALID_TEST_BANK');
   const prepared = await run('inspect');
   if (!prepared) throw Error('INVALID_RESULT');
   // The adapter can yield while the caller refreshes its view. Pin the
@@ -95,6 +97,14 @@ export async function dispatchReserved(
     } catch {
       result = await bank.lookup(payment).catch(() => null);
     }
+  }
+  if (pending && !result && continuePayout && bank.kind === 'stripe-connect-test') {
+    const checked = await run('inspect');
+    if (!checked?.pending || checked.payment.clientReference !== payment.clientReference ||
+        checked.payment.amountCents !== payment.amountCents) throw Error('BANK_MISMATCH');
+    // A continuation can only finish a previously recorded transfer. The adapter
+    // enforces a unique, durable send marker for each leg of the instruction.
+    result = await bank.submit(payment);
   }
   if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
   const verified = verifiedBankRecord(payment, result);

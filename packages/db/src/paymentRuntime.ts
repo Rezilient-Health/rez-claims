@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { SandboxRegistry, type PaymentSetupProfile } from '@rez-claims/contracts';
+import { operationsPayout, type OperationsGateway } from './operationsPayout.js';
+import { OperationsGrant, SandboxRegistry, type PaymentSetupProfile } from '@rez-claims/contracts';
 import type { Payout, SyntheticClaimBank, BankRecord } from '@rez-claims/domain';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import { claimsAdapter } from './claimsAdapter.js';
@@ -80,7 +81,11 @@ function fixtureBank(db: PrismaClient, profile: PaymentSetupProfile): SyntheticC
 export async function paymentRuntime(
   env: NodeJS.ProcessEnv, url: string | undefined, scope: Scope | undefined, source: () => unknown,
   assistant?: SetupAssistant,
+  stripe?: { read(): unknown; open(settings: OperationsGrant & {reference:string}, cents:number): OperationsGateway },
 ) {
+  if (env.CLAIMS_OPERATIONS_STRIPE !== undefined &&
+      (env.CLAIMS_OPERATIONS_STRIPE !== 'test' || !stripe || !env.CLAIMS_PAYMENT_REGISTRY))
+    throw Error('INVALID_PAYMENT_CONFIGURATION');
   if (env.CLAIMS_PAYMENT_REGISTRY === undefined) return;
   if (env.CLAIMS_PAYMENT_REGISTRY !== 'sandbox' || env.CLAIMS_MANAGED_TEST !== 'on' ||
       env.CLAIMS_ENV !== 'local' || env.CLAIMS_DATA_MODE !== 'synthetic' ||
@@ -90,7 +95,7 @@ export async function paymentRuntime(
   if (organization !== scope.organization || group !== scope.group) throw mismatch();
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   try {
-    const definitions = accounts.flatMap(account =>
+    const definitions: Parameters<typeof paymentSetup>[1][number][] = accounts.flatMap(account =>
       (['sandbox-bank','sandbox-alternate'] as const).map(provider => {
         const ref = (kind: string) => fixtureId(organization, group, account, provider, kind);
         const profile: PaymentSetupProfile = {
@@ -104,6 +109,23 @@ export async function paymentRuntime(
         } };
       }),
     );
+    if (env.CLAIMS_OPERATIONS_STRIPE === 'test' && stripe) {
+      const parsed = OperationsGrant.safeParse(stripe.read());
+      if (!parsed.success) throw mismatch();
+      const grant = parsed.data;
+      const {batch:account,claim,schedule,billingNpi,amount,platform,testBank,email} = grant;
+      if (grant.organization !== organization || grant.group !== group || !accounts.includes(account)) throw mismatch();
+      const provider = 'stripe-connect-test';
+      const id = fixtureId(organization,group,account,provider,claim,schedule,billingNpi,String(amount),
+        platform,grant.account,testBank,email);
+      const reference = fixtureId('payment',organization,group,account,claim);
+      const stripeRoute = operationsPayout(db,grant,id,reference,stripe.open({...grant,reference},amount));
+      const profile: PaymentSetupProfile = {id,account,provider,organization,environment:'sandbox',
+        destination:'•••• '+testBank.slice(-4),credentialRef:fixtureId(id,'credential'),
+        endpointRef:fixtureId(id,'endpoint')};
+      definitions.push({profile,stripe:stripeRoute,bank:{id,account,adapter:stripeRoute.adapter,
+        enabled:()=>true,capabilities:['funding','lookup','claimPayouts','settlement']}});
+    }
     const ready = await db.local_batches.count({
       where: { id: { in: accounts }, ready: true, s3_demo: false, problem: null },
     });

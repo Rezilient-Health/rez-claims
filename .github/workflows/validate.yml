@@ -266,6 +266,10 @@ jobs:
         run: node scripts/bank-review-browser.mjs
       - if: steps.scope.outputs.bank == 'true'
         run: node scripts/payment-settings-browser.mjs
+      - if: steps.scope.outputs.bank == 'true'
+        run: node scripts/operations-stripe-drill.mjs
+      - if: steps.scope.outputs.bank == 'true'
+        run: CLAIMS_PAYOUT_BROWSER=1 node scripts/operations-stripe-drill.mjs
       - if: steps.scope.outputs.merchant == 'true'
         run: node scripts/direct-test.mjs
       - if: steps.scope.outputs.full == 'true'
