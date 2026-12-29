@@ -411,6 +411,22 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
       }
       return;
     }
+    const paymentUrl = page.url();
+    await page.goto(new URL('/operations?tab=Payments&view=Finance', paymentUrl).href);
+    await page.getByRole('searchbox', { name: 'Find approved claim' }).fill(id.toUpperCase());
+    let reads = 0;
+    await page.route('**/api/payment-integrations', route => {
+      assert.equal(route.request().method(), 'GET');
+      if (++reads === 1) return route.fulfill({status: 503, json: {}});
+      return route.continue();
+    });
+    await page.locator('.finance-inbox a').click();
+    await page.getByRole('heading', { name: 'Claim review', exact: true }).waitFor();
+    await button(/Check payer balance/).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('claim'), id);
+    assert.equal(reads, 2);
+    await page.unroute('**/api/payment-integrations');
+    await page.goto(paymentUrl);
     await button(/Check payer balance/).click();
     await button(/Request funding/).click();
     await capture('fund');

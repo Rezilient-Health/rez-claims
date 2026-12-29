@@ -241,6 +241,7 @@ function Workspace() {
             } />
             <Route path="/runs" element={
               <LocalRunPage
+                paymentIntegrations={session.data?.mode === 'managed' && !!session.data.paymentIntegrations}
                 signedAdmin={
                   session.data?.mode === 'managed' &&
                   session.data.role === 'admin' &&

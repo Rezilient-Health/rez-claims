@@ -105,7 +105,9 @@ Single --> SF
 Mode -->|No| Dual[Require separate operators]
 Dual --> SF{Finance verification and active test grant?}
 SF -->|No| K
-SF -->|Yes| VerifyPayer[Claims Review approves calculated payable. Finance checks the payer account and test bank]
+SF -->|Yes| Approved[Claims Review approves calculated payable]
+Approved --> Workspace[Finance opens approved claim from its queue or continues in claim review]
+Workspace --> VerifyPayer[Verify payer account and test bank alongside claim evidence]
 VerifyPayer --> PayerReady{Payer balance covers claim?}
 PayerReady -->|No| Deposit{Explicit sandbox funding allowance and explicit Finance confirmation?}
 Deposit -->|No| K

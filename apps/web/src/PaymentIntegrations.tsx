@@ -24,20 +24,37 @@ const guidance = {
   select: 'New reservations will use this connection. Existing payments stay with their original bank.',
   disable: 'This pauses new use and access to pending payments. Reconnection requires a new test and Finance review.',
 };
-export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
+export function usePaymentBoard(queryKey: string[]) {
   const { read, confirm } = useWorkspaceEvidence();
-  const submit = useWorkspaceSubmit();
-  const [selected, pick] = useState('');
-  const query = useQuery({
-    queryKey: ['payment-integrations', role], retry: false, gcTime: 0, refetchInterval: 60000,
+  return useQuery({
+    queryKey, gcTime: 0, refetchInterval: 60000,
+    retry: (failures, error) => failures === 0 && error instanceof TemporaryReadFailure,
+    retryDelay: 750,
     queryFn: async ({ signal }) => {
-      const response = await read(path, { signal });
+      const response = await read(path, { signal, cache: 'no-store' }).catch(error => {
+        if (!signal.aborted && error instanceof TypeError) throw new TemporaryReadFailure();
+        throw error;
+      });
+      if (response.status >= 500) throw new TemporaryReadFailure();
       if (!response.ok) throw Error();
       const rows = PaymentSetupBoard.parse(await response.json());
       await confirm(signal);
       return { rows, diagnostic: response.headers.get('x-setup-diagnostic') === 'available' };
     },
   });
+}
+class TemporaryReadFailure extends Error {}
+
+export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
+  const query = usePaymentBoard(['payment-integrations', role]);
+  return <PaymentSetupPanel role={role} query={query} />;
+}
+
+export function PaymentSetupPanel({ role, connection, query }: {
+  role: 'finance' | 'admin'; connection?: string; query: ReturnType<typeof usePaymentBoard>;
+}) {
+  const submit = useWorkspaceSubmit();
+  const [selected, pick] = useState('');
   const list = { data: query.data?.rows, refetch: query.refetch, isFetching: query.isFetching, isError: query.isError };
   const update = useMutation({
     ...immediateCommand,
@@ -52,18 +69,18 @@ export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
     },
     onSettled: async () => { await list.refetch(); },
   });
-  const row = selected ? list.data?.find(item => item.id === selected) : list.data?.find(item => item.stripe?.singleOperator) ?? list.data?.[0];
+  const row = connection ? list.data?.find(item => item.id === connection) : selected ? list.data?.find(item => item.id === selected) : list.data?.find(item => item.stripe?.singleOperator) ?? list.data?.[0];
   const accounts = [...new Map(list.data?.map(item => [item.account, item.organization])).entries()];
   const connections = list.data?.filter(item => item.account === row?.account) ?? [];
   const busy = update.isPending || list.isFetching;
   return <section className="panel payment-settings" aria-label="Payment integrations">
-    <header><h2>Payment integrations</h2>
+    <header><h2>{connection ? "Payment setup" : "Payment integrations"}</h2>
       <button className="claim-button" disabled={busy} onClick={() => void list.refetch()}>Refresh</button>
     </header>
     {list.isError ? <p role="alert">Unable to verify your connections. Refresh to try again.</p> :
       !list.data ? <p role="status">Checking connections…</p> :
       !list.data.length ? <p>No sandbox connections are assigned to your organizations.</p> : <>
-        {(list.data.length > 1 || !row) && <div className="connection-selectors">
+        {!connection && (list.data.length > 1 || !row) && <div className="connection-selectors">
           {(accounts.length > 1 || !row) && <label>Funding account
             <select value={row?.account ?? ''} disabled={busy} onChange={e => {
               const first = list.data?.find(item => item.account === e.target.value);
@@ -84,13 +101,15 @@ export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
           </label>}
         </div>}
         {update.isError && <p role="alert">Update unconfirmed. Review the latest status and your role before trying again.</p>}
+        {connection && !row && <p role="alert">Payment account unavailable. Refresh the claim.</p>}
         {row && <Connection key={[row.id, row.revision, row.profileRevision, row.available, row.independent, role, query.data?.diagnostic, update.failureCount].join(':')}
-          diagnostic={!!query.data?.diagnostic} row={row} finance={role === 'finance'} busy={busy} save={update.mutate} />}
+          focused={!!connection} diagnostic={!!query.data?.diagnostic} row={row} finance={role === 'finance'} busy={busy} save={update.mutate} />}
       </>}
   </section>;
 }
 
-function Connection({ row, finance, busy, save, diagnostic }: {
+function Connection({ row, finance, busy, save, diagnostic, focused }: {
+  focused: boolean;
   diagnostic: boolean;
   row: Row; finance: boolean; busy: boolean; save: (command: PaymentSetupCommand) => void;
 }) {
@@ -117,7 +136,7 @@ function Connection({ row, finance, busy, save, diagnostic }: {
       return SetupAdvice.parse(await response.json());
     },
   });
-  const disable = !finance && row.status !== 'new' && row.status !== 'disabled';
+  const disable = !focused && !finance && row.status !== 'new' && row.status !== 'disabled';
   const blocked = !row.available || missing.length > 0;
   const test = row.history.find(event => event.command === 'test');
   function confirm() {
@@ -138,6 +157,7 @@ function Connection({ row, finance, busy, save, diagnostic }: {
     <div className="connection-summary">
       <header><strong>{banks[row.provider]} · Sandbox</strong>
         <span role="status">{statuses[row.status]}</span></header>
+      {focused && row.stripe ? <p>{row.stripe.payer} · Account …{row.stripe.platformSuffix}<br/>Provider …{row.stripe.providerSuffix} · Recipient …{row.stripe.recipient}<br/>Test bank {row.destination}</p> : <>
       {row.stripe?.singleOperator && <p>One sandbox operator can complete setup and payment. Each step requires confirmation.</p>}
       <dl>
         <div><dt>Funding account</dt><dd>{row.organization} · {row.account.slice(0, 8)}</dd></div>
@@ -155,6 +175,7 @@ function Connection({ row, finance, busy, save, diagnostic }: {
       </div>
       {test && row.status !== 'connected' && row.status !== 'disabled' &&
         <p>Last access test · {test.result === 'tested' ? 'Passed' : 'Failed'} · {new Date(test.at).toLocaleString()}</p>}
+      </>}
     </div>
     <div className="connection-step">
       <header><strong>{choice ? labels[choice] : blocked ? 'Integration review required' : conflict ? 'Independent review needed' : evidence.step ? 'Next step · ' + owner : 'Ready for new reservations'}</strong>

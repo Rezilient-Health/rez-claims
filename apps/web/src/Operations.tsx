@@ -1,4 +1,5 @@
 import { Queue } from './Queue.js';
+import { FinanceQueue } from './ClaimFinance.js';
 import { OperationsPayout } from './OperationsPayout.js';
 import { PaymentIntegrations } from './PaymentIntegrations.js';
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
@@ -1417,6 +1418,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
+          {role === 'finance' && !requestedRun && !stale && <FinanceQueue rows={outstanding} />}
           <div className="finance-toolbar">
             <h2>Payment batches</h2>
             {selection}

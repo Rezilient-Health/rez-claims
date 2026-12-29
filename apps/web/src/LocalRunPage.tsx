@@ -5,6 +5,7 @@ import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './Patien
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
 import { returnedReferral, ownsEscalation, ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
+import { ClaimFinance } from './ClaimFinance.js';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
@@ -141,7 +142,7 @@ const readable = (text: string) =>
         .replaceAll('-', ' ')
         .replace(/^./, (s) => s.toUpperCase());
 const key = ['local-runs'];
-export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
+export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin: boolean; paymentIntegrations?: boolean }) {
   const { back, returnTo } = useContext(QueueNavigation);
   const { read: readEvidence } = useWorkspaceEvidence();
   const session = useQuery({
@@ -445,7 +446,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
       <div className="row case-heading">
         <h1>{c ? 'Claim review' : 'Local claims'}</h1>
         <div className="case-actions">
-          <span>Simulated payments</span>
+          <span>{paymentIntegrations ? 'Sandbox payments' : 'Simulated payments'}</span>
           <button className="link" aria-expanded={tools} onClick={() => toggle(!tools)}>
             {tools ? 'Close tools' : 'Run tools'}
           </button>
@@ -967,6 +968,13 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                     ) : null
                   }
                 >
+                  <ClaimFinance
+                    enabled={!!paymentIntegrations}
+                    role={role} batch={batch} claim={c}
+                    blocked={query.isError || session.isError || ledgerBlocked || traceBlocked(batch,c.id)}
+                    can={action => !mutation.isPending && allowed(role,action)}
+                    send={input => mutation.mutate(input)}
+                  >
                   <div
                     role="region"
                     aria-label="Claim actions"
@@ -1392,6 +1400,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       </ManualReview>
                     )}
                   </div>
+                  </ClaimFinance>
                 </WorkflowPanel>
                 <div className="claim-record">
                   <section className="claim-evidence" aria-label="Claim evidence">
