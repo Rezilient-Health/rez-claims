@@ -1,0 +1,69 @@
+.ops-payout {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 18px;
+  color: #062448;
+  background: #f1f6ff;
+  border: 1px solid #c6dafe;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.ops-payout header,
+.ops-payout .ops-event {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ops-payout p,
+.ops-payout dl,
+.ops-payout dd {
+  margin: 0;
+}
+.ops-payout dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 16px;
+  padding: 14px;
+  background: white;
+  border-radius: 8px;
+}
+.ops-payout dt,
+.ops-payout time,
+.ops-payout header span {
+  color: #506584;
+  font-size: 13px;
+}
+.ops-payout dd {
+  margin-top: 4px;
+  font-weight: 650;
+}
+@media (max-width: 600px) {
+  .ops-payout {
+    padding: 12px;
+  }
+  .ops-payout dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 10px;
+  }
+}
+.ops-payout label.ops-confirm {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 10px;
+  align-items: flex-start;
+  line-height: 1.5;
+}
+.ops-payout input[type='checkbox'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.ops-payout .claim-button {
+  width: 100%;
+  min-height: 44px;
+}

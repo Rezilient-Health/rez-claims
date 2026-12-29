@@ -1,0 +1,207 @@
+import { LocalReview, type OperationsGrant, type PaymentSetupBoard } from '@rez-claims/contracts';
+import type { BankPort, BankRecord, Payout } from '@rez-claims/domain';
+import type { PrismaClient, Prisma } from './generated/prisma/client.js';
+
+type Status = NonNullable<PaymentSetupBoard[number]['stripe']>;
+type Stage = Status['events'][number]['stage'];
+type Receipt = { id: string; status: 'pending' | 'in_transit' | 'paid' | 'failed' | 'canceled' };
+type Event = { stage: Stage; reference: string | null; recorded: Date };
+export type OperationsGateway = {
+  offline?: true;
+  bank: BankPort;
+  payout: {
+    funds(): Promise<number>;
+    lookup(transfer: string): Promise<Receipt | null>;
+    submit(transfer: string): Promise<Receipt>;
+  };
+};
+
+const mismatch = () => Error('BANK_MISMATCH');
+export function operationsPayout(
+  db: PrismaClient,
+  grant: OperationsGrant,
+  connection: string,
+  reference: string,
+  gateway: OperationsGateway,
+) {
+  const { claim, batch, amount, schedule, billingNpi } = grant;
+  const instruction = Object.freeze({ clientReference: reference, amountCents: amount });
+  let balance: number | null = null;
+
+  async function validate(tx: Prisma.TransactionClient, id: string, reserved = false) {
+    if (id !== claim) throw mismatch();
+    const row = await tx.local_claims.findUniqueOrThrow({ where: { id } });
+    const review = LocalReview.parse(row.review);
+    if (
+      row.batch_id !== batch ||
+      row.escalated ||
+      row.reasons.length ||
+      !['professional', 'facility'].includes(row.scenario) ||
+      (row.canonical as { billingNpi?: string })?.billingNpi !== billingNpi ||
+      !review.eligible ||
+      review.schedule !== schedule ||
+      review.total !== amount ||
+      !review.evidence?.length ||
+      !review.evidence.every(
+        (e) => e.providerListed && e.covered && e.employerActive && e.engaged && e.raleigh,
+      ) ||
+      !review.lines.length ||
+      review.lines.some((l) => !l.entryId || l.hold || l.paid == null) ||
+      review.lines.reduce((n, l) => n + (l.paid ?? 0), 0) !== amount ||
+      (reserved && row.payment_connection !== connection)
+    )
+      throw mismatch();
+    return row;
+  }
+
+  const history = (tx: Prisma.TransactionClient) => tx.$queryRaw<Event[]>`
+    SELECT stage,reference,recorded FROM sandbox_payout_events
+    WHERE claim_id=${claim}::uuid AND connection=${connection}::uuid ORDER BY recorded,stage`;
+
+  async function record(stage: Stage, ref: string | null = null) {
+    return db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM local_bank_dispatch WHERE claim_id=${claim}::uuid FOR UPDATE`;
+      const dispatch = await tx.local_bank_dispatch.findUniqueOrThrow({
+        where: { claim_id: claim },
+      });
+      if (dispatch.amount !== amount) throw mismatch();
+      if (stage === 'sending' || stage === 'paying') {
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${batch}, 1750))`;
+        const current = await validate(tx, claim, true);
+        if (
+          !grant.authorized ||
+          dispatch.outcome ||
+          current.version !== dispatch.version ||
+          current.payment_state !== 'RESERVED' ||
+          current.claim_state !== 'APPROVED'
+        )
+          throw mismatch();
+        const latest = await tx.sandbox_payment_steps.findFirst({
+          where: { connection },
+          orderBy: { revision: 'desc' },
+        });
+        if (latest?.result !== 'selected') throw mismatch();
+      }
+      const events = await history(tx);
+      const prior = events.find((e) => e.stage === stage);
+      if (events.some((e) => e.stage === 'failed' || e.stage === 'canceled')) throw mismatch();
+      if (prior) {
+        if (prior.reference !== ref || !ref) throw mismatch();
+        return;
+      }
+      if (
+        ref?.startsWith('po_') &&
+        events.some((e) => e.reference?.startsWith('po_') && e.reference !== ref)
+      )
+        throw mismatch();
+      if (events.some((e) => e.stage === 'paid') && !['failed', 'canceled'].includes(stage))
+        throw mismatch();
+      if (stage === 'paying' && !events.some((e) => e.stage === 'transferred')) throw mismatch();
+      await tx.$executeRaw`INSERT INTO sandbox_payout_events(claim_id,connection,stage,reference)
+        VALUES (${claim}::uuid,${connection}::uuid,${stage},${ref})`;
+      await tx.audit_events.create({
+        data: {
+          entity: 'local_claim',
+          entity_id: claim,
+          action: 'STRIPE_TEST_' + stage.toUpperCase(),
+          actor: 'Stripe sandbox',
+        },
+      });
+    });
+  }
+
+  async function availableCents() {
+    balance = null;
+    await gateway.payout.funds();
+    balance = await gateway.bank.availableCents();
+    return balance;
+  }
+
+  async function observe(payment: Payout, issue: boolean): Promise<BankRecord | null> {
+    if (payment.amountCents !== amount || payment.clientReference !== claim) throw mismatch();
+    const row = await validate(db, claim, true);
+    const dispatch = await db.local_bank_dispatch.findUnique({ where: { claim_id: claim } });
+    if (issue && !grant.authorized) throw mismatch();
+    const events = await history(db);
+    if (events.some((e) => e.stage === 'failed' || e.stage === 'canceled')) throw mismatch();
+    const ready = () => {
+      if (
+        !grant.authorized ||
+        !dispatch ||
+        dispatch.version !== row.version ||
+        dispatch.amount !== amount ||
+        dispatch.outcome ||
+        row.payment_state !== 'RESERVED' ||
+        row.claim_state !== 'APPROVED'
+      )
+        throw mismatch();
+    };
+    const result = (state: 'ACCEPTED' | 'SETTLED'): BankRecord => ({
+      ...payment,
+      bankReference: reference,
+      state,
+    });
+    // Recheck the platform scope before interpreting lookup results after a restart.
+    balance = await gateway.bank.availableCents();
+    let transfer = await gateway.bank.lookup(instruction);
+    if (!transfer) {
+      if (events.length) throw Error('BANK_OUTCOME_UNKNOWN');
+      if (!issue) return null;
+      ready();
+      if ((await availableCents()) < amount) throw Error('AWAITING_FUNDS');
+      await record('sending');
+      balance = null;
+      transfer = await gateway.bank.submit(instruction);
+    }
+    if (!dispatch) return result('ACCEPTED'); // Existing unmatched authorization hold.
+    const id = transfer.bankReference;
+    if (!(await history(db)).some((e) => e.stage === 'sending')) throw mismatch();
+
+    await record('transferred', id);
+    let payout = await gateway.payout.lookup(id);
+    if (!payout && issue) {
+      ready();
+      if ((await gateway.payout.funds()) < amount) throw Error('AWAITING_FUNDS');
+      await record('paying');
+      payout = await gateway.payout.submit(id);
+    }
+    if (!payout) return null;
+    if (!(await history(db)).some((e) => e.stage === 'paying')) throw mismatch();
+    await record(payout.status, payout.id);
+    if (payout.status === 'failed' || payout.status === 'canceled')
+      throw Error('BANK_OUTCOME_UNKNOWN');
+    return result(payout.status === 'paid' ? 'SETTLED' : 'ACCEPTED');
+  }
+  return {
+    validate,
+    async report(tx: Prisma.TransactionClient): Promise<Status> {
+      const row = await tx.local_claims.findUniqueOrThrow({ where: { id: claim } });
+      return {
+        offline: gateway.offline === true,
+        claim,
+        schedule,
+        amount,
+        available: balance,
+        enabled: grant.authorized,
+        bound: row.payment_connection === connection,
+        providerSuffix: billingNpi.slice(-4),
+        recipient: grant.account.slice(-4),
+        events: (await history(tx)).map((e) => ({
+          stage: e.stage,
+          at: e.recorded.toISOString(),
+          reference: e.reference ? e.reference.slice(0, 3) + '…' + e.reference.slice(-4) : null,
+        })),
+      };
+    },
+    adapter: {
+      kind: 'stripe-connect-test' as const,
+      availableCents,
+      lookup: (payment: Payout) => observe(payment, false),
+      async submit(payment: Payout) {
+        const receipt = await observe(payment, true);
+        if (!receipt) throw Error('BANK_OUTCOME_UNKNOWN');
+        return receipt;
+      },
+    },
+  };
+}

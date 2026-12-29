@@ -7,7 +7,7 @@ import './paymentIntegrations.css';
 const path = '/api/payment-integrations';
 type Row = PaymentSetupBoard[number];
 type Action = PaymentSetupCommand['action'];
-const banks = { 'sandbox-bank': 'Test bank', 'sandbox-alternate': 'Alternate test bank' };
+const banks = { 'stripe-connect-test': 'Stripe Connect test', 'sandbox-bank': 'Test bank', 'sandbox-alternate': 'Alternate test bank' };
 const statuses = {
   new: 'Setup required', connected: 'Test required', failed: 'Test failed', tested: 'Finance review',
   verified: 'Verified', selected: 'Selected for payments', disabled: 'Disabled',
@@ -139,10 +139,13 @@ function Connection({ row, finance, busy, save, diagnostic }: {
       <dl>
         <div><dt>Funding account</dt><dd>{row.organization} · {row.account.slice(0, 8)}</dd></div>
         <div><dt>Provider</dt><dd>{localFundingExample.payee}</dd></div>
+        {row.stripe && <><div><dt>Claim</dt><dd>{row.stripe.claim.slice(0,8)}</dd></div>
+          <div><dt>Provider NPI · Recipient</dt><dd>…{row.stripe.providerSuffix} · …{row.stripe.recipient}</dd></div></>}
         <div><dt>Destination</dt><dd>{row.destination}</dd></div>
       </dl>
+      {row.stripe && <p>Manual test payouts only. Finance investigates failures and returns separately.</p>}
       <div className="connection-capabilities">
-        {required.map(([key, label]) => <span key={key} data-supported={row.capabilities.includes(key)}>
+        {required.filter(([key]) => key !== 'returns' || !row.stripe).map(([key, label]) => <span key={key} data-supported={row.capabilities.includes(key)}>
           {row.capabilities.includes(key) ? '✓ ' : 'Missing · '}{label}
         </span>)}
       </div>

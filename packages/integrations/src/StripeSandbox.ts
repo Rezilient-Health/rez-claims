@@ -37,7 +37,16 @@ export function stripeClaimFixture(payment: Payout, send: typeof fetch) {
   );
 }
 
-function stripeTransport(config: Settings, send: typeof fetch, cents: number) {
+// Only the managed Operations host supplies this immutable test instruction.
+export function stripeOperations(config: Settings & { platform: string; testBank: string }, cents: number, send: typeof fetch = fetch) {
+  if (!Number.isSafeInteger(cents) || cents <= 0 || !/^acct_[a-zA-Z0-9]{8,}$/.test(config.platform) ||
+      config.account === config.platform || !config.testBank) throw Error('INVALID_TEST_CONFIGURATION');
+  const route = stripeTransport(config, send, cents, config.platform);
+  if (!route.payout) throw Error('INVALID_TEST_CONFIGURATION');
+  return { bank: route.bank, payout: route.payout };
+}
+
+function stripeTransport(config: Settings, send: typeof fetch, cents: number, platform?: string) {
   const { key, account, email, reference, testBank } = config;
   if (
     typeof key !== 'string' ||
@@ -48,11 +57,12 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number) {
       (typeof testBank !== 'string' || !/^ba_[a-zA-Z0-9]{8,}$/.test(testBank))) ||
     !/^(sk|rk)_test_[a-zA-Z0-9]{12,}$/.test(key) ||
     !/^acct_[a-zA-Z0-9]{8,}$/.test(account) ||
-    !/^[a-z0-9._+-]+@rezilienthealth\.com$/i.test(email) ||
+    !(/^[a-z0-9._+-]+@rezilienthealth\.com$/i.test(email) ||
+      (platform && /^[a-z0-9._+-]+@example\.com$/i.test(email))) ||
     !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(reference)
   )
     throw Error('INVALID_TEST_CONFIGURATION');
-  const group = 'rez-claims-demo-' + reference;
+  const group = (platform ? 'operations-' : 'rez-claims-demo-') + reference;
   async function request(path: string, body?: URLSearchParams, connected = false) {
     const headers = new Headers({ authorization: 'Bearer ' + key });
     if (connected) headers.set('Stripe-Account', account);
@@ -66,7 +76,8 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number) {
     if (!response.ok) throw Error('TEST_PROVIDER_UNAVAILABLE');
     // Parse the wire tokens before trusting an empty list, recipient or amount.
     // Ambiguous evidence must never authorize a new test transfer.
-    return parseSyntheticObject(new Uint8Array(await response.arrayBuffer()), 'signed');
+    return parseSyntheticObject(new Uint8Array(await response.arrayBuffer()),
+      platform && (path === 'account' || path === 'accounts/' + account) ? 'stripe-account' : 'signed');
   }
   function validate(payment: Payout) {
     if (payment.amountCents !== cents || payment.clientReference !== reference)
@@ -94,6 +105,11 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number) {
     };
   }
   async function availableCents(connected = false) {
+    if (platform) {
+      const owner = await request('account');
+      if (owner.object !== 'account' || owner.id !== platform || owner.livemode === true)
+        throw Error('INVALID_TEST_CONFIGURATION');
+    }
     const recipient = await request('accounts/' + account);
     if (
       recipient.object !== 'account' ||
@@ -107,6 +123,8 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number) {
       recipient.capabilities.transfers !== 'active'
     )
       throw Error('CHECK_TEST_RECIPIENT');
+    if (platform && (recipient.settings as {payouts?: {schedule?: {interval?: string}}})?.payouts?.schedule?.interval !== 'manual')
+      throw Error('MANUAL_PAYOUT_REQUIRED');
     if (connected && recipient.payouts_enabled !== true) throw Error('PAYOUTS_DISABLED');
     const balance = await request('balance', undefined, connected);
     if (balance.object !== 'balance' || balance.livemode !== false || !Array.isArray(balance.available))
@@ -186,7 +204,7 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number) {
         (destination.account !== undefined && destination.account !== account) ||
         (destination.livemode !== undefined && destination.livemode !== false) ||
         typeof destination.status !== 'string' ||
-        !['new', 'validated', 'verified'].includes(destination.status)
+        (platform ? destination.status !== 'verified' : !['new', 'validated', 'verified'].includes(destination.status))
       )
         throw Error('CHECK_TEST_BANK');
       return availableCents(true);

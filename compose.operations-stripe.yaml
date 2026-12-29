@@ -1,0 +1,10 @@
+# Layer after managed-test and payment-test for an isolated synthetic workspace only.
+services:
+  api:
+    environment:
+      CLAIMS_OPERATIONS_STRIPE: test
+    secrets:
+      - claims_operations_stripe
+secrets:
+  claims_operations_stripe:
+    environment: CLAIMS_OPERATIONS_TEST_GRANT

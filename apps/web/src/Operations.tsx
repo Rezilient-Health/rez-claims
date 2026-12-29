@@ -1,3 +1,4 @@
+import { OperationsPayout } from './OperationsPayout.js';
 import { PaymentIntegrations } from './PaymentIntegrations.js';
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
 import { QueueNavigation } from './queueNavigation.js';
@@ -1330,6 +1331,9 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                   Outstanding<b>{money(payment.outstandingCents)}</b>
                 </span>
               </div>
+              {paymentIntegrations && role === 'finance' && !batch.s3Demo &&
+                <OperationsPayout batch={batch} claim={c} can={can} send={send}
+                  blocked={paymentBlocked(c) || !!focus.approvalAuditIssue || info.revoked.includes('payment_approver')} />}
               <div className="finance-progress">
                 <span>Payment <b>{focus.returned ? 'Returned' : human(c.payment)}</b></span>
                 <span>835 remittance <b>{human(c.remit)}</b></span>

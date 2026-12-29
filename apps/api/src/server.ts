@@ -4,7 +4,7 @@ import { scopedEmployeeAccess } from './employeeAccess.js';
 import { managedRuntime, paymentRuntime } from '@rez-claims/db';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { readFileSync } from 'node:fs';
-import { stripeSandbox } from '@rez-claims/integrations';
+import { stripeOperations, stripeSandbox } from '@rez-claims/integrations';
 import { paymentRehearsal } from './paymentRehearsal.js';
 import { createPreview } from './preview.js';
 import { createReceiptStore, createLocalClaims } from '@rez-claims/db';
@@ -56,7 +56,10 @@ try {
       )
     : undefined;
   const registry = await paymentRuntime(process.env, url, verify ? managed : undefined,
-    () => JSON.parse(readFileSync('/run/secrets/claims_payment_registry', 'utf8')));
+    () => JSON.parse(readFileSync('/run/secrets/claims_payment_registry', 'utf8')), undefined, {
+      read: () => JSON.parse(readFileSync('/run/secrets/claims_operations_stripe', 'utf8')),
+      open: stripeOperations,
+    });
   const local = url ? createLocalClaims(url, undefined, false, registry) : undefined;
   const direct = configuredLab(process.env, url);
   const server = createApiServer(

@@ -21,9 +21,9 @@ export const PaymentSetupProfile = z.strictObject({
   id: z.uuidv4(),
   account: z.uuidv4(),
   organization: z.string().regex(/^SYN-[A-Z0-9-]{1,28}$/),
-  provider: z.enum(['sandbox-bank', 'sandbox-alternate']),
+  provider: z.enum(['sandbox-bank', 'sandbox-alternate', 'stripe-connect-test']),
   environment: z.literal('sandbox'),
-  destination: z.string().regex(/^•••• [0-9]{4}$/),
+  destination: z.string().regex(/^•••• [a-zA-Z0-9]{4}$/),
   endpointRef: z.uuidv4(),
   credentialRef: z.uuidv4(),
 });
@@ -40,6 +40,15 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
   current: z.boolean(),
   independent: z.boolean(),
   status: z.enum(['new','connected','failed','tested','verified','selected','disabled']),
+  stripe: z.strictObject({
+    offline: z.boolean(), claim: z.uuid(), schedule: z.uuid(), providerSuffix: z.string().regex(/^[0-9]{4}$/),
+    recipient: z.string().regex(/^[a-zA-Z0-9]{4}$/), amount: z.int().positive(),
+    available: z.int().nonnegative().nullable(), enabled: z.boolean(), bound: z.boolean(),
+    events: z.array(z.strictObject({
+      stage: z.enum(['sending','transferred','paying','pending','in_transit','paid','failed','canceled']),
+      reference: z.string().regex(/^(tr|po)_…[a-zA-Z0-9]{4}$/).nullable(), at: z.iso.datetime(),
+    })),
+  }).optional(),
   history: z.array(z.strictObject({
     revision: z.int().positive(),
     role: z.enum(['admin','finance']),
@@ -71,7 +80,8 @@ const steps: Record<PaymentSetupBoard[number]['status'], Step | null> = {
 // This is the entire evidence boundary for a setup assistant. Do not spread the
 // connection, workspace, staff history or bank data into an assistance request.
 export function paymentReadiness(row: PaymentSetupBoard[number], viewer: 'finance' | 'admin') {
-  const missing = paymentChecks.filter(([key]) => !row.capabilities.includes(key)).map(([key]) => key);
+  const missing = paymentChecks.filter(([key]) =>
+    !(row.provider === 'stripe-connect-test' && key === 'returns') && !row.capabilities.includes(key)).map(([key]) => key);
   const blocked = !row.available || missing.length > 0;
   const step = steps[row.status];
   const owner = blocked ? 'admin' : step === 'verify' ? 'finance' : step ? 'admin' : null;
@@ -136,3 +146,16 @@ export const SetupAdvice = z.strictObject({
   finding: z.literal('unconfirmed'),
 });
 export type SetupAdvice = z.infer<typeof SetupAdvice>;
+
+// Secret mount only. A grant pins one synthetic claim and a ceiling equal to
+// the reviewed amount. The actual instruction comes from the claim ledger.
+export const OperationsGrant = z.strictObject({
+  organization: PaymentSetupProfile.shape.organization, group: z.string().regex(/^SYN-[A-Z0-9-]{1,28}$/),
+  batch: z.uuidv4(), claim: z.uuidv4(), schedule: z.uuid(), billingNpi: z.string().regex(/^\d{10}$/),
+  amount: z.int().positive().max(500000), authorized: z.boolean(),
+  platform: z.string().regex(/^acct_[a-zA-Z0-9]{8,}$/),
+  account: z.string().regex(/^acct_[a-zA-Z0-9]{8,}$/),
+  testBank: z.string().regex(/^ba_[a-zA-Z0-9]{8,}$/),
+  email: z.email().regex(/@(rezilienthealth|example)\.com$/i), key: z.string().regex(/^(sk|rk)_test_[a-zA-Z0-9]{12,}$/),
+});
+export type OperationsGrant = z.infer<typeof OperationsGrant>;
