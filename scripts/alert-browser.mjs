@@ -161,21 +161,22 @@ await browserSandbox((lab) =>
       await search.waitFor();
       assert.equal(await search.inputValue(), 'zero-pay');
       const nav = page.getByRole('navigation', { name: 'Operations' });
-      const workspaces = ['Operations', 'Benefits & Claims', 'Finance', 'Activity', 'Pipeline', 'Settings'];
+      const workspaces = ['Operations', 'Integration', 'Benefits & Claims', 'Finance', 'Activity', 'Pipeline', 'Settings'];
       const shortcuts = {
-        Integration: ['Overview', 'Team queue', 'Files', 'Exceptions', 'Reports'],
+        Integration: ['Team queue', 'Files', 'Exceptions'],
         Operations: ['Overview', 'Team queue', 'Files', 'Exceptions', 'Reports'],
         Benefits: ['Team queue', 'Plan rules', 'Patients', 'Exceptions'],
         Finance: ['Payments', 'Team queue', 'Reports'],
         'Claims Review': ['Team queue', 'Plan rules', 'Patients', 'Exceptions'],
       };
-      for (const [index, section] of ['Overview', 'Claims', 'Payments', 'Activity', 'Claims', 'Settings'].entries()) {
+      for (const [index, section] of ['Overview', 'Claims', 'Claims', 'Payments', 'Activity', 'Claims', 'Settings'].entries()) {
         const link = nav.getByRole('link', { name: workspaces[index], exact: true });
         await link.click();
         await page.waitForURL(url => url.searchParams.get('tab') === section);
         assert.equal(await link.getAttribute('aria-current'), 'location');
         if (section === 'Activity') await page.getByRole('heading', { name: 'Recent claim activity' }).waitFor();
-        if (index === 4) {
+        if (index === 1) assert.equal(await page.getByLabel('Team view').inputValue(), 'Integration');
+        if (workspaces[index] === 'Pipeline') {
           assert.equal(await page.getByLabel('Team view').inputValue(), 'All teams');
           const bar = page.getByRole('group', { name: 'Pipeline status' });
           const counts = (await bar.locator('b').allTextContents()).map(Number);

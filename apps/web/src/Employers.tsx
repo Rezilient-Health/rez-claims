@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useEmployerDirectory } from './useEmployerDirectory.js';
 import { planRouteGap } from '@rez-claims/domain/routing-preview';
 import { EmployerReadiness } from './EmployerReadiness.js';
@@ -40,7 +41,8 @@ export function Employers({
   selection,
 }: Pick<React.ComponentProps<typeof RegisteredRoute>, 'batch' | 'selection'> & { role: Operator }) {
   const [forms, setForms] = useState('');
-  const [selected, select] = useState('');
+  const [params] = useSearchParams();
+  const [selected, select] = useState(params.get('group') ?? '');
   const [error, setError] = useState('');
   const { directory, save } = useEmployerDirectory((change) => {
     setForms('');
@@ -59,7 +61,7 @@ export function Employers({
   const groups = history.flatMap((e) =>
     e.change.action === 'register_employer' ? [e.change.group] : [],
   );
-  const group = selected || groups[0] || '';
+  const group = groups.includes(selected) ? selected : groups[0] ?? '';
   const events = history.filter((e) => e.change.group === group);
   const plans = [
     ...new Set(events.flatMap((e) => (e.change.action === 'add_route' ? [e.change.plan] : []))),

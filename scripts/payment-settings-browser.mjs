@@ -62,6 +62,52 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
           await panel.screenshot({ path: process.env.SCOPE_SHOTS + '/' + name + width + '.png' });
       }
     };
+    await page.goto(root+'Overview');
+    await page.getByRole('link',{name:'Integration',exact:true}).click();
+    await page.getByRole('heading',{name:'Integration work queue'}).waitFor();
+    await page.getByRole('link',{name:'Onboard organization'}).click();
+    const org = page.getByRole('region',{name:'Organization onboarding'});
+    const enter = async values => {
+      for (const [key,value] of Object.entries(values)) await org.locator('input[name="'+key+'"]').fill(value);
+    };
+    async function checkOrg(step) {
+      for (const width of [320,390,1440]) {
+        await page.setViewportSize({width,height:960});
+        assert.ok(await org.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        assert.ok(await org.locator('.claim-button').evaluateAll(nodes=>nodes.every(node=>
+          node.offsetHeight >= 44 && node.scrollHeight <= node.clientHeight + 1)));
+        if(process.env.SCOPE_SHOTS) await org.screenshot({path:process.env.SCOPE_SHOTS+'/'+step+width+'.png'});
+      }
+    }
+    await org.getByText('Existing connections').waitFor();
+    await checkOrg('register');
+    for(const group of ['SYN-OTHER',scope.group]) {
+      await org.getByLabel('Start or resume').selectOption('');
+      await enter({group,issuer:'SYN-ID',roster:'SYN-ROSTER'});
+      await org.getByText('Review organization').click();
+      assert.ok(await org.getByText('Register group',{exact:true}).isDisabled());
+      await org.getByRole('checkbox').check();
+      await org.getByText('Register group',{exact:true}).click();
+      await enter({plan:'SYN-PLAN',system:'SYN-X',location:'SYN-NORTH',contract:'SYN-A',schedule:'SYN-V1',funding:'SYN-F',start:'2026-01-01',end:'2025-12-31'});
+      await org.getByText('Review route').click();
+      await org.getByRole('alert').waitFor();
+      await enter({end:'2026-12-31'});
+      await org.getByText('Review route').click();
+      await org.getByRole('checkbox').check();
+      await checkOrg('route');
+      await org.getByText('Save plan route').click();
+      await org.getByText('Saved routes · '+group).waitFor();
+      if(group!==scope.group) {
+        await org.getByText(/Provisioning required/).waitFor();
+        assert.equal(await org.getByText('Start setup').count(),0);
+      }
+    }
+    await page.reload();
+    await org.getByLabel('Start or resume').selectOption(scope.group);
+    await org.getByText('Start setup').first().waitFor();
+    await checkOrg('connections');
+    await org.getByText('Start setup').first().click();
+    await panel.getByText('Setup required').waitFor();
     await page.goto(settings);
     const funding = panel.getByRole('combobox', { name: 'Funding account' });
     await funding.selectOption(second);

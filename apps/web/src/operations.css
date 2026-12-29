@@ -1156,3 +1156,16 @@
 .ops .patient-registry .enrollment-confirm { display:flex; align-items:flex-start; gap:10px; }
 .ops .patient-registry .enrollment-confirm input { width:20px; height:20px; flex:none; margin:0; }
 .patient-registry .enrollment-guide legend { margin-bottom: 10px; padding: 0; }
+.ops .workspace-tabs a[data-count]::after {
+  content:attr(data-count); margin-left:6px; background:#e4eeff; color:#134dab;
+  padding:2px 6px; border-radius:12px; font-size:12px; font-weight:700;
+}
+.ops .integration-heading { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; margin:20px 0; }
+.ops .integration-heading h2 { margin:0; }
+@media (max-width: 800px) {
+  .ops .workspace-tabs a:last-child { grid-column:1/-1; }
+}
+@media (max-width: 480px) {
+  .ops .workspace-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ops .integration-heading .claim-button { width:100%; }
+}

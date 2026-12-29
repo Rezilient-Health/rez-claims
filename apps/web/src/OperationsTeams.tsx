@@ -60,6 +60,7 @@ export function OperationsTeams({ view, tab, visible, reset, navigate, counts, s
   const queue = (team: TeamView) => ({ tab: 'Claims', view: team });
   const destinations = {
     Operations: { tab: 'Overview', view: 'All teams' },
+    Integration: queue('Integration'),
     'Benefits & Claims': queue(view === 'Benefits' ? 'Benefits' : 'Claims Review'),
     Finance: { tab: 'Payments', view: 'Finance' },
     Activity: { tab: 'Activity', view: 'All teams' },
@@ -68,6 +69,7 @@ export function OperationsTeams({ view, tab, visible, reset, navigate, counts, s
   };
   type Area = keyof typeof destinations;
   function area(): Area {
+    if (view === 'Integration' && ['Claims', 'Files', 'Exceptions'].includes(tab)) return 'Integration';
     if (['Settings', 'Access', 'Tests', 'Reference data', 'Employers'].includes(tab)) return 'Settings';
     if (['Activity', 'Audit'].includes(tab)) return 'Activity';
     if (tab === 'Claims' && view === 'All teams') return 'Pipeline';
@@ -79,6 +81,7 @@ export function OperationsTeams({ view, tab, visible, reset, navigate, counts, s
   const active = area();
   const menus: Record<Area, string[]> = {
     Operations: ['Overview', 'Claims', 'Files', 'Exceptions', 'Reports'],
+    Integration: ['Claims', 'Files', 'Exceptions'],
     'Benefits & Claims': ['Claims', 'Benefits', 'Patients', 'Exceptions'],
     Finance: ['Payments', 'Claims', 'Reports'],
     Activity: ['Activity', 'Audit'],
@@ -114,7 +117,8 @@ export function OperationsTeams({ view, tab, visible, reset, navigate, counts, s
       <div className="workspace-tabs">
         {(Object.keys(destinations) as Area[]).map(name =>
           <Link key={name} to={'/operations?' + new URLSearchParams(destinations[name])}
-            onClick={reset} aria-current={name === active ? 'location' : undefined}>{name}</Link>)}
+            onClick={reset} aria-current={name === active ? 'location' : undefined}
+            aria-label={name} data-count={name === 'Integration' && !stale && counts.get('Integration') ? counts.get('Integration') : undefined}>{name}</Link>)}
       </div>
       <div className="workspace-tools">
         <label className="team-view">

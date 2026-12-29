@@ -49,6 +49,7 @@ import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, postCommand
 import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
 import { PlanManager } from './PlanManager.js';
+import { OrganizationSetup } from './OrganizationSetup.js';
 import { Employers } from './Employers.js';
 import { FundingReview } from './FundingReview.js';
 import { RoutingPreview } from './RoutingPreview.js';
@@ -620,6 +621,12 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       <OperationsTeams tab={tab} view={view} visible={visibleTabs} reset={resetTab}
         navigate={navigate} counts={counts} stale={index.isError}
         pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
+      {view === 'Integration' && tab === 'Claims' && !requestedRun && (
+        <div className="integration-heading">
+          <h2>Integration work queue</h2>
+          {allowed(role, 'register_employer') && <Link className="claim-button primary" to="/operations?tab=Settings&section=onboarding&view=Integration">Onboard organization</Link>}
+        </div>
+      )}
       {checkSetup && board.isError && <p role="alert">Payment routing unavailable. Refresh before reviewing queue ownership.</p>}
       {!stale && !requestedRun && (tab === 'Claims' || tab === 'Payments') && setupItems.length > 0 &&
         <section className="panel finance-inbox" aria-label="Payment connection queue">
@@ -1906,6 +1913,7 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
   const [params, navigate] = useSearchParams();
   const sections = [
     ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
+    ...(allowed(data.role, 'register_employer') ? [{ id: 'onboarding', name: 'Organization onboarding' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
     ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: 'Payment integrations' }] : []),
@@ -1927,11 +1935,13 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
       ))}
     </nav>
     {editable && <div hidden={active.id !== 'edi'}><EdiTemplates settings={data.settings} disabled={disabled} settingsRevision={data.version} /></div>}
+    {active.id === 'onboarding' && allowed(data.role, 'register_employer') &&
+      <OrganizationSetup payments={paymentIntegrations && data.role === 'admin'} />}
     {editable && active.id === 'workflows' && <WorkflowLibrary />}
     {active.id === 'payments' && sandboxFinance && <SandboxPaymentSettings directTest={directTest} />}
     {active.id === 'payments' && !sandboxFinance && paymentIntegrations && (data.role === 'finance' || data.role === 'admin') &&
       <PaymentIntegrations role={data.role} />}
-    <div hidden={active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
+    <div hidden={active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;

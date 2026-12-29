@@ -133,7 +133,7 @@ export async function paymentRuntime(
     if (ready !== accounts.length || known.some(b => !definitions.some(d =>
       d.profile.id === b.id && d.profile.account === b.account))) throw mismatch();
     const setup = paymentSetup(url, definitions, (viewer, org) =>
-      org === organization && (viewer.role === 'admin' || viewer.role === 'finance'), assistant);
+      org === organization && (viewer.role === 'admin' || viewer.role === 'finance'), assistant, group);
     return { ...setup, async close() { await Promise.all([setup.close(), db.$disconnect()]); } };
   } catch (error) {
     await db.$disconnect();

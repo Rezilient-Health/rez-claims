@@ -26,6 +26,7 @@ export function paymentSetup(
   definitions: readonly Definition[],
   assigned: (employee: VerifiedEmployee, organization: string) => boolean,
   assistant?: SetupAssistant,
+  provisionedGroup?: string,
 ) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   const profiles = definitions.map(({ profile, bank, stripe }) => {
@@ -185,6 +186,7 @@ export function paymentSetup(
     }
     const board = await db.$transaction(async tx => Promise.all(visible.map(async p => ({
       id: p.id, account: p.account, provider: p.provider, organization: p.organization,
+      ...(provisionedGroup ? {provisionedGroup} : {}),
       environment: p.environment, destination: p.destination, profileRevision: p.fingerprint,
       ...(p.stripe ? {stripe:{...await p.stripe.report(tx),
         ...(input?.action === 'balance' && input.readiness && input.connection === p.id ? { readinessCents } : {}),

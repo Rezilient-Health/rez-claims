@@ -35,6 +35,7 @@ export type PaymentSetupProfile = z.infer<typeof PaymentSetupProfile>;
 export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
   credentialRef: true, endpointRef: true,
 }).extend({
+  provisionedGroup: z.string().regex(/^SYN-[A-Z0-9-]{1,28}$/).optional(),
   profileRevision: z.string().regex(/^[a-f0-9]{64}$/),
   capabilities: z.array(z.enum(['merchantCharges', 'claimPayouts', 'funding', 'lookup',
     'settlement', 'returns', 'events', 'accounting', 'reporting'])),

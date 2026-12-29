@@ -1,0 +1,124 @@
+.ops .org-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: clamp(16px, 3vw, 32px);
+  overflow-wrap: anywhere;
+}
+.org-setup .org-actions,
+.org-connections a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.org-setup :is(h2, h3, p, ol, fieldset) {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.org-setup :is(span, p) {
+  color: #45607f;
+  line-height: 1.5;
+}
+.org-setup ol,
+.org-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.org-setup li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f2f6fa;
+  border-radius: 10px;
+  padding: 12px;
+  font-weight: 600;
+}
+.org-setup li b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: white;
+  width: 26px;
+  height: 26px;
+}
+.org-setup li[aria-current] {
+  background: #e7efff;
+  color: #174bcb;
+}
+.org-setup li[aria-current] b {
+  background: #174bcb;
+  color: white;
+}
+.org-setup :is(form, .org-routes, .org-connections) {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.org-setup .org-routes {
+  background: #f3f7ff;
+  border-radius: 10px;
+  padding: 16px;
+}
+.ops .org-setup label,
+.org-routes div,
+.org-connections div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ops .org-setup label {
+  font-weight: 600;
+  font-size: 14px;
+}
+.ops .org-setup :is(input:not([type='checkbox']), select) {
+  background: white;
+  border: 1px solid #bbcde0;
+  border-radius: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  font-size: 16px;
+}
+.ops .org-setup label.org-confirm {
+  display: grid;
+  grid-template-columns: 20px minmax(0,1fr);
+  align-items: start;
+  gap: 10px;
+}
+.ops .org-confirm input {
+  margin: 0;
+  accent-color:var(--rez-primary);
+  width: 20px;
+  height: 20px;
+}
+.org-setup .claim-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.org-connections {
+  margin-top: 12px;
+}
+.org-connections a {
+  border: 1px solid #cbdcf7;
+  border-radius: 10px;
+  padding: 14px;
+  text-decoration: none;
+}
+.org-connections a:hover {
+  background: #f3f7ff;
+}
+@media (max-width: 540px) {
+  .org-setup .claim-button {
+    width: 100%;
+  }
+  .org-setup li {
+    padding: 8px;
+  }
+}
