@@ -8,7 +8,7 @@ import { EmployerFilter } from './EmployerFilter.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
 import { PipelineFilters, PipelineWork, pipelineEntry } from './ClaimPipeline.js';
-import { ReviewTabs, DemoSetting, OperationsTeams, teamView, teamCounts, taskView } from './OperationsTeams.js';
+import { ReviewTabs, DemoSetting, OperationsTeams, workspaceTitle, teamView, teamCounts, taskView } from './OperationsTeams.js';
 import { useContext, useEffect, useMemo, type MutableRefObject } from 'react';
 import { PayeePanel } from './PayeePanel.js';
 import { ServiceMonitor } from './ServiceMonitor.js';
@@ -393,13 +393,12 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   if (!data)
     return (
       <main>
-        <h1>Operations</h1>
         {index.isError ? (
           <button className="link" onClick={() => index.refetch()}>
             Unavailable · Retry
           </button>
         ) : (
-          'Loading operations…'
+          'Loading workspace…'
         )}
       </main>
     );
@@ -489,7 +488,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const action = inExceptions && focus ? exceptionAction(focus, owner) : undefined;
   const financeAction = action?.team === 'finance';
   const pipeline = tab === 'Claims' && view === 'All teams' && !requestedRun;
-  const reviewPage = pipeline || tab === 'Files' || tab === 'Activity';
+  const title = workspaceTitle(view, tab, connectionPage);
   const employer = pipeline ? params.get('employer') ?? '' : '';
   const candidates = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
@@ -598,6 +597,20 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       (t !== 'Audit' || mayAudit) &&
       (!['Patients', 'Employers'].includes(t) || allowed(role, 'register_employer')),
   );
+  const refresh = (
+    <button
+      className={scoped ? "workspace-bell" : "link"} aria-label="Refresh" title="Refresh"
+      onClick={() => {
+        void client.invalidateQueries({ queryKey: ['operations'] });
+        void client.invalidateQueries({ queryKey: ['local-runs', 'alerts'] });
+        void client.invalidateQueries({ queryKey: ['mixed-queue'] });
+      }}
+    >
+      {scoped ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 10a8 8 0 1 0-1.2 6M20 4v6h-6"/>
+      </svg> : 'Refresh'}
+    </button>
+  );
   const teamAlerts = (
     <AlertPanel
       key={view}
@@ -625,12 +638,15 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   }
   return (
     <main className="ops">
-      {!reviewPage && <div className="eyebrow">Synthetic operations</div>}
       <div className="row run-heading">
-        <h1>{reviewPage ? 'Review' : 'Operations'}</h1>
-        {reviewPage &&
+        <div className="workspace-title">
+          <h1>{title}</h1>
+          {(scoped || tab === 'Overview') && teamAlerts}
+          {scoped && refresh}
+        </div>
+        {title === 'Review' &&
           <ReviewTabs active={tab === 'Activity' ? 'Activity' : 'Pipeline'} reset={resetTab} />}
-        <OperationsTeams connectionPage={connectionPage} tab={tab} view={view} visible={visibleTabs} reset={resetTab}
+        <OperationsTeams active={title} tab={tab} view={view} visible={visibleTabs} reset={resetTab}
           navigate={navigate} counts={counts} stale={index.isError}
           pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
       </div>
@@ -671,20 +687,11 @@ export function Operations({ simulation, monitor, position, directTest = false, 
             </div>;
           })}
         </section>}
-      {!connectionPage && <div className="op-line">
+      {!connectionPage && !scoped && <div className="op-line">
         <span>
           {settings.partner} · {role} · {runs.length} runs · {rows.length} claims in runs
         </span>
-        <button
-          className="link"
-          onClick={() => {
-            void client.invalidateQueries({ queryKey: ['operations'] });
-            void client.invalidateQueries({ queryKey: ['local-runs', 'alerts'] });
-            void client.invalidateQueries({ queryKey: ['mixed-queue'] });
-          }}
-        >
-          Refresh
-        </button>
+        {refresh}
       </div>}
       {pipeline && !stale && <PipelineFilters entries={entries} selected={pipelineState}
         choose={state => { selectPipeline(state); turn(0); }} />}
@@ -726,7 +733,6 @@ export function Operations({ simulation, monitor, position, directTest = false, 
             ))}
           </div>
           {monitor && <ServiceMonitor />}
-          {teamAlerts}
           {data.processing && <Processing data={data} send={send} disabled={!can('schedule')} />}
           <div className="op-grid">
             <section className="panel">
@@ -781,7 +787,6 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           </section>
         </>
       )}
-      {scoped && teamAlerts}
       {tab === 'Files' && simulation && !focus && <MixedReceipt />}
       {['Claims', 'Files', 'Exceptions'].includes(tab) && (
         <>

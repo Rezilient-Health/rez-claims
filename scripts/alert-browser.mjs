@@ -178,7 +178,17 @@ await browserSandbox((lab) =>
         await page.waitForURL(url => url.searchParams.get('tab') === section);
         assert.equal(await link.getAttribute('aria-current'), 'location');
 
-        if (index === 1) assert.equal(await page.getByLabel('Team view').inputValue(), 'Integration');
+        await page.getByRole('heading', { level: 1, name: workspaces[index], exact: true }).waitFor();
+        if (index === 1) {
+          assert.equal(await page.getByLabel('Team view').inputValue(), 'Integration');
+          const bell = page.getByRole('button', {name:/^Integration alerts/});
+          await bell.click();
+          const drawer = page.getByRole('dialog', {name:'Integration alerts'});
+          await drawer.waitFor();
+          await page.keyboard.press('Escape');
+          await drawer.waitFor({state:'hidden'});
+          assert.equal(await bell.getAttribute('aria-expanded'), 'false');
+        }
         if (section === 'Settings') {
           const toggle = page.getByRole('switch',{name:'Show Demo in header'});
           const demo = main.getByRole('link',{name:'Demo',exact:true});
@@ -229,7 +239,10 @@ await browserSandbox((lab) =>
             assert.equal(await picker.locator('optgroup[label="'+group+'"] option[value="'+value+'"]').count(),1);
           const teamBox = await nav.getByLabel('Team view').boundingBox();
           const peer = await (width === 1280 ? nav.getByLabel('More sections') : picker).boundingBox();
-          assert.ok(Math.abs(teamBox.y - peer.y) <= 1);
+          if (width < 360) {
+            assert.ok(peer.y >= teamBox.y + teamBox.height);
+            assert.ok(Math.abs(peer.x - teamBox.x) <= 1 && Math.abs(teamBox.width - peer.width) <= 1);
+          } else assert.ok(Math.abs(teamBox.y - peer.y) <= 1);
           if (process.env.NAV_SHOTS && view === 'Integration') await nav.screenshot({path:process.env.NAV_SHOTS+width+'.png'});
           const choices = await picker.locator('option:not(:disabled)').evaluateAll(nodes => nodes.map(n => n.value));
           assert.ok(choices.includes('Pipeline'));
@@ -243,9 +256,10 @@ await browserSandbox((lab) =>
         assert.equal(await nav.getByLabel('Team view').inputValue(), 'All teams');
       }
       await page.goto(root + '/operations');
-      const panel = page.locator('details').filter({ has: page.getByLabel('Suggested team') });
+      const panel = page.locator('.operational-alerts');
       const count = (n) => panel.getByText('Operational alerts · ' + n, { exact: true });
-      await count(44).tap();
+      await page.getByRole('button', { name: 'Operational alerts · 44' }).tap();
+      await count(44).waitFor();
       const team = panel.getByLabel('Suggested team');
       await team.selectOption('Benefits');
       await count(22).waitFor();
@@ -284,7 +298,7 @@ await browserSandbox((lab) =>
       await page.reload();
       await panel.getByText('Page 2', { exact: true }).waitFor();
       assert.equal(await team.inputValue(), 'Reviewer');
-      await count(22).tap();
+      await panel.getByRole('button', {name:'Close alerts'}).tap();
       await page.waitForURL((url) => !url.searchParams.has('alerts'));
       assert.deepEqual(await store.alerts({}), original);
       // A reservation in another batch cannot borrow a valid group's approval.

@@ -61,20 +61,19 @@ function workspaces(view?: TeamView) {
     Settings: { tab: 'Settings', view: 'All teams' },
   };
 }
-type Area = keyof ReturnType<typeof workspaces> | 'Activity' | 'Pipeline';
-function area(view: TeamView, tab: string, connectionPage?: boolean): Area {
+type Area = keyof ReturnType<typeof workspaces> | 'Review';
+export function workspaceTitle(view: TeamView, tab: string, connectionPage?: boolean): Area {
   if (connectionPage) return view === 'Integration' ? 'Integration' : 'Finance';
   if (view === 'Integration' && ['Claims', 'Exceptions'].includes(tab)) return 'Integration';
   if (['Settings', 'Audit', 'Access', 'Tests', 'Reference data', 'Employers'].includes(tab)) return 'Settings';
-  if (tab === 'Activity') return 'Activity';
-  if (tab === 'Files' || (tab === 'Claims' && view === 'All teams')) return 'Pipeline';
+  if (tab === 'Activity' || tab === 'Files' || (tab === 'Claims' && view === 'All teams')) return 'Review';
   if (tab === 'Payments' || (view === 'Finance' && ['Claims', 'Reports', 'Exceptions'].includes(tab))) return 'Finance';
   if (['Benefits', 'Patients'].includes(tab) ||
       (['Claims', 'Exceptions'].includes(tab) && ['Benefits', 'Claims Review'].includes(view))) return 'Benefits & Claims';
   return 'Operations';
 }
 
-export type WorkspaceState = { active: Area; view: TeamView; count?: number | undefined; reset: () => void };
+export type WorkspaceState = { active: Area; view: TeamView; reset: () => void };
 export const WorkspaceContext = createContext<(state?: WorkspaceState) => void>(() => {});
 export const DemoPreference = createContext({ visible: false, change: (_value: boolean) => {} });
 const demoKey = 'rez-claims:show-demo';
@@ -124,8 +123,8 @@ export function WorkspaceLinks({ state, role }: { state?: WorkspaceState | undef
   const [expanded, expand] = useState(false);
   useLayoutEffect(() => expand(false), [location.key]);
   const destinations = workspaces(state?.view ?? (role === 'benefits' ? 'Benefits' : undefined));
-  const active = location.pathname === '/operations/intake' ? 'Pipeline' : state?.active;
-  const review = active === 'Pipeline' || active === 'Activity' ||
+  const active = location.pathname === '/operations/intake' ? 'Review' : state?.active;
+  const review = active === 'Review' ||
     ['/review', '/activity', '/runs'].includes(location.pathname);
   return <>
     <Link to={pipelinePath} state={reviewState} onClick={state?.reset}
@@ -136,13 +135,13 @@ export function WorkspaceLinks({ state, role }: { state?: WorkspaceState | undef
       {Object.entries(destinations).map(([name, target]) =>
         <Link key={name} to={'/operations?' + new URLSearchParams(target)}
           onClick={() => { expand(false); state?.reset(); }} aria-current={name === active ? 'location' : undefined}
-          aria-label={name} data-count={name === 'Integration' ? state?.count || undefined : undefined}>{name}</Link>)}
+          aria-label={name}>{name}</Link>)}
     </div>
   </>;
 }
 
-export function OperationsTeams({ connectionPage, view, tab, visible, reset, navigate, counts, stale, pendingTeam }: {
-  connectionPage?: boolean;
+export function OperationsTeams({ active, view, tab, visible, reset, navigate, counts, stale, pendingTeam }: {
+  active: Area;
   view: TeamView;
   tab: string;
   visible: string[];
@@ -152,15 +151,13 @@ export function OperationsTeams({ connectionPage, view, tab, visible, reset, nav
   pendingTeam: TeamView | undefined;
   stale: boolean;
 }) {
-  const active = area(view, tab, connectionPage);
   const publish = useContext(WorkspaceContext);
   const resetRef = useRef(reset);
   useLayoutEffect(() => { resetRef.current = reset; });
-  const count = stale ? undefined : counts.get('Integration');
   useLayoutEffect(() => {
-    publish({ active, view, count, reset: () => resetRef.current() });
+    publish({ active, view, reset: () => resetRef.current() });
     return () => publish(undefined);
-  }, [publish, active, view, count]);
+  }, [publish, active, view]);
   function target(section: string) {
     if (section === 'Pipeline') return new URLSearchParams(queue('All teams'));
     let team = view;
