@@ -432,3 +432,17 @@
     font-weight: 500;
   }
 }
+.claim-tasks > .claim-blocker {
+  box-sizing:border-box; width:100%; padding:14px; border-radius:12px;
+  background:#fff8e9; color:#435871; gap:10px 16px;
+}
+.claim-blocker > div { flex:1 1 220px; min-width:0; line-height:1.5 }
+.claim-blocker strong { color:#844600; margin-right:12px }
+.claim-blocker b { color:#001d3e }
+.claim-blocker span { display:inline-block }
+.claim-blocker p { margin:4px 0 0; font-size:14px }
+.claim-blocker .claim-button { min-height:44px; margin:0 }
+.claim-blocker textarea,.claim-blocker [role=status] { width:100%; min-width:0 }
+@media(max-width:600px) {
+  .claim-blocker .claim-button { width:100% }
+}

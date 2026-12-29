@@ -46,10 +46,22 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await capture('reviewer', decision);
     await button('Send to Benefits').click();
     await page.getByText('Waiting for Benefits', {exact:true}).waitFor();
+    const blocker = page.locator('.claim-blocker');
+    await blocker.getByText('Blocked pending Benefits', {exact:true}).waitFor();
+    await capture('benefitsBlocker', blocker);
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable:true,
+      value:{writeText:async text => { window.handoff = text; }} }));
+    await blocker.getByRole('button',{name:'Copy follow-up'}).click();
+    await blocker.getByRole('status').waitFor();
+    const handoff = await page.evaluate(() => window.handoff);
+    assert.ok(handoff.includes(id.slice(0,8).toUpperCase()) && handoff.includes('Benefits'));
+    assert.ok(!handoff.includes('Confirm the policy'));
     await open('pricing');
     await page.getByText('Waiting for Benefits', {exact:true}).waitFor();
     const specialist = page.getByLabel('Specialist note', { exact: true });
     assert.equal(await specialist.count(), 0);
+    await page.setViewportSize({width:320,height:900});
+    await capture('mobileBlocker', blocker);
     await open('benefits', 320);
     await specialist.fill('The plan requires contract verification.');
     const outcome = page.locator('.specialist-outcome select');
@@ -58,6 +70,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await button('Transfer to Pricing').click();
     await page.getByRole('dialog', {name:'Claim actions'}).waitFor({state:'hidden'});
     await open('pricing');
+    await blocker.getByText('Blocked pending Finance · Pricing', {exact:true}).waitFor();
     await specialist.fill('The zero rate needs a corrected contract.');
     await page.getByLabel(/I reviewed the claim evidence/).check();
     await outcome.selectOption('NOTE');
@@ -147,6 +160,10 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await capture('reply', page.locator('.next-step'));
     await open('finance');
     assert.equal(await page.getByLabel('Simulated 835 response').count(), 0);
+    // The fixture changes payment state without posting the corresponding ledger entries.
+    await blocker.getByText('Blocked pending Finance').waitFor();
+    await blocker.getByText('Verify run ledger').waitFor();
+    assert.equal(await page.getByRole('group',{name:'Remittance responsibility'}).locator('button').count(), 0);
     assert.match(await page.locator('.claim-tasks > div').first().innerText(), /Finance/);
     await page.getByText('835 evidence · Awaiting confirmation').click();
     await page.getByText('835 response · Awaiting gateway reply').first().waitFor();

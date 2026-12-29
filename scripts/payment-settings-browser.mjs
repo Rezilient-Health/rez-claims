@@ -7,7 +7,7 @@ import { stage } from './contention.mjs';
 import { operatorLab } from './operator-lab.mjs';
 import { checkPhonePanel } from './phone-layout.mjs';
 
-await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => {
+await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second], rows: [example] }) => {
   const scope = { organization: 'SYN-TEST', group: 'SYN-GROUP' };
   const routes = await paymentRuntime({
     CLAIMS_PAYMENT_REGISTRY: 'sandbox', CLAIMS_MANAGED_TEST: 'on',
@@ -62,6 +62,20 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
           await panel.screenshot({ path: process.env.SCOPE_SHOTS + '/' + name + width + '.png' });
       }
     };
+    await api.run('reviewer', { action:'approve', id:example.id, version:example.version });
+    const owner = async () => (await store.list(undefined,account))[0].claims.find(c=>c.id===example.id).setupOwner;
+    assert.equal(await owner(),'Integration');
+    const reviewer = await api.issue('reviewer');
+    viewer = reviewer;
+    const reads = [];
+    page.on('request', request => {
+      if (viewer === reviewer && request.url().includes('/api/payment-integrations')) reads.push(request.url());
+    });
+    await page.goto(new URL('/runs?batch='+account+'&claim='+example.id, root).href);
+    await page.getByText('Blocked pending Integration', {exact:true}).waitFor();
+    assert.equal(await page.getByText('Waiting for Finance',{exact:true}).count(),0);
+    assert.deepEqual(reads, []);
+    viewer = admin;
     await page.goto(root+'Overview');
     await page.getByRole('link',{name:'Integration',exact:true}).click();
     await page.getByRole('heading',{name:'Integration work queue'}).waitFor();
@@ -131,6 +145,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await tap('Test connection');
     await tap('Confirm test');
     await panel.getByText('Finance review', { exact: true }).waitFor();
+    assert.equal(await owner(),'Finance');
     assert.equal(await button('Verify readiness').count(), 0);
     await panel.getByText(/Finance must independently match/).waitFor();
     viewer = await api.issue('finance', {}, admin.employeeId);
@@ -157,6 +172,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await capture('verify');
     await confirm.tap();
     await panel.getByText('Connection verified · Activation pending', { exact: true }).waitFor();
+    assert.equal(await owner(),'Integration');
     viewer = admin;
     await page.goto(settings);
     await panel.getByRole('list', { name: 'Setup checklist' }).waitFor();
@@ -165,6 +181,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await tap('Activate connection');
     await tap('Confirm activation');
     await panel.getByText('Active for new payments', { exact: true }).waitFor();
+    assert.equal(await owner(),undefined);
     assert.equal(await panel.getByText(/Connection audit/).count(),0);
     await panel.getByText(/return to the Finance queue automatically/).waitFor();
     await capture('selected');

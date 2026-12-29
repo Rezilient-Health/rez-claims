@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { SetupQuestion, SetupAdvice, paymentReadiness, PaymentSetupBoard, PaymentSetupCommand, PaymentSetupProfile, VerifiedEmployee } from '@rez-claims/contracts';
+import { type PaymentRouteState, paymentBlocker, SetupQuestion, SetupAdvice, paymentReadiness, PaymentSetupBoard, PaymentSetupCommand, PaymentSetupProfile, VerifiedEmployee } from '@rez-claims/contracts';
 import { PaymentRoutes, type SandboxConnection, type ClaimRoute } from '@rez-claims/domain';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import { claimsAdapter } from './claimsAdapter.js';
@@ -302,6 +302,20 @@ export function paymentSetup(
       async submit(payment) { await check(); return client.submit(payment); },
     };
   }
-  return { kind: 'stored-payment-routes' as const, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
+  // Project only an owner onto already visible claims. No provider calls or configuration data.
+  async function pendingOwner(tx: Tx, account: string) {
+    const routes: PaymentRouteState[] = [];
+    for (const p of profiles.filter(p => p.account === account)) {
+      const { current, status } = await state(tx, p);
+      routes.push({ account, provider: p.provider, capabilities: p.capabilities,
+        available: p.enabled() === true, current, status: PaymentSetupBoard.element.shape.status.parse(status),
+        stripe: p.stripe?.routing });
+    }
+    return (claim: string) => {
+      const hold = paymentBlocker(routes, account, claim);
+      return hold ? (hold.finance ? 'Finance' as const : 'Integration' as const) : undefined;
+    };
+  }
+  return { kind: 'stored-payment-routes' as const, pendingOwner, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
 }
 export type StoredPaymentRoutes = ReturnType<typeof paymentSetup>;

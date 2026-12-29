@@ -84,14 +84,36 @@ const steps: Record<PaymentSetupBoard[number]['status'], Step | null> = {
   tested: 'verify', verified: 'select', selected: null,
 };
 
-// This is the entire evidence boundary for a setup assistant. Do not spread the
-// connection, workspace, staff history or bank data into an assistance request.
-export function paymentReadiness(row: PaymentSetupBoard[number], viewer: 'finance' | 'admin') {
+export type PaymentRouteState = Pick<PaymentSetupBoard[number], 'account' | 'provider' | 'status' | 'available' | 'current' | 'capabilities'> & {
+  stripe?: { claim: string; bound?: boolean; enabled: boolean } | undefined;
+};
+function checks(row: PaymentRouteState) {
   const missing = paymentChecks.filter(([key]) =>
     !(row.provider === 'stripe-connect-test' && key === 'returns') && !row.capabilities.includes(key)).map(([key]) => key);
   const blocked = !row.available || missing.length > 0;
   const step = steps[row.status];
   const owner = blocked ? 'admin' : step === 'verify' ? 'finance' : step ? 'admin' : null;
+  return { missing, blocked, step, owner };
+}
+
+// Both the restricted claim read and the privileged setup board use this routing decision.
+export function paymentBlocker<T extends PaymentRouteState>(board: T[], account: string, claim: string) {
+  const routes = board.filter(r => r.account === account);
+  const stripe = routes.find(r => r.stripe?.claim === claim);
+  if (stripe?.stripe?.bound) return;
+  const row = stripe ?? routes.find(r => r.current) ??
+    routes.find(r => !r.stripe && r.status !== 'new') ?? routes.find(r => !r.stripe);
+  if (!row) return;
+  const { blocked, owner } = checks(row);
+  const unauthorized = !!row.stripe && (!row.stripe.enabled || row.stripe.claim !== claim);
+  if (row.current && !blocked && !unauthorized) return;
+  return { row, blocked, unauthorized, finance: !unauthorized && owner === 'finance' };
+}
+
+// This is the entire evidence boundary for a setup assistant. Do not spread the
+// connection, workspace, staff history or bank data into an assistance request.
+export function paymentReadiness(row: PaymentSetupBoard[number], viewer: 'finance' | 'admin') {
+  const { missing, blocked, step, owner } = checks(row);
   const conflict = !blocked && viewer === owner && !row.independent && !row.stripe?.singleOperator &&
     (step === 'verify' || step === 'select');
   const action = viewer === owner && !conflict && !blocked ? step : null;

@@ -3026,12 +3026,18 @@ export function createLocalClaims(
           const archives = await receiptAuditEvents(tx, claims.map(c => c.receipt_id));
           const result = [];
           for (const run of runs) {
+            const needsOwner = !run.s3_demo && claims.some(c => c.batch_id === run.id &&
+              c.claim_state === 'APPROVED' && c.payment_state === 'NONE' && !c.payment_connection);
+            const owner = needsOwner && bank?.kind === 'stored-payment-routes'
+              ? await bank.pendingOwner(tx, run.id) : undefined;
             const rows = claims
               .filter((c) => c.batch_id === run.id)
               .map((c) => ({
                 ...c,
                 ...(reassessments.has(c.id) && eligibleForComparison(c) && reviewers.has(c.batch_id) &&
                   !patients.has(c.id) && !duplicates.issues.has(c.id) ? { reassessmentPending: true } : {}),
+                setupOwner: c.claim_state === 'APPROVED' && c.payment_state === 'NONE' && !c.payment_connection
+                  ? owner?.(c.id) : undefined,
                 archiveEvent: archives.get(c.receipt_id),
                 parsed: c.canonical === null ? null : CanonicalClaim.safeParse(c.canonical).data,
               }))
@@ -3160,6 +3166,7 @@ export function createLocalClaims(
             version: c.version,
             claim: c.claim_state,
             payment: c.payment_state,
+            ...(c.setupOwner ? { setupOwner: c.setupOwner } : {}),
             remit: c.remit_state,
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             ...(c.approvalAuditIssue ? { approvalAuditIssue: true } : {}),

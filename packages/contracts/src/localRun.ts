@@ -473,6 +473,7 @@ export const LocalRuns = z.array(
         version: z.int(),
         claim: z.string(),
         payment: z.string(),
+        setupOwner: z.enum(['Integration', 'Finance']).optional(),
         remit: z.string(),
         referenceIssues: z.array(ReferenceIssue).optional(),
         patientLinkProblems: z.array(PatientLinkProblem).min(1).optional(),

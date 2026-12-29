@@ -282,3 +282,23 @@ export function exceptionAction(row: CaseRow, selected: string | null) {
   const preferred = selected ?? (row.returned && !row.pendingReply ? 'Finance' : null);
   return tasks.find((t) => exceptionTeam(t) === preferred) ?? tasks[0];
 }
+
+// A hold in one lane does not turn parallel work into another blocker.
+export function blocksProgress(t: Task, c: LocalClaim, paymentEvidenceBlocked: boolean) {
+  if (!t.team || t.team === 'automation') return false;
+  if (t.setup || t.team === 'admin' && t.stage !== 'Remittance') return true;
+  switch (t.stage) {
+    case 'Escalation': return true;
+    case 'Review': return c.claim === 'HELD' || !!c.reassessmentPending;
+    case 'Remittance':
+      return !!c.responseIssue || c.remit === 'REJECTED' ||
+        c.documents.some(d => d.kind === '835' && (d.failed || d.responseFailed));
+    case 'Payment':
+      return !!(c.approvalAuditIssue || c.bankIssue || c.payment === 'AWAITING_FUNDS' ||
+        c.bankDispatch?.state === 'REJECTED' || c.bankDispatch?.state === 'PENDING' ||
+        (c.responseIssue && remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance') ||
+        paymentEvidenceBlocked);
+    case 'Reconciliation': return c.events.some(e => e.action === 'PAYMENT_RETURNED');
+    default: return false;
+  }
+}

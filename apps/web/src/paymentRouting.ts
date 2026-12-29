@@ -1,4 +1,4 @@
-import { paymentReadiness, type PaymentSetupBoard } from '@rez-claims/contracts';
+import { paymentBlocker, type PaymentSetupBoard } from '@rez-claims/contracts';
 import type { claimTasks } from './claimTasks.js';
 
 type Tasks = ReturnType<typeof claimTasks>;
@@ -6,22 +6,9 @@ type Tasks = ReturnType<typeof claimTasks>;
 // A queue item is derived from the current binding, never a second payment instruction.
 // Account scope comes from the authorized board. A Stripe grant covers one claim only.
 export function setupHold(board: PaymentSetupBoard, account: string, claim: string) {
-  const routes = board.filter((r) => r.account === account);
-  if (!routes.length) return;
-  const stripe = routes.find((r) => r.stripe?.claim === claim);
-  if (stripe?.stripe?.bound) return;
-  const active = routes.find((r) => r.current);
-  const row =
-    stripe ??
-    active ??
-    routes.find((r) => !r.stripe && r.status !== 'new') ??
-    routes.find((r) => !r.stripe);
-  if (!row) return;
-  const ready = paymentReadiness(row, 'admin');
-  const blocked = !ready.available || ready.missing.length > 0;
-  const unauthorized = row.stripe && (!row.stripe.enabled || row.stripe.claim !== claim);
-  if (row.current && !blocked && !unauthorized) return;
-  const finance = !unauthorized && ready.owner === 'finance';
+  const hold = paymentBlocker(board, account, claim);
+  if (!hold) return;
+  const { row, blocked, unauthorized, finance } = hold;
   const title = unauthorized
     ? 'Review payment routing'
     : blocked || row.status === 'failed'
@@ -57,7 +44,11 @@ export function setupHold(board: PaymentSetupBoard, account: string, claim: stri
 }
 
 export type SetupHold = ReturnType<typeof setupHold>;
-export function routeTasks(tasks: Tasks, hold: SetupHold): Tasks {
+export function projectedHold(owner?: 'Integration' | 'Finance') {
+  if (!owner) return;
+  return { owner, title: owner === 'Integration' ? 'Complete payment connection setup' : 'Verify payment setup' };
+}
+export function routeTasks(tasks: Tasks, hold: SetupHold | ReturnType<typeof projectedHold>): Tasks {
   if (!hold) return tasks;
   return tasks.map((t) =>
     t.stage === 'Payment' &&

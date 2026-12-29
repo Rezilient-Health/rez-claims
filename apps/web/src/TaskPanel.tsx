@@ -1,10 +1,37 @@
 import type { LocalRuns, Operator } from '@rez-claims/contracts';
-import { setupHold, routeTasks } from './paymentRouting.js';
+import { projectedHold, setupHold, routeTasks } from './paymentRouting.js';
 import { usePaymentBoard } from './PaymentIntegrations.js';
 import { Icon } from './Icon.js';
-import { claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
+import { useState } from 'react';
+import { taskView } from './OperationsTeams.js';
+import { label } from './ReviewReason.js';
+import { blocksProgress, claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
 import { traceBlocked } from './ReservationGroups.js';
 type Batch = LocalRuns[number];
+type Responsibility = ReturnType<typeof claimTasks>[number];
+function ownerName(t: Responsibility) {
+  if (t.team === 'pricing') return 'Finance · Pricing';
+  return taskView(t) ?? (t.team ? teamNames[t.team] : '');
+}
+
+function CopyFollowUp({ message }: { message: string }) {
+  const [result, setResult] = useState<'copied' | 'manual'>();
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(message);
+      setResult('copied');
+    } catch {
+      setResult('manual');
+    }
+  }
+  return <>
+    <button type="button" className="claim-button" onClick={copy}>Copy follow-up</button>
+    {result === 'copied' && <span role="status">Copied. No message sent.</span>}
+    {result === 'manual' && <textarea readOnly aria-label="Follow-up to copy" value={message}
+      onFocus={event => event.currentTarget.select()} />}
+  </>;
+}
+
 export function TaskPanel({
   claim,
   batch,
@@ -20,17 +47,35 @@ export function TaskPanel({
     !!paymentIntegrations && !batch.s3Demo && ['admin','finance'].includes(role) &&
     claim.claim === 'APPROVED' && claim.payment === 'NONE');
   const hold = board.isSuccess && claim.payment === 'NONE' ? setupHold(board.data.rows, batch.id, claim.id) : undefined;
-  const tasks = routeTasks(claimTasks(claim, traceBlocked(batch, claim.id), localLedgerHold(claim, batch)), hold);
+  const reservationBlocked = traceBlocked(batch, claim.id);
+  const ledgerBlocked = localLedgerHold(claim, batch);
+  const tasks = routeTasks(claimTasks(claim, reservationBlocked, ledgerBlocked),
+    board.isSuccess ? hold : projectedHold(claim.setupOwner));
   return (
     <div className="claim-tasks" role="group" aria-label={'Viewing as ' + roleLabel(role)}>
       {tasks.sort((a, b) => Number(b.team === role) - Number(a.team === role)).map((t) => {
+        if (blocksProgress(t, claim, reservationBlocked || !!ledgerBlocked)) {
+          const owner = ownerName(t);
+          const reason = t.setup ? hold?.reason :
+            (t.stage === 'Escalation' || (t.stage === 'Review' && t.team === 'reviewer')) &&
+            claim.reasons?.length ? claim.reasons.map(label).join(' · ') : undefined;
+          const message = [owner, 'Claim ' + claim.id.slice(0, 8).toUpperCase(),
+            t.stage + ' blocked', reason, t.title].filter(Boolean).join(' · ');
+          return <div className="claim-blocker" key={message} role="group" aria-label={t.stage + ' responsibility'}>
+            <div>
+              <strong>Blocked pending {owner}</strong>
+              <p>{reason && <>{reason} · </>}{t.title}</p>
+            </div>
+            <CopyFollowUp message={message} />
+          </div>;
+        }
         return (
           <div key={t.stage + t.title} className="flow-role" role="group" aria-label={t.stage + ' responsibility'}>
             {t.team && <>
               <span>{tasks.length === 1 ? 'Owning role' : t.stage}</span>
               <strong>
                 <Icon name={t.team === 'automation' ? 'automation' : t.team === 'finance' ? 'bank' : 'person'} />
-                {t.setup ? hold?.owner : teamNames[t.team]}
+                {ownerName(t)}
               </strong>
             </>}
             {t.title !== currentStep && <span>{t.title}</span>}
@@ -47,10 +92,11 @@ export function RoleStep({ claim, batch, role, fallback }: {
   role: Operator;
   fallback: string;
 }) {
-  const tasks = claimTasks(claim, traceBlocked(batch, claim.id), localLedgerHold(claim, batch));
+  const tasks = routeTasks(claimTasks(claim, traceBlocked(batch, claim.id), localLedgerHold(claim, batch)),
+    projectedHold(claim.setupOwner));
   const mine = tasks.find(t => t.team === role);
   if (!mine) {
-    const owners = [...new Set(tasks.flatMap(t => t.team ? [teamNames[t.team]] : []))];
+    const owners = [...new Set(tasks.flatMap(t => t.team ? [ownerName(t)] : []))];
     return owners.length ? <>
       <strong>Waiting for {owners.join(' and ')}</strong>
       <p>No action needed from you. You can still review the evidence and audit trail.</p>

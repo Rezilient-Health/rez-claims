@@ -237,6 +237,7 @@ export function operationsPayout(
     return result(payout.status === 'paid' ? 'SETTLED' : 'ACCEPTED');
   }
   return {
+    routing: { claim, enabled: grant.authorized },
     singleOperator: (employee: string, id = claim) =>
       grant.authorized && id === claim && !!employee && employee === grant.sandboxOperator,
     async readiness() {
