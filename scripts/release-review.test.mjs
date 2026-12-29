@@ -662,3 +662,55 @@ test('release follow-up separates local workflow approval from external evidence
   assert.doesNotMatch(JSON.stringify(result), /owner-ref|record-42/);
   assert.equal(release.deployment, 'HOLD');
 });
+
+test('readiness assessment maps each item and original package to the current checklist', () => {
+  const result = packet(candidate, checklist, scope, risks, diagrams, readApprovals());
+  const { packages, revisions, risks: register, financeDecisions, operationalDecisions } = result;
+  const assessment = read('PLATFORM_READINESS');
+  const table = assessment.split('\n').filter(line => line.startsWith('| '))
+    .map(line => line.split('|').slice(1, -1).map(field => field.trim()));
+  const items = table.filter(([title]) => /^\d+\.\d+ /.test(title));
+  const groups = table.filter(([id]) => /^[A-H]\d$/.test(id));
+  assert.equal(items.length, 77);
+  assert.equal(groups.length, 24);
+  const original = Array.from(read('PHASES').matchAll(/^### ([A-H]\d) — /gm), match => match[1]);
+  assert.deepEqual(groups.map(([id]) => id), original);
+  for (const pkg of packages) {
+    const row = groups.find(([id]) => id === pkg.id);
+    assert.deepEqual(row, [
+      pkg.id,
+      pkg.references.map(ref => ref.id).join(', '),
+      pkg.local.replaceAll('](#', '](READINESS.md#'),
+      pkg.remaining,
+    ]);
+    for (const ref of pkg.references) {
+      const title = ref.id + ' ' + ref.title;
+      const item = items.find(([name]) => name === title);
+      assert.ok(item, title);
+      assert.equal(item.length, 6);
+      assert.equal(item[1], ref.ticket + ' · ' + pkg.id);
+      assert.ok(revisions.some(r => item[2].endsWith('[' + r.id + '](../' + r.file + ')')), title);
+      assert.equal(item[3].match(/\]\(\.\.\//g)?.length, 2);
+      const [path, riskList] = item[4].split(' · ');
+      assert.ok(table.some(([label, manual, assisted]) => label === path && manual && assisted), title);
+      const ids = riskList.split(', ');
+      if (['Access', 'Recovery'].includes(path)) assert.equal(riskList, 'Release gate');
+      else for (const id of ids) assert.ok(register.some(r => r.id === id), title + ' ' + id);
+      for (const decision of [...financeDecisions, ...operationalDecisions]) {
+        if (decision.item !== ref.id) continue;
+        for (const id of decision.riskIds) assert.ok(ids.includes(id), title + ' missing ' + id);
+      }
+      assert.match(item[5], /^.+ · .+\.$/);
+    }
+  }
+  for (const [, target, anchor] of assessment.matchAll(/\]\(([^)#]*)(?:#([^)]+))?\)/g)) {
+    if (target.startsWith('https://')) continue;
+    const source = target ? readFileSync('docs/' + target, 'utf8') : assessment;
+    assert.ok(source.length, target);
+    if (anchor) {
+      const headings = Array.from(source.matchAll(/^#+ (.+)$/gm), ([, heading]) =>
+        heading.toLowerCase().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-'));
+      assert.ok(headings.includes(anchor), target + '#' + anchor);
+    }
+  }
+});

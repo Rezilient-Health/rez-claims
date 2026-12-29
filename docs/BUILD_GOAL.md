@@ -1,5 +1,7 @@
 # Claims build goal
 
+[Platform readiness and acceptance evidence](PLATFORM_READINESS.md)
+
 [Scenario inventory](SCENARIO_INVENTORY.md) · 1.2 local coverage includes synthetic comparisons and manual alternatives. Approval remains open.
 
 [Detailed work items by lane](SCOPE_LANES.md)
@@ -10,7 +12,9 @@ Continue from the [current handoff](STATUS.md) and preserve [all acceptance pack
 
 ## Payment integrations
 
-**Next priority · RP-1750 · Lane 5.3**
+**RP-1750 · Lane 5.3 · Local checks passed, hosted testing deferred**
+
+[Payment integrations and Operations navigation](https://github.com/Rezilient-Health/rez-claims/pull/482) merged at [`a4ef1863`](https://github.com/Rezilient-Health/rez-claims/commit/a4ef18637967964042194b37fef3a351f6f2a79c). [PR checks](https://github.com/Rezilient-Health/rez-claims/actions/runs/52422919995) and [main checks](https://github.com/Rezilient-Health/rez-claims/actions/runs/52427137185) passed on the same tree. See the [current evidence and remaining decisions](PLATFORM_READINESS.md#5-funding-through-posting).
 
 Stripe is the first sandbox adapter. Production payment provider selection remains open. QuickBooks is a candidate for evaluation. No vendor, payment rail, fee or production authority is approved by this priority change.
 
