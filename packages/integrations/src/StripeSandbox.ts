@@ -10,7 +10,7 @@ type Settings = {
 
 // Fixed sandbox transfer and optional payout. No claim or bank details from the browser.
 export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
-  return stripeTransport(config, send, 100);
+  return rehearsalTransport(config, send, 100);
 }
 
 // The scheduled-amount path is isolated from configured Stripe credentials.
@@ -24,7 +24,7 @@ export function stripeClaimFixture(payment: Payout, send: typeof fetch) {
     send === globalThis.fetch
   )
     throw Error('INVALID_TEST_TRANSFER');
-  return stripeTransport(
+  return rehearsalTransport(
     {
       key: 'sk_test_' + 'x'.repeat(24),
       account: 'acct_SyntheticOnly',
@@ -35,6 +35,11 @@ export function stripeClaimFixture(payment: Payout, send: typeof fetch) {
     send,
     amountCents,
   );
+}
+
+function rehearsalTransport(config: Settings, send: typeof fetch, cents: number) {
+  const { bank, reference, recipient, payout } = stripeTransport(config, send, cents);
+  return { bank, reference, recipient, ...(payout ? { payout } : {}) };
 }
 
 // Only the managed Operations host supplies this immutable test instruction.
