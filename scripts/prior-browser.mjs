@@ -337,7 +337,7 @@ export async function verifyPriorClaims(store, db) {
     await checkPending(false);
     await store.operate({ ...access, revoked: false });
     await checkPending(true);
-    const filtered = root + '/?team=reviewer&reason=PRIOR_STATUS_CHANGED';
+    const filtered = root + '/review?team=reviewer&reason=PRIOR_STATUS_CHANGED';
     const changesLink = page.getByRole('link', { name: 'Review changes' });
     await page.goto(filtered);
     await changesLink.waitFor();

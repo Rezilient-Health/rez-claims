@@ -234,26 +234,18 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
         </button>
       )}
       <section className="panel claim-list live-list">
-        {escalations && (
-          <div className="tools">
-            <strong>Longest waiting first</strong>
-            <select
-              aria-label="Assigned role"
-              value={owner}
-              onChange={(e) => change({ owner: e.target.value })}
-            >
-              <option value="">All roles</option>
-              <option value="PRICING">Pricing</option>
-              <option value="BENEFITS">Benefits</option>
-            </select>
-            <WaitFilters clock={clock} wait={wait} change={change} />
-          </div>
-        )}
-        <div className="tools">
+        <div className="queue-heading">
           <h2>
             {status || linkedFilters || 'All claims'} <em>{rows.length}</em>
           </h2>
           {status && linkedFilters && <span>{linkedFilters}</span>}
+          {(status || reason || search || employer || team || stage || age) && (
+            <button className="link" onClick={() => set(homeTeam ? { team: '' } : {})}>
+              Clear filters
+            </button>
+          )}
+        </div>
+        <div className="queue-fields">
           <input
             type="search"
             aria-label="Search claims"
@@ -306,12 +298,22 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
               ))}
           </select>
           <ReceiptAge age={age} change={change} />
-          {(status || reason || search || employer || team || stage || age) && (
-            <button className="link" onClick={() => set(homeTeam ? { team: '' } : {})}>
-              Clear filters
-            </button>
-          )}
         </div>
+        {escalations && (
+          <div className="queue-wait-fields">
+            <strong>Longest waiting first</strong>
+            <select
+              aria-label="Assigned role"
+              value={owner}
+              onChange={(e) => change({ owner: e.target.value })}
+            >
+              <option value="">All roles</option>
+              <option value="PRICING">Pricing</option>
+              <option value="BENEFITS">Benefits</option>
+            </select>
+            <WaitFilters clock={clock} wait={wait} change={change} />
+          </div>
+        )}
         {(labels.length > 0 || employer) && (
           <small>
             Employer groups reflect simulated enrollment on all service dates. Pricing stays tied to

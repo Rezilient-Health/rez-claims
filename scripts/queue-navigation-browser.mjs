@@ -77,6 +77,16 @@ try {
     const dialog = page.getByRole('dialog', { name: 'Review reason' });
     await page.goto(root + '/?team=admin&stage=Intake');
     await queue.getByText('SYN-BEFORE').waitFor();
+    const fields = page.locator('.queue-fields');
+    const boxes = await fields.locator('input, select').evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().toJSON()));
+    assert.ok(boxes.length >= 4);
+    assert.ok(boxes.every(box => box.height === 44 && box.left >= 0 && box.right <= width));
+    assert.equal(new Set(boxes.map(box => box.top)).size, width === 390 ? boxes.length : 1);
+    const heading = await page.locator('.queue-heading h2').boundingBox();
+    const clear = await page.getByRole('button', {name:'Clear filters'}).boundingBox();
+    assert.ok(Math.abs(heading.x - boxes[0].left) <= 1);
+    assert.ok(Math.abs(clear.x + clear.width - boxes.at(-1).right) <= 1);
     const age = page.getByLabel('Claim receipt age');
     await age.selectOption('today');
     await page.getByText('No matching claims.').waitFor();

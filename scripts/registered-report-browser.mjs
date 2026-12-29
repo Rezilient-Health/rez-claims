@@ -811,7 +811,7 @@ await browserSandbox((lab) =>
       await ledgerCard.getByRole('link', { name: /Review Professional/i }).click();
       await page.locator('.claim-payment').getByText('Payment trace · ' + id).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('run'), batch);
-      const queueUrl = root + '/?team=finance&reason=LEDGER_CONFLICT&search=' + id;
+      const queueUrl = root + '/review?team=finance&reason=LEDGER_CONFLICT&search=' + id;
       await page.goto(queueUrl);
       const ledgerTask = page.getByText('Finance · Verify run ledger', { exact: true });
       await ledgerTask.waitFor({ timeout: 10000 });
