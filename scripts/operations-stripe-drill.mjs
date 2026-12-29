@@ -143,7 +143,9 @@ if (import.meta.main)
         const current = async () => (await snapshot()).claims.find((c) => c.scenario === scenario);
         const c = await current();
         const { id, version } = c;
+        const sandboxOperator = scenario === 'facility' ? randomUUID() : undefined;
         const grant = {
+          sandboxOperator,
           ...scope,
           claim: id,
           batch,
@@ -168,9 +170,10 @@ if (import.meta.main)
           });
         const admin = staff('admin'),
           finance = staff('finance');
+        if (sandboxOperator) admin.employeeId = finance.employeeId = sandboxOperator;
         let registry = await open();
         let local = createLocalClaims(lab.url, undefined, false, registry);
-        let api = await operatorLab(local);
+        let api = await operatorLab(local, sandboxOperator);
         const close = async () => {
           api.close();
           await local.close();
@@ -255,6 +258,12 @@ if (import.meta.main)
             confirmed: true,
           };
           const add = (cmd, who = finance) => registry.access(who, async () => true, cmd);
+          assert.equal(!!selected.stripe.singleOperator, !!sandboxOperator);
+          if (sandboxOperator) {
+            assert.equal(selected.independent, false);
+            await assert.rejects(api.run('finance', { id, version: version + 1, action: 'reserve' }));
+            assert.equal((await current()).payment, 'NONE');
+          }
           await assert.rejects(add(funding, admin));
           await assert.rejects(add({ ...funding, account: randomUUID() }));
           await assert.rejects(add({ ...funding, cents: 1 + grant.fundingCents }));
@@ -290,7 +299,7 @@ if (import.meta.main)
           await close();
           registry = await open();
           local = createLocalClaims(lab.url, undefined, false, registry);
-          api = await operatorLab(local);
+          api = await operatorLab(local, sandboxOperator);
           await assert.rejects(add(funding));
           assert.equal(mock.deposits, 1);
           assert.equal((await active()).stripe.fundingState, 'confirmed');
@@ -330,6 +339,10 @@ if (import.meta.main)
           });
           await api.run('finance', { id, version: (await current()).version, action: 'reconcile' });
           assert.equal((await current()).payment, 'RECONCILED');
+          const audit = await lab.db.query(
+            "SELECT employee_id FROM audit_events WHERE entity_id=$1 AND action='STRIPE_SINGLE_OPERATOR'", [id],
+          );
+          assert.deepEqual(audit.rows, sandboxOperator ? [{ employee_id: sandboxOperator }] : []);
           assert.equal((await snapshot()).ledger.balances.netPaid, grant.amount);
           assert.equal(mock.transfers.length, 1);
           assert.equal(mock.payouts.length, 1);
@@ -389,7 +402,7 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
         id,
     );
     if (previewOnly) {
-      await button(/Fund account/).waitFor();
+      await button(/Request funding/).waitFor();
       console.log('Offline only', page.url(), id);
       const until = Date.now() + 235000;
       while (Date.now() < until) {
@@ -399,11 +412,11 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
       return;
     }
     await button(/Check payer balance/).click();
-    await button(/Fund account/).click();
+    await button(/Request funding/).click();
     await capture('fund');
     await button(/Cancel/).click();
     assert.equal(mock.deposits, 0);
-    await button(/Fund account/).click();
+    await button(/Request funding/).click();
     await button(/Confirm test funding/).click();
     await panel.getByText(/Test funding confirmed/).waitFor();
     assert.equal(mock.deposits, 1);

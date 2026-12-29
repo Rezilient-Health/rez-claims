@@ -28,6 +28,7 @@ export function operationsPayout(
 ) {
   const { claim, batch, amount, schedule, billingNpi } = grant;
   const instruction = Object.freeze({ clientReference: reference, amountCents: amount });
+  let checked = false;
   let balance: number | null = null;
 
   const platform = createHash('sha256').update(grant.platform).digest('hex');
@@ -67,7 +68,7 @@ export function operationsPayout(
       approvals.length !== 1 ||
       !approvals[0]?.employee_id ||
       approvals[0].employee_role !== 'reviewer' ||
-      approvals[0].employee_id.toLowerCase() === employee.toLowerCase() ||
+      (approvals[0].employee_id.toLowerCase() === employee.toLowerCase() && employee !== grant.sandboxOperator) ||
       (await funding(tx)).length
     )
       throw mismatch();
@@ -236,6 +237,16 @@ export function operationsPayout(
     return result(payout.status === 'paid' ? 'SETTLED' : 'ACCEPTED');
   }
   return {
+    singleOperator: (employee: string, id = claim) =>
+      grant.authorized && id === claim && !!employee && employee === grant.sandboxOperator,
+    async checkBalance() {
+      checked = false;
+      await availableCents();
+      checked = true;
+    },
+    requireBalance() {
+      if (!checked || balance === null || balance < amount) throw Error('AWAITING_FUNDS');
+    },
     bind,
     validate,
     prepare,
@@ -247,6 +258,7 @@ export function operationsPayout(
       const ref = await gateway.fund(cents);
       await db.$transaction((tx) => logFunding(tx, employee, cents, ref));
       await availableCents();
+      checked = true;
     },
     async report(tx: Prisma.TransactionClient): Promise<Status> {
       const row = await tx.local_claims.findUniqueOrThrow({ where: { id: claim } });
@@ -261,7 +273,7 @@ export function operationsPayout(
         claim,
         schedule,
         amount,
-        available: balance,
+        available: grant.sandboxOperator && !checked ? null : balance,
         enabled: grant.authorized,
         bound: row.payment_connection === connection,
         providerSuffix: billingNpi.slice(-4),

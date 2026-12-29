@@ -101,13 +101,22 @@ export function paymentSetup(
         if (!permitted[cmd.action].includes(status)) throw mismatch();
         // A role change cannot turn the preparer into the independent verifier
         // or let that verifier select their own decision for future payments.
-        if ((cmd.action === 'verify' || cmd.action === 'select' || cmd.action === 'fund') && !await independent(tx, p.id, actor))
+        if ((cmd.action === 'verify' || cmd.action === 'select' || cmd.action === 'fund') && !p.stripe?.singleOperator(actor.employeeId) && !await independent(tx, p.id, actor))
           throw Error('ROLE_DENIED');
       };
       if(cmd.action === 'balance') {
         if (!p.stripe || !p.enabled()) throw mismatch();
         await db.$transaction(async tx=>{ await lock(tx,p.account); await validate(tx); });
-        await p.stripe.adapter.availableCents();
+        await p.stripe.checkBalance();
+        await db.$transaction(async tx => {
+          await lock(tx,p.account);
+          await validate(tx);
+          await authorize();
+          await tx.audit_events.create({data:{
+            entity:'payment_connection', entity_id:p.id, actor:'sandbox finance',
+            employee_id:actor.employeeId, employee_role:actor.role, action:'PAYER_BALANCE_CHECKED',
+          }});
+        });
       } else if(cmd.action === 'fund') {
         const stripe=p.stripe;
         if(!stripe || !p.enabled()) throw mismatch();
@@ -163,7 +172,7 @@ export function paymentSetup(
     const board = await db.$transaction(async tx => Promise.all(visible.map(async p => ({
       id: p.id, account: p.account, provider: p.provider, organization: p.organization,
       environment: p.environment, destination: p.destination, profileRevision: p.fingerprint,
-      ...(p.stripe ? {stripe:await p.stripe.report(tx)} : {}),
+      ...(p.stripe ? {stripe:{...await p.stripe.report(tx),singleOperator:p.stripe.singleOperator(actor.employeeId)}} : {}),
       history: (await tx.sandbox_payment_steps.findMany({
         where: { connection: p.id }, orderBy: { revision: 'desc' }, take: 10,
         select: { command: true, result: true, role: true, revision: true, created_at: true },
@@ -227,7 +236,16 @@ export function paymentSetup(
     }
   }
 
-  async function reserve(tx: Tx, account: string, claim?: string) {
+  async function solo(tx: Tx, account: string, claim: string, employee: string, bound: string | null) {
+    await lock(tx, account);
+    const p = profiles.find(row => row.account === account && row.stripe?.singleOperator(employee, claim));
+    if (!p || !p.enabled()) return false;
+    const current = await state(tx, p);
+    if (bound) return p.id === bound && ['selected','verified'].includes(current.status);
+    return current.current;
+  }
+
+  async function reserve(tx: Tx, account: string, claim?: string, singleOperator?: string) {
     await lock(tx, account);
     const selected = await tx.sandbox_payment_steps.findFirst({
       where: { account, result: 'selected' }, orderBy: { revision: 'desc' },
@@ -237,6 +255,14 @@ export function paymentSetup(
     if (p.stripe) {
       if (!claim) throw mismatch();
       await p.stripe.validate(tx,claim);
+      if (singleOperator) {
+        if (!p.stripe.singleOperator(singleOperator,claim)) throw mismatch();
+        p.stripe.requireBalance();
+        await tx.audit_events.create({data:{
+          entity:'sandbox_operator', entity_id:claim, actor:p.id, action:'STRIPE_SINGLE_OPERATOR',
+          employee_id:singleOperator, employee_role:'finance',
+        }});
+      }
       if (!(await p.stripe.report(tx)).enabled) throw mismatch();
     }
     routes.resolve(account, p.id, 'payout');
@@ -258,6 +284,6 @@ export function paymentSetup(
       async submit(payment) { await check(); return client.submit(payment); },
     };
   }
-  return { kind: 'stored-payment-routes' as const, access, ...(assistant ? { diagnose } : {}), reserve, resolve, close: () => db.$disconnect() };
+  return { kind: 'stored-payment-routes' as const, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
 }
 export type StoredPaymentRoutes = ReturnType<typeof paymentSetup>;

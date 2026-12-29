@@ -1,6 +1,13 @@
 import { Prisma } from './generated/prisma/client.js';
 import { syntheticApprover, syntheticPreparer } from '@rez-claims/domain';
 
+// The exception is recorded atomically with a single sandbox reservation.
+export const sandboxSigner = Prisma.sql`SELECT op.employee_id FROM audit_events op
+  WHERE op.entity='sandbox_operator' AND op.entity_id=c.id AND op.employee_role='finance'
+    AND op.action='STRIPE_SINGLE_OPERATOR' AND op.actor=c.payment_connection::text
+    AND r.evidence_ref IS NULL AND NOT EXISTS (
+      SELECT FROM local_batches lb WHERE lb.id=c.batch_id AND lb.s3_demo)`;
+
 // Shared by the bank and the group checks. c, a and r are the claim,
 // approval and reservation. Audit timestamps can differ from journal times.
 export const reservationAudit = Prisma.sql`
@@ -28,7 +35,8 @@ export const reservationAudit = Prisma.sql`
               AND g.employee_id IS NOT DISTINCT FROM t.employee_id
               AND g.employee_role IS NOT DISTINCT FROM t.employee_role))
         END) IS TRUE))
-      AND (count(employee_id)=0 OR count(DISTINCT employee_id)=count(*))
+      AND (count(employee_id)=0 OR count(DISTINCT employee_id)=count(*) OR
+        (count(*)=2 AND count(employee_id)=2 AND bool_and(employee_id IN (${sandboxSigner}))))
     FROM audit_events t
     WHERE t.entity='local_claim' AND t.entity_id=c.id AND t.action IN ('APPROVE','RESERVE')
   )`;

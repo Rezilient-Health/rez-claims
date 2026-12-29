@@ -106,7 +106,7 @@ function Instruction({
   let approval = false;
   const short = receipt.available !== null && receipt.available < amount;
   const canFund =
-    payment === 'NONE' &&
+    claim.claim === 'APPROVED' && payment === 'NONE' &&
     short &&
     !receipt.bound &&
     receipt.enabled &&
@@ -114,7 +114,7 @@ function Instruction({
     !blocked &&
     !mismatch &&
     !!balances &&
-    route.independent &&
+    (route.independent || receipt.singleOperator) &&
     receipt.fundingState === 'none' &&
     receipt.fundingCents !== null;
   const step =
@@ -127,7 +127,8 @@ function Instruction({
           : payment === 'RESERVED'
             ? 1
             : 0;
-  if (mismatch || !balances || blocked)
+  if (claim.claim !== 'APPROVED') message = 'Claims Review must approve this claim first.';
+  else if (mismatch || !balances || blocked)
     message = 'Verify the claim, schedule and ledger before continuing.';
   else if (!receipt.enabled && !receipt.bound)
     message = 'This claim has no active sandbox authorization.';
@@ -203,7 +204,7 @@ function Instruction({
             ? 'Offline test · Simulated Stripe responses'
             : 'Stripe Connect · Sandbox'}
         </strong>
-        <span>Test funds only</span>
+        <span>{receipt.singleOperator ? 'Single operator · Test funds only' : 'Test funds only'}</span>
       </div>
       <div className="payer-path">
         <div>
@@ -232,7 +233,7 @@ function Instruction({
           {receipt.available === null ? 'Awaiting verification' : money(receipt.available)}
         </strong>
       </div>
-      {payment === 'NONE' && active && !blocked && !confirmFunding && (
+      {claim.claim === 'APPROVED' && payment === 'NONE' && active && !blocked && !confirmFunding && (
         <button
           className="claim-button"
           disabled={funding.isPending}
@@ -272,7 +273,7 @@ function Instruction({
             disabled={funding.isPending}
             onClick={() => setConfirmFunding(true)}
           >
-            Fund account · {money(receipt.fundingCents)}
+            Request funding · {money(receipt.fundingCents)}
           </button>
         ))}
       {funding.isError && (
@@ -336,11 +337,17 @@ function Instruction({
           <time>{new Date(e.at).toLocaleString()}</time>
         </div>
       ))}
+      {claim.documents.filter(d => d.kind === '835').map(d => (
+        <div className="ops-event" key={d.id}>
+          <span>835 · {d.id.slice(0,8)}</span>
+          <strong>{d.sent ? 'Published locally' : 'Awaiting publication'}</strong>
+        </div>
+      ))}
       {message && <p role="status">{message}</p>}
       {approval && (
         <label className="ops-confirm">
           <input type="checkbox" checked={confirmed} onChange={(e) => check(e.target.checked)} />
-          <span>I independently verified the provider, funding and reimbursement.</span>
+          <span>I verified the provider, funding and reimbursement.</span>
         </label>
       )}
       {command && (

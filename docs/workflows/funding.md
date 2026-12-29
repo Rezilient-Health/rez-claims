@@ -99,18 +99,22 @@ Follow --> Active{Bank proof matches and originating session still authorized at
 Active -->|No| Denied[Keep prior state. Refresh bank evidence and access]
 Active -->|Yes| Posted[Record the decision once with the original signer]
 A -.->|Operations Connect sandbox only| SC[Integration binds a dedicated Stripe sandbox account to one payer, employer group and run]
-SC --> SF{Independent Finance verification and active test grant?}
+SC --> Mode{Named operator on this synthetic Stripe grant?}
+Mode -->|Yes| Single[Same operator confirms each role step. Audit the exception with the reservation]
+Single --> SF
+Mode -->|No| Dual[Require separate operators]
+Dual --> SF{Finance verification and active test grant?}
 SF -->|No| K
 SF -->|Yes| VerifyPayer[Claims Review approves calculated payable. Finance checks the payer account and test bank]
 VerifyPayer --> PayerReady{Payer balance covers claim?}
-PayerReady -->|No| Deposit{Explicit sandbox funding allowance and independent Finance confirmation?}
+PayerReady -->|No| Deposit{Explicit sandbox funding allowance and explicit Finance confirmation?}
 Deposit -->|No| K
 Deposit -->|Yes| AddTest[Record one request. Submit test card funding once]
 AddTest --> FundProof{Confirmed test receipt and sufficient available balance?}
 FundProof -->|No| SH
 FundProof -->|Yes| SR[Finance reserves employer funds]
 PayerReady -->|Yes| SR
-SR --> SA{Independent Finance confirms payee and amount?}
+SR --> SA{Finance confirms payee and amount?}
 SA -->|No| SW[Hold reservation. No transfer]
 SA -->|Yes| ST[Record instruction and one opaque transfer attempt]
 ST --> SP{Unique transfer and available connected funds?}

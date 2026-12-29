@@ -1295,6 +1295,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           )}
           {run && detail.isPending ? (
             <p role="status">Loading claim payment…</p>
+          ) : !stale && batch && c && focus && info && run === batch.id &&
+            c.receipt === focus.receipt && c.claim === 'REVIEW' && focus.claim === 'REVIEW' ? (
+            <>
+              <h2>Awaiting Claims Review</h2>
+              <p>Claims Review must approve this claim before Finance can check funds and authorize payment.</p>
+              <Link className="claim-button" to={path('Payments')}>Payment batches</Link>
+            </>
           ) : !payment || !batch || !focus || !c || !info || !paymentCurrent || stale ? (
             <>
               <h2>Payment unavailable</h2>

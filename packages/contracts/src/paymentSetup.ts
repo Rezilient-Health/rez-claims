@@ -45,7 +45,7 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
   stripe: z.strictObject({
     payer: z.string(), platformSuffix:z.string().length(4), fundingCents:z.int().nullable(),
     fundingState:z.enum(['none','requested','confirmed']), fundingRef:z.string().nullable(),
-    offline: z.boolean(), claim: z.uuid(), schedule: z.uuid(), providerSuffix: z.string().regex(/^[0-9]{4}$/),
+    singleOperator: z.boolean().optional(), offline: z.boolean(), claim: z.uuid(), schedule: z.uuid(), providerSuffix: z.string().regex(/^[0-9]{4}$/),
     recipient: z.string().regex(/^[a-zA-Z0-9]{4}$/), amount: z.int().positive(),
     available: z.int().nonnegative().nullable(), enabled: z.boolean(), bound: z.boolean(),
     events: z.array(z.strictObject({
@@ -89,7 +89,7 @@ export function paymentReadiness(row: PaymentSetupBoard[number], viewer: 'financ
   const blocked = !row.available || missing.length > 0;
   const step = steps[row.status];
   const owner = blocked ? 'admin' : step === 'verify' ? 'finance' : step ? 'admin' : null;
-  const conflict = !blocked && viewer === owner && !row.independent &&
+  const conflict = !blocked && viewer === owner && !row.independent && !row.stripe?.singleOperator &&
     (step === 'verify' || step === 'select');
   const action = viewer === owner && !conflict && !blocked ? step : null;
   const recentTests = row.history.filter(event => event.command === 'test').slice(0, 3)
@@ -158,7 +158,7 @@ export const OperationsGrant = z.strictObject({
   batch: z.uuidv4(), claim: z.uuidv4(), schedule: z.uuid(), billingNpi: z.string().regex(/^\d{10}$/),
   amount: z.int().positive().max(500000), authorized: z.boolean(),
   payer: z.string().regex(/^[A-Za-z][A-Za-z0-9 .-]{1,45}$/),
-  fundingCents: z.int().min(50).max(500000).optional(),
+  sandboxOperator: z.uuidv4().optional(), fundingCents: z.int().min(50).max(500000).optional(),
   platform: z.string().regex(/^acct_[a-zA-Z0-9]{8,}$/),
   account: z.string().regex(/^acct_[a-zA-Z0-9]{8,}$/),
   testBank: z.string().regex(/^ba_[a-zA-Z0-9]{8,}$/),
