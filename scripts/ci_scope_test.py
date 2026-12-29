@@ -7,6 +7,15 @@ from ci_scope import DRILLS, changed, select
 
 
 class ValidationScope(unittest.TestCase):
+    def test_merchant_screen_and_server_changes_run_isolated_checkout(self):
+        for path in ("apps/web/src/Operations.tsx", "apps/api/src/connect.ts",
+                     "packages/integrations/src/StripeConnect.ts", "scripts/merchant-return.mjs",
+                     "scripts/direct-test.mjs", "apps/web/src/EmployeeSession.tsx"):
+            plan = select("pull_request", {path})
+            self.assertTrue(plan["merchant"] and plan["postgres"] and plan["browser"], path)
+        self.assertFalse(select("pull_request", {"docs/STATUS.md"})["merchant"])
+        self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["merchant"])
+
     def test_payment_stage_changes_run_bank_drill(self):
         for path in ("apps/web/src/PaymentStages.tsx", "apps/web/src/paymentStages.css"):
             plan = select("pull_request", {path})

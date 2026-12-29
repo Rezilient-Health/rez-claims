@@ -31,6 +31,7 @@ DRILLS = {
     "scripts/edi-template-drill.mjs": "templates",
     "scripts/bank-review-browser.mjs": "bank",
     "scripts/payment-settings-browser.mjs": "bank",
+    "scripts/direct-test.mjs": "merchant",
     "scripts/dispatch-restore.mjs": "dispatch_restore",
     "scripts/prior-browser.mjs": "prior",
     "scripts/workspace-action-browser.mjs": "workspace",
@@ -174,6 +175,15 @@ def select(event, paths):
             "apps/api/src/createApiServer.ts", "scripts/operator-lab.mjs",
             "packages/contracts/src/reportLab.ts", "packages/domain/src/reportLab.ts",
         }))) or "dispatch_restore" in flags,
+        merchant=(runtime and (full or schema or bool(paths & {
+            "apps/web/src/Operations.tsx", "apps/web/src/EmployeeSession.tsx",
+            "apps/web/src/main.tsx", "apps/web/src/StripeConnectPanel.tsx",
+            "apps/web/src/stripeConnect.css", "apps/api/src/connect.ts",
+            "apps/api/src/createApiServer.ts", "apps/api/src/server.ts",
+            "apps/api/src/sellerAdapter.ts", "packages/contracts/src/connect.ts",
+            "packages/integrations/src/StripeConnect.ts", "packages/db/src/stripeWorkspace.ts",
+            "scripts/merchant-return.mjs", "scripts/merchant-api.mjs", "scripts/stripe-listeners.mjs",
+        }))) or "merchant" in flags,
         bank=(runtime and (full or bool(paths & {
             "apps/web/src/PaymentStages.tsx", "apps/web/src/paymentStages.css",
             "apps/web/src/PaymentIntegrations.tsx", "apps/web/src/paymentIntegrations.css",
