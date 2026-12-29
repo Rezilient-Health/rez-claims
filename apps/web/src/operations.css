@@ -1169,3 +1169,24 @@
   .ops .workspace-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .ops .integration-heading .claim-button { width:100%; }
 }
+.integration-actions,.hold-heading,.hold-meta { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.ops .integration-actions .claim-button,.ops .connection-holds .claim-button {
+  display:flex; align-items:center; justify-content:center; min-height:44px; text-decoration:none;
+}
+.ops .panel.connection-holds { padding:clamp(14px,2vw,22px); margin-bottom:18px; }
+.hold-heading span { font-size:13px; font-weight:650; border-radius:18px; padding:5px 10px; color:#874502; background:#fff1d7; }
+.ops .connection-holds h2,.ops .connection-holds h3 { margin:0; }
+.ops .connection-holds .hold-item {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px;
+  margin-top:14px; border-top:1px solid #dce6f1; padding-top:16px; overflow-wrap:anywhere;
+}
+.ops .connection-holds h3 { font-size:17px; margin-top:5px; }
+.ops .connection-holds .hold-item p { margin:5px 0 12px; padding:0; color:#445e79; line-height:1.5; }
+.hold-meta,.hold-context { color:#445e79; font-size:13px; gap:6px 20px; }
+.hold-meta b { color:#001d3e; margin-left:4px; }
+.ops .connection-back { display:inline-flex; align-items:center; min-height:44px; font-weight:600; }
+@media(max-width:700px) {
+  .ops .connection-holds .hold-item { grid-template-columns:minmax(0,1fr); }
+  .integration-actions { width:100%; }
+  .integration-actions .claim-button { flex:1 1 185px; }
+}

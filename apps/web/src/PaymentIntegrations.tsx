@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { SetupAdvice, setupDiagnostics, paymentChecks as required, paymentReadiness, setupChecklist, PaymentSetupBoard, type PaymentSetupCommand, localFundingExample } from '@rez-claims/contracts';
 import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
@@ -51,10 +51,16 @@ export function usePaymentBoard(queryKey: string[], enabled = true) {
 class TemporaryReadFailure extends Error {}
 
 export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
-  const query = usePaymentBoard(['payment-integrations', role]);
+  const query = usePaymentBoard(['operations', 'payment-routing', role]);
   const [params] = useSearchParams();
   const selected = params.get('connection') ?? '';
-  return <PaymentSetupPanel key={selected} initial={selected} role={role} query={query} />;
+  const integration = params.get('view') === 'Integration' || role === 'admin';
+  return <>
+    <Link className="connection-back" to={integration ? '/operations?tab=Claims&view=Integration' : '/operations?tab=Payments&view=Finance'}>
+      ← {integration ? 'Integration work queue' : 'Finance queue'}
+    </Link>
+    <PaymentSetupPanel key={selected} initial={selected} role={role} query={query} />
+  </>;
 }
 
 export function PaymentSetupPanel({ role, connection, query, initial }: {
@@ -82,13 +88,13 @@ export function PaymentSetupPanel({ role, connection, query, initial }: {
   const connections = list.data?.filter(item => item.account === row?.account) ?? [];
   const busy = update.isPending || list.isFetching;
   return <section className="panel payment-settings" aria-label="Payment integrations">
-    <header><h2>{connection ? "Payment setup" : "Payment integrations"}</h2>
+    <header><h2>{connection ? "Payment setup" : "Connections setup"}</h2>
       <button className="claim-button" disabled={busy} onClick={() => void list.refetch()}>Refresh</button>
     </header>
     {list.isError ? <p role="alert">Unable to verify your connections. Refresh to try again.</p> :
       !list.data ? <p role="status">Checking connections…</p> :
       !list.data.length ? <p>No sandbox connections are assigned to your organizations.</p> : <>
-        {!connection && (list.data.length > 1 || !row) && <div className="connection-selectors">
+        {!connection && !initial && (list.data.length > 1 || !row) && <div className="connection-selectors">
           {(accounts.length > 1 || !row) && <label>Funding account
             <select value={row?.account ?? ''} disabled={busy} onChange={e => {
               const first = list.data?.find(item => item.account === e.target.value);
@@ -111,12 +117,13 @@ export function PaymentSetupPanel({ role, connection, query, initial }: {
         {update.isError && <p role="alert">Update unconfirmed. Review the latest status and your role before trying again.</p>}
         {(connection || selected) && !row && <p role="alert">Payment account unavailable. Refresh the connection list.</p>}
         {row && <Connection key={[row.id, row.revision, row.profileRevision, row.available, row.independent, role, query.data?.diagnostic, update.failureCount].join(':')}
-          focused={!!connection} diagnostic={!!query.data?.diagnostic} row={row} finance={role === 'finance'} busy={busy} save={update.mutate} />}
+          targeted={!!initial} focused={!!connection} diagnostic={!!query.data?.diagnostic} row={row} finance={role === 'finance'} busy={busy} save={update.mutate} />}
       </>}
   </section>;
 }
 
-function Connection({ row, finance, busy, save, diagnostic, focused }: {
+function Connection({ row, finance, busy, save, diagnostic, focused, targeted }: {
+  targeted: boolean;
   focused: boolean;
   diagnostic: boolean;
   row: Row; finance: boolean; busy: boolean; save: (command: PaymentSetupCommand) => void;
@@ -163,7 +170,7 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
     },
   });
   const stripeReview = action === 'verify' && row.stripe;
-  const disable = !focused && !finance && row.status !== 'new' && row.status !== 'disabled';
+  const disable = !targeted && !focused && !finance && row.status !== 'new' && row.status !== 'disabled';
   const blocked = !row.available || missing.length > 0;
   const test = row.history.find(event => event.command === 'test');
   function confirm() {

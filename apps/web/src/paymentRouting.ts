@@ -33,8 +33,21 @@ export function setupHold(board: PaymentSetupBoard, account: string, claim: stri
           : row.status === 'connected'
             ? 'Test payment connection'
             : 'Configure payment connection';
+  const reason = unauthorized
+    ? 'The selected account is not authorized for this claim.'
+    : blocked || row.status === 'failed'
+      ? 'The connection is unavailable or a required check failed.'
+      : finance
+        ? 'The connection passed testing and needs Finance verification.'
+        : row.status === 'verified'
+          ? 'The connection is verified but has not been selected for payments.'
+          : row.status === 'connected'
+            ? 'The connection needs a successful test before Finance review.'
+            : 'The payment account needs to be connected before funds can be reserved.';
   return {
-    title,
+    title, reason,
+    payer: row.stripe?.payer ?? row.organization,
+    provider: row.stripe ? 'Stripe Connect' : 'Test bank',
     owner: finance ? 'Finance' : 'Integration',
     url:
       '/operations?tab=Settings&section=payments&view=' +

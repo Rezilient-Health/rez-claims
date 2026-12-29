@@ -65,6 +65,9 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await page.goto(root+'Overview');
     await page.getByRole('link',{name:'Integration',exact:true}).click();
     await page.getByRole('heading',{name:'Integration work queue'}).waitFor();
+    await page.getByRole('link',{name:'Connections setup'}).click();
+    await panel.getByRole('heading',{name:'Connections setup'}).waitFor();
+    await page.getByRole('link',{name:/Integration work queue/}).click();
     await page.getByRole('link',{name:'Onboard organization'}).click();
     const org = page.getByRole('region',{name:'Organization onboarding'});
     const enter = async values => {
@@ -108,6 +111,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await checkOrg('connections');
     await org.getByText('Start setup').first().click();
     await panel.getByText('Setup required').waitFor();
+    assert.equal(await panel.getByRole('combobox').count(), 0);
     await page.goto(settings);
     const funding = panel.getByRole('combobox', { name: 'Funding account' });
     await funding.selectOption(second);
@@ -131,14 +135,14 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await panel.getByText(/Finance must independently match/).waitFor();
     viewer = await api.issue('finance', {}, admin.employeeId);
     await page.goto(root + 'Payments');
-    await page.getByRole('link', { name: 'Payment integrations' }).tap();
+    await page.getByRole('link', { name: 'Connections setup' }).tap();
     await panel.getByText('Independent review needed').waitFor();
     await panel.getByText(/Another Finance employee/).waitFor();
     assert.equal(await button('Verify readiness').count(), 0);
     await capture('handoff');
     viewer = finance;
     await page.goto(root + 'Payments');
-    await page.getByRole('link', { name: 'Payment integrations' }).tap();
+    await page.getByRole('link', { name: 'Connections setup' }).tap();
     await panel.getByRole('list', { name: 'Setup checklist' }).waitFor();
     assert.equal(await button('Setup guide').count(), 0);
     await panel.getByText(/independent enrollment evidence/).waitFor();

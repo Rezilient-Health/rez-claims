@@ -47,9 +47,8 @@ function Account({ role, children, ...props }: Props & { role: 'finance' | 'admi
     return (
       <section className="claim-finance payment-hold" role="status">
         <strong>Payment on hold · {hold.owner}</strong>
-        <p>{hold.title === 'Activate verified connection'
-          ? 'The connection is verified. Integration needs to activate it for payments.'
-          : hold.owner + ' must complete payment setup.'} The claim stays approved.</p>
+        <div>{hold.payer} · {hold.provider} · Sandbox</div>
+        <p>{hold.reason} The claim stays approved.</p>
         {mine && <Link className="claim-button" to={hold.url}>Open payment configuration</Link>}
         <button className="claim-button" disabled={route.isFetching} onClick={() => route.refetch()}>Refresh status</button>
       </section>

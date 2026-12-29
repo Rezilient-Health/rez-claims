@@ -276,7 +276,10 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const rows = data?.rows ?? [];
   const mixed = useMixedAssignments(data?.role);
   const mixedCount = mixed.allowed && mixed.query.isSuccess ? mixed.query.data.rows.length : 0;
-  const checkSetup = paymentIntegrations && (data?.role === 'admin' || data?.role === 'finance') && tab !== 'Settings';
+  const connectionPage = tab === 'Settings' && params.get('section') === 'payments' && paymentIntegrations &&
+    (requestedView === 'Integration' || requestedView === 'Finance') &&
+    (data?.role === 'admin' || (data?.role === 'finance' && !simulation));
+  const checkSetup = paymentIntegrations && (data?.role === 'admin' || data?.role === 'finance') && (tab !== 'Settings' || connectionPage);
   const board = usePaymentBoard(['operations','payment-routing',data?.role ?? ''], checkSetup);
   const holds = useMemo(() => {
     const map = new Map<string, NonNullable<ReturnType<typeof setupHold>>>();
@@ -618,25 +621,47 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           Local claims <Icon name="next" />
         </Link>
       </div>
-      <OperationsTeams tab={tab} view={view} visible={visibleTabs} reset={resetTab}
+      <OperationsTeams connectionPage={connectionPage} tab={tab} view={view} visible={visibleTabs} reset={resetTab}
         navigate={navigate} counts={counts} stale={index.isError}
         pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
       {view === 'Integration' && tab === 'Claims' && !requestedRun && (
         <div className="integration-heading">
           <h2>Integration work queue</h2>
-          {allowed(role, 'register_employer') && <Link className="claim-button primary" to="/operations?tab=Settings&section=onboarding&view=Integration">Onboard organization</Link>}
+          <div className="integration-actions">
+          {checkSetup && <Link className="claim-button primary" to="/operations?tab=Settings&section=payments&view=Integration">Connections setup</Link>}
+          {allowed(role, 'register_employer') && <Link className="claim-button" to="/operations?tab=Settings&section=onboarding&view=Integration">Onboard organization</Link>}
+          </div>
         </div>
       )}
       {checkSetup && board.isError && <p role="alert">Payment routing unavailable. Refresh before reviewing queue ownership.</p>}
       {!stale && !requestedRun && (tab === 'Claims' || tab === 'Payments') && setupItems.length > 0 &&
-        <section className="panel finance-inbox" aria-label="Payment connection queue">
-          <h2>Payment setup · {setupItems.length} on hold</h2>
-          {setupItems.map(([id,h]) => <Link key={id}
-            to={role === (h.owner === 'Integration' ? 'admin' : 'finance') ? h.url : review(rows.find(r => r.id === id)!)}>
-            <strong>{short(id).toUpperCase()}</strong><span>{h.title}</span>
-          </Link>)}
+        <section className="panel connection-holds" aria-label="Payment connection queue">
+          <div className="hold-heading">
+            <h2>Payment holds</h2>
+            <span>{setupItems.length} {setupItems.length === 1 ? 'claim' : 'claims'} on hold</span>
+          </div>
+          {setupItems.map(([id, h]) => {
+            const item = rows.find(r => r.id === id);
+            if (!item) return null;
+            const mine = role === (h.owner === 'Integration' ? 'admin' : 'finance');
+            return <div className="hold-item" key={id}>
+              <div>
+                <div className="hold-context">{h.payer} · {h.provider} · Sandbox</div>
+                <h3>{h.title}</h3>
+                <p>{h.reason} The claim stays approved.</p>
+                <div className="hold-meta">
+                  <span>Claim <b>{short(id).toUpperCase()}</b></span>
+                  {item.amount != null && <span>Payable <b>{money(item.amount)}</b></span>}
+                  <span>Owner <b>{h.owner}</b></span>
+                </div>
+              </div>
+              <Link className="claim-button primary" to={mine ? h.url : review(item)}>
+                {mine ? 'Review connection' : 'View claim'}
+              </Link>
+            </div>;
+          })}
         </section>}
-      <div className="op-line">
+      {!connectionPage && <div className="op-line">
         <span>
           {settings.partner} · {role} · {runs.length} runs · {rows.length} claims in runs
         </span>
@@ -650,7 +675,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
         >
           Refresh
         </button>
-      </div>
+      </div>}
       {showMixed && <MixedAssignments key={role} {...mixed} />}
       {mutation.isPending && <p role="status">{commandError ? 'Refreshing records…' : 'Saving…'}</p>}
       {commandError && (
@@ -1463,7 +1488,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
             <h2>Payment batches</h2>
             {selection}
             {(simulation || paymentIntegrations) && role === 'finance' && (
-              <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">Payment integrations</Link>
+              <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">{simulation ? 'Payment integrations' : 'Connections setup'}</Link>
             )}
           </div>
           <section className="panel finance-batch">
@@ -1900,7 +1925,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <PlanManager role={role} />}
-      {tab === 'Settings' && (
+      {connectionPage && (role === 'admin' || role === 'finance') && <PaymentIntegrations role={role} />}
+      {tab === 'Settings' && !connectionPage && (
         <SettingsMenu directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}
     </main>
@@ -1916,7 +1942,7 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
     ...(allowed(data.role, 'register_employer') ? [{ id: 'onboarding', name: 'Organization onboarding' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
-    ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: 'Payment integrations' }] : []),
+    ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: sandboxFinance ? 'Payment integrations' : 'Connections setup' }] : []),
     ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
   ];
   const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;

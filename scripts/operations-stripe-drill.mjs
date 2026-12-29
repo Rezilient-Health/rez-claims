@@ -432,7 +432,14 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
       await card.getByRole('button', {name:'Confirm verification'}).click();
       await card.getByText('Verified', {exact:true}).waitFor();
       await page.goto(new URL('/operations?tab=Claims&view=Integration',page.url()).href);
-      await page.getByRole('region', { name:'Payment connection queue' }).getByText('Activate verified connection').waitFor();
+      const holds = page.getByRole('region', { name:'Payment connection queue' });
+      await holds.getByText('Activate verified connection').waitFor();
+      assert.match(await holds.innerText(), /Owner\s+Integration/);
+      await holds.getByText(id.slice(0,8).toUpperCase(), {exact:true}).waitFor();
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({width, height:950});
+        assert.ok(await holds.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      }
       assert.equal(mock.deposits + mock.transfers.length + mock.payouts.length, 0);
       return;
     }

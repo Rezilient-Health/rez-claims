@@ -47,7 +47,8 @@ export function teamCounts(rows: CaseRow[], tasks: (row: CaseRow) => ReturnType<
   return counts;
 }
 
-export function OperationsTeams({ view, tab, visible, reset, navigate, counts, stale, pendingTeam }: {
+export function OperationsTeams({ connectionPage, view, tab, visible, reset, navigate, counts, stale, pendingTeam }: {
+  connectionPage?: boolean;
   view: TeamView;
   tab: string;
   visible: string[];
@@ -69,6 +70,7 @@ export function OperationsTeams({ view, tab, visible, reset, navigate, counts, s
   };
   type Area = keyof typeof destinations;
   function area(): Area {
+    if (connectionPage) return view === 'Integration' ? 'Integration' : 'Finance';
     if (view === 'Integration' && ['Claims', 'Files', 'Exceptions'].includes(tab)) return 'Integration';
     if (['Settings', 'Access', 'Tests', 'Reference data', 'Employers'].includes(tab)) return 'Settings';
     if (['Activity', 'Audit'].includes(tab)) return 'Activity';
@@ -120,7 +122,7 @@ export function OperationsTeams({ view, tab, visible, reset, navigate, counts, s
             onClick={reset} aria-current={name === active ? 'location' : undefined}
             aria-label={name} data-count={name === 'Integration' && !stale && counts.get('Integration') ? counts.get('Integration') : undefined}>{name}</Link>)}
       </div>
-      <div className="workspace-tools">
+      {!connectionPage && <div className="workspace-tools">
         <label className="team-view">
           Team view
           <select value={view} onChange={e => { reset(); navigate(new URLSearchParams(queue(e.target.value as TeamView))); }}>
@@ -149,7 +151,7 @@ export function OperationsTeams({ view, tab, visible, reset, navigate, counts, s
           <option value="" disabled>More tools</option>
           {groups}
         </select>
-      </div>
+      </div>}
     </nav>
   );
 }
