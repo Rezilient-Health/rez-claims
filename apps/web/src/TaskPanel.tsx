@@ -1,4 +1,5 @@
 import type { LocalRuns, Operator } from '@rez-claims/contracts';
+import { Icon } from './Icon.js';
 import { Link } from 'react-router-dom';
 import { claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
 import { traceBlocked } from './ReservationGroups.js';
@@ -7,30 +8,33 @@ export function TaskPanel({
   claim,
   batch,
   role,
+  currentStep,
 }: {
   claim: Batch['claims'][number];
   batch: Batch;
   role: Operator;
+  currentStep: string;
 }) {
   const tasks = claimTasks(claim, traceBlocked(batch, claim.id), localLedgerHold(claim, batch));
   return (
-    <section className="claim-tasks" aria-label="Claim responsibilities">
+    <div className="claim-tasks">
       {tasks.sort((a, b) => Number(b.team === role) - Number(a.team === role)).map((t) => {
-        const own = role === t.team;
         return (
-          <div key={t.stage + t.title} className={own ? 'your-task' : ''}>
-            <span>
-              {t.stage}
-              {own ? ' · Your team' : ''}
-            </span>
-            <strong>{t.team ? teamNames[t.team] : 'Complete'}</strong>
-            <span>{t.title}</span>
+          <div key={t.stage + t.title} className="flow-role" role="group" aria-label={t.stage + ' responsibility'}>
+            {t.team && <>
+              <span>{tasks.length === 1 ? 'Owning role' : t.stage}</span>
+              <strong>
+                <Icon name={t.team === 'automation' ? 'automation' : t.team === 'finance' ? 'bank' : 'person'} />
+                {teamNames[t.team]}
+              </strong>
+            </>}
+            {t.title !== currentStep && <span>{t.title}</span>}
           </div>
         );
       })}
       {role !== 'sandbox' && (
         <footer>
-          Signed in as {roleLabel(role)}
+          <span>Signed in as {roleLabel(role)}</span>
           {role !== 'observer' && (
             <Link className="claim-button" to={'/?team=' + role}>
               My team's queue
@@ -38,7 +42,7 @@ export function TaskPanel({
           )}
         </footer>
       )}
-    </section>
+    </div>
   );
 }
 

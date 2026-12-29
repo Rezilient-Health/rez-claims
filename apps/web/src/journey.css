@@ -63,9 +63,28 @@
 .run-layout .flow-detail {
   padding: 24px;
 }
+.run-layout .claim-summary .claim-id-tools {
+  justify-content: space-between;
+  color: #516378;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.run-layout .claim-origin {
+  overflow-wrap: anywhere;
+}
 .run-layout .case-caption {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 12px;
+  margin: 14px 0 0;
+}
+.run-layout .case-caption h2[aria-live] {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.case-facts.no-assignee {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .run-layout .case-caption .eyebrow {
   margin: 0;
@@ -81,9 +100,11 @@
 .case-facts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 20px 0;
-  padding: 16px 0;
-  border-block: 1px solid #e0e9f2;
+  margin: 0 0 16px;
+  background: #f2f6fb;
+  border-radius: 10px;
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
   gap: 12px;
   color: #597087;
   font-size: 13px;
@@ -302,39 +323,55 @@
   color: #52677a;
 }
 
+.claim-tasks,
+.claim-tasks > div,
 .claim-tasks footer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 6px 12px;
 }
 .claim-tasks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  margin: 14px 0;
-  gap: 10px;
+  margin: 8px 0 14px;
+  color: #516378;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .claim-tasks > div {
-  display: grid;
-  gap: 4px;
-  padding: 12px 16px;
-  background: #f2f6fb;
-  border-radius: 10px;
-  color: #405c78;
-  font-size: 13px;
-}
-.claim-tasks strong {
-  color: var(--rez-primary);
-  font-size: 16px;
-}
-.claim-tasks .your-task {
-  background: var(--rez-blue3);
-  color: #184ebc;
+  padding-block: 6px;
 }
 .claim-tasks footer {
-  grid-column: 1/-1;
-  justify-content: space-between;
-  font-size: 13px;
+  margin-left: auto;
+  padding: 0;
+  background: transparent;
+}
+.run-layout .claim-record .run-states {
+  padding: 12px 0 0;
+  border-top: 1px solid #dbe5ee;
+  background: transparent;
+  border-radius: 0;
+}
+@media (max-width: 600px) {
+  .claim-record .run-states .audit-trigger {
+    width: 100%;
+  }
+  .claim-tasks footer {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .case-facts.no-assignee {
+    gap: 6px;
+    padding: 12px 8px;
+    font-size: 12px;
+  }
+  .case-facts.no-assignee b {
+    font-size: 14px;
+  }
+}
+@media (max-width: 359px) {
+  .case-facts.no-assignee {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 @media (min-width: 1100px) {
   main.runs:has(.run-layout) {

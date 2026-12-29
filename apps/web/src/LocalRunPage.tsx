@@ -930,15 +930,16 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
                 <div className="claim-summary">
-                  <JourneyHeader claim={c} batch={batch}>
-                    <ClaimAudit local={c} batch={batch} role={session.isError ? undefined : session.data} />
-                  </JourneyHeader>
-                  {session.isError && (
-                    <p role="alert">Role unavailable. Claim actions are paused.</p>
-                  )}
-                  {session.data && !session.isError && (
-                    <TaskPanel claim={c} batch={batch} role={role} />
-                  )}
+                  <section aria-label="Claim responsibilities">
+                    <JourneyHeader claim={c} batch={batch}>
+                      {session.isError && (
+                        <p role="alert">Role unavailable. Claim actions are paused.</p>
+                      )}
+                      {session.data && !session.isError && (
+                        <TaskPanel claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
+                      )}
+                    </JourneyHeader>
+                  </section>
                   {(showAssistance || (manualZero && canAssist)) && assistance.control}
                 </div>
                 <button
@@ -1750,6 +1751,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <b>{state === 'NONE' ? 'Not started' : readable(state!)}</b>
                       </div>
                     ))}
+                    <ClaimAudit local={c} batch={batch} role={session.isError ? undefined : session.data} />
                   </div>
                 </div>
               </section>

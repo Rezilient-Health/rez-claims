@@ -19,8 +19,8 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     await manualContinuation(page, origin, store, recoveryBatch);
     await page.setViewportSize({ width: 1440, height: 950 });
     await page.goto(origin + '/runs?batch=' + batch + '&claim=' + id);
-    const header = page.locator('.claim-id-tools');
-    const audit = header.getByRole('button', { name: 'Audit trail' });
+    const historyRow = page.locator('.claim-record .run-states');
+    const audit = historyRow.getByRole('button', { name: 'Audit trail' });
     await audit.waitFor();
     for (const width of [320, 390, 430, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -181,10 +181,15 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     assert.equal(afterReview.investigationSteps.at(-1).summary, pricingReturnEvidenceText);
     assert.deepEqual({ ...afterReview, investigationSteps: saved.investigationSteps }, saved);
     const note = await panel.locator('.pricing-return p').innerText();
-    await resolve.click();
+    // Closing the drawer does not prove that the return was committed.
+    const [pricingReturn] = await Promise.all([
+      page.waitForResponse(r => r.url() === origin + '/api/local-runs' && r.request().method() === 'POST'),
+      resolve.click(),
+    ]);
+    assert.ok(pricingReturn.ok(), 'Pricing return failed with status ' + pricingReturn.status());
     await panel.waitFor({ state: 'hidden' });
-    await page.reload();
     await page.setViewportSize({ width: 1440, height: 950 });
+    await page.reload();
     const decision = page.getByRole('region', { name: 'Zero payment resolution' });
     await decision.waitFor();
     const assist = page.getByRole('switch', {name:'Show AI investigation guidance'});
