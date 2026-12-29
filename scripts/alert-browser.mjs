@@ -353,6 +353,7 @@ await browserSandbox((lab) =>
         const source = fromRun
           ? root + '/runs?batch=' + ids[1] + '&claim=' + rows[1].id
           : root + '/operations?alerts=0&alertTeam=Finance';
+        const alert = panel.getByRole('button', { name: new RegExp(title) });
         if (fromRun) {
           // Exercise the deep link before its slow batch request has finished.
           const gate = Promise.withResolvers();
@@ -366,15 +367,27 @@ await browserSandbox((lab) =>
             await page.goto(source);
             await page.getByRole('button', { name: 'Run tools' }).tap();
             await panel.locator('summary').tap();
-            await panel.getByLabel('Suggested team').selectOption('Finance');
+            // Verify the requested team has rendered before the batch can change the panel.
+            const [response] = await Promise.all([
+              page.waitForResponse(r => {
+                const url = new URL(r.url());
+                return url.pathname === '/api/local-alerts' && url.searchParams.get('team') === 'Finance';
+              }),
+              panel.getByLabel('Suggested team').selectOption('Finance'),
+            ]);
+            assert.equal(response.status(), 200);
+            const entry = (await response.json()).rows.find(row => row.claim === rows[1].id &&
+              row.batch === ids[1] && row.kind === 'Approval audit conflict');
+            assert.deepEqual(entry?.missingActors, actions);
+            await alert.waitFor({ timeout: 8000 });
           } finally {
             gate.resolve();
             await page.unroute(path, waitForPanel);
           }
           await page.getByRole('button', { name: 'Audit trail', exact: true }).waitFor();
           assert.equal(await panel.getByLabel('Suggested team').inputValue(), 'Finance');
+          assert.equal(await panel.evaluate(el => el.open), true);
         } else await page.goto(source);
-        const alert = panel.getByRole('button', { name: new RegExp(title) });
         await alert.waitFor({ timeout: 8000 });
         await checkPhonePanel(page, panel);
         await alert.tap();
