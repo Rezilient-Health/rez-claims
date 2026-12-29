@@ -13,9 +13,6 @@
   line-height: 1.45;
 }
 
-.operation-picker {
-  display: none;
-}
 @media (max-width: 740px) {
   .ops .demo-tabs {
     display: block;

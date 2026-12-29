@@ -160,11 +160,32 @@ await browserSandbox((lab) =>
       await page.getByRole('button', { name: 'Back to Claims' }).tap();
       await search.waitFor();
       assert.equal(await search.inputValue(), 'zero-pay');
+      const nav = page.getByRole('navigation', { name: 'Operations' });
+      const shortcuts = {
+        Integration: ['Files', 'Exceptions'],
+        Operations: ['Exceptions', 'Reports'],
+        Benefits: ['Plan rules', 'Patients'],
+        Finance: ['Payments', 'Reports'],
+        'Claims Review': ['Exceptions', 'Files'],
+      };
       for (const view of views) {
         await page.getByLabel('Team view').selectOption(view);
         await page.getByRole('heading', { name: new RegExp(view + ' claims') }).waitFor();
         assert.equal(await search.inputValue(), '');
         assert.equal(new URL(page.url()).searchParams.get('view'), view);
+        for (const width of [320, 768, 1280]) {
+          await page.setViewportSize({ width, height: 760 });
+          const picker = nav.getByLabel('Operations section');
+          assert.equal(await picker.isVisible(), width < 1280);
+          const expected = ['Pipeline', 'Team queue', ...shortcuts[view], 'Audit'];
+          assert.deepEqual(await picker.locator('optgroup').first().locator('option').allTextContents(), expected);
+          if (width === 1280) assert.deepEqual(await nav.getByRole('link').allTextContents(), expected);
+          const choices = await picker.locator('option:not(:disabled)').evaluateAll(nodes => nodes.map(n => n.value));
+          assert.equal(choices.length, 14);
+          assert.equal(new Set(choices).size, choices.length);
+          assert.ok(await nav.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
+        }
+        await page.setViewportSize({ width: 320, height: 760 });
       }
       await page.goto(root + '/operations');
       const panel = page.locator('details').filter({ has: page.getByLabel('Suggested team') });
