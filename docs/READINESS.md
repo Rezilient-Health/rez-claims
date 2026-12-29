@@ -1,5 +1,7 @@
 # Local readiness review · December 27, 2026
 
+[Platform readiness and acceptance evidence](PLATFORM_READINESS.md)
+
 [Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
 
 ## Candidate verification

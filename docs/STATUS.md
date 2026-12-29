@@ -8,13 +8,23 @@
 
 **Acceptance gap review · Partner decisions open** · [Current scope](SCOPE_REVIEW.md) · [Open risk register](RISK_REGISTER.md)
 
-**RP-1744 · Lane 9 employee access · offline verification** · [Access gates](EMPLOYEE_ACCESS.md) · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+[Platform readiness and acceptance evidence](PLATFORM_READINESS.md) · [Access gates](EMPLOYEE_ACCESS.md) · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 28, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
-## December 28 · Payment integrations in progress · RP-1750
+## December 28 · Platform readiness · RP-1718
+
+Previous · Lane 9 merged in [#481](https://github.com/Rezilient-Health/rez-claims/pull/481). [Main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52323058694) passed on `3ea49baa` with the reviewed tree.
+
+[Payment integrations and Operations navigation](https://github.com/Rezilient-Health/rez-claims/pull/482) merged at [`a4ef1863`](https://github.com/Rezilient-Health/rez-claims/commit/a4ef18637967964042194b37fef3a351f6f2a79c). [PR checks](https://github.com/Rezilient-Health/rez-claims/actions/runs/52422919995) and [main checks](https://github.com/Rezilient-Health/rez-claims/actions/runs/52427137185) passed on the same tree.
+
+Current · All nine lane deliveries have PR and main validation evidence. The [assessment](PLATFORM_READINESS.md) connects all 77 items to the 24 original packages. The guided suite covers all 17 hold reasons. Persistent four-path parity was checked on five holds.
+
+Next · Recheck the candidate release packet. Confirm the [outstanding decisions](RISK_REGISTER.md) with the responsible teams. Keep live access, payments and partner exchange disabled pending authorization.
+
+## December 28 · Payment integrations · local validation · RP-1750
 
 Previous · The signed employee setup and independent Finance review passed browser tests. Original reservations retain their connection through a switch. The merchant exercise uses a separate direct-charge workflow.
 
@@ -30,7 +40,7 @@ The [S3 rehearsal](../scripts/payment-s3-rehearsal.mjs) passed with both forms a
 
 The [scheduled transfer exercise](PAYMENT_REHEARSAL.md#compare-a-scheduled-payment-locally) checks the synthetic approved payable against the transfer, payout and 835. Private rate preview remains isolated from adjudication. Hosted Stripe testing is pending.
 
-Next action · Review the combined Lane 5 candidate and verify outstanding provider prerequisites. Next queued · Reconcile the exit checklist and phase delivery evidence. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
+Hosted testing remains deferred. Preserve separate gates for provider authorization, 835 delivery and Epic posting.
 
 ## December 28 · Direct merchant sandbox · RP-1750
 
@@ -40,7 +50,7 @@ Current · Finance can test hosted setup guidance, direct payments, refunds and 
 
 Validation · Separate snapshot and thin listeners connected successfully. Locally signed fixtures passed both routes.
 
-Next · Confirm the test application fee and secure preview origin. Then run hosted onboarding and verify sandbox event delivery before recording payment results.
+Hosted onboarding requires separate authorization, a confirmed test application fee and an approved HTTPS return origin.
 
 ## December 28 · Stripe Connect payout rehearsal · RP-1750
 
