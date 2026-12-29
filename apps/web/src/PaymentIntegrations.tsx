@@ -119,7 +119,6 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
 }) {
   const [choice, choose] = useState<Action>();
   const [checks, setChecks] = useState([false, false, false]);
-  const [guide, show] = useState(false);
   const evidence = paymentReadiness(row, finance ? 'finance' : 'admin');
   const { action, conflict, missing } = evidence;
   const owner = evidence.owner === 'finance' ? 'Finance' : 'Integration admin';
@@ -183,9 +182,6 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
     </div>
     <div className="connection-step">
       <header><strong>{choice ? labels[choice] : blocked ? 'Integration review required' : conflict ? 'Independent review needed' : evidence.step ? 'Next step · ' + owner : 'Ready for new reservations'}</strong>
-        {!choice && <button className="claim-button" aria-expanded={guide} onClick={() => show(!guide)}>
-          {guide ? 'Hide guide' : 'Setup guide'}
-        </button>}
       </header>
       {blocked && <p role="alert">{!row.available ? 'Connection unavailable. ' : ''}
         {missing.length ? 'Missing capabilities. ' : ''}Integration must restore access before use.</p>}
@@ -203,7 +199,7 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
             onClick={confirm}>Confirm {choice === 'verify' ? 'verification' : ({select:'selection', connect:'connection', reconnect:'reconnection', disable:'deactivation', test:'test'} as const)[choice]}</button>
         </div>
       </> : <>
-        {guide ? <ol aria-label="Setup checklist">
+        {!focused && row.status !== 'failed' ? <ol aria-label="Setup checklist">
           {instructions.map(line => <li key={line}>{line}</li>)}
         </ol> : <p>{blocked ? 'Keep affected payments on hold.' : conflict ? instructions[1]
           : action ? guidance[action] : instructions[0]}</p>}

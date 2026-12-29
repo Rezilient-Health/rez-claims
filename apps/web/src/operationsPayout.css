@@ -185,16 +185,32 @@
   flex: auto;
   color: #45607f;
 }
-.claim-finance .payment-settings h2 {
-  font-size: 16px;
+.claim-finance .payment-settings {
+  --setup-inset: 12px;
+  container-type: inline-size;
 }
-.claim-finance .payment-settings > header .claim-button,
-.claim-finance .connection-step header .claim-button {
-  width: auto;
+.claim-finance .payment-settings > header {
+  /* Match the content edge inside the bordered setup cards. */
+  padding-inline: calc(var(--setup-inset) + 1px);
+}
+.claim-finance .payment-settings > header h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 20px;
+}
+.claim-finance .payment-settings > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px;
+  align-items: center;
+}
+@container (max-width: 285px) {
+  .claim-finance .payment-settings > header {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .claim-finance .connection-step,
 .claim-finance .connection-summary {
-  padding: 12px;
+  padding: var(--setup-inset);
   gap: 10px;
 }
 .claim-finance label.payment-attestation {
@@ -205,8 +221,6 @@
 .claim-finance .connection-step .finance-next {
   margin-top: 0 !important;
 }
-.claim-finance .payment-settings > header .claim-button,
-.claim-finance .connection-step header .claim-button,
 .claim-record .run-states .audit-trigger {
   min-inline-size: min(100%, 116px);
 }

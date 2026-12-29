@@ -71,7 +71,8 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await selector.selectOption({ index: 1 });
     await panel.getByText('Alternate test bank · Sandbox').waitFor();
     await selector.selectOption({ index: 0 });
-    await tap('Setup guide');
+    await panel.getByRole('list', { name: 'Setup checklist' }).waitFor();
+    assert.equal(await button('Setup guide').count(), 0);
     await panel.getByText(/Match the employer and masked destination/).waitFor();
     await tap('Connect');
     await tap('Cancel');
@@ -92,7 +93,8 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     viewer = finance;
     await page.goto(root + 'Payments');
     await page.getByRole('link', { name: 'Payment integrations' }).tap();
-    await tap('Setup guide');
+    await panel.getByRole('list', { name: 'Setup checklist' }).waitFor();
+    assert.equal(await button('Setup guide').count(), 0);
     await panel.getByText(/independent enrollment evidence/).waitFor();
     await capture('guide');
     await tap('Verify readiness');
@@ -107,9 +109,9 @@ await browserSandbox(lab => stage(lab, 2, async ({ ids: [account, second] }) => 
     await panel.getByText('Verified', { exact: true }).waitFor();
     viewer = admin;
     await page.goto(settings);
-    await tap('Setup guide');
+    await panel.getByRole('list', { name: 'Setup checklist' }).waitFor();
+    assert.equal(await button('Setup guide').count(), 0);
     await panel.getByText(/Monitor pending payments/).waitFor();
-    await tap('Hide guide');
     await tap('Use for new reservations');
     await tap('Confirm selection');
     await panel.getByText('Selected for payments', { exact: true }).waitFor();

@@ -1117,10 +1117,37 @@ operations: try {
     .getByRole('status')
     .getByText('Add member coverage for each active plan.', { exact: true })
     .waitFor();
-  await p
-    .getByLabel('Claims person')
-    .selectOption(original[0].claims.find((c) => c.id === claimId).personId);
-  await button('Add coverage').click();
+  const employerSetupUrl = p.url();
+  await p.goto(root + '/operations?tab=Patients&fromClaim=' + claimId);
+  const guide = p.getByRole('region', { name: 'Patient setup' });
+  await button('Setup guide').click();
+  await guide.getByLabel('Employer group').selectOption(groupCode);
+  await guide.getByRole('combobox', { name: 'Plan', exact: true }).selectOption('SYN-BASIC');
+  await guide.getByLabel('Eligibility ID').fill('SYN-FAMILY');
+  await guide.getByLabel('Individual ID').fill('SYN-IND-0');
+  await guide.getByLabel('Effective from').fill('2026-01-01');
+  await guide.getByLabel('Effective through').fill('2027-01-01');
+  await button('Check plan and dates').click();
+  await guide.getByText(/No continuous route/).waitFor();
+  await guide.getByLabel('Effective through').fill('2026-12-31');
+  await button('Check plan and dates').click();
+  await guide.getByRole('checkbox').waitFor();
+  assert.ok(await button('Save enrollment').isDisabled());
+  await guide.getByRole('checkbox').check();
+  await guide.getByRole('button', { name: 'Back' }).click();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await check();
+  await button('Check plan and dates').click();
+  assert.ok(await button('Save enrollment').isDisabled());
+  await guide.getByRole('checkbox').check();
+  await button('Save enrollment').click();
+  await p.getByText(groupCode + ' · SYN-BASIC', { exact: true }).waitFor();
+  assert.equal(await button('Setup guide').count(), 0);
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.goto(employerSetupUrl);
+  await p.getByLabel('Selected employer').selectOption(groupCode);
+  await proposed.selectOption(groupCode);
+  await p.getByLabel('Claims person').selectOption(original[0].claims.find((c) => c.id === claimId).personId);
   await p.getByText('Coverage added', { exact: true }).waitFor();
   await setup.getByText('Sample setup checks passed').waitFor();
   await setup.getByLabel('Required plan and site').selectOption('SYN-BASIC · SYN-X · SYN-NORTH');

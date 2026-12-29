@@ -1135,3 +1135,24 @@
 @media (max-width: 540px) {
   .ops .pipeline-status { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 10px; }
 }
+.patient-registry .enrollment-guide {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+  margin: 8px 20px 16px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #eff5ff;
+  overflow-wrap: anywhere;
+}
+.patient-registry .enrollment-guide fieldset {
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.patient-registry .enrollment-guide .registry-fields { padding: 0 0 12px; }
+.patient-registry .enrollment-guide .claim-button { margin: 0; justify-content: center; width: min(100%, 20rem); min-height: 44px; }
+.ops .patient-registry .enrollment-confirm { display:flex; align-items:flex-start; gap:10px; }
+.ops .patient-registry .enrollment-confirm input { width:20px; height:20px; flex:none; margin:0; }
+.patient-registry .enrollment-guide legend { margin-bottom: 10px; padding: 0; }

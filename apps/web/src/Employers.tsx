@@ -1,16 +1,10 @@
-import {
-  immediateCommand,
-  useWorkspaceEvidence,
-  useWorkspaceSubmit,
-  saveDirectoryChange,
-} from './commandAccess.js';
+import { useEmployerDirectory } from './useEmployerDirectory.js';
 import { planRouteGap } from '@rez-claims/domain/routing-preview';
 import { EmployerReadiness } from './EmployerReadiness.js';
 import { EnrollmentHistory } from './EnrollmentHistory.js';
 import { RegisteredRoute } from './RegisteredRoute.js';
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { EmployerChange, EmployerDirectory, type Operator } from '@rez-claims/contracts';
+import { EmployerChange, type Operator } from '@rez-claims/contracts';
 
 function field(name: string, label: string, value: string) {
   return (
@@ -45,45 +39,13 @@ export function Employers({
   batch,
   selection,
 }: Pick<React.ComponentProps<typeof RegisteredRoute>, 'batch' | 'selection'> & { role: Operator }) {
-  const submitAction = useWorkspaceSubmit();
-  const client = useQueryClient();
   const [forms, setForms] = useState('');
   const [selected, select] = useState('');
   const [error, setError] = useState('');
-  const key = ['operations', 'employers'];
-  const { read: readEvidence } = useWorkspaceEvidence();
-  const directory = useQuery({
-    queryKey: key,
-    queryFn: async () => {
-      const response = await readEvidence('/api/employers');
-      if (response.status === 409) throw Error('employer_history');
-      if (!response.ok) throw Error();
-      return EmployerDirectory.parse(await response.json());
-    },
-    retry: false,
-  });
-  const save = useMutation({
-    ...immediateCommand,
-    mutationFn: async (change: EmployerChange) => {
-      const res = await saveDirectoryChange(submitAction, 'operations', change);
-      if (res.status === 409 && (await res.json()).reason === 'employer_history') {
-        await client.invalidateQueries({ queryKey: key });
-        throw Error('Verify employer history before saving.');
-      }
-      if (!res.ok)
-        throw Error(
-          res.status === 409
-            ? 'Save conflict. Check for a duplicate group, overlapping dates or a plan without a route for the whole period. Refresh and verify the history.'
-            : 'Unable to save. Check your administrator session.',
-        );
-    },
-    onSuccess: async (_, change) => {
-      await client.invalidateQueries({ queryKey: key });
-      setForms('');
-      select(change.group);
-    },
-    onError: (e) => setError(e.message),
-  });
+  const { directory, save } = useEmployerDirectory((change) => {
+    setForms('');
+    select(change.group);
+  }, setError);
   if (directory.isError)
     return (
       <p role="alert">
