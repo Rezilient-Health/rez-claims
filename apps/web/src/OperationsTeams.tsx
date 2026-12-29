@@ -33,15 +33,15 @@ export function taskView(task: ReturnType<typeof claimTasks>[number]): TeamView 
     case 'reviewer': return 'Claims Review';
     case 'benefits': return 'Benefits';
     case 'admin':
-      return task.stage === 'Intake' || task.stage === 'Remittance' ? 'Integration' : 'Operations';
+      return task.setup || task.stage === 'Intake' || task.stage === 'Remittance' ? 'Integration' : 'Operations';
     default: return null;
   }
 }
 
-export function teamCounts(rows: CaseRow[]) {
+export function teamCounts(rows: CaseRow[], tasks: (row: CaseRow) => ReturnType<typeof claimTasks> = claimTasks) {
   const counts = new Map<TeamView, number>();
   for (const row of rows) {
-    for (const team of new Set(claimTasks(row).map(taskView)))
+    for (const team of new Set(tasks(row).map(taskView)))
       if (team) counts.set(team, (counts.get(team) ?? 0) + 1);
   }
   return counts;

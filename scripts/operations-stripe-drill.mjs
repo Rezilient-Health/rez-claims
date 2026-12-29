@@ -416,10 +416,12 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     if (setup) {
       await page.setViewportSize({ width: 1600, height: 950 });
       await page.goto('http://127.0.0.1:' + web.httpServer.address().port + '/runs?batch=' + batch + '&claim=' + id);
-      const card = page.locator('.claim-finance');
+      await page.getByText('Payment on hold · Finance').waitFor();
+      assert.equal(await page.locator('.claim-finance .payment-settings').count(), 0);
+      await page.getByRole('link', {name:'Open payment configuration'}).click();
+      const card = page.locator('.payment-settings');
       for (const width of [1600, 390]) {
         await page.setViewportSize({ width, height: 950 });
-        if (width === 390) await page.locator('button.local-launch').click();
         if (width === 1600) await card.getByRole('button', {name: 'Check readiness'}).click();
         assert.equal(await card.getByRole('checkbox').count(), 0);
         await card.getByText(/Payment stays on hold/).waitFor();
@@ -429,6 +431,8 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
       }
       await card.getByRole('button', {name:'Confirm verification'}).click();
       await card.getByText('Verified', {exact:true}).waitFor();
+      await page.goto(new URL('/operations?tab=Claims&view=Integration',page.url()).href);
+      await page.getByRole('region', { name:'Payment connection queue' }).getByText('Activate verified connection').waitFor();
       assert.equal(mock.deposits + mock.transfers.length + mock.payouts.length, 0);
       return;
     }

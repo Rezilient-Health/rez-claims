@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { SetupAdvice, setupDiagnostics, paymentChecks as required, paymentReadiness, setupChecklist, PaymentSetupBoard, type PaymentSetupCommand, localFundingExample } from '@rez-claims/contracts';
 import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
@@ -28,10 +29,10 @@ const guidance = {
   select: 'New reservations will use this connection. Existing payments stay with their original bank.',
   disable: 'This pauses new use and access to pending payments. Reconnection requires a new test and Finance review.',
 };
-export function usePaymentBoard(queryKey: string[]) {
+export function usePaymentBoard(queryKey: string[], enabled = true) {
   const { read, confirm } = useWorkspaceEvidence();
   return useQuery({
-    queryKey, gcTime: 0, refetchInterval: 60000,
+    queryKey, enabled, gcTime: 0, refetchInterval: 15000,
     retry: (failures, error) => failures === 0 && error instanceof TemporaryReadFailure,
     retryDelay: 750,
     queryFn: async ({ signal }) => {
@@ -51,14 +52,17 @@ class TemporaryReadFailure extends Error {}
 
 export function PaymentIntegrations({ role }: { role: 'finance' | 'admin' }) {
   const query = usePaymentBoard(['payment-integrations', role]);
-  return <PaymentSetupPanel role={role} query={query} />;
+  const [params] = useSearchParams();
+  const selected = params.get('connection') ?? '';
+  return <PaymentSetupPanel key={selected} initial={selected} role={role} query={query} />;
 }
 
-export function PaymentSetupPanel({ role, connection, query }: {
+export function PaymentSetupPanel({ role, connection, query, initial }: {
+  initial?: string;
   role: 'finance' | 'admin'; connection?: string; query: ReturnType<typeof usePaymentBoard>;
 }) {
   const submit = useWorkspaceSubmit();
-  const [selected, pick] = useState('');
+  const [selected, pick] = useState(initial ?? '');
   const list = { data: query.data?.rows, refetch: query.refetch, isFetching: query.isFetching, isError: query.isError };
   const update = useMutation({
     ...immediateCommand,
@@ -105,7 +109,7 @@ export function PaymentSetupPanel({ role, connection, query }: {
           </label>}
         </div>}
         {update.isError && <p role="alert">Update unconfirmed. Review the latest status and your role before trying again.</p>}
-        {connection && !row && <p role="alert">Payment account unavailable. Refresh the claim.</p>}
+        {(connection || selected) && !row && <p role="alert">Payment account unavailable. Refresh the connection list.</p>}
         {row && <Connection key={[row.id, row.revision, row.profileRevision, row.available, row.independent, role, query.data?.diagnostic, update.failureCount].join(':')}
           focused={!!connection} diagnostic={!!query.data?.diagnostic} row={row} finance={role === 'finance'} busy={busy} save={update.mutate} />}
       </>}
@@ -230,7 +234,7 @@ function Connection({ row, finance, busy, save, diagnostic, focused }: {
         </div>
       </> : <>
         {stripeReview ? <p>Check the payer balance, provider and bank automatically. No funds move.</p>
-          : !focused && row.status !== 'failed' ? <ol aria-label="Setup checklist">
+          : !row.stripe && !focused && row.status !== 'failed' ? <ol aria-label="Setup checklist">
           {instructions.map(line => <li key={line}>{line}</li>)}
         </ol> : <p>{blocked ? 'Keep affected payments on hold.' : conflict ? instructions[1]
           : action ? guidance[action] : instructions[0]}</p>}

@@ -16,7 +16,7 @@ import {
   claimAccount,
   ConnectionRetry,
 } from './OperationsPayout.js';
-import { PaymentSetupPanel } from './PaymentIntegrations.js';
+import { setupHold } from './paymentRouting.js';
 import { money } from './demoModel.js';
 
 type Props = ComponentProps<typeof OperationsPayout> & { children: ReactNode };
@@ -41,19 +41,21 @@ function Account({ role, children, ...props }: Props & { role: 'finance' | 'admi
   if (route.isError) return <ConnectionRetry retry={route.refetch} busy={route.isFetching} />;
   if (route.isPending) return <p role="status">Checking the claim’s payment account…</p>;
   const row = claimAccount(route, props);
-  if (!row?.stripe) return children;
-  if (
-    (!row.current || role === 'admin') &&
-    !row.stripe.bound &&
-    row.stripe.enabled &&
-    props.claim.payment === 'NONE'
-  ) {
+  const hold = props.claim.payment === 'NONE' && setupHold(route.data.rows, props.batch.id, props.claim.id);
+  if (hold) {
+    const mine = role === (hold.owner === 'Finance' ? 'finance' : 'admin');
     return (
-      <div className="claim-finance" role="region" aria-label="Claim actions">
-        <PaymentSetupPanel role={role} connection={row.id} query={route} />
-      </div>
+      <section className="claim-finance payment-hold" role="status">
+        <strong>Payment on hold · {hold.owner}</strong>
+        <p>{hold.title === 'Activate verified connection'
+          ? 'The connection is verified. Integration needs to activate it for payments.'
+          : hold.owner + ' must complete payment setup.'} The claim stays approved.</p>
+        {mine && <Link className="claim-button" to={hold.url}>Open payment configuration</Link>}
+        <button className="claim-button" disabled={route.isFetching} onClick={() => route.refetch()}>Refresh status</button>
+      </section>
     );
   }
+  if (!row?.stripe) return children;
   if (role === 'admin') return children;
   return <VerifiedPayment {...props} query={route} />;
 }

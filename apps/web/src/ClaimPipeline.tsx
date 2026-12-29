@@ -6,12 +6,11 @@ import { reasons, label, human } from './ReviewReason.js';
 const states = ['In progress', 'On hold', 'Escalated', 'Rejected', 'Complete'] as const;
 type State = typeof states[number];
 
-export function pipelineEntry(row: CaseRow) {
-  const tasks = claimTasks(row);
+export function pipelineEntry(row: CaseRow, tasks = claimTasks(row)) {
   const issues = reasons(row).filter(reason => reason !== 'Escalated');
   const state: State = row.escalated ? 'Escalated'
     : row.claim === 'REJECTED' ? 'Rejected'
-    : row.claim === 'HELD' || issues.length > 0 ? 'On hold'
+    : tasks.some(t => t.setup) || row.claim === 'HELD' || issues.length > 0 ? 'On hold'
     : tasks.every(task => task.stage === 'Complete') && tasks.length > 0 ? 'Complete'
     : 'In progress';
   const assigned = row.owner && !tasks.some(t => t.team?.toUpperCase() === row.owner)

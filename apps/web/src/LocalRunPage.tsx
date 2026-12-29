@@ -936,7 +936,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <p role="alert">Role unavailable. Claim actions are paused.</p>
                       )}
                       {session.data && !session.isError && (
-                        <TaskPanel claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
+                        <TaskPanel paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
                       )}
                     </JourneyHeader>
                   </section>

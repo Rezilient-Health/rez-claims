@@ -1,7 +1,8 @@
 import { Queue } from './Queue.js';
 import { FinanceQueue } from './ClaimFinance.js';
 import { OperationsPayout } from './OperationsPayout.js';
-import { PaymentIntegrations } from './PaymentIntegrations.js';
+import { setupHold, routeTasks } from './paymentRouting.js';
+import { PaymentIntegrations, usePaymentBoard } from './PaymentIntegrations.js';
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
@@ -274,14 +275,26 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const rows = data?.rows ?? [];
   const mixed = useMixedAssignments(data?.role);
   const mixedCount = mixed.allowed && mixed.query.isSuccess ? mixed.query.data.rows.length : 0;
+  const checkSetup = paymentIntegrations && (data?.role === 'admin' || data?.role === 'finance') && tab !== 'Settings';
+  const board = usePaymentBoard(['operations','payment-routing',data?.role ?? ''], checkSetup);
+  const holds = useMemo(() => {
+    const map = new Map<string, NonNullable<ReturnType<typeof setupHold>>>();
+    if (checkSetup && board.isSuccess) for (const r of data?.rows ?? []) {
+      if (r.claim !== 'APPROVED' || r.payment !== 'NONE') continue;
+      const hold = setupHold(board.data.rows, r.batch, r.id);
+      if (hold) map.set(r.id,hold);
+    }
+    return map;
+  }, [checkSetup, board.isSuccess, board.data, data]);
+  const tasksFor = (r: CaseRow) => routeTasks(claimTasks(r), holds.get(r.id));
   const counts = useMemo(() => {
-    const result = teamCounts(data?.rows ?? []);
+    const result = teamCounts(data?.rows ?? [], tasksFor);
     if (data && mixedCount) {
       const home = teamView(data.role, null);
       result.set(home, (result.get(home) ?? 0) + mixedCount);
     }
     return result;
-  }, [data, mixedCount]);
+  }, [data, mixedCount, holds]);
   const focus = rows.find((c) => c.id === params.get('claim'));
   const paymentFocus =
     tab === 'Payments' && (!!params.get('claim') || params.getAll('claim').length > 1);
@@ -471,7 +484,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const pipeline = tab === 'Claims' && view === 'All teams' && !requestedRun;
   const candidates = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
-      (!scoped || claimTasks(r).some(t => taskView(t) === view)) &&
+      (!scoped || tasksFor(r).some(t => taskView(t) === view)) &&
       (tab !== 'Exceptions' || !owner || exceptionTeams(r).includes(owner)) &&
       (!params.get('run') || focus || r.batch === params.get('run')) &&
       (!status ||
@@ -498,7 +511,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
-  const entries = new Map(pipeline ? candidates.map(r => [r.id, pipelineEntry(r)] as const) : []);
+  const entries = new Map(pipeline ? candidates.map(r => [r.id, pipelineEntry(r, tasksFor(r))] as const) : []);
   const list = pipeline && pipelineState ? candidates.filter(r => entries.get(r.id)?.state === pipelineState) : candidates;
   const selection = (
     <select
@@ -587,6 +600,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       }
     />
   );
+  const setupItems = [...holds.entries()].filter(([, h]) => h.owner === view);
   function resetTab() {
     selectPipeline('');
     turn(0);
@@ -606,6 +620,15 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       <OperationsTeams tab={tab} view={view} visible={visibleTabs} reset={resetTab}
         navigate={navigate} counts={counts} stale={index.isError}
         pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
+      {checkSetup && board.isError && <p role="alert">Payment routing unavailable. Refresh before reviewing queue ownership.</p>}
+      {!stale && !requestedRun && (tab === 'Claims' || tab === 'Payments') && setupItems.length > 0 &&
+        <section className="panel finance-inbox" aria-label="Payment connection queue">
+          <h2>Payment setup · {setupItems.length} on hold</h2>
+          {setupItems.map(([id,h]) => <Link key={id}
+            to={role === (h.owner === 'Integration' ? 'admin' : 'finance') ? h.url : review(rows.find(r => r.id === id)!)}>
+            <strong>{short(id).toUpperCase()}</strong><span>{h.title}</span>
+          </Link>)}
+        </section>}
       <div className="op-line">
         <span>
           {settings.partner} · {role} · {runs.length} runs · {rows.length} claims in runs
@@ -1169,9 +1192,9 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                   <div className="operations-claims">
                     {list.slice(page * 12, page * 12 + 12).map(r => {
                       const entry = entries.get(r.id);
-                      const tasks = entry?.tasks ?? claimTasks(r);
+                      const tasks = entry?.tasks ?? tasksFor(r);
                       const relevant = scoped ? tasks.filter(t => taskView(t) === view) : tasks;
-                      const state = r.escalated ? 'Escalated' : r.claim === 'HELD' ? 'On hold'
+                      const state = r.escalated ? 'Escalated' : holds.has(r.id) || r.claim === 'HELD' ? 'On hold'
                         : r.claim === 'REVIEW' ? 'Ready for review' : human(r.claim);
                       return (
                         <ClaimEvent key={r.id} row={r} at={r.at}
@@ -1428,7 +1451,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
-          {role === 'finance' && !requestedRun && !stale && <FinanceQueue rows={outstanding} />}
+          {role === 'finance' && !requestedRun && !stale && <FinanceQueue rows={board.isSuccess || !checkSetup ? outstanding.filter(r => !holds.has(r.id)) : []} />}
           <div className="finance-toolbar">
             <h2>Payment batches</h2>
             {selection}

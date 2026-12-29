@@ -26,7 +26,7 @@ export const phases = [
   'Complete',
 ] as const;
 type Team = keyof typeof teamNames;
-type Task = { stage: (typeof phases)[number]; team: Team | null; title: string };
+type Task = { setup?: boolean; stage: (typeof phases)[number]; team: Team | null; title: string };
 type LocalClaim = LocalRuns[number]['claims'][number];
 type State = Pick<
   CaseRow,

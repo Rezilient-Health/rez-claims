@@ -1,4 +1,6 @@
 import type { LocalRuns, Operator } from '@rez-claims/contracts';
+import { setupHold, routeTasks } from './paymentRouting.js';
+import { usePaymentBoard } from './PaymentIntegrations.js';
 import { Icon } from './Icon.js';
 import { claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
 import { traceBlocked } from './ReservationGroups.js';
@@ -7,14 +9,18 @@ export function TaskPanel({
   claim,
   batch,
   role,
-  currentStep,
+  currentStep, paymentIntegrations,
 }: {
   claim: Batch['claims'][number];
   batch: Batch;
   role: Operator;
-  currentStep: string;
+  currentStep: string; paymentIntegrations?: boolean;
 }) {
-  const tasks = claimTasks(claim, traceBlocked(batch, claim.id), localLedgerHold(claim, batch));
+  const board = usePaymentBoard(['operations','payout',batch.id,claim.id],
+    !!paymentIntegrations && !batch.s3Demo && ['admin','finance'].includes(role) &&
+    claim.claim === 'APPROVED' && claim.payment === 'NONE');
+  const hold = board.isSuccess && claim.payment === 'NONE' ? setupHold(board.data.rows, batch.id, claim.id) : undefined;
+  const tasks = routeTasks(claimTasks(claim, traceBlocked(batch, claim.id), localLedgerHold(claim, batch)), hold);
   return (
     <div className="claim-tasks" role="group" aria-label={'Viewing as ' + roleLabel(role)}>
       {tasks.sort((a, b) => Number(b.team === role) - Number(a.team === role)).map((t) => {
@@ -24,7 +30,7 @@ export function TaskPanel({
               <span>{tasks.length === 1 ? 'Owning role' : t.stage}</span>
               <strong>
                 <Icon name={t.team === 'automation' ? 'automation' : t.team === 'finance' ? 'bank' : 'person'} />
-                {teamNames[t.team]}
+                {t.setup ? hold?.owner : teamNames[t.team]}
               </strong>
             </>}
             {t.title !== currentStep && <span>{t.title}</span>}
