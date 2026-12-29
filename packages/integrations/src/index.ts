@@ -5,5 +5,5 @@ export { SyntheticBank } from './SyntheticBank.js';
 export { sftpLab } from './sftp-lab.mjs';
 export { mockBank, bankRouteLab } from './mock-bank.mjs';
 export { routeProbe } from './routeProbe.mjs';
-export { stripeSandbox } from './StripeSandbox.js';
+export { stripeSandbox, stripeClaimFixture } from './StripeSandbox.js';
 export {connectGateway, stripeVersion, type ConnectSettings, type TestOrder} from './StripeConnect.js';

@@ -1,9 +1,4 @@
-import {
-  parseSyntheticObject,
-  type BankPort,
-  type BankRecord,
-  type Payout,
-} from '@rez-claims/domain';
+import { parseSyntheticObject, type BankPort, type BankRecord, type Payout } from '@rez-claims/domain';
 
 type Settings = {
   key: string;
@@ -15,6 +10,34 @@ type Settings = {
 
 // Fixed sandbox transfer and optional payout. No claim or bank details from the browser.
 export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
+  return stripeTransport(config, send, 100);
+}
+
+// The scheduled-amount path is isolated from configured Stripe credentials.
+// It requires a fixture transport and has no default network implementation.
+export function stripeClaimFixture(payment: Payout, send: typeof fetch) {
+  const { clientReference, amountCents } = payment;
+  if (
+    !Number.isSafeInteger(amountCents) ||
+    amountCents <= 0 ||
+    typeof send !== 'function' ||
+    send === globalThis.fetch
+  )
+    throw Error('INVALID_TEST_TRANSFER');
+  return stripeTransport(
+    {
+      key: 'sk_test_' + 'x'.repeat(24),
+      account: 'acct_SyntheticOnly',
+      email: 'fixture@rezilienthealth.com',
+      testBank: 'ba_SyntheticOnly',
+      reference: clientReference,
+    },
+    send,
+    amountCents,
+  );
+}
+
+function stripeTransport(config: Settings, send: typeof fetch, cents: number) {
   const { key, account, email, reference, testBank } = config;
   if (
     typeof key !== 'string' ||
@@ -46,7 +69,7 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
     return parseSyntheticObject(new Uint8Array(await response.arrayBuffer()), 'signed');
   }
   function validate(payment: Payout) {
-    if (payment.amountCents !== 100 || payment.clientReference !== reference)
+    if (payment.amountCents !== cents || payment.clientReference !== reference)
       throw Error('INVALID_TEST_TRANSFER');
   }
   function verify(row: Record<string, unknown>): BankRecord {
@@ -54,7 +77,7 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
       row.object !== 'transfer' ||
       row.livemode !== false ||
       row.destination !== account ||
-      row.amount !== 100 ||
+      row.amount !== cents ||
       row.currency !== 'usd' ||
       row.transfer_group !== group ||
       row.reversed !== false ||
@@ -65,7 +88,7 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
       throw Error('UNVERIFIED_TEST_TRANSFER');
     return {
       clientReference: reference,
-      amountCents: 100,
+      amountCents: cents,
       bankReference: row.id,
       state: 'ACCEPTED',
     };
@@ -86,16 +109,11 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
       throw Error('CHECK_TEST_RECIPIENT');
     if (connected && recipient.payouts_enabled !== true) throw Error('PAYOUTS_DISABLED');
     const balance = await request('balance', undefined, connected);
-    if (
-      balance.object !== 'balance' ||
-      balance.livemode !== false ||
-      !Array.isArray(balance.available)
-    )
+    if (balance.object !== 'balance' || balance.livemode !== false || !Array.isArray(balance.available))
       throw Error('INVALID_TEST_BALANCE');
     const usd = balance.available.filter((r: { currency: string }) => r.currency === 'usd');
     if (!usd.length) return 0;
-    if (usd.length !== 1 || !Number.isSafeInteger(usd[0].amount))
-      throw Error('INVALID_TEST_BALANCE');
+    if (usd.length !== 1 || !Number.isSafeInteger(usd[0].amount)) throw Error('INVALID_TEST_BALANCE');
     return Math.max(0, usd[0].amount);
   }
   const bank: BankPort = {
@@ -114,13 +132,13 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
     },
     async submit(payment) {
       validate(payment);
-      if ((await availableCents()) < 100) throw Error('AWAITING_FUNDS');
+      if ((await availableCents()) < cents) throw Error('AWAITING_FUNDS');
       return verify(
         await request(
           'transfers',
           new URLSearchParams({
             currency: 'usd',
-            amount: '100',
+            amount: String(cents),
             destination: account,
             transfer_group: group,
           }),
@@ -134,7 +152,7 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
     if (
       row.object !== 'payout' ||
       row.livemode !== false ||
-      row.amount !== 100 ||
+      row.amount !== cents ||
       row.currency !== 'usd' ||
       row.destination !== testBank ||
       row.automatic !== false ||
@@ -198,7 +216,7 @@ export function stripeSandbox(config: Settings, send: typeof fetch = fetch) {
         await request(
           'payouts',
           new URLSearchParams({
-            amount: '100',
+            amount: String(cents),
             currency: 'usd',
             destination: testBank,
             method: 'standard',

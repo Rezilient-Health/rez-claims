@@ -17,6 +17,7 @@ import { createLocalClaims, paymentRuntime } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { operatorLab } from './operator-lab.mjs';
+import { verifyStripeSchedule } from './stripe-schedule-drill.mjs';
 import { checkTestTransport } from './payment-s3-rehearsal.mjs';
 
 const env = {
@@ -333,7 +334,10 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
           );
           await reserve(facility);
           await checkLedger(3, 52500, 0, 0, 0);
+          const stripeTotals = new Map();
           for (const { id, version } of [professional, facility]) {
+            const reserved = await current(id);
+            stripeTotals.set(id, await verifyStripeSchedule(reserved, cases[reserved.scenario]));
             await api.run('finance', { action: 'initiate', id, version: version + 2 });
             await assert.rejects(api.run('finance', { action: 'initiate', id, version: version + 2 }));
           }
@@ -391,6 +395,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
               );
             const output = outputs.get(id);
             const { doc } = output;
+            assert.equal(doc.summary.amount, stripeTotals.get(id));
             assert.deepEqual(
               settled.documents.find((d) => d.kind === '835'),
               doc,

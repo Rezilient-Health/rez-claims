@@ -4,6 +4,14 @@ Open [Operations → Payments](http://127.0.0.1:4311/operations?tab=Payments). I
 
 The default exercise needs no subscription, vendor login or external connection. The bank deliberately drops the initial reply. The API checks the original reference and shows acceptance only after matching the receipt. A local API restart clears this in-memory exercise. The full [Demo pipeline](http://127.0.0.1:4311/demo/pipeline) and claim payment register are independent.
 
+## Compare a scheduled payment locally
+
+The $1 connection check and merchant purchase remain separate from claim reimbursement. Run `node scripts/payment-runtime-drill.mjs` with the disposable test database. After reviewer approval and Finance reservation, the drill compares the professional and facility schedule entries, billed amounts, adjustments and payable cents. A local Stripe transport checks each transfer and payout against the reservation and the 835. It rejects insufficient funds, an attempted transfer of the billed amount and a payout differing by one cent. Lost replies recover by reference without another transfer.
+
+For a private schedule review file, run `node scripts/stripe-schedule-preview.mjs /path/to/review.json`. This optional check exercises positive, exact one-unit amounts for unflagged ASP, outpatient per-visit and inpatient per-case or per-diem rows. It prints aggregate counts only. Flagged, fractional-cent, percentage, unsupported and zero amounts stay out. This checks amount handling only. It does not price a claim, select a contract or establish the meaning of a rate.
+
+Both checks use in-memory Stripe responses with fixture credentials. No private rates, claim information or funds leave the machine. Hosted sandbox testing is pending. Before repeating the approved synthetic claim examples there, verify the sandbox destination, funding and separate transfer and payout confirmations. Keep the direct purchase fee outside the claim calculation.
+
 ## Optional Stripe Connect sandbox
 
 This exercises Stripe API authentication and a human confirmation for a fixed USD 1.00 test transfer to a connected account. The account email is a recipient check. It does not authenticate the employee or route the transfer. The application sends no email. Stripe acceptance does not prove ACH delivery or bank settlement. The exercise cannot reserve a claim, post a ledger entry, trigger an 835 or release real funds.
