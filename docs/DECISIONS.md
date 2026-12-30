@@ -6,6 +6,10 @@ Richard confirmed the local integration direction on December 16, 2026. The prod
 
 See the [open risk register](RISK_REGISTER.md) and [scope review](SCOPE_REVIEW.md). Record formal decisions here with the relevant risk ID.
 
+## December 30 · Eligibility review boundary
+
+R10 and R15 remain open. Integration needs the partner response deadline and permitted codes. Benefits and Claims needs authoritative membership and group evidence. Hold uncertain matches. Preserve prior acceptance and use the agreed follow-up procedure for late discoveries. See the [proposed intake branch](workflows/claim-disposition.md).
+
 ## Finance and posting authority
 
 December 28 · RP-1750 · Hosted Stripe testing remains on hold. Finance and Integrations should repeat the same approved professional and facility examples in the sandbox once the test recipient, destination, funding, return host and permissions are verified. Use each claim’s fee-schedule payable amount. A merchant application fee applies only to a separate checkout test. No test fee or production payment provider has been chosen. Contracting and Finance still need to confirm professional rounding and rate selection before those proposed values can drive pricing.

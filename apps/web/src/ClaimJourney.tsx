@@ -284,7 +284,7 @@ export function JourneyHeader({ claim: c, batch, children }: { claim: Claim; bat
         </span>
       </div>
       {children}
-      <div className={c.owner ? 'case-facts' : 'case-facts no-assignee'}>
+      <div className={c.owner && !c.approvalAuditIssue ? 'case-facts' : 'case-facts no-assignee'}>
         <div>
           Billed<b>{c.submission ? money(c.submission.billedCents) : '—'}</b>
         </div>
@@ -304,7 +304,7 @@ export function JourneyHeader({ claim: c, batch, children }: { claim: Claim; bat
                   : 'Check required'}
           </b>
         </div>
-        {c.owner && <div>Assigned to<b>{human(c.owner)}</b></div>}
+        {c.owner && !c.approvalAuditIssue && <div>Assigned to<b>{human(c.owner)}</b></div>}
       </div>
     </>
   );

@@ -4,6 +4,10 @@
 
 **Working draft for partner review.** No production identifiers, approved payer designation or partner sign-off are recorded here.
 
+## Member checks before acceptance
+
+Confirm [wrong-payer handling](RISK_REGISTER.md#wrong-payer-decision) separately for 837P and 837I. Establish whether manual review can finish within the response window, who issues the 277CA, and the permitted codes. Test a mixed transaction with independent claim outcomes. Keep the proposed rejection disabled until agreed. A file-level acknowledgment alone does not establish claim acceptance.
+
 ## Receipt history on restart
 
 Apply the receipt history and control lineage migrations before starting the updated workers. They add read-only comparisons and indexes without relabeling old receipts. A successful archive write alone cannot prove a safe retry.

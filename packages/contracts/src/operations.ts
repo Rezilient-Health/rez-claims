@@ -35,7 +35,7 @@ export function ownsEscalation(role: Operator, owner: string | null) {
   );
 }
 export function allowed(role: Operator, action: string) {
-  if (action === 'review_payout') return role === 'finance';
+  if (action === 'review_payout' || action === 'flag_audit') return role === 'finance';
   if (role === 'pricing' || role === 'benefits') return action === 'review_update' || action === 'investigation_step';
   const permission = ['approve', 'resolve', 'review_update', 'investigation_step', 'propose_line'].includes(action)
     ? 'reviewer'
@@ -233,6 +233,7 @@ export const Overview = z.object({
       reassessmentPending: z.boolean().optional(),
       comparisonIssue: z.boolean().optional(),
       approvalAuditIssue: z.boolean().optional(),
+      auditReferredAt: z.iso.datetime().optional(),
       ledgerIssue: z.boolean().optional(),
       ledgerWait: z.boolean().optional(),
       bankIssue: z.boolean().optional(),

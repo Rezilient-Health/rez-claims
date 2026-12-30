@@ -1,4 +1,5 @@
 import { reservationAudit, sandboxSigner } from './reservationAudit.js';
+import { reviewStatements } from '@rez-claims/contracts';
 import { syntheticApprover } from '@rez-claims/domain';
 import { Prisma } from './generated/prisma/client.js';
 
@@ -71,8 +72,11 @@ export async function bankFindings(
     : 'claim' in scope
       ? Prisma.sql`AND c.id=${scope.claim}::uuid`
       : Prisma.sql`AND c.batch_id=ANY(${scope.batches}::uuid[])`;
-  const rows = await tx.$queryRaw<{ id: string; audit_issue: boolean }[]>`
-    SELECT c.id, approval.valid IS NOT TRUE AS audit_issue FROM local_claims c
+  const rows = await tx.$queryRaw<{ id: string; audit_issue: boolean; referred_at: Date | null }[]>`
+    SELECT c.id, approval.valid IS NOT TRUE AS audit_issue,
+      (SELECT max(ref.at) FROM audit_events ref WHERE ref.entity='local_claim'
+        AND ref.entity_id=c.id AND ref.action='APPROVAL_AUDIT_REFERRED') AS referred_at
+    FROM local_claims c
     LEFT JOIN local_events a ON a.claim_id=c.id AND a.action='APPROVE'
     LEFT JOIN local_events r ON r.claim_id=c.id AND r.action='RESERVE'
     LEFT JOIN local_events i ON i.claim_id=c.id AND i.action='INITIATE'
@@ -84,7 +88,21 @@ export async function bankFindings(
     LEFT JOIN local_events pr ON pr.claim_id=c.id AND pr.action='PAYOUT_REVIEWED'
     LEFT JOIN local_bank_dispatch d ON d.claim_id=c.id
     CROSS JOIN LATERAL (
-      SELECT (${reservationAudit}) AND (d.claim_id IS NULL OR EXISTS (
+      -- A reservation may predate mandatory review signatures. Surface missing
+      -- evidence before offering payout, without synthesizing a signed return.
+      SELECT (${reservationAudit}) AND (c.claim_state <> 'APPROVED' OR NOT EXISTS (
+        SELECT FROM local_review_actions h
+        LEFT JOIN audit_events e ON e.entity_id=h.claim_id AND e.review_revision=h.revision
+        LEFT JOIN local_review_confirmations fc ON fc.claim_id=h.claim_id AND fc.revision=h.revision
+        WHERE h.claim_id=c.id AND (
+          h.audit_expected AND e.id IS NOT NULL AND e.entity='local_claim' AND e.at=h.at
+          AND e.review_digest=review_fingerprint(h,e)
+          AND CASE WHEN h.action='RETURN' THEN e.action='REVIEW_RETURN' AND fc.event_id=e.id
+            AND (fc.statement=${reviewStatements.CLAIM_EVIDENCE}
+              OR (h.acting_role='PRICING' AND fc.statement=${reviewStatements.SERVICE_RATE}))
+            ELSE fc.event_id IS NULL END
+        ) IS NOT TRUE
+      )) AND (d.claim_id IS NULL OR EXISTS (
         SELECT FROM audit_events reviewer WHERE reviewer.entity='local_claim'
           AND reviewer.entity_id=c.id AND reviewer.action='APPROVE'
           AND (reviewer.employee_id<>d.employee_id OR d.employee_id IN (${sandboxSigner})))) AS valid
@@ -165,6 +183,8 @@ export async function bankFindings(
     ) IS NOT TRUE`;
   return {
     issues: new Set(rows.map((r) => r.id)),
+    auditReferrals: new Map(rows.flatMap(r => r.audit_issue && r.referred_at
+      ? [[r.id, r.referred_at.toISOString()] as const] : [])),
     approvalAudit: new Set(rows.filter((r) => r.audit_issue).map((r) => r.id)),
   };
 }

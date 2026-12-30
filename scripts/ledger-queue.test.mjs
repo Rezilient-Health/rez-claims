@@ -121,3 +121,25 @@ test('only the matching active payment route releases a new reservation to Finan
   const reserved = claimTasks({ ...approved, payment: 'RESERVED' });
   assert.deepEqual(routeTasks(reserved, hold([])), reserved);
 });
+
+test('unresolved evidence stays actionable even on settled and reconciled claims', async () => {
+  const { investigationStep } = await import('../apps/web/src/claimTasks.ts');
+  for (const payment of ['RESERVED', 'INITIATED', 'SETTLED', 'RECONCILED']) {
+    for (const issue of ['missingBatchApproval', 'missingPaymentActor', 'approvalAuditIssue']) {
+      const tasks = claimTasks({ ...claim, payment, remit: 'ACKNOWLEDGED', docs: [], [issue]: true });
+      assert.equal(tasks[0].team, 'finance');
+      assert.match(investigationStep(tasks[0].title, []), /approval/);
+      assert.equal(tasks.some(t => t.stage === 'Complete'), false);
+    }
+  }
+  const held = { ...claim, claim: 'HELD', payment: 'NONE', remit: 'NONE', docs: [],
+    reasons: ['CODE_NOT_ON_SCHEDULE', 'PRICING_REQUIRED'] };
+  for (const escalated of [false, true]) {
+    const [task] = claimTasks({ ...held, escalated, owner: escalated ? 'PRICING' : null });
+    assert.equal(task.team, escalated ? 'pricing' : 'reviewer');
+    assert.match(investigationStep(task.title, held.reasons), /unpaid/);
+    const [first] = claimTasks({ ...held, escalated, referenceIssues: ['SUBMISSION_MISMATCH'] });
+    assert.match(investigationStep(first.title, held.reasons), /archived 837/);
+  }
+  assert.equal(investigationStep('Investigate hold', ['ZERO_PAY_REVIEW']), undefined);
+});

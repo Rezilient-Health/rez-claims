@@ -246,6 +246,20 @@ await browserSandbox((lab) =>
       await item.tap();
       await openActions();
       await hold.waitFor({ timeout: 8000 });
+      const priorAttempts = attempts;
+      await button('Flag for Operations').tap();
+      await button('Cancel').tap();
+      assert.equal(commands.length, 0);
+      await button('Flag for Operations').tap();
+      await button('Confirm handoff').tap();
+      await page.getByText('Blocked pending Operations', { exact: true }).waitFor();
+      await openActions();
+      await hold.getByText(/Flagged for Operations/).waitFor();
+      assert.deepEqual(commands.map(c => c.action), ['flag_audit']);
+      assert.equal(attempts, priorAttempts);
+      assert.equal(await button('Flag for Operations').count(), 0);
+      assert.equal(await button('Initiate payout').count(), 0);
+      await checkPhonePanel(page, hold);
       await alterRejection('MISSING', 'RESERVE');
       assert.deepEqual(await auditAlerts(), ['Bank payout rejected']);
       assert.deepEqual(await work('APPROVAL_AUDIT_CONFLICT'), []);
@@ -264,6 +278,7 @@ await browserSandbox((lab) =>
       await tasks.getByText('Review rejected payout', { exact: true }).waitFor({ timeout: 8000 });
       await button('Audit trail').tap();
       const audit = page.getByRole('dialog', { name: 'Claim audit trail' });
+      await audit.getByText(/Finance flagged approval records for Operations/).waitFor();
       await audit.getByText('Bank instruction authorized', { exact: true }).waitFor();
       await audit.getByText('Bank rejection recorded', { exact: true }).waitFor();
       await audit.getByText(/Funds remain reserved/).waitFor();

@@ -1,3 +1,4 @@
+import { claimTasks, investigationStep } from './claimTasks.js';
 import { PayerFunding } from './PayerFunding.js';
 import { usePaymentBoard } from './PaymentIntegrations.js';
 import { QueueNavigation } from './queueNavigation.js';
@@ -130,13 +131,18 @@ export function FinanceQueue({ rows, history, connections, run, holds, routingPe
     ? [[c.account + '/' + c.stripe.claim, c.stripe] as const] : []));
   const receipt = (r: CaseRow) => routes.get(r.batch + '/' + r.id);
   const sandbox = [...rows, ...history].filter(r => receipt(r)?.offline === false);
-  const source = view === 'history' ? history : view === 'stripe' ? sandbox : rows;
-  const title = view === 'history' ? 'Payment history' : view === 'stripe' ? 'Stripe sandbox' : 'Outstanding claims';
+  const investigations = [...rows, ...history].filter(r =>
+    claimTasks(r).some(t => investigationStep(t.title, r.reasons)));
+  const source = view === 'audit' ? investigations : view === 'history' ? history : view === 'stripe' ? sandbox : rows;
+  const title = view === 'audit' ? 'Audit review' : view === 'history' ? 'Payment history' : view === 'stripe' ? 'Stripe sandbox' : 'Outstanding claims';
   const matches = source.filter(r => (!selected || r.batch === run) &&
     (r.id.toLowerCase().startsWith(search) || r.batch.toLowerCase().startsWith(search)));
   const total = matches.some(r => r.amount === null) ? 'Total unavailable'
     : money(matches.reduce((n,r) => n + (r.amount ?? 0), 0));
   function stage(r: CaseRow) {
+    const audit = claimTasks(r).find(t => investigationStep(t.title, r.reasons));
+    if (r.approvalAuditIssue && r.auditReferredAt) return 'Pending Operations';
+    if (audit) return audit.title;
     if (r.returned) return 'Returned · Review';
     const hold = holds.get(r.id);
     if (hold) return 'Blocked · ' + hold.owner;
@@ -161,6 +167,7 @@ export function FinanceQueue({ rows, history, connections, run, holds, routingPe
       <select aria-label="Payment view" value={view} onChange={e => {setView(e.target.value); setLimit(10);}}>
         <option value="open">Outstanding</option>
         <option value="history">Payment history</option>
+        <option value="audit">Audit review ({investigations.length})</option>
         {(sandbox.length > 0 || view === 'stripe') && <option value="stripe">Stripe sandbox</option>}
       </select>
       <input type="search" aria-label="Find approved claim" placeholder="Claim or run ID" value={filter}

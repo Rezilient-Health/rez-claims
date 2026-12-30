@@ -215,6 +215,12 @@ export const LocalCommand = z.discriminatedUnion('action', [
     failedAt: z.iso.datetime(),
   }),
   z.strictObject({
+    action: z.literal('flag_audit'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    confirmed: z.literal(true),
+  }),
+  z.strictObject({
     action: z.literal('review_payout'),
     id: z.uuid(),
     version: z.int().nonnegative(),
@@ -492,6 +498,7 @@ export const LocalRuns = z.array(
         reassessmentPending: z.boolean().optional(),
         comparisonIssue: z.boolean().optional(),
         approvalAuditIssue: z.boolean().optional(),
+        auditReferredAt: z.iso.datetime().optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
         responseProblem: ResponseProblem.optional(),

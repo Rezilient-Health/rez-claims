@@ -47,7 +47,8 @@ export function ReplyChoice({ pending, sandbox, children }: {
   if (pending) return children(pending);
   if (sandbox) return <>{replies.map(children)}</>;
   const selected = replies.find(r => r === selection);
-  return <div className="role-fields">
+  return <details className="role-fields reply-evidence">
+    <summary>Test controls · Simulate gateway reply</summary>
     <label>Simulated 835 response
       <select value={selection} onChange={e => choose(e.target.value)}>
         <option value="">Choose a response</option>
@@ -57,5 +58,5 @@ export function ReplyChoice({ pending, sandbox, children }: {
       </select>
     </label>
     {selected && children(selected)}
-  </div>;
+  </details>;
 }

@@ -4,6 +4,10 @@
 
 December 23, 2026 · **Engineering scope active. Business decisions remain open.** [Risk register](RISK_REGISTER.md) · [Build order](BUILD_GOAL.md) · [Phase criteria](PHASES.md)
 
+## Acceptance coverage
+
+Use the [delivery order](BUILD_GOAL.md#delivery-order). Include a wrong-payer case distinct from a non-engaged member and a missing enrollment feed. Keep office and imaging encounters separate. Confirm outpatient pricing methodology, newborn routing and remittance authorship. Rehabilitation still needs partner steps and expected results.
+
 ## Decision requested
 
 Confirm the service boundary, owners and partner acceptance tests below. All five additions have local implementation or rehearsal evidence. The scope lanes link each item to its review. Their inclusion does not authorize deployment, business policy or new operational commitments. Ticket links identify related scope only.

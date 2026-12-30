@@ -10,7 +10,7 @@ import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
 import { TaskPanel, RoleStep } from './TaskPanel.js';
-import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
+import { ApprovalReview, ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
 import { ServiceEvidence } from './InvestigationEvidence.js';
 import { EvidenceCard } from './EvidenceCard.js';
@@ -81,6 +81,7 @@ const recovery: Record<IntakeStage, string> = {
 type Row = LocalRuns[number]['claims'][number];
 type Step = Exclude<
   LocalCommand['action'],
+  | 'flag_audit'
   | 'review_payout'
   | 'propose_line'
   | 'review_update'
@@ -169,6 +170,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
   const showActions = (claim: string) => setDrawer(claim ? { claim } : null);
   const [referenceVersion, setReference] = useState('');
   const [target, setTarget] = useState(new URLSearchParams(location.search).get('batch') ?? '');
+  const [auditClaim, setAuditClaim] = useState('');
   const [tools, toggle] = useState(false);
   const [showWork, show] = useState(false);
   const [work, setWork] = useState({ kind: 'ALL', hours: '0', page: '0' });
@@ -939,7 +941,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <p role="alert">Role unavailable. Claim actions are paused.</p>
                       )}
                       {session.data && !session.isError && (
-                        <TaskPanel paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
+                        <TaskPanel inspect={() => setAuditClaim(c.id)} paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
                       )}
                     </JourneyHeader>
                     {c.claim === 'APPROVED' && (finance || role === 'admin') &&
@@ -983,9 +985,15 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                   <div
                     role="region"
                     aria-label="Claim actions"
-                    className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}
+                    className={'next-step ' + (c.approvalAuditIssue ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
                   >
-                    <LocalGuidance
+                    {c.approvalAuditIssue ? <ApprovalReview
+                      key={[c.id, c.version, role, c.auditReferredAt].join('/')}
+                      claim={c} role={role} inspect={() => setAuditClaim(c.id)}
+                      disabled={mutation.isPending || query.isError || session.isError}
+                      refresh={() => query.refetch()}
+                      flag={() => mutation.mutate({ id: c.id, version: c.version, action: 'flag_audit', confirmed: true })}
+                    /> : <LocalGuidance
                       key={[
                         c.id,
                         c.version,
@@ -1051,7 +1059,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <p>The failure is technical. No pricing result is available for a specialist to verify.</p>
                       )}
                       </>}
-                    </LocalGuidance>
+                    </LocalGuidance>}
                     {(showAssistance || (manualZero && canAssist)) && assistance.control}
                     {!holdReason && balances && c.payment === 'NONE' && c.claim === 'APPROVED' && (
                       <p>
@@ -1166,7 +1174,6 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         )}
                       </aside>
                     )}
-                    {c.approvalAuditIssue && <ApprovalAuditHold role={role} />}
                     {c.bankIssue && (!c.approvalAuditIssue || unmatchedBank) && (
                       <aside role="alert">
                         {unmatchedBank ? (
@@ -1756,7 +1763,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <b>{state === 'NONE' ? 'Not started' : readable(state!)}</b>
                       </div>
                     ))}
-                    <ClaimAudit local={c} batch={batch} paymentIntegrations={!!paymentIntegrations} role={session.isError ? undefined : session.data} />
+                    <ClaimAudit control={{open: auditClaim === c.id, setOpen: show => setAuditClaim(show ? c.id : '')}} local={c} batch={batch} paymentIntegrations={!!paymentIntegrations} role={session.isError ? undefined : session.data} />
                   </div>
                 </div>
               </section>

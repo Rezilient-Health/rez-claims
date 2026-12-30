@@ -1,6 +1,12 @@
 # Phase plan
 
-**December 29 · RP-1750 · [#486](https://github.com/Rezilient-Health/rez-claims/pull/486) · awaiting_review**
+**December 30 · RP-1718 · Baseline reconciliation**
+
+[Delivery order](BUILD_GOAL.md#delivery-order) · [Claim disposition](workflows/claim-disposition.md) · [Approval evidence](OPERATIONS_WORKSPACE.md)
+
+The last verified main revision is `47c1466e` ([#489](https://github.com/Rezilient-Health/rez-claims/pull/489)). The Finance audit referral preserves the original hold and records a handoff to Operations. It cannot authorize a payout. Employee identity testing follows baseline validation. Business and partner acceptance remain open.
+
+### Earlier payment setup work · [#486](https://github.com/Rezilient-Health/rez-claims/pull/486)
 
 After role guidance, the [funding workflow](workflows/funding.md) routes unmatched payment accounts to Integration. Claims stay approved. Test with an unrelated payer, then verify the correct connection and activate it for new reservations. Review the funding diagram revision before acceptance. Next, validate role grants and the evidence available for assisted decisions. Live activation remains blocked.
 

@@ -1,6 +1,6 @@
 (() => {
   const groups = {
-    overview: ['platform', 'claims'],
+    overview: ['platform', 'claim-disposition', 'claims'],
     intake: ['exchange', 'intake', 'submission', 'duplicates'],
     coverage: ['enrollment', 'provider', 'benefit-comparison'],
     pricing: ['pricing', 'schedule-gates', 'plans'],

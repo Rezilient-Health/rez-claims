@@ -103,8 +103,33 @@ await sandbox((lab) =>
         const version = (await find()).version;
         if (action !== 'settle') {
           assert.equal((await lab.db.query(edit, [id, 'Different rate requested.'])).rowCount, 1);
+          if (action !== 'approve') {
+            const blocked = await find();
+            assert.equal(blocked.approvalAuditIssue, true);
+            assert.equal(blocked.bankIssue, true);
+            const queue = (await store.overview()).rows.find(row => row.id === id);
+            assert.equal(queue.approvalAuditIssue, true);
+            if (action === 'initiate') {
+              const flag = { action: 'flag_audit', id, version, confirmed: true };
+              await api.denied('reviewer', flag);
+              await assert.rejects(api.run('finance', { ...flag, version: version - 1 }), /command_conflict/);
+              await Promise.all([api.run('finance', flag), api.run('finance', flag)]);
+              const referred = await find();
+              assert.ok(referred.auditReferredAt);
+              assert.deepEqual({ ...referred, auditReferredAt: undefined }, { ...blocked, auditReferredAt: undefined });
+              const alerts = await store.alerts({ view: 'Operations', batch });
+              assert.ok(alerts.rows.some(r => r.claim === id && r.kind === 'Approval audit referral'));
+              assert.equal((await lab.db.query("SELECT * FROM audit_events WHERE entity_id=$1 AND action='APPROVAL_AUDIT_REFERRED'", [id])).rowCount, 1);
+            }
+          }
           await expectBlocked(role, action, version);
           await lab.db.query(edit, [id, proposal.reason]);
+          assert.ok(!(await find()).approvalAuditIssue);
+          if (action === 'initiate') {
+            assert.ok((await find()).auditReferredAt);
+            assert.ok(!(await store.alerts({ view: 'Operations', batch })).rows.some(r => r.claim === id && r.kind === 'Approval audit referral'));
+            await assert.rejects(api.run('finance', { action: 'flag_audit', id, version, confirmed: true }), /command_conflict/);
+          }
         }
         await api.run(role, {
           id,
