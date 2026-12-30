@@ -572,3 +572,19 @@ The comparison uses synthetic fixture identities and stored receipt metadata. A 
 ### Receipt checks
 
 The review queue and worklist flag patient link problems and hide unverified member identifiers. A receipt or archive conflict withholds the 837 preview. A registry disagreement alone leaves the verified submission available for comparison. Open **Patient and coverage** for the specific checks. Operations receipt links stay in Operations. See [Inspect a received 837](LOCAL_EVIDENCE.md#inspect-a-received-837) for field navigation and synthetic file limits.
+
+### Approval audit handoff
+
+Finance opens **View audit trail** to compare signed handoffs with approval, reservation and payout records. **Flag for Operations** requires confirmation. The referral records a timestamp and actor, keeps the original claim revision intact and appears in Operations alerts. A repeated request for the same claim cannot create a second referral. A note or referral never authorizes payment.
+
+```mermaid
+flowchart TD
+  A[Approval evidence fails verification] --> B[Finance checks signed records]
+  B --> C{Confirm referral?}
+  C -->|Cancel| B
+  C -->|Confirm| D[Operations alert and claim audit entry]
+  D --> E[Verify original records and recheck]
+  E -->|Still inconsistent| D
+  E -->|Verified| F[Clear referral alert and retain history]
+  F --> G[Evaluate remaining payment and remittance controls]
+```

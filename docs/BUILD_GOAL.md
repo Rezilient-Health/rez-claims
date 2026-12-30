@@ -10,6 +10,26 @@
 
 Continue from the [current handoff](STATUS.md) and preserve [all acceptance packages](PHASES.md). Apply the [eight delivery requirements](../agent-ref.md#claims-workflow-and-delivery-requirements) throughout. Use isolated synthetic tests and only newly created authorized objects under rez-claims-demo. Keep private data and workbooks out of Git and model prompts. No live inference, partner activation, real funds, unapproved pricing or implicit authority. Require human payment authorization.
 
+## Delivery order
+
+Keep all [77 work items](SCOPE_LANES.md) and [24 acceptance packages](PHASES.md). The sequence below governs delivery. Original lane numbers remain stable for traceability.
+
+| Phase | Deliverable | Evidence required |
+| --- | --- | --- |
+| 0 | Reconcile existing work | Reproduce holds, verify routing, preserve financial history and inventory test gaps |
+| 1 | Employee access | Disabled Okta connector, role and group boundaries, logout and recovery. Target January 4–8, 2027 for authorized tenant tests |
+| 2 | Partner acceptance tests | Eight scenarios across nine worksheets, independent expectations and explicit gaps |
+| 3 | Enrollment and routing | Dated eligibility, engagement, patient and dependent identity and component routing |
+| 4 | Rates and benefits | Independent professional and institutional calculations against versioned terms |
+| 5 | Investigation and disposition | Manual and assisted review, intake decisions, approved codes and balanced responses |
+| 6 | Employer funding | Isolated allocations, verified destinations, cleared funds and shortfall requests |
+| 7 | Finance payments | Authorized provider payout, bank evidence, failure recovery and ledger balance |
+| 8 | Exchange | Independent test pickup, acknowledgments, retry and per-claim remittance evidence |
+| 9 | Financial recovery | Posting, replacement, reversal and dispute reconciliation |
+| 10 | Reporting | Audience controls, audit exports, deadlines and escalation |
+| 11 | Pilot | Recovery, accessibility, training and end-to-end tests with and without assistance |
+| 12 | Launch review | Recheck employee access against final roles, approvals and rollback. Live cutover requires separate authorization |
+
 ## Payment integrations
 
 **RP-1750 · Lane 5.3 · Local checks passed, hosted testing deferred**
@@ -28,7 +48,7 @@ Apply these requirements within 5.1–5.3 and 5.10, retaining the original accep
 
 ## Engineering scope additions · December 21
 
-[Current scope and acceptance tests](SCOPE_REVIEW.md) and [risk register](RISK_REGISTER.md) extend the existing packages. Local evidence is under review across all lanes. [Contract decisions](DECISIONS.md#contract-evidence) remain open. Lane 1 coding ownership remains open. See the item-level ticket and acceptance package map in [Scope lanes](SCOPE_LANES.md). Collect partner prerequisites early. Preserve the nine-step sequence and keep live Okta last.
+[Current scope and acceptance tests](SCOPE_REVIEW.md) and [risk register](RISK_REGISTER.md) extend the existing packages. Local evidence is under review across all lanes. [Contract decisions](DECISIONS.md#contract-evidence) remain open. Lane 1 coding ownership remains open. See the item-level ticket and acceptance package map in [Scope lanes](SCOPE_LANES.md). Collect partner prerequisites early. Use the delivery order above. Keep live Okta last.
 
 - Steps 1–4 · RP-1801 · Revenue Integrity, coding exceptions and source correction tracking.
 - Steps 2, 5 and 7 · RP-1802 · Disputes, underpayments and financial recovery.
@@ -36,7 +56,7 @@ Apply these requirements within 5.1–5.3 and 5.10, retaining the original accep
 - Steps 1, 7 and 8 · RP-1804 · Operational ownership, response times and escalation.
 - Steps 5, 6 and 8 · RP-1805 · FinThrive enrollment, exchange certification and directional acceptance.
 
-## Execution order · December 21
+## Original scope lanes · December 21
 
 1. **Investigation and manual resolution** · RP-1790, RP-1739, RP-1742–1744, RP-1789. Verify the missing-rate baseline and inventory all scenarios. Trace the assigned archived line, dated evidence, inspection, recommendation, explicit decision, finding, follow-up and recheck. Compare assisted and manual results across the scenario catalog.
 2. **Corrections and recovery** · RP-1724, RP-1746, RP-1751–1752. Preserve unpaid comparison. Verify F8 links, mixed lines, financial exposure, concurrent resubmissions and duplicate protection. Finance owns paid corrections.

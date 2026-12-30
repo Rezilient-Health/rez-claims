@@ -9,6 +9,11 @@ VerifySource --> FinanceEvidenceRecord[Record independent review separately. No 
 A[Pricing confirms original service comparison. Payment stays blocked] --> SIGN{Each required review has one audit record and matches the active policy version and hash?}
 SIGN -->|No| AUDIT[Pricing or Benefits verifies its findings. Finance reconciles enrollment history. Withhold recipient and funding details]
 AUDIT --> K
+AUDIT --> REFER{Finance confirms referral for an approval conflict?}
+REFER -->|No| K
+REFER -->|Yes| OPSREF[Record one Operations alert and preserve the signed history]
+OPSREF --> RECHECK[Operations verifies the records. Payment and 835 remain held]
+RECHECK --> SIGN
 SIGN -->|Yes| BR{Required Benefits findings match archived lines and active roster?}
 BR -->|No| BH[Hold this claim and ask Benefits to verify the dated evidence]
 BR -->|Yes or roster gate disabled| PR{Signed version and line amounts still match?}

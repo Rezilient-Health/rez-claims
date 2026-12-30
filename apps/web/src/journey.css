@@ -446,3 +446,36 @@
 @media(max-width:600px) {
   .claim-blocker .claim-button { width:100% }
 }
+
+.claim-tasks > .audit-owner {
+  padding: 0;
+  color: #345778;
+}
+.run-layout .next-step.audit-step {
+  background: #fff;
+  border: 1px solid #d4e2f5;
+  border-radius: 12px;
+  padding: 16px;
+}
+.approval-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.run-layout .approval-review :is(h3, p) { margin: 0; }
+.approval-review h3 { font-size: 16px; }
+.approval-evidence {
+  background: #f1f6ff;
+  padding: 14px;
+  border-radius: 10px;
+  display: grid;
+  gap: 6px;
+}
+.approval-evidence strong:not(:first-child) {
+  border-top: 1px solid #d4e2f5;
+  padding-top: 12px;
+  margin-top: 6px;
+}
+.approval-evidence span { font-size: 13px; color: #415c7a; }
+.approval-review button { width: 100%; min-height: 44px; }

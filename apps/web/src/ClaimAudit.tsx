@@ -382,6 +382,7 @@ function Timeline(props: Source) {
             <p role="alert">Receipt history needs verification. Ask Operations to check the original file and archive event before exporting claim history.</p>
           )}
           {props.local.serviceReviewIssue && <p role="alert">835 service review history could not be verified.</p>}
+          {props.local.auditReferredAt && <p>Finance flagged approval records for Operations · {new Date(props.local.auditReferredAt).toLocaleString()}</p>}
           {props.local.approvalAuditIssue && <ApprovalAuditHold role={props.role} />}
           <p>
             Claim {props.local.id} · Receipt {props.local.receipt}
@@ -576,22 +577,23 @@ export function ApprovalAuditHold({ role }: { role?: Operator | undefined }) {
     <aside role="alert" aria-label="Approval audit conflict">
       <strong>Check approval audit</strong>
       <p>
-        The approval or reservation does not match the audit trail. Keep payment and 835 release
+        The audit trail could not verify the review, approval or reservation. Keep payment and 835 release
         paused. Do not repeat a payout.
       </p>
       <p>
         {signed
           ? 'Check the signed records for a reviewer approval and an independent Finance reservation. For a batch, match the Finance employee to the group reservation.'
           : role === 'finance'
-            ? 'Compare the approval, reservation and any payout authorization in the claim history. Ask Operations to verify the signed records, including any batch reservation.'
+            ? 'Compare the approval, reservation and any payout authorization. Ask Operations to verify the signed records for each specialist handoff and any batch reservation.'
             : 'Ask Finance to compare the approval and reservation. Operations can verify the signed records.'}
       </p>
     </aside>
   );
 }
 
-export function ClaimAudit(props: Source) {
-  const [open, setOpen] = useState(false);
+export function ClaimAudit(props: Source & { control?: { open: boolean; setOpen: (show: boolean) => void } }) {
+  const [visible, show] = useState(false);
+  const {open, setOpen} = props.control ?? {open: visible, setOpen: show};
   return (
     <>
       <button
@@ -627,4 +629,42 @@ export function ClaimAudit(props: Source) {
       </Drawer>
     </>
   );
+}
+
+export function ApprovalReview({ claim, role, inspect, flag, disabled, refresh }: {
+  claim: LocalRuns[number]['claims'][number];
+  role: Operator;
+  inspect: () => void;
+  flag: () => void;
+  disabled: boolean;
+  refresh: () => void;
+}) {
+  const [confirming, confirm] = useState(false);
+  const returned = [...claim.updates].reverse().find(u => u.action === 'RETURN');
+  const sent = claim.auditReferredAt;
+  return <section className="approval-review" role="alert" aria-label="Approval audit conflict">
+    <h3>Verify approval audit</h3>
+    <p>The signed records could not confirm every step. Payment and 835 release are paused.</p>
+    <div className="approval-evidence">
+      <strong>What to check</strong>
+      <p>Match the reviewer’s approval to the reservation and any payout authorization.</p>
+      {returned && <><strong>Returned by {human(returned.acting_role ?? 'specialist')} · {new Date(returned.at).toLocaleDateString()}</strong>
+        <p>{returned.note}</p>
+        <span>Check the signed handoff. The note alone cannot authorize payment.</span></>}
+    </div>
+    <button className="claim-button" onClick={inspect}>View audit trail</button>
+    {sent ? <>
+      <p role="status">Flagged for Operations · {new Date(sent).toLocaleString()}</p>
+      <p>Operations must verify the signed records. Recheck after correction.</p>
+      <button className="claim-button" onClick={refresh}>Recheck records</button>
+    </> : role !== 'finance' ? <p>Finance owns this review and can flag missing records for Operations.</p>
+      : confirming ? <>
+        <p>Send this claim to the Operations alerts queue? The hold will remain in place.</p>
+        <button className="claim-button primary" disabled={disabled} onClick={flag}>Confirm handoff</button>
+        <button disabled={disabled} className="claim-button" onClick={() => confirm(false)}>Cancel</button>
+      </> : <>
+        <p>Missing or inconsistent evidence? Ask Operations to verify the signed records.</p>
+        <button className="claim-button primary" disabled={disabled} onClick={() => confirm(true)}>Flag for Operations</button>
+      </>}
+  </section>;
 }

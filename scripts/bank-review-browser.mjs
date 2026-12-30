@@ -168,7 +168,7 @@ await browserSandbox((lab) =>
           await openActions();
           await status.getByText(/Operations must verify the original 837/).waitFor();
           await checkPhonePanel(page, status);
-          for (const name of ['Check bank confirmation', 'Record payout review', 'Initiate simulated payout'])
+          for (const name of ['Check bank confirmation', 'Record payout review', 'Initiate payout'])
             assert.equal(await button(name).count(), 0);
           const decision = index === 0 ? { action: 'initiate', lookupOnly: true } :
             { action: 'review_payout', amount: 12500, bankReference: before.bankDispatch.reference };
@@ -214,7 +214,7 @@ await browserSandbox((lab) =>
       await openActions();
       await hold.waitFor({ timeout: 8000 });
       await checkPhonePanel(page, hold);
-      assert.equal(await button('Initiate simulated payout').count(), 0);
+      assert.equal(await button('Initiate payout').count(), 0);
       assert.equal(commands.length, 0);
       activeJwt = (await api.issue('observer')).jwt;
       await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
@@ -246,6 +246,20 @@ await browserSandbox((lab) =>
       await item.tap();
       await openActions();
       await hold.waitFor({ timeout: 8000 });
+      const priorAttempts = attempts;
+      await button('Flag for Operations').tap();
+      await button('Cancel').tap();
+      assert.equal(commands.length, 0);
+      await button('Flag for Operations').tap();
+      await button('Confirm handoff').tap();
+      await page.getByText('Blocked pending Operations', { exact: true }).waitFor();
+      await openActions();
+      await hold.getByText(/Flagged for Operations/).waitFor();
+      assert.deepEqual(commands.map(c => c.action), ['flag_audit']);
+      assert.equal(attempts, priorAttempts);
+      assert.equal(await button('Flag for Operations').count(), 0);
+      assert.equal(await button('Initiate payout').count(), 0);
+      await checkPhonePanel(page, hold);
       await alterRejection('MISSING', 'RESERVE');
       assert.deepEqual(await auditAlerts(), ['Bank payout rejected']);
       assert.deepEqual(await work('APPROVAL_AUDIT_CONFLICT'), []);
@@ -264,6 +278,7 @@ await browserSandbox((lab) =>
       await tasks.getByText('Review rejected payout', { exact: true }).waitFor({ timeout: 8000 });
       await button('Audit trail').tap();
       const audit = page.getByRole('dialog', { name: 'Claim audit trail' });
+      await audit.getByText(/Finance flagged approval records for Operations/).waitFor();
       await audit.getByText('Bank instruction authorized', { exact: true }).waitFor();
       await audit.getByText('Bank rejection recorded', { exact: true }).waitFor();
       await audit.getByText(/Funds remain reserved/).waitFor();
@@ -271,7 +286,7 @@ await browserSandbox((lab) =>
       await audit.waitFor({ state: 'detached' });
       await openActions();
       await status.getByText('Bank payout rejected').waitFor();
-      assert.equal(await button('Initiate simulated payout').count(), 0);
+      assert.equal(await button('Initiate payout').count(), 0);
       assert.equal(await button('Check bank confirmation').count(), 0);
       await checkPhonePanel(page, status);
       const held = (await snapshot(1)).claims.find((c) => c.id === second.id);
@@ -935,14 +950,14 @@ await browserSandbox((lab) =>
       await page.goto(root + '/runs?batch=' + ids[2] + '&claim=' + older.id);
       await openActions();
       const unmatchedPost = post();
-      await button('Initiate simulated payout').tap({ timeout: 8000 });
+      await button('Initiate payout').tap({ timeout: 8000 });
       assert.equal((await unmatchedPost).status(), 409);
       const missing = page.getByText('Bank instruction found without local authorization', {
         exact: true,
       });
       await missing.waitFor({ timeout: 8000 });
       await checkPhonePanel(page, missing.locator('..'));
-      assert.equal(await button('Initiate simulated payout').count(), 0);
+      assert.equal(await button('Initiate payout').count(), 0);
       const afterHold = commands.length;
       await page.goto(root + '/operations?tab=Payments&run=' + ids[0]);
       await page.getByLabel('Import synthetic settlement CSV').setInputFiles({

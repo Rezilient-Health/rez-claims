@@ -124,7 +124,7 @@ function workflowTasks(
     const title = c.approvalAuditIssue
       ? 'Verify approval audit'
       : reservation ? 'Verify reservation evidence' : 'Verify payment history';
-    checks.push(task('Payment', 'finance', title));
+    checks.push(task('Payment', c.approvalAuditIssue && c.auditReferredAt ? 'admin' : 'finance', title));
   }
   if (checks.length) {
     if (c.responseIssue && !financeCheck)
@@ -244,7 +244,7 @@ function workflowTasks(
               ? (local ? payoutReview(c) : c.payoutReviewed)
                 ? 'Keep rejected payout on hold'
                 : 'Review rejected payout'
-              : 'Review payout',
+              : 'Review payment',
         ),
       );
       break;
@@ -316,11 +316,36 @@ export function taskDecision(t: Task) {
   switch (t.title) {
     case 'Reserve funds': return 'local/reserve';
     case 'Check funding': return 'local/replenish';
-    case 'Review payout': return 'local/review_payout';
+    case 'Review payment': return 'local/review_payout';
     case 'Check bank confirmation': return 'local/initiate';
     case 'Verify settlement': return 'local/settle';
     case 'Verify run ledger': return 'response/RECONCILIATION';
     case 'Reconcile payment': return 'local/reconcile';
     case 'Follow up on return': return 'ops/review_return';
+  }
+}
+
+// A completed bank leg cannot erase an unresolved evidence check.
+export function investigationStep(title: string, reasons: readonly string[]) {
+  switch (title) {
+    case 'Verify approval audit':
+      return 'Check each specialist handoff against the signed audit trail, then verify approval and reservation. A note alone cannot authorize payment.';
+    case 'Verify reservation evidence':
+      return 'Compare the original batch approval with the reserved amount and payment history. Never repeat a payout to replace missing evidence.';
+    case 'Verify original 837':
+    case 'Check original 837':
+      return 'Compare the archived 837 with the claim and its receipt before any correction or payment.';
+    case 'Verify payment history':
+    case 'Verify run ledger':
+      return 'Match the authorized amount and bank reference to the ledger. Resolve discrepancies before another payment action.';
+    case 'Verify acknowledgment':
+    case 'Verify 999 acceptance':
+      return 'Check the original transaction controls and archived reply. Do not infer acceptance from delivery.';
+    case 'Review rejection':
+      return 'Check the rejection against the original file and any earlier receipt. A correction must preserve the original submission.';
+    case 'Investigate hold':
+    case 'Review escalation':
+      if (reasons.includes('CODE_NOT_ON_SCHEDULE'))
+        return 'Finance · Pricing needs a matching service code, modifiers and effective date on an approved fee schedule. Keep the claim unpaid until the corrected rate is verified and repriced.';
   }
 }

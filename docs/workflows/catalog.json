@@ -60,6 +60,13 @@
     "coverage": []
   },
   {
+    "id": "claim-disposition",
+    "title": "837 intake to 835 delivery",
+    "stage": "Decision points",
+    "file": "docs/workflows/claim-disposition.md",
+    "coverage": []
+  },
+  {
     "id": "intake",
     "title": "837 intake and validation",
     "stage": "Intake",
@@ -282,6 +289,7 @@
       "enrollment/revoke",
       "local/reserve",
       "local/replenish",
+      "local/flag_audit",
       "local/review_payout",
       "local/initiate",
       "ops/group",

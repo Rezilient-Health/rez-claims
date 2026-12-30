@@ -113,9 +113,9 @@ try {
   await p.locator('.lab .work-item').filter({ hasText: 'Funding wait' }).first().waitFor();
   await summary('Operational alerts');
   await click('Close tools');
-  await click('Add $5,000 in simulated funds');
+  await click('Add $5,000 to account');
   await click('Recheck and reserve');
-  await click('Initiate simulated payout');
+  await click('Initiate payout');
   await click('Simulate matching 999');
   await visible('Response · 999 ACCEPTED');
   await click('Simulate one cent short');

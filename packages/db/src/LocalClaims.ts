@@ -706,7 +706,7 @@ export function createLocalClaims(
       events: await tx.local_events.findMany({ where: { claim_id: id } }),
       documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
     };
-    if (['reserve', 'replenish', 'initiate', 'settle', 'reconcile', 'review_payout'].includes(command.action))
+    if (['reserve', 'replenish', 'initiate', 'settle', 'reconcile', 'review_payout', 'flag_audit'].includes(command.action))
       await requireGrant(
         simulation(tx, approver),
         'Bearer synthetic',
@@ -715,6 +715,21 @@ export function createLocalClaims(
       );
     if (command.action === 'reconcile' && c.events.some((e) => e.action === 'PAYMENT_RETURNED'))
       throw Error('RETURNED');
+    if (command.action === 'flag_audit') {
+      if (role !== 'finance') throw Error('ROLE_DENIED');
+      if (!command.confirmed || !c.batch.ready || c.version !== command.version || c.claim_state !== 'APPROVED')
+        throw Error('STALE');
+      // The batch lock serializes referrals. Preserve the signed claim revision and financial events.
+      const findings = await bankFindings(tx, { claim: id });
+      if (!findings.approvalAudit.has(id)) throw Error('STALE');
+      if (!findings.auditReferrals.has(id)) {
+        await tx.audit_events.create({ data: {
+          ...attribution(employee), entity: 'local_claim', entity_id: id,
+          actor: 'simulated finance', action: 'APPROVAL_AUDIT_REFERRED',
+        } });
+      }
+      return;
+    }
     // Reuse the same evidence checks without changing ownership or claim state.
     const step = command.action === 'investigation_step' ? command : undefined;
     if (command.action === 'investigation_step') {
@@ -1727,6 +1742,9 @@ export function createLocalClaims(
  ('Roster mismatch',CASE WHEN bad_roster THEN received END),
  ('Reservation mismatch',CASE WHEN trace_issue THEN received END),
  ('Funding wait',CASE WHEN payment_state='AWAITING_FUNDS' THEN shortfall END),
+ ('Approval audit referral',CASE WHEN bad_approval_audit THEN
+   (SELECT max(ref.at) FROM audit_events ref WHERE ref.entity='local_claim'
+    AND ref.entity_id=c.id AND ref.action='APPROVAL_AUDIT_REFERRED') END),
  ('Approval audit conflict',CASE WHEN bad_approval_audit THEN received END),
  ('Bank history conflict',CASE WHEN bad_bank AND NOT bad_approval_audit THEN received END),
  ('Bank return',returned_at),
@@ -1878,7 +1896,7 @@ export function createLocalClaims(
         ackIssues,
         replyIssues,
         services,
-        { issues: bankProblems, approvalAudit },
+        { issues: bankProblems, approvalAudit, auditReferrals },
         blockedMembers,
         replayHistory,
         replayProblems,
@@ -2207,6 +2225,7 @@ export function createLocalClaims(
                 !duplicates.issues.has(c.id) && !revokedByBatch.get(b.id)?.some((r) => r.role === 'reviewer')
                 ? { reassessmentPending: true } : {}),
               ...(disputes.has(c.id) ? { comparisonIssue: true } : {}),
+              ...(auditReferrals.has(c.id) ? { auditReferredAt: auditReferrals.get(c.id)! } : {}),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
               ...(ledgerIssue ? { ledgerIssue: true } : {}),
               ...(ledgerWait && !history.some((e) => e.action === 'PAYMENT_RETURNED') ? { ledgerWait: true } : {}),
@@ -3021,6 +3040,13 @@ export function createLocalClaims(
           const patientFindings = await patientLinkFindings(tx, batch_id.in);
           const patients = new Set(patientFindings.keys());
           const { issues: bankProblems, approvalAudit } = await bankFindings(tx, { batches: batch_id.in });
+          // Retain the handoff in claim history after the active alert clears.
+          const auditReferrals = new Map((await tx.audit_events.findMany({
+            where: { entity: 'local_claim', action: 'APPROVAL_AUDIT_REFERRED',
+              entity_id: where.claim_id },
+            select: { entity_id: true, at: true },
+            orderBy: { at: 'asc' },
+          })).map(event => [event.entity_id, event.at.toISOString()]));
           const pending = new Map<string, PendingReply>();
           const replyIssues = await responseIssues(tx, { batches: batch_id.in }, pending);
           const ackIssues = await acknowledgmentIssues(
@@ -3061,6 +3087,7 @@ export function createLocalClaims(
                 patientLinkProblems: patientFindings.get(c.id),
                 bankDispatch: dispatches.get(c.id),
                 bankIssue: bankProblems.has(c.id),
+                auditReferredAt: auditReferrals.get(c.id),
                 approvalAuditIssue: approvalAudit.has(c.id),
                 responseIssue: replyIssues.has(c.id),
                 ...replyIssues.get(c.id),
@@ -3174,6 +3201,7 @@ export function createLocalClaims(
             ...(c.setupOwner ? { setupOwner: c.setupOwner } : {}),
             remit: c.remit_state,
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
+            ...(c.auditReferredAt ? { auditReferredAt: c.auditReferredAt } : {}),
             ...(c.approvalAuditIssue ? { approvalAuditIssue: true } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),
             ...serviceReviewView(c),

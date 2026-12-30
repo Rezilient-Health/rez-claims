@@ -966,7 +966,7 @@ await browserSandbox((lab) =>
       await facility.getByRole('link').click();
       await openActions();
       await page.getByRole('link', { name: 'Review batch evidence' }).waitFor();
-      assert.equal(await drawer.getByRole('button', { name: 'Initiate simulated payout' }).count(), 0);
+      assert.equal(await drawer.getByRole('button', { name: 'Initiate payout' }).count(), 0);
       await closeActions();
       await page.getByRole('button', { name: 'Run tools' }).click();
       await page

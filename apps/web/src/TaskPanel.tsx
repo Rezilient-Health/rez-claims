@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { taskView } from './OperationsTeams.js';
 import { label } from './ReviewReason.js';
 import { decisions } from './decisionLibrary.js';
-import { taskDecision, blocksProgress, claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
+import { investigationStep, taskDecision, blocksProgress, claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
 import { traceBlocked } from './ReservationGroups.js';
 type Batch = LocalRuns[number];
 type Responsibility = ReturnType<typeof claimTasks>[number];
@@ -37,12 +37,12 @@ export function TaskPanel({
   claim,
   batch,
   role,
-  currentStep, paymentIntegrations,
+  currentStep, paymentIntegrations, inspect,
 }: {
   claim: Batch['claims'][number];
   batch: Batch;
   role: Operator;
-  currentStep: string; paymentIntegrations?: boolean;
+  currentStep: string; paymentIntegrations?: boolean; inspect: () => void;
 }) {
   const board = usePaymentBoard(['operations','payout',batch.id,claim.id],
     !!paymentIntegrations && !batch.s3Demo && ['admin','finance'].includes(role) &&
@@ -53,13 +53,18 @@ export function TaskPanel({
   const tasks = routeTasks(claimTasks(claim, reservationBlocked, ledgerBlocked),
     board.isSuccess ? hold : projectedHold(claim.setupOwner));
   return (
-    <div className="claim-tasks" role="group" aria-label={'Viewing as ' + roleLabel(role)}>
+    <div className="claim-tasks" data-claim={claim.id} data-teams={tasks.map(t => t.team).filter(Boolean).join(' ')} role="group" aria-label={'Viewing as ' + roleLabel(role)}>
       {tasks.sort((a, b) => Number(b.team === role) - Number(a.team === role)).map((t) => {
         if (blocksProgress(t, claim, reservationBlocked || !!ledgerBlocked)) {
           const owner = ownerName(t);
+          if (claim.approvalAuditIssue && t.stage === 'Payment')
+            return <div key={t.stage} className="audit-owner" role="group" aria-label="Payment responsibility">
+              <strong>Blocked pending {owner}</strong>
+            </div>;
           const reason = t.setup ? hold?.reason :
             (t.stage === 'Escalation' || (t.stage === 'Review' && t.team === 'reviewer')) &&
             claim.reasons?.length ? claim.reasons.map(label).join(' · ') : undefined;
+          const investigation = investigationStep(t.title, claim.reasons);
           const message = [owner, 'Claim ' + claim.id.slice(0, 8).toUpperCase(),
             t.stage + ' blocked', reason, t.title].filter(Boolean).join(' · ');
           return <div className="claim-blocker" key={message} role="group" aria-label={t.stage + ' responsibility'}>
@@ -68,7 +73,9 @@ export function TaskPanel({
               {t.title === currentStep
                 ? reason && <p>{reason}</p>
                 : <p>{reason && <>{reason} · </>}<span>{t.title}</span></p>}
+              {investigation && <p>{investigation}</p>}
             </div>
+            {investigation && <button type="button" className="claim-button" onClick={inspect}>Inspect audit evidence</button>}
             <CopyFollowUp message={message} />
           </div>;
         }
@@ -102,7 +109,8 @@ export function RoleStep({ claim, batch, role, fallback }: {
     const owners = [...new Set(tasks.flatMap(t => t.team ? [ownerName(t)] : []))];
     return owners.length ? <>
       <strong>Waiting for {owners.join(' and ')}</strong>
-      <p>No action needed from you. You can still review the evidence and audit trail.</p>
+      {role === 'observer' ? <p>No action needed from you. You can still review the evidence and audit trail.</p> :
+        tasks.map(t => <p key={t.stage + t.title}>{ownerName(t)} · {t.title}</p>)}
     </> : <strong>Complete</strong>;
   }
   const key = taskDecision(mine);
@@ -111,11 +119,11 @@ export function RoleStep({ claim, batch, role, fallback }: {
     'Review pricing': 'Compare the billed amount, adjustments and payable amount with the effective schedule before approval.',
     'Verify run ledger': 'Compare the payment register with the bank postings. Resolve any difference before moving funds.',
     'Reserve funds': 'Compare the approved amount with available funds before reserving payment.',
-    'Review payout': 'Check the reserved amount and provider before initiating the payout.',
+    'Review payment': 'Check the reserved amount and provider before initiating the payout.',
     'Verify settlement': 'Match the bank confirmation to the payment trace and approved amount.',
     'Reconcile payment': 'Compare the settlement with the acknowledged 835 before reconciling.',
     'Follow up on return': 'Check the return reference in Payments. Keep the original settlement and 835 on file.',
-    'Match 835 response': 'Match the reply to this published 835. A rejection blocks reconciliation.',
+    'Match 835 response': 'Awaiting gateway evidence. Reconciliation stays on hold until the reply matches this 835.',
     'Confirm archived 835 reply': 'Compare the archived response with the published 835 before recording it.',
     'Investigate rejected 835': 'Review the rejection and original file. Do not repeat the bank payment.',
     'Await corrected 835 instructions': 'Keep the original file on hold until correction instructions arrive.',

@@ -24,6 +24,7 @@ const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Bank return': 'Verify the reversal and preserve the original payment history.',
   'Response rejected': 'Review the rejected 835 and its controls before any correction.',
   'Reconciliation overdue': 'Match the settlement, 835 total and acceptance before reconciling.',
+  'Approval audit referral': 'Check signed specialist handoffs, approval and reservation. Keep payment and the 835 on hold until the records verify.',
   'Approval audit conflict':
     'Compare the approval and reservation with the signed records. Keep payment paused.',
   'Bank history conflict': 'Ask Finance to verify the payment and return against the statement.',

@@ -367,7 +367,7 @@ await browserSandbox((lab) =>
         await list.getByRole('heading', { name: 'On hold 1', exact: true }).waitFor();
         const entry = list.locator('tbody tr');
         await entry.getByText(/Payment paused/).waitFor();
-        assert.equal(await entry.getByText(/Review payout/).count(), 0);
+        assert.equal(await entry.getByText(/Review payment/).count(), 0);
         assert.equal(await list.locator('option:checked').filter({ hasText: 'Finance · 1' }).count(), 1);
         await checkPhonePanel(page, list, 6);
         await entry.getByRole('button', { name: reason }).tap();

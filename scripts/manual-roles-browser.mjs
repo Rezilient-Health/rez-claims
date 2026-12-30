@@ -189,6 +189,8 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       }
     }
     await open('admin', 320);
+    assert.equal(await page.getByLabel('Simulated 835 response').isVisible(), false);
+    await page.getByText('Test controls · Simulate gateway reply').click();
     await page.getByLabel('Simulated 835 response').selectOption('999_REJECTED');
     await button('Reject with 999').waitFor();
     assert.equal(await button('Simulate matching 999').count(), 0);
@@ -200,6 +202,9 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     // The fixture changes payment state without posting the corresponding ledger entries.
     await blocker.getByText('Blocked pending Finance').waitFor();
     await blocker.getByText('Verify run ledger').waitFor();
+    await blocker.getByRole('button', { name: 'Inspect audit evidence' }).click();
+    await page.getByRole('dialog', { name: 'Claim audit trail' }).waitFor();
+    await button('Close audit trail').click();
     assert.equal(await page.getByRole('group',{name:'Remittance responsibility'}).locator('button').count(), 0);
     assert.match(await page.locator('.claim-tasks > div').first().innerText(), /Finance/);
     await page.getByText('835 evidence · Awaiting confirmation').click();

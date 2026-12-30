@@ -69,7 +69,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
           await panel.screenshot({ path: process.env.PLAN_SHOTS + 'batch-' + width + '.png' });
       }
       await click('Record funding shortfall');
-      const add = 'Add $5,000 in simulated funds';
+      const add = 'Add $5,000 to account';
       await button(add).waitFor();
       await checkPhonePanel(page, panel);
       const held = await read();

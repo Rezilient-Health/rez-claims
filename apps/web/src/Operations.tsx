@@ -1574,7 +1574,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                       <button className="run-button" disabled={!can('replenish')} onClick={() => {
                         if (confirm('Add $5,000 to this empty test account? No claims will be paid.'))
                           send({ action: 'replenish', id: waiting.id, version: waiting.version });
-                      }}>Add $5,000 in simulated funds</button>
+                      }}>Add $5,000 to account</button>
                     ) : (
                       <button className="run-button" onClick={() => {
                         if (confirm('Record the funding shortfall for all ' + group.length + ' approved claims?'))
