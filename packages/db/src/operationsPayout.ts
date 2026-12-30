@@ -53,6 +53,8 @@ export function operationsPayout(
   >`
     SELECT stage, reference FROM sandbox_funding_events WHERE claim_id=${claim}::uuid
       AND connection=${connection}::uuid ORDER BY stage`;
+  const requests = (tx: Tx) => tx.$queryRaw<{shortfall: bigint}[]>`
+    SELECT shortfall FROM sandbox_funding_requests WHERE claim_id=${claim}::uuid AND connection=${connection}::uuid`;
   async function prepare(tx: Tx, employee: string, cents: number) {
     const row = await validate(tx, claim);
     const approvals = await tx.audit_events.findMany({
@@ -222,6 +224,8 @@ export function operationsPayout(
     if (!(await history(db)).some((e) => e.stage === 'sending')) throw mismatch();
 
     await record('transferred', id);
+    // A balance read failure must never turn a successful transfer into a retry.
+    balance = await gateway.bank.availableCents().catch(() => null);
     let payout = await gateway.payout.lookup(id);
     if (!payout && issue) {
       ready();
@@ -259,6 +263,18 @@ export function operationsPayout(
     bind,
     validate,
     prepare,
+    async requestFunding(tx: Tx, employee: string, cents: number, available: number) {
+      const row = await validate(tx, claim);
+      if (row.claim_state !== 'APPROVED' || row.payment_state !== 'NONE' || row.payment_connection ||
+          !Number.isSafeInteger(available) || available < 0 || amount - available !== cents ||
+          (await funding(tx)).length || (await requests(tx)).length) throw mismatch();
+      const audit = await tx.audit_events.create({ data: {
+        entity: 'local_claim', entity_id: claim, employee_id: employee, employee_role: 'finance',
+        actor: 'sandbox finance', action: 'PAYER_FUNDING_REQUESTED',
+      }});
+      await tx.$executeRaw`INSERT INTO sandbox_funding_requests(claim_id,connection,available,shortfall,audit)
+        VALUES (${claim}::uuid,${connection}::uuid,${available},${cents},${audit.id}::uuid)`;
+    },
     async checkShortfall() {
       if ((await availableCents()) >= amount) throw mismatch();
     },
@@ -272,10 +288,12 @@ export function operationsPayout(
     async report(tx: Prisma.TransactionClient): Promise<Status> {
       const row = await tx.local_claims.findUniqueOrThrow({ where: { id: claim } });
       const event = (await funding(tx))[0];
+      const request = (await requests(tx))[0];
       return {
         payer,
         platformSuffix: grant.platform.slice(-4),
         fundingCents: fundingCents ?? null,
+        ...(request ? {requestedShortfall: Number(request.shortfall)} : {}),
         fundingState: event?.stage ?? 'none',
         fundingRef: event?.reference ? 'pi_…' + event.reference.slice(-4) : null,
         offline: gateway.offline === true,

@@ -1,3 +1,4 @@
+import { PayerFunding } from './PayerFunding.js';
 import { Queue } from './Queue.js';
 import { FinanceQueue } from './ClaimFinance.js';
 import { OperationsPayout } from './OperationsPayout.js';
@@ -312,8 +313,12 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
   const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const financeHome = tab === 'Payments' && !paymentFocus && !requestedRun && requestedView === 'Finance';
+  const sources = financeHome && data?.role === 'finance' && checkSetup && board.isSuccess
+    ? board.data.rows.filter(r => r.current && r.stripe && !r.stripe.offline) : [];
+  const funding = sources.find(r => r.account === params.get('ledger')) ??
+    (!params.has('ledger') && sources.length === 1 ? sources[0] : undefined);
   const ledgerRun = financeHome
-    ? data?.runs.find(r => r.id === params.get('ledger'))?.id ?? outstanding[0]?.batch
+    ? data?.runs.find(r => r.id === params.get('ledger'))?.id ?? funding?.account ?? outstanding[0]?.batch
     : undefined;
   // Never substitute the latest run for a stale claim link.
   const run = paymentFocus
@@ -1519,7 +1524,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
               <select aria-label="Select funding run" value={run ?? ''}
                 onChange={e => navigate({tab, ledger:e.target.value})}>
                 {runs.map(r => <option key={r.id} value={r.id}>
-                  {r.s3 ? 'S3' : 'Local'} · {short(r.id)} · {new Date(r.at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+                  {sources.find(s => s.account === r.id)?.stripe?.payer ?? (r.s3 ? 'S3' : 'Local')} · {short(r.id)} · {new Date(r.at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
                 </option>)}
               </select>
               <Link className="claim-button" to={run ? path('Payments',run) : '/operations?tab=Payments'}>Funding &amp; settlement</Link>
@@ -1527,11 +1532,14 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                 <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">{simulation ? 'Payment integrations' : 'Connections setup'}</Link>}
             </div>
             <div className="cash-ledger">
-              {batch ? <LedgerSummary batch={batch} stale={stale || ledgerStale || !info || batch.id !== run} />
+              {checkSetup && !board.isSuccess ? <p>Checking funding source…</p> :
+                funding ? <PayerFunding key={funding.id} route={funding} disabled={board.isFetching || stale} /> :
+                batch ? <LedgerSummary batch={batch} stale={stale || ledgerStale || !info || batch.id !== run} />
                 : <p role="status">{detail.isPending && run ? 'Loading ledger…' : 'Ledger unavailable for this run.'}</p>}
             </div>
             {index.isError ? <p role="alert">Refresh to verify outstanding claims.</p> :
-              <FinanceQueue rows={outstanding} run={run} holds={holds} routingPending={checkSetup && !board.isSuccess} />}
+              <FinanceQueue rows={outstanding} history={rows.filter(r => r.claim === 'APPROVED' && paid(r))}
+                connections={checkSetup && board.isSuccess ? board.data.rows : []} run={run} holds={holds} routingPending={checkSetup && !board.isSuccess} />}
           </> : <>
           <Link className="claim-button" to={'/operations?' + new URLSearchParams({
             tab:'Payments', view:'Finance', ledger: run ?? '',

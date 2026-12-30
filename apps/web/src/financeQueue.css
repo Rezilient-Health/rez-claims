@@ -59,3 +59,12 @@
 }
 .runs .ledger-preview tbody tr td:last-child { color:#0a3766; font-weight:700; }
 .runs .ledger-preview table :is(th,td) { background:transparent; }
+.payer-funding {
+  margin:16px 0; padding:18px; border-radius:12px;
+  background:#062344; color:white; overflow-wrap:anywhere;
+}
+.payer-funding > div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.payer-funding dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:14px; margin:16px 0 0; }
+.payer-funding :is(dt,small) { color:#cddff8; font-size:13px; }
+.payer-funding dd { margin:4px 0 0; color:white; font-weight:700; font-size:20px; font-variant-numeric:tabular-nums; }
+.payer-funding small { display:block; margin-top:14px; }

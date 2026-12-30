@@ -77,7 +77,7 @@ function Instruction({
   const [confirmFunding, setConfirmFunding] = useState(false);
   const funding = useMutation({
     ...immediateCommand,
-    mutationFn: async (action: 'fund' | 'balance') => {
+    mutationFn: async (action: 'fund' | 'balance' | 'request_funding') => {
       const response = await submit('/api/payment-integrations', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
@@ -87,6 +87,8 @@ function Instruction({
           connection: route.id,
           revision: route.revision,
           profileRevision: route.profileRevision,
+          ...(action === 'request_funding' && receipt.available !== null
+            ? { cents: receipt.amount - receipt.available } : {}),
           ...(action === 'fund' ? { cents: receipt.fundingCents } : {}),
           confirmed: true,
         }),
@@ -121,7 +123,7 @@ function Instruction({
   let command: LocalCommand | undefined;
   let approval = false;
   const short = receipt.available !== null && receipt.available < amount;
-  const canFund =
+  const needsFunds =
     claim.claim === 'APPROVED' &&
     payment === 'NONE' &&
     short &&
@@ -131,8 +133,8 @@ function Instruction({
     !blocked &&
     !mismatch &&
     !!balances &&
-    (route.independent || receipt.singleOperator) &&
-    receipt.fundingState === 'none' &&
+    receipt.fundingState === 'none';
+  const canFund = needsFunds && (route.independent || receipt.singleOperator) &&
     receipt.fundingCents !== null;
   const step =
     payment === 'RECONCILED'
@@ -161,9 +163,7 @@ function Instruction({
   else if (payment === 'NONE' && receipt.available === null)
     message = 'Check this payer’s available balance before reserving funds.';
   else if (payment === 'NONE' && short)
-    message = canFund
-      ? 'Fund this payer before reserving the claim. Funding alone never pays the provider.'
-      : 'Insufficient payer funds. Ask Finance to verify this account and any pending funding.';
+    message = needsFunds ? '' : 'Insufficient funds. Verify any pending deposit before continuing.';
   else if (payment === 'NONE' || payment === 'AWAITING_FUNDS') {
     if (balances.available < amount)
       message = 'Insufficient employer funds. Review funding with Finance.';
@@ -266,7 +266,20 @@ function Instruction({
           </button>
         )}
       {receipt.fundingRef && <p>Test funding confirmed · {receipt.fundingRef}</p>}
-      {canFund &&
+      {needsFunds && receipt.available !== null && !receipt.requestedShortfall && (
+        <div className="fund-confirm">
+          <p>Record the shortfall for {receipt.payer} in Finance. No external message or payment will be sent.</p>
+          <button className="claim-button primary" disabled={funding.isPending}
+            onClick={() => funding.mutate('request_funding')}>
+            Request funding · {money(amount - receipt.available)}
+          </button>
+        </div>
+      )}
+      {receipt.requestedShortfall && (
+        <p role="status">Funding request recorded · {money(receipt.requestedShortfall)} · {receipt.payer}.
+          {short && ' Waiting for funds. Recheck the payer balance after deposit.'}</p>
+      )}
+      {canFund && receipt.requestedShortfall &&
         receipt.fundingCents !== null &&
         (confirmFunding ? (
           <div className="fund-confirm">
@@ -296,7 +309,7 @@ function Instruction({
             disabled={funding.isPending}
             onClick={() => setConfirmFunding(true)}
           >
-            Request funding · {money(receipt.fundingCents)}
+            Fund test account · {money(receipt.fundingCents)}
           </button>
         ))}
       {funding.isError && (
@@ -351,6 +364,16 @@ function Instruction({
           </div>
         </dl>
       </details>
+      {events.length > 0 && (
+        <strong role="status">
+          {receipt.offline ? 'Offline test' : 'Stripe sandbox'}{' · '}
+          {last === 'paid' && !mismatch && receipt.bound && !blocked
+            ? 'Payout confirmed paid · ' + money(amount)
+            : last === 'failed' || last === 'canceled'
+              ? 'Payout ' + last
+              : 'Payment activity · Verify payout status'}
+        </strong>
+      )}
       {events.map((e) => (
         <div className="ops-event" key={e.stage}>
           <strong>

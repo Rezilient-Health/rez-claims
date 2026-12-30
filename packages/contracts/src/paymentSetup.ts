@@ -9,6 +9,7 @@ const base = z.strictObject({
 });
 export const PaymentSetupCommand = z.union([
   base.extend({action:z.literal('balance'), readiness:z.literal(true).optional()}),
+  base.extend({action:z.literal('request_funding'), cents:z.int().positive()}),
   base.extend({action:z.literal('fund'), cents:z.int().min(50).max(500000)}),
   base.extend({ action: z.enum(['connect', 'test', 'disable', 'reconnect', 'select']) }),
   base.extend({action:z.literal('verify'), automatic:z.literal(true)}),
@@ -46,6 +47,7 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
   status: z.enum(['new','connected','failed','tested','verified','selected','disabled']),
   stripe: z.strictObject({
     payer: z.string(), platformSuffix:z.string().length(4), fundingCents:z.int().nullable(),
+    requestedShortfall: z.int().positive().optional(),
     fundingState:z.enum(['none','requested','confirmed']), fundingRef:z.string().nullable(),
     singleOperator: z.boolean().optional(), offline: z.boolean(), claim: z.uuid(), schedule: z.uuid(), providerSuffix: z.string().regex(/^[0-9]{4}$/),
     recipient: z.string().regex(/^[a-zA-Z0-9]{4}$/), amount: z.int().positive(),
@@ -78,7 +80,7 @@ export const paymentChecks = [
   ['settlement', 'Settlement'], ['returns', 'Returns'],
 ] as const;
 
-type Step = Exclude<PaymentSetupCommand['action'], 'disable'|'fund'|'balance'>;
+type Step = Exclude<PaymentSetupCommand['action'], 'disable'|'fund'|'balance'|'request_funding'>;
 const steps: Record<PaymentSetupBoard[number]['status'], Step | null> = {
   new: 'connect', disabled: 'reconnect', failed: 'test', connected: 'test',
   tested: 'verify', verified: 'select', selected: null,
