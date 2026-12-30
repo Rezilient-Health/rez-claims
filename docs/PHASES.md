@@ -1,5 +1,9 @@
 # Phase plan
 
+**December 30 · RP-1754 · WakeMed acceptance inventory · awaiting_review**
+
+[Employee access #491](https://github.com/Rezilient-Health/rez-claims/pull/491) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52838479797) at `89acf6c0`. The [acceptance checks](WAKEMED_ACCEPTANCE.md) cover nine worksheet scenarios and mixed wrong-payer files. Partner validation, approved amounts and response authority remain open. Employer and component routing follow this inventory.
+
 **December 30 · RP-1744 · Employee access · awaiting_review**
 
 [Previous delivery #490](https://github.com/Rezilient-Health/rez-claims/pull/490) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52823390410) at `60347119`. The [employee connector](EMPLOYEE_ACCESS.md#january-48-employee-connector-checklist) on `work/rp-1744-employee-oidc` is disabled by default. Offline checks cover assigned access, denial, revocation and sign-out. Security and the tenant administrator need to confirm the registration and test assignments for January 4–8. The [review workflow](workflows/review.md) requires revision-specific sign-off. Next delivery covers WakeMed scenarios and independent expected results. Live activation remains blocked.
