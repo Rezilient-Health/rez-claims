@@ -109,15 +109,15 @@ function options(c: Row, funded: boolean, ledgerBlocked: boolean): [Step, string
   if (c.payment === 'AWAITING_FUNDS')
     return funded
       ? [['reserve', 'Recheck and reserve']]
-      : [['replenish', 'Add $5,000 in simulated funds']];
+      : [['replenish', 'Add $5,000 to account']];
   if (c.payment === 'RESERVED') {
     if (c.bankDispatch?.state === 'REJECTED') return [];
-    return [['initiate', c.bankDispatch ? 'Check bank confirmation' : 'Initiate simulated payout']];
+    return [['initiate', c.bankDispatch ? 'Check bank confirmation' : 'Initiate payout']];
   }
   const steps: [Step, string][] = [];
 
   if (c.payment === 'INITIATED')
-    steps.push(['settle', c.bankDispatch ? 'Verify and record settlement' : 'Simulate settlement']);
+    steps.push(['settle', c.bankDispatch ? 'Verify and record settlement' : 'Record settlement']);
   if (!c.responseIssue && c.payment === 'SETTLED' && c.remit === 'ACKNOWLEDGED')
     steps.push(['reconcile', 'Reconcile payment']);
   return steps;
@@ -449,7 +449,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
       <div className="row case-heading">
         <h1>{c ? 'Claim review' : 'Local claims'}</h1>
         <div className="case-actions">
-          <span>{paymentIntegrations ? 'Sandbox payments' : 'Simulated payments'}</span>
+          <span>{paymentIntegrations ? 'Sandbox payments' : 'Test environment · No money moves'}</span>
           <button className="link" aria-expanded={tools} onClick={() => toggle(!tools)}>
             {tools ? 'Close tools' : 'Run tools'}
           </button>

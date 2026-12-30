@@ -111,7 +111,7 @@ export function RoleStep({ claim, batch, role, fallback }: {
     'Review pricing': 'Compare the billed amount, adjustments and payable amount with the effective schedule before approval.',
     'Verify run ledger': 'Compare the payment register with the bank postings. Resolve any difference before moving funds.',
     'Reserve funds': 'Compare the approved amount with available funds before reserving payment.',
-    'Review payout': 'Check the reserved amount and provider before initiating the payout.',
+    'Review payment': 'Check the reserved amount and provider before initiating the payout.',
     'Verify settlement': 'Match the bank confirmation to the payment trace and approved amount.',
     'Reconcile payment': 'Compare the settlement with the acknowledged 835 before reconciling.',
     'Follow up on return': 'Check the return reference in Payments. Keep the original settlement and 835 on file.',

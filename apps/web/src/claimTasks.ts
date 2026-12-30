@@ -244,7 +244,7 @@ function workflowTasks(
               ? (local ? payoutReview(c) : c.payoutReviewed)
                 ? 'Keep rejected payout on hold'
                 : 'Review rejected payout'
-              : 'Review payout',
+              : 'Review payment',
         ),
       );
       break;
@@ -316,7 +316,7 @@ export function taskDecision(t: Task) {
   switch (t.title) {
     case 'Reserve funds': return 'local/reserve';
     case 'Check funding': return 'local/replenish';
-    case 'Review payout': return 'local/review_payout';
+    case 'Review payment': return 'local/review_payout';
     case 'Check bank confirmation': return 'local/initiate';
     case 'Verify settlement': return 'local/settle';
     case 'Verify run ledger': return 'response/RECONCILIATION';

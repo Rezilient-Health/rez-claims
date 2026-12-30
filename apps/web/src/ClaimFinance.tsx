@@ -145,7 +145,7 @@ export function FinanceQueue({ rows, history, connections, run, holds, routingPe
     if (r.payment === 'RECONCILED') return 'Reconciled';
     if (r.payment === 'SETTLED') return 'Settled';
     if (r.payment === 'INITIATED') return 'In transit';
-    if (r.payment === 'RESERVED') return 'Review payout';
+    if (r.payment === 'RESERVED') return 'Review payment';
     if (r.payment === 'AWAITING_FUNDS') return 'Funding needed';
     const account = receipt(r);
     if (account?.requestedShortfall && account.available === null) return 'Funding requested · Check balance';
@@ -224,8 +224,8 @@ export function LedgerPreview({batch, claim, blocked, connected}: {
   return <section className="ledger-preview" aria-label="Payment preview">
     <div><strong>{returned ? 'Returned payment' : paid ? 'Payment settled' : 'Payment preview'}</strong>
       <strong>{money(amount)}</strong></div>
-    <small>Simulated ledger · Run {batch.id.slice(0,8)}</small>
-    {project && !reserved && <div className="projection-options" role="group" aria-label="Simulate ledger change">
+    <small>Account ledger · Run {batch.id.slice(0,8)}</small>
+    {project && !reserved && <div className="projection-options" role="group" aria-label="Preview ledger change">
       <button type="button" aria-label="Preview reservation" aria-pressed={simulateReserve} onClick={() => setPreview('reserve')}>Reservation</button>
       <button type="button" aria-label="Preview settlement" aria-pressed={!simulateReserve} onClick={() => setPreview('settle')}>Settlement</button>
     </div>}

@@ -839,10 +839,10 @@ operations: try {
         r.request().method() === 'POST' &&
         r.request().postDataJSON().action === 'initiate',
     ),
-    button('Initiate simulated payout').click(),
+    button('Initiate payout').click(),
   ]);
   assert.equal(initiation.status(), 200, 'Synthetic payout initiation failed');
-  await button('Simulate settlement').waitFor();
+  await button('Record settlement').waitFor();
   const work = p.getByRole('region', { name: 'Claim responsibilities' });
   await work.getByText('Verify settlement', { exact: true }).waitFor();
   // An initiation-triggered 835 publication advances the claim revision.
@@ -2131,7 +2131,7 @@ operations: try {
     const item = await rejected();
     await p.goto(root + '/runs?batch=' + run + '&claim=' + item.id);
     if (original[0].trigger === 'INITIATION') await button('Reject with 999').waitFor();
-    await button('Simulate settlement').click();
+    await button('Record settlement').click();
     await p.locator('.claim-tasks').getByText('Verify settlement').waitFor({ state: 'hidden' });
     await button('Reject with 999').waitFor();
     p.once('dialog', (d) => d.accept());

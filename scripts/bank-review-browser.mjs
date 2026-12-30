@@ -168,7 +168,7 @@ await browserSandbox((lab) =>
           await openActions();
           await status.getByText(/Operations must verify the original 837/).waitFor();
           await checkPhonePanel(page, status);
-          for (const name of ['Check bank confirmation', 'Record payout review', 'Initiate simulated payout'])
+          for (const name of ['Check bank confirmation', 'Record payout review', 'Initiate payout'])
             assert.equal(await button(name).count(), 0);
           const decision = index === 0 ? { action: 'initiate', lookupOnly: true } :
             { action: 'review_payout', amount: 12500, bankReference: before.bankDispatch.reference };
@@ -214,7 +214,7 @@ await browserSandbox((lab) =>
       await openActions();
       await hold.waitFor({ timeout: 8000 });
       await checkPhonePanel(page, hold);
-      assert.equal(await button('Initiate simulated payout').count(), 0);
+      assert.equal(await button('Initiate payout').count(), 0);
       assert.equal(commands.length, 0);
       activeJwt = (await api.issue('observer')).jwt;
       await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
@@ -271,7 +271,7 @@ await browserSandbox((lab) =>
       await audit.waitFor({ state: 'detached' });
       await openActions();
       await status.getByText('Bank payout rejected').waitFor();
-      assert.equal(await button('Initiate simulated payout').count(), 0);
+      assert.equal(await button('Initiate payout').count(), 0);
       assert.equal(await button('Check bank confirmation').count(), 0);
       await checkPhonePanel(page, status);
       const held = (await snapshot(1)).claims.find((c) => c.id === second.id);
@@ -935,14 +935,14 @@ await browserSandbox((lab) =>
       await page.goto(root + '/runs?batch=' + ids[2] + '&claim=' + older.id);
       await openActions();
       const unmatchedPost = post();
-      await button('Initiate simulated payout').tap({ timeout: 8000 });
+      await button('Initiate payout').tap({ timeout: 8000 });
       assert.equal((await unmatchedPost).status(), 409);
       const missing = page.getByText('Bank instruction found without local authorization', {
         exact: true,
       });
       await missing.waitFor({ timeout: 8000 });
       await checkPhonePanel(page, missing.locator('..'));
-      assert.equal(await button('Initiate simulated payout').count(), 0);
+      assert.equal(await button('Initiate payout').count(), 0);
       const afterHold = commands.length;
       await page.goto(root + '/operations?tab=Payments&run=' + ids[0]);
       await page.getByLabel('Import synthetic settlement CSV').setInputFiles({

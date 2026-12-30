@@ -176,19 +176,19 @@ export function journey(c: Claim, b: Batch) {
     if (c.payment === 'NONE')
       return [
         'Reserve funds',
-        'The price is approved. Check the simulated bank balance before reserving the payable amount.',
+        'The price is approved. Check the payer balance before reserving the payable amount.',
       ];
     if (c.payment === 'AWAITING_FUNDS')
       return [
         'Funding needed',
         b.funded
           ? 'Recheck the available balance.'
-          : 'Replenish the simulated account before reserving funds.',
+          : 'Fund the payer account before reserving funds.',
       ];
     if (c.payment === 'RESERVED')
       return [
         'Initiate payout',
-        'Funds are reserved. Start the simulated transfer to the approved payee on the employer’s behalf.',
+        'Funds are reserved. Start the transfer to the approved payee on the employer’s behalf.',
       ];
     if (c.remit === 'REJECTED')
       return [
@@ -205,7 +205,7 @@ export function journey(c: Claim, b: Batch) {
         'Check the remittance and record the acknowledgment. A rejected response blocks reconciliation.',
       ];
     if (c.payment === 'INITIATED')
-      return ['Confirm settlement', 'Record the bank confirmation for this simulated payout.'];
+      return ['Confirm settlement', 'Record the bank confirmation for this payout.'];
     if (c.remit === 'ACKNOWLEDGED')
       return [
         'Reconcile payment',
