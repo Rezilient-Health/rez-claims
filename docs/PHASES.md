@@ -1,10 +1,14 @@
 # Phase plan
 
+**December 30 · RP-1744 · Employee access · awaiting_review**
+
+[Previous delivery #490](https://github.com/Rezilient-Health/rez-claims/pull/490) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52823390410) at `60347119`. The [employee connector](EMPLOYEE_ACCESS.md#january-48-employee-connector-checklist) on `work/rp-1744-employee-oidc` is disabled by default. Offline checks cover assigned access, denial, revocation and sign-out. Security and the tenant administrator need to confirm the registration and test assignments for January 4–8. The [review workflow](workflows/review.md) requires revision-specific sign-off. Next delivery covers WakeMed scenarios and independent expected results. Live activation remains blocked.
+
 **December 30 · RP-1718 · Baseline reconciliation**
 
 [Delivery order](BUILD_GOAL.md#delivery-order) · [Claim disposition](workflows/claim-disposition.md) · [Approval evidence](OPERATIONS_WORKSPACE.md)
 
-The last verified main revision is `47c1466e` ([#489](https://github.com/Rezilient-Health/rez-claims/pull/489)). The Finance audit referral preserves the original hold and records a handoff to Operations. It cannot authorize a payout. Employee identity testing follows baseline validation. Business and partner acceptance remain open.
+The earlier baseline was `47c1466e` ([#489](https://github.com/Rezilient-Health/rez-claims/pull/489)). The Finance audit referral preserves the original hold and records a handoff to Operations. It cannot authorize a payout. Business and partner acceptance remain open.
 
 ### Earlier payment setup work · [#486](https://github.com/Rezilient-Health/rez-claims/pull/486)
 

@@ -249,7 +249,7 @@ jobs:
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/operations-browser.mjs
       - if: steps.scope.outputs.full == 'true'
-        run: node scripts/employee-browser.mjs
+        run: node scripts/employee-browser.mjs && node scripts/employee-connector-browser.mjs
       - if: steps.scope.outputs.prior == 'true'
         run: node scripts/isolated-operations.mjs --prior-only
       - if: steps.scope.outputs.signed_employee == 'true'

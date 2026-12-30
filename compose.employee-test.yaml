@@ -1,0 +1,19 @@
+# Only as an override of compose.yaml and compose.managed-test.yaml.
+name: rez-claims-employee-test
+services:
+  api:
+    environment:
+      CLAIMS_EMPLOYEE_OIDC: okta-test
+    secrets: !override
+      - claims_workspace
+      - claims_grants
+      - claims_registration
+      - claims_employee_groups
+      - claims_oidc_secret
+secrets:
+  claims_registration:
+    file: ./.local/employee-test/registration.json
+  claims_employee_groups:
+    file: ./.local/employee-test/groups.json
+  claims_oidc_secret:
+    file: ./.local/employee-test/client-secret

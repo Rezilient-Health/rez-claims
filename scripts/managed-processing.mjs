@@ -404,6 +404,12 @@ await browserSandbox(async ({ url, db, root }) => {
       disputed,
     ]);
     runtime = managedRuntime(url, settings, readVerifiedArchive);
+    const employeeId = randomUUID();
+    await runtime.sessions.record('ISSUED', { employeeId, role: 'reviewer' }, 'Claims Review');
+    assert.deepEqual((await db.query(
+      "SELECT actor, action, employee_role FROM audit_events WHERE entity='employee_access' AND employee_id=$1",
+      [employeeId],
+    )).rows, [{ actor: 'Claims Review', action: 'EMPLOYEE_ISSUED', employee_role: 'reviewer' }]);
     const verifier = () =>
       scopedEmployeeAccess(
         publicKey,

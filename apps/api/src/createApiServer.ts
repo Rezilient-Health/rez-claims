@@ -196,7 +196,9 @@ export function createApiServer(
     }
   ) | undefined,
   direct?: ReturnType<typeof import('./connect.js').merchantLab>,
+  gateway?: ReturnType<typeof import('./employeeGateway.js').employeeGateway>,
 ) {
+  if (gateway && (access !== gateway.access || direct)) throw Error('INVALID_GATEWAY');
   function assignedMonitor(viewer: VerifiedEmployee) {
     if (viewer.role === 'observer') return;
     const monitor = serviceAccess?.(viewer);
@@ -244,6 +246,8 @@ export function createApiServer(
         const status = await direct.webhook(request);
         return send(status, { received: status === 200 });
       }
+      const credential = gateway ? await gateway.route(request,response) : request.headers.authorization;
+      if (credential === null) return;
       let role: Operator;
       let simulationKey: string | undefined;
       let employee: VerifiedEmployee | undefined;
@@ -266,9 +270,10 @@ export function createApiServer(
           return send(401, { error: 'signed_out' });
         role = session?.role ?? 'observer';
       } else if (typeof access === 'function') {
-        authenticated = await access(request.headers.authorization).catch(() => null);
+        authenticated = await access(credential).catch(() => null);
         const resolved = VerifiedEmployee.safeParse(authenticated);
         if (!resolved.success || resolved.data.expiresAt <= Date.now()) {
+          if (gateway) return send(401,{error:'employee_sign_in'});
           response.setHeader('WWW-Authenticate', 'Bearer');
           return send(401, { error: 'unauthorized' });
         }
@@ -337,11 +342,13 @@ export function createApiServer(
         if (!authenticated || !signOut || !displayed)
           return send(403, { error: 'permission_denied' });
         await signOut(authenticated);
+        gateway?.clear(response);
         return send(200, { ok: true });
       }
       if (request.method === 'GET' && request.url === '/api/session')
         return send(200, {
           mode: 'managed',
+          ...(gateway && authenticated ? {employeeTeam:gateway.team(authenticated)} : {}),
           ...(signOut ? { canSignOut: true } : {}),
           role,
           expiresAt: employee?.expiresAt ?? null,
@@ -363,7 +370,7 @@ export function createApiServer(
         }
         if (typeof access !== 'function') return true;
         const next = VerifiedEmployee.safeParse(
-          await access(request.headers.authorization).catch(() => null),
+          await access(credential).catch(() => null),
         );
         return (
           !response.destroyed &&

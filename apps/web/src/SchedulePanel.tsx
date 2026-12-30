@@ -150,7 +150,7 @@ function describe(p: ScheduleInbox['choices'][number]) {
     .filter(Boolean)
     .join(' · ');
 }
-export function SchedulePanel({ role, controls = false }: { role: Operator; controls?: boolean }) {
+export function SchedulePanel({ role, controls = false, showEmpty = false }: { role: Operator; showEmpty?: boolean; controls?: boolean }) {
   const enabled = useContext(ScheduleEnabled);
   const { read, confirm } = useWorkspaceEvidence();
   const submit = useWorkspaceSubmit();
@@ -281,6 +281,8 @@ export function SchedulePanel({ role, controls = false }: { role: Operator; cont
   const handoff = save.isSuccess && save.data
     ? 'Dispute closed without adjustment. Sent to ' + teamNames[save.data] + ' with payment on hold.'
     : null;
+  if (showEmpty && !handoff && !sentToPricing && !controls && data && !data.rows.length)
+    return <section className="panel employee-empty" role="status"><h2>Schedule review</h2><p>No claims awaiting your review.</p></section>;
   if (!data || (!controls && !data.rows.length))
     return handoff ? <p className="panel" role="status">{handoff}</p> : sentToPricing ? (
       <p className="panel" role="status">

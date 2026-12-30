@@ -6,6 +6,7 @@ import { human } from './ReviewReason.js';
 
 export const employeeSession = z.union([
   ManagedEmployee.extend({
+    employeeTeam: z.enum(['Integration','Operations','Benefits','Claims Review','Finance','Pricing','Administration','Audit']).optional(),
     mode: z.literal('managed'),
     canSignOut: z.literal(true).optional(),
     paymentIntegrations: z.literal(true).optional(),
@@ -31,6 +32,7 @@ export const employeeSession = z.union([
 ]);
 type Session = z.infer<typeof employeeSession>;
 const sessionChannel = 'rez-claims-session';
+export class SignInRequired extends Error {}
 export function useEmployeeSession(protectedView: boolean) {
   const client = useQueryClient();
   const query = useQuery({
@@ -41,6 +43,7 @@ export function useEmployeeSession(protectedView: boolean) {
     refetchInterval: 15000,
     queryFn: async ({ signal }): Promise<Session> => {
       const res = await fetch('/api/session', { signal, cache: 'no-store' });
+      if (res.status === 401 && (await res.json()).error === 'employee_sign_in') throw new SignInRequired();
       if (!res.ok) throw Error('Session unavailable');
       const session = employeeSession.parse(await res.json());
       if (session.expiresAt !== null && session.expiresAt <= Date.now()) {
@@ -150,20 +153,21 @@ export function EmployeeSession({
         channel.postMessage('changed');
         channel.close();
       }
-      if (session.mode === 'managed') location.replace('/?signed-out');
+      if (session.mode === 'managed') location.replace('employeeTeam' in session && session.employeeTeam ? '/signed-out' : '/?signed-out');
       else location.reload();
     } catch {
       fail(true);
       setBusy(false);
     }
   }
+  const team = 'employeeTeam' in session && session.employeeTeam;
   const body = (
     <>
       <div className="eyebrow">Rezilient employees · Synthetic data</div>
       {inline && <h2>{session.role ? 'Employee session' : 'Sign in to Operations'}</h2>}
       {session.role && (
         <p>
-          Current role · <strong>{human(session.role.toUpperCase())}</strong>
+          Current role · <strong>{team || human(session.role.toUpperCase())}</strong>
           {session.expiresAt ? ' · Ends ' + new Date(session.expiresAt).toLocaleTimeString() : ''}
         </p>
       )}
@@ -226,7 +230,7 @@ export function EmployeeSession({
         onClick={() => dialog.current?.showModal()}
         aria-label="Employee session"
       >
-        {session.role ? human(session.role.toUpperCase()) : 'Sign in'}
+        {session.role ? team || human(session.role.toUpperCase()) : 'Sign in'}
       </button>
       <dialog data-mode={session.mode} ref={dialog} className="employee-session" aria-label="Employee session">
         <div className="popup-heading">
