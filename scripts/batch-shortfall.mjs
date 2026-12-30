@@ -36,7 +36,24 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1', [last, source.canonical]);
     }
     await withControlBrowser(lab.root, receipts, async (page, origin) => {
-      await page.goto(origin + '/operations?tab=Payments&run=' + batch);
+      const finance = origin + '/operations?tab=Payments&view=Finance';
+      const claim = approved(await read()).find(c => c.scenario === 'professional');
+      const preview = page.getByRole('region', {name:'Payment preview'});
+      const queue = page.getByRole('region', {name:'Outstanding claims'});
+      async function openClaim() {
+        await page.goto(finance);
+        await queue.getByText(/2 unpaid/).waitFor();
+        await queue.getByRole('searchbox').fill(claim.id.toUpperCase());
+        await queue.getByRole('link').click();
+        await preview.waitFor();
+        assert.equal(new URL(page.url()).searchParams.get('claim'), claim.id);
+      }
+      await openClaim();
+      await preview.getByText(/\$125.00 more funding needed/).waitFor();
+      assert.equal(await preview.getByRole('button').count(), 0);
+      await page.getByRole('button',{name:'Back to Finance'}).click();
+      await page.getByRole('link',{name:'Funding & settlement'}).click();
+      await page.waitForURL(url => url.searchParams.get('run') === batch);
       const panel = page.getByRole('region', { name: 'Batch funding', exact: true });
       const button = name => panel.getByRole('button', { name, exact: true });
       const click = async name => {
@@ -141,7 +158,15 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       } finally {
         await lab.db.query('UPDATE local_batches SET replenished_at=$1 WHERE id=$2', [source.replenished_at, batch]);
       }
-      await page.reload();
+      await openClaim();
+      await preview.getByRole('button',{name:'Preview reservation'}).click();
+      const projected = () => preview.locator('tbody td:last-child').allTextContents();
+      assert.deepEqual(await projected(), ['$4,875.00','$125.00','$0.00']);
+      await preview.getByRole('button',{name:'Preview settlement'}).click();
+      assert.deepEqual(await projected(), ['$4,875.00','$0.00','$125.00']);
+      await checkPhonePanel(page, preview);
+      assert.deepEqual((await read()).ledger, funded.ledger);
+      await page.goto(origin + '/operations?tab=Payments&run=' + batch);
       await click(reserve);
       await panel.getByText(/No approved claims/).waitFor();
       await incident.finish(afterDeposit);
@@ -149,6 +174,9 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       assert.equal(final.ledger.balances.reserved, 52500);
       assert.equal(final.ledger.balances.available, 447500);
       assert.ok(approved(final).every(c => c.payment === 'RESERVED'));
+      await openClaim();
+      assert.deepEqual(await projected(), ['$4,475.00','$400.00','$125.00']);
+      assert.equal(await preview.getByRole('button').count(), 0);
     }, store);
   } finally {
     await incident?.close();

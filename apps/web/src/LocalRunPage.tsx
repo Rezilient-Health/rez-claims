@@ -5,7 +5,7 @@ import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './Patien
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
 import { returnedReferral, ownsEscalation, ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
-import { ClaimFinance } from './ClaimFinance.js';
+import { ClaimFinance, LedgerPreview } from './ClaimFinance.js';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
@@ -942,6 +942,8 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <TaskPanel paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
                       )}
                     </JourneyHeader>
+                    {c.claim === 'APPROVED' && (finance || role === 'admin') &&
+                      <LedgerPreview batch={batch} claim={c} blocked={!!holdReason || traceBlocked(batch,c.id)} />}
                   </section>
                 </div>
                 <button
