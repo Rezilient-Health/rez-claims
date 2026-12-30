@@ -83,6 +83,14 @@ export function createScheduleTasks(
       return scheduleWorkspace(db, store.evaluate, {...host, sourceKey}, library, guide);
     },
     sessions: {
+      async record(event: 'STARTED'|'DENIED'|'ISSUED'|'EXPIRED'|'REVOKED'|'LOGOUT'|'STOPPED',
+        actor?: EmployeeAudit, team?: string) {
+        await db.audit_events.create({data:{
+          entity:'employee_access', entity_id:actor?.employeeId ?? crypto.randomUUID(),
+          actor:team ?? 'employee gateway', action:'EMPLOYEE_'+event,
+          employee_id:actor?.employeeId ?? null,employee_role:actor?.role ?? null,
+        }});
+      },
       async revoked(digest: string) {
         const result = await db.$queryRaw<
           Array<{ revoked: boolean }>

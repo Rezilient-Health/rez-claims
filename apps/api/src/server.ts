@@ -1,3 +1,5 @@
+import { employeeGateway } from './employeeGateway.js';
+import { oktaTestProvider } from './employeeProvider.js';
 import { configuredLab } from './connect.js';
 import { importSPKI } from 'jose';
 import { scopedEmployeeAccess } from './employeeAccess.js';
@@ -46,20 +48,69 @@ try {
           (hash) => archive.readVerifiedArchive(hash),
         )
       : undefined;
-  const verify = managed
-    ? scopedEmployeeAccess(
-        await importSPKI(readFileSync('/run/secrets/claims_public_key', 'utf8'), 'ES256'),
-        () => JSON.parse(readFileSync('/run/secrets/claims_sessions', 'utf8')),
-        managed,
-        () => JSON.parse(readFileSync('/run/secrets/claims_grants', 'utf8')),
-        managed.sessions,
-      )
+  const oidc = process.env.CLAIMS_EMPLOYEE_OIDC;
+  if (
+    oidc !== undefined &&
+    (oidc !== 'okta-test' ||
+      !managed ||
+      process.env.CLAIMS_DATA_MODE !== 'synthetic' ||
+      process.env.CLAIMS_PAYMENT_REGISTRY !== undefined)
+  )
+    throw Error('INVALID_EMPLOYEE_TEST');
+  const registration = oidc
+    ? JSON.parse(readFileSync('/run/secrets/claims_registration', 'utf8'))
     : undefined;
-  const registry = await paymentRuntime(process.env, url, verify ? managed : undefined,
-    () => JSON.parse(readFileSync('/run/secrets/claims_payment_registry', 'utf8')), undefined, {
+  const mapping = oidc
+    ? JSON.parse(readFileSync('/run/secrets/claims_employee_groups', 'utf8'))
+    : undefined;
+  if (
+    oidc &&
+    (mapping.issuer !== registration.expected.issuer ||
+      mapping.clientId !== registration.expected.clientId ||
+      mapping.revision !== registration.expected.revision ||
+      mapping.assignmentRef !== registration.expected.assignmentRef ||
+      mapping.organization !== managed?.organization ||
+      mapping.group !== managed?.group)
+  )
+    throw Error('EMPLOYEE_SCOPE_MISMATCH');
+  const gateway =
+    oidc && managed
+      ? employeeGateway(
+          oktaTestProvider(
+            registration,
+            readFileSync('/run/secrets/claims_oidc_secret', 'utf8').trim(),
+          ),
+          {
+            organization: managed.organization,
+            group: managed.group,
+            ledger: managed.sessions,
+            grants: () => JSON.parse(readFileSync('/run/secrets/claims_grants', 'utf8')),
+            assignments: mapping.assignments,
+          },
+        )
+      : undefined;
+  const verify =
+    gateway?.access ??
+    (managed
+      ? scopedEmployeeAccess(
+          await importSPKI(readFileSync('/run/secrets/claims_public_key', 'utf8'), 'ES256'),
+          () => JSON.parse(readFileSync('/run/secrets/claims_sessions', 'utf8')),
+          managed,
+          () => JSON.parse(readFileSync('/run/secrets/claims_grants', 'utf8')),
+          managed.sessions,
+        )
+      : undefined);
+  const registry = await paymentRuntime(
+    process.env,
+    url,
+    verify ? managed : undefined,
+    () => JSON.parse(readFileSync('/run/secrets/claims_payment_registry', 'utf8')),
+    undefined,
+    {
       read: () => JSON.parse(readFileSync('/run/secrets/claims_operations_stripe', 'utf8')),
       open: stripeOperations,
-    });
+    },
+  );
   const local = url ? createLocalClaims(url, undefined, false, registry) : undefined;
   const direct = configuredLab(process.env, url);
   const server = createApiServer(
@@ -73,11 +124,22 @@ try {
     managed ? () => managed.workspace : undefined,
     undefined,
     direct,
+    gateway,
   );
   server.once('close', () => {
-    void registry?.close().catch(() => { process.exitCode = 1; });
-    void direct?.close().catch(() => { process.exitCode = 1; });
-    void managed?.close().catch(() => {
+    void registry?.close().catch(() => {
+      process.exitCode = 1;
+    });
+    void direct?.close().catch(() => {
+      process.exitCode = 1;
+    });
+    void (async () => {
+      try {
+        await gateway?.stop();
+      } finally {
+        await managed?.close();
+      }
+    })().catch(() => {
       process.exitCode = 1;
     });
     void local?.close().catch(() => {

@@ -1,5 +1,9 @@
 # rez-claims
 
+**December 30 · RP-1744 · Employee access · awaiting_review**
+
+[Previous delivery #490](https://github.com/Rezilient-Health/rez-claims/pull/490) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52823390410) at `60347119`. The [employee connector](docs/EMPLOYEE_ACCESS.md#january-48-employee-connector-checklist) on `work/rp-1744-employee-oidc` is disabled by default. Offline checks cover assigned access, denial, revocation and sign-out. Security and the tenant administrator need to confirm the registration and test assignments for January 4–8. The [review workflow](docs/workflows/review.md) requires revision-specific sign-off. Next delivery covers WakeMed scenarios and independent expected results. Live activation remains blocked.
+
 [Claims workflow PDF](docs/references/wakemed-claims-workflow.pdf) · [Interactive WakeMed walkthrough and workflows](docs/references/wakemed-claims-workflow.html) · [Catalog PDF](docs/references/claims-workflow-catalog.pdf) · [Confluence](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865)
 
 Download the HTML and open it in a browser to explore handoffs, fee calculations and proposed ownership. Export the full guide or the current section as a PDF.

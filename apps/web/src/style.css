@@ -945,3 +945,21 @@ body[data-check-access]::before {
   margin-block: 12px;
   border-radius: 10px;
 }
+
+.panel.employee-entry,
+.panel.employee-empty {
+  padding: clamp(18px, 3vw, 28px);
+  display: grid;
+  gap: 12px;
+}
+.panel.employee-entry {
+  max-width: 440px;
+  margin: clamp(16px, 9vh, 96px) auto;
+}
+.panel.employee-entry :is(h1, p),
+.panel.employee-empty :is(h2, p) {
+  margin: 0;
+  padding: 0;
+  line-height: 1.45;
+}
+.panel.employee-entry .claim-button { width: 100%; margin-top: 8px; }

@@ -2,17 +2,24 @@
 
 ```mermaid
 flowchart TD
-Login[Offline employee rehearsal] --> Callback{Assigned employee and valid single-use callback?}
+Login{Employee access mode} -->|Test connector enabled| Redirect[Start sign-in with state, nonce and PKCE]
+Redirect --> Callback{Assigned employee and valid single-use callback?}
+Login -->|Offline rehearsal| Callback
+Login -->|Connector disabled| Closed[No identity provider request]
 Callback -->|No| Denied[Record denial or cancellation. No workspace]
 Callback -->|Yes| Grant{One current internal grant for this employer?}
 Grant -->|No| Denied
 Grant -->|Yes| AccessSession[Record issuance and recheck access]
 AccessSession --> Allowed{Current session and grant still valid?}
-Allowed -->|Yes| TeamView
+Allowed -->|Scoped test connector| ScopeOnly{Assigned review grant?}
+ScopeOnly -->|No| IdentityOnly[Identity check only]
+ScopeOnly -->|Yes| Work[Employer schedule inbox]
+Work --> A
+Allowed -->|Existing internal queue| TeamView
 Allowed -->|No| End[Block access. Require fresh sign-in]
 AccessSession --> Logout[Sign out and persist revocation]
 Logout --> End
-AccessSession --> AccessStop[Stop rehearsal and discard pending callbacks and sessions]
+AccessSession --> AccessStop[Stop sign-in and discard pending callbacks and sessions]
 AccessStop --> End
 TeamView[Choose Integration, Operations, Benefits, Claims Review or Finance] --> WorkList[Count each assigned claim once per view and filter alerts before paging]
 WorkList --> SharedClaim[Open the same claim review as Recent activity]

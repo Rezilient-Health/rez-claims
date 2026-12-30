@@ -1,9 +1,9 @@
 import { pipelinePath, ReviewTabs, DemoPreference, useDemoPreference, WorkspaceContext, WorkspaceLinks, type WorkspaceState } from './OperationsTeams.js';
-import { ScheduleEnabled } from './SchedulePanel.js';
+import { ScheduleEnabled, SchedulePanel } from './SchedulePanel.js';
 import { QueueNavigation, queueNavigation } from './queueNavigation.js';
 import { WorkspaceEvidence, WorkspaceSubmit } from './commandAccess.js';
 import { allowed, commandWorkspace, type Operator } from '@rez-claims/contracts';
-import { EmployeeSession, employeeSession, useEmployeeSession } from './EmployeeSession.js';
+import { SignInRequired, EmployeeSession, employeeSession, useEmployeeSession } from './EmployeeSession.js';
 import { Queue } from './Queue.js';
 import { Operations, type ClaimsPosition } from './Operations.js';
 import { LocalRunPage } from './LocalRunPage.js';
@@ -157,6 +157,8 @@ function Workspace() {
   const claimsPosition = useRef<ClaimsPosition | null>(null);
   useLayoutEffect(() => { claimsPosition.current = null; }, [workspace]);
   const role = session.data?.role;
+  const team = session.data && 'employeeTeam' in session.data && session.data.employeeTeam;
+  const signIn = session.error instanceof SignInRequired;
   const scope = role && !publicDemo ? commandWorkspace(role, session.data?.workspaceKey) : undefined;
   useLayoutEffect(() => interrupt(null), [location.pathname]);
   return (
@@ -169,13 +171,13 @@ function Workspace() {
             <img src="/logoWhite.svg" alt="Rezilient" />
             <span>Claims</span>
           </div>
-          <nav aria-label="Main">
+          {!team && !signIn && <nav aria-label="Main">
             <WorkspaceLinks state={navigation} role={role ?? undefined} />
             {preference.visible && <NavLink to="/demo">
               <Icon name="file" />
               Demo
             </NavLink>}
-          </nav>
+          </nav>}
           {!publicDemo && session.data && !session.isError && (
             <EmployeeSession
               key={session.data.workspaceKey ?? session.data.role}
@@ -196,6 +198,19 @@ function Workspace() {
       )}
       {!publicDemo && session.isPaused && !session.data ? (
         <main role="status">Offline. Reconnect to verify employee access.</main>
+      ) : !publicDemo && signIn ? (
+        <main>
+          <section className="panel employee-entry">
+            <div className="eyebrow">Rezilient employees · Test workspace</div>
+            <h1>{location.pathname === '/signed-out' ? 'Signed out of Claims' : 'Employee sign-in'}</h1>
+            {location.search === '?access-denied' ?
+              <p role="alert">Access unavailable. Check your assignment with the identity administrator before trying again.</p> :
+              <p>Use your work account to access your assigned claims workspace.</p>}
+            <form method="post" action="/api/employee/start">
+              <button className="claim-button primary" type="submit">Sign in with Okta</button>
+            </form>
+          </section>
+        </main>
       ) : !publicDemo && session.isError ? (
         <main role="alert">
           {location.search === '?signed-out' ? 'Signed out of Claims. Sign in through the employee gateway to continue.' : 'Session unavailable.'}{' '}
@@ -217,7 +232,15 @@ function Workspace() {
           }}
         >
           <ScheduleEnabled.Provider value={session.data?.mode==='managed' && !!session.data.scheduleReview}>
-          <Routes>
+          {team && role ? (
+            <main>
+              <div className="eyebrow">Employee access · Test workspace</div>
+              <h1>{team}</h1>
+              {role === 'observer' ? <section className="panel employee-empty"><h2>Access verified</h2>
+                <p>This identity check grants no claim or payment actions.</p></section> :
+                <SchedulePanel role={role} controls={role==='admin'} showEmpty />}
+            </main>
+          ) : <Routes>
             <Route path="/" element={<Navigate replace to={location.search ? '/review' + location.search : pipelinePath} />} />
             <Route path="/review" element={<ReviewHome role={session.data?.role} />} />
             <Route
@@ -258,7 +281,7 @@ function Workspace() {
                 </main>
               }
             />
-          </Routes>
+          </Routes>}
           </ScheduleEnabled.Provider>
         </ScopedWorkspace>
       )}
