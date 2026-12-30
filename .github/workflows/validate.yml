@@ -272,7 +272,7 @@ jobs:
         run: CLAIMS_PAYOUT_BROWSER=1 node scripts/operations-stripe-drill.mjs
       - if: steps.scope.outputs.merchant == 'true'
         run: node scripts/direct-test.mjs
-      - if: steps.scope.outputs.full == 'true'
+      - if: steps.scope.outputs.patient_link == 'true'
         run: node scripts/patient-link-browser.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/remittance-lines-browser.mjs
