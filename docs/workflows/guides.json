@@ -198,12 +198,12 @@
       [
         "Benefits",
         "Compare enrollment",
-        "Check the patient, subscriber, group and dates. A change in ID case cannot start overlapping coverage. Ask Operations to check the original segment for an unverified mixed visit."
+        "Check the patient, subscriber, group, engagement and coverage on each service date. Hold newborn and overlapping records for individual verification. Ask Operations to verify the original assignment."
       ],
       [
         "Claims Review",
         "Recheck eligibility",
-        "Open the assigned claim in Mixed-file holds. Verify the service site against the encounter before comparing rates."
+        "Open the assigned claim in Mixed-file holds. Verify the site, provider roles and included services before comparing rates. Request source correction for excluded components."
       ]
     ],
     "question": "Is there one effective match?",

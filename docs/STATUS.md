@@ -1,5 +1,9 @@
 # Current work and conversation handoff
 
+**December 30 · RP-1735 and RP-1733 · Employer and component routing · awaiting_review**
+
+[WakeMed scenarios #492](https://github.com/Rezilient-Health/rez-claims/pull/492) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52848892826) at `76997f60`. The [test worker comparison](COMPONENT_ROUTING.md) checks employer assignments, dated membership, engagement and individual service components. Data and Benefits still need to confirm history and engagement definitions. The updated enrollment diagram awaits approval. Contract pricing follows this comparison.
+
 **December 30 · RP-1754 · WakeMed acceptance inventory · awaiting_review**
 
 [Employee access #491](https://github.com/Rezilient-Health/rez-claims/pull/491) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52838479797) at `89acf6c0`. The [acceptance checks](WAKEMED_ACCEPTANCE.md) cover nine worksheet scenarios and mixed wrong-payer files. Partner validation, approved amounts and response authority remain open. Employer and component routing follow this inventory.

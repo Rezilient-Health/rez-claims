@@ -52,3 +52,4 @@ export * from './payee.js';
 export { PaymentRoutes, type PaymentCapability, type SandboxConnection } from './paymentRoutes.js';
 
 export { reviewMisroute, type IntakeReview } from './misroute.js';
+export { compareComponents } from './componentReview.js';
