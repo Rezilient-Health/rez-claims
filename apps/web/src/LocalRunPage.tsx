@@ -5,6 +5,7 @@ import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './Patien
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
 import { returnedReferral, ownsEscalation, ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
+import { ClaimFinance } from './ClaimFinance.js';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
@@ -141,7 +142,7 @@ const readable = (text: string) =>
         .replaceAll('-', ' ')
         .replace(/^./, (s) => s.toUpperCase());
 const key = ['local-runs'];
-export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
+export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin: boolean; paymentIntegrations?: boolean }) {
   const { back, returnTo } = useContext(QueueNavigation);
   const { read: readEvidence } = useWorkspaceEvidence();
   const session = useQuery({
@@ -299,7 +300,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const followUpTeam = c && !manualZero && !c.escalated && c.claim === 'HELD'
     && returnedReferral(c.reasons, c.updates);
   const showAssistance = !followUpTeam && !!canAssist && !pricingRecovery && !!c && (!manualZero || initialZeroReview(c)) &&
-    ['HELD', 'REVIEW'].includes(c.claim);
+    (c.claim === 'HELD' || (c.claim === 'REVIEW' && (c.escalated || c.reasons.length > 0)));
   const finance = role === 'finance' || role === 'sandbox';
   const operations = role === 'admin' || role === 'sandbox';
   const teamForm = c && !manualZero &&
@@ -445,7 +446,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
       <div className="row case-heading">
         <h1>{c ? 'Claim review' : 'Local claims'}</h1>
         <div className="case-actions">
-          <span>Simulated payments</span>
+          <span>{paymentIntegrations ? 'Sandbox payments' : 'Simulated payments'}</span>
           <button className="link" aria-expanded={tools} onClick={() => toggle(!tools)}>
             {tools ? 'Close tools' : 'Run tools'}
           </button>
@@ -929,16 +930,16 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
                 <div className="claim-summary">
-                  <JourneyHeader claim={c} batch={batch}>
-                    <ClaimAudit local={c} batch={batch} role={session.isError ? undefined : session.data} />
-                  </JourneyHeader>
-                  {session.isError && (
-                    <p role="alert">Role unavailable. Claim actions are paused.</p>
-                  )}
-                  {session.data && !session.isError && (
-                    <TaskPanel claim={c} batch={batch} role={role} />
-                  )}
-                  {(showAssistance || (manualZero && canAssist)) && assistance.control}
+                  <section aria-label="Claim responsibilities">
+                    <JourneyHeader claim={c} batch={batch}>
+                      {session.isError && (
+                        <p role="alert">Role unavailable. Claim actions are paused.</p>
+                      )}
+                      {session.data && !session.isError && (
+                        <TaskPanel paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
+                      )}
+                    </JourneyHeader>
+                  </section>
                 </div>
                 <button
                   type="button"
@@ -967,6 +968,13 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                     ) : null
                   }
                 >
+                  <ClaimFinance
+                    enabled={!!paymentIntegrations}
+                    role={role} batch={batch} claim={c}
+                    blocked={query.isError || session.isError || ledgerBlocked || traceBlocked(batch,c.id)}
+                    can={action => !mutation.isPending && allowed(role,action)}
+                    send={input => mutation.mutate(input)}
+                  >
                   <div
                     role="region"
                     aria-label="Claim actions"
@@ -1039,6 +1047,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       )}
                       </>}
                     </LocalGuidance>
+                    {(showAssistance || (manualZero && canAssist)) && assistance.control}
                     {!holdReason && balances && c.payment === 'NONE' && c.claim === 'APPROVED' && (
                       <p>
                         Available funds · <b>{money(balances.available)}</b>
@@ -1392,6 +1401,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       </ManualReview>
                     )}
                   </div>
+                  </ClaimFinance>
                 </WorkflowPanel>
                 <div className="claim-record">
                   <section className="claim-evidence" aria-label="Claim evidence">
@@ -1741,6 +1751,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         <b>{state === 'NONE' ? 'Not started' : readable(state!)}</b>
                       </div>
                     ))}
+                    <ClaimAudit local={c} batch={batch} paymentIntegrations={!!paymentIntegrations} role={session.isError ? undefined : session.data} />
                   </div>
                 </div>
               </section>

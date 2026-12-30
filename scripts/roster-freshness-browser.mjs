@@ -62,10 +62,10 @@ await browserSandbox(async ({ url, root }) => {
       for (const width of [320,1440]) {
         await page.setViewportSize({width,height:900});
         await page.goto(origin+'/runs?batch='+id+'&claim='+combined.id);
-        const toggle = page.getByRole('switch',{name:'Show AI investigation guidance'});
-        await toggle.waitFor();
-        if (await toggle.getAttribute('aria-checked')!=='true') await toggle.click();
         if (width===320) await button('Claim actions').click();
+        const toggle = page.locator('button.review-path');
+        await toggle.waitFor();
+        if (await toggle.innerText()!=='Use manual workflow') await toggle.click();
         const combinedReview=page.getByRole('region',{name:'Roster and provider review'});
         await checkCutoff(combinedReview);
         await combinedReview.getByText('Provider check · Line 1').waitFor();
@@ -82,9 +82,9 @@ await browserSandbox(async ({ url, root }) => {
       assert.equal(unchanged.payment,'NONE');
       for (const width of [320,1440]) {
         await open(width);
-        const toggle = page.getByRole('switch',{name:'Show AI investigation guidance'});
-        if (await toggle.getAttribute('aria-checked')==='true') await toggle.click();
         if (width===320) await button('Claim actions').click();
+        const toggle = page.locator('button.review-path');
+        if (await toggle.innerText()==='Use manual workflow') await toggle.click();
         const manual = page.getByRole('region',{name:'Manual evidence check'});
         await checkCutoff(manual);
         assert.ok(await manual.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -141,10 +141,10 @@ await browserSandbox(async ({ url, root }) => {
       for (const width of [320,1440]) {
         await page.setViewportSize({width,height:900});
         await page.goto(origin+'/runs?batch='+mixedId+'&claim='+mixed.id);
-        const toggle = page.getByRole('switch',{name:'Show AI investigation guidance'});
-        await toggle.waitFor();
-        if ((await toggle.getAttribute('aria-checked')==='true') !== (width===1440)) await toggle.click();
         if (width===320) await button('Claim actions').click();
+        const toggle = page.locator('button.review-path');
+        await toggle.waitFor();
+        if ((await toggle.innerText()==='Use manual workflow') !== (width===1440)) await toggle.click();
         const card=page.getByRole('region',{name:'Zero-pay services'});
         await card.getByText(/Line 2 · LAB/).waitFor();
         assert.equal(await card.getByText(/VISIT/).count(),0);

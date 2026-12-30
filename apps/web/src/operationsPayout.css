@@ -57,7 +57,7 @@
   align-items: flex-start;
   line-height: 1.5;
 }
-.ops-payout input[type='checkbox'] {
+.ops-payout input[type="checkbox"] {
   flex: none;
   width: 20px;
   height: 20px;
@@ -101,7 +101,7 @@
   background: #062448;
   color: white;
 }
-.ops-payout .payment-steps li[data-done='true'] {
+.ops-payout .payment-steps li[data-done="true"] {
   background: #d8f3e5;
   color: #105039;
 }
@@ -128,3 +128,109 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.claim-finance {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.claim-finance .ops-payout,
+.claim-finance .payment-settings {
+  margin: 0;
+  padding: 12px;
+}
+.claim-finance .payment-steps,
+.claim-finance .ops-payout dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+}
+.claim-finance .payer-path,
+.claim-finance .connection-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.claim-finance .payer-path div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.claim-finance .claim-button {
+  width: 100%;
+  min-height: 44px;
+}
+.claim-finance .connection-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.finance-inbox {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+.finance-inbox input {
+  width: 100%;
+  max-width: 360px;
+  min-height: 44px;
+}
+.finance-inbox a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px;
+  background: #f1f6ff;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.finance-inbox a span {
+  flex: auto;
+  color: #45607f;
+}
+.claim-finance .payment-settings {
+  --setup-inset: 12px;
+  container-type: inline-size;
+}
+.claim-finance .payment-settings > header {
+  /* Match the content edge inside the bordered setup cards. */
+  padding-inline: calc(var(--setup-inset) + 1px);
+}
+.claim-finance .payment-settings > header h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 20px;
+}
+.claim-finance .payment-settings > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px;
+  align-items: center;
+}
+@container (max-width: 285px) {
+  .claim-finance .payment-settings > header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.claim-finance .connection-step,
+.claim-finance .connection-summary {
+  padding: var(--setup-inset);
+  gap: 10px;
+}
+.claim-finance label.payment-attestation {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  align-items: start;
+}
+.claim-finance .connection-step .finance-next {
+  margin-top: 0 !important;
+}
+.claim-record .run-states .audit-trigger {
+  min-inline-size: min(100%, 116px);
+}
+.claim-finance .claim-button,
+.claim-record .run-states .audit-trigger {
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 20px;
+  border-radius: 8px;
+}
+.payment-hold { display:grid; gap:12px; align-content:start; padding:16px; background:#f2f7ff; border-radius:12px; }
+.payment-hold .claim-button { display:flex; justify-content:center; align-items:center; min-height:44px; width:100%; }

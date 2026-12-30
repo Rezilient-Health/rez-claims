@@ -1,6 +1,18 @@
 # Claims operations
 
-Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake shows only the walkthrough submissions.
+Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is **Review → Pipeline**. Select a status card to filter the list. Counts reflect the search and state filters. **Review queue** shows work for the selected team and **Activity** shows recent claim events. Demo → File intake shows only the walkthrough submissions.
+
+Use the main header to change workspaces. On narrow screens, open the workspace menu next to Review. **Settings → Show Demo in header** turns the Demo shortcut on or off for this browser. It starts hidden. Direct walkthrough links still work. This preference changes neither permissions nor claim processing.
+
+Open **Settings → Developer tools → Local claims** to manage synthetic runs.
+
+## Employer filters in Review
+
+Review starts with all employer groups available to the current session. Use **Settings → Organization onboarding** to record an optional group name with the group ID when registering a group. The Employers registration form accepts the same field. Only use synthetic names in this workspace.
+
+Pipeline, Review queue and Activity share the selected employer group. The name selector appears when claims have verified named groups. Each option includes its ID so groups with the same name stay separate. Both selectors filter by the same ID. Unnamed groups remain available by ID. Coverage exceptions appear separately in the ID selector. Activity filters the events in the recent feed.
+
+These labels describe enrollment for the service dates. They do not assign identity ownership, determine the payer, change payment routing or expand access. Disputed enrollment history cannot supply a group name.
 
 ## Team views
 
@@ -18,19 +30,26 @@ Benefits checks missing, conflicting or expired coverage and failed eligibility 
 | Claims Review | Review, holds and specialist findings | Reviewer |
 | Finance | Pricing, payments and reconciliation | Pricing or Finance |
 
-Sandbox and observer sessions start with **All teams**. Integration uses existing permissions. Pricing and Finance retain separate action permissions. Switching views changes the list and navigation only. The five workspaces share one set of claim records.
+Sandbox and observer sessions start with **All teams**. Integration uses existing permissions. Pricing and Finance retain separate action permissions. Switching views changes the list and navigation only. The workspaces share one set of claim records.
 
 | Workspace | Start here |
 | --- | --- |
-| Operations | Check volume and alerts, then open Files or Exceptions. Choose Integration for transport tasks. |
+| Operations | Check volume and alerts. Open Exceptions under More tools. |
+| Integration | Review transport tasks and payment connection holds. |
 | Benefits & Claims | Start with Claims Review or select Benefits for coverage work. Use Plan rules and the permitted patient registry for evidence. |
 | Finance | Open Payments, the team queue or Reports. The no-sign-in workspace can only exercise local payments. Team selection cannot authorize Stripe dispatch. |
-| Activity | Review recent claim events. Administrators, observers and sandbox sessions can also open Audit. |
-| Pipeline | Search across teams for a claim. Review each current stage, responsible role and next action, then open the claim for its history. |
+| Review → Activity | Review recent claim events in chronological order. |
+| Review → Pipeline | Search across teams for a claim. Review each current stage, responsible role and next action, then open the claim for its history. Choose Files to inspect inbound receipts, archives and outbound documents. |
 
-**Settings** groups configuration, reference data, employer administration, access and tests. **More tools** lists other sections. On smaller screens use **Section**. Bookmarks and workspace shortcuts enforce the same permissions.
+**Settings** groups configuration, reference data, employer administration, access and tests. Audit is available there to administrators, observers and sandbox sessions. **More tools** lists other sections. On smaller screens use **Section**. Bookmarks and workspace shortcuts enforce the same permissions.
 
 Open a claim by selecting its row or pressing Enter. Recent activity opens the same review. Back to Claims restores the last search, status and page in that session. Specialist alerts can open exception, replay or payment evidence directly. Return to alerts to resume the same page.
+
+### Track claims across teams
+
+In **Pipeline**, search the run claims and narrow by state. The status buttons count each matching claim once. **Escalated** and **Rejected** have their own counts. **On hold** includes blocked claims and payment or delivery exceptions. **Complete** requires reconciliation with no outstanding work. Approval alone leaves the claim in progress.
+
+Open a row to see the owning role. If Finance and Integration both have work, the claim shows both tasks. Ownership describes responsibility for the next action and does not grant permission to act. For a linked Stripe sandbox claim, Finance and Integration admins can open **Audit trail → Payment setup** below Files and history to review the ten most recent connection events, including role, result and time. The connection history is separate from the payment ledger.
 
 ## Verify an original 837
 

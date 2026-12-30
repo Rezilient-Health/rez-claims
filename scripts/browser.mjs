@@ -22,7 +22,8 @@ try {
       await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       'Horizontal overflow',
     );
-  await p.goto(root);
+  await p.goto(root + '/operations?tab=Settings');
+  await p.getByRole('button', { name: 'Developer tools' }).click();
   await p.getByRole('link', { name: 'Local claims' }).click();
   await click('Run tools');
   await summary('Reference data');
@@ -58,11 +59,11 @@ try {
   await update('Assign', 'Synthetic case assigned', 'REVIEWER');
   await update('Add note', 'Pricing evidence present');
   await update('Escalate to selected specialist', 'Please verify rate', 'PRICING');
-  const guidance = p.getByRole('switch', { name: 'Show AI investigation guidance' });
-  if (await guidance.isChecked()) await guidance.click();
+  const guidance = p.locator('button.review-path');
+  if ((await guidance.innerText()) === 'Use manual workflow') await guidance.click();
   await visible('Approval paused');
   assert.equal(await p.getByRole('button', { name: 'Approve as priced' }).count(), 0);
-  await p.goto(root);
+  await p.goto(root + '/review');
   await p
     .getByRole('button', { name: /Escalated/ })
     .first()
@@ -73,13 +74,13 @@ try {
   assert.equal(await p.locator('.escalation-reason').innerText(), 'Please verify rate');
   await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'benefits' } }));
   await p.reload();
-  await visible('Signed in as Benefits');
+  await p.getByRole('group', { name: 'Viewing as Benefits', exact: true }).waitFor();
   await p.getByText(/Waiting for Pricing/).waitFor();
   assert.equal(await p.getByLabel('Specialist note').count(), 0);
   await p.unroute('**/api/operator');
   await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'pricing' } }));
   await p.reload();
-  await visible('Signed in as Pricing');
+  await p.getByRole('group', { name: 'Viewing as Pricing', exact: true }).waitFor();
   await p.getByLabel('Specialist note').fill('Checking the rate');
   const nextStep = p.getByRole('combobox', { name: 'Next step', exact: true });
   await nextStep.selectOption({ label: 'Keep with Pricing' });
@@ -168,8 +169,10 @@ try {
       );
     };
     await p.goto('http://127.0.0.1:4311/');
+    await check('.pipeline-status');
+    assert.equal(await p.locator('h1').innerText(), 'Review');
+    await nav('Review queue', 'Review views');
     await check('table tbody tr');
-    assert.equal(await p.locator('h1').innerText(), 'Review queue');
     assert.ok(!calls.includes('/api/intake'));
     assert.ok(!calls.includes('/api/preview'));
     await p.getByLabel('Search claims').fill(receiptId);
@@ -182,9 +185,13 @@ try {
     await p.getByText('Settlement and remittance matched.', { exact: true }).waitFor();
     const closeActions = p.getByRole('button', { name: 'Close claim actions' });
     if (await closeActions.isVisible()) await closeActions.click();
-    await nav('Activity');
+    await nav('Review');
+    await nav('Activity', 'Review views');
     await check('.event');
     assert.ok(!calls.includes('/api/preview'));
+    if (width === 390) await p.locator('.workspace-menu').click();
+    await nav('Settings');
+    await p.getByRole('switch',{name:'Show Demo in header'}).click();
     await nav('Demo');
     await check('table tbody tr');
     assert.ok(p.url().endsWith('/demo/queue'));
@@ -232,7 +239,8 @@ try {
     await check('.pipeline li');
     await p.locator('.pipe-secondary').first().click();
     await check('.flow-detail');
-    await nav('Review queue');
+    await nav('Review');
+    await nav('Review queue', 'Review views');
     await check('table tbody tr');
     assert.deepEqual(errors, []);
     await p.close();

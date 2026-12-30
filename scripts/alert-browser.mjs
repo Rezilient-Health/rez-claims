@@ -149,7 +149,15 @@ await browserSandbox((lab) =>
         isMobile: true,
         viewport: { width: 320, height: 760 },
       });
-      await page.goto(root + '/operations?tab=Claims');
+      await page.goto(root + '/');
+      await page.getByRole('group', {name:'Pipeline status'}).waitFor();
+      const review = page.getByRole('navigation', {name:'Review views'});
+      assert.deepEqual(await review.getByRole('link').allTextContents(), ['Pipeline','Review queue','Activity']);
+      await review.getByRole('link',{name:'Review queue'}).click();
+      await page.getByLabel('Search claims').waitFor();
+      await review.getByRole('link',{name:'Activity'}).click();
+      await page.getByRole('heading',{name:'Recent claim activity'}).waitFor();
+      await review.getByRole('link',{name:'Pipeline'}).click();
       const search = page.getByLabel('Search across runs');
       await search.fill('zero-pay');
       const firstClaim = page.locator('.operations-claims .event').first();
@@ -161,21 +169,61 @@ await browserSandbox((lab) =>
       await search.waitFor();
       assert.equal(await search.inputValue(), 'zero-pay');
       const nav = page.getByRole('navigation', { name: 'Operations' });
-      const workspaces = ['Operations', 'Benefits & Claims', 'Finance', 'Activity', 'Pipeline', 'Settings'];
-      const shortcuts = {
-        Integration: ['Overview', 'Team queue', 'Files', 'Exceptions', 'Reports'],
-        Operations: ['Overview', 'Team queue', 'Files', 'Exceptions', 'Reports'],
-        Benefits: ['Team queue', 'Plan rules', 'Patients', 'Exceptions'],
-        Finance: ['Payments', 'Team queue', 'Reports'],
-        'Claims Review': ['Team queue', 'Plan rules', 'Patients', 'Exceptions'],
-      };
-      for (const [index, section] of ['Overview', 'Claims', 'Payments', 'Activity', 'Claims', 'Settings'].entries()) {
-        const link = nav.getByRole('link', { name: workspaces[index], exact: true });
+      const main = page.getByRole('navigation', { name: 'Main' });
+      const workspaces = ['Operations', 'Integration', 'Benefits & Claims', 'Finance', 'Review', 'Settings'];
+      await page.setViewportSize({ width: 1280, height: 760 });
+      for (const [index, section] of ['Overview', 'Claims', 'Claims', 'Payments', 'Claims', 'Settings'].entries()) {
+        const link = main.getByRole('link', { name: workspaces[index], exact: true });
         await link.click();
         await page.waitForURL(url => url.searchParams.get('tab') === section);
         assert.equal(await link.getAttribute('aria-current'), 'location');
-        if (section === 'Activity') await page.getByRole('heading', { name: 'Recent claim activity' }).waitFor();
-        if (index === 4) assert.equal(await page.getByLabel('Team view').inputValue(), 'All teams');
+
+        await page.getByRole('heading', { level: 1, name: workspaces[index], exact: true }).waitFor();
+        if (index === 1) {
+          assert.equal(await page.getByLabel('Team view').inputValue(), 'Integration');
+          const bell = page.getByRole('button', {name:/^Integration alerts/});
+          await bell.click();
+          const drawer = page.getByRole('dialog', {name:'Integration alerts'});
+          await drawer.waitFor();
+          await page.keyboard.press('Escape');
+          await drawer.waitFor({state:'hidden'});
+          assert.equal(await bell.getAttribute('aria-expanded'), 'false');
+        }
+        if (section === 'Settings') {
+          const toggle = page.getByRole('switch',{name:'Show Demo in header'});
+          const demo = main.getByRole('link',{name:'Demo',exact:true});
+          await toggle.waitFor();
+          assert.equal(await demo.count(),0);
+          await toggle.click();
+          await demo.waitFor();
+          await page.reload();
+          await demo.waitFor();
+          await toggle.click();
+          await demo.waitFor({state:'detached'});
+          await page.getByRole('navigation', {name:'Settings sections'}).getByRole('link',{name:'Audit'}).click();
+          await page.getByRole('navigation',{name:'Audit views'}).waitFor();
+          assert.equal(await link.getAttribute('aria-current'), 'location');
+        }
+        if (workspaces[index] === 'Review') {
+          await page.getByRole('link', {name:'Files',exact:true}).click();
+          await page.getByRole('link', {name:/View all receipts/}).waitFor();
+          assert.equal(await link.getAttribute('aria-current'), 'location');
+          await page.getByRole('link',{name:'Claim pipeline',exact:true}).click();
+          assert.equal(await page.getByLabel('Team view').inputValue(), 'All teams');
+          const bar = page.getByRole('group', { name: 'Pipeline status' });
+          const counts = (await bar.locator('b').allTextContents()).map(Number);
+          assert.equal(counts.length, 6);
+          assert.equal(counts[0], counts.slice(1).reduce((a, b) => a + b, 0));
+          await bar.getByRole('button', { name: /^On hold/ }).click();
+          await search.fill('zero-pay');
+          await firstClaim.waitFor();
+          assert.match(await firstClaim.innerText(), /On hold/);
+          assert.ok(await firstClaim.locator('.claim-event-work b').count());
+          await bar.getByRole('button', { name: /^Complete/ }).click();
+          await firstClaim.waitFor({state:'hidden'});
+          await bar.getByRole('button', { name: /^All claims/ }).click();
+          await firstClaim.waitFor();
+        }
       }
       for (const view of views) {
         await page.getByLabel('Team view').selectOption(view);
@@ -186,21 +234,32 @@ await browserSandbox((lab) =>
           await page.setViewportSize({ width, height: 760 });
           const picker = nav.getByLabel('Operations section');
           assert.equal(await picker.isVisible(), width < 1280);
-          const expected = shortcuts[view];
-          assert.deepEqual(await nav.locator('.workspace-tabs a').allTextContents(), workspaces);
-          assert.deepEqual(await picker.locator('optgroup').first().locator('option').allTextContents(), expected);
-          if (width === 1280) assert.deepEqual(await nav.locator('.workspace-tools a').allTextContents(), expected);
+          assert.deepEqual(await main.locator('.workspace-tabs a').allTextContents(), workspaces.filter(w => w !== 'Review'));
+          for (const [group, value] of [['Settings','Audit'],['Pipeline','Files']])
+            assert.equal(await picker.locator('optgroup[label="'+group+'"] option[value="'+value+'"]').count(),1);
+          const teamBox = await nav.getByLabel('Team view').boundingBox();
+          const peer = await (width === 1280 ? nav.getByLabel('More sections') : picker).boundingBox();
+          if (width < 360) {
+            assert.ok(peer.y >= teamBox.y + teamBox.height);
+            assert.ok(Math.abs(peer.x - teamBox.x) <= 1 && Math.abs(teamBox.width - peer.width) <= 1);
+          } else assert.ok(Math.abs(teamBox.y - peer.y) <= 1);
+          if (process.env.NAV_SHOTS && view === 'Integration') await nav.screenshot({path:process.env.NAV_SHOTS+width+'.png'});
           const choices = await picker.locator('option:not(:disabled)').evaluateAll(nodes => nodes.map(n => n.value));
-          assert.equal(choices.length, 15);
+          assert.ok(choices.includes('Pipeline'));
+          assert.equal(choices.length, 16);
           assert.equal(new Set(choices).size, choices.length);
           assert.ok(await nav.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
         }
         await page.setViewportSize({ width: 320, height: 760 });
+        await nav.getByLabel('Operations section').selectOption('Pipeline');
+        await page.getByRole('group',{name:'Pipeline status'}).waitFor();
+        assert.equal(await nav.getByLabel('Team view').inputValue(), 'All teams');
       }
       await page.goto(root + '/operations');
-      const panel = page.locator('details').filter({ has: page.getByLabel('Suggested team') });
+      const panel = page.locator('.operational-alerts');
       const count = (n) => panel.getByText('Operational alerts · ' + n, { exact: true });
-      await count(44).tap();
+      await page.getByRole('button', { name: 'Operational alerts · 44' }).tap();
+      await count(44).waitFor();
       const team = panel.getByLabel('Suggested team');
       await team.selectOption('Benefits');
       await count(22).waitFor();
@@ -239,7 +298,7 @@ await browserSandbox((lab) =>
       await page.reload();
       await panel.getByText('Page 2', { exact: true }).waitFor();
       assert.equal(await team.inputValue(), 'Reviewer');
-      await count(22).tap();
+      await panel.getByRole('button', {name:'Close alerts'}).tap();
       await page.waitForURL((url) => !url.searchParams.has('alerts'));
       assert.deepEqual(await store.alerts({}), original);
       // A reservation in another batch cannot borrow a valid group's approval.

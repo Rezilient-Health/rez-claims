@@ -2,6 +2,21 @@
 
 ```mermaid
 flowchart TD
+ORG[Integration opens organization onboarding] --> REGISTER{Employer group already registered?}
+REGISTER -->|No| REG[Confirm synthetic issuer and roster before registration]
+REG --> A
+REGISTER -->|Yes| RESUME[Resume saved employer history and inspect dated routes]
+RESUME -->|Add site| A
+RESUME -->|Existing route| PROVISION
+A --> PROVISION{Assigned connection for this employer group?}
+PROVISION -->|No| WAIT[Integration requests provisioning. Keep payment on hold]
+WAIT -->|Refresh assignment| PROVISION
+PROVISION -->|Yes| CONNECT[Integration checks the funding reference and tests the assigned sandbox connection]
+CONNECT -->|Failed| WAIT
+CONNECT -->|Passed| VERIFYBANK[Finance checks payer and provider destination then confirms setup]
+VERIFYBANK -->|Mismatch| WAIT
+VERIFYBANK -->|Verified| ACTIVATE[Integration selects the account for new reservations]
+ACTIVATE --> RETURN[Eligible approved claims return to Finance for balance and payment approval]
 A[Admin registers employer and dated plan route] --> K{Compare claim types?}
 K -->|Off| MATCH{Existing coverage for this patient and group on these dates?}
 K -->|Yes| L[Admin confirms network and forms for current group revision]

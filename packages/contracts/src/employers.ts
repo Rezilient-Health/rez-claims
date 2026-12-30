@@ -1,5 +1,7 @@
 import { z } from 'zod';
 const code = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
+export const EmployerGroupName = z.string().trim().min(1).max(80)
+  .regex(/^[\p{L}\p{N}][\p{L}\p{N} .,&'’()/-]*$/u);
 const base = { group: code, revision: z.int().nonnegative() };
 const period = { start: z.iso.date(), end: z.iso.date() };
 export const employerChanges = [
@@ -7,6 +9,7 @@ export const employerChanges = [
     ...base,
     action: z.literal('register_employer'),
     revision: z.literal(0),
+    groupName: EmployerGroupName.optional(),
     issuer: code,
     roster: code,
   }),

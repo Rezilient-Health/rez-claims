@@ -64,12 +64,12 @@ await browserSandbox((lab) =>
       await page.locator('.live-list tbody tr td a').first().tap();
       const back = page.locator('main.runs').getByRole('link', { name: 'Review queue' });
       await back.waitFor();
-      assert.equal(await back.getAttribute('href'), '/?search=' + claim.id);
+      assert.equal(await back.getAttribute('href'), '/review?search=' + claim.id);
       assert.ok(!page.url().includes('search='));
       current = second;
       await page.reload();
       await back.waitFor();
-      assert.equal(await back.getAttribute('href'), '/');
+      assert.equal(await back.getAttribute('href'), '/review');
       current = first;
       const start = session();
       await page.goto(origin + '/operations?tab=Claims');

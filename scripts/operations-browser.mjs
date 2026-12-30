@@ -400,20 +400,24 @@ operations: try {
       assert.equal(c.claim, review ? 'REVIEW' : reject ? 'REJECTED' : 'HELD', name);
       await scenarioPage.goto(root + '/runs?batch=' + run + '&claim=' + c.id);
       await card.waitFor();
-      if (!reject) {
-        const ai = scenarioPage.getByRole('switch', { name: 'Show AI investigation guidance' });
-        if ((await ai.getAttribute('aria-checked')) === 'true') await ai.click();
+      if (review) {
+        assert.equal(await card.locator('.ai-launch, .review-path').count(), 0);
+      } else if (!reject) {
+        const ai = scenarioPage.locator('button.review-path');
+        if ((await ai.innerText()) === 'Use manual workflow') await ai.click();
       }
       if (name === 'zero-pay') {
         await card.getByRole('region', {name: 'Zero payment resolution'}).getByRole('combobox').waitFor();
         assert.equal(await approve.count(), 0);
         continue;
       }
-      await card.getByRole('button', { name: 'Review manually' }).click();
+      if (review && !await card.getByRole('button', { name: 'Review manually' }).count())
+        await scenarioPage.locator('.run-detail summary').filter({hasText: 'Review team'}).click();
+      else await card.getByRole('button', { name: 'Review manually' }).click();
       assert.equal(await approve.count(), Number(review), name);
       assert.equal(await card.getByRole('button', { name: 'Reserve funds' }).count(), 0, name);
       if (!reject)
-        await card.getByRole('button', { name: 'Escalate to selected specialist' }).waitFor();
+        await scenarioPage.getByRole('button', { name: 'Escalate to selected specialist' }).waitFor();
       if (name === 'possible-duplicate') {
         assert.ok(
           await card.getByRole('button', { name: 'Confirm separate encounter' }).isDisabled(),
@@ -554,7 +558,7 @@ operations: try {
     await queue.route('**/api/operations', (route) =>
       failure ? route.fulfill({ status: failure, json: {} }) : route.continue(),
     );
-    await queue.goto(root + '/');
+    await queue.goto(root + '/review');
     const retryQueue = () => queue.getByRole('button', { name: 'Retry', exact: true }).tap();
     await queue.getByText(/Unable to refresh claims/).waitFor();
     assert.equal(await queue.locator('tbody tr').count(), 0);
@@ -633,8 +637,12 @@ operations: try {
     await queue.locator('.flow-detail').waitFor();
     await queue
       .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Review queue' })
+      .getByRole('link', { name: 'Review', exact: true })
       .tap();
+    const views = queue.getByRole('navigation', { name: 'Review views' });
+    await views.getByRole('link', { name: 'Activity' }).tap();
+    await queue.getByRole('heading', { name: 'Recent claim activity' }).waitFor();
+    await views.getByRole('link', { name: 'Review queue' }).tap();
     await queue.locator('tbody tr td a').first().waitFor();
     assert.equal(await queue.locator('tbody tr td a').first().innerText(), id);
     assert.equal(new URL(queue.url()).searchParams.get('page'), '1');
@@ -1117,10 +1125,37 @@ operations: try {
     .getByRole('status')
     .getByText('Add member coverage for each active plan.', { exact: true })
     .waitFor();
-  await p
-    .getByLabel('Claims person')
-    .selectOption(original[0].claims.find((c) => c.id === claimId).personId);
-  await button('Add coverage').click();
+  const employerSetupUrl = p.url();
+  await p.goto(root + '/operations?tab=Patients&fromClaim=' + claimId);
+  const guide = p.getByRole('region', { name: 'Patient setup' });
+  await button('Setup guide').click();
+  await guide.getByLabel('Employer group').selectOption(groupCode);
+  await guide.getByRole('combobox', { name: 'Plan', exact: true }).selectOption('SYN-BASIC');
+  await guide.getByLabel('Eligibility ID').fill('SYN-FAMILY');
+  await guide.getByLabel('Individual ID').fill('SYN-IND-0');
+  await guide.getByLabel('Effective from').fill('2026-01-01');
+  await guide.getByLabel('Effective through').fill('2027-01-01');
+  await button('Check plan and dates').click();
+  await guide.getByText(/No continuous route/).waitFor();
+  await guide.getByLabel('Effective through').fill('2026-12-31');
+  await button('Check plan and dates').click();
+  await guide.getByRole('checkbox').waitFor();
+  assert.ok(await button('Save enrollment').isDisabled());
+  await guide.getByRole('checkbox').check();
+  await guide.getByRole('button', { name: 'Back' }).click();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await check();
+  await button('Check plan and dates').click();
+  assert.ok(await button('Save enrollment').isDisabled());
+  await guide.getByRole('checkbox').check();
+  await button('Save enrollment').click();
+  await p.getByText(groupCode + ' · SYN-BASIC', { exact: true }).waitFor();
+  assert.equal(await button('Setup guide').count(), 0);
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.goto(employerSetupUrl);
+  await p.getByLabel('Selected employer').selectOption(groupCode);
+  await proposed.selectOption(groupCode);
+  await p.getByLabel('Claims person').selectOption(original[0].claims.find((c) => c.id === claimId).personId);
   await p.getByText('Coverage added', { exact: true }).waitFor();
   await setup.getByText('Sample setup checks passed').waitFor();
   await setup.getByLabel('Required plan and site').selectOption('SYN-BASIC · SYN-X · SYN-NORTH');
@@ -1597,10 +1632,16 @@ operations: try {
   ]) {
     const row = original[0].claims.find((c) => c.scenario === scenario);
     await p.goto(root + '/runs?batch=' + run + '&claim=' + row.id);
-    await button('Claim actions').click();
-    await p.locator('.ai-launch').click();
-    await button('Show evidence').click();
-    const evidence = plan.locator('.ai-evidence');
+    // Clean claims expose the same line evidence directly without an investigation.
+    const clean = scenario === 'multi-line';
+    const evidence = clean ? p.locator('.claim-evidence .rates') : plan.locator('.ai-evidence');
+    if (clean) {
+      await evidence.locator('> summary').click();
+    } else {
+      await button('Claim actions').click();
+      await p.locator('.ai-launch').click();
+      await button('Show evidence').click();
+    }
     await evidence.getByText(expected, { exact: false }).first().waitFor();
     if (scenario === 'unknown-provider') {
       await evidence
@@ -1620,7 +1661,7 @@ operations: try {
       await p.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
       await evidence.getByText('View line 2 in 837').waitFor();
     }
-    await closePlan();
+    if (!clean) await closePlan();
   }
   await p.setViewportSize({ width: 1280, height: 800 });
   const heldClaim = original[0].claims.find((c) => c.scenario === 'unlisted');
@@ -1685,10 +1726,11 @@ operations: try {
   await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await closePlan();
+  assert.equal(await assist.count(), 0);
   const headerSize = () =>
-    p.locator('.ai-controls').evaluate((el) => [el.offsetWidth, el.offsetHeight]);
+    p.locator('.claim-summary').evaluate((el) => [el.offsetWidth, el.offsetHeight]);
   const enabledSize = await headerSize();
-  await assist.click();
+  await button('Use manual workflow').click();
   const nextCard = p.locator('.flow-detail .next-step');
   await nextCard.getByText('What happens next').waitFor();
   await checkEvidenceOrder(p);
@@ -1711,7 +1753,7 @@ operations: try {
   assert.equal(await button('Escalate with AI').count(), 0);
   assert.equal(await nextCard.getByText('AI recommendation').count(), 0);
   assert.deepEqual(await headerSize(), enabledSize);
-  await assist.click();
+  await button('Back to guidance').click();
   await nextCard.getByText('AI recommendation').waitFor();
   await checkEvidenceOrder(p);
   await nextCard.getByText('Escalate to Pricing.', { exact: true }).waitFor();
@@ -1920,7 +1962,7 @@ operations: try {
   await p.waitForURL(root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
   await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'benefits' } }));
   await p.reload();
-  await p.getByText('Signed in as Benefits').waitFor();
+  await p.getByRole('group', { name: 'Viewing as Benefits', exact: true }).waitFor();
   await p.getByText(/Waiting for Pricing/).first().waitFor();
   assert.equal(await button('Investigate with AI').count(), 0);
   assert.equal(await p.getByLabel('Specialist note', {exact:true}).count(), 0);

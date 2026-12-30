@@ -111,7 +111,7 @@ export async function checkResizing(page, panel) {
 }
 
 export async function checkEvidenceOrder(page) {
-  const action = page.locator('.flow-detail .ai-controls');
+  const action = page.locator('.flow-detail .ai-controls, .run-detail .claim-summary');
   const evidence = page.locator('.flow-detail .claim-evidence');
   const a = await action.boundingBox();
   const e = await evidence.boundingBox();

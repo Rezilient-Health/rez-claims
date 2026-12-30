@@ -1,7 +1,7 @@
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { jobEvidence, nextStep } from './alertGuidance.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alerts, AlertSettings, AlertTeam } from '@rez-claims/contracts';
 function missingIdentity(row: Alerts['rows'][number]) {
@@ -102,22 +102,52 @@ export function AlertPanel({
       return Alerts.parse(await r.json());
     },
   });
-  return (
-    <details
-      className="panel lab operational-alerts"
-      open={remember ? expanded : undefined}
-      onToggle={(e) => {
-        if (remember && expanded !== e.currentTarget.open)
-          update(settings, team, e.currentTarget.open);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (expanded) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [expanded]);
+  const label = view ? view + ' alerts' : 'Operational alerts';
+  const count = alerts.isError ? 'Unavailable' : (alerts.data?.total ?? 'Checking');
+  const thresholds = <>
+    <p>
+      {selected ? 'Run ' + selected.slice(0, 6) : 'All synthetic runs'} · Thresholds in minutes
+      for this browser. Reference, funding, delivery and response failures appear immediately.
+    </p>
+    <form
+      className="run-controls"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const input = AlertSettings.parse(Object.fromEntries(new FormData(e.currentTarget)));
+        update(input);
+        try {
+          localStorage.setItem(storage, JSON.stringify(input));
+        } catch {
+          /* Session only. */
+        }
       }}
     >
-      <summary aria-live="polite">
-        {view ? view + ' alerts' : 'Operational alerts'} · {alerts.isError ? 'Unavailable' : (alerts.data?.total ?? 'Checking')}
-      </summary>
-      <p>
-        {selected ? 'Run ' + selected.slice(0, 6) : 'All synthetic runs'} · Thresholds in minutes
-        for this browser. Reference, funding, delivery and response failures appear immediately.
-      </p>
+      {(['review', 'response', 'worker'] as const).map((k) => (
+        <label key={k}>
+          {k === 'review'
+            ? 'Review age'
+            : k === 'response'
+              ? 'Delivery and reply'
+              : 'Worker inactivity'}
+          <input
+            type="number"
+            required
+            min={1}
+            max={999999}
+            name={k}
+            defaultValue={settings[k]}
+          />
+        </label>
+      ))}
+      <button className="run-button">Apply thresholds</button>
+    </form>
+  </>;
+  const content = <>
       <div className="run-controls">
         <label>
           Suggested team
@@ -149,38 +179,12 @@ export function AlertPanel({
           </label>
         )}
       </div>
-      <form
-        className="run-controls"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const input = AlertSettings.parse(Object.fromEntries(new FormData(e.currentTarget)));
-          update(input);
-          try {
-            localStorage.setItem(storage, JSON.stringify(input));
-          } catch {
-            /* Session only. */
-          }
-        }}
-      >
-        {(['review', 'response', 'worker'] as const).map((k) => (
-          <label key={k}>
-            {k === 'review'
-              ? 'Review age'
-              : k === 'response'
-                ? 'Delivery and reply'
-                : 'Worker inactivity'}
-            <input
-              type="number"
-              required
-              min={1}
-              max={999999}
-              name={k}
-              defaultValue={settings[k]}
-            />
-          </label>
-        ))}
-        <button className="run-button">Apply thresholds</button>
-      </form>
+      {remember ? (
+        <details className="alert-preferences">
+          <summary>Alert thresholds</summary>
+          {thresholds}
+        </details>
+      ) : thresholds}
       {alerts.isError ? (
         <p role="alert">
           Alert service unavailable.{' '}
@@ -241,6 +245,29 @@ export function AlertPanel({
           </>
         )
       )}
+  </>;
+  if (!remember) return (
+    <details className="panel lab operational-alerts">
+      <summary aria-live="polite">{label} · {count}</summary>
+      {content}
     </details>
   );
+  const dismiss = () => update(settings, team, false);
+  return <>
+    <button type="button" className="workspace-bell" aria-label={label + ' · ' + count}
+      title={label} aria-haspopup="dialog" aria-expanded={expanded} onClick={() => update(settings)}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M18 9a6 6 0 0 0-12 0c0 6-2 6-2 8h16c0-2-2-2-2-8M10 21h4"/>
+      </svg>
+      {count !== 0 && <span>{typeof count === 'number' ? count : alerts.isError ? '!' : '…'}</span>}
+    </button>
+    <dialog ref={dialog} className="workspace-alerts operational-alerts" aria-label={label}
+      onCancel={event => { event.preventDefault(); dismiss(); }}>
+      <div className="alert-heading">
+        <h2 aria-live="polite">{label} · {count}</h2>
+        <button className="claim-button" onClick={dismiss} aria-label="Close alerts">Close</button>
+      </div>
+      <div className="lab">{content}</div>
+    </dialog>
+  </>;
 }

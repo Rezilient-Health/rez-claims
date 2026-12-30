@@ -119,6 +119,25 @@ await browserSandbox(lab => stage(lab, 2, async ({ rows, ids }) => {
     assert.equal(row.current, true);
     const { id, version } = rows[0];
     await api.run('reviewer', { action: 'approve', id, version });
+    // A registry refresh that loses this payer must preserve the approval
+    // and never substitute the other organization's funding account.
+    const incomplete = paymentSetup(lab.url, [hidden], () => true);
+    const isolated = createLocalClaims(lab.url, undefined, false, incomplete);
+    const restricted = await operatorLab(isolated);
+    try {
+      const read = async () => (await isolated.list(undefined, ids[0]))[0].claims.find(c => c.id === id);
+      const before = await read();
+      assert.equal(before.setupOwner, 'Integration');
+      assert.equal(before.payment, 'NONE');
+      await assert.rejects(restricted.run('finance', { action: 'reserve', id, version: version + 1 }), /command_conflict/);
+      assert.deepEqual(await read(), before);
+      assert.equal(bank.submissions(), 0);
+    } finally {
+      restricted.close();
+      await isolated.close();
+      await incomplete.close();
+    }
+    assert.equal((await store.list(undefined, ids[0]))[0].claims.find(c => c.id === id).setupOwner, undefined);
     await api.run('finance', { action: 'reserve', id, version: version + 1 });
     row = await call(admin, command('disable'));
     assert.equal(row.current, false);

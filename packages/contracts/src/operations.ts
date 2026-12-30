@@ -1,7 +1,7 @@
 import { RosterWork } from './rosterReply.js';
 import { beyondRoster } from './investigation.js';
 import { PlanStep, SupportStep } from './planRule.js';
-import { employerChanges } from './employers.js';
+import { EmployerGroupName, employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
 import { serviceWorkKinds, PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, PatientLinkProblem, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
@@ -208,6 +208,7 @@ export const Overview = z.object({
       type: z.string().nullable(),
       member: z.string(),
       coverageLabel: CoverageLabel.optional(),
+      groupName: EmployerGroupName.optional(),
       owner: z.string().nullable(),
       escalated: z.boolean(),
       approvedAt: z.string().nullable().optional(),
@@ -406,6 +407,7 @@ export function assess(run: LocalRuns[number]) {
 }
 
 export const AuditFilter = z.strictObject({
+  entity: z.literal('payment_connection').optional(),
   search: z.string().trim().max(80).default(''),
   cursor: z.uuid().optional(),
 });

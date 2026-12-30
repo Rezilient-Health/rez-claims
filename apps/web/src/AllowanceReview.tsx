@@ -85,6 +85,6 @@ export function AllowanceReview({claim, record, role, assisted, disabled, batch,
         {choice === 'SOURCE_DISPUTE' ? 'Return for clarification' : 'Record schedule discrepancy'}
       </button>
     </>}
-    <Link className="claim-button" to="/">Back to review queue</Link>
+    <Link className="claim-button" to="/review">Back to review queue</Link>
   </section>;
 }

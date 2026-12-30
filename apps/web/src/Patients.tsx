@@ -1,3 +1,4 @@
+import { EnrollmentGuide } from './EnrollmentGuide.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -201,9 +202,21 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
             <p>MPI not linked · Identity ownership unassigned</p>
           </div>
           <h3>Enrollment history</h3>
-          {!person.coverage.length && (
-            <p>No registered enrollment. Coverage on a claim still needs verification.</p>
-          )}
+          {!person.coverage.length &&
+            (fromClaim && (page > 0 || person.claims[0]?.sourceUnverified) ? (
+              <p>
+                Check the original receipt and verified patient link before setting up enrollment.
+              </p>
+            ) : (
+              <EnrollmentGuide
+                key={person.id}
+                person={person}
+                onSaved={() => {
+                  remember(undefined);
+                  turn(0);
+                }}
+              />
+            ))}
           {person.coverage.map((c) => (
             <p key={c.group + c.revision}>
               <strong>
@@ -231,7 +244,10 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
                 {new Date(c.receivedAt).toLocaleDateString()}
               </p>
               {!c.sourceUnverified && c.relationship && (
-                <p>Relationship on 837 · {c.relationship === 'Self' ? 'Subscriber' : 'Dependent child'}</p>
+                <p>
+                  Relationship on 837 ·{' '}
+                  {c.relationship === 'Self' ? 'Subscriber' : 'Dependent child'}
+                </p>
               )}
               {c.sourceUnverified ? (
                 <p>Check the receipt and replay history before using the service date or payer.</p>

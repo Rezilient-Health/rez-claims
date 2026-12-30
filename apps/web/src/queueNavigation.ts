@@ -5,10 +5,11 @@ import { z } from 'zod';
 export const QueueNavigation = createContext<{
   origin?: { workspace: string; filters: string };
   back: string;
+  reviewState?: { workspace: string; filters: string } | undefined;
   claimOrigin?: { workspace: string; source: 'Claims' | 'Activity' };
   returnTo?: 'Claims' | 'Activity' | 'alerts';
   workspace?: string;
-}>({ back: '/' });
+}>({ back: '/review' });
 
 export function queueNavigation(
   workspace: string,
@@ -41,8 +42,8 @@ export function queueNavigation(
     return kept.toString();
   };
   const state = location.state as { workspace?: unknown; filters?: unknown; source?: unknown } | null;
-  const saved =
-    location.pathname === '/runs' &&
+  const saved = location.pathname === '/review' ? filters(location.search) :
+    ['/runs', '/operations', '/activity'].includes(location.pathname) &&
     state?.workspace === workspace &&
     typeof state.filters === 'string'
       ? filters(state.filters)
@@ -57,8 +58,9 @@ export function queueNavigation(
     ...(prior === 'Claims' || prior === 'Activity' || prior === 'alerts'
       ? { returnTo: prior as 'Claims' | 'Activity' | 'alerts' } : {}),
     origin:
-      location.pathname === '/' ? { workspace, filters: filters(location.search) } : undefined,
-    back: saved ? '/?' + saved : '/',
+      location.pathname === '/review' ? { workspace, filters: filters(location.search) } : undefined,
+    reviewState: saved ? { workspace, filters: saved } : undefined,
+    back: saved ? '/review?' + saved : '/review',
   };
 }
 

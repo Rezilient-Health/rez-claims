@@ -521,3 +521,67 @@
     text-align: center;
   }
 }
+
+/* Keep queue controls on the same inset as the claims table. */
+.live-list {
+  container-type: inline-size;
+  --queue-inset: 22px;
+}
+.queue-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px var(--queue-inset) 8px;
+  min-height: 64px;
+}
+.queue-heading h2 { width: auto; overflow-wrap: anywhere; }
+.queue-heading > span { color: #48627d; overflow-wrap: anywhere; }
+.queue-heading .link { flex: none; min-height: 44px; padding: 0; margin-left: auto; }
+.queue-fields, .queue-wait-fields {
+  display: grid;
+  grid-template-columns: 1.27fr 1.06fr 1.25fr .82fr .85fr;
+  gap: 10px;
+  align-items: center;
+  padding: 0 var(--queue-inset) 14px;
+}
+.queue-fields:where(:not(:has(> :nth-child(5)))),
+.queue-fields:where(:not(:has(> :nth-child(5)))) + .queue-wait-fields {
+  grid-template-columns: 1.5fr 1.15fr 1fr .85fr;
+}
+@container (min-width: 986px) {
+  .queue-fields:has(> :nth-child(5)) + .queue-wait-fields > :last-child { grid-column: span 2; }
+}
+.live-list :is(.queue-fields, .queue-wait-fields) :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  text-overflow: ellipsis;
+}
+.live-list > small { padding-inline: var(--queue-inset); }
+@container (max-width: 985px) {
+  .live-list .queue-fields, .live-list .queue-fields + .queue-wait-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .queue-fields:has(> :nth-child(5)) input { grid-column: 1 / -1; }
+}
+@container (max-width: 600px) {
+  .live-list > :is(.queue-heading, .queue-fields, .queue-wait-fields, small) { --queue-inset: 14px; }
+  .queue-heading { flex-wrap: wrap; gap: 4px; }
+  .queue-heading > span { order: 3; width: 100%; }
+  .live-list :is(.queue-fields, .queue-wait-fields) :is(input, select) { font-size: 16px; }
+}
+@container (max-width: 480px) {
+  .live-list .queue-fields, .live-list .queue-fields + .queue-wait-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+.live-list .queue-fields:has(> :nth-child(6)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.live-list .queue-fields:has(> :nth-child(6)) input { grid-column: auto; }
+@container (max-width: 750px) {
+  .live-list .queue-fields:has(> :nth-child(6)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 480px) {
+  .live-list .queue-fields:has(> :nth-child(6)) { grid-template-columns: minmax(0,1fr); }
+}

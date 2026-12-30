@@ -1,10 +1,14 @@
 import { Queue } from './Queue.js';
+import { FinanceQueue } from './ClaimFinance.js';
 import { OperationsPayout } from './OperationsPayout.js';
-import { PaymentIntegrations } from './PaymentIntegrations.js';
+import { setupHold, routeTasks } from './paymentRouting.js';
+import { PaymentIntegrations, usePaymentBoard } from './PaymentIntegrations.js';
 import { ClaimEvent, claimUrl as review } from './ClaimEvent.js';
+import { EmployerFilter } from './EmployerFilter.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { MixedAssignments, useMixedAssignments } from './MixedQueue.js';
-import { OperationsTeams, teamView, teamCounts, taskView } from './OperationsTeams.js';
+import { PipelineFilters, PipelineWork, pipelineEntry } from './ClaimPipeline.js';
+import { ReviewTabs, DemoSetting, OperationsTeams, workspaceTitle, teamView, teamCounts, taskView } from './OperationsTeams.js';
 import { useContext, useEffect, useMemo, type MutableRefObject } from 'react';
 import { PayeePanel } from './PayeePanel.js';
 import { ServiceMonitor } from './ServiceMonitor.js';
@@ -46,6 +50,7 @@ import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, postCommand
 import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
 import { PlanManager } from './PlanManager.js';
+import { OrganizationSetup } from './OrganizationSetup.js';
 import { Employers } from './Employers.js';
 import { FundingReview } from './FundingReview.js';
 import { RoutingPreview } from './RoutingPreview.js';
@@ -219,6 +224,7 @@ export type ClaimsPosition = {
   page: number;
   query: string;
   status: string;
+  pipelineState: string;
 };
 type Action = OpsCommand | LocalCommand;
 export function Operations({ simulation, monitor, position, directTest = false, paymentIntegrations = false }: { directTest?: boolean; paymentIntegrations?: boolean; simulation: boolean; monitor?:boolean; position: MutableRefObject<ClaimsPosition | null> }) {
@@ -247,11 +253,12 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     position.current.workspace === workspace ? position.current : null);
   const [query, setQuery] = useState(saved?.query ?? '');
   const [status, filter] = useState(saved?.status ?? '');
+  const [pipelineState, selectPipeline] = useState(saved?.pipelineState ?? '');
   const [page, turn] = useState(saved?.page ?? 0);
   useEffect(() => {
     if (tab === 'Claims' && !params.get('claim'))
-      position.current = { key: location.key, workspace, page, query, status };
-  }, [tab, params, location.key, workspace, position, page, query, status]);
+      position.current = { key: location.key, workspace, page, query, status, pipelineState };
+  }, [tab, params, location.key, workspace, position, page, query, status, pipelineState]);
   const [file, inspect] = useState<IntakeResponse['receipts'][number]>();
   const [note, showNote] = useState<CaseRow>();
   const submitAction = useWorkspaceSubmit();
@@ -270,14 +277,31 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const rows = data?.rows ?? [];
   const mixed = useMixedAssignments(data?.role);
   const mixedCount = mixed.allowed && mixed.query.isSuccess ? mixed.query.data.rows.length : 0;
+  const connectionPage = tab === 'Settings' && params.get('section') === 'payments' && paymentIntegrations &&
+    (requestedView === 'Integration' || requestedView === 'Finance') &&
+    (data?.role === 'admin' || (data?.role === 'finance' && !simulation));
+  const checkSetup = paymentIntegrations && (data?.role === 'admin' || data?.role === 'finance') && (tab !== 'Settings' || connectionPage);
+  const board = usePaymentBoard(['operations','payment-routing',data?.role ?? ''], checkSetup);
+  const holds = useMemo(() => {
+    const map = new Map<string, NonNullable<ReturnType<typeof setupHold>>>();
+    if (!checkSetup || !board.isSuccess || !data) return map;
+    const eligible = new Set(data.runs.filter(run => !run.s3).map(run => run.id));
+    for (const r of data.rows) {
+      if (r.claim !== 'APPROVED' || r.payment !== 'NONE' || !eligible.has(r.batch)) continue;
+      const hold = setupHold(board.data.rows, r.batch, r.id);
+      if (hold) map.set(r.id,hold);
+    }
+    return map;
+  }, [checkSetup, board.isSuccess, board.data, data]);
+  const tasksFor = (r: CaseRow) => routeTasks(claimTasks(r), holds.get(r.id));
   const counts = useMemo(() => {
-    const result = teamCounts(data?.rows ?? []);
+    const result = teamCounts(data?.rows ?? [], tasksFor);
     if (data && mixedCount) {
       const home = teamView(data.role, null);
       result.set(home, (result.get(home) ?? 0) + mixedCount);
     }
     return result;
-  }, [data, mixedCount]);
+  }, [data, mixedCount, holds]);
   const focus = rows.find((c) => c.id === params.get('claim'));
   const paymentFocus =
     tab === 'Payments' && (!!params.get('claim') || params.getAll('claim').length > 1);
@@ -369,13 +393,12 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   if (!data)
     return (
       <main>
-        <h1>Operations</h1>
         {index.isError ? (
           <button className="link" onClick={() => index.refetch()}>
             Unavailable · Retry
           </button>
         ) : (
-          'Loading operations…'
+          'Loading workspace…'
         )}
       </main>
     );
@@ -464,9 +487,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const owner = params.get('team') === 'Admin' ? 'Operations' : params.get('team');
   const action = inExceptions && focus ? exceptionAction(focus, owner) : undefined;
   const financeAction = action?.team === 'finance';
-  const list = (tab === 'Exceptions' ? issues : rows).filter(
+  const pipeline = tab === 'Claims' && view === 'All teams' && !requestedRun;
+  const title = workspaceTitle(view, tab, connectionPage);
+  const employer = pipeline ? params.get('employer') ?? '' : '';
+  const candidates = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
-      (!scoped || claimTasks(r).some(t => taskView(t) === view)) &&
+      (!employer || r.coverageLabel === employer) &&
+      (!scoped || tasksFor(r).some(t => taskView(t) === view)) &&
       (tab !== 'Exceptions' || !owner || exceptionTeams(r).includes(owner)) &&
       (!params.get('run') || focus || r.batch === params.get('run')) &&
       (!status ||
@@ -493,6 +520,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  const entries = new Map(pipeline ? candidates.map(r => [r.id, pipelineEntry(r, tasksFor(r))] as const) : []);
+  const list = pipeline && pipelineState ? candidates.filter(r => entries.get(r.id)?.state === pipelineState) : candidates;
   const selection = (
     <select
       aria-label="Select run"
@@ -555,6 +584,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const canBrowse = allowed(role, 'register_employer');
   const auditTarget = focus?.id ?? (requestedRun && !params.get('claim') &&
     params.getAll('run').length === 1 && info?.id === requestedRun ? requestedRun : '');
+  const integrationAudit = params.get('section') === 'integration' && !requestedRun && !params.get('claim');
   const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
   const metrics = [
     ['Received today', String(volumes[0]), 'Claims'],
@@ -566,6 +596,20 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     (t) =>
       (t !== 'Audit' || mayAudit) &&
       (!['Patients', 'Employers'].includes(t) || allowed(role, 'register_employer')),
+  );
+  const refresh = (
+    <button
+      className={scoped ? "workspace-bell" : "link"} aria-label="Refresh" title="Refresh"
+      onClick={() => {
+        void client.invalidateQueries({ queryKey: ['operations'] });
+        void client.invalidateQueries({ queryKey: ['local-runs', 'alerts'] });
+        void client.invalidateQueries({ queryKey: ['mixed-queue'] });
+      }}
+    >
+      {scoped ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 10a8 8 0 1 0-1.2 6M20 4v6h-6"/>
+      </svg> : 'Refresh'}
+    </button>
   );
   const teamAlerts = (
     <AlertPanel
@@ -580,7 +624,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       }
     />
   );
+  const targetConnection = params.get('connection');
+  const selectedRoute = board.data?.rows.find(r => r.id === targetConnection);
+  const holdId = params.get('holdClaim') ?? selectedRoute?.stripe?.claim;
+  const activeHold = connectionPage && !stale && holdId ? holds.get(holdId) : undefined;
+  const setupItems = [...holds.entries()].filter(([, h]) => h.owner === view);
   function resetTab() {
+    selectPipeline('');
     turn(0);
     filter('');
     setQuery('');
@@ -588,31 +638,63 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   }
   return (
     <main className="ops">
-      <div className="eyebrow">WakeMed / Synthetic operations</div>
       <div className="row run-heading">
-        <h1>Operations</h1>
-        <Link className="link" to="/runs">
-          Local claims <Icon name="next" />
-        </Link>
+        <div className="workspace-title">
+          <h1>{title}</h1>
+          {(scoped || tab === 'Overview') && teamAlerts}
+          {scoped && refresh}
+        </div>
+        {title === 'Review' &&
+          <ReviewTabs active={tab === 'Activity' ? 'Activity' : 'Pipeline'} reset={resetTab} />}
+        <OperationsTeams active={title} tab={tab} view={view} visible={visibleTabs} reset={resetTab}
+          navigate={navigate} counts={counts} stale={index.isError}
+          pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
       </div>
-      <OperationsTeams tab={tab} view={view} visible={visibleTabs} reset={resetTab}
-        navigate={navigate} counts={counts} stale={index.isError}
-        pendingTeam={mixed.allowed && !mixed.query.isSuccess ? teamView(role, null) : undefined} />
-      <div className="op-line">
+      {view === 'Integration' && tab === 'Claims' && !requestedRun && (
+        <div className="integration-heading">
+          <h2>Integration work queue</h2>
+          <div className="integration-actions">
+          {checkSetup && <Link className="claim-button primary" to="/operations?tab=Settings&section=payments&view=Integration">Connections setup</Link>}
+          {allowed(role, 'register_employer') && <Link className="claim-button" to="/operations?tab=Settings&section=onboarding&view=Integration">Onboard organization</Link>}
+          </div>
+        </div>
+      )}
+      {checkSetup && board.isError && <p role="alert">Payment routing unavailable. Refresh before reviewing queue ownership.</p>}
+      {!stale && !requestedRun && (tab === 'Claims' || tab === 'Payments') && setupItems.length > 0 &&
+        <section className="panel connection-holds" aria-label="Payment connection queue">
+          <div className="hold-heading">
+            <h2>Payment holds</h2>
+            <span>{setupItems.length} {setupItems.length === 1 ? 'claim' : 'claims'} on hold</span>
+          </div>
+          {setupItems.map(([id, h]) => {
+            const item = rows.find(r => r.id === id);
+            if (!item) return null;
+            const mine = role === (h.owner === 'Integration' ? 'admin' : 'finance');
+            return <div className="hold-item" key={id}>
+              <div>
+                <div className="hold-context">{h.payer} · {h.provider} · Sandbox</div>
+                <h3>{h.title}</h3>
+                <p>{h.reason} The claim stays approved.</p>
+                <div className="hold-meta">
+                  <span>Claim <b>{short(id).toUpperCase()}</b></span>
+                  {item.amount != null && <span>Payable <b>{money(item.amount)}</b></span>}
+                  <span>Owner <b>{h.owner}</b></span>
+                </div>
+              </div>
+              <Link className="claim-button primary" to={mine ? h.url : review(item)}>
+                {!mine ? 'View claim' : h.connection ? 'Review connection' : 'Review organization'}
+              </Link>
+            </div>;
+          })}
+        </section>}
+      {!connectionPage && !scoped && <div className="op-line">
         <span>
           {settings.partner} · {role} · {runs.length} runs · {rows.length} claims in runs
         </span>
-        <button
-          className="link"
-          onClick={() => {
-            void client.invalidateQueries({ queryKey: ['operations'] });
-            void client.invalidateQueries({ queryKey: ['local-runs', 'alerts'] });
-            void client.invalidateQueries({ queryKey: ['mixed-queue'] });
-          }}
-        >
-          Refresh
-        </button>
-      </div>
+        {refresh}
+      </div>}
+      {pipeline && !stale && <PipelineFilters entries={entries} selected={pipelineState}
+        choose={state => { selectPipeline(state); turn(0); }} />}
       {showMixed && <MixedAssignments key={role} {...mixed} />}
       {mutation.isPending && <p role="status">{commandError ? 'Refreshing records…' : 'Saving…'}</p>}
       {commandError && (
@@ -651,7 +733,6 @@ export function Operations({ simulation, monitor, position, directTest = false, 
             ))}
           </div>
           {monitor && <ServiceMonitor />}
-          {teamAlerts}
           {data.processing && <Processing data={data} send={send} disabled={!can('schedule')} />}
           <div className="op-grid">
             <section className="panel">
@@ -706,7 +787,6 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           </section>
         </>
       )}
-      {scoped && teamAlerts}
       {tab === 'Files' && simulation && !focus && <MixedReceipt />}
       {['Claims', 'Files', 'Exceptions'].includes(tab) && (
         <>
@@ -1112,10 +1192,21 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                     </div>
                   ))}
               <section className="panel">
-                <div className="tools">
+                <div className={pipeline || tab === 'Files' ? 'tools pipeline-tools' : 'tools'}>
                   <h2>
-                    {showMixed && mixedCount ? 'Claims in runs' : scoped ? view + ' claims' : tab} <em>{list.length}</em>
+                    {pipeline ? 'Claim pipeline' : showMixed && mixedCount ? 'Claims in runs' : scoped ? view + ' claims' : tab} <em>{list.length}</em>
                   </h2>
+                  {pipeline && <EmployerFilter rows={rows} value={employer} change={value => {
+                    const next = new URLSearchParams(params);
+                    if (value) next.set('employer', value);
+                    else next.delete('employer');
+                    turn(0);
+                    setParams(next, { replace: true, state: location.state });
+                  }} />}
+                  {pipeline && <Link className="claim-button" onClick={resetTab}
+                    to="/operations?tab=Files&view=All+teams">Files</Link>}
+                  {tab === 'Files' && <Link className="claim-button" onClick={resetTab}
+                    to="/operations?tab=Claims&view=All+teams">Claim pipeline</Link>}
                   <input
                     type="search"
                     aria-label="Search across runs"
@@ -1158,19 +1249,20 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                 {tab === 'Claims' ? (
                   <div className="operations-claims">
                     {list.slice(page * 12, page * 12 + 12).map(r => {
-                      const tasks = claimTasks(r);
+                      const entry = entries.get(r.id);
+                      const tasks = entry?.tasks ?? tasksFor(r);
                       const relevant = scoped ? tasks.filter(t => taskView(t) === view) : tasks;
-                      const state = r.escalated ? 'Escalated' : r.claim === 'HELD' ? 'On hold'
+                      const state = r.escalated ? 'Escalated' : holds.has(r.id) || r.claim === 'HELD' ? 'On hold'
                         : r.claim === 'REVIEW' ? 'Ready for review' : human(r.claim);
                       return (
                         <ClaimEvent key={r.id} row={r} at={r.at}
                           reason={reasons(r).length && !r.escalated
                             ? <ReviewBadge row={r} open={() => showNote(r)} /> : null}>
-                          <span className="claim-event-title">{state} · {r.type === '837I' ? 'Institutional' : r.type === '837P' ? 'Professional' : 'Invalid file'}</span>
-                          <span className="claim-event-work">{relevant.map(t => {
+                          <span className="claim-event-title">{entry?.state ?? state} · {r.type === '837I' ? 'Institutional' : r.type === '837P' ? 'Professional' : 'Invalid file'}</span>
+                          {entry ? <PipelineWork entry={entry} /> : <span className="claim-event-work">{relevant.map(t => {
                             const action = taskView(t) === 'Integration' ? 'Integration · ' + t.title : taskLabel(t);
                             return scoped ? action : t.stage + ' · ' + action;
-                          }).join(' · ')}</span>
+                          }).join(' · ')}</span>}
                           <span className="claim-event-meta">
                             {r.patientLinkProblems ? patientLinkSummary(r) : r.member || 'Member unavailable'}
                             {' · Run '}{short(r.batch)}
@@ -1417,11 +1509,12 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
+          {role === 'finance' && !requestedRun && !stale && <FinanceQueue rows={board.isSuccess || !checkSetup ? outstanding.filter(r => !holds.has(r.id)) : []} />}
           <div className="finance-toolbar">
             <h2>Payment batches</h2>
             {selection}
             {(simulation || paymentIntegrations) && role === 'finance' && (
-              <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">Payment integrations</Link>
+              <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">{simulation ? 'Payment integrations' : 'Connections setup'}</Link>
             )}
           </div>
           <section className="panel finance-batch">
@@ -1714,7 +1807,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           !auditTarget && (requestedRun || params.get('claim')) ? (
             <p role="alert">Audit record unavailable. Check the run or claim ID.</p>
           ) : (
-            <Audit key={auditTarget} data={data} initialSearch={auditTarget} />
+            <>
+              <nav className="audit-switch" aria-label="Audit views">
+                <Link className="claim-button" aria-current={!integrationAudit ? 'page' : undefined} to="/operations?tab=Audit">All events</Link>
+                <Link className="claim-button" aria-current={integrationAudit ? 'page' : undefined} to="/operations?tab=Audit&section=integration">Integration audit</Link>
+              </nav>
+              <Audit key={integrationAudit ? 'integration' : auditTarget} data={data} initialSearch={auditTarget} integration={integrationAudit} />
+            </>
           )
         ) : (
           <p role="alert">Audit access requires an admin or observer role.</p>
@@ -1858,26 +1957,32 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <PlanManager role={role} />}
-      {tab === 'Settings' && (
-        <SettingsMenu directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
+      {connectionPage && (role === 'admin' || role === 'finance') && <PaymentIntegrations role={role}
+        hold={activeHold?.connection === targetConnection ? activeHold : undefined} />}
+      {tab === 'Settings' && !connectionPage && (
+        <SettingsMenu mayAudit={mayAudit} directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}
     </main>
   );
 }
-function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, sandboxFinance, directTest }: {
+function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, sandboxFinance, directTest, mayAudit }: {
+  mayAudit: boolean;
   sandboxFinance: boolean; directTest: boolean; paymentIntegrations: boolean;
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
   const [params, navigate] = useSearchParams();
   const sections = [
     ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
+    ...(allowed(data.role, 'register_employer') ? [{ id: 'onboarding', name: 'Organization onboarding' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
-    ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: 'Payment integrations' }] : []),
+    { id: 'developer', name: 'Developer tools' },
+    ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: sandboxFinance ? 'Payment integrations' : 'Connections setup' }] : []),
     ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
   ];
   const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;
   return <>
+    <DemoSetting />
     <nav className="settings-sections" aria-label="Settings sections">
       {sections.map(({ id, name }) => (
         <button key={id} className="claim-button" aria-pressed={active.id === id}
@@ -1890,13 +1995,20 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
             }
           }}>{name}</button>
       ))}
+      {mayAudit && <Link className="claim-button" to="/operations?tab=Audit&view=All+teams">Audit</Link>}
     </nav>
+    {active.id === 'developer' && <section className="panel tools">
+      <h2>Local runs</h2>
+      <Link className="claim-button" to="/runs">Local claims</Link>
+    </section>}
     {editable && <div hidden={active.id !== 'edi'}><EdiTemplates settings={data.settings} disabled={disabled} settingsRevision={data.version} /></div>}
+    {active.id === 'onboarding' && allowed(data.role, 'register_employer') &&
+      <OrganizationSetup payments={paymentIntegrations && data.role === 'admin'} />}
     {editable && active.id === 'workflows' && <WorkflowLibrary />}
     {active.id === 'payments' && sandboxFinance && <SandboxPaymentSettings directTest={directTest} />}
     {active.id === 'payments' && !sandboxFinance && paymentIntegrations && (data.role === 'finance' || data.role === 'admin') &&
       <PaymentIntegrations role={data.role} />}
-    <div hidden={active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
+    <div hidden={active.id === 'developer' || active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;

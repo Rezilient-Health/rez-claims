@@ -253,12 +253,23 @@ export function JourneySteps({ claim, batch }: { claim: Claim; batch: Batch }) {
 export function JourneyHeader({ claim: c, batch, children }: { claim: Claim; batch: Batch; children: React.ReactNode }) {
   const { title, finished, paused } = journey(c, batch);
   const amount = c.review?.total;
+  const kind = c.submission?.type === '837I' ? 'Institutional' : c.submission ? 'Professional' : 'File intake';
+  const scenario = c.scenario.replaceAll('-', ' ');
   return (
     <>
-      <div className="row case-caption">
-        <div className="claim-id-tools"><span className="eyebrow">
-          Claim {c.id.slice(0, 8).toUpperCase()} · {c.submission?.type ?? '837'}
-        </span>{children}</div>
+      <div className="claim-id-tools">
+        <div>
+          <span className="eyebrow">Claim {c.id.slice(0, 8).toUpperCase()} · {c.submission?.type ?? '837'}</span>
+          <div className="claim-origin">
+            {kind}{scenario !== kind.toLowerCase() && ' · ' + scenario} · Received{' '}
+            {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleDateString('en-US', {
+              month: 'short', day: 'numeric', year: 'numeric',
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="case-caption">
+        <h2 aria-live="polite">{title}</h2>
         <span className={'badge ' + (paused ? 'tone0' : finished ? 'tone3' : 'tone1')}>
           <i />
           {finished
@@ -272,21 +283,8 @@ export function JourneyHeader({ claim: c, batch, children }: { claim: Claim; bat
                   : 'In progress'}
         </span>
       </div>
-      <h2 aria-live="polite">{title}</h2>
-      <p>
-        {c.submission?.type === '837I'
-          ? 'Institutional'
-          : c.submission
-            ? 'Professional'
-            : 'File intake'}{' '}
-        · {c.scenario.replaceAll('-', ' ')} · Received{' '}
-        {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        })}
-      </p>
-      <div className="case-facts">
+      {children}
+      <div className={c.owner ? 'case-facts' : 'case-facts no-assignee'}>
         <div>
           Billed<b>{c.submission ? money(c.submission.billedCents) : '—'}</b>
         </div>
@@ -306,9 +304,7 @@ export function JourneyHeader({ claim: c, batch, children }: { claim: Claim; bat
                   : 'Check required'}
           </b>
         </div>
-        <div>
-          Assigned to<b>{human(c.owner ?? 'UNASSIGNED')}</b>
-        </div>
+        {c.owner && <div>Assigned to<b>{human(c.owner)}</b></div>}
       </div>
     </>
   );

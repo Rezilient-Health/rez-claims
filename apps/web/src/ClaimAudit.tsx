@@ -17,12 +17,13 @@ import { human } from './ReviewReason.js';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { ProposalSummary } from './LineProposal.js';
 import { checkLabels } from './RemittanceReply.js';
+import { PaymentSetupAudit } from './PaymentIntegrations.js';
 import './claimAudit.css';
 
 type Batch = LocalRuns[number];
 type Source =
   | { demo: Claim; initialRun?: number }
-  | { local: Batch['claims'][number]; batch: Batch; role?: Operator };
+  | { local: Batch['claims'][number]; batch: Batch; role?: Operator; paymentIntegrations?: boolean };
 type Entry = {
   at: string;
   title: string;
@@ -618,6 +619,9 @@ export function ClaimAudit(props: Source) {
               Close audit trail
             </button>
           </div>
+          {open && 'local' in props && props.paymentIntegrations && !props.batch.s3Demo &&
+            (props.role === 'finance' || props.role === 'admin') &&
+            <PaymentSetupAudit batch={props.batch.id} claim={props.local.id} />}
           {open && <Timeline {...props} />}
         </section>
       </Drawer>

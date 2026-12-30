@@ -12,6 +12,14 @@
 
 RP-1750 adds a separate, default-off managed route. The standard local bank, fixed connectivity exercise, merchant test and Demo do not use it. The route supports one authorized synthetic professional or facility claim per deployment. It checks the stored schedule, billing NPI, roster evidence, positive approved amount and unbound reservation. Synthetic VISIT and SITE rates demonstrate the calculation only. They do not establish contract pricing.
 
+### Continue in claim review
+
+Finance can open **Awaiting Finance** in Payments, search by claim ID and continue in the claim workspace. For a configured claim, the action panel checks the selected account, available funds and payout status alongside the service lines and audit trail. A temporary connection read failure retries once. A failed verification blocks payment. Only a user action can submit a payment.
+
+The intended routing is to reuse a verified payer connection across eligible claims. Benefits must resolve missing or conflicting organization coverage for the service date before Integration considers setup. If the corrected organization already has an active connection, use it after revalidation. If the confirmed payer has no connection, Integration sets it up and Finance verifies it. Never default to the only configured payer. Provider enrollment and claim authorization remain separate checks.
+
+The current sandbox grant binds a single claim, batch, provider, schedule and amount. It cannot authorize other claims or demonstrate cross-claim reuse. Broader routing requires a persistent payer connection independent of individual claim grants and verified coverage linkage.
+
 ### Prepare the managed workspace
 
 1. Follow [managed employee setup](SCHEDULE_PROCESSING.md) and [registry setup](#enable-the-managed-synthetic-registry). Use an isolated copy with the original synthetic batch and archived evidence. Never attach the original Operations volume to the test deployment. Verify that the claim has no prior instruction on any copy. Keep one authoritative payment writer.

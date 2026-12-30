@@ -34,7 +34,20 @@ export function useAssistance(demo = false, scope?: string) {
   const enabled = preferred && !continuing;
   const continueManually = () => setManualScope(scope);
   if (!guidanceAllowed) return { enabled: false, control: null, continueManually, continuing };
-  const control = (
+  const changePath = () => {
+    setManualScope(undefined);
+    setEnabled(!enabled);
+    try {
+      localStorage.setItem(storageKey, enabled ? 'off' : 'on');
+    } catch {
+      /* Session-only when storage is unavailable. */
+    }
+  };
+  const control = !demo ? (
+    <button type="button" className="claim-button review-path" onClick={changePath}>
+      {enabled ? 'Use manual workflow' : 'Back to guidance'}
+    </button>
+  ) : (
     <div className="ai-controls">
       <div className="investigation-heading">
         <strong>AI assistance</strong>
@@ -43,15 +56,7 @@ export function useAssistance(demo = false, scope?: string) {
           role="switch"
           aria-checked={enabled}
           aria-label="Show AI investigation guidance"
-          onClick={() => {
-            setManualScope(undefined);
-            setEnabled(!enabled);
-            try {
-              localStorage.setItem(storageKey, enabled ? 'off' : 'on');
-            } catch {
-              /* Session-only when storage is unavailable. */
-            }
-          }}
+          onClick={changePath}
         >
           <span aria-hidden="true" className="ai-track" />
           {enabled ? 'On' : 'Off'}

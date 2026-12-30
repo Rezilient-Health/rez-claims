@@ -182,8 +182,29 @@ if (import.meta.main)
         const active = async () =>
           (await registry.access(finance, async () => true)).find((r) => r.stripe);
         try {
+          await api.run('reviewer', { id, version, action: 'approve' });
           for (const action of ['connect', 'test', 'verify', 'select']) {
             const row = await active();
+            if (action === 'verify') {
+              const request = { action: 'balance', readiness: true, confirmed: true, account: batch,
+                connection: row.id, revision: row.revision, profileRevision: row.profileRevision };
+              await assert.rejects(registry.access(admin, async () => true, request));
+              const [checked] = (await registry.access(finance, async () => true, request)).filter(r => r.stripe);
+              assert.equal(checked.stripe.readinessCents, 0);
+              assert.equal(checked.status, 'tested');
+              assert.equal((await active()).stripe.readinessCents, undefined);
+              mock.interval = 'daily';
+              const {readiness, ...base} = request;
+              await assert.rejects(registry.access(finance, async () => true, {
+                ...base, action: 'verify', automatic: true,
+              }));
+              mock.interval = 'manual';
+              assert.equal((await active()).status, 'tested');
+              if (process.env.CLAIMS_PAYOUT_BROWSER === '1' && !previewOnly) {
+                await browserFlow(api, batch, id, mock, current, worker, scenario, true);
+                continue;
+              }
+            }
             await registry.access(action === 'verify' ? finance : admin, async () => true, {
               account: batch,
               connection: row.id,
@@ -192,12 +213,11 @@ if (import.meta.main)
               action,
               confirmed: true,
               ...(action === 'verify'
-                ? { fundingVerified: true, payeeVerified: true, payoutVerified: true }
+                ? { automatic: true }
                 : {}),
             });
           }
           assert.equal((await active()).status, 'selected');
-          await api.run('reviewer', { id, version, action: 'approve' });
           if (process.env.CLAIMS_PAYOUT_BROWSER === '1') {
             await browserFlow(api, batch, id, mock, current, worker, scenario);
             return;
@@ -357,7 +377,7 @@ if (import.meta.main)
       }),
     );
 
-async function browserFlow(api, batch, id, mock, current, worker, scenario) {
+async function browserFlow(api, batch, id, mock, current, worker, scenario, setup = false) {
   const { chromium } = await import('playwright');
   const { preview } = await import('vite');
   const viewer = await api.issue('finance');
@@ -393,6 +413,38 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
     }
   }
   try {
+    if (setup) {
+      await page.setViewportSize({ width: 1600, height: 950 });
+      await page.goto('http://127.0.0.1:' + web.httpServer.address().port + '/runs?batch=' + batch + '&claim=' + id);
+      await page.getByText('Payment on hold · Finance').waitFor();
+      assert.equal(await page.locator('.claim-finance .payment-settings').count(), 0);
+      await page.getByRole('link', {name:'Open payment configuration'}).click();
+      const card = page.locator('.payment-settings');
+      for (const width of [1600, 390]) {
+        await page.setViewportSize({ width, height: 950 });
+        if (width === 1600) await card.getByRole('button', {name: 'Check readiness'}).click();
+        assert.equal(await card.getByRole('checkbox').count(), 0);
+        await card.getByText(/Payment stays on hold/).waitFor();
+        await card.getByText(/Bank verified/).waitFor();
+        assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.SCOPE_SHOTS) await card.screenshot({path:process.env.SCOPE_SHOTS + '/' + scenario + 'ready' + width + '.png'});
+      }
+      await card.getByRole('button', {name:'Confirm verification'}).click();
+      await card.getByText('Connection verified · Activation pending', {exact:true}).waitFor();
+      await card.getByText('Payment on hold', {exact:true}).waitFor();
+      await card.getByText(/Integration must activate it/).waitFor();
+      await page.goto(new URL('/operations?tab=Claims&view=Integration',page.url()).href);
+      const holds = page.getByRole('region', { name:'Payment connection queue' });
+      await holds.getByText('Activate verified connection').waitFor();
+      assert.match(await holds.innerText(), /Owner\s+Integration/);
+      await holds.getByText(id.slice(0,8).toUpperCase(), {exact:true}).waitFor();
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({width, height:950});
+        assert.ok(await holds.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      }
+      assert.equal(mock.deposits + mock.transfers.length + mock.payouts.length, 0);
+      return;
+    }
     await page.goto(
       'http://127.0.0.1:' +
         web.httpServer.address().port +
@@ -411,6 +463,28 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario) {
       }
       return;
     }
+    const paymentUrl = page.url();
+    await page.goto(new URL('/operations?tab=Payments&view=Finance', paymentUrl).href);
+    await page.getByRole('searchbox', { name: 'Find approved claim' }).fill(id.toUpperCase());
+    let reads = 0;
+    await page.route('**/api/payment-integrations', route => {
+      assert.equal(route.request().method(), 'GET');
+      if (++reads === 1) return route.fulfill({status: 503, json: {}});
+      return route.continue();
+    });
+    await page.locator('.finance-inbox a').click();
+    await page.getByRole('heading', { name: 'Claim review', exact: true }).waitFor();
+    await button(/Check payer balance/).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('claim'), id);
+    assert.equal(reads, 2);
+    await page.unroute('**/api/payment-integrations');
+    await page.locator('.claim-tasks strong').filter({hasText: 'Finance'}).first().waitFor();
+    assert.equal(await page.getByRole('link', { name: "My team's queue" }).count(), 0);
+    await page.getByRole('button', { name: 'Audit trail', exact: true }).click();
+    const setupHistory = page.locator('.payment-setup-audit');
+    await setupHistory.locator('summary').click();
+    await setupHistory.getByText('Finance · Readiness verified', {exact: true}).waitFor();
+    await page.goto(paymentUrl);
     await button(/Check payer balance/).click();
     await button(/Request funding/).click();
     await capture('fund');

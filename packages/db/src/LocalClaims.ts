@@ -168,7 +168,7 @@ const replayJoin = Prisma.sql`
   LEFT JOIN local_claims dest ON dest.batch_id = b.id AND dest.scenario = src.scenario
     AND dest.receipt_id <> src.receipt_id`;
 
-async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
+async function readAudit(tx: Tx, { cursor, search, entity }: AuditFilter) {
   const query = { contains: search, mode: 'insensitive' as const };
   const identifier = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(search);
   // Include existing batch events before pagination. Never synthesize a claim
@@ -188,6 +188,7 @@ async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
     : null;
   const rows = await tx.audit_events.findMany({
     where: {
+      ...(entity ? { entity } : {}),
       OR: [
         ...(comparisonEvents.length ? [{ id: { in: comparisonEvents.map((c) => c.event_id) } }] : []),
         { actor: query },
@@ -2086,6 +2087,9 @@ export function createLocalClaims(
         return groups;
       }
       const label = coverageProjection(enrollment);
+      const names = new Map((enrollment ?? []).flatMap(({ change }) =>
+        change.action === 'register_employer' && change.groupName
+          ? [[change.group, change.groupName] as const] : []));
       const revokedByBatch = groupRows(revoked, (r) => r.batch_id);
       const supportByClaim = new Map(evidenceSteps.map(({ id, step, plan, pricing }) => [id, { allowanceMismatch: pricing || undefined, supportStep: step ?? undefined, planStep: plan ?? undefined }]));
       const routingByClaim = groupRows(escalations, (e) => e.claim_id);
@@ -2153,6 +2157,9 @@ export function createLocalClaims(
             )?.evidence_ref;
             const claim = c.canonical === null ? null : CanonicalClaim.safeParse(c.canonical).data;
             const invalid = claim === undefined;
+            const coverageLabel = withCoverage && !invalid && !patients.has(c.id) && !changed.has(c.id)
+              ? label(b, c.person_id, claim?.lines) : undefined;
+            const groupName = coverageLabel && names.get(coverageLabel);
             return {
               id: c.id,
               batch: b.id,
@@ -2164,9 +2171,8 @@ export function createLocalClaims(
               type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
               ...(invalid ? { submissionIssue: true } : {}),
-              ...(withCoverage && !invalid && !patients.has(c.id) && !changed.has(c.id)
-                ? { coverageLabel: label(b, c.person_id, claim?.lines) }
-                : {}),
+              ...(coverageLabel ? { coverageLabel } : {}),
+              ...(groupName ? { groupName } : {}),
               member: patients.has(c.id) ? '' : claim?.memberId ?? '',
               ...(patients.has(c.id) ? { patientLinkProblems: patients.get(c.id) } : {}),
               owner: c.owner,
@@ -3025,12 +3031,18 @@ export function createLocalClaims(
           const archives = await receiptAuditEvents(tx, claims.map(c => c.receipt_id));
           const result = [];
           for (const run of runs) {
+            const needsOwner = !run.s3_demo && claims.some(c => c.batch_id === run.id &&
+              c.claim_state === 'APPROVED' && c.payment_state === 'NONE' && !c.payment_connection);
+            const owner = needsOwner && bank?.kind === 'stored-payment-routes'
+              ? await bank.pendingOwner(tx, run.id) : undefined;
             const rows = claims
               .filter((c) => c.batch_id === run.id)
               .map((c) => ({
                 ...c,
                 ...(reassessments.has(c.id) && eligibleForComparison(c) && reviewers.has(c.batch_id) &&
                   !patients.has(c.id) && !duplicates.issues.has(c.id) ? { reassessmentPending: true } : {}),
+                setupOwner: c.claim_state === 'APPROVED' && c.payment_state === 'NONE' && !c.payment_connection
+                  ? owner?.(c.id) : undefined,
                 archiveEvent: archives.get(c.receipt_id),
                 parsed: c.canonical === null ? null : CanonicalClaim.safeParse(c.canonical).data,
               }))
@@ -3159,6 +3171,7 @@ export function createLocalClaims(
             version: c.version,
             claim: c.claim_state,
             payment: c.payment_state,
+            ...(c.setupOwner ? { setupOwner: c.setupOwner } : {}),
             remit: c.remit_state,
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             ...(c.approvalAuditIssue ? { approvalAuditIssue: true } : {}),

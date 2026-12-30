@@ -180,7 +180,7 @@
       [
         "Administrator",
         "Set the group",
-        "Register the employer separately from the submitting partner. Check every site revision between service dates. Ask Finance to verify changed contracts, schedules or funding."
+        "Open Integration → Onboard organization. Register or resume the employer separately from the submitting partner. Check dated site routes. Open Connections setup for an existing account or Review connection on a payment hold. Finance verifies the assigned connection before Integration selects it for new reservations."
       ],
       [
         "Benefits",
@@ -415,9 +415,9 @@
         "Verify that the decision, provider and amount match the reviewed claim."
       ],
       [
-        "Finance",
-        "Check funding",
-        "Match signed decisions to enrollment history. Hold the affected mapping if a result is missing. Hold all mappings if its scope is unknown. Recheck independent approval and available funds."
+        "Integration and Finance",
+        "Verify routing and funding",
+        "Integration checks the payer mapping and tests the connection. Finance verifies funding and payee evidence. Integration activates the verified route for new reservations. Existing reservations keep their original connection. Match signed decisions to enrollment. Hold missing mappings, or all mappings if scope is unknown. Recheck independent approval and available funds."
       ],
       [
         "Finance approver",

@@ -26,7 +26,7 @@ export const phases = [
   'Complete',
 ] as const;
 type Team = keyof typeof teamNames;
-type Task = { stage: (typeof phases)[number]; team: Team | null; title: string };
+type Task = { setup?: boolean; stage: (typeof phases)[number]; team: Team | null; title: string };
 type LocalClaim = LocalRuns[number]['claims'][number];
 type State = Pick<
   CaseRow,
@@ -281,4 +281,46 @@ export function exceptionAction(row: CaseRow, selected: string | null) {
   const tasks = claimTasks(row);
   const preferred = selected ?? (row.returned && !row.pendingReply ? 'Finance' : null);
   return tasks.find((t) => exceptionTeam(t) === preferred) ?? tasks[0];
+}
+
+// A hold in one lane does not turn parallel work into another blocker.
+export function blocksProgress(t: Task, c: LocalClaim, paymentEvidenceBlocked: boolean) {
+  if (!t.team || t.team === 'automation') return false;
+  if (t.setup || t.team === 'admin' && t.stage !== 'Remittance') return true;
+  switch (t.stage) {
+    case 'Escalation': return true;
+    case 'Review': return c.claim === 'HELD' || !!c.reassessmentPending;
+    case 'Remittance':
+      return !!c.responseIssue || c.remit === 'REJECTED' ||
+        c.documents.some(d => d.kind === '835' && (d.failed || d.responseFailed));
+    case 'Payment':
+      return !!(c.approvalAuditIssue || c.bankIssue || c.payment === 'AWAITING_FUNDS' ||
+        c.bankDispatch?.state === 'REJECTED' || c.bankDispatch?.state === 'PENDING' ||
+        (c.responseIssue && remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance') ||
+        paymentEvidenceBlocked);
+    case 'Reconciliation': return c.events.some(e => e.action === 'PAYMENT_RETURNED');
+    default: return false;
+  }
+}
+
+// Only the current task owner gets a checklist. Never inherit a payout
+// instruction when setup or an integrity hold replaces the payment task.
+export function taskDecision(t: Task) {
+  if (t.setup || !t.team) return;
+  if (t.team === 'reviewer' && t.title === 'Review pricing') return 'local/approve';
+  if (t.team === 'admin' && t.stage === 'Remittance') {
+    if (['Match 835 response', 'Confirm archived 835 reply'].includes(t.title)) return 'local/acknowledge';
+    if (t.title === 'Investigate rejected 835') return 'response/REJECTION_REVIEW';
+  }
+  if (t.team !== 'finance') return;
+  switch (t.title) {
+    case 'Reserve funds': return 'local/reserve';
+    case 'Check funding': return 'local/replenish';
+    case 'Review payout': return 'local/review_payout';
+    case 'Check bank confirmation': return 'local/initiate';
+    case 'Verify settlement': return 'local/settle';
+    case 'Verify run ledger': return 'response/RECONCILIATION';
+    case 'Reconcile payment': return 'local/reconcile';
+    case 'Follow up on return': return 'ops/review_return';
+  }
 }

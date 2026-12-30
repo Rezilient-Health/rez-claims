@@ -33,7 +33,7 @@ export async function openScheduleQueue(page, employee) {
     read('/api/session', 6000),
     read('/api/operations', 35000),
     read('/api/schedule-inbox', 41000),
-    page.goto(origin + '/'),
+    page.goto(origin + '/review'),
   ]);
   assert.equal(session.status(), 200);
   if (employee) assert.equal((await session.json()).workspaceKey, employee.workspaceKey);

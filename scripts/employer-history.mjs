@@ -25,6 +25,7 @@ await browserSandbox((lab) =>
         other = 'SYN-B';
       const base = {
         action: 'register_employer',
+        groupName: 'Example Health',
         group,
         revision: 0,
         issuer: 'SYN-I',
@@ -78,6 +79,11 @@ await browserSandbox((lab) =>
         { ...route, group: other },
         terms[2],
       ];
+      const named = (await store.overview(true)).rows.filter(c => c.groupName);
+      assert.ok(named.some(c => c.coverageLabel === group));
+      assert.ok(named.some(c => c.coverageLabel === other));
+      assert.ok(named.every(c => c.groupName === base.groupName));
+      assert.ok((await store.overview()).rows.every(c => !c.groupName));
       const saved = await read();
       assert.deepEqual(
         saved.map((r) => r.change),
@@ -153,6 +159,7 @@ await browserSandbox((lab) =>
         assert.equal(attempt, 409);
         const rows = (await store.overview(true)).rows;
         assert.equal(rows.length, 14);
+        assert.ok(rows.every(c => !c.groupName));
         assert.ok(rows.every((c) => c.coverageLabel === 'Coverage needs verification'));
         const [run] = await store.list(undefined, batch, true);
         assert.ok(run.claims.every((c) => c.coverageLabel === 'Coverage needs verification'));

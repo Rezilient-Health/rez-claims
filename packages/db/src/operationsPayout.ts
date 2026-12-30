@@ -237,8 +237,17 @@ export function operationsPayout(
     return result(payout.status === 'paid' ? 'SETTLED' : 'ACCEPTED');
   }
   return {
+    routing: { claim, enabled: grant.authorized },
     singleOperator: (employee: string, id = claim) =>
       grant.authorized && id === claim && !!employee && employee === grant.sandboxOperator,
+    async readiness() {
+      // Read-only setup evidence must never arm a reservation or funding command.
+      await gateway.payout.funds();
+      const cents = await gateway.bank.availableCents();
+      if (!Number.isSafeInteger(cents) || cents < 0) throw mismatch();
+      return cents;
+    },
+    checkRoute: (tx: Tx) => validate(tx, claim),
     async checkBalance() {
       checked = false;
       await availableCents();

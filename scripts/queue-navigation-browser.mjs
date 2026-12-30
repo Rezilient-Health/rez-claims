@@ -31,6 +31,7 @@ try {
       billed: 5000, amount: null, owner: null, escalated: false, claim: 'REJECTED',
       payment: 'NONE', remit: 'NONE', reasons: ['REUSED_CONTROL'], bank: [], returned: false, docs: [],
     };
+    let named = false;
     let sessionRole = 'sandbox';
     let role = 'sandbox';
     let status = 200;
@@ -58,7 +59,10 @@ try {
       }
       if (path !== '/api/operations') return route.fulfill({ json: [] });
       if (status !== 200) return route.fulfill({ status, json: {} });
-      const json = Overview.parse({ role, version: 1, settings: defaults, runs: [], rows: [row] });
+      const json = Overview.parse({ role, version: 1, settings: defaults, runs: [], rows: named ? [
+        {...row, coverageLabel:'SYN-A', groupName:'Example Health'},
+        {...row, id:batch, coverageLabel:'SYN-B', groupName:'Example Health'},
+      ] : [row], activity: named ? [{claim:row.id,at:row.at,actor:'admin',action:'REVIEW'}] : [] });
       if (hold) {
         const barrier = hold;
         hold = undefined;
@@ -77,6 +81,16 @@ try {
     const dialog = page.getByRole('dialog', { name: 'Review reason' });
     await page.goto(root + '/?team=admin&stage=Intake');
     await queue.getByText('SYN-BEFORE').waitFor();
+    const fields = page.locator('.queue-fields');
+    const boxes = await fields.locator('input, select').evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().toJSON()));
+    assert.ok(boxes.length >= 4);
+    assert.ok(boxes.every(box => box.height === 44 && box.left >= 0 && box.right <= width));
+    assert.equal(new Set(boxes.map(box => box.top)).size, width === 390 ? boxes.length : 1);
+    const heading = await page.locator('.queue-heading h2').boundingBox();
+    const clear = await page.getByRole('button', {name:'Clear filters'}).boundingBox();
+    assert.ok(Math.abs(heading.x - boxes[0].left) <= 1);
+    assert.ok(Math.abs(clear.x + clear.width - boxes.at(-1).right) <= 1);
     const age = page.getByLabel('Claim receipt age');
     await age.selectOption('today');
     await page.getByText('No matching claims.').waitFor();
@@ -165,7 +179,7 @@ try {
     const team = page.getByLabel('Filter by Team');
     for (const employee of ['benefits','pricing','finance','reviewer','admin','observer']) {
       sessionRole = role = employee;
-      await page.goto(root + '/');
+      await page.goto(root + '/review');
       await team.waitFor();
       assert.equal(await team.inputValue(), employee === 'observer' ? '' : employee);
       if (employee === 'pricing') {
@@ -195,7 +209,7 @@ try {
     });
     for (const employee of ['admin', 'reviewer']) {
       sessionRole = role = employee;
-      await page.goto(root + '/');
+      await page.goto(root + '/review');
       await queue.getByText('Operations · Check original 837').waitFor();
       await queue.getByText('Operations · Verify prior comparison').waitFor();
       await queue.getByText('Claims reviewer · Reassess prior claim').waitFor();
@@ -214,6 +228,27 @@ try {
         await queue.screenshot({ path: process.env.CLAIMS_ROLE_SHOTS + employee + width + '.png' });
     }
     assert.equal(writes, 0);
+    named = true;
+    role = sessionRole = 'sandbox';
+    await page.goto(root + '/review');
+    const groupName = page.getByLabel('Employer group name');
+    await groupName.selectOption({label:'Example Health · SYN-A'});
+    assert.equal(await page.getByLabel('Employer coverage').inputValue(),'SYN-A');
+    assert.equal(await page.locator('.live-list tbody tr').count(),1);
+    const views = page.getByRole('navigation',{name:'Review views'});
+    for (const view of ['Activity','Pipeline','Review queue']) {
+      await views.getByRole('link',{name:view,exact:true}).click();
+      await groupName.waitFor();
+      assert.equal(await groupName.inputValue(),'SYN-A');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (view === 'Pipeline') assert.equal(await page.locator('.pipeline-status b').first().innerText(),'1');
+      if (process.env.REVIEW_SHOTS) await page.screenshot({path:process.env.REVIEW_SHOTS+width+view+'.png'});
+    }
+    await page.getByLabel('Employer coverage').selectOption('SYN-B');
+    assert.equal(await groupName.inputValue(),'SYN-B');
+    await views.getByRole('link',{name:'Activity'}).click();
+    await page.getByText('No activity yet.').waitFor();
+    assert.equal(writes,0);
     assert.deepEqual(errors, []);
     await page.close();
     console.log(width + 'px queue cancellation, evidence refresh, access denial and filter recovery passed.');

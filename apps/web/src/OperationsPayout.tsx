@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PaymentSetupBoard, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
-import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
+import { immediateCommand, useWorkspaceSubmit } from './commandAccess.js';
 import { money } from './demoModel.js';
+import { usePaymentBoard } from './PaymentIntegrations.js';
 import './operationsPayout.css';
 
 type Batch = LocalRuns[number];
@@ -14,23 +15,21 @@ type Props = {
   blocked: boolean;
 };
 
+export function useClaimRoute(props: Props) {
+  return usePaymentBoard(['operations', 'payout', props.batch.id, props.claim.id]);
+}
+
 export function OperationsPayout(props: Props) {
-  const { read, confirm } = useWorkspaceEvidence();
-  const query = useQuery({
-    queryKey: ['operations', 'payout', props.batch.id, props.claim.id],
-    gcTime: 0,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const response = await read('/api/payment-integrations', { signal, cache: 'no-store' });
-      if (!response.ok) throw Error();
-      const rows = PaymentSetupBoard.parse(await response.json());
-      await confirm(signal);
-      return rows.filter((r) => r.account === props.batch.id && r.stripe?.claim === props.claim.id);
-    },
-  });
-  if (query.isError)
-    return <p role="alert">Payment connection unavailable. Refresh before authorizing.</p>;
-  const row = query.data?.[0];
+  const query = useClaimRoute(props);
+  return <ClaimPayout {...props} query={query} />;
+}
+
+export function ClaimPayout({
+  query,
+  ...props
+}: Props & { query: ReturnType<typeof useClaimRoute> }) {
+  if (query.isError) return <ConnectionRetry retry={query.refetch} busy={query.isFetching} />;
+  const row = claimAccount(query, props);
   if (!row?.stripe) return null;
   return (
     <Instruction
@@ -40,6 +39,23 @@ export function OperationsPayout(props: Props) {
       route={row}
       receipt={row.stripe}
     />
+  );
+}
+
+export function claimAccount(query: ReturnType<typeof useClaimRoute>, props: Props) {
+  return query.data?.rows.find(
+    (r) => r.account === props.batch.id && r.stripe?.claim === props.claim.id,
+  );
+}
+
+export function ConnectionRetry({ retry, busy }: { retry: () => void; busy: boolean }) {
+  return (
+    <div role="alert">
+      <p>Payment connection could not be verified. Payment actions are paused.</p>
+      <button className="claim-button" disabled={busy} onClick={() => retry()}>
+        Retry connection check
+      </button>
+    </div>
   );
 }
 
@@ -106,7 +122,8 @@ function Instruction({
   let approval = false;
   const short = receipt.available !== null && receipt.available < amount;
   const canFund =
-    claim.claim === 'APPROVED' && payment === 'NONE' &&
+    claim.claim === 'APPROVED' &&
+    payment === 'NONE' &&
     short &&
     !receipt.bound &&
     receipt.enabled &&
@@ -204,7 +221,9 @@ function Instruction({
             ? 'Offline test · Simulated Stripe responses'
             : 'Stripe Connect · Sandbox'}
         </strong>
-        <span>{receipt.singleOperator ? 'Single operator · Test funds only' : 'Test funds only'}</span>
+        <span>
+          {receipt.singleOperator ? 'Single operator · Test funds only' : 'Test funds only'}
+        </span>
       </div>
       <div className="payer-path">
         <div>
@@ -233,15 +252,19 @@ function Instruction({
           {receipt.available === null ? 'Awaiting verification' : money(receipt.available)}
         </strong>
       </div>
-      {claim.claim === 'APPROVED' && payment === 'NONE' && active && !blocked && !confirmFunding && (
-        <button
-          className="claim-button"
-          disabled={funding.isPending}
-          onClick={() => funding.mutate('balance')}
-        >
-          Check payer balance
-        </button>
-      )}
+      {claim.claim === 'APPROVED' &&
+        payment === 'NONE' &&
+        active &&
+        !blocked &&
+        !confirmFunding && (
+          <button
+            className="claim-button"
+            disabled={funding.isPending}
+            onClick={() => funding.mutate('balance')}
+          >
+            Check payer balance
+          </button>
+        )}
       {receipt.fundingRef && <p>Test funding confirmed · {receipt.fundingRef}</p>}
       {canFund &&
         receipt.fundingCents !== null &&
@@ -337,12 +360,14 @@ function Instruction({
           <time>{new Date(e.at).toLocaleString()}</time>
         </div>
       ))}
-      {claim.documents.filter(d => d.kind === '835').map(d => (
-        <div className="ops-event" key={d.id}>
-          <span>835 · {d.id.slice(0,8)}</span>
-          <strong>{d.sent ? 'Published locally' : 'Awaiting publication'}</strong>
-        </div>
-      ))}
+      {claim.documents
+        .filter((d) => d.kind === '835')
+        .map((d) => (
+          <div className="ops-event" key={d.id}>
+            <span>835 · {d.id.slice(0, 8)}</span>
+            <strong>{d.sent ? 'Published locally' : 'Awaiting publication'}</strong>
+          </div>
+        ))}
       {message && <p role="status">{message}</p>}
       {approval && (
         <label className="ops-confirm">

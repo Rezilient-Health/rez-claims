@@ -238,3 +238,14 @@ A June 30 end date and July 2 restart leave July 1 uncovered. The editor identif
 Services apply by date, then original line order. Each line rounds coinsurance to the nearest cent with a half cent rounded up. A missing date, unavailable year, incomplete price or inconsistent sum withholds the comparison. The displayed family remainder includes both members’ credits. **Individual met** credits just the selected person up to the individual cap in each plan. **Unknown** never supplies an assumed zero.
 
 These are synthetic assumptions for testing. D2.4 still requires an approved plan, responsibility for calculation, accumulation source, sequencing rules and expected outcomes. No amounts enter adjudication, employer reporting, payment or the 835.
+
+## Organization onboarding and payment setup
+
+Open Operations → Integration → Onboard organization as an administrator. Settings → Organization onboarding opens the same workflow. Use synthetic codes only. A saved registration creates an employer group within the workspace. It does not create a tenant, a bank account, a patient identity or an employee grant.
+
+1. Register the employer group with its identifier issuer and roster revision. Resume existing groups from saved history.
+2. Confirm the plan, system, site, contract, schedule, funding reference and dates. Comparison stays disabled. Review enrollment separately with Benefits.
+3. Check the connections provisioned by the host for the group. An unmatched group stays pending. The funding reference is a label and cannot grant access to a bank account. Integration checks the mapping against the approved funding records before connecting and testing.
+4. Finance verifies the destination and funding account. Integration selects the verified connection for new reservations. Finance handles funding and payment approval separately. The current Stripe sandbox remains limited to its assigned batch, claim and provider.
+
+Open Integration → Connections setup to resume an existing connection. Under Payment holds, check the owner, payer, approved claim and amount. Review connection opens the affected account directly for its owning team. Configuration changes refresh queue ownership without initiating payment or replacing existing reservations. See the enrollment workflow in Settings → Workflow diagrams.

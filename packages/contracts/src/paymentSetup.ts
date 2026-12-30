@@ -7,10 +7,11 @@ const base = z.strictObject({
   profileRevision: z.string().regex(/^[a-f0-9]{64}$/),
   confirmed: z.literal(true),
 });
-export const PaymentSetupCommand = z.discriminatedUnion('action', [
-  base.extend({action:z.literal('balance')}),
+export const PaymentSetupCommand = z.union([
+  base.extend({action:z.literal('balance'), readiness:z.literal(true).optional()}),
   base.extend({action:z.literal('fund'), cents:z.int().min(50).max(500000)}),
   base.extend({ action: z.enum(['connect', 'test', 'disable', 'reconnect', 'select']) }),
+  base.extend({action:z.literal('verify'), automatic:z.literal(true)}),
   base.extend({
     action: z.literal('verify'),
     fundingVerified: z.literal(true),
@@ -34,6 +35,7 @@ export type PaymentSetupProfile = z.infer<typeof PaymentSetupProfile>;
 export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
   credentialRef: true, endpointRef: true,
 }).extend({
+  provisionedGroup: z.string().regex(/^SYN-[A-Z0-9-]{1,28}$/).optional(),
   profileRevision: z.string().regex(/^[a-f0-9]{64}$/),
   capabilities: z.array(z.enum(['merchantCharges', 'claimPayouts', 'funding', 'lookup',
     'settlement', 'returns', 'events', 'accounting', 'reporting'])),
@@ -47,6 +49,7 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
     fundingState:z.enum(['none','requested','confirmed']), fundingRef:z.string().nullable(),
     singleOperator: z.boolean().optional(), offline: z.boolean(), claim: z.uuid(), schedule: z.uuid(), providerSuffix: z.string().regex(/^[0-9]{4}$/),
     recipient: z.string().regex(/^[a-zA-Z0-9]{4}$/), amount: z.int().positive(),
+    readinessCents: z.int().nonnegative().optional(),
     available: z.int().nonnegative().nullable(), enabled: z.boolean(), bound: z.boolean(),
     events: z.array(z.strictObject({
       stage: z.enum(['sending','transferred','paying','pending','in_transit','paid','failed','canceled']),
@@ -81,14 +84,38 @@ const steps: Record<PaymentSetupBoard[number]['status'], Step | null> = {
   tested: 'verify', verified: 'select', selected: null,
 };
 
-// This is the entire evidence boundary for a setup assistant. Do not spread the
-// connection, workspace, staff history or bank data into an assistance request.
-export function paymentReadiness(row: PaymentSetupBoard[number], viewer: 'finance' | 'admin') {
+export type PaymentRouteState = Pick<PaymentSetupBoard[number], 'account' | 'provider' | 'status' | 'available' | 'current' | 'capabilities'> & {
+  stripe?: { claim: string; bound?: boolean; enabled: boolean } | undefined;
+};
+function checks(row: PaymentRouteState) {
   const missing = paymentChecks.filter(([key]) =>
     !(row.provider === 'stripe-connect-test' && key === 'returns') && !row.capabilities.includes(key)).map(([key]) => key);
   const blocked = !row.available || missing.length > 0;
   const step = steps[row.status];
   const owner = blocked ? 'admin' : step === 'verify' ? 'finance' : step ? 'admin' : null;
+  return { missing, blocked, step, owner };
+}
+
+// Both the restricted claim read and the privileged setup board use this routing decision.
+export function paymentBlocker<T extends PaymentRouteState>(board: T[], account: string, claim: string) {
+  const routes = board.filter(r => r.account === account);
+  const stripe = routes.find(r => r.stripe?.claim === claim);
+  if (stripe?.stripe?.bound) return;
+  const row = stripe ?? routes.find(r => r.current) ??
+    routes.find(r => !r.stripe && r.status !== 'new') ?? routes.find(r => !r.stripe);
+  // An empty scoped result is different from a usable binding. Never
+  // substitute a different account or another claim's unselected grant.
+  if (!row) return { row: null, blocked: true, unauthorized: false, finance: false };
+  const { blocked, owner } = checks(row);
+  const unauthorized = !!row.stripe && (!row.stripe.enabled || row.stripe.claim !== claim);
+  if (row.current && !blocked && !unauthorized) return;
+  return { row, blocked, unauthorized, finance: !unauthorized && owner === 'finance' };
+}
+
+// This is the entire evidence boundary for a setup assistant. Do not spread the
+// connection, workspace, staff history or bank data into an assistance request.
+export function paymentReadiness(row: PaymentSetupBoard[number], viewer: 'finance' | 'admin') {
+  const { missing, blocked, step, owner } = checks(row);
   const conflict = !blocked && viewer === owner && !row.independent && !row.stripe?.singleOperator &&
     (step === 'verify' || step === 'select');
   const action = viewer === owner && !conflict && !blocked ? step : null;
