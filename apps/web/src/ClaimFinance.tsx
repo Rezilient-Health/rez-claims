@@ -1,3 +1,5 @@
+import { PayerFunding } from './PayerFunding.js';
+import { usePaymentBoard } from './PaymentIntegrations.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { claimUrl } from './ClaimEvent.js';
 import { Icon } from './Icon.js';
@@ -10,7 +12,7 @@ import {
   Overview,
   paymentRecordsAgree,
   paymentRegister,
-  type CaseRow, type LocalRuns,
+  type CaseRow, type LocalRuns, type PaymentSetupBoard,
 } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, immediateCommand } from './commandAccess.js';
 import {
@@ -110,7 +112,9 @@ function VerifiedPayment(props: ComponentProps<typeof ClaimPayout>) {
   );
 }
 
-export function FinanceQueue({ rows, run, holds, routingPending }: {
+export function FinanceQueue({ rows, history, connections, run, holds, routingPending }: {
+  history: CaseRow[];
+  connections: PaymentSetupBoard;
   rows: CaseRow[];
   run: string | undefined;
   holds: ReadonlyMap<string, {owner: string}>;
@@ -121,7 +125,14 @@ export function FinanceQueue({ rows, run, holds, routingPending }: {
   const [filter, setFilter] = useState('');
   const [selected, select] = useState(false);
   const search = filter.trim().toLowerCase();
-  const matches = rows.filter(r => (!selected || r.batch === run) &&
+  const [view, setView] = useState('open');
+  const routes = new Map(connections.flatMap(c => c.stripe
+    ? [[c.account + '/' + c.stripe.claim, c.stripe] as const] : []));
+  const receipt = (r: CaseRow) => routes.get(r.batch + '/' + r.id);
+  const sandbox = [...rows, ...history].filter(r => receipt(r)?.offline === false);
+  const source = view === 'history' ? history : view === 'stripe' ? sandbox : rows;
+  const title = view === 'history' ? 'Payment history' : view === 'stripe' ? 'Stripe sandbox' : 'Outstanding claims';
+  const matches = source.filter(r => (!selected || r.batch === run) &&
     (r.id.toLowerCase().startsWith(search) || r.batch.toLowerCase().startsWith(search)));
   const total = matches.some(r => r.amount === null) ? 'Total unavailable'
     : money(matches.reduce((n,r) => n + (r.amount ?? 0), 0));
@@ -131,16 +142,27 @@ export function FinanceQueue({ rows, run, holds, routingPending }: {
     if (hold) return 'Blocked · ' + hold.owner;
     if (r.bankIssue || r.reservationIssue || r.approvalAuditIssue || r.ledgerIssue ||
         r.referenceIssues?.length || r.acknowledgmentIssue || r.submissionIssue) return 'Review hold';
+    if (r.payment === 'RECONCILED') return 'Reconciled';
+    if (r.payment === 'SETTLED') return 'Settled';
     if (r.payment === 'INITIATED') return 'In transit';
     if (r.payment === 'RESERVED') return 'Review payout';
     if (r.payment === 'AWAITING_FUNDS') return 'Funding needed';
+    const account = receipt(r);
+    if (account?.requestedShortfall && account.available === null) return 'Funding requested · Check balance';
+    if (account && account.available !== null && account.available < account.amount)
+      return account.requestedShortfall ? 'Funding requested' : 'Funding needed';
     return routingPending ? 'Check connection' : 'Check funding';
   }
-  return <section className="panel finance-inbox" aria-label="Outstanding claims">
+  return <section className="panel finance-inbox" aria-label={title}>
     <div className="cash-tools">
-      <div><h2>Outstanding claims</h2>
-        <small>{matches.length} unpaid · {total} · {selected ? 'Selected run' : 'All runs'}</small>
+      <div><h2>{title}</h2>
+        <small>{matches.length} {view === 'open' ? 'unpaid' : 'approved'} · {total} · {selected ? 'Selected run' : 'All runs'}</small>
       </div>
+      <select aria-label="Payment view" value={view} onChange={e => {setView(e.target.value); setLimit(10);}}>
+        <option value="open">Outstanding</option>
+        <option value="history">Payment history</option>
+        {(sandbox.length > 0 || view === 'stripe') && <option value="stripe">Stripe sandbox</option>}
+      </select>
       <input type="search" aria-label="Find approved claim" placeholder="Claim or run ID" value={filter}
         onChange={e => {setFilter(e.target.value); setLimit(10);}} />
       <select aria-label="Outstanding claim scope" value={selected ? 'run' : 'all'}
@@ -149,11 +171,11 @@ export function FinanceQueue({ rows, run, holds, routingPending }: {
         <option value="run">Selected run</option>
       </select>
     </div>
-    {!matches.length && <p>{!rows.length ? 'No outstanding claims.' : 'No matching claims. Check the run or search filter.'}</p>}
+    {!matches.length && <p>{view === 'open' && !rows.length ? 'No outstanding claims.' : 'No matching claims. Check the run or search filter.'}</p>}
     {matches.slice(0,limit).map(r =>
       <Link key={r.id} to={claimUrl(r)} state={{workspace,source:'Finance'}}>
         <div><strong>{r.id.slice(0,8).toUpperCase()}</strong><small>{r.type} · Run {r.batch.slice(0,8)}</small></div>
-        <span>{stage(r)}</span>
+        <span>{stage(r)}{receipt(r) && <small>{receipt(r)?.offline ? 'Offline test' : 'Stripe sandbox'}</small>}</span>
         <b>{r.amount === null ? 'Verify amount' : money(r.amount)}</b>
         <Icon name="next" />
       </Link>)}
@@ -164,10 +186,25 @@ export function FinanceQueue({ rows, run, holds, routingPending }: {
 }
 
 type Run = LocalRuns[number];
-export function LedgerPreview({batch, claim, blocked}: {
+export function LedgerPreview({batch, claim, blocked, connected}: {
+  connected: boolean;
   batch: Run; claim: Run['claims'][number]; blocked: boolean;
 }) {
   const [preview, setPreview] = useState<'reserve' | 'settle'>('reserve');
+  const board = usePaymentBoard(['operations','payout',batch.id,claim.id], connected);
+  if (connected) {
+    if (board.isError) return <p role="alert">Funding source unavailable.</p>;
+    if (!board.data) return <p role="status">Checking funding source…</p>;
+    const route = board.data.rows.find(r => r.account === batch.id && r.stripe?.claim === claim.id);
+    if (route?.stripe) {
+      if (blocked || route.stripe.amount !== claim.review?.total || route.stripe.schedule !== claim.review.schedule ||
+          !claim.submission?.billingNpi?.endsWith(route.stripe.providerSuffix) || !(route.current || route.stripe.bound))
+        return <p role="status">Verify funding and claim details before payment.</p>;
+      return <PayerFunding route={route} disabled={blocked} claim={{
+        amount: route.stripe.amount, dispatched: !!claim.bankDispatch || ['INITIATED','SETTLED','RECONCILED'].includes(claim.payment)
+      }} />;
+    }
+  }
   const balance = batch.ledger?.balances;
   const amount = claim.review?.total;
   const returned = claim.events.some(e => e.action === 'PAYMENT_RETURNED');

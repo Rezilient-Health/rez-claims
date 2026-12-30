@@ -943,7 +943,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                       )}
                     </JourneyHeader>
                     {c.claim === 'APPROVED' && (finance || role === 'admin') &&
-                      <LedgerPreview batch={batch} claim={c} blocked={!!holdReason || traceBlocked(batch,c.id)} />}
+                      <LedgerPreview connected={!!paymentIntegrations && role === 'finance' && !batch.s3Demo} batch={batch} claim={c} blocked={!!holdReason || traceBlocked(batch,c.id)} />}
                   </section>
                 </div>
                 <button

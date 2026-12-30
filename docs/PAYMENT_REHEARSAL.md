@@ -31,7 +31,25 @@ The current sandbox grant binds a single claim, batch, provider, schedule and am
 
 Each employer group and payer has a dedicated sandbox platform account. A provider receives the transfer on a separate connected account. Integration verifies ownership outside the app before connecting. The registry pins the platform fingerprint to the organization, group and payer and locks each synthetic run to that source. It rejects conflicting assignments within this database. A second payer needs a different platform account. This test deployment supports one approved claim at a time. Separate deployments cannot enforce each other’s assignments.
 
-Finance uses **Check payer balance** after a restart. If available USD is insufficient, **Request funding** requires the optional server-approved `fundingCents` and a separate confirmation. Leave the field absent unless one funding transaction is authorized. The offline adapter simulates the deposit. The sandbox adapter uses Stripe’s [immediate-availability test card](https://docs.stripe.com/testing) and rechecks available funds after test fees. Neither changes the claim amount or credits the synthetic run ledger again. A request without a confirmed receipt stays on hold for manual reconciliation. Do not replay it. The original test balance must be used before considering additional funding.
+Finance opens **Finance → Stripe sandbox** and uses **Check payer balance** after a restart. The claim shows the latest available balance, the approved amount and the projected balance after transfer. The local reservation does not debit Stripe. After transfer, the adapter reads the platform balance again. A failed read leaves it unverified. Only a paid connected payout confirms payment. Reopen the claim from **Payment history** to inspect transfer, payout and 835 separately.
+
+```mermaid
+flowchart TD
+  A[Approved claim] --> B{Available payer funds cover claim?}
+  B -->|No| C[Finance records shortfall once]
+  C --> D[Await employer funds]
+  D --> E[Recheck available funds]
+  E --> B
+  B -->|Yes| F[Reserve locally]
+  F --> G[Finance confirms payout]
+  G --> H[Transfer and refresh payer balance]
+  H --> I[Check connected payout status]
+  I --> J[Verify settlement and linked 835]
+```
+
+**Request funding** records the exact shortfall against the claim and connection in the internal Finance queue. The server rechecks available funds and rejects stale amounts and duplicate requests. No external notification, deposit or claim payment occurs. A recorded request stays in history when the balance recovers. The sandbox supports one request per approved test claim. For production, agree on employer-level bundling, the funding notice channel, account ownership, cleared-funds evidence and release policy with the banking partner. Keep the claim on hold until available funds are verified. Finance must still confirm payment.
+
+**Fund test account** requires the optional server-approved `fundingCents` and a separate confirmation. Leave the field absent unless one funding transaction is authorized. The offline adapter simulates the deposit. The sandbox adapter uses Stripe’s [immediate-availability test card](https://docs.stripe.com/testing) and rechecks available funds after test fees. Neither changes the claim amount or credits the synthetic run ledger again. A request without a confirmed receipt stays on hold for manual reconciliation. Do not replay it. The original test balance must be used before considering additional funding.
 
 This rehearsal does not establish custodial accounts or accept actual payer deposits. Production requires written agreement on account ownership, funding rails, segregation, reversals and approval limits. Keep dispatch disabled outside the managed sandbox.
 
