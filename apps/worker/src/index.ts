@@ -58,3 +58,4 @@ export {managedTick} from './managedTick.js';
 export { publishTest835, testDeliveryStatus, trackTest835 } from './testDelivery.js';
 export { inspectTestPosting } from './posting.js';
 export { inspectProfileArchive } from './profileInspection.js';
+export { inspectComponents } from './claimArchive.js';

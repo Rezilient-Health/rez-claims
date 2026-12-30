@@ -70,7 +70,16 @@ E -->|Site missing or changed| LOCATION[Claims Review checks the encounter and c
 LOCATION -->|Confirmed| T
 E --> T{Unique route for this system and location?}
 T -->|No| U[Pricing verifies the site and contract for this claim]
-T -->|Yes| V[Compare the dated schedule for this claim]
+T -->|Yes| MODE{Scoped component comparison enabled?}
+MODE -->|No| V[Compare the dated schedule for this claim]
+MODE -->|Yes| FAMILY{Archived payer and subscriber match the assigned claim and patient?}
+FAMILY -->|No| ASSIGN[Operations verifies assignment against the original receipt]
+FAMILY -->|Yes| ENGAGED{Dated enrollment, engagement and dependent evidence verified?}
+ENGAGED -->|No| F
+ENGAGED -->|Yes| SERVICE{Provider roles and service components in scope?}
+SERVICE -->|Unverified| F
+SERVICE -->|Excluded| CORRECT[Claims Review requests source correction. Preserve the original and hold payment]
+SERVICE -->|Included| V
 U -->|Corrected assignment| E
 D -->|No enrollment on date| BOUNDS[Show the closest prior end and next start or no enrollment for this patient]
 D -->|Overlapping| COUNT[Show how many enrollments cover the line without selecting a plan]

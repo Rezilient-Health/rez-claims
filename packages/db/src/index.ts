@@ -18,3 +18,4 @@ export { postingFollowup } from './postingFollowup.js';
 export {stripeWorkspace} from './stripeWorkspace.js';
 export { paymentSetup, type StoredPaymentRoutes } from './paymentSetup.js';
 export { paymentRuntime } from './paymentRuntime.js';
+export { testEligibilityReader, type EligibilityBinding } from './eligibilityReader.js';

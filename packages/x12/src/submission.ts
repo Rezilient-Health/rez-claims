@@ -66,10 +66,12 @@ function interval(format: string | undefined, value = '') {
   return parts;
 }
 
-export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string) {
+export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string,
+  binding?: { ordinal: number; payer: string; member: string }) {
   // Optional isolated profile check. Never copy the payer identifier to a submission.
   let payToAddressPresent = false;
   let payerMatched = false;
+  let memberMatch = false, routeMatch = false, memberSeen = false, routeSeen = false;
   const { segments, component } = inspectEnvelope(bytes, {
     usage: 'T',
     versions: Object.keys(guides),
@@ -131,11 +133,23 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
         group = order = '';
       } else if (c === '22' && billing && b === billing) {
         insured = a;
+        memberMatch = routeMatch = memberSeen = routeSeen = false;
         payerMatched = false;
         subscriber = patient = false;
         group = order = '';
       } else if (c === '23' && insured && b === insured) patient = false;
       else throw Error('INVALID_HIERARCHY');
+    }
+    // Check the assigned subscriber and payer only for this claim. Never retain the raw identifiers.
+    if (binding && tag === 'NM1' && level === '22' && !claim) {
+      if (a === 'IL') {
+        memberMatch = !memberSeen && s[8] === 'MI' && !!binding.member && s[9] === binding.member;
+        memberSeen = true;
+      }
+      if (a === 'PR') {
+        routeMatch = !routeSeen && memberMatch && s[8] === 'PI' && !!binding.payer && s[9] === binding.payer;
+        routeSeen = true;
+      }
     }
     if (expectedPayer !== undefined && tag === 'NM1' && a === 'IL' && level === '22' && subscriber)
       throw Error('PAYER_UNVERIFIED');
@@ -207,6 +221,8 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
         claim.issues.push('CLAIM_HEADER');
       if (billingNpi && taxId)
         Object.defineProperty(claim, 'billingTaxId', { value:taxId, enumerable:false });
+      if (binding?.ordinal === claim.ordinal && (!memberMatch || !routeMatch))
+        claim.issues.push('ASSIGNMENT_CONFLICT');
       results.push(claim);
     }
     if (!claim) continue;

@@ -215,3 +215,34 @@ export async function inspectEmployerRoute(
   if (reason) return hold(reason);
   return providerParticipation(item, scope.organization, network);
 }
+
+import { ComponentAssignment } from '@rez-claims/contracts';
+import { compareComponents } from '@rez-claims/domain';
+
+// Only the test worker can invoke this comparison. No response, routing, or payment mutation.
+export async function inspectComponents(
+  host: {
+    assignment: unknown;
+    policy: unknown;
+    network: unknown;
+    directory: Pick<ReturnType<typeof createLocalClaims>, 'employers'>;
+    read: (scope: ComponentAssignment) => Promise<unknown>;
+  },
+  ...args: Parameters<typeof verified837>
+) {
+  const scope = ComponentAssignment.safeParse(host.assignment).data;
+  const hold=(reason:string)=>({status:'held',reason,owner:'Operations',paymentAllowed:false} as const);
+  if (!scope || scope.receipt !== args[2]) return hold('Verify assigned receipt');
+  const {policy,network}=structuredClone({policy:host.policy,network:host.network});
+  const original=await verified837(...args);
+  if(original.status==='duplicate'||original.index.sha256!==scope.archive)return hold('Verify original receipt');
+  const item=inspectTestSubmissions(original.bytes,undefined,scope)[scope.ordinal-1];
+  if(!item||item.issues.length||item.group!==scope.group||item.reference!==scope.reference||
+    item.dependent!==(scope.relationship!=='self'))return hold('Review source assignment');
+  const history=(await host.directory.employers()).history.map(e=>e.change);
+  const snapshot=await host.read(structuredClone(scope)).catch(()=>null);
+  const result=compareComponents(item,scope,history,snapshot,network,policy);
+  return {...result,evidence:{receipt:scope.receipt,archive:scope.archive,ordinal:scope.ordinal,
+    claim:scope.claimId,revision:scope.revision,eligibility:scope.eligibilityVersion,
+    engagement:scope.engagementVersion,policy:scope.policyVersion,network:scope.network}};
+}
