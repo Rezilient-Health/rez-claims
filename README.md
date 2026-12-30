@@ -1,5 +1,9 @@
 # rez-claims
 
+**December 30 · RP-1736 · Contract pricing and benefits · awaiting_review**
+
+[Component routing #493](https://github.com/Rezilient-Health/rez-claims/pull/493) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52858695211) at `77323756`. The [contract comparison](docs/SCHEDULE_PROCESSING.md#contract-comparison-in-the-test-worker) checks reviewed terms against archived services and preserves prior payments. Finance and Benefits need to confirm methods and plan inputs. Pricing diagram approval is pending. Claims investigation and response coding follow.
+
 **December 30 · RP-1735 and RP-1733 · Employer and component routing · awaiting_review**
 
 [WakeMed scenarios #492](https://github.com/Rezilient-Health/rez-claims/pull/492) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52848892826) at `76997f60`. The [test worker comparison](docs/COMPONENT_ROUTING.md) checks employer assignments, dated membership, engagement and individual service components. Data and Benefits still need to confirm history and engagement definitions. The updated enrollment diagram awaits approval. Contract pricing follows this comparison.
