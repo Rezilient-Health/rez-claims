@@ -7,7 +7,7 @@ export const QueueNavigation = createContext<{
   back: string;
   reviewState?: { workspace: string; filters: string } | undefined;
   claimOrigin?: { workspace: string; source: 'Claims' | 'Activity' };
-  returnTo?: 'Claims' | 'Activity' | 'alerts';
+  returnTo?: 'Claims' | 'Activity' | 'Finance' | 'alerts';
   workspace?: string;
 }>({ back: '/review' });
 
@@ -55,8 +55,8 @@ export function queueNavigation(
   return {
     workspace,
     ...(source && { claimOrigin: { workspace, source } }),
-    ...(prior === 'Claims' || prior === 'Activity' || prior === 'alerts'
-      ? { returnTo: prior as 'Claims' | 'Activity' | 'alerts' } : {}),
+    ...(prior === 'Claims' || prior === 'Activity' || prior === 'Finance' || prior === 'alerts'
+      ? { returnTo: prior as 'Claims' | 'Activity' | 'Finance' | 'alerts' } : {}),
     origin:
       location.pathname === '/review' ? { workspace, filters: filters(location.search) } : undefined,
     reviewState: saved ? { workspace, filters: saved } : undefined,

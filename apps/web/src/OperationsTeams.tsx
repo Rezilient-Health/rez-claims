@@ -119,13 +119,13 @@ export function ReviewTabs({ active, reset }: {
 
 export function WorkspaceLinks({ state, role }: { state?: WorkspaceState | undefined; role?: Operator | undefined }) {
   const location = useLocation();
-  const { reviewState } = useContext(QueueNavigation);
+  const { reviewState, returnTo } = useContext(QueueNavigation);
   const [expanded, expand] = useState(false);
   useLayoutEffect(() => expand(false), [location.key]);
   const destinations = workspaces(state?.view ?? (role === 'benefits' ? 'Benefits' : undefined));
-  const active = location.pathname === '/operations/intake' ? 'Review' : state?.active;
+  const active = returnTo === 'Finance' ? 'Finance' : location.pathname === '/operations/intake' ? 'Review' : state?.active;
   const review = active === 'Review' ||
-    ['/review', '/activity', '/runs'].includes(location.pathname);
+    (returnTo !== 'Finance' && ['/review', '/activity', '/runs'].includes(location.pathname));
   return <>
     <Link to={pipelinePath} state={reviewState} onClick={state?.reset}
       aria-current={review ? 'location' : undefined}>Review</Link>

@@ -1,4 +1,8 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { QueueNavigation } from './queueNavigation.js';
+import { claimUrl } from './ClaimEvent.js';
+import { Icon } from './Icon.js';
+import './financeQueue.css';
+import { useContext, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -6,7 +10,7 @@ import {
   Overview,
   paymentRecordsAgree,
   paymentRegister,
-  type CaseRow,
+  type CaseRow, type LocalRuns,
 } from '@rez-claims/contracts';
 import { useWorkspaceEvidence, immediateCommand } from './commandAccess.js';
 import {
@@ -106,46 +110,98 @@ function VerifiedPayment(props: ComponentProps<typeof ClaimPayout>) {
   );
 }
 
-export function FinanceQueue({ rows }: { rows: CaseRow[] }) {
-  const [limit, setLimit] = useState(5);
+export function FinanceQueue({ rows, run, holds, routingPending }: {
+  rows: CaseRow[];
+  run: string | undefined;
+  holds: ReadonlyMap<string, {owner: string}>;
+  routingPending: boolean;
+}) {
+  const { workspace } = useContext(QueueNavigation);
+  const [limit, setLimit] = useState(10);
   const [filter, setFilter] = useState('');
-  const pending = rows.filter((r) => ['NONE', 'AWAITING_FUNDS', 'RESERVED'].includes(r.payment));
-  const matches = pending.filter((r) => r.id.toLowerCase().startsWith(filter.trim().toLowerCase()));
-  if (!pending.length) return null;
-  return (
-    <section className="panel finance-inbox">
-      <h2>Awaiting Finance · {pending.length}</h2>
-      <input
-        type="search"
-        aria-label="Find approved claim"
-        placeholder="Search by claim ID"
-        value={filter}
-        onChange={(e) => {
-          setFilter(e.target.value);
-          setLimit(5);
-        }}
-      />
-      {!matches.length && <p>No matching approved claims.</p>}
-      {matches.slice(0, limit).map((r) => (
-        <Link key={r.id} to={'/runs?batch=' + r.batch + '&claim=' + r.id}>
-          <strong>{r.id.slice(0, 8).toUpperCase()}</strong>
-          <span>
-            {r.bankIssue || r.reservationIssue || r.approvalAuditIssue || r.ledgerIssue
-              ? 'Review hold'
-              : r.payment === 'RESERVED'
-                ? 'Review payout'
-                : r.payment === 'AWAITING_FUNDS'
-                  ? 'Funding needed'
-                  : 'Check funding'}
-          </span>
-          <strong>{money(r.amount ?? 0)}</strong>
-        </Link>
-      ))}
-      {matches.length > limit && (
-        <button className="claim-button" onClick={() => setLimit((n) => n + 10)}>
-          Show more ({matches.length - limit} remaining)
-        </button>
-      )}
-    </section>
-  );
+  const [selected, select] = useState(false);
+  const search = filter.trim().toLowerCase();
+  const matches = rows.filter(r => (!selected || r.batch === run) &&
+    (r.id.toLowerCase().startsWith(search) || r.batch.toLowerCase().startsWith(search)));
+  const total = matches.some(r => r.amount === null) ? 'Total unavailable'
+    : money(matches.reduce((n,r) => n + (r.amount ?? 0), 0));
+  function stage(r: CaseRow) {
+    if (r.returned) return 'Returned · Review';
+    const hold = holds.get(r.id);
+    if (hold) return 'Blocked · ' + hold.owner;
+    if (r.bankIssue || r.reservationIssue || r.approvalAuditIssue || r.ledgerIssue ||
+        r.referenceIssues?.length || r.acknowledgmentIssue || r.submissionIssue) return 'Review hold';
+    if (r.payment === 'INITIATED') return 'In transit';
+    if (r.payment === 'RESERVED') return 'Review payout';
+    if (r.payment === 'AWAITING_FUNDS') return 'Funding needed';
+    return routingPending ? 'Check connection' : 'Check funding';
+  }
+  return <section className="panel finance-inbox" aria-label="Outstanding claims">
+    <div className="cash-tools">
+      <div><h2>Outstanding claims</h2>
+        <small>{matches.length} unpaid · {total} · {selected ? 'Selected run' : 'All runs'}</small>
+      </div>
+      <input type="search" aria-label="Find approved claim" placeholder="Claim or run ID" value={filter}
+        onChange={e => {setFilter(e.target.value); setLimit(10);}} />
+      <select aria-label="Outstanding claim scope" value={selected ? 'run' : 'all'}
+        onChange={e => {select(e.target.value === 'run'); setLimit(10);}}>
+        <option value="all">All runs</option>
+        <option value="run">Selected run</option>
+      </select>
+    </div>
+    {!matches.length && <p>{!rows.length ? 'No outstanding claims.' : 'No matching claims. Check the run or search filter.'}</p>}
+    {matches.slice(0,limit).map(r =>
+      <Link key={r.id} to={claimUrl(r)} state={{workspace,source:'Finance'}}>
+        <div><strong>{r.id.slice(0,8).toUpperCase()}</strong><small>{r.type} · Run {r.batch.slice(0,8)}</small></div>
+        <span>{stage(r)}</span>
+        <b>{r.amount === null ? 'Verify amount' : money(r.amount)}</b>
+        <Icon name="next" />
+      </Link>)}
+    {matches.length > limit && <button className="claim-button" onClick={() => setLimit(n => n + 10)}>
+      Show more ({matches.length - limit} remaining)
+    </button>}
+  </section>;
+}
+
+type Run = LocalRuns[number];
+export function LedgerPreview({batch, claim, blocked}: {
+  batch: Run; claim: Run['claims'][number]; blocked: boolean;
+}) {
+  const [preview, setPreview] = useState<'reserve' | 'settle'>('reserve');
+  const balance = batch.ledger?.balances;
+  const amount = claim.review?.total;
+  const returned = claim.events.some(e => e.action === 'PAYMENT_RETURNED');
+  const paid = ['SETTLED','RECONCILED'].includes(claim.payment);
+  const reserved = ['RESERVED','INITIATED'].includes(claim.payment);
+  if (blocked || !balance || !amount || claim.referenceIssues?.length || claim.bankIssue || claim.escalated ||
+      claim.approvalAuditIssue || claim.acknowledgmentIssue || claim.bankDispatch?.state === 'REJECTED')
+    return <p role="status">Ledger preview paused. Verify the payment evidence before continuing.</p>;
+  const shortfall = reserved ? 0 : amount - balance.available;
+  const project = !paid && !returned && shortfall <= 0 && (!reserved || balance.reserved >= amount);
+  const simulateReserve = !reserved && preview === 'reserve';
+  const after = [
+    ['Available', balance.available, balance.available - (reserved ? 0 : amount)],
+    ['Reserved', balance.reserved, balance.reserved + (simulateReserve ? amount : reserved ? -amount : 0)],
+    ['Net paid', balance.netPaid, balance.netPaid + (simulateReserve ? 0 : amount)],
+  ] as const;
+  return <section className="ledger-preview" aria-label="Payment preview">
+    <div><strong>{returned ? 'Returned payment' : paid ? 'Payment settled' : 'Payment preview'}</strong>
+      <strong>{money(amount)}</strong></div>
+    <small>Simulated ledger · Run {batch.id.slice(0,8)}</small>
+    {project && !reserved && <div className="projection-options" role="group" aria-label="Simulate ledger change">
+      <button type="button" aria-label="Preview reservation" aria-pressed={simulateReserve} onClick={() => setPreview('reserve')}>Reservation</button>
+      <button type="button" aria-label="Preview settlement" aria-pressed={!simulateReserve} onClick={() => setPreview('settle')}>Settlement</button>
+    </div>}
+    <table aria-live="polite">
+      <thead><tr><th>Balance</th><th>Current</th>{project && <th>{simulateReserve ? 'After reservation' : 'After settlement'}</th>}</tr></thead>
+      <tbody>{after.map(([name, now, next]) =>
+        <tr key={name}><th scope="row">{name}</th><td>{money(now)}</td>{project && <td>{money(next)}</td>}</tr>)}</tbody>
+    </table>
+    <small>{returned ? 'Returned funds are held for Finance review.' : paid ? 'Settlement is included in the current balance.'
+      : shortfall > 0 ? money(shortfall) + ' more funding needed before reservation.'
+      : !project ? 'Verify the reservation before settlement.'
+      : reserved ? 'Already reserved. Settlement moves these funds to net paid.'
+      : simulateReserve ? 'Funds would be set aside for this claim. No payment is sent.'
+      : 'Preview only. The claim amount moves from available to net paid after settlement.'}</small>
+  </section>;
 }

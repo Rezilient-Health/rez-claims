@@ -309,6 +309,12 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     if (paymentFocus) document.querySelector<HTMLElement>('.claim-payment')?.focus();
   }, [paymentFocus, location.key]);
   const requestedRun = params.get('run');
+  const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
+  const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
+  const financeHome = tab === 'Payments' && !paymentFocus && !requestedRun && requestedView === 'Finance';
+  const ledgerRun = financeHome
+    ? data?.runs.find(r => r.id === params.get('ledger'))?.id ?? outstanding[0]?.batch
+    : undefined;
   // Never substitute the latest run for a stale claim link.
   const run = paymentFocus
     ? focus &&
@@ -317,7 +323,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       (!requestedRun || requestedRun === focus.batch)
       ? focus.batch
       : undefined
-    : focus?.batch || requestedRun?.match(/^[a-f0-9-]{36}$/)?.[0] || data?.runs[0]?.id;
+    : ledgerRun || focus?.batch || requestedRun?.match(/^[a-f0-9-]{36}$/)?.[0] || data?.runs[0]?.id;
   const info = data?.runs.find((r) => r.id === run);
   const detail = useQuery({
     ...immediateCommand,
@@ -459,8 +465,6 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     !!paymentRows.get(claim.id)?.reservationIssue ||
     !!claim.bankIssue ||
     traceBlocked(batch, claim.id);
-  const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
-  const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
   const issues = rows.filter(
     (row) =>
@@ -599,14 +603,14 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   );
   const refresh = (
     <button
-      className={scoped ? "workspace-bell" : "link"} aria-label="Refresh" title="Refresh"
+      className={scoped || financeHome ? "workspace-bell" : "link"} aria-label="Refresh" title="Refresh"
       onClick={() => {
         void client.invalidateQueries({ queryKey: ['operations'] });
         void client.invalidateQueries({ queryKey: ['local-runs', 'alerts'] });
         void client.invalidateQueries({ queryKey: ['mixed-queue'] });
       }}
     >
-      {scoped ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {scoped || financeHome ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M20 10a8 8 0 1 0-1.2 6M20 4v6h-6"/>
       </svg> : 'Refresh'}
     </button>
@@ -642,7 +646,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
         <div className="workspace-title">
           <h1>{title}</h1>
           {(scoped || tab === 'Overview') && teamAlerts}
-          {scoped && refresh}
+          {(scoped || financeHome) && refresh}
         </div>
         {title === 'Review' &&
           <ReviewTabs active={tab === 'Activity' ? 'Activity' : 'Pipeline'} reset={resetTab} />}
@@ -687,7 +691,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
             </div>;
           })}
         </section>}
-      {!connectionPage && !scoped && <div className="op-line">
+      {!connectionPage && !scoped && !financeHome && <div className="op-line">
         <span>
           {settings.partner} · {role} · {runs.length} runs · {rows.length} claims in runs
         </span>
@@ -1509,7 +1513,29 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
-          {role === 'finance' && !requestedRun && !stale && <FinanceQueue rows={board.isSuccess || !checkSetup ? outstanding.filter(r => !holds.has(r.id)) : []} />}
+          {financeHome ? <>
+            <div className="finance-toolbar">
+              <h2>Funding</h2>
+              <select aria-label="Select funding run" value={run ?? ''}
+                onChange={e => navigate({tab, ledger:e.target.value})}>
+                {runs.map(r => <option key={r.id} value={r.id}>
+                  {r.s3 ? 'S3' : 'Local'} · {short(r.id)} · {new Date(r.at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+                </option>)}
+              </select>
+              <Link className="claim-button" to={run ? path('Payments',run) : '/operations?tab=Payments'}>Funding &amp; settlement</Link>
+              {(simulation || paymentIntegrations) && role === 'finance' &&
+                <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">{simulation ? 'Payment integrations' : 'Connections setup'}</Link>}
+            </div>
+            <div className="cash-ledger">
+              {batch ? <LedgerSummary batch={batch} stale={stale || ledgerStale || !info || batch.id !== run} />
+                : <p role="status">{detail.isPending && run ? 'Loading ledger…' : 'Ledger unavailable for this run.'}</p>}
+            </div>
+            {index.isError ? <p role="alert">Refresh to verify outstanding claims.</p> :
+              <FinanceQueue rows={outstanding} run={run} holds={holds} routingPending={checkSetup && !board.isSuccess} />}
+          </> : <>
+          <Link className="claim-button" to={'/operations?' + new URLSearchParams({
+            tab:'Payments', view:'Finance', ledger: run ?? '',
+          })}>Outstanding claims</Link>
           <div className="finance-toolbar">
             <h2>Payment batches</h2>
             {selection}
@@ -1799,6 +1825,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
               </details>
             )
           )}
+          </>}
         </>
       )}
       {tab === 'Reports' && !index.isError && <Reports data={data} />}

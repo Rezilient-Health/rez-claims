@@ -159,32 +159,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-.finance-inbox {
-  display: grid;
-  gap: 10px;
-  padding: 18px;
-  margin-bottom: 18px;
-}
-.finance-inbox input {
-  width: 100%;
-  max-width: 360px;
-  min-height: 44px;
-}
-.finance-inbox a {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  min-height: 44px;
-  padding: 10px;
-  background: #f1f6ff;
-  border-radius: 8px;
-  text-decoration: none;
-}
-.finance-inbox a span {
-  flex: auto;
-  color: #45607f;
-}
 .claim-finance .payment-settings {
   --setup-inset: 12px;
   container-type: inline-size;
