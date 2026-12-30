@@ -299,8 +299,11 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
   const manualZero = !!c && needsZeroDecision(c);
   const followUpTeam = c && !manualZero && !c.escalated && c.claim === 'HELD'
     && returnedReferral(c.reasons, c.updates);
+  // Identity and reference holds can appear after pricing without a new adjudication reason.
+  const reviewException = c?.claim === 'REVIEW' &&
+    (c.escalated || c.reasons.length > 0 || !!c.referenceIssues?.length);
   const showAssistance = !followUpTeam && !!canAssist && !pricingRecovery && !!c && (!manualZero || initialZeroReview(c)) &&
-    (c.claim === 'HELD' || (c.claim === 'REVIEW' && (c.escalated || c.reasons.length > 0)));
+    (c.claim === 'HELD' || reviewException);
   const finance = role === 'finance' || role === 'sandbox';
   const operations = role === 'admin' || role === 'sandbox';
   const teamForm = c && !manualZero &&

@@ -16,6 +16,14 @@ class ValidationScope(unittest.TestCase):
         self.assertFalse(select("pull_request", {"docs/STATUS.md"})["merchant"])
         self.assertFalse(select("pull_request", {"apps/web/src/Queue.tsx"})["merchant"])
 
+    def test_patient_link_review_runs_before_merge(self):
+        for path in ("apps/web/src/LocalRunPage.tsx", "apps/web/src/PatientLinkEvidence.tsx",
+                     "packages/db/src/patientLinkIssues.ts", "scripts/patient-link-browser.mjs"):
+            plan = select("pull_request", {path})
+            self.assertTrue(plan["patient_link"] and plan["postgres"] and plan["browser"], path)
+        self.assertFalse(select("pull_request", {"apps/web/src/PaymentStages.tsx"})["patient_link"])
+        self.assertTrue(select("push", {"apps/web/src/PaymentStages.tsx"})["patient_link"])
+
     def test_payment_stage_changes_run_bank_drill(self):
         for path in ("apps/web/src/PaymentStages.tsx", "apps/web/src/paymentStages.css"):
             plan = select("pull_request", {path})

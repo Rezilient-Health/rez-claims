@@ -148,6 +148,14 @@ def select(event, paths):
     return dict(
         workbook=launch or not paths or event not in ("push", "pull_request") or bool(paths & WORKBOOK),
         runtime=runtime, full=runtime and full, reports=reports,
+        patient_link=runtime and (full or schema or bool(paths & {
+            "apps/web/src/main.tsx", "apps/web/src/LocalRunPage.tsx", "apps/web/src/LocalGuidance.tsx",
+            "apps/web/src/PatientLinkEvidence.tsx", "apps/web/src/ClaimJourney.tsx",
+            "apps/web/src/Investigation.tsx", "apps/web/src/InvestigationPlan.tsx",
+            "apps/web/src/InvestigationEvidence.tsx", "packages/db/src/patientLinkIssues.ts",
+            "packages/db/src/claimsPatients.ts", "packages/db/src/LocalClaims.ts",
+            "packages/db/src/ReceiptStore.ts", "scripts/patient-link-browser.mjs",
+        })),
         batch_funding=(runtime and (full or launch or ledger or not paths or bool(paths & {
             "apps/web/src/Operations.tsx", "apps/web/src/operations.css",
             "packages/contracts/src/operations.ts", "packages/db/src/LocalClaims.ts",
