@@ -4,7 +4,7 @@ import { PaymentRoutes, type SandboxConnection, type ClaimRoute } from '@rez-cla
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import { claimsAdapter } from './claimsAdapter.js';
 
-type Definition = { profile: PaymentSetupProfile; bank: SandboxConnection;
+type Definition = { fixtureRuns?: boolean; profile: PaymentSetupProfile; bank: SandboxConnection;
   stripe?: ReturnType<typeof import('./operationsPayout.js').operationsPayout> };
 type Tx = Prisma.TransactionClient;
 type Operation = Parameters<PaymentRoutes['resolve']>[2];
@@ -29,14 +29,15 @@ export function paymentSetup(
   provisionedGroup?: string,
 ) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
-  const profiles = definitions.map(({ profile, bank, stripe }) => {
+  const profiles = definitions.map(({ profile, bank, stripe, fixtureRuns }) => {
     const parsed = PaymentSetupProfile.parse(profile);
     if ((parsed.provider === 'stripe-connect-test') !== !!stripe ||
         (stripe ? bank.adapter !== stripe.adapter : bank.adapter.kind !== 'loopback-claims-bank')) throw mismatch();
     if (parsed.id !== bank.id || parsed.account !== bank.account) throw mismatch();
     const capabilities = [...new Set(bank.capabilities)].sort();
     const fingerprint = createHash('sha256').update(JSON.stringify([parsed, capabilities])).digest('hex');
-    return { ...parsed, stripe, fingerprint, capabilities, enabled: bank.enabled };
+    return { ...parsed, stripe, fingerprint, capabilities, enabled: bank.enabled,
+      fixtureRuns: fixtureRuns === true && !stripe && parsed.provider !== 'stripe-connect-test' };
   });
   for (const p of profiles) {
     if (profiles.some(q => q.account === p.account && q.organization !== p.organization) ||
@@ -212,6 +213,7 @@ export function paymentSetup(
     }
     const board = await db.$transaction(async tx => Promise.all(visible.map(async p => ({
       id: p.id, account: p.account, provider: p.provider, organization: p.organization,
+      ...(p.fixtureRuns ? {fixtureRuns:true} : {}),
       ...(provisionedGroup ? {provisionedGroup} : {}),
       environment: p.environment, destination: p.destination, profileRevision: p.fingerprint,
       ...(p.stripe ? {stripe:{...await p.stripe.report(tx,actor.employeeId),
@@ -343,6 +345,19 @@ export function paymentSetup(
       return hold ? (hold.finance ? 'Finance' as const : 'Integration' as const) : undefined;
     };
   }
-  return { kind: 'stored-payment-routes' as const, pendingOwner, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
+  // Only the isolated registry fixtures support a group. A Stripe grant
+  // covers a specific claim and cannot be reused for a Finance selection.
+  async function runDestination(tx: Tx, account: string, connection: string, revision?: number) {
+    const p = profiles.find(row => row.account === account && row.id === connection);
+    if (!p?.fixtureRuns || p.stripe) throw mismatch();
+    await lock(tx, account);
+    const current = await state(tx, p);
+    if (revision !== undefined
+      ? !current.current || current.revision !== revision
+      : !['selected', 'verified'].includes(current.status)) throw mismatch();
+    routes.resolve(account, connection, 'payout');
+    return p.destination;
+  }
+  return { kind: 'stored-payment-routes' as const, runDestination, pendingOwner, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
 }
 export type StoredPaymentRoutes = ReturnType<typeof paymentSetup>;

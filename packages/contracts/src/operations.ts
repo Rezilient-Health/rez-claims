@@ -122,7 +122,8 @@ export const OpsCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('select_payments'),
     batch:z.uuid(), total:z.int().positive(), confirmed:z.literal(true),
-    connector:z.enum(['local','loopback-claims-bank']), currency:z.literal('USD'),
+    connector:z.union([z.enum(['local','loopback-claims-bank']), z.uuidv4()]),
+    routeRevision:z.int().positive().optional(), currency:z.literal('USD'),
     employer:z.string().min(1),payer:z.string().min(1),limitCents:z.int().positive(),
     items:z.array(z.strictObject({id:z.uuid(),version:z.int().nonnegative(),amount:z.int().positive(),
       payee:z.string().min(1),destination:z.string().min(1),approvalRevision:z.int().positive()})).min(1).max(14)

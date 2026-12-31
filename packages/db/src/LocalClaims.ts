@@ -1408,9 +1408,11 @@ export function createLocalClaims(
       await requireClosedReview(tx, c, c.events);
       await requireRunLedger(tx, batch_id);
       const groupTrace=c.events.find(e=>e.action==='RESERVE')?.evidence_ref;
-      if(groupTrace) await checkSelectedRelease(tx,groupTrace,selectionConnector ?? '',id,c.version,!!trace);
-      if(trace) {
-        if(trace!==groupTrace || c.payment_connection || !selectionConnector ||
+      const registry = bank?.kind === 'stored-payment-routes' ? bank : undefined;
+      const pinned = registry ? c.payment_connection : selectionConnector;
+      if (groupTrace) await checkSelectedRelease(tx, groupTrace, pinned ?? '', id, c.version, !!trace, registry);
+      if (trace) {
+        if (trace !== groupTrace || !pinned ||
           await tx.local_bank_dispatch.count({where:{claim_id:id}})) throw Error('INVALID_GROUP_TRACE');
         return;
       }
@@ -2720,18 +2722,31 @@ export function createLocalClaims(
             where: { id: input.batch, s3_demo: false, ready: true },
           });
           if(input.action==='select_payments'||input.action==='release_payments') {
-            if(!selectionConnector || !input.confirmed || (employee && employee.role!=='finance')) throw Error('FORBIDDEN');
+            const registry = bank?.kind === 'stored-payment-routes' ? bank : undefined;
+            if (!input.confirmed || (employee && employee.role !== 'finance') ||
+                (!selectionConnector && (!registry || employee?.role !== 'finance'))) throw Error('FORBIDDEN');
             if(input.action==='release_payments') {
               const group=(await reservationGroups(tx,batch.id)).find(g=>g.trace===input.trace);
               if(!group?.verified || !('release' in group) || group.release!=='REQUIRED' || group.total!==input.total)
                 throw Error('INVALID_GROUP_TRACE');
-              for(const member of group.items) {
-                await applyClaim(tx,{action:'initiate',id:member.id,version:member.version+1},group.trace,employee?.role,employee);
+              const expected = group.items[0]?.terms?.connector;
+              if (!expected || group.items.some(member => member.terms?.connector !== expected))
+                throw Error('INVALID_GROUP_TRACE');
+              for (const member of group.items) {
+                await applyClaim(tx, {action:'initiate', id:member.id, version:member.version+1},
+                  group.trace, employee?.role, employee, undefined, undefined, registry ? expected : null);
               }
               await audit(group.trace,'GROUP_RELEASE_AUTHORIZED','simulated finance');
               return confirmSession();
             }
-            await selectedTerms(tx,input,selectionConnector);
+            if (registry) {
+              if (!input.routeRevision) throw Error('BANK_MISMATCH');
+              const destination = await registry.runDestination(tx, batch.id, input.connector, input.routeRevision);
+              await selectedTerms(tx, input, input.connector, destination);
+            } else {
+              if (!selectionConnector || input.routeRevision !== undefined) throw Error('BANK_MISMATCH');
+              await selectedTerms(tx, input, selectionConnector, localFundingExample.destination);
+            }
           }
           const items = await tx.local_claims.findMany({
             where: {
@@ -2768,6 +2783,8 @@ export function createLocalClaims(
               select: { payment_connection: true },
             });
             if (groupConnection !== undefined && groupConnection !== reserved.payment_connection)
+              throw Error('BANK_MISMATCH');
+            if (input.action === 'select_payments' && (reserved.payment_connection ?? selectionConnector) !== input.connector)
               throw Error('BANK_MISMATCH');
             groupConnection = reserved.payment_connection;
           }

@@ -1,6 +1,7 @@
 import { localFundingExample, type OpsCommand } from '@rez-claims/contracts';
 import { verifyFinanceReservation } from '@rez-claims/domain';
 import { requireRunLedger } from './localLedger.js';
+import type { StoredPaymentRoutes } from './paymentSetup.js';
 import type { Prisma } from './generated/prisma/client.js';
 
 type Tx = Prisma.TransactionClient;
@@ -8,7 +9,12 @@ type Selection = Extract<OpsCommand, { action: 'select_payments' }>;
 
 // The local account belongs to one run. Never substitute its payee or policy
 // for an enrolled payment route. Compare the submitted terms under the lock.
-export async function selectedTerms(tx: Tx, input: Selection, connector: string) {
+export async function selectedTerms(
+  tx: Tx,
+  input: Selection,
+  connector: string,
+  destination: string,
+) {
   const ledger = await requireRunLedger(tx, input.batch);
   const position = {
     employer: localFundingExample.employer,
@@ -47,7 +53,7 @@ export async function selectedTerms(tx: Tx, input: Selection, connector: string)
       currency: position.currency,
       connector,
       payee: localFundingExample.payee,
-      destination: localFundingExample.destination,
+      destination,
     };
   });
   return verifyFinanceReservation(
@@ -82,6 +88,7 @@ export async function checkSelectedRelease(
   claim: string,
   version: number,
   preview: boolean,
+  routes?: StoredPaymentRoutes,
 ) {
   const group = await tx.local_reservation_groups.findUniqueOrThrow({ where: { trace } });
   const members = group.items as {
@@ -102,6 +109,9 @@ export async function checkSelectedRelease(
     if (preview) throw Error('INVALID_GROUP_TRACE');
     return;
   }
+  const destination = routes
+    ? await routes.runDestination(tx, group.batch_id, connector)
+    : localFundingExample.destination;
   const member = members.find((m) => m.id === claim);
   const terms = member?.terms;
   if (
@@ -114,7 +124,7 @@ export async function checkSelectedRelease(
     terms.connector !== connector ||
     terms.limitCents !== localFundingExample.runLimitCents ||
     group.total > terms.limitCents ||
-    terms.destination !== localFundingExample.destination ||
+    terms.destination !== destination ||
     terms.payee !== localFundingExample.payee ||
     !(await tx.local_events.count({
       where: { claim_id: claim, action: 'APPROVE', revision: terms.approvalRevision },

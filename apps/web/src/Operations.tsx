@@ -1540,8 +1540,10 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                 batch ? <LedgerSummary batch={batch} stale={stale || ledgerStale || !info || batch.id !== run} />
                 : <p role="status">{detail.isPending && run ? 'Loading ledger…' : 'Ledger unavailable for this run.'}</p>}
             </div>
-            {batch && batch.id===run && !funding && !stale && allowed(role,'select_payments') &&
+            {batch && batch.id===run && !stale && allowed(role,'select_payments') &&
               <FinanceSelection key={batch.id} batch={batch} blocked={paymentBlocked} send={send}
+                routes={role==='finance' && checkSetup && board.isSuccess
+                  ? board.data.rows.filter(row=>row.account===batch.id && row.fixtureRuns) : []}
                 disabled={!can('select_payments') || ledgerBlocked || !info || info.revoked.includes('payment_approver')} />}
             {index.isError ? <p role="alert">Refresh to verify outstanding claims.</p> :
               <FinanceQueue rows={outstanding} history={rows.filter(r => r.claim === 'APPROVED' && paid(r))}

@@ -3,6 +3,7 @@ import { useState, useContext, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   localFundingExample as policy,
+  type PaymentSetupBoard,
   type LocalRuns,
   type OpsCommand,
 } from '@rez-claims/contracts';
@@ -13,6 +14,7 @@ import './financeSelection.css';
 type Batch = LocalRuns[number];
 type Claim = Batch['claims'][number];
 type Props = {
+  routes: PaymentSetupBoard;
   batch: Batch;
   blocked: (c: Claim) => boolean;
   disabled: boolean;
@@ -33,7 +35,18 @@ function issue(c: Claim, blocked: Props['blocked']) {
   return '';
 }
 
-export function FinanceSelection({ batch, blocked, disabled, send }: Props) {
+function nextAction(c: Claim, pending: boolean, blocked: Props['blocked']) {
+  if (c.events.some((e) => e.action === 'PAYMENT_RETURNED')) return 'Review return';
+  if (c.bankDispatch?.state === 'PENDING') return 'Look up original instruction';
+  if (c.bankDispatch?.state === 'REJECTED') return 'Investigate rejection';
+  const reason = issue(c, blocked);
+  if (reason) return reason;
+  if (c.payment === 'RESERVED') return pending ? 'Reserved' : 'Review payout';
+  if (c.payment === 'INITIATED') return 'Verify settlement';
+  return human(c.payment);
+}
+
+export function FinanceSelection({ batch, blocked, disabled, send, routes }: Props) {
   const { workspace } = useContext(QueueNavigation);
   useEffect(() => {
     const target = batch.reservationGroups?.find((g) => '#run-' + g.trace === window.location.hash);
@@ -44,12 +57,16 @@ export function FinanceSelection({ batch, blocked, disabled, send }: Props) {
   const [review, setReview] = useState('');
   const [release, setRelease] = useState('');
   const groups = batch.reservationGroups?.filter((g) => g.release) ?? [];
-  const candidates = batch.claims.filter(
-    (c) => c.claim === 'APPROVED' && ['NONE', 'AWAITING_FUNDS'].includes(c.payment),
-  );
+  const active = routes.find((r) => r.current && r.available && r.status === 'selected');
+  const connector = active?.id ?? batch.selectionConnector;
+  const destination = active?.destination ?? policy.destination;
+  const candidates = !connector
+    ? []
+    : batch.claims.filter(
+        (c) => c.claim === 'APPROVED' && ['NONE', 'AWAITING_FUNDS'].includes(c.payment),
+      );
   const ledger = batch.ledger?.balances;
-  const connector = batch.selectionConnector;
-  if (!ledger || !connector || (!groups.length && !candidates.length)) return null;
+  if (!ledger || (!groups.length && !candidates.length)) return null;
   const chosen = candidates.filter((c) => selected.includes(c.id));
   const total = chosen.reduce((sum, c) => sum + (c.review?.total ?? 0), 0);
   const remaining = ledger.available - total;
@@ -59,12 +76,13 @@ export function FinanceSelection({ batch, blocked, disabled, send }: Props) {
     amount: c.review?.total ?? 0,
     approvalRevision: c.events.find((e) => e.action === 'APPROVE')?.revision ?? 0,
     payee: policy.payee,
-    destination: policy.destination,
+    destination,
   }));
   const request = {
     action: 'select_payments',
     batch: batch.id,
     connector,
+    ...(active ? { routeRevision: active.revision } : {}),
     confirmed: true,
     items,
     total,
@@ -99,11 +117,11 @@ export function FinanceSelection({ batch, blocked, disabled, send }: Props) {
           </button>
         )}
       </div>
-      {open && !!candidates.length && (
+      {open && connector && !!candidates.length && (
         <>
           <p>
             {policy.employer} · {connector === 'local' ? 'Local ledger' : 'Test bank'} ·{' '}
-            {policy.payee} / {policy.destination}
+            {policy.payee} / {destination}
           </p>
           {candidates.map((c) => {
             const hold = issue(c, blocked);
@@ -172,7 +190,7 @@ export function FinanceSelection({ batch, blocked, disabled, send }: Props) {
               disabled={!eligible || disabled || limit || remaining < 0}
               onClick={() => {
                 if (reviewing) {
-                  send(request);
+                  if (request.connector) send({ ...request, connector: request.connector });
                   setReview('');
                   setOpen(false);
                   setSelected([]);
@@ -186,6 +204,22 @@ export function FinanceSelection({ batch, blocked, disabled, send }: Props) {
       )}
       {groups.map((g) => {
         const members = g.items.map((i) => batch.claims.find((c) => c.id === i.id));
+        const terms = g.items[0]?.terms;
+        const pinned =
+          terms &&
+          routes.find(
+            (r) =>
+              r.id === terms.connector &&
+              r.destination === terms.destination &&
+              r.available &&
+              ['selected', 'verified'].includes(r.status),
+          );
+        const complete = members.every(
+          (c) =>
+            c?.payment === 'RECONCILED' && !c.events.some((e) => e.action === 'PAYMENT_RETURNED'),
+        );
+        const routeHold =
+          !complete && terms && terms.connector !== batch.selectionConnector && !pinned;
         const hold = !g.verified || !g.total || members.some((c) => !c || issue(c, blocked));
         const pending = g.release === 'REQUIRED';
         const confirm = release === g.trace;
@@ -193,15 +227,30 @@ export function FinanceSelection({ batch, blocked, disabled, send }: Props) {
           <div key={g.trace} id={'run-' + g.trace} className="fs-run">
             <div className="fs-title">
               <strong>
-                Run {g.trace.slice(0, 8).toUpperCase()} · {g.items.length} claims
+                Run {g.trace.slice(0, 8).toUpperCase()} · {g.items.length}{' '}
+                {g.items.length === 1 ? 'claim' : 'claims'}
               </strong>
               <b>{money(g.total ?? 0)}</b>
             </div>
             <p>
-              {pending
-                ? 'Reserved · Awaiting Finance release'
-                : 'Release authorized · Review each payment separately'}
+              {!g.verified
+                ? 'Finance · Verify the run audit'
+                : complete
+                  ? 'Reconciled'
+                  : pending
+                    ? 'Reserved · Awaiting Finance release'
+                    : 'Release authorized · Review each payment separately'}
             </p>
+            {terms && (
+              <p>
+                {terms.payee} · {terms.destination}
+              </p>
+            )}
+            {routeHold && (
+              <p role="status">
+                Integration · Verify the original payment connection before continuing.
+              </p>
+            )}
             {members.map(
               (c, i) =>
                 c && (
@@ -213,28 +262,14 @@ export function FinanceSelection({ batch, blocked, disabled, send }: Props) {
                   >
                     <span>
                       {c.id.slice(0, 8).toUpperCase()}
-                      <small>
-                        {issue(c, blocked) ||
-                          (c.events.some((e) => e.action === 'PAYMENT_RETURNED')
-                            ? 'Review return'
-                            : c.bankDispatch?.state === 'PENDING'
-                              ? 'Look up original instruction'
-                              : c.bankDispatch?.state === 'REJECTED'
-                                ? 'Investigate rejection'
-                                : c.payment === 'RESERVED'
-                                  ? pending
-                                    ? 'Reserved'
-                                    : 'Review payout'
-                                  : c.payment === 'INITIATED'
-                                    ? 'Verify settlement'
-                                    : human(c.payment))}
-                      </small>
+                      <small>{nextAction(c, pending, blocked)}</small>
                     </span>
                     <b>{money(g.items[i]!.amount)}</b>
                   </Link>
                 ),
             )}
             {pending &&
+              !routeHold &&
               (hold ? (
                 <p>Finance · Check the approval audit before release.</p>
               ) : (

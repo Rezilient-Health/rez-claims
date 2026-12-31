@@ -168,6 +168,18 @@ for (const mixed of [false, true])
           console.log('Recovered by reference without bulk replay');
           return;
         }
+        // Corrupt only the disposable run. A release record with the wrong
+        // actor must hold every member, even when the group amount matches.
+        const changeActor = (actor) =>
+          lab.db.query(
+            "UPDATE audit_events SET actor=$1 WHERE entity='local_operations' AND entity_id=$2 AND action='GROUP_RELEASE_AUTHORIZED'",
+            [actor, group.trace],
+          );
+        assert.equal((await changeActor('unexpected actor')).rowCount, 1);
+        assert.equal((await read()).reservationGroups[0].verified, false);
+        await assert.rejects(initiate(items[0]), /INVALID_GROUP_TRACE|GROUP_RELEASE_REQUIRED/);
+        assert.deepEqual((await read()).ledger.balances, released.ledger.balances);
+        await changeActor('simulated finance');
         for (const c of items) await initiate(c);
         await assert.rejects(initiate(items[0]));
         assert.equal((await read()).claims.filter((c) => c.payment === 'INITIATED').length, 5);

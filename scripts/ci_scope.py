@@ -19,6 +19,7 @@ CORE = {"scripts/release-ci.mjs", "scripts/release-review.mjs", "scripts/release
         "scripts/remittance-inventory.mjs", "scripts/write-inventory.mjs"}
 # These entry points provide their own server. Never execute a path from the diff.
 DRILLS = {
+    "scripts/finance-enrolled.mjs": "batch_funding",
     "scripts/finance-selection.mjs": "batch_funding",
     "scripts/finance-selection-browser.mjs": "batch_funding",
     "scripts/batch-shortfall.mjs": "batch_funding",
@@ -163,6 +164,8 @@ def select(event, paths):
             "packages/contracts/src/operations.ts", "packages/db/src/LocalClaims.ts",
             "packages/db/src/reservationGroups.ts", "packages/domain/src/funding.ts",
             "packages/db/src/financeSelection.ts", "packages/domain/src/financeRun.ts",
+            "packages/db/src/paymentSetup.ts", "packages/db/src/paymentRuntime.ts",
+            "packages/contracts/src/paymentSetup.ts",
             "apps/web/src/FinanceSelection.tsx", "apps/web/src/financeSelection.css",
             "apps/web/src/ClaimFinance.tsx", "packages/contracts/src/payee.ts",
             "scripts/contention.mjs",
