@@ -1,3 +1,4 @@
+import { FinanceSelection } from './FinanceSelection.js';
 import { PayerFunding } from './PayerFunding.js';
 import { Queue } from './Queue.js';
 import { FinanceQueue } from './ClaimFinance.js';
@@ -370,6 +371,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
         'configure',
         'access',
         'group',
+        'select_payments',
+        'release_payments',
         'return_payment',
         'review_return',
         'review_rejection',
@@ -1537,6 +1540,9 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                 batch ? <LedgerSummary batch={batch} stale={stale || ledgerStale || !info || batch.id !== run} />
                 : <p role="status">{detail.isPending && run ? 'Loading ledger…' : 'Ledger unavailable for this run.'}</p>}
             </div>
+            {batch && batch.id===run && !funding && !stale && allowed(role,'select_payments') &&
+              <FinanceSelection key={batch.id} batch={batch} blocked={paymentBlocked} send={send}
+                disabled={!can('select_payments') || ledgerBlocked || !info || info.revoked.includes('payment_approver')} />}
             {index.isError ? <p role="alert">Refresh to verify outstanding claims.</p> :
               <FinanceQueue rows={outstanding} history={rows.filter(r => r.claim === 'APPROVED' && paid(r))}
                 connections={checkSetup && board.isSuccess ? board.data.rows : []} run={run} holds={holds} routingPending={checkSetup && !board.isSuccess} />}

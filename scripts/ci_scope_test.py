@@ -261,7 +261,10 @@ class ValidationScope(unittest.TestCase):
             self.assertTrue(plan["batch_funding"] and plan["posting"])
 
     def test_batch_funding(self):
-        for path in ("scripts/batch-shortfall.mjs", "apps/web/src/Operations.tsx",
+        for path in ("scripts/finance-selection.mjs", "scripts/finance-selection-browser.mjs",
+                     "packages/db/src/financeSelection.ts", "packages/domain/src/financeRun.ts",
+                     "apps/web/src/FinanceSelection.tsx", "apps/web/src/financeSelection.css",
+                     "scripts/batch-shortfall.mjs", "apps/web/src/Operations.tsx",
                      "packages/db/src/LocalClaims.ts", "packages/domain/src/funding.ts"):
             plan = select("pull_request", {path})
             self.assertTrue(plan["batch_funding"] and plan["browser"] and plan["postgres"])

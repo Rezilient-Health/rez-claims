@@ -1,3 +1,4 @@
+import { selectedTerms, checkSelectedRelease } from './financeSelection.js';
 import type { StoredPaymentRoutes } from './paymentSetup.js';
 import { publicationFields, workerPublication } from './publicationAudit.js';
 import { requirePlanCorrespondence } from './planHistory.js';
@@ -566,6 +567,7 @@ export function createLocalClaims(
   bank?: SyntheticClaimBank | PaymentRoutes | StoredPaymentRoutes,
   reference?: TestBenchmark,
 ) {
+  const selectionConnector = !bank ? 'local' : bank.kind === 'loopback-claims-bank' ? bank.kind : undefined;
   const benchmark = reference === undefined ? undefined : TestBenchmark.parse(reference);
   // Local multi-write operations share a bounded transaction window, including
   // claim intake, payment group updates and individual review decisions.
@@ -1405,6 +1407,13 @@ export function createLocalClaims(
       // Surface the Finance hold first, then require complete review before dispatch.
       await requireClosedReview(tx, c, c.events);
       await requireRunLedger(tx, batch_id);
+      const groupTrace=c.events.find(e=>e.action==='RESERVE')?.evidence_ref;
+      if(groupTrace) await checkSelectedRelease(tx,groupTrace,selectionConnector ?? '',id,c.version,!!trace);
+      if(trace) {
+        if(trace!==groupTrace || c.payment_connection || !selectionConnector ||
+          await tx.local_bank_dispatch.count({where:{claim_id:id}})) throw Error('INVALID_GROUP_TRACE');
+        return;
+      }
       if (typeof bankStep === 'object' && 'unmatched' in bankStep) {
         const record = bankStep.unmatched;
         if (employee?.role !== 'finance' || command.lookupOnly ||
@@ -2422,7 +2431,7 @@ export function createLocalClaims(
     },
     async operate(selected: OpsCommand, operator?: EmployeeAudit, authorized?: () => Promise<boolean>) {
       // A return lookup must stay bound to the original claim and signer.
-      const input = { ...selected };
+      const input = structuredClone(selected);
       const employee = operator && { ...operator };
       const confirmSession = async () => {
         if (authorized && !(await authorized())) throw Error('SERVICE_DENIED');
@@ -2710,8 +2719,23 @@ export function createLocalClaims(
           const batch = await tx.local_batches.findFirstOrThrow({
             where: { id: input.batch, s3_demo: false, ready: true },
           });
+          if(input.action==='select_payments'||input.action==='release_payments') {
+            if(!selectionConnector || !input.confirmed || (employee && employee.role!=='finance')) throw Error('FORBIDDEN');
+            if(input.action==='release_payments') {
+              const group=(await reservationGroups(tx,batch.id)).find(g=>g.trace===input.trace);
+              if(!group?.verified || !('release' in group) || group.release!=='REQUIRED' || group.total!==input.total)
+                throw Error('INVALID_GROUP_TRACE');
+              for(const member of group.items) {
+                await applyClaim(tx,{action:'initiate',id:member.id,version:member.version+1},group.trace,employee?.role,employee);
+              }
+              await audit(group.trace,'GROUP_RELEASE_AUTHORIZED','simulated finance');
+              return confirmSession();
+            }
+            await selectedTerms(tx,input,selectionConnector);
+          }
           const items = await tx.local_claims.findMany({
             where: {
+              ...(input.action==='select_payments'?{id:{in:input.items.map(i=>i.id)}}:{}),
               batch_id: batch.id,
               claim_state: 'APPROVED',
               payment_state: { in: ['NONE', 'AWAITING_FUNDS'] },
@@ -2724,8 +2748,9 @@ export function createLocalClaims(
             throw Error('STALE');
           const total = items.reduce((n, c) => n + (LocalReview.parse(c.review).total ?? 0), 0);
           if (input.total !== total) throw Error('AMOUNT_CHANGED');
+          const shortfall=input.action==='group' && input.reportShortfall;
           // A shortfall confirmation must never turn into a reservation after a concurrent deposit.
-          if (input.reportShortfall) {
+          if (shortfall) {
             if (batch.opening_cents || batch.replenished_at ||
                 items.some((c) => c.payment_state !== 'NONE')) throw Error('STALE');
             const ledger = await requireRunLedger(tx, batch.id);
@@ -2734,19 +2759,19 @@ export function createLocalClaims(
           const trace = randomUUID();
           // Each subsequent member reads the ledger inside this transaction.
           // Roll the decision back with the entire group on any failed hold.
-          if (input.reportShortfall) await audit(trace, 'GROUP_SHORTFALL', 'simulated approver');
+          if (shortfall) await audit(trace, 'GROUP_SHORTFALL', 'simulated approver');
           let groupConnection: string | null | undefined;
           for (const item of input.items) {
-            await applyClaim(tx, { action: 'reserve', ...item }, trace, employee?.role, employee);
+            await applyClaim(tx, { action: 'reserve', id:item.id, version:item.version }, trace, employee?.role, employee);
             const reserved = await tx.local_claims.findFirstOrThrow({
-              where: { id: item.id, payment_state: input.reportShortfall ? 'AWAITING_FUNDS' : 'RESERVED' },
+              where: { id: item.id, payment_state: shortfall ? 'AWAITING_FUNDS' : 'RESERVED' },
               select: { payment_connection: true },
             });
             if (groupConnection !== undefined && groupConnection !== reserved.payment_connection)
               throw Error('BANK_MISMATCH');
             groupConnection = reserved.payment_connection;
           }
-          if (input.reportShortfall) {
+          if (shortfall) {
             await requireRunLedger(tx, batch.id);
             return confirmSession();
           }
@@ -2755,7 +2780,10 @@ export function createLocalClaims(
             batch.id,
             trace,
             total,
-            items.map((c) => ({
+            input.action==='select_payments' ? input.items.map(({id,version,amount,payee,destination,approvalRevision})=>({
+              id,version,amount,terms:{connector:input.connector,limitCents:input.limitCents,employer:input.employer,
+                payer:input.payer,currency:input.currency,payee,destination,approvalRevision}
+            })) : items.map((c) => ({
               id: c.id,
               version: c.version,
               amount: LocalReview.parse(c.review).total!,
@@ -3140,6 +3168,7 @@ export function createLocalClaims(
         batches.map((b) => ({
           id: b.id,
           ledger: b.ledger,
+          ...(selectionConnector && !b.s3_demo ? {selectionConnector} : {}),
           reservationGroups: b.groups,
           replayOf: b.replayIssue ? null : b.replay_of,
           replayIssue: b.replayIssue,

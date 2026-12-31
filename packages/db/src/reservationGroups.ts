@@ -54,10 +54,13 @@ function groupQuery(batch?: string) {
  FROM traces t LEFT JOIN local_reservation_groups g ON g.trace=t.trace AND g.batch_id=t.batch_id`;
 }
 
-export function reservationGroups(tx: Prisma.TransactionClient, batch: string) {
-  return tx.$queryRaw<
-    Result[]
-  >`SELECT trace,total,items,observed,verified FROM (${groupQuery(batch)}) checks ORDER BY trace`;
+export async function reservationGroups(tx: Prisma.TransactionClient, batch: string) {
+  const rows=await tx.$queryRaw<(Result & {selected:boolean;released:boolean})[]>`
+    SELECT trace,total,items,observed,verified,
+      EXISTS(SELECT FROM jsonb_array_elements(items) i WHERE i ? 'terms') AS selected,
+      EXISTS(SELECT FROM audit_events e WHERE e.entity='local_operations' AND e.entity_id=checks.trace AND e.action='GROUP_RELEASE_AUTHORIZED') AS released
+    FROM (${groupQuery(batch)}) checks ORDER BY trace`;
+  return rows.map(({selected,released,...row})=>selected ? {...row,release: released?'AUTHORIZED' as const:'REQUIRED' as const}:row);
 }
 
 // Both the recorded list and the observed events can identify a blocked claim.
