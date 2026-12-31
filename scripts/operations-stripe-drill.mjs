@@ -30,6 +30,7 @@ export function wire(grant) {
     funds: 0,
     connected: 0,
     interval: 'manual',
+    recipientStatus: 'active',
   };
   state.send = async (url, { headers, body }) => {
     const path = new URL(url).pathname.slice(4);
@@ -37,6 +38,15 @@ export function wire(grant) {
     if (connected) assert.equal(connected, account);
     let data;
     if (path === 'account') data = { object: 'account', id: platform, percent_ownership: 25.5 };
+    else if (path === 'core/accounts/' + account) {
+      assert.equal(connected, null);
+      assert.equal(new URL(url).searchParams.get('include[0]'), 'configuration.recipient');
+      data = {
+        object: 'v2.core.account', id: account, livemode: false, closed: false,
+        applied_configurations: ['recipient'],
+        configuration: { recipient: { applied: true, capabilities: { stripe_balance: { stripe_transfers: { status: state.recipientStatus } } } } },
+      };
+    }
     else if (path === 'accounts/' + account)
       data = {
         object: 'account',
@@ -99,7 +109,7 @@ export function wire(grant) {
     else {
       assert.ok(['transfers', 'payouts'].includes(path));
       const rows = state[path];
-      if (!body) data = { object: 'list', has_more: false, data: rows };
+      if (!body) data = { object: 'list', has_more: false, data: state.hideTransfer && path === 'transfers' ? [] : rows };
       else {
         assert.equal(rows.length, 0);
         assert.equal(body.get('amount'), String(amount));
@@ -211,6 +221,10 @@ if (import.meta.main)
               const request = { action: 'balance', readiness: true, confirmed: true, account: batch,
                 connection: row.id, revision: row.revision, profileRevision: row.profileRevision };
               await assert.rejects(registry.access(admin, async () => true, request));
+              mock.recipientStatus = 'pending';
+              await assert.rejects(registry.access(finance, async () => true, request), /CHECK_TEST_RECIPIENT/);
+              assert.equal((await active()).status, 'tested');
+              mock.recipientStatus = 'active';
               const [checked] = (await registry.access(finance, async () => true, request)).filter(r => r.stripe);
               assert.equal(checked.stripe.readinessCents, 0);
               assert.equal(checked.status, 'tested');
@@ -399,6 +413,13 @@ if (import.meta.main)
           await assert.rejects(api.run('finance', command));
           assert.equal(mock.transfers.length, 0);
           mock.interval = 'manual';
+          mock.recipientStatus = 'restricted';
+          const blocked = await api.request((await api.issue('finance')).jwt, command);
+          assert.equal(blocked.status, 409);
+          assert.equal((await blocked.json()).reason, 'recipient_readiness');
+          assert.equal(mock.transfers.length, 0);
+          assert.equal((await current()).payment, 'RESERVED');
+          mock.recipientStatus = 'active';
           mock.lost = 'transfers';
           await assert.rejects(api.run('finance', command));
           assert.equal(mock.transfers.length, 1);
@@ -411,6 +432,16 @@ if (import.meta.main)
           assert.equal(mock.deposits, 1);
           assert.equal((await active()).stripe.fundingState, 'confirmed');
           mock.connected = grant.amount;
+          // A delayed index after a lost response must not authorize another attempt.
+          mock.hideTransfer = true;
+          const missing = await api.request((await api.issue('finance')).jwt, { ...init, lookupOnly: true });
+          assert.equal(missing.status, 409);
+          assert.equal((await missing.json()).reason, 'transfer_not_located');
+          await assert.rejects(api.run('finance', command));
+          assert.equal(mock.transfers.length, 1);
+          assert.equal(mock.payouts.length, 0);
+          assert.equal((await current()).payment, 'RESERVED');
+          mock.hideTransfer = false;
           await assert.rejects(api.run('finance', { ...init, lookupOnly: true }));
           assert.equal(mock.payouts.length, 0);
           await assert.rejects(api.run('finance', command));

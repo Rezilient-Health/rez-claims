@@ -84,6 +84,10 @@ function conflict(error: unknown, code: string) {
         return { error: code, reason: 'bank_rejected' };
       case 'AWAITING_FUNDS':
         return { error: code, reason: 'bank_funding' };
+      case 'CHECK_TEST_RECIPIENT':
+        return { error: code, reason: 'recipient_readiness' };
+      case 'TRANSFER_NOT_LOCATED':
+        return { error: code, reason: 'transfer_not_located' };
       case 'BANK_MISMATCH':
       case 'BANK_OUTCOME_UNKNOWN':
         return { error: code, reason: 'bank_verification' };
@@ -466,6 +470,8 @@ export function createApiServer(
         } catch (error) {
           if (error instanceof Error && error.message === 'ROLE_DENIED')
             return send(403, { error: 'permission_denied' });
+          if (error instanceof Error && error.message === 'CHECK_TEST_RECIPIENT')
+            return send(409, conflict(error, 'payment_setup_changed'));
           return send(409, { error: 'payment_setup_changed' });
         }
       }

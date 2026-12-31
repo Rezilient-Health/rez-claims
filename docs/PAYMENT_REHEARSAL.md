@@ -6,6 +6,14 @@ Finance opens on **All organizations**. The unpaid total spans all authorized or
 
 The sandbox host binds the payer, group, account, run and claim. A patient or a shared run cannot extend that authorization. Service-date group names and IDs help find claims. Comparison groups cannot authorize payment. A conflicting verified group stops dispatch. Claims without a known organization remain visible under **Organization unverified**. Benefits & Claims checks enrollment and Integration verifies the connection. A separate payer needs its own verified account and authorization.
 
+## Recipient readiness and missing transfer evidence
+
+Integration checks the configured provider account against the approved enrollment. A merchant may have payouts enabled and still lack permission to receive transfers. Operations checks the legacy transfer flag and the Accounts v2 recipient configuration, including active Stripe balance transfers, before reserving and again before submission. A disabled, closed, mismatched or unverifiable recipient blocks new transfers.
+
+Finance uses **Check Stripe status** for an existing instruction. A missing match cannot prove failure. Keep the reservation, connected payout and 835 release on hold. Integration compares the original request time, transfer group, currency, amount and destination with Stripe request history. Check whether the provider rejected the request or the response was lost. Preserve the original approval and request history. Correcting the recipient configuration grants no retry authority. Escalate missing or conflicting evidence to the Finance owner. A new submission requires verified recovery and fresh authorization.
+
+For rollback, disable new dispatch on the affected connection and retain the lookup route. Never reset an outstanding instruction or revert to the legacy flag alone.
+
 ## Selected Finance runs
 
 Use an isolated local ledger or an enrolled fixture bank. The current selection is limited to one synthetic run account, one configured provider destination and a $5,000 test limit. Real approval limits, payment cadence and consolidated bank instructions remain unapproved. A payment run is a Finance review group. It does not define the inbound file, bank instruction or outbound 835 grouping.

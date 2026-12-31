@@ -263,6 +263,8 @@ export function operationsPayout(
     await refreshCash();
     let transfer = await gateway.bank.lookup(instruction);
     if (!transfer) {
+      // A negative lookup is diagnostic only. It never resets a signed dispatch.
+      if (events.length === 1 && events[0]?.stage === 'sending') throw Error('TRANSFER_NOT_LOCATED');
       if (events.length) throw Error('BANK_OUTCOME_UNKNOWN');
       if (!issue) return null;
       ready();

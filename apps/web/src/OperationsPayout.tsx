@@ -2,7 +2,7 @@ import { RefreshRequest, useExpiredBalance } from './PayerFunding.js';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PaymentSetupBoard, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
-import { immediateCommand, useWorkspaceSubmit } from './commandAccess.js';
+import { checkCommandAccess, VerificationError, immediateCommand, useWorkspaceSubmit } from './commandAccess.js';
 import { money } from './demoModel.js';
 import { usePaymentBoard } from './PaymentIntegrations.js';
 import './operationsPayout.css';
@@ -95,7 +95,7 @@ function Instruction({
           confirmed: true,
         }),
       });
-      if (!response.ok) throw Error();
+      if (!response.ok) { await checkCommandAccess(response); throw Error(); }
       PaymentSetupBoard.parse(await response.json());
     },
     onSettled: async (_data, _error, action) => {
@@ -338,7 +338,7 @@ function Instruction({
           </button>
         ))}
       {funding.isError && (
-        <p role="alert">Unable to verify funding. Check the account history before proceeding.</p>
+        <p role="alert">{funding.error instanceof VerificationError ? funding.error.message : 'Unable to verify funding. Check the account history before proceeding.'}</p>
       )}
       <details>
         <summary>Payment details and fee schedule</summary>
