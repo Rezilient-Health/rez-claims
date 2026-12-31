@@ -1,5 +1,9 @@
 # Current work and conversation handoff
 
+**December 31 · RP-1750 · Finance payment runs · in progress**
+
+[Employer funding #496](https://github.com/Rezilient-Health/rez-claims/pull/496) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52929359425) at `0edaedf6`. The [Finance run walkthrough](PAYMENT_REHEARSAL.md#selected-finance-runs) covers separate reservation and release, original destinations, individual recovery and the offline five-claim exercise. Stripe sandbox funding, transfer and connected payout still require scoped evidence and user action. Partner pickup and posting remain separate checks.
+
 **December 30 · RP-1890 · Employer funding · in progress**
 
 [Claim disposition #495](https://github.com/Rezilient-Health/rez-claims/pull/495) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52880661685) at `17a0a61e`. The [Finance walkthrough](PAYMENT_REHEARSAL.md#wakemed-sandbox-funding) covers payer-specific balances, automatic request creation on balance checks and explicit sandbox funding confirmation. Funding cannot authorize a payment. Grouped payment release and external approvals remain open.

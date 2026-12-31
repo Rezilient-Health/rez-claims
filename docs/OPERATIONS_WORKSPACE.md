@@ -6,6 +6,10 @@ Use the main header to change workspaces. On narrow screens, open the workspace 
 
 Open **Settings → Developer tools → Local claims** to manage synthetic runs.
 
+## Finance payment runs
+
+Open Finance and choose a funded local run. **Payment runs → Select claims** shows approved unpaid items on supported local routes. Compare the obligations and remaining balance, then review the selection. After reservation, **Review release** opens the saved group. Follow any claim link to check payout and remittance evidence. Use [the Finance walkthrough](PAYMENT_REHEARSAL.md#selected-finance-runs) for recovery steps. Stripe payments retain individual controls.
+
 ## Employer filters in Review
 
 Review starts with all employer groups available to the current session. Use **Settings → Organization onboarding** to record an optional group name with the group ID when registering a group. The Employers registration form accepts the same field. Only use synthetic names in this workspace.

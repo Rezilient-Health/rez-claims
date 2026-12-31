@@ -434,8 +434,8 @@
       ],
       [
         "Finance approver",
-        "Authorize the next step",
-        "Hold split runs for one account, payee and batch. Check the original claim and reviewer. The earlier approval must cover the full reserved amount. Hold payment if the record is missing or inconsistent. Check a pending payout without resending. In the separate Stripe rehearsal, confirm the test transfer and test bank payout independently. Neither changes claim balances."
+        "Review the reserved run",
+        "Match each approval to the full reservation. Hold split runs or missing records. For selected test claims, verify the frozen total and original destination, then authorize release separately. Confirm each payout individually. Look up uncertain results by original reference. Never replay the run. The separate Stripe rehearsal does not update claim balances."
       ]
     ],
     "question": "Are funds and authority confirmed?",

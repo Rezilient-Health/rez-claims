@@ -293,6 +293,8 @@
       "local/review_payout",
       "local/initiate",
       "ops/group",
+      "ops/select_payments",
+      "ops/release_payments",
       "demo/Prepare payment run",
       "demo/Confirm funding",
       "demo/Report shortfall",
