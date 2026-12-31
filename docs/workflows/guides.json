@@ -440,7 +440,7 @@
     ],
     "question": "Are funds and authority confirmed?",
     "yes": "Record the reservation and follow the approved payment path once.",
-    "no": "Keep payment blocked. Resolve insufficient funding, conflicting payee information or missing authority.",
+    "no": "Keep payment blocked. For missing authority, compare signed revisions with approval and reservation. Operations recovers original evidence or escalates for a re-review decision. Never recreate a signature.",
     "evidence": [
       "Approved payable",
       "Funding journal",

@@ -1,0 +1,4 @@
+{
+  "UNSIGNED_HANDOFF": {"version":"claims-review-v1","topic":"UNSIGNED_HANDOFF","result":{"gap":"HANDOFF_SIGNATURE","check":"SIGNED_RETURN","process":"SIGNATURE_LINK"}},
+  "RESERVATION_IDENTITY": {"version":"claims-review-v1","topic":"RESERVATION_IDENTITY","result":{"gap":"POSTING_AUTHORITY","check":"POSTING_SIGNERS","process":"SIGNATURE_LINK"}}
+}

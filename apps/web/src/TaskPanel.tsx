@@ -1,3 +1,4 @@
+import { RecoveryOptions } from './RecoveryOptions.js';
 import type { LocalRuns, Operator } from '@rez-claims/contracts';
 import { projectedHold, setupHold, routeTasks } from './paymentRouting.js';
 import { usePaymentBoard } from './PaymentIntegrations.js';
@@ -55,6 +56,8 @@ export function TaskPanel({
   return (
     <div className="claim-tasks" data-claim={claim.id} data-teams={tasks.map(t => t.team).filter(Boolean).join(' ')} role="group" aria-label={'Viewing as ' + roleLabel(role)}>
       {tasks.sort((a, b) => Number(b.team === role) - Number(a.team === role)).map((t) => {
+        const routes = <RecoveryOptions key={[claim.id,claim.version,role,t.title].join('/')}
+          task={t} owner={ownerName(t)} role={role} claim={claim} />;
         if (blocksProgress(t, claim, reservationBlocked || !!ledgerBlocked)) {
           const owner = ownerName(t);
           if (claim.approvalAuditIssue && t.stage === 'Payment')
@@ -76,6 +79,7 @@ export function TaskPanel({
               {investigation && <p>{investigation}</p>}
             </div>
             {investigation && <button type="button" className="claim-button" onClick={inspect}>Inspect audit evidence</button>}
+            {routes}
             <CopyFollowUp message={message} />
           </div>;
         }
@@ -89,6 +93,8 @@ export function TaskPanel({
               </strong>
             </>}
             {t.title !== currentStep && <span>{t.title}</span>}
+            {(t.stage === 'Remittance' || t.team === 'automation' || t.stage === 'Reconciliation' ||
+              t.title === 'Verify settlement') && routes}
           </div>
         );
       })}

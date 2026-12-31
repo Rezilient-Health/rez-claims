@@ -143,3 +143,23 @@ test('unresolved evidence stays actionable even on settled and reconciled claims
   }
   assert.equal(investigationStep('Investigate hold', ['ZERO_PAY_REVIEW']), undefined);
 });
+
+test('recovery routes preserve internal holds and distinguish clearinghouse and source corrections',async()=>{
+  const {recoveryPaths}=await import('../apps/web/src/recoveryPaths.ts');
+  const forRow=(input)=>claimTasks({...claim,...input}).flatMap(t=>recoveryPaths(t,input.reasons??[]));
+  for(const code of ['INVALID_ISA','REUSED_CONTROL','EXACT_DUPLICATE']){
+    const [path]=forRow({claim:'REJECTED',docs:[],reasons:[code]});
+    assert.equal(path.partner,code==='EXACT_DUPLICATE'?undefined:'FinThrive');
+  }
+  const missing=forRow({claim:'HELD',docs:[],reasons:['CODE_NOT_ON_SCHEDULE','PRICING_REQUIRED']});
+  assert.equal(missing.length,2);
+  assert.equal(missing[0].partner,undefined);
+  assert.equal(missing[1].partner,'WakeMed');
+  assert.match(missing[1].next,/only if/i);
+  const audit=forRow({approvalAuditIssue:true,auditReferredAt:'2026-12-30',docs:[]});
+  assert.equal(audit.length,1);
+  assert.equal(audit[0].partner,undefined);
+  const parallel=forRow({payment:'INITIATED',remit:'SENT',docs:[{kind:'835',state:'Sent'}]});
+  assert.deepEqual(parallel.map(p=>p.partner),['FinThrive','Bank']);
+  assert.deepEqual(forRow({payment:'RECONCILED',remit:'ACKNOWLEDGED',docs:[]}),[]);
+});

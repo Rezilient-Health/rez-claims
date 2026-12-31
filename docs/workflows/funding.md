@@ -12,7 +12,11 @@ AUDIT --> K
 AUDIT --> REFER{Finance confirms referral for an approval conflict?}
 REFER -->|No| K
 REFER -->|Yes| OPSREF[Record one Operations alert and preserve the signed history]
-OPSREF --> RECHECK[Operations verifies the records. Payment and 835 remain held]
+OPSREF --> CompareAudit[Compare signed revisions and return confirmation with approval and reservation]
+CompareAudit --> HasSource{Original evidence located?}
+HasSource -->|No or conflicting| InternalHold[Prepare internal follow-up. Ask Operations lead for re-review decision. Never recreate signatures] --> K
+HasSource -->|Yes| Restore[Audit administrator verifies source and restores links through authorized recovery]
+Restore --> RECHECK[Operations verifies the records. Payment and 835 remain held]
 RECHECK --> SIGN
 SIGN -->|Yes| BR{Required Benefits findings match archived lines and active roster?}
 BR -->|No| BH[Hold this claim and ask Benefits to verify the dated evidence]

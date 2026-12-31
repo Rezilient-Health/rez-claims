@@ -396,3 +396,20 @@ test('manual lab evidence and allowed responses match each fictional schedule qu
       {kind:'MANUAL',sources,action:manual,citations:[],gaps:[]});
   }
 });
+
+test('recovery advice is restricted to fictional topics and cannot authorize a payment',async () => {
+  const {prepareRecovery,recoveryTopics}=await import('./analysis/recovery-guidance.mjs');
+  const {default:guidance}=await import('../apps/web/src/auditGuidance.json',{with:{type:'json'}});
+  for(const key of recoveryTopics){
+    const sample=cases[key];
+    const answer=guidance[key]?.result ?? {gap:sample.gap,check:sample.checks[0],process:sample.process[0]};
+    const result=await prepareRecovery(key,{complete:async request=>{
+      assert.equal(request.evidence.example,sample.sample);
+      assert.deepEqual(Object.keys(request.evidence),['example','choices']);
+      return JSON.stringify(answer);
+    }});
+    if(guidance[key])assert.deepEqual(result,guidance[key]);
+    await assert.rejects(prepareRecovery(key,{complete:async()=>JSON.stringify({...answer,action:'PAY'})}));
+  }
+  await assert.rejects(prepareRecovery('unknown',fake),/unsupported_example/);
+});

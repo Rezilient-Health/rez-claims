@@ -281,7 +281,8 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
   // The drawer traps focus. Mount the command alert in one place, including during its exit.
   const alertInDrawer = !!batch?.ready && !!c && drawerClaim === c.id;
   const attempted = mutation.variables;
-  const reviewNotice = commandError instanceof UnconfirmedCommand && !query.isError && !session.isError &&
+  const handoff = attempted?.action === 'flag_audit' && attempted.id === c?.id && c.approvalAuditIssue;
+  const reviewNotice = handoff ? null : commandError instanceof UnconfirmedCommand && !query.isError && !session.isError &&
     c && attempted?.action === 'review_update' && confirmedReviewWrite(c, attempted)
     ? <p className="panel review-saved" role="status">{attempted.operation === 'ESCALATE'
         ? 'Escalation saved. ' + readable(attempted.owner) + ' now owns this review.'
@@ -991,7 +992,13 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                       key={[c.id, c.version, role, c.auditReferredAt].join('/')}
                       claim={c} role={role} inspect={() => setAuditClaim(c.id)}
                       disabled={mutation.isPending || query.isError || session.isError}
-                      refresh={() => query.refetch()}
+                      assisted={assistance.enabled && !batch.s3Demo}
+                      error={handoff ? commandError : undefined}
+                      refresh={async () => {
+                        const result = await query.refetch();
+                        if (handoff && result.isSuccess) mutation.reset();
+                        return result.isSuccess;
+                      }}
                       flag={() => mutation.mutate({ id: c.id, version: c.version, action: 'flag_audit', confirmed: true })}
                     /> : <LocalGuidance
                       key={[
