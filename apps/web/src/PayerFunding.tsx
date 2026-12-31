@@ -107,14 +107,20 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
   });
   if (!source || !policy || !route.current) return null;
   const stale = expired || source.available===null || disabled;
+  const shortage = source.position?.shortage;
+  const exceedsLimit = open && policy.limit && open.cents > policy.limit;
   return <section className="refresh-request" aria-label="Payer replenishment">
     <strong>{source.payer} funding policy</strong>
-    <p>Target {money(policy.target)} · Refresh below {money(policy.threshold)} or if the claim exceeds available funds.</p>
-    {policy.lastReference && <p>Test funding confirmed · {policy.lastReference}. Check the cleared balance.</p>}
+    {policy.formula==='shortfall' ? <p>Request only the amount needed to cover the shortfall.</p> :
+      <p>Target {money(policy.target)} · Refresh below {money(policy.threshold)} or if the claim exceeds available funds.</p>}
+    {!open && policy.lastReference && <p>Test funding confirmed · {policy.lastReference}. Check the cleared balance.</p>}
     {open && <>
       <strong>Funding request · {money(open.cents)}</strong>
+      {!stale && !open.sending && !!shortage && shortage < open.cents &&
+        <p>{money(shortage)} covers the shortfall. The remaining {money(open.cents-shortage)} restores the available balance.</p>}
       <p>{open.id.slice(0,8).toUpperCase()} · {open.recipients.join(', ')} · Due {new Date(open.due).toLocaleString()}</p>
       {open.sending ? <p role="status">Deposit unconfirmed. Select Check payer balance to look up the original request. If it remains unconfirmed, Finance must verify the request in Stripe. Do not resend.</p> :
+       exceedsLimit ? <p role="status">Above the {money(policy.limit!)} sandbox limit. Finance must verify cleared deposits or obtain revised funding authority. Do not split this request.</p> :
        !open.allowed ? <p>Finance must verify the approved limit, connection and signing authority.</p> :
        stale ? <p>Check the payer balance before confirming this request.</p> :
        review === open.id ? <>

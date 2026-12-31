@@ -11,6 +11,8 @@ The WakeMed sandbox target is $10,000. A balance check opens one internal reques
 3. If the response is lost, **Check payer balance** looks up the original funding reference. Missing or ambiguous results stay pending. Finance checks the original Stripe receipt before any recovery. Never resend based on an empty search.
 4. Compare the cleared Stripe balance with reservations. Only then open the approved claim, verify the payee and review the projected balance. Reserving and authorizing payment are separate user decisions. Verify the connected payout, settlement, ledger and 835 independently.
 
+If cash falls after reservation, recheck the balance on the claim. Finance keeps the existing reservation. For example, $399 of cleared cash against a $400 reservation means a $1 shortfall. Restoring $10,000 of free cash would require $10,001, so the sandbox limit blocks funding. Verify the missing funds or escalate the limit to the funding owner. Recheck the payer and confirm the payment again after the shortage clears. A balance decrease alone cannot identify a returned deposit.
+
 The [funding diagram](workflows/funding.md) covers requests and exceptions. This test configuration establishes no custody arrangement. Production requires documented payer authority, account segregation, bank instructions, legal review, funding limits, return handling and reconciliation sign-off. No production funding policy is enabled.
 
 ## Review a claim payment

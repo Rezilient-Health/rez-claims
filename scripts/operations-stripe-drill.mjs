@@ -580,6 +580,30 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     await button(/Authorize/).waitFor();
     assert.ok(await button(/Authorize/).isDisabled());
     await capture('reserve');
+    // A cleared deposit can leave the account after reservation. An existing
+    // reservation is neither proof of cash nor a reason to reserve twice.
+    const priorCash = mock.funds;
+    mock.funds = (await current()).review.total - 100;
+    await panel.getByRole('checkbox').check();
+    await button(/Check payer balance/).click();
+    await panel.getByText(/short by .1.00/).waitFor();
+    assert.equal(await button(/Authorize|Reserve /).count(),0);
+    assert.equal((await current()).payment,'RESERVED');
+    assert.equal(mock.transfers.length,0);
+    assert.equal(mock.deposits,1);
+    if (automatic) {
+      await panel.getByText('Funding request · $10,001.00').waitFor();
+      await panel.getByText(/Above the .10,000.00 sandbox limit/).waitFor();
+      await panel.getByText(/1.00 covers the shortfall/).waitFor();
+      assert.equal(await button(/Review funding request/).count(),0);
+    }
+    await capture('shortfall');
+    mock.funds = priorCash;
+    await button(/Check payer balance/).click();
+    await button(/Authorize/).waitFor();
+    assert.ok(await button(/Authorize/).isDisabled());
+    assert.equal(await panel.getByText(/Funding request ·/).count(),0);
+    assert.equal(mock.deposits,1);
     await page.goto(new URL(`/runs?batch=${batch}&claim=${id}`, paymentUrl).href);
     await button(/Authorize/).waitFor();
     const fundingPanel = page.getByRole('region', { name: 'Payer funding' });

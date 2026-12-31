@@ -56,6 +56,7 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
       request:z.int().nonnegative().nullable(), due:z.int().nonnegative().nullable(),
     }).optional(),
     refresh:z.strictObject({
+      limit:z.int().positive().optional(), formula:z.enum(["restore","shortfall"]).optional(),
       target:z.int().nonnegative(), threshold:z.int().nonnegative(), initial:z.int().nonnegative(),
       open:z.strictObject({id:z.uuid(),cents:z.int().positive(),sending:z.boolean(),
         allowed:z.boolean(),due:z.iso.datetime(),recipients:z.array(z.string())}).nullable(),

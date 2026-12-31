@@ -144,9 +144,11 @@ Lookup -->|Unique verified receipt| FundProof
 Lookup -->|Missing or ambiguous| SH
 AddTest --> FundProof{Confirmed test receipt and sufficient available balance?}
 FundProof -->|No| SH
-FundProof -->|Yes| SR[Finance reserves employer funds]
+FundProof -->|Yes| SR[Finance verifies an existing reservation or reserves once]
 PayerReady -->|Yes| SR
-SR --> SA{Finance confirms payee and amount?}
+SR --> ReservedCheck{Fresh cleared funds still cover reservations?}
+ReservedCheck -->|No or unknown| HeldReservation[Finance keeps the original reservation. Recheck cleared funds and cancel stale confirmation] --> VerifyPayer
+ReservedCheck -->|Yes| SA{Finance confirms payee and amount?}
 SA -->|No| SW[Hold reservation. No transfer]
 SA -->|Yes| ST[Record instruction and one opaque transfer attempt]
 ST --> SP{Unique transfer and available connected funds?}

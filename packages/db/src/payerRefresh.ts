@@ -81,7 +81,7 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
         SELECT e.reference FROM sandbox_refresh_events e JOIN sandbox_payer_refresh r ON r.id=e.request
         JOIN audit_events a ON a.id=e.audit WHERE r.platform_hash=${platform} AND e.stage='confirmed'
         ORDER BY a.at DESC LIMIT 1`;
-      return {target:policy.target,threshold:policy.threshold,initial:policy.initial,
+      return {formula:policy.formula,...(policy.sandboxLimit && {limit:policy.sandboxLimit}),target:policy.target,threshold:policy.threshold,initial:policy.initial,
         lastReference:last ? 'pi_…'+last.reference.slice(-4) : null,
         open:row ? {id:row.id,cents:Number(row.cents),sending:row.sending,
           due:new Date(row.at.getTime()+policy.noticeMs).toISOString(),
