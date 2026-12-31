@@ -13,8 +13,8 @@ const topic = 'ZERO_PAY_REVIEW';
 const result = { gap:'RATE', check:'RATE_MATCH', process:'RATE_HISTORY' };
 const fake = {name:'Test model',complete:async () => JSON.stringify(result)};
 test('one instruction and schema work with an in-memory model and the CLI adapter',async () => {
-  for (const [key, item] of Object.entries(cases)) {
-    const response = {gap:item.gap,check:item.checks[0],process:item.process[1]};
+  for (const [key, item] of Object.entries(cases)) for (const process of item.process) {
+    const response = {gap:item.gap,check:item.checks[0],process};
     const data = JSON.stringify(response);
     let prompt;
     await analyze(key, {complete: async request => {

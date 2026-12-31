@@ -24,6 +24,12 @@ AccessStop --> End
 TeamView[Choose Integration, Operations, Benefits, Claims Review or Finance] --> WorkList[Count each assigned claim once per view and filter alerts before paging]
 WorkList --> SharedClaim[Open the same claim review as Recent activity]
 SharedClaim --> A
+SharedClaim -->|Intake rejected| Exception[Review exception]
+Exception --> Pattern{One known issue with permitted guidance?}
+Pattern -->|Yes| Compare[Suggest the matching comparison against original records]
+Pattern -->|No| Checklist[Show the standard evidence checklist]
+Compare & Checklist --> Confirm[Integration checks the receipt and acknowledgment before any correction]
+Confirm --> Routes
 SharedClaim --> Routes[Identify each task owner and compare the current evidence]
 Routes --> Known{Is a standard check conclusive?}
 Known -->|Yes| Normal[Follow the existing rule and retain independent holds]

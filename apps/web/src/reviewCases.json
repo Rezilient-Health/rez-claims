@@ -64,5 +64,11 @@
     "gap": "REPLY_LINK",
     "checks": ["ACK_CONTROL"],
     "process": ["REPLY_TRACE", "HANDOFF"]
+  },
+  "REUSED_CONTROL": {
+    "sample": "Two different inbound files from one sender carry the same interchange control number. The later file was rejected before claim processing.",
+    "gap": "CONTROL_COLLISION",
+    "checks": ["INBOUND_CONTROLS"],
+    "process": ["CONTROL_HISTORY"]
   }
 }

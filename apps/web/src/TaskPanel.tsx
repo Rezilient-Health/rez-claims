@@ -60,6 +60,10 @@ export function TaskPanel({
           task={t} owner={ownerName(t)} role={role} claim={claim} />;
         if (blocksProgress(t, claim, reservationBlocked || !!ledgerBlocked)) {
           const owner = ownerName(t);
+          if (t.title === 'Review rejection')
+            return <div key={t.stage} className="audit-owner" role="group" aria-label="Intake responsibility">
+              <strong>Blocked pending {owner}</strong> · <span>{t.title}</span>
+            </div>;
           if (claim.approvalAuditIssue && t.stage === 'Payment')
             return <div key={t.stage} className="audit-owner" role="group" aria-label="Payment responsibility">
               <strong>Blocked pending {owner}</strong>

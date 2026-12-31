@@ -411,7 +411,10 @@ operations: try {
         assert.equal(await approve.count(), 0);
         continue;
       }
-      if (review && !await card.getByRole('button', { name: 'Review manually' }).count())
+      if (reject) {
+        assert.equal(await card.getByRole('button', {name: 'Review manually'}).count(), 0);
+        assert.equal(await card.getByRole('link', {name: 'Review exception'}).count(), 0);
+      } else if (review && !await card.getByRole('button', { name: 'Review manually' }).count())
         await scenarioPage.locator('.run-detail summary').filter({hasText: 'Review team'}).click();
       else await card.getByRole('button', { name: 'Review manually' }).click();
       assert.equal(await approve.count(), Number(review), name);
@@ -423,7 +426,23 @@ operations: try {
           await card.getByRole('button', { name: 'Confirm separate encounter' }).isDisabled(),
         );
       } else if (!review) {
-        await card.getByRole('link', { name: 'Review exception', exact: true }).click();
+        if (reject) {
+          await card.getByRole('button', {name: 'Review exception', exact:true}).click();
+          const panel = scenarioPage.getByRole('dialog', {name:'Review exception'});
+          if (name === 'reused-control') {
+            await panel.getByRole('button',{name:'Close', exact:true}).click();
+            await scenarioPage.evaluate(() => localStorage.setItem('rez-claims:synthetic-guidance','on'));
+            await scenarioPage.reload();
+            await card.getByRole('button', {name:'Review exception'}).click();
+            await panel.getByText('Suggested comparison').waitFor();
+            await panel.getByRole('button',{name:'Close', exact:true}).click();
+            await scenarioPage.evaluate(() => localStorage.setItem('rez-claims:synthetic-guidance','off'));
+            await scenarioPage.reload();
+            await card.getByRole('button', {name:'Review exception'}).click();
+          }
+          await panel.getByText('Check the original submission').waitFor();
+          await panel.getByRole('link',{name:'Open exception records'}).click();
+        } else await card.getByRole('link', { name: 'Review exception', exact: true }).click();
         await scenarioPage.locator('.exception-step').waitFor();
         const replay = scenarioPage.getByText('Reprocess in a fresh local run');
         if (name === 'exact-duplicate') assert.equal(await replay.count(), 0);

@@ -1,5 +1,6 @@
 {
   "gap": {
+    "CONTROL_COLLISION": "Different inbound files share an interchange control number.",
     "RATE": "A zero calculation needs independent rate verification.",
     "POLICY": "The pricing finding alone cannot establish the plan rule.",
     "MISSING_RATE": "A missing schedule entry leaves the amount unknown.",
@@ -13,6 +14,7 @@
     "REPLY_LINK": "The acknowledgment cannot be matched to the delivery."
   },
   "check": {
+    "INBOUND_CONTROLS": "Compare the sender, ISA13 and receipt time on both envelopes. Confirm which file needs a new control number.",
     "RATE_MATCH": "Compare the effective schedule entry with the service date and units.",
     "MODIFIERS": "Compare the submitted code and modifiers with the schedule criteria.",
     "PLAN_RULE": "Check the plan document for a rule supporting zero payment.",
@@ -30,6 +32,7 @@
     "ACK_CONTROL": "Compare the reply control reference with the outbound file and pickup receipt."
   },
   "process": {
+    "CONTROL_HISTORY": "Retain both inbound control references and link the corrected submission.",
     "RATE_HISTORY": "Show the dated schedule version beside each match result.",
     "RULE_SOURCE": "Capture the applicable policy reference with the finding.",
     "HANDOFF": "Require a specific missing record in the specialist request.",

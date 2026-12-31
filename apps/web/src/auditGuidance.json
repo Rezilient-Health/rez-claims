@@ -1,4 +1,5 @@
 {
+  "REUSED_CONTROL": {"version":"claims-review-v1","topic":"REUSED_CONTROL","result":{"gap":"CONTROL_COLLISION","check":"INBOUND_CONTROLS","process":"CONTROL_HISTORY"}},
   "UNSIGNED_HANDOFF": {"version":"claims-review-v1","topic":"UNSIGNED_HANDOFF","result":{"gap":"HANDOFF_SIGNATURE","check":"SIGNED_RETURN","process":"SIGNATURE_LINK"}},
   "RESERVATION_IDENTITY": {"version":"claims-review-v1","topic":"RESERVATION_IDENTITY","result":{"gap":"POSTING_AUTHORITY","check":"POSTING_SIGNERS","process":"SIGNATURE_LINK"}}
 }
