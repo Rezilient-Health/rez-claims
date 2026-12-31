@@ -123,7 +123,7 @@ test('Hold untrusted controls, reused references and invalid decisions', () => {
 
 import { createHash, randomUUID } from 'node:crypto';
 import { blankEdiProfile, responseCatalog } from '@rez-claims/contracts';
-import { draftIntakeResponse } from '@rez-claims/worker';
+import { draftIntakeResponse, intakeReviewDigest, intakePolicyDigest } from '@rez-claims/worker';
 import { mixed } from './wakemed-acceptance.mjs';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 function fixture(form = '837P') {
@@ -203,8 +203,23 @@ function fixture(form = '837P') {
       eligibility: 'outside-all-groups',
     },
   ];
+  function attest(items = reviews) {
+    return {
+      policyDigest: intakePolicyDigest(policy),
+      decisions: items.map((r) => ({
+        reviewer: r.reviewer,
+        role: r.role,
+        organization: policy.organization,
+        source: r.source,
+        current: true,
+        event: randomUUID(),
+        digest: intakeReviewDigest(r),
+      })),
+    };
+  }
   const input = {
     policy,
+    authority: attest(),
     revision,
     profile: 1,
     organization: policy.organization,
@@ -222,7 +237,7 @@ function fixture(form = '837P') {
     assert.equal(r.releaseAllowed, false);
     return r;
   }
-  return { run, policy, profile, input, reviews, bytes };
+  return { run, policy, profile, input, reviews, bytes, attest };
 }
 for (const form of ['837P', '837I']) {
   test('WP-01 ' + form + ' binds each response to reviewed original, form and dated decision', () => {
@@ -291,11 +306,10 @@ test('Envelope, segment and member failures produce different replies', () => {
   const control = altered('IEA*1*000042001', 'IEA*1*000042002');
   const noCharge = altered('CLM*SYN-WP-GOOD*100.25', 'CLM*SYN-WP-GOOD*');
   const noMember = altered('****MI*SYN-OUT~', '~');
-  const draft = (data, stage) =>
-    f.run(
-      { archive: hash(data), stage, reviews: f.reviews.map((r) => ({ ...r, archive: hash(data) })) },
-      data,
-    );
+  const draft = (data, stage) => {
+    const reviews = f.reviews.map((r) => ({ ...r, archive: hash(data) }));
+    return f.run({ archive: hash(data), stage, reviews, authority: f.attest(reviews) }, data);
+  };
   assert.equal(draft(control, 'syntax').status, 'held');
   assert.match(Buffer.from(draft(control, 'ta1').bytes).toString(), /\*R\*001~/);
   assert.equal(draft(noCharge, 'claim').status, 'held');
@@ -307,9 +321,12 @@ test('Envelope, segment and member failures produce different replies', () => {
   f.reviews[1].reason = 'identifier';
   assert.match(Buffer.from(draft(noMember, 'claim').bytes).toString(), /A6:755:IL/);
   f.profile.ta1 = 'On error';
-  assert.equal(f.run({ stage: 'ta1' }).status, 'held');
+  assert.equal(f.run({ stage: 'ta1', authority: f.attest() }).status, 'held');
   f.profile.reused = 'TA1 rejection';
-  assert.match(Buffer.from(f.run({ stage: 'ta1', previous: 'reused' }).bytes).toString(), /\*R\*025~/);
+  assert.match(
+    Buffer.from(f.run({ stage: 'ta1', previous: 'reused', authority: f.attest() }).bytes).toString(),
+    /\*R\*025~/,
+  );
 });
 test('Do not acknowledge malformed amounts or a changed control as clean', () => {
   const f = fixture();
@@ -323,4 +340,45 @@ test('Do not acknowledge malformed amounts or a changed control as clean', () =>
     const bytes = Buffer.from(String(f.bytes).replace(old, next));
     assert.equal(f.run({ archive: hash(bytes), stage: 'syntax' }, bytes).status, 'held', old);
   }
+});
+test('Intake requires current scoped evidence, independent reviewer records and unique events', () => {
+  for (const patch of [
+    (g) => (g.role = 'reviewer'),
+    (g) => (g.reviewer = 'SYN-OTHER'),
+    (g) => (g.current = false),
+    (g) => (g.source = 'SYN-OTHER'),
+    (g) => (g.organization = 'SYN-OTHER'),
+    (g) => (g.digest = '0'.repeat(64)),
+    (g, first) => (g.event = first.event),
+  ]) {
+    const f = fixture();
+    const [first, last] = f.input.authority.decisions;
+    patch(last, first);
+    assert.equal(f.run().status, 'held');
+  }
+  const f = fixture();
+  f.profile.claimMinutes = '31';
+  assert.equal(f.run().status, 'held');
+  const r = f.run({ authority: f.attest() });
+  assert.equal(r.status, 'draft');
+  assert.equal(new Set(r.evidence.decisionEvents).size, 2);
+});
+test('Even independently recorded decisions cannot reject late, accepted or unverified cases', () => {
+  for (const patch of [
+    { stage: 'accepted' },
+    { stage: 'rejected' },
+    { eligibility: 'unverified' },
+    { eligibility: 'inactive' },
+    { feedCurrent: false },
+    { dependentChecked: false },
+    { routingVerified: false },
+    { datedMembershipChecked: false },
+  ]) {
+    const f = fixture();
+    Object.assign(f.reviews[1], patch);
+    assert.equal(f.run({ authority: f.attest() }).status, 'held');
+  }
+  const f = fixture();
+  delete f.policy.wrongPayer;
+  assert.equal(f.run({ authority: f.attest() }).status, 'held');
 });

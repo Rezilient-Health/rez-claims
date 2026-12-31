@@ -20,12 +20,22 @@ H --> I{Resolution}
 I -->|Correct reference| F
 I -->|Request correction| J[WakeMed follow-up]
 I -->|Unresolved| K[Maintain hold]
-I -->|Approved denial| L[Assign approved reason codes]
-G --> M[Payment authorization if payable]
-M --> N[Generate 835]
+I -->|Proposed exclusion| R{Policy and legal approvals current?}
+R -->|No| K
+R -->|Confirmed full exclusion| L[Assign approved reason codes]
+R -->|Confirmed partial exclusion| G
+G --> S{Claims review confirmed?}
+S -->|No| H
+S -->|Valid zero with documented provision| L
+S -->|Payable| M[Finance authorizes payment]
+M --> T{Release trigger and allocation verified?}
+T -->|No| K
+T -->|Yes| N[Generate 835]
 L --> N
 N --> O[Validate response codes and balances]
-O --> P[Deliver through FinThrive]
+O --> U{All services and trace agree?}
+U -->|Yes| P[Deliver through FinThrive]
+U -->|No| V[Integration holds delivery for investigation]
 ```
 
 ## Which response is due?
@@ -41,6 +51,8 @@ O --> P[Deliver through FinThrive]
 | Approved payable or valid zero | Claims Review confirms the disposition. Finance verifies funding, destination and authorization for a positive payment. | A valid zero requires an approved reason and no payout. A zero caused by missing evidence stays held. |
 | Approved denial | An authorized reviewer records the policy revision and permitted adjustment and remark codes. | No payout. Keep this path disabled without approved policy. |
 | Remittance due | Integration checks claim and service totals, reason codes, payment references and the configured release trigger. | Hold failed checks. Record publication, pickup, acknowledgment, bank settlement and Epic posting separately. |
+
+Each partial claim needs the same exclusion checks on affected lines. A payable balance still follows Finance authorization. Use **Review checks → Claim response and plan** to inspect the submitted fields, linked plan evidence and the next owner. The [offline draft review](../REMITTANCE_REVIEW.md#review-an-x221a1-disposition-draft) checks individual allocations without creating a payout or publication.
 
 A reviewer can complete every step manually. Assistance may compare evidence and draft a follow-up. It cannot confirm review or authorize a disposition. Record actor, timestamps, source version and outcome at each transition.
 

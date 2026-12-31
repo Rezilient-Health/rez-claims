@@ -33,8 +33,8 @@
     "summary": "Trace an 837 through intake, review and remittance.",
     "steps": [
       ["Integration", "Validate intake", "Use TA1 or 999 for envelope or syntax failures. Use 277CA for claim intake results under the partner rules. Before acceptance, a confirmed wrong payer requires reviewer sign-off and an approved rejection rule."],
-      ["Benefits and Claims", "Resolve exceptions", "Check dated eligibility and rates. Correct a reference, request a WakeMed correction or maintain the hold."],
-      ["Finance and Integration", "Validate the 835", "Authorize payable amounts. Validate approved reason codes and totals before delivery through FinThrive."]
+      ["Benefits and Claims", "Resolve exceptions", "Check dated eligibility and rates. Verify zero amounts. Require policy and legal approvals for exclusions. Hold unresolved claims."],
+      ["Finance and Integration", "Validate the 835", "Authorize payment when due. Match every service, adjustment, allocation and trace before release through FinThrive."]
     ],
     "question": "Is there a final, authorized disposition?",
     "yes": "Apply the release policy. Approved zero amounts and denials skip payout.",

@@ -15,6 +15,19 @@ import {
 type Stage = 'ta1' | 'syntax' | 'claim';
 type Input = {
   policy: unknown;
+  // Independent test-host snapshot. Never populated from submitted review fields by the worker.
+  authority: {
+    policyDigest: string;
+    decisions: readonly {
+      reviewer: string;
+      role: 'benefits' | 'reviewer';
+      organization: string;
+      source: string;
+      current: boolean;
+      event: string;
+      digest: string;
+    }[];
+  };
   revision: string;
   profile: number;
   organization: string;
@@ -31,6 +44,11 @@ const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('h
 const hold = (reason: string, owner = 'Integration') =>
   ({ status: 'held', reason, owner, releaseAllowed: false }) as const;
 
+export const intakeReviewDigest = (value: unknown) =>
+  hash(new TextEncoder().encode(JSON.stringify(ReplyReview.parse(value))));
+export const intakePolicyDigest = (value: unknown) =>
+  hash(new TextEncoder().encode(JSON.stringify(ReplyPolicy.parse(value))));
+
 // Internal isolated test host only. Never accepts a web request, changes acceptance, or sends a reply.
 export function draftIntakeResponse(bytes: Uint8Array, input: Input) {
   try {
@@ -38,6 +56,7 @@ export function draftIntakeResponse(bytes: Uint8Array, input: Input) {
     const p = policy.edi.profile;
     const stage = input.stage;
     if (
+      input.authority.policyDigest !== intakePolicyDigest(policy) ||
       policy.revision !== input.revision ||
       policy.edi.version !== input.profile ||
       policy.organization !== input.organization ||
@@ -118,6 +137,8 @@ export function draftIntakeResponse(bytes: Uint8Array, input: Input) {
           form: policy.form,
           deadline,
           reviews,
+          policyDigest: input.authority.policyDigest,
+          decisionEvents: reviews.map((_, i) => input.authority.decisions[i]!.event),
           sha256: hash(output),
         },
       };
@@ -203,11 +224,21 @@ export function draftIntakeResponse(bytes: Uint8Array, input: Input) {
       }
     }
     const reviews = input.reviews.map((v) => ReplyReview.parse(v));
+    const grants = input.authority.decisions;
+    if (grants.length !== reviews.length || new Set(grants.map((g) => g.event)).size !== grants.length)
+      return hold('Verify the recorded reviewer decisions', 'Operations');
     const items: IntakeItem[] = [];
     for (const c of claims) {
       const i = c.ordinal - 1,
         r = reviews[i]!;
       if (
+        grants[i]?.current !== true ||
+        grants[i]?.digest !== intakeReviewDigest(r) ||
+        grants[i]?.role !== r.role ||
+        grants[i]?.reviewer !== r.reviewer ||
+        grants[i]?.organization !== input.organization ||
+        grants[i]?.source !== r.source ||
+        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(grants[i]!.event) ||
         r.reference !== c.reference ||
         r.ordinal !== c.ordinal ||
         r.archive !== input.archive ||
