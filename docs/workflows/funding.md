@@ -140,6 +140,8 @@ RecipientReady -->|Missing or inactive| RecipientHold[Integration verifies the c
 RecipientHold -->|After correction| VerifyPayer
 RecipientReady -->|Yes| Fresh{Fresh payer balance and known obligations?}
 Fresh -->|No| SH
+Monitor[Optional sandbox check every minute on the selected payer connection] --> Snapshot[Read Stripe balance and latest deposit. Recheck connection and ledger under lock]
+Snapshot --> Fresh
 Fresh -->|Yes| Trigger{Below threshold or approved claim exceeds available funds?}
 Trigger -->|Yes| Request[Create or reuse one payer request. Exclude pending deposits and deduct reservations once]
 Request --> Limit{Within approved sandbox cap?}

@@ -299,6 +299,28 @@ export function operationsPayout(
   }
   return {
     routing: { claim, enabled: grant.authorized },
+    // Independent observation. Never prime the manual balance/authorization cache.
+    monitor: refresh && grant.authorized ? {
+      async read() {
+        const observed = Date.now();
+        const stamp = await refresh.watermark(db);
+        const transfers = await transferCount(db, platform);
+        const last = await refresh.latest(db);
+        if (last && !gateway.readDeposit) throw mismatch();
+        const posting = last && await gateway.readDeposit!(last.id,last.reference,Number(last.cents));
+        const cash = await gateway.bank.availableCents();
+        if (!Number.isSafeInteger(cash) || cash < 0) throw mismatch();
+        return {stamp, posting, last, balance:{cash,observed,transfers}};
+      },
+      async apply(tx: Tx, result: {stamp:string;posting?:Deposit|undefined;last?:{id:string}|undefined;
+          balance:{cash:number;observed:number;transfers:number}}) {
+        await lockPayer(tx,platform);
+        if (result.stamp!==await refresh.watermark(tx)) return false;
+        if (result.last && result.posting)
+          await refresh.reconcile(tx,null,result.last.id,result.posting);
+        return refresh.assess(tx,null,result.balance);
+      },
+    } : undefined,
     singleOperator: (employee: string, id = claim) =>
       grant.authorized && id === claim && !!employee && employee === grant.sandboxOperator,
     async readiness() {
@@ -399,7 +421,7 @@ export function operationsPayout(
       await availableCents();
       checked = true;
     },
-    async report(tx: Prisma.TransactionClient, viewer?: string): Promise<Status> {
+    async report(tx: Prisma.TransactionClient, viewer?: string, monitor?: NonNullable<Status['refresh']>['monitor']): Promise<Status> {
       const row = await tx.local_claims.findUniqueOrThrow({ where: { id: claim } });
       const event = (await funding(tx))[0];
       const request = (await requests(tx))[0];
@@ -410,7 +432,7 @@ export function operationsPayout(
         payer,
         platformSuffix: grant.platform.slice(-4),
         fundingCents: fundingCents ?? null,
-        ...(refresh && row && await isBound(tx) ? {refresh:await refresh.report(tx,viewer)} : {}),
+        ...(refresh && row && await isBound(tx) ? {refresh:{...await refresh.report(tx,viewer),...(monitor && {monitor})}} : {}),
         ...(request ? {
           requestedShortfall: Number(request.shortfall),
           requestRecord: {

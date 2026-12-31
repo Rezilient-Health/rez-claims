@@ -57,6 +57,16 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
       request:z.int().nonnegative().nullable(), due:z.int().nonnegative().nullable(),
     }).optional(),
     refresh:z.strictObject({
+      monitor:z.strictObject({
+        state:z.enum(['checking','current','held','unavailable']),at:z.iso.datetime().optional(),
+        cash:z.int().nonnegative().optional(),
+      }).optional(),
+      history:z.array(z.strictObject({
+        id:z.uuid(),at:z.iso.datetime(),automated:z.boolean(),cents:z.int().positive(),available:z.int().nonnegative(),
+        stage:z.enum(['requested','sending','confirmed','superseded']),reference:z.string().nullable(),
+        deposit:z.strictObject({net:z.int().nonnegative(),fee:z.int().nonnegative(),
+          refunded:z.int().nonnegative(),cleared:z.boolean(),disputed:z.boolean()}).optional(),
+      })).max(50).optional(),
       limit:z.int().positive().optional(), formula:z.enum(["restore","shortfall"]).optional(),
       target:z.int().nonnegative(), threshold:z.int().nonnegative(), initial:z.int().nonnegative(),
       open:z.strictObject({id:z.uuid(),cents:z.int().positive(),sending:z.boolean(),correctable:z.literal(true).optional(),

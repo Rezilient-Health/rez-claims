@@ -83,6 +83,9 @@ export async function paymentRuntime(
   assistant?: SetupAssistant,
   stripe?: { read(): unknown; open(settings: OperationsGrant & {reference:string}, cents:number): OperationsGateway },
 ) {
+  if (env.CLAIMS_FUNDING_MONITOR !== undefined &&
+      (env.CLAIMS_FUNDING_MONITOR !== 'on' || env.CLAIMS_OPERATIONS_STRIPE !== 'test'))
+    throw Error('INVALID_PAYMENT_CONFIGURATION');
   if (env.CLAIMS_OPERATIONS_STRIPE !== undefined &&
       (env.CLAIMS_OPERATIONS_STRIPE !== 'test' || !stripe || !env.CLAIMS_PAYMENT_REGISTRY))
     throw Error('INVALID_PAYMENT_CONFIGURATION');
@@ -136,7 +139,20 @@ export async function paymentRuntime(
       d.profile.id === b.id && d.profile.account === b.account))) throw mismatch();
     const setup = paymentSetup(url, definitions, (viewer, org) =>
       org === organization && (viewer.role === 'admin' || viewer.role === 'finance'), assistant, group);
-    return { ...setup, async close() { await Promise.all([setup.close(), db.$disconnect()]); } };
+    // Server-owned, opt-in polling continues with no open browser. No payment
+    // command, employee session or confirmation is available to this timer.
+    let running: Promise<void> | undefined;
+    function tick() {
+      running ??= setup.monitorFunding().finally(() => { running = undefined; });
+      return running;
+    }
+    const timer = env.CLAIMS_FUNDING_MONITOR === 'on' ? setInterval(tick, 60000).unref() : undefined;
+    if (timer) void tick();
+    return { ...setup, async close() {
+      clearInterval(timer);
+      await running;
+      await Promise.all([setup.close(), db.$disconnect()]);
+    } };
   } catch (error) {
     await db.$disconnect();
     throw error;
