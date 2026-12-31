@@ -688,7 +688,7 @@ export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, er
         <strong>Handoff requires review</strong>
         <CommandAlert error={error} grouped={false} />
       </> : confirming ? <>
-        <p>Send this claim to the Operations alerts queue? The hold will remain in place.</p>
+        <p>Send this claim to the Operations work queue? The hold will remain in place.</p>
         <button className="claim-button primary" disabled={disabled} onClick={flag}>{disabled ? 'Checking handoff…' : 'Confirm handoff'}</button>
         <button disabled={disabled} className="claim-button" onClick={() => confirm(false)}>Cancel</button>
       </> : <>

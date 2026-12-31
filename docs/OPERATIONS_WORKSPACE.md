@@ -6,6 +6,17 @@ Use the main header to change workspaces. On narrow screens, open the workspace 
 
 Open **Settings → Developer tools → Local claims** to manage synthetic runs.
 
+## Approval referrals
+
+Open **Operations → Flagged for Operations** to see unresolved approval audits that Finance has handed off, oldest first. Each row shows the claim, run and referral time. Finance can also open **View Operations queue** from the flagged claim. Viewing the queue does not grant review permissions.
+
+Select the claim as Operations and choose **Locate signed records**. Compare the original actor, revision and time for each missing handoff.
+
+- **Original records located** prepares an internal verification request. Once the audit administrator confirms correction, recheck the records.
+- **Missing or conflicting records** prepares an escalation for the Operations lead to consider a new review. A draft does not send a message or clear a hold.
+
+Refresh the queue after correction. The referral leaves the queue when the approval audit passes. Separate bank and remittance exceptions still require their own checks.
+
 ## Finance payment runs
 
 Open Finance and choose a funded local run. **Payment runs → Select claims** shows approved unpaid items on supported local routes. Compare the obligations and remaining balance, then review the selection. After reservation, **Review release** opens the saved group. Follow any claim link to check payout and remittance evidence. Use [the Finance walkthrough](PAYMENT_REHEARSAL.md#selected-finance-runs) for recovery steps. Stripe payments retain individual controls.

@@ -278,6 +278,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   });
   const data = index.data;
   const rows = data?.rows ?? [];
+  const referrals = tab === 'Overview' ? rows.filter(r => r.approvalAuditIssue && r.auditReferredAt)
+    .sort((a,b) => Date.parse(a.auditReferredAt!) - Date.parse(b.auditReferredAt!)) : [];
   const mixed = useMixedAssignments(data?.role);
   const mixedCount = mixed.allowed && mixed.query.isSuccess ? mixed.query.data.rows.length : 0;
   const connectionPage = tab === 'Settings' && params.get('section') === 'payments' && paymentIntegrations &&
@@ -735,6 +737,17 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       {tab === 'Activity' && <Queue activity role={role} />}
       {tab === 'Overview' && (
         <>
+          <section className="panel" aria-label="Operations work queue" id="referrals">
+            <h2>Flagged for Operations{!stale && ' · ' + referrals.length}</h2>
+            {stale ? <p>Refresh to verify outstanding referrals.</p> : !referrals.length
+              ? <p>No approval audits awaiting Operations.</p>
+              : <div className="operations-claims">
+                {referrals.map(row => <ClaimEvent key={row.id} row={row} at={row.auditReferredAt!}>
+                  <span className="claim-event-title">Review approval evidence</span>
+                  <span className="claim-event-work">Flagged by Finance · {row.type} · Run {short(row.batch)}</span>
+                </ClaimEvent>)}
+              </div>}
+          </section>
           <div className="cards">
             {metrics.map(([label, value, to], i) => (
               <Link className={'card tone' + [1, 0, 2, 3][i]} key={label} to={path(to)}>

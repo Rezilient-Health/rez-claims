@@ -325,6 +325,15 @@ await browserSandbox((lab) =>
       assert.equal(await button('Flag for Operations').count(), 0);
       assert.equal(await button('Initiate payout').count(), 0);
       await checkPhonePanel(page, hold);
+      await hold.getByRole('link', { name: 'View Operations queue' }).tap();
+      const referrals = page.getByRole('region', { name: 'Operations work queue' });
+      const referral = referrals.getByRole('link').filter({ hasText: second.id.slice(0,8).toUpperCase() });
+      await referral.waitFor({ timeout: 8000 });
+      await checkPhonePanel(page, referrals);
+      await referral.tap();
+      await page.getByText('Back to Operations', {exact: true}).waitFor({ timeout: 8000 });
+      await openActions();
+      await hold.waitFor();
       await alterRejection('MISSING', 'RESERVE');
       // A fresh read can remove the resolved blocker in-place, even without a
       // claim revision change. The separate payout rejection still needs Finance.
@@ -336,6 +345,9 @@ await browserSandbox((lab) =>
       assert.equal(attempts, priorAttempts);
       assert.deepEqual(await auditAlerts(), ['Bank payout rejected']);
       assert.deepEqual(await work('APPROVAL_AUDIT_CONFLICT'), []);
+      await page.goto(root + '/operations');
+      await referrals.getByText('No approval audits awaiting Operations.').waitFor({timeout:8000});
+      assert.equal(await referral.count(), 0);
       for (const [claim, title] of [
         [first, 'Check bank confirmation'],
         [second, 'Review rejected payout'],

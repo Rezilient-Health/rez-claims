@@ -95,9 +95,11 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
       }
     },
   });
+  const queueLink = <Link className="claim-button operations-referral" to="/operations?tab=Overview&view=All+teams#referrals">View Operations queue</Link>;
   if (handoffOnly(claim) && !reviewing && sent) return <>
     <h3>Flagged for Operations</h3>
     <p>The signed handoff is awaiting Operations review. {holdMessage(claim)}</p>
+    {queueLink}
   </>;
   if (handoffOnly(claim) && !sent) return <>
     <h3>Signed handoff unverified</h3>
@@ -169,6 +171,7 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
   if (!reviewing) return <>
     <h3>{owner} review pending</h3>
     <p>{owner} must verify {records}. {holdMessage(claim)}</p>
+    {sent && queueLink}
     {children}
     <button className="claim-button" onClick={inspect}>View audit trail</button>
   </>;
