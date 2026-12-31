@@ -391,7 +391,19 @@ export function FileDetail({
                 {'duplicateOf' in row && row.duplicateOf ? (
                   <p>Duplicate file · No new response. Review the original receipt.</p>
                 ) : (
-                  <MixedResponses status={claim.intake.status} />
+                  <>
+                    <MixedResponses status={claim.intake.status} />
+                    {claim.intake.status === 'held' && (
+                      <section className="receipt-eligibility" aria-label="Wrong payer review">
+                        <small>Benefits &amp; Claims · Before acceptance</small>
+                        <strong>Check payer routing</strong>
+                        <span>A 999 confirms syntax only. Check dated membership, dependents, group routing and feed freshness.</span>
+                        <span>Request missing evidence. A coverage gap alone cannot establish a wrong payer.</span>
+                        <button type="button" className="routing-gate" disabled>277CA rejection</button>
+                        <small>Unavailable until Integration confirms the rejection policy with WakeMed and FinThrive. Hold payment and the 835.</small>
+                      </section>
+                    )}
+                  </>
                 )}
                 {claim.specialistHold && <ReceiptHold review={claim.specialistHold} />}
                 {claim.priorRequests && <FollowupHistory entries={claim.priorRequests} />}

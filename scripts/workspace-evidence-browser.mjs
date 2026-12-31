@@ -1,3 +1,4 @@
+import { responseDecision } from '@rez-claims/domain/review-readiness';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { chromium } from 'playwright';
@@ -15,6 +16,23 @@ await browserSandbox((lab) =>
     let web;
     try {
       await store.command({ action: 'approve', id: claim.id, version: claim.version }, 'reviewer');
+      const [run] = await store.list(undefined,batch);
+      for(const c of run.claims){
+        const result = responseDecision(run,c.id);
+        assert.ok(result.owner && result.next);
+        assert.equal(result.sendAllowed,false);
+        assert.equal(result.paymentAllowed,false);
+        if(c.claim==='REJECTED') assert.equal(result.status,'No 835 due',c.scenario);
+        if(c.claim==='HELD') assert.equal(result.status,'835 on hold',c.scenario);
+        if(c.scenario==='unlisted') assert.equal(result.owner,'Pricing');
+        if(c.scenario==='zero-pay') assert.equal(result.owner,'Benefits & Claims');
+        if(c.scenario==='ineligible') assert.equal(result.owner,'Benefits');
+      }
+      for(const [error,team] of [['submissionIssue','Operations'],['bankIssue','Finance'],['approvalAuditIssue','Finance'],['responseIssue','Integration']]){
+        const copy = structuredClone(run);
+        copy.claims.find(c=>c.id===claim.id)[error]=true;
+        assert.equal(responseDecision(copy,claim.id).owner,team);
+      }
       api.listen(0, '127.0.0.1');
       await once(api, 'listening');
       web = await preview({
@@ -149,6 +167,19 @@ await browserSandbox((lab) =>
       assert.equal(await page.evaluate(() => window.staleReceipt), false);
       await page.getByText(claim.receipt, { exact: true }).waitFor();
 
+      for (const width of [320,768,1440]) {
+        await page.setViewportSize({width,height:800});
+        await page.goto(root + '/runs?batch=' + batch + '&claim=' + claim.id);
+        await page.locator('.review-checks summary').tap();
+        await button('Claim response and plan').tap();
+        const decision = page.getByRole('region',{name:'Claim response evidence'});
+        await decision.getByText('835 pending',{exact:true}).waitFor();
+        await decision.getByText(/CLM02/).waitFor();
+        await decision.scrollIntoViewIfNeeded();
+        assert.ok(await decision.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.PLAN_SHOTS) await decision.screenshot({path:process.env.PLAN_SHOTS+'decision-'+width+'.png'});
+      }
+      await page.setViewportSize({width:320,height:760});
       const downloads = [];
       page.on('download', (item) => downloads.push(item.suggestedFilename()));
       await page.goto(root + '/runs?batch=' + batch);

@@ -314,6 +314,15 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await dialog.locator('summary').nth(2).tap();
       await dialog.locator('summary').nth(1).tap();
       await response.getByText('Awaiting reviewer decision').waitFor();
+      const gate = dialog.locator('details[open]').getByRole('region',{name:'Wrong payer review'});
+      assert.ok(await gate.getByRole('button',{name:'277CA rejection'}).isDisabled());
+      for (const width of [1440,768,320]) {
+        await page.setViewportSize({width,height:840});
+        await gate.scrollIntoViewIfNeeded();
+        assert.ok(await gate.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.PLAN_SHOTS) await gate.screenshot({path:process.env.PLAN_SHOTS+'route-'+width+'.png'});
+      }
+      await page.setViewportSize(initial);
       await dialog.locator('summary').nth(1).tap();
       await dialog.locator('summary').first().tap();
       await response.getByText('Intake passed', {exact:true}).waitFor();

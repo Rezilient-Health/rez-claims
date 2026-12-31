@@ -1,6 +1,6 @@
 import { percentageCents } from './percentage.js';
 import { reviewEvidenceIssues, paymentRegister, pendingRemittanceReply } from '@rez-claims/contracts';
-import { pilotEvidence } from './pilotEvidence.js';
+import { pilotEvidence, pilotFollowUp } from './pilotEvidence.js';
 import { syntheticPreparer } from './reservationEvidence.js';
 import {
   exchangeScenarios,
@@ -351,4 +351,131 @@ export function manualRemittance(batch: LocalRuns[number]) {
     return result('Verified locally', 'Compare the sample files and record independent review');
   });
   return { cases, partnerAcceptance: 'Pending' as const, partnerChecks };
+}
+
+// Explain the existing record without granting permission to write or resend a response.
+export function responseDecision(batch: LocalRuns[number], id: string) {
+  const row = reviewReadiness(batch).rows.find((r) => r.claim.id === id);
+  const result = (status: string, owner: string, next: string) =>
+    ({ status, owner, next, sendAllowed: false, paymentAllowed: false }) as const;
+  const verify = result(
+    '835 withheld',
+    'Operations',
+    'Verify the original submission and intake history.',
+  );
+  if (!row || batch.claims.filter((c) => c.id === id).length !== 1) return verify;
+  const c = row.claim;
+  const documents = c.documents.filter((d) => d.kind === '835');
+  if (
+    c.submissionIssue ||
+    c.patientLinkProblems?.length ||
+    c.acknowledgmentIssue ||
+    c.acknowledgmentProblems?.length ||
+    c.referenceIssues?.length ||
+    (!c.submission && !(c.scenario === 'bad-isa' && c.claim === 'REJECTED'))
+  )
+    return verify;
+  if (
+    c.approvalAuditIssue ||
+    c.bankIssue ||
+    (c.bankDispatch && c.bankDispatch.state !== 'ACCEPTED') ||
+    c.events.some((e) => e.action === 'PAYMENT_RETURNED')
+  )
+    return result(
+      'Payment review',
+      'Finance',
+      'Check approval, reservation and bank evidence. Preserve prior responses.',
+    );
+  if (
+    c.responseIssue ||
+    c.serviceReviewIssue ||
+    c.responseProblem ||
+    c.missingAcceptance ||
+    documents.length > 1 ||
+    (c.remit === 'NONE') !== (documents.length === 0)
+  )
+    return result(
+      'Check 835 history',
+      'Integration',
+      'Compare the original file and response journal before any retry.',
+    );
+  if (!row.accepted) {
+    if (
+      c.claim !== 'REJECTED' ||
+      !c.documents.some(d => ['TA1', '277CA', '999'].includes(d.kind) &&
+        d.acknowledgment?.accepted === false && d.acknowledgment.receipt === c.receipt &&
+        d.acknowledgment.kind === d.kind && d.sent && !d.failed && d.sha256) ||
+      c.payment !== 'NONE' ||
+      documents.length ||
+      c.events.some((e) => e.action === 'ACCEPTED_AND_QUEUED') ||
+      !c.events.some((e) => e.action === 'INTAKE_REJECTED')
+    )
+      return verify;
+    return result(
+      'No 835 due',
+      'Integration',
+      'Preserve the intake rejection and link any corrected submission.',
+    );
+  }
+  const follow = pilotFollowUp(c, batch.trigger);
+  if (follow.problems.length)
+    return result(
+      'Check previous activity',
+      c.remit === 'NONE' ? 'Finance' : 'Integration',
+      follow.problems.join(' · '),
+    );
+  if (documents.length)
+    return result(
+      'Existing 835 · ' + c.remit.toLowerCase(),
+      'Integration',
+      c.remit === 'ACKNOWLEDGED'
+        ? 'Preserve the acknowledgment. Verify posting separately.'
+        : 'Track this document in Files and history. Do not generate a second response.',
+    );
+  if (c.escalated)
+    return result(
+      '835 on hold',
+      c.owner === 'PRICING' ? 'Pricing' : c.owner === 'BENEFITS' ? 'Benefits' : 'Claims Review',
+      'Record the outstanding specialist finding and recheck the original hold.',
+    );
+  if (row.evidenceConflict || c.comparisonIssue || c.reassessmentPending) return verify;
+  if (!c.review?.eligible)
+    return result(
+      '835 on hold',
+      'Benefits',
+      'Verify dated coverage and routing. Preserve acceptance while investigating any correction.',
+    );
+  if (c.review.lines.some((line) => line.rate == null) || c.review.total == null)
+    return result(
+      '835 on hold',
+      'Pricing',
+      'Verify the dated schedule entry. A missing rate cannot establish zero payment or denial.',
+    );
+  if (!c.review.total)
+    return result(
+      '835 on hold',
+      'Benefits & Claims',
+      'Confirm the plan provision and reason for zero before disposition. No automatic denial.',
+    );
+  if (c.claim === 'HELD') {
+    if (c.reasons.includes('POTENTIAL_DUPLICATE'))
+      return result('835 on hold', 'Claims Review', 'Compare both submissions and record whether these are separate encounters.');
+    if (c.scenario === 'below-rate')
+      return result('835 on hold', 'Pricing', 'Compare the charge with the allowance and confirm the applicable billing policy.');
+    return result('835 on hold', 'Claims Review', 'Review the flagged services and resolve the hold before disposition.');
+  }
+  if (c.claim !== 'APPROVED')
+    return result(
+      'Awaiting claim decision',
+      'Claims Review',
+      'Resolve open findings and verify the calculated amount before approval.',
+    );
+  if (row.observed !== 'Approved as priced') return verify;
+  return result(
+    '835 pending',
+    'Finance',
+    follow.next +
+      '. Recheck the approved amount at payment ' +
+      (batch.trigger === 'INITIATION' ? 'initiation.' : 'settlement.'),
+  );
 }

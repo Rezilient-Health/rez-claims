@@ -1,5 +1,9 @@
 # rez-claims
 
+**December 30 · RP-1726, RP-1727 and RP-1746 · Claim disposition · awaiting_review**
+
+[Contract comparison #494](https://github.com/Rezilient-Health/rez-claims/pull/494) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52867541127) at `936a27b2`. Review checks show the next response owner and plan evidence. The [disposition guide](docs/workflows/claim-disposition.md) separates intake rejection, held claims, zero payments and reviewed exclusions. [Synthetic drafts](docs/REMITTANCE_REVIEW.md#review-an-x221a1-disposition-draft) cannot issue payments or publish files. Integration needs partner confirmation. Policy, legal and workflow approvals remain open. Employer funding follows.
+
 **December 30 · RP-1736 · Contract pricing and benefits · awaiting_review**
 
 [Component routing #493](https://github.com/Rezilient-Health/rez-claims/pull/493) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52858695211) at `77323756`. The [contract comparison](docs/SCHEDULE_PROCESSING.md#contract-comparison-in-the-test-worker) checks reviewed terms against archived services and preserves prior payments. Finance and Benefits need to confirm methods and plan inputs. Pricing diagram approval is pending. Claims investigation and response coding follow.
