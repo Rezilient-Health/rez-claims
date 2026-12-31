@@ -1,3 +1,4 @@
+import { ResponseDecision } from './ResponseDecision.js';
 import { Link } from 'react-router-dom';
 import { DemoServiceEvidence, ServiceEvidence } from './InvestigationEvidence.js';
 import { DemoDuplicate, LocalDuplicate } from './DuplicateReview.js';
@@ -193,6 +194,10 @@ export function localChecks(batch: LocalRuns[number], id: string): Group {
   }));
   if (!row.issues.some((issue) => /intake responses|intake rejected|acknowledgment/i.test(issue)))
     rows.push({ label: 'Intake responses', detail: intake });
+  rows.push({label:'Claim response and plan', detail:<>
+    <ResponseDecision batch={batch} claim={c} />
+    {row.accepted && pricing}
+  </>});
   if (row.candidate) rows.push({ label: 'Eligibility and pricing', detail: pricing });
   rows.push({ label: 'Recorded outcome · ' + row.observed, detail: history });
   return {

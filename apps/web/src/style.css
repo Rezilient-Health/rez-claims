@@ -963,3 +963,14 @@ body[data-check-access]::before {
   line-height: 1.45;
 }
 .panel.employee-entry .claim-button { width: 100%; margin-top: 8px; }
+
+.receipt-eligibility .routing-gate:disabled {
+  min-height: 44px;
+  border: 1px solid #cad9ee;
+  border-radius: 8px;
+  background: #eff5fc;
+  color: #465e7c;
+  opacity: 1;
+  font-weight: 600;
+  cursor: not-allowed;
+}
