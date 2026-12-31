@@ -20,7 +20,7 @@ export async function transferCount(tx: Tx, key: string) {
 }
 
 export async function readPosition(tx: Tx, key: string, sample: Balance, policy: FundingPolicy,
-  demand: number, fixture: (batch:string, connection:string)=>boolean) {
+  demand: number, fixture: (batch:string, connection:string)=>boolean, rejected?:string) {
   const rows = await tx.$queryRaw<{
     id:string; batch:string; connection:string; amount:number|null; payment:string;
     sent:boolean; transferred:boolean; failed:boolean; returned:boolean
@@ -50,7 +50,7 @@ export async function readPosition(tx: Tx, key: string, sample: Balance, policy:
     JOIN sandbox_payer_batches b ON b.batch=c.batch_id WHERE b.platform_hash=${key}`;
   if (!deposit) throw Error('BANK_MISMATCH');
   const [refresh] = await tx.$queryRaw<{pending:bigint; first:boolean; disputed:boolean}[]>`
-    SELECT COALESCE(sum(r.cents) FILTER (WHERE e.stage='sending' AND COALESCE(d.cleared,false)=false),0)::bigint AS pending,
+    SELECT COALESCE(sum(r.cents) FILTER (WHERE e.stage='sending' AND r.id IS DISTINCT FROM ${rejected??null}::uuid AND COALESCE(d.cleared,false)=false),0)::bigint AS pending,
       count(*) FILTER (WHERE e.stage='confirmed')=0 AS first,
       COALESCE(bool_or(d.disputed),false) AS disputed
     FROM sandbox_payer_refresh r JOIN sandbox_refresh_events e ON e.request=r.id

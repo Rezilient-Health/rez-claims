@@ -389,7 +389,7 @@ if (import.meta.main)
           await assert.rejects(api.run('finance', init));
           const command = {
             ...init,
-            stripeAuthorization: { confirmed: true, connection: (await active()).id },
+            stripeAuthorization: { leg: "transfer", confirmed: true, connection: (await active()).id },
           };
           await api.denied('reviewer', command);
           await assert.rejects(api.run('finance', command));
@@ -413,9 +413,12 @@ if (import.meta.main)
           mock.connected = grant.amount;
           await assert.rejects(api.run('finance', { ...init, lookupOnly: true }));
           assert.equal(mock.payouts.length, 0);
+          await assert.rejects(api.run('finance', command));
+          assert.equal(mock.payouts.length, 0);
+          const payout = {...command,stripeAuthorization:{...command.stripeAuthorization,leg:'payout'}};
           const attempts = await Promise.allSettled([
-            api.run('finance', command),
-            api.run('finance', command),
+            api.run('finance', payout),
+            api.run('finance', payout),
           ]);
           assert.equal(attempts.filter((x) => x.status === 'fulfilled').length, 1);
           await assert.rejects(api.run('finance', command));
@@ -600,9 +603,11 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     if (automatic) {
       await panel.getByText(/Deposit unconfirmed/).waitFor();
       mock.delay = true;
-      const read = page.waitForResponse(r=>r.url().includes('/api/payment-integrations') && r.request().method()==='POST');
-      await button(/Check payer balance/).click();
-      assert.ok((await read).ok());
+      // Finance checks the original deposit automatically after a lost response.
+      const read = await page.waitForResponse(r=>r.url().includes('/api/payment-integrations') &&
+        r.request().method()==='POST' && r.request().postDataJSON().action==='balance');
+      assert.ok(read.ok());
+      assert.equal(mock.deposits,1);
       assert.equal(await button(/Review funding request/).count(),0);
       mock.delay = false;
       mock.pending = true;
@@ -669,7 +674,15 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     }
     await fundingPanel.getByText('Funding breakdown').click();
     await panel.getByRole('checkbox').check();
-    await button(/Authorize/).click();
+    await button(/Authorize .* transfer/).click();
+    const payout = button(/Authorize .* bank payout/);
+    await payout.waitFor();
+    assert.equal(mock.transfers.length, 1);
+    assert.equal(mock.payouts.length, 0);
+    assert.equal(await payout.isDisabled(),true);
+    assert.equal((await current()).payment,'RESERVED');
+    await panel.getByRole('checkbox').check();
+    await payout.click();
     await button(/Check and record/).waitFor();
     assert.equal(await panel.getByText(/Payout confirmed paid/).count(), 0);
     await fundingPanel.locator(':scope > dl').getByText(expected).waitFor();

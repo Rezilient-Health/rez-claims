@@ -62,6 +62,11 @@ export class PaymentRoutes {
         ready();
         return adapter.availableCents();
       },
+      async sendLeg(payment, approval) {
+        if (operation !== 'payout' || !adapter.sendLeg) throw Error('BANK_MISMATCH');
+        ready();
+        return adapter.sendLeg(payment,approval);
+      },
       async submit(payment) {
         if (operation !== 'payout') throw Error('BANK_MISMATCH');
         ready();

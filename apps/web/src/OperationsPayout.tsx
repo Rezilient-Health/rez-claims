@@ -196,16 +196,16 @@ function Instruction({
     else {
       approval = true;
       label =
-        last === 'transferred' ? 'Continue bank payout' : 'Authorize ' + money(amount) + ' payout';
+        last === 'transferred' ? 'Authorize ' + money(amount) + ' bank payout' : 'Authorize ' + money(amount) + ' transfer';
       message =
         last === 'transferred'
           ? 'Transfer received. Continue only the connected bank payout.'
-          : 'Confirm the approved amount and destination. This sends a test transfer and connected payout.';
+          : 'Transfer the approved amount to the provider’s connected account. The bank payout requires a separate confirmation.';
       command = {
         id,
         version,
         action: 'initiate',
-        stripeAuthorization: { connection: route.id, confirmed: true },
+        stripeAuthorization: { leg:last==='transferred'?'payout':'transfer', connection: route.id, confirmed: true },
       };
     }
   } else if (payment === 'INITIATED' && bankDispatch?.state === 'ACCEPTED') {
@@ -420,7 +420,7 @@ function Instruction({
       {approval && (
         <label className="ops-confirm">
           <input type="checkbox" checked={confirmed} onChange={(e) => check(e.target.checked ? confirmationKey : false)} />
-          <span>I verified the provider, funding and reimbursement.</span>
+          <span>{last==='transferred' ? 'I verified the transfer and the provider’s bank destination.' : 'I verified the provider, funding and reimbursement.'}</span>
         </label>
       )}
       {command && (

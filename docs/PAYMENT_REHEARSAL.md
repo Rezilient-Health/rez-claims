@@ -1,5 +1,11 @@
 # Payment authorization rehearsal
 
+## Organization funding
+
+Finance opens on **All organizations**. The unpaid total spans all authorized organizations. Choose an organization to see its connected funding account, policy and deposit receipt. Clear the filter to return to the full queue. Opening an individual claim resolves its own payment route regardless of the queue filter.
+
+The sandbox host binds the payer, group, account, run and claim. A patient or a shared run cannot extend that authorization. Service-date group names and IDs help find claims. Comparison groups cannot authorize payment. A conflicting verified group stops dispatch. Claims without a known organization remain visible under **Organization unverified**. Benefits & Claims checks enrollment and Integration verifies the connection. A separate payer needs its own verified account and authorization.
+
 ## Selected Finance runs
 
 Use an isolated local ledger or an enrolled fixture bank. The current selection is limited to one synthetic run account, one configured provider destination and a $5,000 test limit. Real approval limits, payment cadence and consolidated bank instructions remain unapproved. A payment run is a Finance review group. It does not define the inbound file, bank instruction or outbound 835 grouping.
@@ -83,13 +89,19 @@ flowchart TD
 
 This rehearsal does not establish custodial accounts or accept actual payer deposits. Production requires written agreement on account ownership, funding rails, segregation, reversals and approval limits. Keep dispatch disabled outside the managed sandbox.
 
+### Recovering a sandbox funding receipt
+
+Finance checks the original receipt up to three times after an unconfirmed submission in the open view. **Check payer balance** also performs a lookup. No receipt or multiple matches require investigation. Neither outcome permits a new deposit. A verified receipt must match the request, payer, gross amount, charge and balance posting. Only cleared net funds count.
+
+For an obsolete payment-method parameter, Integration must match the original provider log to the request, timestamp and idempotency key. If an earlier correction reused the key, verify that rejection separately. Only a confirmed pre-processing rejection qualifies for a scoped server attestation. Finance must review the same amount and confirm again under fresh authority. The corrected parameters use a separate stable key and the original request ID. Any uncertain result stays held. Remove the attestation after use. Before rollback, disable submission, preserve the send markers and reconcile by reference. Do not restore the old combined payout action for open transfers.
+
 ### Local single-operator sandbox
 
 For an explicitly authorized synthetic Stripe test only, the server grant can pin one local operator UUID in `sandboxOperator`. Omit it to retain independent review. The same operator can confirm setup in the Integration and Finance views, approve the claim in Claims Review, then check the payer balance and reserve in Finance. Verify the destination and confirm the payout separately. The reservation records `STRIPE_SINGLE_OPERATOR` with the operator, claim and connection. Changing the operator changes the connection fingerprint. Group reservations and other payment routes retain their existing rules. Keep external delivery off. A locally published 835 proves only the local archive step.
 
 ### Process and verify
 
-Claims Review confirms the 837 and rate and approves the claim. By default a different Finance employee opens **Operations → Finance → Payments → View payment**. Match the schedule, payable, employer balance, recipient and test bank before reserving. Check the independent verification box and authorize. One transfer funds the connected account. A separate payout sends the same amount to its test bank. Only opaque references, payment amounts, currency and destination information leave the service.
+Claims Review confirms the 837 and rate and approves the claim. By default a different Finance employee opens **Operations → Finance → Payments → View payment**. Match the schedule, payable, employer balance, recipient and test bank before reserving. Confirm the provider and select **Authorize transfer** for the displayed amount. The transfer funds the connected account. The claim stays reserved. Verify the transfer and destination, then separately confirm **Authorize bank payout** for the same amount. An old confirmation cannot authorize the next step. Only opaque references, payment amounts, currency and destination information leave the service.
 
 Confirm transfer and payout references separately. A pending payout stays in flight. **Check and record settlement** performs a fresh provider lookup and requires paid status, amount and reference agreement. Inspect the linked 835 under the run's initiation or settlement policy. Reconcile after acknowledgment. Epic posting and external pickup need independent evidence.
 
@@ -97,7 +109,7 @@ Confirm transfer and payout references separately. A pending payout stays in fli
 | --- | --- |
 | Missing or changed binding, stale approval or insufficient funds | Keep the hold. Integration verifies configuration and Finance rechecks funding. |
 | Lost response | Check status using the original reference. A missing reply never authorizes another send. |
-| Confirmed transfer without a payout attempt | Wait for connected funds. Confirm **Continue bank payout** to finish only the second leg. |
+| Confirmed transfer without a payout attempt | Wait for connected funds. Confirm **Authorize bank payout** to finish only the second leg. |
 | Failed, canceled, reversed or conflicting evidence | Stop and compare provider history with the ledger. No automatic refund, return posting or replacement. |
 | Rollback | Set authorization false and retain the same grant identity and database for lookup. Disable the connection to stop all access. Reconcile outstanding attempts before reconnecting. |
 

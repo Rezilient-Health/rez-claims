@@ -139,7 +139,7 @@ export function paymentSetup(
         const stripe = p.stripe;
         if (!stripe || !p.enabled() || !p.capabilities.includes('funding')) throw mismatch();
         await db.$transaction(async tx=>{ await lock(tx,p.account); await validate(tx); });
-        const observation = await stripe.requestEvidence();
+        const observation = await stripe.requestEvidence(cmd.correctRejected ? cmd : undefined);
         await db.$transaction(async tx=>{
           await lock(tx,p.account);
           await validate(tx);
@@ -328,6 +328,11 @@ export function paymentSetup(
       kind: client.kind,
       async availableCents() { await check(); return client.availableCents(); },
       async lookup(payment) { await check(); return client.lookup(payment); },
+      async sendLeg(payment,approval) {
+        await check();
+        if (!client.sendLeg) throw mismatch();
+        return client.sendLeg(payment,approval);
+      },
       async submit(payment) { await check(); return client.submit(payment); },
     };
   }

@@ -52,7 +52,10 @@ export async function submitReserved(bank: BankPort, payment: Payout) {
 }
 
 export type SyntheticClaimBank = BankPort & { readonly kind: 'loopback-claims-bank' };
-export type ClaimRoute = SyntheticClaimBank | (BankPort & { readonly kind: 'stripe-connect-test' });
+export type LegApproval = Readonly<{leg:'transfer'|'payout'; employeeId:string; active:()=>Promise<boolean>}>;
+export type ClaimRoute = (SyntheticClaimBank | (BankPort & { readonly kind: 'stripe-connect-test' })) & {
+  sendLeg?(payment:Payout, approval:LegApproval):Promise<BankRecord|null>;
+};
 export type BankStep = 'inspect' | 'authorize' | BankRecord | { unmatched: BankRecord };
 export type PreparedPayout = { payment: Payout; pending: boolean };
 
@@ -61,7 +64,7 @@ export type PreparedPayout = { payment: Payout; pending: boolean };
 export async function dispatchReserved(
   bank: ClaimRoute,
   run: (step: BankStep) => Promise<PreparedPayout | undefined>,
-  continuePayout = false,
+  approval?: LegApproval,
 ) {
   if (bank.kind !== 'loopback-claims-bank' && bank.kind !== 'stripe-connect-test') throw Error('INVALID_TEST_BANK');
   const prepared = await run('inspect');
@@ -80,6 +83,10 @@ export async function dispatchReserved(
     !payment.clientReference.trim()
   )
     throw Error('INVALID_RESULT');
+  const stripe = bank.kind === 'stripe-connect-test';
+  if (approval && (!stripe || !bank.sendLeg || !approval.employeeId ||
+      approval.leg !== (pending ? 'payout' : 'transfer'))) throw Error('BANK_MISMATCH');
+  if (stripe && !pending && !approval) throw Error('BANK_AUTHORIZATION_MISSING');
   let result = await bank.lookup(payment);
   if (!pending) {
     if (result !== null) {
@@ -92,19 +99,24 @@ export async function dispatchReserved(
     if (!Number.isSafeInteger(funds) || funds < 0) throw Error('INVALID_BALANCE');
     if (funds < payment.amountCents) throw Error('AWAITING_FUNDS');
     await run('authorize');
+    if (approval) {
+      // A transfer leaves the claim reserved until a separate payout decision.
+      await bank.sendLeg!(payment,approval);
+      return;
+    }
     try {
       result = await bank.submit(payment);
     } catch {
       result = await bank.lookup(payment).catch(() => null);
     }
   }
-  if (pending && !result && continuePayout && bank.kind === 'stripe-connect-test') {
+  if (pending && !result && approval) {
     const checked = await run('inspect');
     if (!checked?.pending || checked.payment.clientReference !== payment.clientReference ||
         checked.payment.amountCents !== payment.amountCents) throw Error('BANK_MISMATCH');
     // A continuation can only finish a previously recorded transfer. The adapter
     // enforces a unique, durable send marker for each leg of the instruction.
-    result = await bank.submit(payment);
+    result = await bank.sendLeg!(payment,approval);
   }
   if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
   const verified = verifiedBankRecord(payment, result);
