@@ -10,6 +10,7 @@ const base = z.strictObject({
 export const PaymentSetupCommand = z.union([
   base.extend({action:z.literal('balance'), readiness:z.literal(true).optional()}),
   base.extend({action:z.literal('request_funding'), cents:z.int().positive()}),
+  base.extend({action:z.literal('refresh_funds'),request:z.uuid(),cents:z.int().min(50).max(1000000)}),
   base.extend({action:z.literal('fund'), cents:z.int().min(50).max(500000)}),
   base.extend({ action: z.enum(['connect', 'test', 'disable', 'reconnect', 'select']) }),
   base.extend({action:z.literal('verify'), automatic:z.literal(true)}),
@@ -54,6 +55,12 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
       available:z.int().nonnegative().nullable(), shortage:z.int().nonnegative().nullable(),
       request:z.int().nonnegative().nullable(), due:z.int().nonnegative().nullable(),
     }).optional(),
+    refresh:z.strictObject({
+      target:z.int().nonnegative(), threshold:z.int().nonnegative(), initial:z.int().nonnegative(),
+      open:z.strictObject({id:z.uuid(),cents:z.int().positive(),sending:z.boolean(),
+        allowed:z.boolean(),due:z.iso.datetime(),recipients:z.array(z.string())}).nullable(),
+      lastReference:z.string().nullable(),
+    }).optional(),
     requestRecord:z.strictObject({
       id:z.uuid(),due:z.iso.datetime(),recipients:z.array(z.enum(['finance','admin'])),needsSecond:z.boolean(),
     }).optional(),
@@ -90,7 +97,7 @@ export const paymentChecks = [
   ['settlement', 'Settlement'], ['returns', 'Returns'],
 ] as const;
 
-type Step = Exclude<PaymentSetupCommand['action'], 'disable'|'fund'|'balance'|'request_funding'>;
+type Step = Exclude<PaymentSetupCommand['action'], 'disable'|'refresh_funds'|'fund'|'balance'|'request_funding'>;
 const steps: Record<PaymentSetupBoard[number]['status'], Step | null> = {
   new: 'connect', disabled: 'reconnect', failed: 'test', connected: 'test',
   tested: 'verify', verified: 'select', selected: null,
@@ -198,6 +205,7 @@ export const OperationsGrant = z.strictObject({
   amount: z.int().positive().max(500000), authorized: z.boolean(),
   payer: z.string().regex(/^[A-Za-z][A-Za-z0-9 .-]{1,45}$/),
   fundingPolicy: z.strictObject({
+    sandboxLimit:z.int().min(50).max(1000000).optional(),
     initial:z.int().nonnegative(), target:z.int().nonnegative(),threshold:z.int().nonnegative(),
     formula:z.enum(['restore','shortfall']),maxAgeMs:z.int().positive().max(300000),
     noticeMs:z.int().nonnegative().max(86400000), recipients:z.array(z.enum(['finance','admin'])).min(1).max(2),

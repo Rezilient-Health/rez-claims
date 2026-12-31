@@ -14,10 +14,10 @@ test('only unposted reservations reduce cleared cash and pending deposits cannot
     {...reserved,claim:'four',state:'returned'}]});
   assert.equal(summary.available,7500);
   assert.equal(summary.shortage,5000);
-  assert.equal(summary.request,25000);
+  assert.equal(summary.request,12500);
   assert.equal(summary.due,1300);
   assert.equal(payerPosition({...input,policy:{...policy,formula:'shortfall'}}).request,5000);
-  assert.equal(payerPosition({...input,firstDeposit:true}).request,55000);
+  assert.equal(payerPosition({...input,firstDeposit:true,cash:0,obligations:[]}).request,50000);
   const pending=payerPosition({...input,pending:25000});
   assert.equal(pending.request,null);
   assert.equal(pending.available,7500);
@@ -36,4 +36,15 @@ test('reject mixed employers, duplicate claims, unsafe amounts, future evidence 
      {policy:{...policy,recipients:[]}}]){
     assert.throws(()=>payerPosition({...input,...data}));
   }
+});
+
+test('WakeMed replenishes below the minimum or when an approved claim exceeds available funds',()=>{
+  const forecast = (cash:number,demand=12500) => payerPosition({...input,obligations:[],cash,demand,
+    firstDeposit:true,policy:{...policy,initial:1000000,target:1000000,threshold:250000}}).request;
+  assert.equal(forecast(0),1000000);
+  assert.equal(forecast(249999),750001);
+  assert.equal(forecast(250000),0);
+  assert.equal(forecast(380000,400000),620000);
+  assert.equal(forecast(380000,1100000),720000);
+  assert.equal(forecast(1000000),0);
 });

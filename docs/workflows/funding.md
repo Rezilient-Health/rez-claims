@@ -126,10 +126,22 @@ SF -->|No| K
 SF -->|Yes| Approved[Claims Review approves calculated payable]
 Approved --> Workspace[Finance opens approved claim from its queue or continues in claim review]
 Workspace --> VerifyPayer[Verify payer account and test bank alongside claim evidence]
-VerifyPayer --> PayerReady{Payer balance covers claim?}
+VerifyPayer --> Fresh{Fresh payer balance and known obligations?}
+Fresh -->|No| SH
+Fresh -->|Yes| Trigger{Below threshold or approved claim exceeds available funds?}
+Trigger -->|Yes| Request[Create or reuse one payer request. Exclude pending deposits and deduct reservations once]
+Request --> Limit{Within approved sandbox cap?}
+Limit -->|No| Escalate[Finance reviews the shortfall and authority. No automatic debit]
+Limit -->|Yes| Deposit
+Trigger -->|No or no refresh policy| PayerReady{Payer balance covers claim?}
 PayerReady -->|No| Deposit{Explicit sandbox funding allowance and explicit Finance confirmation?}
 Deposit -->|No| K
-Deposit -->|Yes| AddTest[Record one request. Submit test card funding once]
+Deposit -->|Yes| Recheck{Same payer, policy, request and amount after balance check?}
+Recheck -->|No| VerifyPayer
+Recheck -->|Yes| AddTest[Record attempt. Submit test card funding once]
+AddTest -->|Response lost| Lookup[Check original request in Stripe without resending]
+Lookup -->|Unique verified receipt| FundProof
+Lookup -->|Missing or ambiguous| SH
 AddTest --> FundProof{Confirmed test receipt and sufficient available balance?}
 FundProof -->|No| SH
 FundProof -->|Yes| SR[Finance reserves employer funds]

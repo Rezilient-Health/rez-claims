@@ -57,10 +57,12 @@ export function wire(grant) {
     else if (path === 'payment_intents') {
       assert.equal(connected, null);
       assert.equal(body.get('payment_method'), 'pm_card_bypassPending');
-      assert.equal(body.get('amount'), String(grant.fundingCents));
-      assert.ok(headers.get('Idempotency-Key').endsWith('-fund'));
+      const deposit = grant.fundingPolicy ? 1000000 : grant.fundingCents;
+      assert.equal(body.get('amount'), String(deposit));
+      if (grant.fundingPolicy) assert.equal(headers.get('Idempotency-Key'),'refresh-'+body.get('metadata[funding]'));
+      else assert.ok(headers.get('Idempotency-Key').endsWith('-fund'));
       assert.equal(state.deposits++, 0);
-      state.funds = grant.fundingCents;
+      state.funds = deposit;
       data = {
         object: 'payment_intent',
         livemode: false,
@@ -71,6 +73,15 @@ export function wire(grant) {
         id: 'pi_Funded1',
         metadata: { funding: body.get('metadata[funding]') },
       };
+      if (grant.fundingPolicy) {
+        state.lostReceipt = data;
+        throw Error('Lost deposit response');
+      }
+    } else if (path === 'payment_intents/search') {
+      assert.equal(body, undefined);
+      assert.equal(connected, null);
+      assert.ok(new URL(url).searchParams.get('query').includes(state.lostReceipt.metadata.funding));
+      data = {object:'search_result',has_more:false,data:state.delay ? [] : [state.lostReceipt]};
     } else if (path === 'balance')
       data = {
         object: 'balance',
@@ -153,7 +164,10 @@ if (import.meta.main)
           amount: c.review.total,
           billingNpi: c.submission.billingNpi,
           payer: 'WakeMed',
-          fundingCents: c.review.total + 500,
+          ...(scenario==='facility' && process.env.CLAIMS_PAYOUT_BROWSER==='1'
+            ? {fundingPolicy:{initial:1000000,target:1000000,threshold:250000,formula:'restore',maxAgeMs:120000,
+                approvals:1,noticeMs:3600000,recipients:['finance'],sandboxLimit:1000000}}
+            : {fundingCents:c.review.total+500}),
           authorized: true,
           key: 'sk_test_' + 'x'.repeat(24),
           email: 'fixture@rezilienthealth.com',
@@ -218,6 +232,28 @@ if (import.meta.main)
             });
           }
           assert.equal((await active()).status, 'selected');
+          if (grant.fundingPolicy) {
+            const row = await active();
+            const verify = {action:'balance',confirmed:true,account:batch,connection:row.id,
+              revision:row.revision,profileRevision:row.profileRevision};
+            const submit = (cmd,actor=finance)=>registry.access(actor,async()=>true,cmd);
+            const checks = await Promise.all([submit(verify),submit(verify)]);
+            const ids = checks.map(rows=>rows.find(x=>x.stripe).stripe.refresh.open.id);
+            assert.equal(ids[0],ids[1]);
+            const approve = {...verify,action:'refresh_funds',request:ids[0],cents:1000000};
+            await assert.rejects(submit(approve,admin), /ROLE_DENIED/);
+            await assert.rejects(submit({...approve,cents:999999}));
+            await assert.rejects(submit({...approve,cents:1000001}));
+            mock.funds = 300000;
+            await assert.rejects(submit(approve));
+            await submit(verify);
+            assert.equal((await active()).stripe.refresh.open,null);
+            mock.funds = 0;
+            await submit(verify);
+            assert.notEqual((await active()).stripe.refresh.open.id,ids[0]);
+            await assert.rejects(submit(approve));
+            assert.equal(mock.deposits,0);
+          }
           if (process.env.CLAIMS_PAYOUT_BROWSER === '1') {
             await browserFlow(api, batch, id, mock, current, worker, scenario);
             return;
@@ -503,18 +539,40 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     await setupHistory.getByText('Finance · Readiness verified', {exact: true}).waitFor();
     await page.goto(paymentUrl);
     await button(/Check payer balance/).click();
-    await button(/Request funding/).click();
-    await panel.getByText(/Funding request recorded/).waitFor();
-    assert.equal(mock.deposits, 0);
-    await page.reload();
-    await panel.getByText(/Funding request recorded/).waitFor();
-    assert.equal(await button(/Request funding/).count(), 0);
-    await button(/Fund test account/).click();
-    await capture('fund');
-    await button(/Cancel/).click();
-    assert.equal(mock.deposits, 0);
-    await button(/Fund test account/).click();
+    const automatic = scenario==='facility';
+    if (automatic) {
+      await panel.getByText('Funding request · $10,000.00').waitFor();
+      assert.equal(mock.deposits,0);
+      await button(/Review funding request/).click();
+      await capture('refresh');
+      await button(/Cancel/).click();
+      await page.reload();
+      await button(/Review funding request/).click();
+      assert.equal(mock.deposits,0);
+    } else {
+      await button(/Request funding/).click();
+      await panel.getByText(/Funding request recorded/).waitFor();
+      assert.equal(mock.deposits, 0);
+      await page.reload();
+      await panel.getByText(/Funding request recorded/).waitFor();
+      assert.equal(await button(/Request funding/).count(), 0);
+      await button(/Fund test account/).click();
+      await capture('fund');
+      await button(/Cancel/).click();
+      assert.equal(mock.deposits, 0);
+      await button(/Fund test account/).click();
+    }
     await button(/Confirm test funding/).click();
+    if (automatic) {
+      await panel.getByText(/Deposit unconfirmed/).waitFor();
+      mock.delay = true;
+      const read = page.waitForResponse(r=>r.url().includes('/api/payment-integrations') && r.request().method()==='POST');
+      await button(/Check payer balance/).click();
+      assert.ok((await read).ok());
+      assert.equal(await button(/Review funding request/).count(),0);
+      mock.delay = false;
+      await button(/Check payer balance/).click();
+    }
     await panel.getByText(/Test funding confirmed/).waitFor();
     assert.equal(mock.deposits, 1);
     assert.equal(mock.transfers.length, 0);
@@ -526,7 +584,8 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     await button(/Authorize/).waitFor();
     const fundingPanel = page.getByRole('region', { name: 'Payer funding' });
     await fundingPanel.getByText('Projected after transfer').waitFor();
-    assert.equal(await fundingPanel.locator(':scope > dl dd').last().innerText(), '$5.00');
+    const expected = automatic ? new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((1000000-(await current()).review.total)/100) : '$5.00';
+    assert.equal(await fundingPanel.locator(':scope > dl dd').last().innerText(), expected);
     await fundingPanel.getByText('Funding breakdown').click();
     const breakdown = fundingPanel.locator('details');
     assert.equal(await breakdown.getByText('Reserved',{exact:true}).locator('..').locator('dd').innerText(),
@@ -543,7 +602,7 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     await button(/Authorize/).click();
     await button(/Check and record/).waitFor();
     assert.equal(await panel.getByText(/Payout confirmed paid/).count(), 0);
-    await fundingPanel.locator(':scope > dl').getByText('$5.00').waitFor();
+    await fundingPanel.locator(':scope > dl').getByText(expected).waitFor();
     assert.equal(await fundingPanel.getByText('Projected after transfer').count(), 0);
     mock.payouts[0].status = 'paid';
     await button(/Check and record/).click();

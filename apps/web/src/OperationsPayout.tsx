@@ -1,4 +1,4 @@
-import { useExpiredBalance } from './PayerFunding.js';
+import { RefreshRequest, useExpiredBalance } from './PayerFunding.js';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PaymentSetupBoard, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
@@ -125,7 +125,7 @@ function Instruction({
   let command: LocalCommand | undefined;
   let approval = false;
   const short = !expired && receipt.available !== null && receipt.available < amount;
-  const needsFunds =
+  const needsFunds = !receipt.refresh &&
     claim.claim === 'APPROVED' &&
     payment === 'NONE' &&
     short &&
@@ -165,7 +165,7 @@ function Instruction({
   else if (payment === 'NONE' && (expired || receipt.available === null))
     message = 'Check this payer’s available balance before reserving funds.';
   else if (payment === 'NONE' && short)
-    message = needsFunds ? '' : 'Insufficient funds. Verify any pending deposit before continuing.';
+    message = needsFunds || receipt.refresh ? '' : 'Insufficient funds. Verify any pending deposit before continuing.';
   else if (payment === 'NONE' || payment === 'AWAITING_FUNDS') {
     if (balances.available < amount)
       message = 'Insufficient employer funds. Review funding with Finance.';
@@ -267,6 +267,7 @@ function Instruction({
             Check payer balance
           </button>
         )}
+      {payment === 'NONE' && <RefreshRequest route={route} disabled={blocked || mismatch || funding.isPending || funding.isError} />}
       {receipt.fundingRef && <p>Test funding confirmed · {receipt.fundingRef}</p>}
       {needsFunds && !receipt.position?.pending && receipt.available !== null && !receipt.requestedShortfall && (
         <div className="fund-confirm">

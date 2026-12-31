@@ -124,7 +124,7 @@ export async function paymentRuntime(
           connection === fixtureId(organization,group,batch,kind,'connection')));
       const profile: PaymentSetupProfile = {id,account,provider,organization,environment:'sandbox',
         destination:'•••• '+testBank.slice(-4),credentialRef:fixtureId(id,'credential'),
-        endpointRef:fixtureId(id,'endpoint',grant.payer,String(grant.fundingCents),...(grant.sandboxOperator ? [grant.sandboxOperator] : []),...(grant.fundingPolicy ? [JSON.stringify(grant.fundingPolicy)] : []))};
+        endpointRef:fixtureId(id,'endpoint',grant.payer,String(grant.fundingCents),...(grant.sandboxOperator ? [grant.sandboxOperator] : []))};
       definitions.push({profile,stripe:stripeRoute,bank:{id,account,adapter:stripeRoute.adapter,
         enabled:()=>true,capabilities:['funding','lookup','claimPayouts','settlement']}});
     }

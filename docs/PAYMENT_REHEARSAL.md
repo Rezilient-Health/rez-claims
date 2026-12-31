@@ -1,5 +1,18 @@
 # Payment authorization rehearsal
 
+## WakeMed sandbox funding
+
+Open **Finance → Check payer balance**. Verify the payer, Stripe account suffix and time of the check. Expand **Funding breakdown** to compare cleared cash with pending deposits, reservations, commitments, settlements and returns. A transfer already reflected by Stripe must never be subtracted twice.
+
+The WakeMed sandbox target is $10,000. A balance check opens one internal request below $2,500 available or whenever an approved claim exceeds available funds. The request covers the larger of the claim shortfall and the amount needed to restore the target. A $4,000 claim against $3,800 therefore requests $6,200. At exactly $2,500 with a $125 claim, no refresh is due. A check is required to assess the balance. There is no background debit.
+
+1. Select **Review funding request**. Check the payer and gross amount. Finance may confirm up to $10,000 per authorized sandbox request. If the request exceeds authority, escalate to Finance for review. Do not split it.
+2. **Confirm test funding** submits one test-card charge. The server rechecks authority, the current request and balance. Cancel leaves the request open. Fees may reduce the net deposit.
+3. If the response is lost, **Check payer balance** looks up the original funding reference. Missing or ambiguous results stay pending. Finance checks the original Stripe receipt before any recovery. Never resend based on an empty search.
+4. Compare the cleared Stripe balance with reservations. Only then open the approved claim, verify the payee and review the projected balance. Reserving and authorizing payment are separate user decisions. Verify the connected payout, settlement, ledger and 835 independently.
+
+The [funding diagram](workflows/funding.md) covers requests and exceptions. This test configuration establishes no custody arrangement. Production requires documented payer authority, account segregation, bank instructions, legal review, funding limits, return handling and reconciliation sign-off. No production funding policy is enabled.
+
 ## Review a claim payment
 
 1. In **Operations → Payments**, select the run. Compare **Available** in the run ledger with the amount awaiting reservation. A paused ledger requires verification before posting.

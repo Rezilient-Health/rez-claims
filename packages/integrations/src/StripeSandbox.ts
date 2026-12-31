@@ -48,7 +48,7 @@ export function stripeOperations(config: Settings & { platform: string; testBank
       config.account === config.platform || !config.testBank) throw Error('INVALID_TEST_CONFIGURATION');
   const route = stripeTransport(config, send, cents, config.platform);
   if (!route.payout) throw Error('INVALID_TEST_CONFIGURATION');
-  return { bank: route.bank, payout: route.payout, fund: route.fund };
+  return { bank: route.bank, payout: route.payout, fund: route.fund, lookupFunding: route.lookupFunding };
 }
 
 function stripeTransport(config: Settings, send: typeof fetch, cents: number, platform?: string) {
@@ -68,10 +68,10 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
   )
     throw Error('INVALID_TEST_CONFIGURATION');
   const group = (platform ? 'operations-' : 'rez-claims-demo-') + reference;
-  async function request(path: string, body?: URLSearchParams, connected = false) {
+  async function request(path: string, body?: URLSearchParams, connected = false, refresh?:string) {
     const headers = new Headers({ authorization: 'Bearer ' + key });
     if (connected) headers.set('Stripe-Account', account);
-    if (body) headers.set('Idempotency-Key', connected ? group + '-payout' : path === 'payment_intents' ? group + '-fund' : group);
+    if (body) headers.set('Idempotency-Key', connected ? group + '-payout' : path === 'payment_intents' ? (refresh ? 'refresh-' + refresh : group + '-fund') : group);
     const response = await send('https://api.stripe.com/v1/' + path, {
       headers,
       redirect: 'error',
@@ -139,19 +139,35 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
     if (usd.length !== 1 || !Number.isSafeInteger(usd[0].amount)) throw Error('INVALID_TEST_BALANCE');
     return Math.max(0, usd[0].amount);
   }
-  async function fund(amount: number) {
-    if (!platform || !Number.isSafeInteger(amount) || amount < 50 || amount > 500000)
+  async function fund(amount: number, refresh?:{id:string; cash:number}) {
+    if (refresh && (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(refresh.id) ||
+      !Number.isSafeInteger(refresh.cash) || refresh.cash < 0)) throw Error('INVALID_TEST_CONFIGURATION');
+    if (!platform || !Number.isSafeInteger(amount) || amount < 50 || amount > (refresh ? 1000000 : 500000))
       throw Error('INVALID_TEST_CONFIGURATION');
-    if (await availableCents() >= cents) throw Error('ALREADY_FUNDED');
+    const cash = await availableCents();
+    if (refresh ? cash !== refresh.cash : cash >= cents) throw Error('ALREADY_FUNDED');
     const receipt = await request('payment_intents', new URLSearchParams({
       amount: String(amount), currency: 'usd', confirm: 'true',
       payment_method: 'pm_card_bypassPending', 'payment_method_types[]': 'card',
-      'metadata[funding]': reference,
-    }));
+      'metadata[funding]': refresh?.id ?? reference,
+    }),false,refresh?.id);
+    return verifyFunding(receipt, amount, refresh?.id ?? reference);
+  }
+  async function lookupFunding(id:string, amount:number) {
+    if (!platform || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id))
+      throw Error('INVALID_TEST_CONFIGURATION');
+    const params = new URLSearchParams({limit:'2',query:"metadata['funding']:'"+id+"'"});
+    const results = await request('payment_intents/search?' + params);
+    // Search can lag behind a write. Absence is never evidence of failure.
+    if (results.object !== 'search_result' || results.has_more !== false ||
+        !Array.isArray(results.data) || results.data.length !== 1) return;
+    return verifyFunding(results.data[0], amount, id);
+  }
+  function verifyFunding(receipt:Record<string,unknown>, amount:number, expected:string) {
     if (receipt.object !== 'payment_intent' || receipt.livemode !== false ||
         receipt.status !== 'succeeded' || receipt.currency !== 'usd' ||
         receipt.amount !== amount || receipt.amount_received !== amount ||
-        (receipt.metadata as {funding?:string})?.funding !== reference ||
+        (receipt.metadata as {funding?:string})?.funding !== expected ||
         typeof receipt.id !== 'string' || !/^pi_[A-Za-z0-9]{4,}$/.test(receipt.id))
       throw Error('UNVERIFIED_TEST_FUNDING');
     return receipt.id;
@@ -272,6 +288,7 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
   return {
     bank,
     fund,
+    lookupFunding,
     reference,
     recipient: 'Rezilient · acct …' + account.slice(-4),
     ...(payout ? { payout } : {}),

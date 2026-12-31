@@ -49,8 +49,15 @@ export async function readPosition(tx: Tx, key: string, sample: Balance, policy:
     FROM sandbox_funding_events f JOIN local_claims c ON c.id=f.claim_id
     JOIN sandbox_payer_batches b ON b.batch=c.batch_id WHERE b.platform_hash=${key}`;
   if (!deposit) throw Error('BANK_MISMATCH');
+  const [refresh] = await tx.$queryRaw<{pending:bigint; first:boolean}[]>`
+    SELECT COALESCE(sum(r.cents) FILTER (WHERE e.stage='sending' AND NOT EXISTS
+      (SELECT FROM sandbox_refresh_events d WHERE d.request=r.id AND d.stage='confirmed')),0)::bigint AS pending,
+      count(*) FILTER (WHERE e.stage='confirmed')=0 AS first
+    FROM sandbox_payer_refresh r JOIN sandbox_refresh_events e ON e.request=r.id
+    WHERE r.platform_hash=${key}`;
+  if (!refresh) throw Error('BANK_MISMATCH');
   const position = payerPosition({account:key, cash:sample.cash, observed:sample.observed, now:Date.now(),
-    obligations, pending:Number(deposit.pending), firstDeposit:deposit.first, demand, policy});
+    obligations, pending:Number(deposit.pending+refresh.pending), firstDeposit:deposit.first && refresh.first, demand, policy});
   if (sample.transfers !== await transferCount(tx,key)) return null;
   return position;
 }

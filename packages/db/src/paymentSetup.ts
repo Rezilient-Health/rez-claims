@@ -91,7 +91,7 @@ export function paymentSetup(
     if (input) {
       const cmd = PaymentSetupCommand.parse(input);
       const p = visible.find(row => row.id === cmd.connection && row.account === cmd.account);
-      if (!p || (cmd.action === 'verify' || cmd.action === 'fund' || cmd.action === 'balance' || cmd.action === 'request_funding' ? 'finance' : 'admin') !== actor.role) throw Error('ROLE_DENIED');
+      if (!p || (cmd.action === 'verify' || cmd.action === 'refresh_funds' || cmd.action === 'fund' || cmd.action === 'balance' || cmd.action === 'request_funding' ? 'finance' : 'admin') !== actor.role) throw Error('ROLE_DENIED');
       const preview = cmd.action === 'balance' && cmd.readiness;
       const automatic = preview || (cmd.action === 'verify' && !!p.stripe);
       if (cmd.action === 'verify' && 'automatic' in cmd && !p.stripe) throw mismatch();
@@ -99,14 +99,14 @@ export function paymentSetup(
         const { status, revision } = await state(tx, p);
         if (revision !== cmd.revision || cmd.profileRevision !== p.fingerprint) throw mismatch();
         const permitted: Record<PaymentSetupCommand['action'], string[]> = {
-          balance: preview ? ['tested'] : ['selected'], fund: ['selected'], request_funding: ['selected'], connect: ['new'], test: ['connected', 'failed'], verify: ['tested'],
+          balance: preview ? ['tested'] : ['selected'], refresh_funds:['selected'], fund: ['selected'], request_funding: ['selected'], connect: ['new'], test: ['connected', 'failed'], verify: ['tested'],
           select: ['verified'], disable: ['connected', 'failed', 'tested', 'verified', 'selected'],
           reconnect: ['disabled'],
         };
         if (!permitted[cmd.action].includes(status)) throw mismatch();
         // A role change cannot turn the preparer into the independent verifier
         // or let that verifier select their own decision for future payments.
-        if ((preview || cmd.action === 'verify' || cmd.action === 'select' || cmd.action === 'fund') && !p.stripe?.singleOperator(actor.employeeId) && !await independent(tx, p.id, actor))
+        if ((preview || cmd.action === 'verify' || cmd.action === 'select' || cmd.action === 'refresh_funds' || cmd.action === 'fund') && !p.stripe?.singleOperator(actor.employeeId) && !await independent(tx, p.id, actor))
           throw Error('ROLE_DENIED');
         if (automatic) {
           if (!p.stripe || !p.enabled()) throw mismatch();
@@ -119,19 +119,34 @@ export function paymentSetup(
       }
       if(cmd.action === 'balance') {
         if (!p.stripe || !p.enabled()) throw mismatch();
+        let observation: Awaited<ReturnType<typeof p.stripe.checkBalance>> | undefined;
         if (!preview) {
           await db.$transaction(async tx=>{ await lock(tx,p.account); await validate(tx); });
-          await p.stripe.checkBalance();
+          observation = await p.stripe.checkBalance();
         }
         await db.$transaction(async tx => {
           await lock(tx,p.account);
           await validate(tx);
           await authorize();
+          if (observation) await p.stripe!.evaluateRefresh(tx,actor.employeeId,observation);
           await tx.audit_events.create({data:{
             entity:'payment_connection', entity_id:p.id, actor:'sandbox finance',
             employee_id:actor.employeeId, employee_role:actor.role, action:preview ? 'PAYOUT_ROUTE_CHECKED' : 'PAYER_BALANCE_CHECKED',
           }});
         });
+      } else if (cmd.action === 'refresh_funds') {
+        const stripe = p.stripe;
+        if (!stripe || !p.enabled() || !p.capabilities.includes('funding')) throw mismatch();
+        await db.$transaction(async tx=>{ await lock(tx,p.account); await validate(tx); });
+        const observation = await stripe.requestEvidence();
+        await db.$transaction(async tx=>{
+          await lock(tx,p.account);
+          await validate(tx);
+          await stripe.evaluateRefresh(tx,actor.employeeId,observation,cmd);
+          await authorize();
+        });
+        await authorize();
+        await stripe.completeRefresh(actor.employeeId,cmd,observation.cash);
       } else if (cmd.action === 'request_funding') {
         const stripe = p.stripe;
         if (!stripe || !p.enabled()) throw mismatch();

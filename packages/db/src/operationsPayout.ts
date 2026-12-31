@@ -1,3 +1,4 @@
+import { payerRefresh } from './payerRefresh.js';
 import { lockPayer, readPosition, transferCount } from './payerPosition.js';
 import { createHash } from 'node:crypto';
 import { LocalReview, type OperationsGrant, type PaymentSetupBoard } from '@rez-claims/contracts';
@@ -10,7 +11,8 @@ type Receipt = { id: string; status: 'pending' | 'in_transit' | 'paid' | 'failed
 type Event = { stage: Stage; reference: string | null; recorded: Date };
 export type OperationsGateway = {
   offline?: true;
-  fund(cents: number): Promise<string>;
+  lookupFunding?(id:string, cents:number): Promise<string|undefined>;
+  fund(cents: number,refresh?:{id:string;cash:number}): Promise<string>;
   bank: BankPort;
   payout: {
     funds(): Promise<number>;
@@ -39,13 +41,17 @@ export function operationsPayout(
 
   const platform = createHash('sha256').update(grant.platform).digest('hex');
   const { organization, group, payer, fundingCents } = grant;
+  const refresh = payerRefresh(grant,platform,connection,fixture);
   type Tx = Prisma.TransactionClient;
-  async function checkOwner(tx: Tx) {
+  async function isBound(tx: Tx) {
     const match = await tx.$queryRaw<unknown[]>`
       SELECT 1 FROM sandbox_payer_batches b JOIN sandbox_payer_accounts a USING(platform_hash)
       WHERE b.batch=${batch}::uuid AND a.platform_hash=${platform}
         AND a.organization=${organization} AND a.employer_group=${group} AND a.payer=${payer}`;
-    if (match.length !== 1) throw mismatch();
+    return match.length === 1;
+  }
+  async function checkOwner(tx:Tx) {
+    if (!await isBound(tx)) throw mismatch();
   }
   async function bind(tx: Tx) {
     await tx.$executeRaw`INSERT INTO sandbox_payer_accounts(platform_hash,organization,employer_group,payer)
@@ -67,6 +73,7 @@ export function operationsPayout(
   async function prepare(tx: Tx, employee: string, cents: number) {
     await lockPayer(tx,platform);
     const position = sample && await readPosition(tx,platform,sample,policy,amount,fixture);
+    if (refresh) throw mismatch();
     const [request] = await requests(tx);
     if (!position?.fresh || !position.shortage || position.pending || !request ||
         (policy.approvals > 1 && request.employee === employee.toLowerCase())) throw mismatch();
@@ -286,6 +293,38 @@ export function operationsPayout(
     checkRoute: (tx: Tx) => validate(tx, claim),
     async checkBalance() {
       checked = false;
+      let recovered;
+      if (refresh && gateway.lookupFunding) {
+        const pending = await db.$transaction(tx=>refresh.report(tx));
+        if (pending.open?.sending) {
+          const {id,cents} = pending.open;
+          const ref = await gateway.lookupFunding(id,cents);
+          if (ref) recovered = {id,ref};
+        }
+      }
+      await availableCents();
+      checked = true;
+      if (!sample) throw mismatch();
+      return {...sample,...(recovered && {recovered})};
+    },
+    async evaluateRefresh(tx:Tx,employee:string,observation:NonNullable<typeof sample> & {recovered?:{id:string;ref:string}},
+      confirmation?:{request:string;cents:number}) {
+      if (!refresh) {
+        if (confirmation) throw mismatch();
+        return;
+      }
+      await validate(tx,claim);
+      if (observation.recovered) {
+        await refresh.confirm(tx,employee,observation.recovered.id,observation.recovered.ref);
+        return;
+      }
+      await refresh.assess(tx,employee,observation,confirmation);
+    },
+    async completeRefresh(employee:string,cmd:{request:string;cents:number},cash:number) {
+      if (!refresh) throw mismatch();
+      sample = undefined;
+      const ref = await gateway.fund(cmd.cents,{id:cmd.request,cash});
+      await db.$transaction(tx=>refresh.confirm(tx,employee,cmd.request,ref));
       await availableCents();
       checked = true;
     },
@@ -295,6 +334,7 @@ export function operationsPayout(
     prepare,
     async requestFunding(tx: Tx, employee: string, cents: number, observed: NonNullable<typeof sample>) {
       await lockPayer(tx,platform);
+      if (refresh) throw mismatch();
       const position = await readPosition(tx,platform,observed,policy,amount,fixture);
       const available = position?.available;
       if (available == null || position?.pending) throw mismatch();
@@ -335,6 +375,7 @@ export function operationsPayout(
         payer,
         platformSuffix: grant.platform.slice(-4),
         fundingCents: fundingCents ?? null,
+        ...(refresh && row && await isBound(tx) ? {refresh:await refresh.report(tx,viewer)} : {}),
         ...(request ? {
           requestedShortfall: Number(request.shortfall),
           requestRecord: {

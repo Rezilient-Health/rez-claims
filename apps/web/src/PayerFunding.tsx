@@ -46,7 +46,8 @@ export function PayerFunding({ route, claim, disabled }: {
   const available = check.isError || check.isPending || expired ? null : source.available;
   const preview = claim && !claim.dispatched && !source.events.length;
   const after = preview && available !== null ? available - (source.bound ? 0 : claim.amount) : null;
-  return <section className="payer-funding" aria-label="Payer funding">
+  return <>
+  <section className="payer-funding" aria-label="Payer funding">
     <div><strong>{source.payer} · {source.offline ? 'Offline test' : 'Stripe sandbox'} · …{source.platformSuffix}</strong>
       {!claim && route.current && <button className="claim-button" disabled={disabled || check.isPending}
         onClick={() => check.mutate()}>Check payer balance</button>}
@@ -72,5 +73,56 @@ export function PayerFunding({ route, claim, disabled }: {
     </>}
     {check.isError ? <p role="alert">Balance unavailable. Check again.</p> :
       preview && <small>Reservation holds funds locally. Only the transfer reduces the payer balance.</small>}
+  </section>
+  {!claim && <RefreshRequest route={route} disabled={disabled || check.isPending || check.isError}/> }
+  </>;
+}
+
+
+export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) {
+  const source = route.stripe;
+  const policy = source?.refresh;
+  const open = policy?.open;
+  const [review, select] = useState<string>();
+  const expired = useExpiredBalance(source?.position?.expires);
+  const submit = useWorkspaceSubmit();
+  const cache = useQueryClient();
+  const request = useMutation({
+    ...immediateCommand,
+    mutationFn: async () => {
+      if (!open || open.sending || !open.allowed || review!==open.id || disabled || expired) throw Error();
+      const response = await submit('/api/payment-integrations',{
+        method:'POST',headers:{'content-type':'application/json','x-synthetic-run':'1'},
+        body:JSON.stringify({action:'refresh_funds',account:route.account,connection:route.id,
+          revision:route.revision,profileRevision:route.profileRevision,confirmed:true,
+          request:open.id,cents:open.cents}),
+      });
+      if (!response.ok) throw Error();
+      PaymentSetupBoard.parse(await response.json());
+    },
+    onSettled:async()=>{
+      select(undefined);
+      await Promise.all(['payout','payment-routing'].map(key=>cache.invalidateQueries({queryKey:['operations',key]})));
+    }
+  });
+  if (!source || !policy || !route.current) return null;
+  const stale = expired || source.available===null || disabled;
+  return <section className="refresh-request" aria-label="Payer replenishment">
+    <strong>{source.payer} funding policy</strong>
+    <p>Target {money(policy.target)} · Refresh below {money(policy.threshold)} or if the claim exceeds available funds.</p>
+    {policy.lastReference && <p>Test funding confirmed · {policy.lastReference}. Check the cleared balance.</p>}
+    {open && <>
+      <strong>Funding request · {money(open.cents)}</strong>
+      <p>{open.id.slice(0,8).toUpperCase()} · {open.recipients.join(', ')} · Due {new Date(open.due).toLocaleString()}</p>
+      {open.sending ? <p role="status">Deposit unconfirmed. Select Check payer balance to look up the original request. If it remains unconfirmed, Finance must verify the request in Stripe. Do not resend.</p> :
+       !open.allowed ? <p>Finance must verify the approved limit, connection and signing authority.</p> :
+       stale ? <p>Check the payer balance before confirming this request.</p> :
+       review === open.id ? <>
+        <p>Fund {source.payer} · …{source.platformSuffix} with {money(open.cents)} using {source.offline ? 'offline test funds' : 'the Stripe test card'}? Fees may reduce the cleared balance. This does not pay a claim.</p>
+        <button className="claim-button primary" disabled={request.isPending} onClick={()=>request.mutate()}>Confirm test funding</button>
+        <button className="claim-button" disabled={request.isPending} onClick={()=>select(undefined)}>Cancel</button>
+       </> : <button className="claim-button primary" disabled={request.isPending} onClick={()=>select(open.id)}>Review funding request</button>}
+    </>}
+    {request.isError && <p role="alert">Funding could not be verified. Check the balance and original request before continuing.</p>}
   </section>;
 }

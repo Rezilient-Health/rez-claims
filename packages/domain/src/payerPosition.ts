@@ -54,9 +54,9 @@ export function payerPosition(input: {
   const net = cash - amounts.reserved;
   const projected = net - demand;
   const shortage = cents(Math.max(0,-projected));
-  const minimum = input.firstDeposit ? initial : 0;
-  const restore = policy.formula === 'restore' && projected <= threshold ? target : 0;
-  const requested = cents(Math.max(0, Math.max(minimum,restore) - projected));
+  const minimum = input.firstDeposit && cash === 0 ? initial : 0;
+  const restore = policy.formula === 'restore' && (net < threshold || shortage > 0) ? target : 0;
+  const requested = cents(Math.max(shortage, Math.max(minimum,restore) - net));
   return {
     ...amounts, cash, pending, fresh,
     available: usable ? Math.max(0,net) : null,
