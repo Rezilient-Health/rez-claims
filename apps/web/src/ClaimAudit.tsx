@@ -1,4 +1,4 @@
-import { ApprovalRecovery } from './ApprovalRecovery.js';
+import { ApprovalRecovery, handoffOnly, HandoffEvidence } from './ApprovalRecovery.js';
 import { CommandAlert } from './CommandAlert.js';
 import { planReasons, matchesTimeline } from '@rez-claims/contracts';
 import { writtenSummary, absenceSummary, planPrefix, planSummary, supportSummary, supportStatus } from '@rez-claims/contracts';
@@ -385,8 +385,9 @@ function Timeline(props: Source) {
           )}
           {props.local.serviceReviewIssue && <p role="alert">835 service review history could not be verified.</p>}
           {props.local.auditReferredAt && <p>Finance flagged approval records for Operations · {new Date(props.local.auditReferredAt).toLocaleString()}</p>}
-          {props.local.approvalAuditIssue && <ApprovalAuditHold role={props.role} />}
-          {props.local.approvalAuditIssue && props.reviewHold &&
+          {props.local.approvalAuditIssue && (handoffOnly(props.local)
+            ? <HandoffEvidence claim={props.local} /> : <ApprovalAuditHold role={props.role} />)}
+          {props.local.approvalAuditIssue && (!handoffOnly(props.local) || props.local.auditReferredAt) && props.reviewHold &&
             <button type="button" className="claim-button primary" onClick={props.reviewHold}>
               Open guided review
             </button>}
@@ -691,7 +692,7 @@ export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, er
         <button className="claim-button primary" disabled={disabled} onClick={flag}>{disabled ? 'Checking handoff…' : 'Confirm handoff'}</button>
         <button disabled={disabled} className="claim-button" onClick={() => confirm(false)}>Cancel</button>
       </> : <>
-        <p>Missing or inconsistent evidence? Ask Operations to verify the signed records.</p>
+        {!handoffOnly(claim) && <p>Missing or inconsistent evidence? Ask Operations to verify the signed records.</p>}
         <button className="claim-button primary" disabled={disabled} onClick={() => confirm(true)}>Flag for Operations</button>
       </>}
     </ApprovalRecovery>

@@ -10,14 +10,16 @@ A[Pricing confirms original service comparison. Payment stays blocked] --> SIGN{
 SIGN -->|No| AUDIT[Pricing or Benefits verifies its findings. Finance reconciles enrollment history. Withhold recipient and funding details]
 AUDIT --> K
 AUDIT --> Findings[Compare dated handoffs and return confirmations with approval and reservation. Show affected revisions]
-Findings --> Assist{Synthetic assistance available to current role?}
+Findings --> HandoffOnly{Only the specialist handoff failed verification?}
+HandoffOnly -->|Yes| Route[Finance sees one referral action. Detailed evidence stays in the audit trail] --> REFER
+HandoffOnly -->|No| Assist{Synthetic assistance available to current role?}
 Assist -->|Yes| Cite[Check model citations against evidence categories. Discard unsupported output]
 Assist -->|No| Results[Show findings and next action. Detailed checks optional. Keep the hold]
 Cite --> Results
 Results --> REFER{Finance confirms referral for an approval conflict?}
 REFER -->|No| K
 REFER -->|Yes| OPSREF[Record one Operations alert and preserve the signed history]
-OPSREF --> CompareAudit[Compare signed revisions and return confirmation with approval and reservation]
+OPSREF --> Owned[Finance sees referral status. Operations investigates with optional assistance] --> CompareAudit[Compare signed revisions and return confirmation with approval and reservation]
 CompareAudit --> HasSource{Original evidence located?}
 HasSource -->|No or conflicting| InternalHold[Prepare internal follow-up. Ask Operations lead for re-review decision. Never recreate signatures] --> K
 HasSource -->|Yes| Restore[Audit administrator verifies source and restores links through authorized recovery]

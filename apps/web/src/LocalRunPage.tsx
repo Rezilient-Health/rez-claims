@@ -11,6 +11,7 @@ import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
 import { TaskPanel, RoleStep } from './TaskPanel.js';
+import { handoffOnly } from './ApprovalRecovery.js';
 import { ApprovalReview, ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
 import { ServiceEvidence } from './InvestigationEvidence.js';
@@ -1207,7 +1208,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         require a corrected confirmation.
                       </aside>
                     )}
-                    {finance && traceBlocked(batch, c.id) && (
+                    {finance && !handoffOnly(c) && traceBlocked(batch, c.id) && (
                       <Link
                         className="claim-button"
                         to={'/operations?tab=Payments&run=' + batch.id}
@@ -1215,7 +1216,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         Review batch evidence
                       </Link>
                     )}
-                    {finance && ledgerBlocked && c.claim === 'APPROVED' && !traceBlocked(batch, c.id) && (
+                    {finance && !handoffOnly(c) && ledgerBlocked && c.claim === 'APPROVED' && !traceBlocked(batch, c.id) && (
                       <Link className="claim-button" to={'/operations?tab=Payments&run=' + batch.id}>
                         Review run ledger
                       </Link>
@@ -1392,7 +1393,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                     ) : (
                       !c.responseIssue &&
                       !c.acknowledgmentIssue &&
-                      c.payment === 'RECONCILED' && (
+                      !c.approvalAuditIssue && c.payment === 'RECONCILED' && (
                         <strong>Settlement and remittance matched.</strong>
                       )
                     )}

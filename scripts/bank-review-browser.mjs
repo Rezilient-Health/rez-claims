@@ -103,6 +103,7 @@ await browserSandbox((lab) =>
       let changedReturn = false;
       let overviewDown = false;
       let denyHandoff = false;
+      let specialistOnly = false;
       let activeJwt = finance.jwt;
       await page.route('**/api/**', async (route) => {
         const request = route.request(),
@@ -115,6 +116,15 @@ await browserSandbox((lab) =>
           return route.fulfill({ status: 503, body: '' });
         const response = await api.request(activeJwt, cmd, url.pathname.slice(5) + url.search);
         let body = await response.text();
+        // Exercise the Finance presentation independently of the reservation fault below.
+        if (specialistOnly && response.ok && url.pathname === '/api/local-runs' &&
+            url.searchParams.get('batch') === ids[1]) {
+          const runs = JSON.parse(body);
+          const claim = runs[0].claims.find(c => c.id === second.id);
+          claim.approvalChecks = {reservation:true,handoff:false,signer:true};
+          if (specialistOnly === 'sent') claim.auditReferredAt = new Date().toISOString();
+          body = JSON.stringify(runs);
+        }
         if (
           changedReturn &&
           !cmd &&
@@ -237,6 +247,17 @@ await browserSandbox((lab) =>
       await checkPhonePanel(page, hold);
       assert.equal(await button('Initiate payout').count(), 0);
       assert.equal(commands.length, 0);
+      for (specialistOnly of ['pending', 'sent']) {
+        await page.reload();
+        await openActions();
+        await hold.getByText(specialistOnly === 'sent' ? 'Flagged for Operations' : 'Signed handoff unverified').waitFor();
+        assert.deepEqual(await hold.getByRole('button').allTextContents(),
+          specialistOnly === 'sent' ? [] : ['Flag for Operations']);
+        assert.equal(await page.getByRole('link', {name:'Review batch evidence'}).count(),0);
+        await checkPhonePanel(page, hold);
+      }
+      specialistOnly = false;
+      assert.equal(commands.length,0);
       activeJwt = (await api.issue('observer')).jwt;
       await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
       await button('Audit trail').tap();

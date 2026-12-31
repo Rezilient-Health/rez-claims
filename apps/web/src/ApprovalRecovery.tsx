@@ -34,6 +34,34 @@ export function approvalComparison(claim: Claim) {
   return { gaps, postings, financial, records: records.join(' and ') };
 }
 
+// A missing specialist signature alone is an Operations referral. Keep
+// independent amount, batch and signer conflicts on the Finance review path.
+export function handoffOnly(claim: Claim) {
+  const checks = claim.approvalChecks;
+  return !!claim.approvalAuditIssue && checks?.handoff === false && checks.reservation && checks.signer &&
+    reservationEvidence(claim.payment, claim.review?.total ?? null, claim.events).valid;
+}
+
+function holdMessage(claim: Claim) {
+  return claim.payment === 'RECONCILED' || claim.payment === 'SETTLED'
+    ? 'Settlement was recorded. Do not repeat the payment or resend the 835.'
+    : 'Payment and 835 release remain paused.';
+}
+
+export function HandoffEvidence({claim}: {claim: Claim}) {
+  const {gaps, financial} = approvalComparison(claim);
+  return <div className="approval-evidence">
+    <strong>Signed handoff evidence</strong>
+    <span>{financial.label === 'Reservation matched'
+      ? 'Approval and reservation amounts match · ' + money(claim.review!.total!)
+      : 'No reservation recorded'}</span>
+    {gaps.map(g => <div key={g.revision}><b>{g.label} · Revision {g.revision}</b>
+      <p>Missing {g.missing}.</p></div>)}
+    {!gaps.length && <p>The signed specialist history could not be verified.</p>}
+    <p>Operations must verify the original records. {holdMessage(claim)}</p>
+  </div>;
+}
+
 export function ApprovalRecovery({ batch, claim, role, inspect, assisted, children }: {
   children: React.ReactNode;
   batch:string;
@@ -42,7 +70,7 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
   role: Operator;
   inspect: () => void;
 }) {
-  const [step, setStep] = useState<'summary' | 'search' | 'found' | 'missing'>('summary');
+  const [step, setStep] = useState<'summary' | 'search' | 'found' | 'missing' | 'request'>('summary');
   const [page, go] = useState(2);
   const { gaps, postings, financial, records } = approvalComparison(claim);
   const operations = role === 'admin' || role === 'sandbox';
@@ -52,7 +80,7 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
   const {read}=useWorkspaceEvidence();
   const advice=useQuery({
     queryKey:['approval-analysis',batch,claim.id,claim.version,role,claim.auditReferredAt,records,financial.label,claim.approvalChecks],
-    enabled:assisted && reviewing, retry:false, staleTime:60000, refetchOnWindowFocus:false,
+    enabled:assisted && reviewing && (sent || !handoffOnly(claim)), retry:false, staleTime:60000, refetchOnWindowFocus:false,
     queryFn:async({signal})=>{
       const params=new URLSearchParams({batch,claim:claim.id,version:String(claim.version)});
       const response=await read('/api/approval-analysis?'+params,{signal,cache:'no-store',headers:{'x-synthetic-run':'1'}});
@@ -67,6 +95,21 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
       }
     },
   });
+  if (handoffOnly(claim) && !reviewing && sent) return <>
+    <h3>Flagged for Operations</h3>
+    <p>The signed handoff is awaiting Operations review. {holdMessage(claim)}</p>
+  </>;
+  if (handoffOnly(claim) && !sent) return <>
+    <h3>Signed handoff unverified</h3>
+    <p>Operations needs to verify the original specialist records. {holdMessage(claim)}</p>
+    {children}
+  </>;
+  if (handoffOnly(claim) && sent && step === 'summary') return <>
+    <h3>Verify the signed handoff</h3>
+    <p>Check {records}. {holdMessage(claim)}</p>
+    {assisted && advice.data && <small>AI recommendation · {advice.data}</small>}
+    <button className="claim-button primary" onClick={() => setStep('search')}>Locate signed records</button>
+  </>;
   if (step === 'search') return <>
     <h3>Locate original evidence</h3>
     <p>Check {records}. Match the claim, revision, actor and time. A note cannot replace a signature.</p>
@@ -75,21 +118,26 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
     <strong>What did you find?</strong>
     <button className="claim-button" onClick={() => setStep('found')}>Original records located</button>
     <button className="claim-button" onClick={() => setStep('missing')}>Missing or conflicting records</button>
-    <button className="claim-button" onClick={() => setStep('summary')}>Back to comparison</button>
+    <button className="claim-button" onClick={() => setStep('summary')}>Back to findings</button>
   </>;
-  if (step === 'found' || step === 'missing') return <>
-    <h3>{step === 'found' ? 'Verify the original records' : 'No verified resolution available'}</h3>
-    <p>{step === 'found'
-      ? 'Have the audit administrator validate the original records and restore any missing links through the approved recovery process. Recheck only after correction.'
-      : 'Keep the hold. Ask the original review team and Finance to locate archived evidence. If unavailable, escalate to the Operations lead for an approved re-review decision.'}</p>
-    <p>Do not recreate a signature, repeat a payout or release the 835. This guide does not change the claim.</p>
-    <details className="reply-evidence"><summary>Prepare internal follow-up</summary>
-      <Draft owner="Operations" path={{evidence:records,next:'Verify the original records.',
-        escalation:'Claim ' + claim.id.slice(0,8).toUpperCase() + ' · ' + (step==='found'
-          ? 'Verify the original records and confirm whether recovery is possible.'
-          : 'Evidence unavailable or conflicting. Request an approved re-review decision. Keep payment and 835 on hold.')}}/>
-    </details>
+  if (step === 'found') return <>
+    <h3>Verify the original records</h3>
+    <p>The audit administrator must validate the originals and restore any missing links.</p>
+    <button className="claim-button primary" onClick={() => setStep('request')}>Prepare verification request</button>
+    <strong>Already corrected?</strong>
+    {children}
     <button className="claim-button" onClick={() => setStep('search')}>Back to evidence search</button>
+  </>;
+  if (step === 'request' || step === 'missing') return <>
+    <h3>{step === 'missing' ? 'Escalate to the Operations lead' : 'Request audit administrator review'}</h3>
+    <p>{step === 'missing'
+      ? 'No verified resolution is available. Request a decision on a new review. Keep the hold in place.'
+      : 'Send this request through the approved internal channel. Recheck after correction.'}</p>
+      <Draft owner="Operations" path={{evidence:records,next:'Verify the original records.',
+        escalation:'Claim ' + claim.id.slice(0,8).toUpperCase() + ' · ' + (step==='request'
+          ? 'Audit administrator, please validate the original records and confirm whether the links can be restored.'
+          : 'Operations lead, please review the missing or conflicting evidence and authorize a new review if appropriate. Keep payment and 835 on hold.')}}/>
+    <button className="claim-button" onClick={() => setStep(step === 'missing' ? 'search' : 'found')}>Back</button>
   </>;
   const total = claim.review?.total;
   const financialCheck = <>
@@ -120,7 +168,7 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
   const checks = sent ? [handoffCheck, financialCheck] : [financialCheck, handoffCheck];
   if (!reviewing) return <>
     <h3>{owner} review pending</h3>
-    <p>{owner} must verify {records}. Payment and 835 release are paused.</p>
+    <p>{owner} must verify {records}. {holdMessage(claim)}</p>
     {children}
     <button className="claim-button" onClick={inspect}>View audit trail</button>
   </>;
@@ -142,12 +190,12 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
       </div>
       {assisted && <p role="status">{advice.isFetching ? 'Checking the evidence with AI…' :
         advice.data ? 'AI recommendation · '+advice.data : 'Automated checks only. AI advice unavailable.'}</p>}
-      <p>Payment and 835 release remain paused.</p>
+      <p>{holdMessage(claim)}</p>
       {sent && <button className="claim-button primary" onClick={() => setStep('search')}>Locate signed records</button>}
-      {children}
-      <button className="claim-button" onClick={()=>go(0)}>Review checks step by step</button>
+      {!sent && children}
+      {!sent && <button className="claim-button" onClick={()=>go(0)}>Review checks step by step</button>}
     </>}
     {page===1 && <button className="claim-button" onClick={()=>go(0)}>Previous check</button>}
-    <button className="claim-button" onClick={inspect}>View audit trail</button>
+    {!sent && <button className="claim-button" onClick={inspect}>View audit trail</button>}
   </>;
 }
