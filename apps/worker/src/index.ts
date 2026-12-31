@@ -60,3 +60,4 @@ export { inspectTestPosting } from './posting.js';
 export { inspectProfileArchive } from './profileInspection.js';
 export { inspectComponents } from './claimArchive.js';
 export { previewContract } from './contractPreview.js';
+export { draftIntakeResponse } from './intakeDraft.js';
