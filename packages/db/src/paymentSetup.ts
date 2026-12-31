@@ -69,6 +69,37 @@ export function paymentSetup(
     await tx.local_batches.findFirstOrThrow({ where: { id: account, ready: true, s3_demo: false, problem: null } });
   }
 
+  type Monitor = NonNullable<NonNullable<NonNullable<PaymentSetupBoard[number]['stripe']>['refresh']>['monitor']>;
+  const observations = new Map<string,Monitor>();
+  async function monitorFunding() {
+    for (const profile of profiles) {
+      const stripe = profile.stripe;
+      const monitor = stripe?.monitor;
+      if (!stripe || !monitor) continue;
+      const selected = async (tx:Tx) => {
+        await lock(tx, profile.account);
+        const route = await state(tx,profile);
+        if (!route.current || !profile.enabled() || !profile.capabilities.includes('funding')) return;
+        await stripe.checkRoute(tx);
+        return route.revision;
+      };
+      try {
+        const revision = await db.$transaction(selected);
+        if (revision===undefined) { observations.delete(profile.id); continue; }
+        if (!observations.has(profile.id)) observations.set(profile.id,{state:'checking'});
+        const result = await monitor.read();
+        const status = await db.$transaction(async tx => {
+          if (revision !== await selected(tx)) throw mismatch();
+          return monitor.apply(tx,result);
+        });
+        observations.set(profile.id,{state:status?'current':'held',
+          at:new Date(result.balance.observed).toISOString(),cash:result.balance.cash});
+      } catch {
+        observations.set(profile.id,{state:'unavailable'});
+      }
+    }
+  }
+
   // Check all previous steps, including those outside the displayed history.
   async function independent(tx: Tx, connection: string, actor: VerifiedEmployee) {
     return !(await tx.sandbox_payment_steps.findFirst({
@@ -216,7 +247,7 @@ export function paymentSetup(
       ...(p.fixtureRuns ? {fixtureRuns:true} : {}),
       ...(provisionedGroup ? {provisionedGroup} : {}),
       environment: p.environment, destination: p.destination, profileRevision: p.fingerprint,
-      ...(p.stripe ? {stripe:{...await p.stripe.report(tx,actor.employeeId),
+      ...(p.stripe ? {stripe:{...await p.stripe.report(tx,actor.employeeId,observations.get(p.id)),
         ...(input?.action === 'balance' && input.readiness && input.connection === p.id ? { readinessCents } : {}),
         singleOperator:p.stripe.singleOperator(actor.employeeId)}} : {}),
       history: (await tx.sandbox_payment_steps.findMany({
@@ -363,6 +394,6 @@ export function paymentSetup(
     routes.resolve(account, connection, 'payout');
     return p.destination;
   }
-  return { kind: 'stored-payment-routes' as const, runDestination, pendingOwner, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
+  return { kind: 'stored-payment-routes' as const, monitorFunding, runDestination, pendingOwner, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
 }
 export type StoredPaymentRoutes = ReturnType<typeof paymentSetup>;

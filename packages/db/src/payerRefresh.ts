@@ -5,7 +5,7 @@ import { lockPayer, readPosition } from './payerPosition.js';
 type Tx = Prisma.TransactionClient;
 type Observation = {cash:number; observed:number; transfers:number};
 export type Deposit = {posting:string;net:number;fee:number;refunded:number;cleared:boolean;disputed:boolean};
-type Open = { sent:Date|null; legacyAttempt:Date|null; corrected:boolean; claim:string; available:bigint; id:string; cents:bigint; sending:boolean; connection:string; same:boolean; at:Date; actor:string };
+type Open = { sent:Date|null; legacyAttempt:Date|null; corrected:boolean; claim:string; available:bigint; id:string; cents:bigint; sending:boolean; connection:string; same:boolean; at:Date; actor:string|null };
 type Refresh = NonNullable<NonNullable<PaymentSetupBoard[number]['stripe']>['refresh']>;
 const changed = () => Error('BANK_MISMATCH');
 
@@ -33,14 +33,14 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
     if (rows.length > 1) throw changed();
     return rows[0];
   }
-  async function audit(tx:Tx, employee:string, action:string) {
+  async function audit(tx:Tx, employee:string|null, action:string) {
     const result = await tx.audit_events.create({data:{
-      entity:'payment_connection',entity_id:connection,employee_id:employee,employee_role:'finance',
-      actor:'sandbox finance',action:'PAYER_REFRESH_'+action.toUpperCase(),
+      entity:'payment_connection',entity_id:connection,employee_id:employee,employee_role:employee ? 'finance' : null,
+      actor:employee ? 'sandbox finance' : 'funding monitor',action:'PAYER_REFRESH_'+action.toUpperCase(),
     }});
     return result.id;
   }
-  async function record(tx:Tx,employee:string,id:string,stage:'sending'|'confirmed'|'superseded',ref:string|null=null) {
+  async function record(tx:Tx,employee:string|null,id:string,stage:'sending'|'confirmed'|'superseded',ref:string|null=null) {
     const event = await audit(tx,employee,stage);
     await tx.$executeRaw`INSERT INTO sandbox_refresh_events(request,stage,reference,audit)
       VALUES (${id}::uuid,${stage},${ref},${event}::uuid)`;
@@ -73,14 +73,24 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
     return age>=0 && age<20*3600000 && Math.abs(Date.parse(proof.observed)-row.sent.getTime())<60000;
   }
   function canFund(row:Open,viewer?:string) {
-    return !!viewer && grant.authorized && row.same && row.connection===connection &&
+    return !!viewer && (row.actor!==null || (policy!.approvals===1 && viewer===grant.sandboxOperator)) && grant.authorized && row.same && row.connection===connection &&
       (!row.sending || correction(row,viewer)) && (row.actor!==viewer.toLowerCase() ||
         (policy!.approvals===1 && viewer===grant.sandboxOperator)) &&
       Number(row.cents)>=50 && Number(row.cents)<=(policy!.sandboxLimit ?? 0);
   }
   return {
     latest,
-    async reconcile(tx:Tx,employee:string,id:string,entry:Deposit) {
+    async watermark(tx:Tx) {
+      const [counts] = await tx.$queryRaw<{stamp:string}[]>`
+        SELECT concat(count(DISTINCT r.id), '/', count(DISTINCT e.audit), '/', count(DISTINCT d.audit)) AS stamp
+        FROM sandbox_payer_refresh r
+        LEFT JOIN sandbox_refresh_events e ON e.request=r.id
+        LEFT JOIN sandbox_deposit_evidence d ON d.request=r.id
+        WHERE r.platform_hash=${platform}`;
+      if (!counts) throw changed();
+      return counts.stamp;
+    },
+    async reconcile(tx:Tx,employee:string|null,id:string,entry:Deposit) {
       await lockPayer(tx,platform);
       const last = await latest(tx);
       if (!last || last.id!==id || Number(last.cents)!==entry.net+entry.fee) throw changed();
@@ -98,21 +108,22 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
         (${id}::uuid,${entry.posting},${entry.net},${entry.fee},${entry.refunded},
          ${entry.cleared},${entry.disputed},${event}::uuid)`;
     },
-    async assess(tx:Tx,employee:string,sample:Observation,confirm?:{request:string;cents:number;correctRejected?:true}) {
+    async assess(tx:Tx,employee:string|null,sample:Observation,confirm?:{request:string;cents:number;correctRejected?:true}) {
       await lockPayer(tx,platform);
       const claim = await tx.local_claims.findUniqueOrThrow({where:{id:grant.claim}});
       const demand = claim.claim_state==='APPROVED' && !claim.payment_connection ? grant.amount : 0;
       const prior = await current(tx);
+      if (employee===null && confirm) throw changed();
       const retry=confirm?.correctRejected;
-      if (retry && (!prior || !correction(prior,employee) || !demand)) throw changed();
+      if (retry && (!prior || !correction(prior,employee ?? undefined) || !demand)) throw changed();
       const result = await readPosition(tx,platform,sample,policy,demand,fixture,retry ? prior?.id : undefined);
       if (!result || result.available===null || result.request===null || (prior?.sending && !retry) ||
           (prior && prior.connection!==connection)) {
         if (confirm) throw changed();
-        return;
+        return false;
       }
       if (confirm) {
-        if (!prior || prior.id!==confirm.request || Number(prior.cents)!==confirm.cents ||
+        if (!employee || !prior || prior.id!==confirm.request || Number(prior.cents)!==confirm.cents ||
             result.request!==confirm.cents || !canFund(prior,employee)) throw changed();
         if (retry) {
           if (result.available!==Number(prior.available) || result.pending!==0) throw changed();
@@ -123,14 +134,18 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
         } else await record(tx,employee,prior.id,'sending');
         return;
       }
-      if (prior && prior.same && Number(prior.cents)===result.request) return;
+      // A monitor never supplies the first human approval. A manual balance
+      // check replaces an automated proposal when two employees are required.
+      const needsPreparer = prior?.actor===null && employee!==null && (policy.approvals>1 || !grant.sandboxOperator);
+      if (prior && prior.same && Number(prior.cents)===result.request && !needsPreparer) return true;
       if (prior) await record(tx,employee,prior.id,'superseded');
-      if (!result.request) return;
+      if (!result.request) return true;
       const id = await audit(tx,employee,'requested');
       await tx.$executeRaw`INSERT INTO sandbox_payer_refresh
         (platform_hash,connection,claim_id,policy,available,cents,observed,audit) VALUES
         (${platform},${connection}::uuid,${grant.claim}::uuid,${snapshot}::jsonb,${result.available},
          ${result.request},${new Date(sample.observed)},${id}::uuid)`;
+      return true;
     },
     async confirm(tx:Tx,employee:string,id:string,ref:string) {
       await lockPayer(tx,platform);
@@ -142,7 +157,27 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
       const row = await current(tx);
       const last = await latest(tx);
       const entry = last && await proof(tx,last.id);
-      return {formula:policy.formula,...(policy.sandboxLimit && {limit:policy.sandboxLimit}),target:policy.target,threshold:policy.threshold,initial:policy.initial,
+      const requests = await tx.$queryRaw<{
+        id:string; at:Date; cents:bigint; available:bigint; automated:boolean;
+        stage:'requested'|'sending'|'confirmed'|'superseded'; reference:string|null;
+        net:bigint|null; fee:bigint|null; refunded:bigint|null; cleared:boolean|null; disputed:boolean|null;
+      }[]>`
+        SELECT r.id, a.at, r.cents, r.available, (a.actor='funding monitor') AS automated,
+          COALESCE(e.stage,'requested') AS stage,e.reference,d.net,d.fee,d.refunded,d.cleared,d.disputed
+        FROM sandbox_payer_refresh r JOIN audit_events a ON a.id=r.audit
+        LEFT JOIN LATERAL (SELECT stage,reference FROM sandbox_refresh_events WHERE request=r.id
+          ORDER BY (stage='sending') ASC LIMIT 1) e ON true
+        LEFT JOIN LATERAL (SELECT net,fee,refunded,cleared,disputed FROM sandbox_deposit_evidence
+          WHERE request=r.id ORDER BY seq DESC LIMIT 1) d ON true
+        WHERE r.platform_hash=${platform} AND r.connection=${connection}::uuid
+        ORDER BY a.at DESC,r.id DESC LIMIT 50`;
+      const history = requests.map(r=>({
+        id:r.id,at:r.at.toISOString(),automated:r.automated,cents:Number(r.cents),available:Number(r.available),
+        stage:r.stage,reference:r.reference ? 'pi_…'+r.reference.slice(-4) : null,
+        ...(r.net!==null && {deposit:{net:Number(r.net),fee:Number(r.fee),refunded:Number(r.refunded),
+          cleared:r.cleared===true,disputed:r.disputed===true}}),
+      }));
+      return {history,formula:policy.formula,...(policy.sandboxLimit && {limit:policy.sandboxLimit}),target:policy.target,threshold:policy.threshold,initial:policy.initial,
         ...(entry && {deposit:{net:entry.net,fee:entry.fee,refunded:entry.refunded,cleared:entry.cleared,disputed:entry.disputed}}),
         lastReference:last ? 'pi_…'+last.reference.slice(-4) : null,
         open:row ? {id:row.id,cents:Number(row.cents),sending:row.sending,

@@ -397,3 +397,13 @@ Keep QuickBooks out of the claims bank selector. No QuickBooks adapter or author
 For an accounting pilot, Integration must obtain an authorized US test company and development app under the [Intuit sandbox guidance](https://static.developer.intuit.com/output_html/qbo/docs/develop/sandboxes/sandbox-faqs.html). Bind consent to the intended company and employer scope. Start with synthetic records and a read-only application workflow. Keep all writes disabled pending independent Finance approval.
 
 Compare vendor, currency, amount and payment reference to the immutable settlement. Exercise an exact match, partial payment, missing entry, ambiguous duplicate, reversal, disconnected account and wrong company. Record the comparison and route differences to Finance. A retry must preserve the same accounting link and leave the original settlement, remittance and posting statuses unchanged.
+
+### Automatic funding requests
+
+Set `CLAIMS_FUNDING_MONITOR=on` only on the synthetic test server with the Stripe test registry. Default is off. At startup and every minute the server checks the selected authorized connection, reads the latest deposit and Stripe balance, then rechecks the route and outstanding obligations under lock. No open browser is required. The monitor runs only while the server and test connection are available.
+
+Select the payer in Finance and open **Funding history** for the latest 50 requests. Stripe cash precedes local reservations. Pending deposits never increase availability. An uncertain transfer, stale evidence or dispute pauses calculation. Check the payer balance again before confirming funding. With two approvals Finance must first prepare the request manually.
+
+For the WakeMed sandbox a balance of $2,500 with no shortfall needs no request. At $2,499.99 the request is $7,500.01 toward the $10,000 target. A larger approved claim can trigger a request above the threshold. Changed requirements supersede unsent requests. Fees reduce net deposits. No employer notice, deposit, reservation or payment is initiated by polling.
+
+Run `node scripts/funding-monitor-drill.mjs` with the disposable local PostgreSQL runner to exercise threshold crossing, concurrent checks, unavailable reads and recovery without changing Stripe.

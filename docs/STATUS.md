@@ -1,5 +1,7 @@
 # Current work and conversation handoff
 
+[Automatic funding requests](PAYMENT_REHEARSAL.md#automatic-funding-requests) · RP-1890 · Optional sandbox monitoring records payer requests independently of Finance sessions. Finance retains deposit confirmation. Production activation and employer notifications remain pending.
+
 **December 31 · RP-1750 · Finance payment runs · in progress**
 
 [Employer funding #496](https://github.com/Rezilient-Health/rez-claims/pull/496) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52929359425) at `0edaedf6`. The [Finance run walkthrough](PAYMENT_REHEARSAL.md#selected-finance-runs) covers separate reservation and release, original destinations, individual recovery and the offline five-claim exercise. Stripe sandbox funding, transfer and connected payout still require scoped evidence and user action. Partner pickup and posting remain separate checks.

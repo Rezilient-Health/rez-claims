@@ -86,3 +86,8 @@
 .refresh-request { display:grid; gap:10px; background:#f1f6ff; color:#092344; padding:14px; border:1px solid #d5e2f5; border-radius:10px; overflow-wrap:anywhere; }
 .refresh-request p { margin:0; }
 .refresh-request button { width:100%; min-height:44px; }
+.funding-observation, .funding-history article {
+  width:auto; min-width:0; grid-template-columns:minmax(0,1fr);
+  display:grid; gap:4px; background:white; padding:12px; border-radius:8px;
+}
+.funding-history { display:grid; gap:8px; max-height:22rem; overflow:auto; }

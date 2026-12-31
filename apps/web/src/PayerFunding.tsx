@@ -83,6 +83,9 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
   const source = route.stripe;
   const policy = source?.refresh;
   const open = policy?.open;
+  const monitor = policy?.monitor;
+  const old = useExpiredBalance(monitor?.at && new Date(Date.parse(monitor.at)+120000).toISOString());
+  const [expanded, show] = useState('');
   const [review, select] = useState<string>();
   const [watch, track] = useState<{key:string; count:number}>();
   const key = [route.account,route.id,route.revision,route.profileRevision,open?.id,open?.cents].join('/');
@@ -145,6 +148,17 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
   const exceedsLimit = open && policy.limit && open.cents > policy.limit;
   return <section className="refresh-request" aria-label="Payer replenishment">
     <strong>{source.payer} funding policy</strong>
+    {monitor && <div className="funding-observation" role="status">
+      {old || monitor.state==='unavailable' ? 'Automatic check unavailable. Check the payer balance before continuing.' :
+        monitor.state==='checking' ? 'Checking funding…' : <>
+          <strong>{source.offline ? 'Offline balance' : 'Stripe balance'} · {money(monitor.cash!)}</strong>
+          <small>Checked automatically at {new Date(monitor.at!).toLocaleTimeString()} · Before local reservations</small>
+          {monitor.state==='held' ? <span>{source.events.at(-1)?.stage==='sending' ?
+            'Finance must verify the transfer outcome before another request can be calculated.' :
+            'Funding calculation paused. Verify pending activity and deposit evidence.'}</span> :
+            !open && <span>No funding request needed.</span>}
+        </>}
+    </div>}
     {policy.formula==='shortfall' ? <p>Request only the amount needed to cover the shortfall.</p> :
       <p>Target {money(policy.target)} · Refresh below {money(policy.threshold)} or if the claim exceeds available funds.</p>}
     {policy.lastReference && deposit && <>
@@ -170,6 +184,25 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
         <button className="claim-button primary" disabled={request.isPending} onClick={()=>request.mutate()}>{open.correctable ? 'Confirm corrected funding' : 'Confirm test funding'}</button>
         <button className="claim-button" disabled={request.isPending} onClick={()=>select(undefined)}>Cancel</button>
        </> : <button className="claim-button primary" disabled={request.isPending} onClick={()=>select(approval)}>Review funding request</button>}
+    </>}
+    {policy.history && <>
+      <button className="claim-button" aria-expanded={expanded===route.id}
+        onClick={()=>show(expanded===route.id?'':route.id)}>
+        {expanded===route.id?'Hide funding history':'Funding history'}
+      </button>
+      {expanded===route.id && <div className="funding-history" aria-label="Funding history" role="region">
+        {!policy.history.length && <p>No funding requests recorded.</p>}
+        {policy.history.length===50 && <small>Latest 50 requests</small>}
+        {policy.history.map(row=><article key={row.id}>
+          <strong>{money(row.cents)} · {({requested:'Requested',sending:'Awaiting confirmation',
+            superseded:'Superseded',confirmed:'Confirmed'})[row.stage]}</strong>
+          <span>{row.automated?'Automation':'Finance'} · {new Date(row.at).toLocaleString()}</span>
+          <span>Request {row.id.slice(0,8).toUpperCase()} · {money(row.available)} available at request</span>
+          {row.reference && <span>{row.reference} · {row.deposit?.disputed?'Disputed':row.deposit?.cleared?'Cleared':'Pending verification'}</span>}
+          {row.deposit && <span>Net {money(row.deposit.net)} · Fees {money(row.deposit.fee)}
+            {!!row.deposit.refunded && ' · Refunded '+money(row.deposit.refunded)}</span>}
+        </article>)}
+      </div>}
     </>}
     {request.isError && watch?.key===key && !open?.sending && <p role="alert">Funding could not be verified. Check the balance and original request before continuing.</p>}
   </section>;

@@ -35,6 +35,7 @@ DRILLS = {
     "scripts/bank-review-browser.mjs": "bank",
     "scripts/payment-settings-browser.mjs": "bank",
     "scripts/operations-stripe-drill.mjs": "bank",
+    "scripts/funding-monitor-drill.mjs": "bank",
     "scripts/direct-test.mjs": "merchant",
     "scripts/dispatch-restore.mjs": "dispatch_restore",
     "scripts/prior-browser.mjs": "prior",
