@@ -126,3 +126,66 @@ export function verifyFinanceReservation(
   if (current.shortfallCents) throw Error('SHORTFALL');
   return current.manifest;
 }
+
+type Outcome = 'reserved' | 'unknown' | 'rejected' | 'pending' | 'settled' | 'returned';
+type Instruction = {
+  claim: string;
+  cents: number;
+  // Each individual instruction uses the original claim ID as client reference.
+  reference: string;
+  bankReference?: string;
+  outcome: Outcome;
+};
+
+const followUp = {
+  reserved: 'Review payout',
+  unknown: 'Look up the original instruction',
+  rejected: 'Investigate the rejection',
+  pending: 'Verify settlement',
+  settled: 'Check remittance and posting',
+  returned: 'Review the return',
+} as const;
+
+// Read model only. No result from this function is a dispatch instruction.
+// Failed and ambiguous instructions remain visible against the initial control total.
+export function financeRunOutcomes(manifest: FinanceManifest, results: readonly Instruction[]) {
+  const balances = { reserved: 0, unknown: 0, rejected: 0, pending: 0, settled: 0, returned: 0 };
+  const refs = new Set<string>();
+  const byClaim = new Map(results.map((row) => [row.claim, row]));
+  if (
+    byClaim.size !== results.length ||
+    results.length !== manifest.members.length ||
+    !results.length
+  )
+    throw Error('INCOMPLETE_RUN_RESULTS');
+  const items = manifest.members.map((member) => {
+    const row = byClaim.get(member.claim);
+    if (
+      !row ||
+      row.cents !== member.cents ||
+      row.reference !== member.claim ||
+      !amount(row.cents) ||
+      !row.cents ||
+      !Object.hasOwn(followUp, row.outcome)
+    )
+      throw Error('RUN_RESULT_MISMATCH');
+    byClaim.delete(member.claim);
+    if (row.outcome === 'unknown' || row.outcome === 'reserved') {
+      if (row.bankReference !== undefined) throw Error('RUN_RESULT_MISMATCH');
+    } else {
+      const ref = row.bankReference;
+      if (!ref || ref.trim() !== ref || refs.has(ref.toLowerCase()))
+        throw Error('INVALID_RUN_REFERENCE');
+      refs.add(ref.toLowerCase());
+    }
+    balances[row.outcome] += row.cents;
+    return { ...row, next: followUp[row.outcome] };
+  });
+  if (
+    byClaim.size ||
+    !amount(manifest.totalCents) ||
+    Object.values(balances).reduce((n, v) => n + v, 0) !== manifest.totalCents
+  )
+    throw Error('RUN_TOTAL_MISMATCH');
+  return { items, balances };
+}

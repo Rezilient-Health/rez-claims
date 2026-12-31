@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { previewFinanceRun, verifyFinanceReservation } from '@rez-claims/domain';
+import {
+  financeRunOutcomes,
+  previewFinanceRun,
+  verifyFinanceReservation,
+} from '@rez-claims/domain';
 
 const account = { employer: 'A', payer: 'P', account: 'F', currency: 'USD', connector: 'offline' };
 const position = { ...account, clearedCents: 75000, obligatedCents: 12500, limitCents: 62500 };
@@ -74,4 +78,48 @@ test('freeze all payment terms and require a new review after a change', () => {
     () => verifyFinanceReservation(manifest, rows.slice(1), position),
     /REVIEW_CHANGED/,
   );
+});
+
+test('group control totals preserve successes and isolate unknown and rejected payments', () => {
+  const { manifest } = previewFinanceRun(claims(), position);
+  const settled = manifest.members.map(({ claim, cents }) => ({
+    claim,
+    cents,
+    reference: claim,
+    bankReference: 'bank-' + claim,
+    outcome: 'settled' as const,
+  }));
+  assert.equal(financeRunOutcomes(manifest, settled).balances.settled, 62500);
+  const { claim, cents, reference } = settled[2]!;
+  const mixed = [
+    settled[0]!,
+    { ...settled[1]!, outcome: 'rejected' as const },
+    { claim, cents, reference, outcome: 'unknown' as const },
+    { ...settled[3]!, outcome: 'pending' as const },
+    { ...settled[4]!, outcome: 'returned' as const },
+  ];
+  const view = financeRunOutcomes(manifest, mixed.reverse());
+  assert.deepEqual(view.balances, {
+    reserved: 0,
+    unknown: 12500,
+    rejected: 12500,
+    pending: 12500,
+    settled: 12500,
+    returned: 12500,
+  });
+  assert.equal(view.items[2]?.next, 'Look up the original instruction');
+  assert.throws(() => financeRunOutcomes(manifest, settled.slice(1)), /INCOMPLETE_RUN/);
+  assert.throws(
+    () => financeRunOutcomes(manifest, [settled[1]!, ...settled.slice(1)]),
+    /INCOMPLETE_RUN/,
+  );
+  for (const patch of [
+    { reference: 'different' },
+    { cents: 12499 },
+    { bankReference: settled[1]!.bankReference },
+    { bankReference: '' },
+  ])
+    assert.throws(() =>
+      financeRunOutcomes(manifest, [{ ...settled[0]!, ...patch }, ...settled.slice(1)]),
+    );
 });
