@@ -1,5 +1,6 @@
 {
   "gap": {
+    "CONTROL_COLLISION": "Different inbound files share an interchange control number.",
     "RATE": "A zero calculation needs independent rate verification.",
     "POLICY": "The pricing finding alone cannot establish the plan rule.",
     "MISSING_RATE": "A missing schedule entry leaves the amount unknown.",
@@ -7,9 +8,13 @@
     "COVERAGE": "Coverage on the service date is unverified.",
     "PROVIDER": "The roster does not establish an active provider match.",
     "LOW_CHARGE": "The lower-charge rule is unverified.",
-    "BALANCE": "Service adjustments and the claim summary disagree."
+    "BALANCE": "Service adjustments and the claim summary disagree.",
+    "HANDOFF_SIGNATURE": "The specialist handoff lacks linked signed evidence.",
+    "POSTING_AUTHORITY": "The reservation cannot be tied to an independent approval.",
+    "REPLY_LINK": "The acknowledgment cannot be matched to the delivery."
   },
   "check": {
+    "INBOUND_CONTROLS": "Compare the sender, ISA13 and receipt time on both envelopes. Confirm which file needs a new control number.",
     "RATE_MATCH": "Compare the effective schedule entry with the service date and units.",
     "MODIFIERS": "Compare the submitted code and modifiers with the schedule criteria.",
     "PLAN_RULE": "Check the plan document for a rule supporting zero payment.",
@@ -21,13 +26,19 @@
     "FACILITY": "Check the facility affiliation on the effective provider roster.",
     "LOWER_RULE": "Check the applicable contract provision for charges below the allowance.",
     "LINE_TOTALS": "Compare recorded service totals with the claim summary.",
-    "ADJUSTMENTS": "Trace each adjustment to its submitted service line."
+    "ADJUSTMENTS": "Trace each adjustment to its submitted service line.",
+    "SIGNED_RETURN": "Compare both review revisions with their signed events and the return confirmation.",
+    "POSTING_SIGNERS": "Compare the original approval and reservation identities against their signed entries.",
+    "ACK_CONTROL": "Compare the reply control reference with the outbound file and pickup receipt."
   },
   "process": {
+    "CONTROL_HISTORY": "Retain both inbound control references and link the corrected submission.",
     "RATE_HISTORY": "Show the dated schedule version beside each match result.",
     "RULE_SOURCE": "Capture the applicable policy reference with the finding.",
     "HANDOFF": "Require a specific missing record in the specialist request.",
     "ROSTER_VERSION": "Show the roster effective period during review.",
-    "BALANCE_TRACE": "Highlight unmatched adjustments before referral."
+    "BALANCE_TRACE": "Highlight unmatched adjustments before referral.",
+    "SIGNATURE_LINK": "Preserve each signed revision and its linked confirmation.",
+    "REPLY_TRACE": "Preserve the outbound control reference with the acknowledgment."
   }
 }

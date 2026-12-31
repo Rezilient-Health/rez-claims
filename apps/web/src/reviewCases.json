@@ -46,5 +46,29 @@
     "gap": "BALANCE",
     "checks": ["LINE_TOTALS", "ADJUSTMENTS"],
     "process": ["BALANCE_TRACE", "HANDOFF"]
+  },
+  "UNSIGNED_HANDOFF": {
+    "sample": "The approved amount agrees with the reservation. Neither specialist review revision has a linked signed record. The return has no confirmation.",
+    "gap": "HANDOFF_SIGNATURE",
+    "checks": ["SIGNED_RETURN"],
+    "process": ["SIGNATURE_LINK", "HANDOFF"]
+  },
+  "RESERVATION_IDENTITY": {
+    "sample": "The reservation amount agrees with the approved amount. The original reservation has no actor identity.",
+    "gap": "POSTING_AUTHORITY",
+    "checks": ["POSTING_SIGNERS"],
+    "process": ["SIGNATURE_LINK", "HANDOFF"]
+  },
+  "UNMATCHED_ACK": {
+    "sample": "An acknowledgment arrived but the reply control reference does not match the published remittance.",
+    "gap": "REPLY_LINK",
+    "checks": ["ACK_CONTROL"],
+    "process": ["REPLY_TRACE", "HANDOFF"]
+  },
+  "REUSED_CONTROL": {
+    "sample": "Two different inbound files from one sender carry the same interchange control number. The later file was rejected before claim processing.",
+    "gap": "CONTROL_COLLISION",
+    "checks": ["INBOUND_CONTROLS"],
+    "process": ["CONTROL_HISTORY"]
   }
 }

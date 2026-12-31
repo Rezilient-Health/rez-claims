@@ -577,6 +577,8 @@ The review queue and worklist flag patient link problems and hide unverified mem
 
 Finance opens **View audit trail** to compare signed handoffs with approval, reservation and payout records. **Flag for Operations** requires confirmation. The referral records a timestamp and actor, keeps the original claim revision intact and appears in Operations alerts. A repeated request for the same claim cannot create a second referral. A note or referral never authorizes payment.
 
+If a handoff fails, read the message in the claim sidebar. Select **Recheck records** to retrieve current approval and referral evidence. A successful recheck shows the time and the team still responsible for an unresolved hold. If Operations already received the referral, wait for the signed records to be corrected. If no referral was recorded, Finance can confirm a new handoff after resolving any access issue. A failed refresh leaves the hold in place. Rechecking never submits another referral or retries payment.
+
 ```mermaid
 flowchart TD
   A[Approval evidence fails verification] --> B[Finance checks signed records]
@@ -588,3 +590,16 @@ flowchart TD
   E -->|Verified| F[Clear referral alert and retain history]
   F --> G[Evaluate remaining payment and remittance controls]
 ```
+
+### Resolution paths and follow-up
+
+Open **Resolution paths** on an assigned exception. The drawer separates the evidence to compare, the internal owner and the circumstances that warrant outside help. A role view never grants new access. The receipt and document references are local pointers. Verify the full exchange control and destination before contacting a partner.
+
+- Integration checks the archived interchange, acknowledgment and pickup evidence. A reused interchange control needs a unique replacement. A confirmed duplicate stays rejected. A missing acknowledgment requires a status check before retransmission.
+- Claims Review asks WakeMed Revenue Integrity about source coding or distinct encounters. An internal missing rate belongs with Finance and Pricing. Benefits verifies coverage or participation with the authorized source.
+- Finance looks up existing bank instructions and open funding requests before taking further action. A reply never authorizes another transfer.
+- Operations uses **Review resolution options** for referred approval conflicts. Original evidence must be verified by the audit administrator. When records are unavailable or conflicting, prepare the internal escalation for an authorized re-review decision. Keep payment and remittance held.
+
+**Prepare follow-up** opens an editable template. The app does not send, save or count a draft as a contact. Use the approved channel, track the request there and compare the reply with the original receipt and request. Follow the agreed escalation clock and preserve unresolved holds. The app cannot replace missing signed records.
+
+The approval comparison runs locally. Optional model guidance for matching evidence patterns is prepared offline with the fixed exercises in `scripts/analysis/recovery-guidance.mjs`. No claim, note, identifier or amount is sent to the provider. The model does not adjudicate claims. Unmatched evidence stays in manual review. Use `node scripts/verify-resolution-rows.mjs PORT` to compare every queue row to its local detail and check path coverage. This checks routing, not external delivery or partner acceptance.

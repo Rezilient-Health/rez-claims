@@ -12,7 +12,11 @@ AUDIT --> K
 AUDIT --> REFER{Finance confirms referral for an approval conflict?}
 REFER -->|No| K
 REFER -->|Yes| OPSREF[Record one Operations alert and preserve the signed history]
-OPSREF --> RECHECK[Operations verifies the records. Payment and 835 remain held]
+OPSREF --> CompareAudit[Compare signed revisions and return confirmation with approval and reservation]
+CompareAudit --> HasSource{Original evidence located?}
+HasSource -->|No or conflicting| InternalHold[Prepare internal follow-up. Ask Operations lead for re-review decision. Never recreate signatures] --> K
+HasSource -->|Yes| Restore[Audit administrator verifies source and restores links through authorized recovery]
+Restore --> RECHECK[Operations verifies the records. Payment and 835 remain held]
 RECHECK --> SIGN
 SIGN -->|Yes| BR{Required Benefits findings match archived lines and active roster?}
 BR -->|No| BH[Hold this claim and ask Benefits to verify the dated evidence]
@@ -122,15 +126,34 @@ SF -->|No| K
 SF -->|Yes| Approved[Claims Review approves calculated payable]
 Approved --> Workspace[Finance opens approved claim from its queue or continues in claim review]
 Workspace --> VerifyPayer[Verify payer account and test bank alongside claim evidence]
-VerifyPayer --> PayerReady{Payer balance covers claim?}
+VerifyPayer --> Fresh{Fresh payer balance and known obligations?}
+Fresh -->|No| SH
+Fresh -->|Yes| Trigger{Below threshold or approved claim exceeds available funds?}
+Trigger -->|Yes| Request[Create or reuse one payer request. Exclude pending deposits and deduct reservations once]
+Request --> Limit{Within approved sandbox cap?}
+Limit -->|No| Escalate[Finance reviews the shortfall and authority. No automatic debit]
+Limit -->|Yes| Deposit
+Trigger -->|No or no refresh policy| PayerReady{Payer balance covers claim?}
 PayerReady -->|No| Deposit{Explicit sandbox funding allowance and explicit Finance confirmation?}
 Deposit -->|No| K
-Deposit -->|Yes| AddTest[Record one request. Submit test card funding once]
-AddTest --> FundProof{Confirmed test receipt and sufficient available balance?}
+Deposit -->|Yes| Recheck{Same payer, policy, request and amount after balance check?}
+Recheck -->|No| VerifyPayer
+Recheck -->|Yes| AddTest[Record attempt. Submit test card funding once]
+AddTest -->|Response lost| Lookup[Check original request in Stripe without resending]
+Lookup -->|Unique verified receipt| FundProof
+Lookup -->|Missing or ambiguous| SH
+AddTest --> FundProof{Original intent, charge and balance posting match?}
+FundProof -->|Yes| DepositState{Latest funding evidence}
+DepositState -->|Pending or disputed| DepositHold[Finance verifies the original posting. Keep held. Never count pending cash] --> VerifyPayer
+DepositState -->|Refunded| Reduced[Record refund and fee evidence. Check available funds without subtracting twice] --> CashCheck
+DepositState -->|Cleared| CashCheck{Cleared payer funds cover obligations?}
+CashCheck -->|No| VerifyPayer
 FundProof -->|No| SH
-FundProof -->|Yes| SR[Finance reserves employer funds]
+CashCheck -->|Yes| SR[Finance verifies an existing reservation or reserves once]
 PayerReady -->|Yes| SR
-SR --> SA{Finance confirms payee and amount?}
+SR --> ReservedCheck{Fresh cleared funds still cover reservations?}
+ReservedCheck -->|No or unknown| HeldReservation[Finance keeps the original reservation. Recheck cleared funds and cancel stale confirmation] --> VerifyPayer
+ReservedCheck -->|Yes| SA{Finance confirms payee and amount?}
 SA -->|No| SW[Hold reservation. No transfer]
 SA -->|Yes| ST[Record instruction and one opaque transfer attempt]
 ST --> SP{Unique transfer and available connected funds?}

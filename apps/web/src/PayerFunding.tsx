@@ -1,9 +1,20 @@
+import { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PaymentSetupBoard } from '@rez-claims/contracts';
 import { immediateCommand, useWorkspaceSubmit } from './commandAccess.js';
 import { money } from './demoModel.js';
 
 type Route = PaymentSetupBoard[number];
+
+export function useExpiredBalance(expires?: string) {
+  const [expired, setExpired] = useState('');
+  useEffect(() => {
+    if (!expires) return;
+    const timeout = setTimeout(() => setExpired(expires), Math.max(0, Date.parse(expires) - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [expires]);
+  return !!expires && (expired === expires || Date.parse(expires) <= Date.now());
+}
 
 export function PayerFunding({ route, claim, disabled }: {
   route: Route;
@@ -29,11 +40,14 @@ export function PayerFunding({ route, claim, disabled }: {
     onSettled: () => cache.invalidateQueries({ queryKey: ['operations', 'payment-routing'] }),
   });
   const source = route.stripe;
+  const position = source?.position;
+  const expired = useExpiredBalance(position?.expires);
   if (!source) return null;
-  const available = check.isError || check.isPending ? null : source.available;
+  const available = check.isError || check.isPending || expired ? null : source.available;
   const preview = claim && !claim.dispatched && !source.events.length;
-  const after = preview && available !== null ? available - claim.amount : null;
-  return <section className="payer-funding" aria-label="Payer funding">
+  const after = preview && available !== null ? available - (source.bound ? 0 : claim.amount) : null;
+  return <>
+  <section className="payer-funding" aria-label="Payer funding">
     <div><strong>{source.payer} · {source.offline ? 'Offline test' : 'Stripe sandbox'} · …{source.platformSuffix}</strong>
       {!claim && route.current && <button className="claim-button" disabled={disabled || check.isPending}
         onClick={() => check.mutate()}>Check payer balance</button>}
@@ -44,7 +58,85 @@ export function PayerFunding({ route, claim, disabled }: {
       {preview && <div><dt>{after !== null && after < 0 ? 'Funding needed' : 'Projected after transfer'}</dt>
         <dd>{after === null ? '—' : money(Math.abs(after))}</dd></div>}
     </dl>
+    {position && <>
+      <small>Checked {new Date(position.observed).toLocaleString()} · {expired ? 'Refresh required' : position.unknown ? 'Transfer outcome unconfirmed' : 'Payer account'}</small>
+      <details>
+        <summary>Funding breakdown</summary>
+        <dl>
+          {([['Cleared balance',position.cash],['Pending deposits',position.pending],
+            ['Reserved',position.reserved],['Committed',position.committed],['Settled',position.settled],
+            ['Returned',position.returned],['Unconfirmed',position.unknown]] as const).map(([label,cents]) =>
+              <div key={label}><dt>{label}</dt><dd>{money(cents)}</dd></div>)}
+        </dl>
+        <small>Only untransferred reservations reduce the cleared balance. Pending deposits cannot fund claims.</small>
+      </details>
+    </>}
     {check.isError ? <p role="alert">Balance unavailable. Check again.</p> :
       preview && <small>Reservation holds funds locally. Only the transfer reduces the payer balance.</small>}
+  </section>
+  {!claim && <RefreshRequest route={route} disabled={disabled || check.isPending || check.isError}/> }
+  </>;
+}
+
+
+export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) {
+  const source = route.stripe;
+  const policy = source?.refresh;
+  const open = policy?.open;
+  const [review, select] = useState<string>();
+  const expired = useExpiredBalance(source?.position?.expires);
+  const submit = useWorkspaceSubmit();
+  const cache = useQueryClient();
+  const request = useMutation({
+    ...immediateCommand,
+    mutationFn: async () => {
+      if (!open || open.sending || !open.allowed || review!==open.id || disabled || expired) throw Error();
+      const response = await submit('/api/payment-integrations',{
+        method:'POST',headers:{'content-type':'application/json','x-synthetic-run':'1'},
+        body:JSON.stringify({action:'refresh_funds',account:route.account,connection:route.id,
+          revision:route.revision,profileRevision:route.profileRevision,confirmed:true,
+          request:open.id,cents:open.cents}),
+      });
+      if (!response.ok) throw Error();
+      PaymentSetupBoard.parse(await response.json());
+    },
+    onSettled:async()=>{
+      select(undefined);
+      await Promise.all(['payout','payment-routing'].map(key=>cache.invalidateQueries({queryKey:['operations',key]})));
+    }
+  });
+  if (!source || !policy || !route.current) return null;
+  const stale = expired || source.available===null || disabled;
+  const deposit = policy.deposit;
+  const shortage = source.position?.shortage;
+  const exceedsLimit = open && policy.limit && open.cents > policy.limit;
+  return <section className="refresh-request" aria-label="Payer replenishment">
+    <strong>{source.payer} funding policy</strong>
+    {policy.formula==='shortfall' ? <p>Request only the amount needed to cover the shortfall.</p> :
+      <p>Target {money(policy.target)} · Refresh below {money(policy.threshold)} or if the claim exceeds available funds.</p>}
+    {policy.lastReference && deposit && <>
+      <p>{deposit.disputed ? 'Deposit disputed' : deposit.refunded ? 'Deposit refund recorded' :
+        deposit.cleared ? 'Test funding confirmed' : 'Awaiting deposit clearance'} · {policy.lastReference}</p>
+      <p>Original net {money(deposit.net)} · Fees {money(deposit.fee)}
+        {deposit.refunded > 0 && ' · Refunded '+money(deposit.refunded)}</p>
+      {deposit.disputed && <p role="status">Finance must verify the dispute with Stripe. Payment remains on hold.</p>}
+    </>}
+    {policy.lastReference && !deposit && <p>Check the payer balance to verify deposit {policy.lastReference}.</p>}
+    {open && <>
+      <strong>Funding request · {money(open.cents)}</strong>
+      {!stale && !open.sending && !!shortage && shortage < open.cents &&
+        <p>{money(shortage)} covers the shortfall. The remaining {money(open.cents-shortage)} restores the available balance.</p>}
+      <p>{open.id.slice(0,8).toUpperCase()} · {open.recipients.join(', ')} · Due {new Date(open.due).toLocaleString()}</p>
+      {open.sending ? <p role="status">Deposit unconfirmed. Select Check payer balance to look up the original request. If it remains unconfirmed, Finance must verify the request in Stripe. Do not resend.</p> :
+       exceedsLimit ? <p role="status">Above the {money(policy.limit!)} sandbox limit. Finance must verify cleared deposits or obtain revised funding authority. Do not split this request.</p> :
+       !open.allowed ? <p>Finance must verify the approved limit, connection and signing authority.</p> :
+       stale ? <p>Check the payer balance before confirming this request.</p> :
+       review === open.id ? <>
+        <p>Fund {source.payer} · …{source.platformSuffix} with {money(open.cents)} using {source.offline ? 'offline test funds' : 'the Stripe test card'}? Fees may reduce the cleared balance. This does not pay a claim.</p>
+        <button className="claim-button primary" disabled={request.isPending} onClick={()=>request.mutate()}>Confirm test funding</button>
+        <button className="claim-button" disabled={request.isPending} onClick={()=>select(undefined)}>Cancel</button>
+       </> : <button className="claim-button primary" disabled={request.isPending} onClick={()=>select(open.id)}>Review funding request</button>}
+    </>}
+    {request.isError && <p role="alert">Funding could not be verified. Check the balance and original request before continuing.</p>}
   </section>;
 }

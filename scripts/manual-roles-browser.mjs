@@ -188,6 +188,15 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
         await header.click();
       }
     }
+    await open('admin');
+    await page.getByRole('group',{name:'Remittance responsibility'}).getByRole('button',{name:'Resolution paths'}).click();
+    const recovery = page.getByRole('dialog',{name:'Resolution paths'});
+    await recovery.getByText('Prepare FinThrive follow-up').click();
+    const draft = recovery.getByLabel('Draft for FinThrive');
+    assert.match(await draft.inputValue(),/do not retransmit/i);
+    assert.ok(!(await draft.inputValue()).includes(id));
+    await draft.fill('Review the acknowledgment status before replay.');
+    await recovery.getByRole('button',{name:'Close'}).click();
     await open('admin', 320);
     assert.equal(await page.getByLabel('Simulated 835 response').isVisible(), false);
     await page.getByText('Test controls · Simulate gateway reply').click();

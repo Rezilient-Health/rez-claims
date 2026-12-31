@@ -57,10 +57,12 @@ export function wire(grant) {
     else if (path === 'payment_intents') {
       assert.equal(connected, null);
       assert.equal(body.get('payment_method'), 'pm_card_bypassPending');
-      assert.equal(body.get('amount'), String(grant.fundingCents));
-      assert.ok(headers.get('Idempotency-Key').endsWith('-fund'));
+      const deposit = grant.fundingPolicy ? 1000000 : grant.fundingCents;
+      assert.equal(body.get('amount'), String(deposit));
+      if (grant.fundingPolicy) assert.equal(headers.get('Idempotency-Key'),'refresh-'+body.get('metadata[funding]'));
+      else assert.ok(headers.get('Idempotency-Key').endsWith('-fund'));
       assert.equal(state.deposits++, 0);
-      state.funds = grant.fundingCents;
+      state.funds = deposit;
       data = {
         object: 'payment_intent',
         livemode: false,
@@ -71,6 +73,23 @@ export function wire(grant) {
         id: 'pi_Funded1',
         metadata: { funding: body.get('metadata[funding]') },
       };
+      if (grant.fundingPolicy) {
+        state.lostReceipt = data;
+        throw Error('Lost deposit response');
+      }
+    } else if (path === 'payment_intents/pi_Funded1') {
+      assert.equal(body,undefined);
+      assert.equal(connected,null);
+      data = {...state.lostReceipt,latest_charge:{object:'charge',id:'ch_Funded1',livemode:false,
+        payment_intent:'pi_Funded1',status:'succeeded',paid:true,captured:true,amount_captured:1000000,
+        amount:1000000,currency:'usd',disputed:!!state.disputed,refunded:false,amount_refunded:state.refund??0,
+        balance_transaction:{object:'balance_transaction',id:'txn_Funded1',source:'ch_Funded1',currency:'usd',
+          amount:1000000,type:'charge',fee:0,net:1000000,status:state.pending?'pending':'available'}}};
+    } else if (path === 'payment_intents/search') {
+      assert.equal(body, undefined);
+      assert.equal(connected, null);
+      assert.ok(new URL(url).searchParams.get('query').includes(state.lostReceipt.metadata.funding));
+      data = {object:'search_result',has_more:false,data:state.delay ? [] : [state.lostReceipt]};
     } else if (path === 'balance')
       data = {
         object: 'balance',
@@ -153,7 +172,10 @@ if (import.meta.main)
           amount: c.review.total,
           billingNpi: c.submission.billingNpi,
           payer: 'WakeMed',
-          fundingCents: c.review.total + 500,
+          ...(scenario==='facility' && process.env.CLAIMS_PAYOUT_BROWSER==='1'
+            ? {fundingPolicy:{initial:1000000,target:1000000,threshold:250000,formula:'restore',maxAgeMs:120000,
+                approvals:1,noticeMs:3600000,recipients:['finance'],sandboxLimit:1000000}}
+            : {fundingCents:c.review.total+500}),
           authorized: true,
           key: 'sk_test_' + 'x'.repeat(24),
           email: 'fixture@rezilienthealth.com',
@@ -218,8 +240,56 @@ if (import.meta.main)
             });
           }
           assert.equal((await active()).status, 'selected');
+          if (grant.fundingPolicy) {
+            const row = await active();
+            const verify = {action:'balance',confirmed:true,account:batch,connection:row.id,
+              revision:row.revision,profileRevision:row.profileRevision};
+            const submit = (cmd,actor=finance)=>registry.access(actor,async()=>true,cmd);
+            // A one-approval policy only allows the named sandbox operator to
+            // confirm their own request. Merely having Finance access is insufficient.
+            const colleague = staff('finance');
+            const first = (await submit(verify,colleague)).find(x=>x.stripe).stripe.refresh.open;
+            assert.equal(first.allowed,false);
+            await assert.rejects(submit({...verify,action:'refresh_funds',request:first.id,cents:first.cents},colleague));
+            assert.equal((await active()).stripe.refresh.open.allowed,true);
+            mock.funds = 300000;
+            await submit(verify);
+            mock.funds = 0;
+            const checks = await Promise.all([submit(verify),submit(verify)]);
+            const ids = checks.map(rows=>rows.find(x=>x.stripe).stripe.refresh.open.id);
+            assert.equal(ids[0],ids[1]);
+            const approve = {...verify,action:'refresh_funds',request:ids[0],cents:1000000};
+            await assert.rejects(submit(approve,admin), /ROLE_DENIED/);
+            await assert.rejects(submit({...approve,cents:999999}));
+            await assert.rejects(submit({...approve,cents:1000001}));
+            mock.funds = 300000;
+            await assert.rejects(submit(approve));
+            await submit(verify);
+            assert.equal((await active()).stripe.refresh.open,null);
+            mock.funds = 0;
+            await submit(verify);
+            assert.notEqual((await active()).stripe.refresh.open.id,ids[0]);
+            await assert.rejects(submit(approve));
+            assert.equal(mock.deposits,0);
+          }
           if (process.env.CLAIMS_PAYOUT_BROWSER === '1') {
             await browserFlow(api, batch, id, mock, current, worker, scenario);
+            if (grant.fundingPolicy) {
+              const entries = await lab.db.query(`
+                SELECT d.net,d.refunded,d.disputed,d.cleared,a.action,a.employee_role
+                FROM sandbox_deposit_evidence d JOIN audit_events a ON a.id=d.audit
+                ORDER BY d.seq`);
+              assert.deepEqual(entries.rows.map(r=>r.action),[
+                'PAYER_REFRESH_PENDING','PAYER_REFRESH_DISPUTED','PAYER_REFRESH_CLEARED','PAYER_REFRESH_REFUNDED'
+              ]);
+              assert.ok(entries.rows.every(r=>r.employee_role==='finance' && r.net===1000000));
+              assert.equal(entries.rows[0].cleared,false);
+              assert.equal(entries.rows[1].disputed,true);
+              assert.equal(entries.rows[2].cleared,true);
+              assert.equal(entries.rows[3].refunded,mock.refund);
+              await assert.rejects(lab.db.query('UPDATE sandbox_deposit_evidence SET refunded=0'));
+              await assert.rejects(lab.db.query('DELETE FROM sandbox_deposit_evidence'));
+            }
             return;
           }
           // A second run cannot silently spend a platform already dedicated to another payer.
@@ -292,11 +362,16 @@ if (import.meta.main)
           const request = { ...funding, action: 'request_funding', cents: grant.amount - 100 };
           await assert.rejects(add(request));
           mock.funds = 100;
+          await assert.rejects(add(funding), /BANK_MISMATCH/);
+          assert.equal(mock.deposits,0);
           await assert.rejects(add(request, admin));
           await assert.rejects(add({ ...request, cents: grant.amount }));
           const requests = await Promise.allSettled([add(request), add(request)]);
           assert.equal(requests.filter(r => r.status === 'fulfilled').length, 1);
-          assert.equal((await active()).stripe.requestedShortfall, grant.amount - 100);
+          const recorded = (await active()).stripe;
+          assert.equal(recorded.requestedShortfall, grant.amount - 100);
+          assert.deepEqual(recorded.requestRecord.recipients,['finance']);
+          assert.equal(recorded.requestRecord.id,(await active()).stripe.requestRecord.id);
           assert.equal((await current()).payment, 'NONE');
           mock.funds = 0;
           assert.equal(mock.deposits, 0);
@@ -306,6 +381,9 @@ if (import.meta.main)
           assert.equal((await active()).stripe.fundingState, 'confirmed');
           assert.equal(mock.transfers.length, 0);
           await api.run('finance', { id, version: version + 1, action: 'reserve' });
+          const held = (await active()).stripe.position;
+          assert.equal(held.reserved,grant.amount);
+          assert.equal(held.available,500);
           mock.funds = 0;
           const init = { id, version: version + 2, action: 'initiate' };
           await assert.rejects(api.run('finance', init));
@@ -495,18 +573,50 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     await setupHistory.getByText('Finance · Readiness verified', {exact: true}).waitFor();
     await page.goto(paymentUrl);
     await button(/Check payer balance/).click();
-    await button(/Request funding/).click();
-    await panel.getByText(/Funding request recorded/).waitFor();
-    assert.equal(mock.deposits, 0);
-    await page.reload();
-    await panel.getByText(/Funding request recorded/).waitFor();
-    assert.equal(await button(/Request funding/).count(), 0);
-    await button(/Fund test account/).click();
-    await capture('fund');
-    await button(/Cancel/).click();
-    assert.equal(mock.deposits, 0);
-    await button(/Fund test account/).click();
+    const automatic = scenario==='facility';
+    if (automatic) {
+      await panel.getByText('Funding request · $10,000.00').waitFor();
+      assert.equal(mock.deposits,0);
+      await button(/Review funding request/).click();
+      await capture('refresh');
+      await button(/Cancel/).click();
+      await page.reload();
+      await button(/Review funding request/).click();
+      assert.equal(mock.deposits,0);
+    } else {
+      await button(/Request funding/).click();
+      await panel.getByText(/Funding request recorded/).waitFor();
+      assert.equal(mock.deposits, 0);
+      await page.reload();
+      await panel.getByText(/Funding request recorded/).waitFor();
+      assert.equal(await button(/Request funding/).count(), 0);
+      await button(/Fund test account/).click();
+      await capture('fund');
+      await button(/Cancel/).click();
+      assert.equal(mock.deposits, 0);
+      await button(/Fund test account/).click();
+    }
     await button(/Confirm test funding/).click();
+    if (automatic) {
+      await panel.getByText(/Deposit unconfirmed/).waitFor();
+      mock.delay = true;
+      const read = page.waitForResponse(r=>r.url().includes('/api/payment-integrations') && r.request().method()==='POST');
+      await button(/Check payer balance/).click();
+      assert.ok((await read).ok());
+      assert.equal(await button(/Review funding request/).count(),0);
+      mock.delay = false;
+      mock.pending = true;
+      await button(/Check payer balance/).click();
+      await panel.getByText(/Awaiting deposit clearance/).waitFor();
+      assert.equal(await button(/Reserve /).count(),0);
+      mock.pending = false;
+      mock.disputed = true;
+      await button(/Check payer balance/).click();
+      await panel.getByText(/Deposit disputed/).waitFor();
+      assert.equal(await button(/Reserve /).count(),0);
+      mock.disputed = false;
+      await button(/Check payer balance/).click();
+    }
     await panel.getByText(/Test funding confirmed/).waitFor();
     assert.equal(mock.deposits, 1);
     assert.equal(mock.transfers.length, 0);
@@ -514,16 +624,55 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     await button(/Authorize/).waitFor();
     assert.ok(await button(/Authorize/).isDisabled());
     await capture('reserve');
+    // A cleared deposit can leave the account after reservation. An existing
+    // reservation is neither proof of cash nor a reason to reserve twice.
+    const priorCash = mock.funds;
+    mock.funds = (await current()).review.total - 100;
+    if (automatic) mock.refund = priorCash-mock.funds;
+    await panel.getByRole('checkbox').check();
+    await button(/Check payer balance/).click();
+    await panel.getByText(/short by .1.00/).waitFor();
+    assert.equal(await button(/Authorize|Reserve /).count(),0);
+    assert.equal((await current()).payment,'RESERVED');
+    assert.equal(mock.transfers.length,0);
+    assert.equal(mock.deposits,1);
+    if (automatic) {
+      await panel.getByText(/Deposit refund recorded/).waitFor();
+      await panel.getByText('Funding request · $10,001.00').waitFor();
+      await panel.getByText(/Above the .10,000.00 sandbox limit/).waitFor();
+      await panel.getByText(/1.00 covers the shortfall/).waitFor();
+      assert.equal(await button(/Review funding request/).count(),0);
+    }
+    await capture('shortfall');
+    mock.funds = priorCash;
+    await button(/Check payer balance/).click();
+    await button(/Authorize/).waitFor();
+    assert.ok(await button(/Authorize/).isDisabled());
+    assert.equal(await panel.getByText(/Funding request ·/).count(),0);
+    assert.equal(mock.deposits,1);
     await page.goto(new URL(`/runs?batch=${batch}&claim=${id}`, paymentUrl).href);
     await button(/Authorize/).waitFor();
     const fundingPanel = page.getByRole('region', { name: 'Payer funding' });
     await fundingPanel.getByText('Projected after transfer').waitFor();
-    assert.equal(await fundingPanel.locator('dd').last().innerText(), '$5.00');
+    const expected = automatic ? new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((1000000-(await current()).review.total)/100) : '$5.00';
+    assert.equal(await fundingPanel.locator(':scope > dl dd').last().innerText(), expected);
+    await fundingPanel.getByText('Funding breakdown').click();
+    const breakdown = fundingPanel.locator('details');
+    assert.equal(await breakdown.getByText('Reserved',{exact:true}).locator('..').locator('dd').innerText(),
+      new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((await current()).review.total/100));
+    if (process.env.SCOPE_SHOTS) {
+      for (const width of [390,1440]) {
+        await page.setViewportSize({width,height:960});
+        await fundingPanel.screenshot({path:process.env.SCOPE_SHOTS+'/'+scenario+'position'+width+'.png'});
+        assert.ok(await fundingPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      }
+    }
+    await fundingPanel.getByText('Funding breakdown').click();
     await panel.getByRole('checkbox').check();
     await button(/Authorize/).click();
     await button(/Check and record/).waitFor();
     assert.equal(await panel.getByText(/Payout confirmed paid/).count(), 0);
-    await fundingPanel.getByText('$5.00').waitFor();
+    await fundingPanel.locator(':scope > dl').getByText(expected).waitFor();
     assert.equal(await fundingPanel.getByText('Projected after transfer').count(), 0);
     mock.payouts[0].status = 'paid';
     await button(/Check and record/).click();

@@ -1,3 +1,5 @@
+import { ApprovalRecovery } from './ApprovalRecovery.js';
+import { CommandAlert } from './CommandAlert.js';
 import { planReasons, matchesTimeline } from '@rez-claims/contracts';
 import { writtenSummary, absenceSummary, planPrefix, planSummary, supportSummary, supportStatus } from '@rez-claims/contracts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -631,40 +633,59 @@ export function ClaimAudit(props: Source & { control?: { open: boolean; setOpen:
   );
 }
 
-export function ApprovalReview({ claim, role, inspect, flag, disabled, refresh }: {
+export function ApprovalReview({ claim, role, inspect, flag, disabled, error, refresh, assisted }: {
+  assisted: boolean;
   claim: LocalRuns[number]['claims'][number];
   role: Operator;
   inspect: () => void;
   flag: () => void;
+  error?: Error | null;
   disabled: boolean;
-  refresh: () => void;
+  refresh: () => Promise<boolean>;
 }) {
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState('');
   const [confirming, confirm] = useState(false);
-  const returned = [...claim.updates].reverse().find(u => u.action === 'RETURN');
   const sent = claim.auditReferredAt;
+  async function recheck() {
+    setChecking(true);
+    setResult('');
+    confirm(false);
+    try {
+      const ok = await refresh();
+      if (!ok) throw Error();
+      const time = new Date().toLocaleTimeString();
+      setResult(sent
+        ? 'Checked at ' + time + ' · Still blocked pending Operations.'
+        : 'Checked at ' + time + ' · No handoff recorded. Finance still owns this review.');
+    } catch {
+      setResult('Could not refresh the audit records. Check your connection and try again.');
+    } finally {
+      setChecking(false);
+    }
+  }
+  const checkButton = <button className="claim-button" disabled={checking} onClick={recheck}>
+    {checking ? 'Checking records…' : 'Recheck records'}
+  </button>;
   return <section className="approval-review" role="alert" aria-label="Approval audit conflict">
-    <h3>Verify approval audit</h3>
-    <p>The signed records could not confirm every step. Payment and 835 release are paused.</p>
-    <div className="approval-evidence">
-      <strong>What to check</strong>
-      <p>Match the reviewer’s approval to the reservation and any payout authorization.</p>
-      {returned && <><strong>Returned by {human(returned.acting_role ?? 'specialist')} · {new Date(returned.at).toLocaleDateString()}</strong>
-        <p>{returned.note}</p>
-        <span>Check the signed handoff. The note alone cannot authorize payment.</span></>}
-    </div>
-    <button className="claim-button" onClick={inspect}>View audit trail</button>
+    <ApprovalRecovery assisted={assisted} claim={claim} role={role} inspect={inspect} />
     {sent ? <>
+      {checkButton}
       <p role="status">Flagged for Operations · {new Date(sent).toLocaleString()}</p>
-      <p>Operations must verify the signed records. Recheck after correction.</p>
-      <button className="claim-button" onClick={refresh}>Recheck records</button>
+
     </> : role !== 'finance' ? <p>Finance owns this review and can flag missing records for Operations.</p>
-      : confirming ? <>
+      : error ? <>
+        {checkButton}
+        <strong>Handoff requires review</strong>
+        <CommandAlert error={error} grouped={false} />
+      </> : confirming ? <>
         <p>Send this claim to the Operations alerts queue? The hold will remain in place.</p>
-        <button className="claim-button primary" disabled={disabled} onClick={flag}>Confirm handoff</button>
+        <button className="claim-button primary" disabled={disabled} onClick={flag}>{disabled ? 'Checking handoff…' : 'Confirm handoff'}</button>
         <button disabled={disabled} className="claim-button" onClick={() => confirm(false)}>Cancel</button>
       </> : <>
         <p>Missing or inconsistent evidence? Ask Operations to verify the signed records.</p>
         <button className="claim-button primary" disabled={disabled} onClick={() => confirm(true)}>Flag for Operations</button>
       </>}
+    <div role="status" aria-live="polite">{checking ? 'Refreshing the approval audit…' : result}</div>
   </section>;
 }

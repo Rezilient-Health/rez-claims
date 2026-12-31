@@ -1,3 +1,4 @@
+import { RefreshRequest, useExpiredBalance } from './PayerFunding.js';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PaymentSetupBoard, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
@@ -74,6 +75,7 @@ function Instruction({
 }) {
   const submit = useWorkspaceSubmit();
   const cache = useQueryClient();
+  const expired = useExpiredBalance(receipt.position?.expires);
   const [confirmFunding, setConfirmFunding] = useState(false);
   const funding = useMutation({
     ...immediateCommand,
@@ -101,7 +103,9 @@ function Instruction({
       await cache.invalidateQueries({ queryKey: ['operations', 'payout', batch.id, claim.id] });
     },
   });
-  const [confirmed, check] = useState(false);
+  const [confirmation, check] = useState<string | false>(false);
+  const confirmationKey = receipt.position?.observed ?? 'unverified';
+  const confirmed = confirmation === confirmationKey;
   const { id, version, review, payment, bankDispatch } = claim;
   const { amount, events } = receipt;
   const last = events.at(-1)?.stage;
@@ -122,10 +126,13 @@ function Instruction({
   let label = '';
   let command: LocalCommand | undefined;
   let approval = false;
-  const short = receipt.available !== null && receipt.available < amount;
-  const needsFunds =
+  const beforeReserve = payment === 'NONE' || payment === 'AWAITING_FUNDS';
+  const beforeTransfer = payment === 'RESERVED' && receipt.bound && !bankDispatch && !last;
+  const fundingWindow = beforeReserve || beforeTransfer;
+  const short = !expired && receipt.available !== null && receipt.available < amount;
+  const needsFunds = !receipt.refresh &&
     claim.claim === 'APPROVED' &&
-    payment === 'NONE' &&
+    beforeReserve &&
     short &&
     !receipt.bound &&
     receipt.enabled &&
@@ -134,7 +141,7 @@ function Instruction({
     !mismatch &&
     !!balances &&
     receipt.fundingState === 'none';
-  const canFund = needsFunds && (route.independent || receipt.singleOperator) &&
+  const canFund = needsFunds && !receipt.requestRecord?.needsSecond && !receipt.position?.pending && (route.independent || receipt.singleOperator) &&
     receipt.fundingCents !== null;
   const step =
     payment === 'RECONCILED'
@@ -143,7 +150,7 @@ function Instruction({
         ? 3
         : payment === 'INITIATED'
           ? 2
-          : payment === 'RESERVED'
+          : payment === 'RESERVED' && !(beforeTransfer && (expired || receipt.available === null || receipt.position?.shortage))
             ? 1
             : 0;
   if (claim.claim !== 'APPROVED') message = 'Claims Review must approve this claim first.';
@@ -160,11 +167,20 @@ function Instruction({
   else if (receipt.fundingState === 'requested')
     message =
       'Funding unconfirmed. Reconcile the original request before continuing. Do not resend.';
-  else if (payment === 'NONE' && receipt.available === null)
-    message = 'Check this payer’s available balance before reserving funds.';
-  else if (payment === 'NONE' && short)
-    message = needsFunds ? '' : 'Insufficient funds. Verify any pending deposit before continuing.';
-  else if (payment === 'NONE' || payment === 'AWAITING_FUNDS') {
+  else if (fundingWindow && receipt.refresh?.deposit?.disputed)
+    message = 'Finance must investigate the disputed deposit in Stripe and recheck the payer balance.';
+  else if (fundingWindow && receipt.position?.pending)
+    message = 'Funding is pending. Check the payer balance before release.';
+  else if (fundingWindow && (expired || receipt.available === null || funding.isError))
+    message = beforeTransfer
+      ? 'Check the payer balance to verify the existing reservation before payout.'
+      : 'Check this payer’s available balance before reserving funds.';
+  else if (beforeTransfer && receipt.position?.shortage)
+    message = 'Payment on hold. The payer account is short by ' + money(receipt.position.shortage) +
+      '. Finance must verify cleared funds. The reservation remains in place.';
+  else if (beforeReserve && short)
+    message = needsFunds || receipt.refresh ? '' : 'Insufficient funds. Verify any pending deposit before continuing.';
+  else if (beforeReserve) {
     if (balances.available < amount)
       message = 'Insufficient employer funds. Review funding with Finance.';
     else {
@@ -249,24 +265,25 @@ function Instruction({
       <div className="ops-event">
         <span>Payer balance at last check</span>
         <strong>
-          {receipt.available === null ? 'Awaiting verification' : money(receipt.available)}
+          {expired || receipt.available === null ? 'Awaiting verification' : money(receipt.available)}
         </strong>
       </div>
       {claim.claim === 'APPROVED' &&
-        payment === 'NONE' &&
-        active &&
+        fundingWindow &&
+        route.current && active &&
         !blocked &&
-        !confirmFunding && (
+        (!confirmFunding || expired) && (
           <button
             className="claim-button"
             disabled={funding.isPending}
-            onClick={() => funding.mutate('balance')}
+            onClick={() => { check(false); funding.mutate('balance'); }}
           >
             Check payer balance
           </button>
         )}
+      {(beforeReserve || (beforeTransfer && receipt.refresh?.open)) && <RefreshRequest route={route} disabled={blocked || mismatch || funding.isPending || funding.isError} />}
       {receipt.fundingRef && <p>Test funding confirmed · {receipt.fundingRef}</p>}
-      {needsFunds && receipt.available !== null && !receipt.requestedShortfall && (
+      {needsFunds && !receipt.position?.pending && receipt.available !== null && !receipt.requestedShortfall && (
         <div className="fund-confirm">
           <p>Record the shortfall for {receipt.payer} in Finance. No external message or payment will be sent.</p>
           <button className="claim-button primary" disabled={funding.isPending}
@@ -274,6 +291,14 @@ function Instruction({
             Request funding · {money(amount - receipt.available)}
           </button>
         </div>
+      )}
+      {receipt.position?.pending && receipt.fundingState === 'none' ?
+        <p>Finance must reconcile the pending deposit before requesting more funds.</p> : null}
+      {receipt.requestRecord && short && receipt.fundingState === 'none' && (
+        <p>Request {receipt.requestRecord.id.slice(0,8).toUpperCase()} · {receipt.requestRecord.recipients.join(', ')}
+          {' · Follow up by ' + new Date(receipt.requestRecord.due).toLocaleString()}
+          {receipt.requestRecord.needsSecond && ' · A different Finance reviewer must confirm funding.'}
+        </p>
       )}
       {receipt.requestedShortfall && (
         <p role="status">Funding request recorded · {money(receipt.requestedShortfall)} · {receipt.payer}.
@@ -394,7 +419,7 @@ function Instruction({
       {message && <p role="status">{message}</p>}
       {approval && (
         <label className="ops-confirm">
-          <input type="checkbox" checked={confirmed} onChange={(e) => check(e.target.checked)} />
+          <input type="checkbox" checked={confirmed} onChange={(e) => check(e.target.checked ? confirmationKey : false)} />
           <span>I verified the provider, funding and reimbursement.</span>
         </label>
       )}

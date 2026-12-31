@@ -1,5 +1,9 @@
 # Phase plan
 
+**December 30 · RP-1890 · Employer funding · in progress**
+
+[Claim disposition #495](https://github.com/Rezilient-Health/rez-claims/pull/495) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52880661685) at `17a0a61e`. The [Finance walkthrough](PAYMENT_REHEARSAL.md#wakemed-sandbox-funding) covers payer-specific balances, automatic request creation on balance checks and explicit sandbox funding confirmation. Funding cannot authorize a payment. Grouped payment release and external approvals remain open.
+
 **December 30 · RP-1726, RP-1727 and RP-1746 · Claim disposition · awaiting_review**
 
 [Contract comparison #494](https://github.com/Rezilient-Health/rez-claims/pull/494) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52867541127) at `936a27b2`. Review checks show the next response owner and plan evidence. The [disposition guide](workflows/claim-disposition.md) separates intake rejection, held claims, zero payments and reviewed exclusions. [Synthetic drafts](REMITTANCE_REVIEW.md#review-an-x221a1-disposition-draft) cannot issue payments or publish files. Integration needs partner confirmation. Policy, legal and workflow approvals remain open. Employer funding follows.

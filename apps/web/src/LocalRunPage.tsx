@@ -3,7 +3,8 @@ import { initialZeroReview, needsZeroDecision, ZeroPayment } from './ZeroPayment
 import { ClaimAnalysis } from './ReceiptExplorer.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
-import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
+import { RecoveryOptions } from './RecoveryOptions.js';
+import { claimTasks, localLedgerHold, needsPricingRecovery, serviceLabels } from './claimTasks.js';
 import { returnedReferral, ownsEscalation, ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
 import { ClaimFinance, LedgerPreview } from './ClaimFinance.js';
 import { WorkflowPanel } from './WorkflowPanel.js';
@@ -281,7 +282,8 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
   // The drawer traps focus. Mount the command alert in one place, including during its exit.
   const alertInDrawer = !!batch?.ready && !!c && drawerClaim === c.id;
   const attempted = mutation.variables;
-  const reviewNotice = commandError instanceof UnconfirmedCommand && !query.isError && !session.isError &&
+  const handoff = attempted?.action === 'flag_audit' && attempted.id === c?.id && c.approvalAuditIssue;
+  const reviewNotice = handoff ? null : commandError instanceof UnconfirmedCommand && !query.isError && !session.isError &&
     c && attempted?.action === 'review_update' && confirmedReviewWrite(c, attempted)
     ? <p className="panel review-saved" role="status">{attempted.operation === 'ESCALATE'
         ? 'Escalation saved. ' + readable(attempted.owner) + ' now owns this review.'
@@ -432,6 +434,9 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
       Array.from(new Set([...groups, ...(filters.employer ? [filters.employer] : [])])),
     ]);
   const mismatch = c?.payment === 'INITIATED' && c.events.some((e) => e.action === 'BANK_MISMATCH');
+  const rejection = operations && c?.claim === 'REJECTED' && batch
+    ? claimTasks(c, traceBlocked(batch, c.id), localLedgerHold(c, batch)).find(t => t.title === 'Review rejection')
+    : undefined;
   const ledgerBlocked = !!batch && !ledgerMatches(batch);
   const balances = batch?.ledger?.balances;
   const holdReason = query.isError || session.isError ? 'the latest account data'
@@ -985,13 +990,19 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                   <div
                     role="region"
                     aria-label="Claim actions"
-                    className={'next-step ' + (c.approvalAuditIssue ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
+                    className={'next-step ' + (c.approvalAuditIssue || rejection ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
                   >
                     {c.approvalAuditIssue ? <ApprovalReview
                       key={[c.id, c.version, role, c.auditReferredAt].join('/')}
                       claim={c} role={role} inspect={() => setAuditClaim(c.id)}
                       disabled={mutation.isPending || query.isError || session.isError}
-                      refresh={() => query.refetch()}
+                      assisted={assistance.enabled && !batch.s3Demo}
+                      error={handoff ? commandError : undefined}
+                      refresh={async () => {
+                        const result = await query.refetch();
+                        if (handoff && result.isSuccess) mutation.reset();
+                        return result.isSuccess;
+                      }}
                       flag={() => mutation.mutate({ id: c.id, version: c.version, action: 'flag_audit', confirmed: true })}
                     /> : <LocalGuidance
                       key={[
@@ -1346,7 +1357,12 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                           ),
                         )}
                     </div>
-                    {((operations && c.claim === 'REJECTED') ||
+                    {rejection ? (
+                      <RecoveryOptions key={[c.id, c.version, role].join('/')} claim={c} role={role}
+                        task={rejection} owner="Integration"
+                        review={{href:'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id,
+                          assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
+                    ) : ((operations && c.claim === 'REJECTED') ||
                       ((pricingRecovery ? operations : allowed(role, 'approve')) && !manualZero && c.claim === 'HELD' && !c.escalated && (pricingRecovery || c.scenario !== 'possible-duplicate')) ||
                       (c.responseIssue ? (remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance' ? finance : operations)
                         : operations && c.remit === 'REJECTED')) && (
@@ -1381,35 +1397,10 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                       )
                     )}
 
-                    {((!manualZero && !pricingRecovery && (followUpTeam || !assistance.enabled) && allowed(role, 'approve') &&
-                      !c.escalated &&
-                      ['HELD', 'REVIEW'].includes(c.claim)) ||
-                      (operations && c.claim === 'REJECTED')) && (
+                    {!manualZero && !pricingRecovery && (followUpTeam || !assistance.enabled) &&
+                      allowed(role, 'approve') && !c.escalated && ['HELD', 'REVIEW'].includes(c.claim) && (
                       <ManualReview key={c.id + ':' + c.version} expanded={assistance.continuing}>
-                        {c.claim === 'REJECTED' ? (
-                          <>
-                            <strong>Check the original submission</strong>
-                            <p>
-                              {c.reasons
-                                .map((r) => notes[r]?.[2])
-                                .filter(Boolean)
-                                .join(' ') ||
-                                'Verify the submission and intake responses before requesting a correction.'}
-                            </p>
-                            <p>
-                              {c.scenario === 'exact-duplicate'
-                                ? 'Compare both submissions below. A confirmed duplicate needs no resubmission or payment.'
-                                : 'Review the rejected file and acknowledgment. Request a corrected interchange from the sender.'}
-                            </p>
-                          </>
-                        ) : (
-                          teamForm || (
-                            <p>
-                              A reviewer must assign or escalate this claim. You can inspect the
-                              evidence below.
-                            </p>
-                          )
-                        )}
+                        {teamForm || <p>A reviewer must assign or escalate this claim. You can inspect the evidence below.</p>}
                       </ManualReview>
                     )}
                   </div>

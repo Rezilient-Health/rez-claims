@@ -95,11 +95,14 @@ await browserSandbox((lab) =>
       let disputedOverview = false, excessApproval = false;
       let changedReturn = false;
       let overviewDown = false;
+      let denyHandoff = false;
       let activeJwt = finance.jwt;
       await page.route('**/api/**', async (route) => {
         const request = route.request(),
           url = new URL(request.url());
         const cmd = request.method() === 'POST' ? request.postDataJSON() : undefined;
+        if (denyHandoff && cmd?.action === 'flag_audit')
+          return route.fulfill({ status: 403, body: '' });
         if (cmd) commands.push(cmd);
         if (overviewDown && !cmd && url.pathname === '/api/operations')
           return route.fulfill({ status: 503, body: '' });
@@ -251,10 +254,21 @@ await browserSandbox((lab) =>
       await button('Cancel').tap();
       assert.equal(commands.length, 0);
       await button('Flag for Operations').tap();
+      // A denied handoff must leave confirmation and show the failure inside the drawer.
+      denyHandoff = true;
+      await button('Confirm handoff').tap();
+      await hold.getByText(/Your role cannot perform/).waitFor();
+      assert.equal(await button('Confirm handoff').count(), 0);
+      assert.equal(commands.length, 0);
+      denyHandoff = false;
+      await hold.getByRole('button', { name: 'Recheck records' }).tap();
+      await button('Flag for Operations').tap();
       await button('Confirm handoff').tap();
       await page.getByText('Blocked pending Operations', { exact: true }).waitFor();
       await openActions();
       await hold.getByText(/Flagged for Operations/).waitFor();
+      await hold.getByRole('button', { name: 'Recheck records' }).tap();
+      await hold.getByText(/Still blocked pending Operations/).waitFor();
       assert.deepEqual(commands.map(c => c.action), ['flag_audit']);
       assert.equal(attempts, priorAttempts);
       assert.equal(await button('Flag for Operations').count(), 0);

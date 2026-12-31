@@ -119,7 +119,9 @@ export async function paymentRuntime(
       const id = fixtureId(organization,group,account,provider,claim,schedule,billingNpi,String(amount),
         platform,grant.account,testBank,email);
       const reference = fixtureId('payment',organization,group,account,claim);
-      const stripeRoute = operationsPayout(db,grant,id,reference,stripe.open({...grant,reference},amount));
+      const stripeRoute = operationsPayout(db,grant,id,reference,stripe.open({...grant,reference},amount),
+        (batch,connection) => ['sandbox-bank','sandbox-alternate'].some(kind =>
+          connection === fixtureId(organization,group,batch,kind,'connection')));
       const profile: PaymentSetupProfile = {id,account,provider,organization,environment:'sandbox',
         destination:'•••• '+testBank.slice(-4),credentialRef:fixtureId(id,'credential'),
         endpointRef:fixtureId(id,'endpoint',grant.payer,String(grant.fundingCents),...(grant.sandboxOperator ? [grant.sandboxOperator] : []))};

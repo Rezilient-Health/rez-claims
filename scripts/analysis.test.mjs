@@ -13,8 +13,8 @@ const topic = 'ZERO_PAY_REVIEW';
 const result = { gap:'RATE', check:'RATE_MATCH', process:'RATE_HISTORY' };
 const fake = {name:'Test model',complete:async () => JSON.stringify(result)};
 test('one instruction and schema work with an in-memory model and the CLI adapter',async () => {
-  for (const [key, item] of Object.entries(cases)) {
-    const response = {gap:item.gap,check:item.checks[0],process:item.process[1]};
+  for (const [key, item] of Object.entries(cases)) for (const process of item.process) {
+    const response = {gap:item.gap,check:item.checks[0],process};
     const data = JSON.stringify(response);
     let prompt;
     await analyze(key, {complete: async request => {
@@ -395,4 +395,21 @@ test('manual lab evidence and allowed responses match each fictional schedule qu
     assert.deepEqual(await investigateRate(key,{complete:async()=>'{}'}),
       {kind:'MANUAL',sources,action:manual,citations:[],gaps:[]});
   }
+});
+
+test('recovery advice is restricted to fictional topics and cannot authorize a payment',async () => {
+  const {prepareRecovery,recoveryTopics}=await import('./analysis/recovery-guidance.mjs');
+  const {default:guidance}=await import('../apps/web/src/auditGuidance.json',{with:{type:'json'}});
+  for(const key of recoveryTopics){
+    const sample=cases[key];
+    const answer=guidance[key]?.result ?? {gap:sample.gap,check:sample.checks[0],process:sample.process[0]};
+    const result=await prepareRecovery(key,{complete:async request=>{
+      assert.equal(request.evidence.example,sample.sample);
+      assert.deepEqual(Object.keys(request.evidence),['example','choices']);
+      return JSON.stringify(answer);
+    }});
+    if(guidance[key])assert.deepEqual(result,guidance[key]);
+    await assert.rejects(prepareRecovery(key,{complete:async()=>JSON.stringify({...answer,action:'PAY'})}));
+  }
+  await assert.rejects(prepareRecovery('unknown',fake),/unsupported_example/);
 });

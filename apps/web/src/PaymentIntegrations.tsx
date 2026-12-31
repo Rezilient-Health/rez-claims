@@ -8,7 +8,7 @@ import './paymentIntegrations.css';
 
 const path = '/api/payment-integrations';
 type Row = PaymentSetupBoard[number];
-type Action = Exclude<PaymentSetupCommand['action'],'fund'|'balance'|'request_funding'>;
+type Action = Exclude<PaymentSetupCommand['action'],'refresh_funds'|'fund'|'balance'|'request_funding'>;
 const banks = { 'stripe-connect-test': 'Stripe Connect test', 'sandbox-bank': 'Test bank', 'sandbox-alternate': 'Alternate test bank' };
 const statuses = {
   new: 'Setup required', connected: 'Test required', failed: 'Test failed', tested: 'Finance review',

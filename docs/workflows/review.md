@@ -24,6 +24,24 @@ AccessStop --> End
 TeamView[Choose Integration, Operations, Benefits, Claims Review or Finance] --> WorkList[Count each assigned claim once per view and filter alerts before paging]
 WorkList --> SharedClaim[Open the same claim review as Recent activity]
 SharedClaim --> A
+SharedClaim -->|Intake rejected| Exception[Review exception]
+Exception --> Pattern{One known issue with permitted guidance?}
+Pattern -->|Yes| Compare[Suggest the matching comparison against original records]
+Pattern -->|No| Checklist[Show the standard evidence checklist]
+Compare & Checklist --> Confirm[Integration checks the receipt and acknowledgment before any correction]
+Confirm --> Routes
+SharedClaim --> Routes[Identify each task owner and compare the current evidence]
+Routes --> Known{Is a standard check conclusive?}
+Known -->|Yes| Normal[Follow the existing rule and retain independent holds]
+Known -->|No| RouteSource{Who can supply the missing evidence?}
+RouteSource -->|Internal| Internal[Owner reviews source records and requests a verified finding]
+RouteSource -->|Source coding| CodingSource[Claims Review verifies the discrepancy with WakeMed Revenue Integrity]
+RouteSource -->|Delivery| Gateway[Integration checks pickup and acknowledgment with FinThrive]
+RouteSource -->|Eligibility or funding| Payer[Benefits or Finance verifies the responsible payer]
+Internal & CodingSource & Gateway & Payer --> ContactDraft[Review a minimal draft and use the approved channel outside the app]
+ContactDraft --> Reply{Matching dated response available?}
+Reply -->|No| Held[Keep held and escalate conflicting or overdue evidence to the team lead]
+Reply -->|Yes| Revalidate[Recheck the affected rule. Preserve separate authorization for any payment] --> A
 WorkList --> EvidenceRoute[Open specialist alerts at the relevant exception or payment evidence]
 A[Check role and claim revision] --> B[Select question and affected lines]
 A --> Scope{Specialist viewing their own mixed-file holds?}
