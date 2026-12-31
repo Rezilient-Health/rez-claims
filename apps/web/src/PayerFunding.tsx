@@ -107,13 +107,21 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
   });
   if (!source || !policy || !route.current) return null;
   const stale = expired || source.available===null || disabled;
+  const deposit = policy.deposit;
   const shortage = source.position?.shortage;
   const exceedsLimit = open && policy.limit && open.cents > policy.limit;
   return <section className="refresh-request" aria-label="Payer replenishment">
     <strong>{source.payer} funding policy</strong>
     {policy.formula==='shortfall' ? <p>Request only the amount needed to cover the shortfall.</p> :
       <p>Target {money(policy.target)} · Refresh below {money(policy.threshold)} or if the claim exceeds available funds.</p>}
-    {!open && policy.lastReference && <p>Test funding confirmed · {policy.lastReference}. Check the cleared balance.</p>}
+    {policy.lastReference && deposit && <>
+      <p>{deposit.disputed ? 'Deposit disputed' : deposit.refunded ? 'Deposit refund recorded' :
+        deposit.cleared ? 'Test funding confirmed' : 'Awaiting deposit clearance'} · {policy.lastReference}</p>
+      <p>Original net {money(deposit.net)} · Fees {money(deposit.fee)}
+        {deposit.refunded > 0 && ' · Refunded '+money(deposit.refunded)}</p>
+      {deposit.disputed && <p role="status">Finance must verify the dispute with Stripe. Payment remains on hold.</p>}
+    </>}
+    {policy.lastReference && !deposit && <p>Check the payer balance to verify deposit {policy.lastReference}.</p>}
     {open && <>
       <strong>Funding request · {money(open.cents)}</strong>
       {!stale && !open.sending && !!shortage && shortage < open.cents &&

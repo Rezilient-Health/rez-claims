@@ -1,4 +1,4 @@
-import { payerRefresh } from './payerRefresh.js';
+import { payerRefresh, type Deposit } from './payerRefresh.js';
 import { lockPayer, readPosition, transferCount } from './payerPosition.js';
 import { createHash } from 'node:crypto';
 import { LocalReview, type OperationsGrant, type PaymentSetupBoard } from '@rez-claims/contracts';
@@ -11,6 +11,7 @@ type Receipt = { id: string; status: 'pending' | 'in_transit' | 'paid' | 'failed
 type Event = { stage: Stage; reference: string | null; recorded: Date };
 export type OperationsGateway = {
   offline?: true;
+  readDeposit?(id:string,reference:string,cents:number): Promise<Deposit>;
   lookupFunding?(id:string, cents:number): Promise<string|undefined>;
   fund(cents: number,refresh?:{id:string;cash:number}): Promise<string>;
   bank: BankPort;
@@ -216,7 +217,7 @@ export function operationsPayout(
   async function checkAllocation(tx: Tx, reserved = false) {
     await lockPayer(tx,platform);
     const position = sample && await readPosition(tx,platform,sample,policy,reserved ? 0 : amount,fixture);
-    if ((!reserved && grant.sandboxOperator && !checked) || !position || position.available === null || position.shortage ||
+    if ((!reserved && grant.sandboxOperator && !checked) || !position || position.available === null || position.shortage || position.pending ||
         (reserved && position.reserved < amount) || (await funding(tx))[0]?.stage === 'requested')
       throw Error('AWAITING_FUNDS');
   }
@@ -294,37 +295,52 @@ export function operationsPayout(
     async checkBalance() {
       checked = false;
       let recovered;
+      let posting;
+      if (refresh && gateway.readDeposit) {
+        const last = await refresh.latest(db);
+        if (last) posting = {id:last.id,entry:await gateway.readDeposit(last.id,last.reference,Number(last.cents))};
+      }
       if (refresh && gateway.lookupFunding) {
         const pending = await db.$transaction(tx=>refresh.report(tx));
         if (pending.open?.sending) {
           const {id,cents} = pending.open;
           const ref = await gateway.lookupFunding(id,cents);
-          if (ref) recovered = {id,ref};
+          if (ref && gateway.readDeposit) {
+            recovered = {id,ref};
+            posting = {id,entry:await gateway.readDeposit(id,ref,cents)};
+          }
         }
       }
       await availableCents();
       checked = true;
       if (!sample) throw mismatch();
-      return {...sample,...(recovered && {recovered})};
+      return {...sample,...(recovered && {recovered}),...(posting && {posting})};
     },
-    async evaluateRefresh(tx:Tx,employee:string,observation:NonNullable<typeof sample> & {recovered?:{id:string;ref:string}},
+    async evaluateRefresh(tx:Tx,employee:string,observation:NonNullable<typeof sample> & {recovered?:{id:string;ref:string};posting?:{id:string;entry:Deposit}},
       confirmation?:{request:string;cents:number}) {
       if (!refresh) {
         if (confirmation) throw mismatch();
         return;
       }
       await validate(tx,claim);
+      if (confirmation && !gateway.readDeposit) throw mismatch();
       if (observation.recovered) {
         await refresh.confirm(tx,employee,observation.recovered.id,observation.recovered.ref);
-        return;
       }
+      if (observation.posting)
+        await refresh.reconcile(tx,employee,observation.posting.id,observation.posting.entry);
+      if (observation.recovered) return;
       await refresh.assess(tx,employee,observation,confirmation);
     },
     async completeRefresh(employee:string,cmd:{request:string;cents:number},cash:number) {
-      if (!refresh) throw mismatch();
+      if (!refresh || !gateway.readDeposit) throw mismatch();
       sample = undefined;
       const ref = await gateway.fund(cmd.cents,{id:cmd.request,cash});
-      await db.$transaction(tx=>refresh.confirm(tx,employee,cmd.request,ref));
+      const entry = await gateway.readDeposit(cmd.request,ref,cmd.cents);
+      await db.$transaction(async tx=>{
+        await refresh.confirm(tx,employee,cmd.request,ref);
+        await refresh.reconcile(tx,employee,cmd.request,entry);
+      });
       await availableCents();
       checked = true;
     },

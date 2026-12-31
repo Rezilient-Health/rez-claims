@@ -142,9 +142,14 @@ Recheck -->|Yes| AddTest[Record attempt. Submit test card funding once]
 AddTest -->|Response lost| Lookup[Check original request in Stripe without resending]
 Lookup -->|Unique verified receipt| FundProof
 Lookup -->|Missing or ambiguous| SH
-AddTest --> FundProof{Confirmed test receipt and sufficient available balance?}
+AddTest --> FundProof{Original intent, charge and balance posting match?}
+FundProof -->|Yes| DepositState{Latest funding evidence}
+DepositState -->|Pending or disputed| DepositHold[Finance verifies the original posting. Keep held. Never count pending cash] --> VerifyPayer
+DepositState -->|Refunded| Reduced[Record refund and fee evidence. Check available funds without subtracting twice] --> CashCheck
+DepositState -->|Cleared| CashCheck{Cleared payer funds cover obligations?}
+CashCheck -->|No| VerifyPayer
 FundProof -->|No| SH
-FundProof -->|Yes| SR[Finance verifies an existing reservation or reserves once]
+CashCheck -->|Yes| SR[Finance verifies an existing reservation or reserves once]
 PayerReady -->|Yes| SR
 SR --> ReservedCheck{Fresh cleared funds still cover reservations?}
 ReservedCheck -->|No or unknown| HeldReservation[Finance keeps the original reservation. Recheck cleared funds and cancel stale confirmation] --> VerifyPayer

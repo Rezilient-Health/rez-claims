@@ -167,6 +167,10 @@ function Instruction({
   else if (receipt.fundingState === 'requested')
     message =
       'Funding unconfirmed. Reconcile the original request before continuing. Do not resend.';
+  else if (fundingWindow && receipt.refresh?.deposit?.disputed)
+    message = 'Finance must investigate the disputed deposit in Stripe and recheck the payer balance.';
+  else if (fundingWindow && receipt.position?.pending)
+    message = 'Funding is pending. Check the payer balance before release.';
   else if (fundingWindow && (expired || receipt.available === null || funding.isError))
     message = beforeTransfer
       ? 'Check the payer balance to verify the existing reservation before payout.'

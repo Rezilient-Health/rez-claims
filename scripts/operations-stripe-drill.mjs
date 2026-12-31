@@ -77,6 +77,14 @@ export function wire(grant) {
         state.lostReceipt = data;
         throw Error('Lost deposit response');
       }
+    } else if (path === 'payment_intents/pi_Funded1') {
+      assert.equal(body,undefined);
+      assert.equal(connected,null);
+      data = {...state.lostReceipt,latest_charge:{object:'charge',id:'ch_Funded1',livemode:false,
+        payment_intent:'pi_Funded1',status:'succeeded',paid:true,captured:true,amount_captured:1000000,
+        amount:1000000,currency:'usd',disputed:!!state.disputed,refunded:false,amount_refunded:state.refund??0,
+        balance_transaction:{object:'balance_transaction',id:'txn_Funded1',source:'ch_Funded1',currency:'usd',
+          amount:1000000,type:'charge',fee:0,net:1000000,status:state.pending?'pending':'available'}}};
     } else if (path === 'payment_intents/search') {
       assert.equal(body, undefined);
       assert.equal(connected, null);
@@ -256,6 +264,22 @@ if (import.meta.main)
           }
           if (process.env.CLAIMS_PAYOUT_BROWSER === '1') {
             await browserFlow(api, batch, id, mock, current, worker, scenario);
+            if (grant.fundingPolicy) {
+              const entries = await lab.db.query(`
+                SELECT d.net,d.refunded,d.disputed,d.cleared,a.action,a.employee_role
+                FROM sandbox_deposit_evidence d JOIN audit_events a ON a.id=d.audit
+                ORDER BY d.seq`);
+              assert.deepEqual(entries.rows.map(r=>r.action),[
+                'PAYER_REFRESH_PENDING','PAYER_REFRESH_DISPUTED','PAYER_REFRESH_CLEARED','PAYER_REFRESH_REFUNDED'
+              ]);
+              assert.ok(entries.rows.every(r=>r.employee_role==='finance' && r.net===1000000));
+              assert.equal(entries.rows[0].cleared,false);
+              assert.equal(entries.rows[1].disputed,true);
+              assert.equal(entries.rows[2].cleared,true);
+              assert.equal(entries.rows[3].refunded,mock.refund);
+              await assert.rejects(lab.db.query('UPDATE sandbox_deposit_evidence SET refunded=0'));
+              await assert.rejects(lab.db.query('DELETE FROM sandbox_deposit_evidence'));
+            }
             return;
           }
           // A second run cannot silently spend a platform already dedicated to another payer.
@@ -571,6 +595,16 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
       assert.ok((await read).ok());
       assert.equal(await button(/Review funding request/).count(),0);
       mock.delay = false;
+      mock.pending = true;
+      await button(/Check payer balance/).click();
+      await panel.getByText(/Awaiting deposit clearance/).waitFor();
+      assert.equal(await button(/Reserve /).count(),0);
+      mock.pending = false;
+      mock.disputed = true;
+      await button(/Check payer balance/).click();
+      await panel.getByText(/Deposit disputed/).waitFor();
+      assert.equal(await button(/Reserve /).count(),0);
+      mock.disputed = false;
       await button(/Check payer balance/).click();
     }
     await panel.getByText(/Test funding confirmed/).waitFor();
@@ -584,6 +618,7 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     // reservation is neither proof of cash nor a reason to reserve twice.
     const priorCash = mock.funds;
     mock.funds = (await current()).review.total - 100;
+    if (automatic) mock.refund = priorCash-mock.funds;
     await panel.getByRole('checkbox').check();
     await button(/Check payer balance/).click();
     await panel.getByText(/short by .1.00/).waitFor();
@@ -592,6 +627,7 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     assert.equal(mock.transfers.length,0);
     assert.equal(mock.deposits,1);
     if (automatic) {
+      await panel.getByText(/Deposit refund recorded/).waitFor();
       await panel.getByText('Funding request · $10,001.00').waitFor();
       await panel.getByText(/Above the .10,000.00 sandbox limit/).waitFor();
       await panel.getByText(/1.00 covers the shortfall/).waitFor();

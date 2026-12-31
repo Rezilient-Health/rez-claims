@@ -61,6 +61,8 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
       open:z.strictObject({id:z.uuid(),cents:z.int().positive(),sending:z.boolean(),
         allowed:z.boolean(),due:z.iso.datetime(),recipients:z.array(z.string())}).nullable(),
       lastReference:z.string().nullable(),
+      deposit:z.strictObject({net:z.int().nonnegative(),fee:z.int().nonnegative(),
+        refunded:z.int().nonnegative(),cleared:z.boolean(),disputed:z.boolean()}).optional(),
     }).optional(),
     requestRecord:z.strictObject({
       id:z.uuid(),due:z.iso.datetime(),recipients:z.array(z.enum(['finance','admin'])),needsSecond:z.boolean(),

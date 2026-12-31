@@ -4,6 +4,7 @@ import { lockPayer, readPosition } from './payerPosition.js';
 
 type Tx = Prisma.TransactionClient;
 type Observation = {cash:number; observed:number; transfers:number};
+export type Deposit = {posting:string;net:number;fee:number;refunded:number;cleared:boolean;disputed:boolean};
 type Open = { id:string; cents:bigint; sending:boolean; connection:string; same:boolean; at:Date; actor:string };
 type Refresh = NonNullable<NonNullable<PaymentSetupBoard[number]['stripe']>['refresh']>;
 const changed = () => Error('BANK_MISMATCH');
@@ -37,12 +38,44 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
     await tx.$executeRaw`INSERT INTO sandbox_refresh_events(request,stage,reference,audit)
       VALUES (${id}::uuid,${stage},${ref},${event}::uuid)`;
   }
+  async function latest(tx:Tx) {
+    const [row] = await tx.$queryRaw<{id:string;reference:string;cents:bigint}[]>`
+      SELECT r.id,e.reference,r.cents FROM sandbox_refresh_events e JOIN sandbox_payer_refresh r ON r.id=e.request
+      JOIN audit_events a ON a.id=e.audit WHERE r.platform_hash=${platform} AND e.stage='confirmed'
+      ORDER BY a.at DESC LIMIT 1`;
+    return row;
+  }
+  async function proof(tx:Tx,id:string) {
+    const [entry] = await tx.$queryRaw<Deposit[]>`
+      SELECT posting,net,fee,refunded,cleared,disputed FROM sandbox_deposit_evidence
+      WHERE request=${id}::uuid ORDER BY seq DESC LIMIT 1`;
+    return entry;
+  }
   function canFund(row:Open,viewer?:string) {
     return !!viewer && grant.authorized && row.same && row.connection===connection &&
       !row.sending && (policy!.approvals===1 || row.actor!==viewer.toLowerCase()) &&
       Number(row.cents)>=50 && Number(row.cents)<=(policy!.sandboxLimit ?? 0);
   }
   return {
+    latest,
+    async reconcile(tx:Tx,employee:string,id:string,entry:Deposit) {
+      await lockPayer(tx,platform);
+      const last = await latest(tx);
+      if (!last || last.id!==id || Number(last.cents)!==entry.net+entry.fee) throw changed();
+      const previous = await proof(tx,id);
+      if (previous) {
+        if (previous.posting!==entry.posting || previous.net!==entry.net || previous.fee!==entry.fee ||
+          previous.refunded>entry.refunded || (previous.cleared && !entry.cleared)) throw changed();
+        if (previous.refunded===entry.refunded && previous.cleared===entry.cleared &&
+            previous.disputed===entry.disputed) return;
+      }
+      const event = await audit(tx,employee,entry.disputed?'disputed':entry.refunded?'refunded':
+        entry.cleared?'cleared':'pending');
+      await tx.$executeRaw`INSERT INTO sandbox_deposit_evidence
+        (request,posting,net,fee,refunded,cleared,disputed,audit) VALUES
+        (${id}::uuid,${entry.posting},${entry.net},${entry.fee},${entry.refunded},
+         ${entry.cleared},${entry.disputed},${event}::uuid)`;
+    },
     async assess(tx:Tx,employee:string,sample:Observation,confirm?:{request:string;cents:number}) {
       await lockPayer(tx,platform);
       const claim = await tx.local_claims.findUniqueOrThrow({where:{id:grant.claim}});
@@ -77,11 +110,10 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
     },
     async report(tx:Tx,viewer?:string):Promise<Refresh> {
       const row = await current(tx);
-      const [last] = await tx.$queryRaw<{reference:string}[]>`
-        SELECT e.reference FROM sandbox_refresh_events e JOIN sandbox_payer_refresh r ON r.id=e.request
-        JOIN audit_events a ON a.id=e.audit WHERE r.platform_hash=${platform} AND e.stage='confirmed'
-        ORDER BY a.at DESC LIMIT 1`;
+      const last = await latest(tx);
+      const entry = last && await proof(tx,last.id);
       return {formula:policy.formula,...(policy.sandboxLimit && {limit:policy.sandboxLimit}),target:policy.target,threshold:policy.threshold,initial:policy.initial,
+        ...(entry && {deposit:{net:entry.net,fee:entry.fee,refunded:entry.refunded,cleared:entry.cleared,disputed:entry.disputed}}),
         lastReference:last ? 'pi_…'+last.reference.slice(-4) : null,
         open:row ? {id:row.id,cents:Number(row.cents),sending:row.sending,
           due:new Date(row.at.getTime()+policy.noticeMs).toISOString(),
