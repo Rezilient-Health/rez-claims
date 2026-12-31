@@ -240,3 +240,13 @@ When the roster cutoff predates a service and the provider check also fails, bot
 Check elapsed time before using evidence and again before accepting advice. If the evidence read expires, stop before sending it to an advisor. If advice expires, keep only the authorized evidence for manual review. Recheck permissions and revision before any decision.
 
 In the optional local pricing lab, review the fictional source facts and confirm the scenario. Choose **Review manually** to skip or cancel analysis. A failed comparison or a mismatch in sources, citations, gaps or action leaves the original facts available for the same check. Closing the lab cancels pending analysis. Neither path saves a claim decision or activates a rate.
+
+## Approval audit investigation
+
+The server verifies signed records on each fresh claim read. A passing check returns the claim to the next applicable workflow state. It never authorizes a payment. On a conflict, Finance sees the affected revisions, approved amount and reservation comparison first. Finance confirms a referral when needed. Operations locates and verifies original evidence or escalates missing evidence for an approved re-review. Rechecking after correction runs the server verifier again. Reviewing details or opening the audit trail records no signature.
+
+If the only failure is the specialist signature history, Finance sees one referral action. The audit trail retains the detailed comparison. After a confirmed referral, Finance sees status only and Operations owns the assisted investigation. Conflicting amounts or signer evidence still require Finance review.
+
+For the local synthetic API, opt in with `CLAIMS_APPROVAL_ADVISOR=codex` and an installed, authorized Codex CLI. The default is disabled. The API accepts an injected provider with the same constrained completion interface. Only the current owner can request analysis. The API retrieves the specified batch and revision, excludes Demo and rechecks scope after comparison. The model receives counts of unverified handoffs and missing return confirmations, a reservation comparison label, and authorization and history categories. No raw claim, identifier, amount or note goes to the model.
+
+An advisory classification can prioritize a source to retrieve. It must cite all affected categories exactly once. An absent payout instruction is normal on a hold. Unsupported findings, failed calls and timeouts leave the deterministic evidence and manual actions available. Identical abstract fact patterns can reuse a validated recommendation. The server retains responsibility for the signed-record check, permissions and referral history.

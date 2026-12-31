@@ -11,6 +11,7 @@ import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
 import { TaskPanel, RoleStep } from './TaskPanel.js';
+import { handoffOnly } from './ApprovalRecovery.js';
 import { ApprovalReview, ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
 import { ServiceEvidence } from './InvestigationEvidence.js';
@@ -992,7 +993,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                     aria-label="Claim actions"
                     className={'next-step ' + (c.approvalAuditIssue || rejection ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
                   >
-                    {c.approvalAuditIssue ? <ApprovalReview
+                    {c.approvalAuditIssue ? <ApprovalReview batch={batch.id}
                       key={[c.id, c.version, role, c.auditReferredAt].join('/')}
                       claim={c} role={role} inspect={() => setAuditClaim(c.id)}
                       disabled={mutation.isPending || query.isError || session.isError}
@@ -1207,7 +1208,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         require a corrected confirmation.
                       </aside>
                     )}
-                    {finance && traceBlocked(batch, c.id) && (
+                    {finance && !handoffOnly(c) && traceBlocked(batch, c.id) && (
                       <Link
                         className="claim-button"
                         to={'/operations?tab=Payments&run=' + batch.id}
@@ -1215,7 +1216,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         Review batch evidence
                       </Link>
                     )}
-                    {finance && ledgerBlocked && c.claim === 'APPROVED' && !traceBlocked(batch, c.id) && (
+                    {finance && !handoffOnly(c) && ledgerBlocked && c.claim === 'APPROVED' && !traceBlocked(batch, c.id) && (
                       <Link className="claim-button" to={'/operations?tab=Payments&run=' + batch.id}>
                         Review run ledger
                       </Link>
@@ -1392,7 +1393,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                     ) : (
                       !c.responseIssue &&
                       !c.acknowledgmentIssue &&
-                      c.payment === 'RECONCILED' && (
+                      !c.approvalAuditIssue && c.payment === 'RECONCILED' && (
                         <strong>Settlement and remittance matched.</strong>
                       )
                     )}
@@ -1754,7 +1755,18 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <b>{state === 'NONE' ? 'Not started' : readable(state!)}</b>
                       </div>
                     ))}
-                    <ClaimAudit control={{open: auditClaim === c.id, setOpen: show => setAuditClaim(show ? c.id : '')}} local={c} batch={batch} paymentIntegrations={!!paymentIntegrations} role={session.isError ? undefined : session.data} />
+                    <ClaimAudit
+                      {...((c.auditReferredAt ? role === 'admin' || role === 'sandbox' : role === 'finance') &&
+                        !session.isError && {reviewHold: () => {
+                          setAuditClaim('');
+                          showActions(c.id);
+                          requestAnimationFrame(() => {
+                            const review = document.querySelector<HTMLElement>('.approval-review');
+                            review?.scrollIntoView({block:'nearest'});
+                            review?.focus({preventScroll:true});
+                          });
+                        }})}
+                      control={{open: auditClaim === c.id, setOpen: show => setAuditClaim(show ? c.id : '')}} local={c} batch={batch} paymentIntegrations={!!paymentIntegrations} role={session.isError ? undefined : session.data} />
                   </div>
                 </div>
               </section>

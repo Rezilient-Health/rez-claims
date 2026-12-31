@@ -112,6 +112,16 @@ try {
     },
   );
   const local = url ? createLocalClaims(url, undefined, false, registry) : undefined;
+  const advisor = process.env.CLAIMS_APPROVAL_ADVISOR;
+  if (advisor !== undefined) {
+    if (advisor !== 'codex' || config.environment !== 'local' ||
+        process.env.CLAIMS_DATA_MODE !== 'synthetic' || !local || oidc)
+      throw Error('INVALID_ADVISOR_CONFIGURATION');
+    // Fixed adapter location in a local checkout only. Never interpret a caller-provided module path.
+    const adapter = new URL('../../../scripts/analysis/codex.mjs', import.meta.url);
+    const { codex } = await import(adapter.href);
+    Object.assign(local, { approvalAdvisor: codex });
+  }
   const direct = configuredLab(process.env, url);
   const server = createApiServer(
     preview,

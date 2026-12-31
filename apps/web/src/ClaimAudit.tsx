@@ -1,4 +1,4 @@
-import { ApprovalRecovery } from './ApprovalRecovery.js';
+import { ApprovalRecovery, handoffOnly, HandoffEvidence } from './ApprovalRecovery.js';
 import { CommandAlert } from './CommandAlert.js';
 import { planReasons, matchesTimeline } from '@rez-claims/contracts';
 import { writtenSummary, absenceSummary, planPrefix, planSummary, supportSummary, supportStatus } from '@rez-claims/contracts';
@@ -25,7 +25,7 @@ import './claimAudit.css';
 type Batch = LocalRuns[number];
 type Source =
   | { demo: Claim; initialRun?: number }
-  | { local: Batch['claims'][number]; batch: Batch; role?: Operator; paymentIntegrations?: boolean };
+  | { local: Batch['claims'][number]; batch: Batch; role?: Operator; paymentIntegrations?: boolean; reviewHold?: () => void };
 type Entry = {
   at: string;
   title: string;
@@ -385,10 +385,18 @@ function Timeline(props: Source) {
           )}
           {props.local.serviceReviewIssue && <p role="alert">835 service review history could not be verified.</p>}
           {props.local.auditReferredAt && <p>Finance flagged approval records for Operations · {new Date(props.local.auditReferredAt).toLocaleString()}</p>}
-          {props.local.approvalAuditIssue && <ApprovalAuditHold role={props.role} />}
-          <p>
-            Claim {props.local.id} · Receipt {props.local.receipt}
-          </p>
+          {props.local.approvalAuditIssue && (handoffOnly(props.local)
+            ? <HandoffEvidence claim={props.local} /> : <ApprovalAuditHold role={props.role} />)}
+          {props.local.approvalAuditIssue && (!handoffOnly(props.local) || props.local.auditReferredAt) && props.reviewHold &&
+            <button type="button" className="claim-button primary" onClick={props.reviewHold}>
+              Open guided review
+            </button>}
+          <dl className="trail-identifiers">
+            <dt>Claim</dt>
+            <dd>{props.local.id}</dd>
+            <dt>Receipt</dt>
+            <dd>{props.local.receipt}</dd>
+          </dl>
           {props.role && ['admin', 'observer', 'sandbox'].includes(props.role) && (
             <>
               <ReviewExport batch={props.batch} id={props.local.id} />
@@ -633,7 +641,8 @@ export function ClaimAudit(props: Source & { control?: { open: boolean; setOpen:
   );
 }
 
-export function ApprovalReview({ claim, role, inspect, flag, disabled, error, refresh, assisted }: {
+export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, error, refresh, assisted }: {
+  batch: string;
   assisted: boolean;
   claim: LocalRuns[number]['claims'][number];
   role: Operator;
@@ -667,8 +676,8 @@ export function ApprovalReview({ claim, role, inspect, flag, disabled, error, re
   const checkButton = <button className="claim-button" disabled={checking} onClick={recheck}>
     {checking ? 'Checking records…' : 'Recheck records'}
   </button>;
-  return <section className="approval-review" role="alert" aria-label="Approval audit conflict">
-    <ApprovalRecovery assisted={assisted} claim={claim} role={role} inspect={inspect} />
+  return <section className="approval-review" tabIndex={-1} role="alert" aria-label="Approval audit conflict">
+    <ApprovalRecovery batch={batch} assisted={assisted} claim={claim} role={role} inspect={inspect}>
     {sent ? <>
       {checkButton}
       <p role="status">Flagged for Operations · {new Date(sent).toLocaleString()}</p>
@@ -683,9 +692,10 @@ export function ApprovalReview({ claim, role, inspect, flag, disabled, error, re
         <button className="claim-button primary" disabled={disabled} onClick={flag}>{disabled ? 'Checking handoff…' : 'Confirm handoff'}</button>
         <button disabled={disabled} className="claim-button" onClick={() => confirm(false)}>Cancel</button>
       </> : <>
-        <p>Missing or inconsistent evidence? Ask Operations to verify the signed records.</p>
+        {!handoffOnly(claim) && <p>Missing or inconsistent evidence? Ask Operations to verify the signed records.</p>}
         <button className="claim-button primary" disabled={disabled} onClick={() => confirm(true)}>Flag for Operations</button>
       </>}
+    </ApprovalRecovery>
     <div role="status" aria-live="polite">{checking ? 'Refreshing the approval audit…' : result}</div>
   </section>;
 }

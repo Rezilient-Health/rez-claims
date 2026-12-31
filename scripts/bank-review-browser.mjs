@@ -33,6 +33,13 @@ await browserSandbox((lab) =>
         return bank.client.submit(p);
       },
     });
+    let comparisons = 0;
+    store.approvalAdvisor = { complete:async({evidence})=>{
+      comparisons++;
+      assert.doesNotMatch(JSON.stringify(evidence), /claim|employee|12500/i);
+      // The reservation is present but its signed approval was removed.
+      return JSON.stringify({finding:'INSUFFICIENT',priority:'SIGNED_HISTORY',citations:['SIGNED_HISTORY']});
+    }};
     const api = await operatorLab(store);
     const browser = await chromium.launch();
     let web;
@@ -96,6 +103,7 @@ await browserSandbox((lab) =>
       let changedReturn = false;
       let overviewDown = false;
       let denyHandoff = false;
+      let specialistOnly = false;
       let activeJwt = finance.jwt;
       await page.route('**/api/**', async (route) => {
         const request = route.request(),
@@ -108,6 +116,15 @@ await browserSandbox((lab) =>
           return route.fulfill({ status: 503, body: '' });
         const response = await api.request(activeJwt, cmd, url.pathname.slice(5) + url.search);
         let body = await response.text();
+        // Exercise the Finance presentation independently of the reservation fault below.
+        if (specialistOnly && response.ok && url.pathname === '/api/local-runs' &&
+            url.searchParams.get('batch') === ids[1]) {
+          const runs = JSON.parse(body);
+          const claim = runs[0].claims.find(c => c.id === second.id);
+          claim.approvalChecks = {reservation:true,handoff:false,signer:true};
+          if (specialistOnly === 'sent') claim.auditReferredAt = new Date().toISOString();
+          body = JSON.stringify(runs);
+        }
         if (
           changedReturn &&
           !cmd &&
@@ -194,6 +211,17 @@ await browserSandbox((lab) =>
       assert.deepEqual(await work('BANK_PAYOUT_REJECTED'), []);
       const disputed = await snapshot(1);
       assert.ok(disputed.claims.find((c) => c.id === second.id).approvalAuditIssue);
+      const revision = disputed.claims.find(c=>c.id===second.id).version;
+      const analysis = 'approval-analysis?batch='+ids[1]+'&claim='+second.id+'&version=';
+      assert.equal((await api.request((await api.issue('observer')).jwt,undefined,analysis+revision)).status,403);
+      assert.equal((await api.request(finance.jwt,undefined,analysis+(revision+1))).status,409);
+      assert.equal(comparisons,0);
+      const advisory=await api.request(finance.jwt,undefined,analysis+revision);
+      assert.equal(advisory.status,200);
+      assert.deepEqual(disputed.claims.find(c=>c.id===second.id).approvalChecks,
+        {reservation:false,handoff:true,signer:true});
+      assert.equal((await advisory.json()).priority,'SIGNED_HISTORY');
+      assert.equal(comparisons,1);
       assert.match(paymentRegister(disputed).rows[0].issues, /Check approval audit/);
       const hold = page.getByRole('alert', { name: 'Approval audit conflict' });
       await page.goto(root + '/?search=' + second.id + '&team=finance&stage=Payment');
@@ -219,6 +247,17 @@ await browserSandbox((lab) =>
       await checkPhonePanel(page, hold);
       assert.equal(await button('Initiate payout').count(), 0);
       assert.equal(commands.length, 0);
+      for (specialistOnly of ['pending', 'sent']) {
+        await page.reload();
+        await openActions();
+        await hold.getByText(specialistOnly === 'sent' ? 'Flagged for Operations' : 'Signed handoff unverified').waitFor();
+        assert.deepEqual(await hold.getByRole('button').allTextContents(),
+          specialistOnly === 'sent' ? [] : ['Flag for Operations']);
+        assert.equal(await page.getByRole('link', {name:'Review batch evidence'}).count(),0);
+        await checkPhonePanel(page, hold);
+      }
+      specialistOnly = false;
+      assert.equal(commands.length,0);
       activeJwt = (await api.issue('observer')).jwt;
       await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
       await button('Audit trail').tap();
@@ -250,6 +289,18 @@ await browserSandbox((lab) =>
       await openActions();
       await hold.waitFor({ timeout: 8000 });
       const priorAttempts = attempts;
+      await button('Review checks step by step').tap();
+      await hold.getByText('Compare payment records').waitFor();
+      await button('View audit trail').tap();
+      assert.deepEqual(await trail.locator('.trail-identifiers dt').allTextContents(), ['Claim','Receipt']);
+      await trail.getByRole('button',{name:'Open guided review'}).tap();
+      await trail.waitFor({state:'detached'});
+      await hold.getByText('Compare payment records').waitFor();
+      await button('Check signed evidence').tap();
+      await button('Previous check').tap();
+      await button('Check signed evidence').tap();
+      await button('Review next action').tap();
+      assert.equal(commands.length, 0);
       await button('Flag for Operations').tap();
       await button('Cancel').tap();
       assert.equal(commands.length, 0);
@@ -275,6 +326,14 @@ await browserSandbox((lab) =>
       assert.equal(await button('Initiate payout').count(), 0);
       await checkPhonePanel(page, hold);
       await alterRejection('MISSING', 'RESERVE');
+      // A fresh read can remove the resolved blocker in-place, even without a
+      // claim revision change. The separate payout rejection still needs Finance.
+      await hold.getByRole('button', { name: 'Recheck records' }).tap();
+      await hold.waitFor({ state: 'detached', timeout: 8000 });
+      await page.getByRole('region', { name: 'Claim responsibilities', includeHidden: true })
+        .getByText('Review rejected payout', { exact: true }).waitFor({ state: 'attached', timeout: 8000 });
+      assert.deepEqual(commands.map(c => c.action), ['flag_audit']);
+      assert.equal(attempts, priorAttempts);
       assert.deepEqual(await auditAlerts(), ['Bank payout rejected']);
       assert.deepEqual(await work('APPROVAL_AUDIT_CONFLICT'), []);
       for (const [claim, title] of [

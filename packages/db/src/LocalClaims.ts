@@ -3086,7 +3086,7 @@ export function createLocalClaims(
           );
           const patientFindings = await patientLinkFindings(tx, batch_id.in);
           const patients = new Set(patientFindings.keys());
-          const { issues: bankProblems, approvalAudit } = await bankFindings(tx, { batches: batch_id.in });
+          const { issues: bankProblems, approvalAudit, approvalChecks } = await bankFindings(tx, { batches: batch_id.in });
           // Retain the handoff in claim history after the active alert clears.
           const auditReferrals = new Map((await tx.audit_events.findMany({
             where: { entity: 'local_claim', action: 'APPROVAL_AUDIT_REFERRED',
@@ -3136,6 +3136,7 @@ export function createLocalClaims(
                 bankIssue: bankProblems.has(c.id),
                 auditReferredAt: auditReferrals.get(c.id),
                 approvalAuditIssue: approvalAudit.has(c.id),
+                approvalChecks: approvalChecks.get(c.id),
                 responseIssue: replyIssues.has(c.id),
                 ...replyIssues.get(c.id),
                 pendingReply: pending.get(c.id),
@@ -3250,7 +3251,7 @@ export function createLocalClaims(
             remit: c.remit_state,
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             ...(c.auditReferredAt ? { auditReferredAt: c.auditReferredAt } : {}),
-            ...(c.approvalAuditIssue ? { approvalAuditIssue: true } : {}),
+            ...(c.approvalAuditIssue ? { approvalAuditIssue: true, approvalChecks: c.approvalChecks } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),
             ...serviceReviewView(c),
             ...(c.responseIssue ? { responseIssue: true, responseProblem: c.responseProblem, missingAcceptance: c.missingAcceptance } :

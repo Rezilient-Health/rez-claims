@@ -502,6 +502,7 @@ export const LocalRuns = z.array(
         reassessmentPending: z.boolean().optional(),
         comparisonIssue: z.boolean().optional(),
         approvalAuditIssue: z.boolean().optional(),
+        approvalChecks: z.object({reservation:z.boolean(), handoff:z.boolean(), signer:z.boolean()}).optional(),
         auditReferredAt: z.iso.datetime().optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),

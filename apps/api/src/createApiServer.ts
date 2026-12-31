@@ -1,3 +1,4 @@
+import { approvalAnalysis, approvalFacts, type ApprovalAdvisor } from './approvalAdvisor.js';
 import { SetupQuestion, PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
 import { TimelineRequest, PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
@@ -172,6 +173,7 @@ export function createApiServer(
     references?(): Promise<Reference[]>;
     importReference?(input: unknown, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
+    approvalAdvisor?: ApprovalAdvisor;
     paymentDiagnostic?: import('@rez-claims/db').StoredPaymentRoutes['diagnose'];
     paymentSetup?: import('@rez-claims/db').StoredPaymentRoutes['access'];
     list(before?: string, batchId?: string, withCoverage?: boolean, reviewExport?: string): Promise<LocalRuns>;
@@ -208,6 +210,7 @@ export function createApiServer(
     const monitor = serviceAccess?.(viewer);
     return monitor?.acceptsViewer?.(viewer) ? monitor : undefined;
   }
+  const compareAudit = local?.approvalAdvisor && approvalAnalysis(local.approvalAdvisor);
   const overviews = refreshReads<Overview>();
   const registers = refreshReads<LocalRuns>();
   const runs = refreshReads<LocalRuns>();
@@ -1343,6 +1346,30 @@ export function createApiServer(
         if (result.state === 'invalid') return send(409, { error: 'unverified_worklist' });
         if (result.state === 'unavailable') return send(503, { error: 'worklist_unavailable' });
         return send(200, result.data);
+      }
+      if (local && path==='/api/approval-analysis' && request.method==='GET') {
+        response.setHeader('Cache-Control','no-store');
+        if (!compareAudit || !['admin','finance','sandbox'].includes(role) ||
+            request.headers['x-synthetic-run']!=='1') return send(403,{error:'disabled'});
+        const params=new URLSearchParams(request.url?.split('?')[1]);
+        const batch=params.get('batch'), claim=params.get('claim');
+        const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+        if(!batch || !claim || !uuid.test(batch) || !uuid.test(claim)) return send(400,{error:'invalid_scope'});
+        const snapshot=async()=>{
+          if(!await currentAccess()) return;
+          const run=LocalRuns.parse(await local.list(undefined,batch,withCoverage)).find(b=>b.id===batch);
+          const row=run && !run.s3Demo && run.claims.find(c=>c.id===claim);
+          if(!row || String(row.version)!==params.get('version')) return;
+          return approvalFacts(row,role);
+        };
+        try {
+          const facts=await snapshot();
+          if(!facts || !await currentAccess()) return send(409,{error:'unavailable'});
+          const result=await compareAudit(facts);
+          if(JSON.stringify(await snapshot())!==JSON.stringify(facts) || !await currentAccess())
+            return send(409,{error:'changed'});
+          return send(200,result);
+        } catch { return send(503,{error:'unavailable'}); }
       }
       if (local && request.method === 'GET' && path === '/api/local-runs') {
         const cursor = /^\/api\/local-runs\?(before|batch)=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(
