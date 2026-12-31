@@ -53,7 +53,8 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
   }
   function canFund(row:Open,viewer?:string) {
     return !!viewer && grant.authorized && row.same && row.connection===connection &&
-      !row.sending && (policy!.approvals===1 || row.actor!==viewer.toLowerCase()) &&
+      !row.sending && (row.actor!==viewer.toLowerCase() ||
+        (policy!.approvals===1 && viewer===grant.sandboxOperator)) &&
       Number(row.cents)>=50 && Number(row.cents)<=(policy!.sandboxLimit ?? 0);
   }
   return {

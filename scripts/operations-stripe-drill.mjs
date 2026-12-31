@@ -245,6 +245,16 @@ if (import.meta.main)
             const verify = {action:'balance',confirmed:true,account:batch,connection:row.id,
               revision:row.revision,profileRevision:row.profileRevision};
             const submit = (cmd,actor=finance)=>registry.access(actor,async()=>true,cmd);
+            // A one-approval policy only allows the named sandbox operator to
+            // confirm their own request. Merely having Finance access is insufficient.
+            const colleague = staff('finance');
+            const first = (await submit(verify,colleague)).find(x=>x.stripe).stripe.refresh.open;
+            assert.equal(first.allowed,false);
+            await assert.rejects(submit({...verify,action:'refresh_funds',request:first.id,cents:first.cents},colleague));
+            assert.equal((await active()).stripe.refresh.open.allowed,true);
+            mock.funds = 300000;
+            await submit(verify);
+            mock.funds = 0;
             const checks = await Promise.all([submit(verify),submit(verify)]);
             const ids = checks.map(rows=>rows.find(x=>x.stripe).stripe.refresh.open.id);
             assert.equal(ids[0],ids[1]);
