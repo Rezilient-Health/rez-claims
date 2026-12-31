@@ -305,6 +305,14 @@ await browserSandbox((lab) =>
       assert.equal(await button('Initiate payout').count(), 0);
       await checkPhonePanel(page, hold);
       await alterRejection('MISSING', 'RESERVE');
+      // A fresh read can remove the resolved blocker in-place, even without a
+      // claim revision change. The separate payout rejection still needs Finance.
+      await hold.getByRole('button', { name: 'Recheck records' }).tap();
+      await hold.waitFor({ state: 'detached', timeout: 8000 });
+      await page.getByRole('region', { name: 'Claim responsibilities', includeHidden: true })
+        .getByText('Review rejected payout', { exact: true }).waitFor({ state: 'attached', timeout: 8000 });
+      assert.deepEqual(commands.map(c => c.action), ['flag_audit']);
+      assert.equal(attempts, priorAttempts);
       assert.deepEqual(await auditAlerts(), ['Bank payout rejected']);
       assert.deepEqual(await work('APPROVAL_AUDIT_CONFLICT'), []);
       for (const [claim, title] of [
