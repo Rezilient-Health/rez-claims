@@ -68,3 +68,9 @@
 .payer-funding :is(dt,small) { color:#cddff8; font-size:13px; }
 .payer-funding dd { margin:4px 0 0; color:white; font-weight:700; font-size:20px; font-variant-numeric:tabular-nums; }
 .payer-funding small { display:block; margin-top:14px; }
+.payer-funding details { margin-top:14px; }
+.runs .payer-funding details, .ops .payer-funding details { background:#fff; color:#062344; padding:12px; border-radius:9px; }
+.payer-funding details :is(dt,small) { color:#45617e; }
+.payer-funding details dd { color:#062344; }
+.payer-funding summary { color:#2056c7; cursor:pointer; }
+.payer-funding details dd { font-size:16px; }

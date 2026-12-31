@@ -47,6 +47,16 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
   status: z.enum(['new','connected','failed','tested','verified','selected','disabled']),
   stripe: z.strictObject({
     payer: z.string(), platformSuffix:z.string().length(4), fundingCents:z.int().nullable(),
+    position: z.strictObject({
+      observed: z.iso.datetime(), expires:z.iso.datetime(), cash:z.int().nonnegative(), reserved:z.int().nonnegative(),
+      committed:z.int().nonnegative(), settled:z.int().nonnegative(), returned:z.int().nonnegative(),
+      unknown:z.int().nonnegative(), pending:z.int().nonnegative(), fresh:z.boolean(),
+      available:z.int().nonnegative().nullable(), shortage:z.int().nonnegative().nullable(),
+      request:z.int().nonnegative().nullable(), due:z.int().nonnegative().nullable(),
+    }).optional(),
+    requestRecord:z.strictObject({
+      id:z.uuid(),due:z.iso.datetime(),recipients:z.array(z.enum(['finance','admin'])),needsSecond:z.boolean(),
+    }).optional(),
     requestedShortfall: z.int().positive().optional(),
     fundingState:z.enum(['none','requested','confirmed']), fundingRef:z.string().nullable(),
     singleOperator: z.boolean().optional(), offline: z.boolean(), claim: z.uuid(), schedule: z.uuid(), providerSuffix: z.string().regex(/^[0-9]{4}$/),
@@ -187,6 +197,12 @@ export const OperationsGrant = z.strictObject({
   batch: z.uuidv4(), claim: z.uuidv4(), schedule: z.uuid(), billingNpi: z.string().regex(/^\d{10}$/),
   amount: z.int().positive().max(500000), authorized: z.boolean(),
   payer: z.string().regex(/^[A-Za-z][A-Za-z0-9 .-]{1,45}$/),
+  fundingPolicy: z.strictObject({
+    initial:z.int().nonnegative(), target:z.int().nonnegative(),threshold:z.int().nonnegative(),
+    formula:z.enum(['restore','shortfall']),maxAgeMs:z.int().positive().max(300000),
+    noticeMs:z.int().nonnegative().max(86400000), recipients:z.array(z.enum(['finance','admin'])).min(1).max(2),
+    approvals:z.int().min(1).max(2)
+  }).refine(p=>p.threshold<=p.target && new Set(p.recipients).size===p.recipients.length).optional(),
   sandboxOperator: z.uuidv4().optional(), fundingCents: z.int().min(50).max(500000).optional(),
   platform: z.string().regex(/^acct_[a-zA-Z0-9]{8,}$/),
   account: z.string().regex(/^acct_[a-zA-Z0-9]{8,}$/),

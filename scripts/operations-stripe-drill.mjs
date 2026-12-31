@@ -292,11 +292,16 @@ if (import.meta.main)
           const request = { ...funding, action: 'request_funding', cents: grant.amount - 100 };
           await assert.rejects(add(request));
           mock.funds = 100;
+          await assert.rejects(add(funding), /BANK_MISMATCH/);
+          assert.equal(mock.deposits,0);
           await assert.rejects(add(request, admin));
           await assert.rejects(add({ ...request, cents: grant.amount }));
           const requests = await Promise.allSettled([add(request), add(request)]);
           assert.equal(requests.filter(r => r.status === 'fulfilled').length, 1);
-          assert.equal((await active()).stripe.requestedShortfall, grant.amount - 100);
+          const recorded = (await active()).stripe;
+          assert.equal(recorded.requestedShortfall, grant.amount - 100);
+          assert.deepEqual(recorded.requestRecord.recipients,['finance']);
+          assert.equal(recorded.requestRecord.id,(await active()).stripe.requestRecord.id);
           assert.equal((await current()).payment, 'NONE');
           mock.funds = 0;
           assert.equal(mock.deposits, 0);
@@ -306,6 +311,9 @@ if (import.meta.main)
           assert.equal((await active()).stripe.fundingState, 'confirmed');
           assert.equal(mock.transfers.length, 0);
           await api.run('finance', { id, version: version + 1, action: 'reserve' });
+          const held = (await active()).stripe.position;
+          assert.equal(held.reserved,grant.amount);
+          assert.equal(held.available,500);
           mock.funds = 0;
           const init = { id, version: version + 2, action: 'initiate' };
           await assert.rejects(api.run('finance', init));
@@ -518,12 +526,24 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     await button(/Authorize/).waitFor();
     const fundingPanel = page.getByRole('region', { name: 'Payer funding' });
     await fundingPanel.getByText('Projected after transfer').waitFor();
-    assert.equal(await fundingPanel.locator('dd').last().innerText(), '$5.00');
+    assert.equal(await fundingPanel.locator(':scope > dl dd').last().innerText(), '$5.00');
+    await fundingPanel.getByText('Funding breakdown').click();
+    const breakdown = fundingPanel.locator('details');
+    assert.equal(await breakdown.getByText('Reserved',{exact:true}).locator('..').locator('dd').innerText(),
+      new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((await current()).review.total/100));
+    if (process.env.SCOPE_SHOTS) {
+      for (const width of [390,1440]) {
+        await page.setViewportSize({width,height:960});
+        await fundingPanel.screenshot({path:process.env.SCOPE_SHOTS+'/'+scenario+'position'+width+'.png'});
+        assert.ok(await fundingPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      }
+    }
+    await fundingPanel.getByText('Funding breakdown').click();
     await panel.getByRole('checkbox').check();
     await button(/Authorize/).click();
     await button(/Check and record/).waitFor();
     assert.equal(await panel.getByText(/Payout confirmed paid/).count(), 0);
-    await fundingPanel.getByText('$5.00').waitFor();
+    await fundingPanel.locator(':scope > dl').getByText('$5.00').waitFor();
     assert.equal(await fundingPanel.getByText('Projected after transfer').count(), 0);
     mock.payouts[0].status = 'paid';
     await button(/Check and record/).click();

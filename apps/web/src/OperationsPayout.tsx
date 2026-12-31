@@ -1,3 +1,4 @@
+import { useExpiredBalance } from './PayerFunding.js';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PaymentSetupBoard, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
@@ -74,6 +75,7 @@ function Instruction({
 }) {
   const submit = useWorkspaceSubmit();
   const cache = useQueryClient();
+  const expired = useExpiredBalance(receipt.position?.expires);
   const [confirmFunding, setConfirmFunding] = useState(false);
   const funding = useMutation({
     ...immediateCommand,
@@ -122,7 +124,7 @@ function Instruction({
   let label = '';
   let command: LocalCommand | undefined;
   let approval = false;
-  const short = receipt.available !== null && receipt.available < amount;
+  const short = !expired && receipt.available !== null && receipt.available < amount;
   const needsFunds =
     claim.claim === 'APPROVED' &&
     payment === 'NONE' &&
@@ -134,7 +136,7 @@ function Instruction({
     !mismatch &&
     !!balances &&
     receipt.fundingState === 'none';
-  const canFund = needsFunds && (route.independent || receipt.singleOperator) &&
+  const canFund = needsFunds && !receipt.requestRecord?.needsSecond && !receipt.position?.pending && (route.independent || receipt.singleOperator) &&
     receipt.fundingCents !== null;
   const step =
     payment === 'RECONCILED'
@@ -160,7 +162,7 @@ function Instruction({
   else if (receipt.fundingState === 'requested')
     message =
       'Funding unconfirmed. Reconcile the original request before continuing. Do not resend.';
-  else if (payment === 'NONE' && receipt.available === null)
+  else if (payment === 'NONE' && (expired || receipt.available === null))
     message = 'Check this payer’s available balance before reserving funds.';
   else if (payment === 'NONE' && short)
     message = needsFunds ? '' : 'Insufficient funds. Verify any pending deposit before continuing.';
@@ -249,14 +251,14 @@ function Instruction({
       <div className="ops-event">
         <span>Payer balance at last check</span>
         <strong>
-          {receipt.available === null ? 'Awaiting verification' : money(receipt.available)}
+          {expired || receipt.available === null ? 'Awaiting verification' : money(receipt.available)}
         </strong>
       </div>
       {claim.claim === 'APPROVED' &&
         payment === 'NONE' &&
         active &&
         !blocked &&
-        !confirmFunding && (
+        (!confirmFunding || expired) && (
           <button
             className="claim-button"
             disabled={funding.isPending}
@@ -266,7 +268,7 @@ function Instruction({
           </button>
         )}
       {receipt.fundingRef && <p>Test funding confirmed · {receipt.fundingRef}</p>}
-      {needsFunds && receipt.available !== null && !receipt.requestedShortfall && (
+      {needsFunds && !receipt.position?.pending && receipt.available !== null && !receipt.requestedShortfall && (
         <div className="fund-confirm">
           <p>Record the shortfall for {receipt.payer} in Finance. No external message or payment will be sent.</p>
           <button className="claim-button primary" disabled={funding.isPending}
@@ -274,6 +276,14 @@ function Instruction({
             Request funding · {money(amount - receipt.available)}
           </button>
         </div>
+      )}
+      {receipt.position?.pending && receipt.fundingState === 'none' ?
+        <p>Finance must reconcile the pending deposit before requesting more funds.</p> : null}
+      {receipt.requestRecord && short && receipt.fundingState === 'none' && (
+        <p>Request {receipt.requestRecord.id.slice(0,8).toUpperCase()} · {receipt.requestRecord.recipients.join(', ')}
+          {' · Follow up by ' + new Date(receipt.requestRecord.due).toLocaleString()}
+          {receipt.requestRecord.needsSecond && ' · A different Finance reviewer must confirm funding.'}
+        </p>
       )}
       {receipt.requestedShortfall && (
         <p role="status">Funding request recorded · {money(receipt.requestedShortfall)} · {receipt.payer}.

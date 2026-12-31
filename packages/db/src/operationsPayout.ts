@@ -1,3 +1,4 @@
+import { lockPayer, readPosition, transferCount } from './payerPosition.js';
 import { createHash } from 'node:crypto';
 import { LocalReview, type OperationsGrant, type PaymentSetupBoard } from '@rez-claims/contracts';
 import type { BankPort, BankRecord, Payout } from '@rez-claims/domain';
@@ -25,11 +26,16 @@ export function operationsPayout(
   connection: string,
   reference: string,
   gateway: OperationsGateway,
+  fixture: (batch:string, connection:string)=>boolean,
 ) {
   const { claim, batch, amount, schedule, billingNpi } = grant;
   const instruction = Object.freeze({ clientReference: reference, amountCents: amount });
   let checked = false;
-  let balance: number | null = null;
+  let sample: {cash:number;observed:number;transfers:number} | undefined;
+  const policy = grant.fundingPolicy ?? {
+    initial:0, target:0, threshold:0, formula:'shortfall' as const, maxAgeMs:120000,
+    noticeMs:0, recipients:['finance'], approvals:1,
+  };
 
   const platform = createHash('sha256').update(grant.platform).digest('hex');
   const { organization, group, payer, fundingCents } = grant;
@@ -53,9 +59,17 @@ export function operationsPayout(
   >`
     SELECT stage, reference FROM sandbox_funding_events WHERE claim_id=${claim}::uuid
       AND connection=${connection}::uuid ORDER BY stage`;
-  const requests = (tx: Tx) => tx.$queryRaw<{shortfall: bigint}[]>`
-    SELECT shortfall FROM sandbox_funding_requests WHERE claim_id=${claim}::uuid AND connection=${connection}::uuid`;
+  const requests = (tx: Tx) => tx.$queryRaw<{shortfall: bigint; audit:string; employee:string; at:Date}[]>`
+    SELECT r.shortfall,r.audit,a.employee_id AS employee,a.at FROM sandbox_funding_requests r
+      JOIN audit_events a ON a.id=r.audit AND a.entity_id=r.claim_id
+      WHERE r.claim_id=${claim}::uuid AND r.connection=${connection}::uuid
+      AND a.action='PAYER_FUNDING_REQUESTED' AND a.employee_role='finance' AND a.employee_id IS NOT NULL`;
   async function prepare(tx: Tx, employee: string, cents: number) {
+    await lockPayer(tx,platform);
+    const position = sample && await readPosition(tx,platform,sample,policy,amount,fixture);
+    const [request] = await requests(tx);
+    if (!position?.fresh || !position.shortage || position.pending || !request ||
+        (policy.approvals > 1 && request.employee === employee.toLowerCase())) throw mismatch();
     const row = await validate(tx, claim);
     const approvals = await tx.audit_events.findMany({
       where: { entity: 'local_claim', entity_id: claim, action: 'APPROVE' },
@@ -131,6 +145,7 @@ export function operationsPayout(
       if (dispatch.amount !== amount) throw mismatch();
       if (stage === 'sending' || stage === 'paying') {
         await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${batch}, 1750))`;
+        if (stage === 'sending') await checkAllocation(tx,true);
         const current = await validate(tx, claim, true);
         if (
           !grant.authorized ||
@@ -174,12 +189,29 @@ export function operationsPayout(
     });
   }
 
+  async function refreshCash() {
+    sample = undefined;
+    const observed = Date.now();
+    const transfers = await transferCount(db,platform);
+    const cash = await gateway.bank.availableCents();
+    if (!Number.isSafeInteger(cash) || cash < 0) throw mismatch();
+    sample = {cash,observed,transfers};
+    return cash;
+  }
+
   async function availableCents() {
-    balance = null;
+    sample = undefined;
     await checkOwner(db);
     await gateway.payout.funds();
-    balance = await gateway.bank.availableCents();
-    return balance;
+    return refreshCash();
+  }
+
+  async function checkAllocation(tx: Tx, reserved = false) {
+    await lockPayer(tx,platform);
+    const position = sample && await readPosition(tx,platform,sample,policy,reserved ? 0 : amount,fixture);
+    if ((!reserved && grant.sandboxOperator && !checked) || !position || position.available === null || position.shortage ||
+        (reserved && position.reserved < amount) || (await funding(tx))[0]?.stage === 'requested')
+      throw Error('AWAITING_FUNDS');
   }
 
   async function observe(payment: Payout, issue: boolean): Promise<BankRecord | null> {
@@ -207,7 +239,7 @@ export function operationsPayout(
       state,
     });
     // Recheck the platform scope before interpreting lookup results after a restart.
-    balance = await gateway.bank.availableCents();
+    await refreshCash();
     let transfer = await gateway.bank.lookup(instruction);
     if (!transfer) {
       if (events.length) throw Error('BANK_OUTCOME_UNKNOWN');
@@ -216,7 +248,7 @@ export function operationsPayout(
       if ((await funding(db))[0]?.stage === 'requested') throw Error('BANK_OUTCOME_UNKNOWN');
       if ((await availableCents()) < amount) throw Error('AWAITING_FUNDS');
       await record('sending');
-      balance = null;
+      sample = undefined;
       transfer = await gateway.bank.submit(instruction);
     }
     if (!dispatch) return result('ACCEPTED'); // Existing unmatched authorization hold.
@@ -225,7 +257,7 @@ export function operationsPayout(
 
     await record('transferred', id);
     // A balance read failure must never turn a successful transfer into a retry.
-    balance = await gateway.bank.availableCents().catch(() => null);
+    await refreshCash().catch(() => undefined);
     let payout = await gateway.payout.lookup(id);
     if (!payout && issue) {
       ready();
@@ -257,13 +289,15 @@ export function operationsPayout(
       await availableCents();
       checked = true;
     },
-    requireBalance() {
-      if (!checked || balance === null || balance < amount) throw Error('AWAITING_FUNDS');
-    },
+    checkAllocation,
     bind,
     validate,
     prepare,
-    async requestFunding(tx: Tx, employee: string, cents: number, available: number) {
+    async requestFunding(tx: Tx, employee: string, cents: number, observed: NonNullable<typeof sample>) {
+      await lockPayer(tx,platform);
+      const position = await readPosition(tx,platform,observed,policy,amount,fixture);
+      const available = position?.available;
+      if (available == null || position?.pending) throw mismatch();
       const row = await validate(tx, claim);
       if (row.claim_state !== 'APPROVED' || row.payment_state !== 'NONE' || row.payment_connection ||
           !Number.isSafeInteger(available) || available < 0 || amount - available !== cents ||
@@ -275,32 +309,47 @@ export function operationsPayout(
       await tx.$executeRaw`INSERT INTO sandbox_funding_requests(claim_id,connection,available,shortfall,audit)
         VALUES (${claim}::uuid,${connection}::uuid,${available},${cents},${audit.id}::uuid)`;
     },
+    async requestEvidence() {
+      await availableCents();
+      if (!sample) throw mismatch();
+      return sample;
+    },
     async checkShortfall() {
-      if ((await availableCents()) >= amount) throw mismatch();
+      await availableCents();
     },
     async fund(employee: string, cents: number) {
-      balance = null;
+      sample = undefined;
       const ref = await gateway.fund(cents);
       await db.$transaction((tx) => logFunding(tx, employee, cents, ref));
       await availableCents();
       checked = true;
     },
-    async report(tx: Prisma.TransactionClient): Promise<Status> {
+    async report(tx: Prisma.TransactionClient, viewer?: string): Promise<Status> {
       const row = await tx.local_claims.findUniqueOrThrow({ where: { id: claim } });
       const event = (await funding(tx))[0];
       const request = (await requests(tx))[0];
+      const evidence = !grant.sandboxOperator || checked ? sample : undefined;
+      const position = evidence && await readPosition(tx,platform,evidence,policy,
+        row.payment_connection || row.claim_state !== 'APPROVED' ? 0 : amount,fixture);
       return {
         payer,
         platformSuffix: grant.platform.slice(-4),
         fundingCents: fundingCents ?? null,
-        ...(request ? {requestedShortfall: Number(request.shortfall)} : {}),
+        ...(request ? {
+          requestedShortfall: Number(request.shortfall),
+          requestRecord: {
+            id:request.audit, due:new Date(request.at.getTime()+policy.noticeMs).toISOString(),
+            recipients:policy.recipients, needsSecond:policy.approvals > 1 && request.employee === viewer?.toLowerCase(),
+          },
+        } : {}),
         fundingState: event?.stage ?? 'none',
         fundingRef: event?.reference ? 'pi_…' + event.reference.slice(-4) : null,
         offline: gateway.offline === true,
         claim,
         schedule,
         amount,
-        available: grant.sandboxOperator && !checked ? null : balance,
+        available: position?.available ?? null,
+        ...(position && evidence && {position:{...position,observed:new Date(evidence.observed).toISOString(),expires:new Date(evidence.observed + policy.maxAgeMs).toISOString()}}),
         enabled: grant.authorized,
         bound: row.payment_connection === connection,
         providerSuffix: billingNpi.slice(-4),

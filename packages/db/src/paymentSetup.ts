@@ -136,7 +136,7 @@ export function paymentSetup(
         const stripe = p.stripe;
         if (!stripe || !p.enabled()) throw mismatch();
         await db.$transaction(async tx => { await lock(tx,p.account); await validate(tx); });
-        const available = await stripe.readiness();
+        const available = await stripe.requestEvidence();
         await db.$transaction(async tx => {
           await lock(tx,p.account);
           await validate(tx);
@@ -199,7 +199,7 @@ export function paymentSetup(
       id: p.id, account: p.account, provider: p.provider, organization: p.organization,
       ...(provisionedGroup ? {provisionedGroup} : {}),
       environment: p.environment, destination: p.destination, profileRevision: p.fingerprint,
-      ...(p.stripe ? {stripe:{...await p.stripe.report(tx),
+      ...(p.stripe ? {stripe:{...await p.stripe.report(tx,actor.employeeId),
         ...(input?.action === 'balance' && input.readiness && input.connection === p.id ? { readinessCents } : {}),
         singleOperator:p.stripe.singleOperator(actor.employeeId)}} : {}),
       history: (await tx.sandbox_payment_steps.findMany({
@@ -284,9 +284,10 @@ export function paymentSetup(
     if (p.stripe) {
       if (!claim) throw mismatch();
       await p.stripe.validate(tx,claim);
+      await p.stripe.checkAllocation(tx);
       if (singleOperator) {
         if (!p.stripe.singleOperator(singleOperator,claim)) throw mismatch();
-        p.stripe.requireBalance();
+
         await tx.audit_events.create({data:{
           entity:'sandbox_operator', entity_id:claim, actor:p.id, action:'STRIPE_SINGLE_OPERATOR',
           employee_id:singleOperator, employee_role:'finance',
