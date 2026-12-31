@@ -61,3 +61,4 @@ export { inspectProfileArchive } from './profileInspection.js';
 export { inspectComponents } from './claimArchive.js';
 export { previewContract } from './contractPreview.js';
 export { draftIntakeResponse } from './intakeDraft.js';
+export { draftReviewed835, reviewDigest } from './dispositionDraft.js';

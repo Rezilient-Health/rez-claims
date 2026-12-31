@@ -54,3 +54,4 @@ export { PaymentRoutes, type PaymentCapability, type SandboxConnection } from '.
 export { reviewMisroute, type IntakeReview } from './misroute.js';
 export { compareComponents } from './componentReview.js';
 export { compareContract } from './contractComparison.js';
+export { reconcileDisposition } from './disposition.js';

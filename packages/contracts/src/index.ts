@@ -60,3 +60,4 @@ export * from './paymentSetup.js';
 export * from './componentReview.js';
 export * from './contractComparison.js';
 export * from './responsePolicy.js';
+export * from './reviewedRemittance.js';
