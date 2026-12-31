@@ -37,6 +37,8 @@ export const localFundingExample = {
   employer: 'WakeMed',
   administrator: 'Rezilient',
   payee: 'SYN-PROVIDER',
+  destination: 'SYN-LOCAL-BANK',
+  runLimitCents: 500000,
 } as const;
 
 // Trusted Finance evidence only. No destination account or routing details.

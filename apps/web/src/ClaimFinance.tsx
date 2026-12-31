@@ -33,6 +33,14 @@ export function ClaimFinance({
   role,
   ...props
 }: Props & { enabled: boolean; role: string }) {
+  const pending = props.batch.reservationGroups?.find(g => g.release === 'REQUIRED' &&
+    g.verified && g.items.some(i => i.id === props.claim.id));
+  if (pending && props.claim.payment === 'RESERVED' && !props.blocked && !props.claim.approvalAuditIssue)
+    return <div className="next-step">
+      <h3>Awaiting Finance release</h3>
+      <p>Funds are reserved. Finance must authorize run {pending.trace.slice(0,8).toUpperCase()} before reviewing individual payouts.</p>
+      {['finance','sandbox','admin'].includes(role) && <Link className="claim-button" to={'/operations?tab=Payments&view=Finance&ledger='+props.batch.id+'#run-'+pending.trace}>Review reserved run</Link>}
+    </div>;
   if (
     !enabled ||
     (role !== 'finance' && role !== 'admin') ||

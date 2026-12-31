@@ -94,7 +94,16 @@ Add --> C
 C -->|Yes| E[Recheck Finance session before committing the entire batch reservation]
 E --> ORDER{Earlier approval consumed once for this reservation and full payable amount?}
 ORDER -->|No| REVIEW[Hold payment and check original approval and reservation history]
-ORDER -->|Yes| F[Independent payment authorization]
+ORDER -->|Yes| SelectedRun{Selected Finance run?}
+SelectedRun -->|No| F[Independent payment authorization]
+SelectedRun -->|Yes| RunTerms{Frozen claims, amounts, approvals, payees and original route verified?}
+RunTerms -->|No| REVIEW
+RunTerms -->|Yes| RunRelease{Separate Finance release recorded exactly once?}
+RunRelease -->|Invalid record| REVIEW
+RunRelease -->|Pending| RunConfirm[Review reserved claims and confirm release without sending instructions]
+RunConfirm --> RunTerms
+RunRelease -->|Yes| RunIndividual[Review each original instruction separately. Never replay the run]
+RunIndividual --> F
 F -->|Approved| PIN[Keep the original claim, version, Finance reviewer, amount and pending status together]
 PIN --> R{Look up the original reference}
 R -->|Pending and no record yet| U

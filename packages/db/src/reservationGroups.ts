@@ -2,7 +2,8 @@ import { reservationAudit } from './reservationAudit.js';
 import { Prisma } from './generated/prisma/client.js';
 import { syntheticApprover, syntheticPreparer } from '@rez-claims/domain';
 
-type Member = { id: string; version: number; amount: number };
+import type { LocalRuns } from '@rez-claims/contracts';
+type Member = NonNullable<LocalRuns[number]['reservationGroups']>[number]['items'][number];
 export async function recordGroup(
   tx: Prisma.TransactionClient,
   batch: string,
@@ -54,10 +55,19 @@ function groupQuery(batch?: string) {
  FROM traces t LEFT JOIN local_reservation_groups g ON g.trace=t.trace AND g.batch_id=t.batch_id`;
 }
 
-export function reservationGroups(tx: Prisma.TransactionClient, batch: string) {
-  return tx.$queryRaw<
-    Result[]
-  >`SELECT trace,total,items,observed,verified FROM (${groupQuery(batch)}) checks ORDER BY trace`;
+export async function reservationGroups(tx: Prisma.TransactionClient, batch: string) {
+  const rows=await tx.$queryRaw<(Result & {selected:boolean;released:boolean})[]>`
+    SELECT trace,total,items,observed,verified AND
+      (SELECT count(*)=0 OR (count(*)=1 AND bool_and(
+        e.actor='simulated finance' AND
+        ((e.employee_id IS NULL AND e.employee_role IS NULL) OR
+         (e.employee_id IS NOT NULL AND e.employee_role IS NOT DISTINCT FROM 'finance'))))
+       FROM audit_events e WHERE e.entity='local_operations' AND e.entity_id=checks.trace
+        AND e.action='GROUP_RELEASE_AUTHORIZED') AS verified,
+      EXISTS(SELECT FROM jsonb_array_elements(items) i WHERE i ? 'terms') AS selected,
+      EXISTS(SELECT FROM audit_events e WHERE e.entity='local_operations' AND e.entity_id=checks.trace AND e.action='GROUP_RELEASE_AUTHORIZED') AS released
+    FROM (${groupQuery(batch)}) checks ORDER BY trace`;
+  return rows.map(({selected,released,...row})=>selected ? {...row,release: released?'AUTHORIZED' as const:'REQUIRED' as const}:row);
 }
 
 // Both the recorded list and the observed events can identify a blocked claim.

@@ -103,7 +103,7 @@ export async function paymentRuntime(
           destination: provider === 'sandbox-bank' ? '•••• 0101' : '•••• 0202',
           credentialRef: ref('credential'), endpointRef: ref('endpoint'),
         };
-        return { profile, bank: {
+        return { profile, fixtureRuns:true, bank: {
           id: profile.id, account, adapter: fixtureBank(db, profile), enabled: () => true,
           capabilities: ['funding','lookup','claimPayouts','settlement','returns'] as const,
         } };

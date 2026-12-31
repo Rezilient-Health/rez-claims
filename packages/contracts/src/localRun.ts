@@ -332,11 +332,14 @@ export const CoverageLabel = z.union([
   ]),
 ]);
 const ReservationGroup = z.strictObject({
+  release:z.enum(['REQUIRED','AUTHORIZED']).optional(),
   trace: z.uuid(),
   total: z.int().positive().nullable(),
   verified: z.boolean(),
   items: z.array(
-    z.strictObject({ id: z.uuid(), amount: z.int().positive(), version: z.int().nonnegative() }),
+    z.strictObject({ id: z.uuid(), amount: z.int().positive(), version: z.int().nonnegative(),
+      terms:z.strictObject({connector:z.string(),limitCents:z.int().positive(),payee:z.string(),
+        destination:z.string(),approvalRevision:z.int().positive(),employer:z.string(),payer:z.string(),currency:z.literal('USD')}).optional() }),
   ),
   observed: z.array(z.uuid()),
 });
@@ -391,6 +394,7 @@ export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
     ledger: LocalLedger.nullish(),
+    selectionConnector:z.enum(['local','loopback-claims-bank']).optional(),
     reservationGroups: z.array(ReservationGroup).optional(),
     createdAt: z.string(),
     replayOf: z.uuid().nullable().optional(),

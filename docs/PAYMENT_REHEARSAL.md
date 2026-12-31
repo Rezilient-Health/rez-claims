@@ -1,5 +1,18 @@
 # Payment authorization rehearsal
 
+## Selected Finance runs
+
+Use an isolated local ledger or an enrolled fixture bank. The current selection is limited to one synthetic run account, one configured provider destination and a $5,000 test limit. Real approval limits, payment cadence and consolidated bank instructions remain unapproved. A payment run is a Finance review group. It does not define the inbound file, bank instruction or outbound 835 grouping.
+
+1. Claims Review approves the claims. Finance opens **Select claims**. Select one or more eligible rows, then **Review selection**. Check the payer, destination, existing obligations, total and projected availability. Resolve held rows with the role shown. A changed claim, destination or connector requires a fresh review.
+2. **Confirm reservation** holds the full amount atomically. Five $125 claims need $625. If only $500 is available, the $125 shortfall blocks reservation until funds clear. A pending request cannot cover the difference.
+3. **Review release** lists the reserved items and original destination. **Authorize release** allows individual payout review. No instruction is sent by this action. An invalid approval or release history requires Finance audit review. Preserve the signed record.
+4. Open each claim to initiate its own payout. If a connection changes, Integration verifies the original route. Investigate a rejection separately. For an uncertain response look up the original reference and preserve successes. Never retry the group. Verify the bank reference and amount, expected 835 and response before reconciling. Investigate a return independently.
+
+The enrolled bank drill starts with $5,000. The five approved fixture amounts are $125, $400, $150, $250 and $150. After reservation $3,925 remains available. Settlement moves $1,075 from reserved to paid. Each fixture claim has one local 835 under each timing policy. The local receipt and acknowledgment prove neither FinThrive pickup nor Epic posting.
+
+Run `node scripts/finance-selection.mjs`, `node scripts/finance-selection-browser.mjs` and `node scripts/finance-enrolled.mjs` with the isolated browser database and built web app. These checks use no external bank.
+
 ## WakeMed sandbox funding
 
 Open **Finance → Check payer balance**. Verify the payer, Stripe account suffix and time of the check. Expand **Funding breakdown** to compare cleared cash with pending deposits, reservations, commitments, settlements and returns. A transfer already reflected by Stripe must never be subtracted twice.
