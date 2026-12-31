@@ -140,3 +140,28 @@
   overflow-wrap: anywhere;
   font-size: 13px;
 }
+
+.trail-identifiers {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 12px 0;
+}
+.trail-identifiers dt {
+  color: #000;
+  font-weight: 700;
+}
+.trail-identifiers dd {
+  margin: 0;
+  color: #52677a;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  .trail-identifiers {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+  .trail-identifiers dd + dt {
+    margin-top: 6px;
+  }
+}

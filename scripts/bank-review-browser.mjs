@@ -33,6 +33,13 @@ await browserSandbox((lab) =>
         return bank.client.submit(p);
       },
     });
+    let comparisons = 0;
+    store.approvalAdvisor = { complete:async({evidence})=>{
+      comparisons++;
+      assert.doesNotMatch(JSON.stringify(evidence), /claim|employee|12500/i);
+      // The reservation is present but its signed approval was removed.
+      return JSON.stringify({finding:'INSUFFICIENT',priority:'AUTHORIZATION',citations:['AUTHORIZATION']});
+    }};
     const api = await operatorLab(store);
     const browser = await chromium.launch();
     let web;
@@ -194,6 +201,15 @@ await browserSandbox((lab) =>
       assert.deepEqual(await work('BANK_PAYOUT_REJECTED'), []);
       const disputed = await snapshot(1);
       assert.ok(disputed.claims.find((c) => c.id === second.id).approvalAuditIssue);
+      const revision = disputed.claims.find(c=>c.id===second.id).version;
+      const analysis = 'approval-analysis?batch='+ids[1]+'&claim='+second.id+'&version=';
+      assert.equal((await api.request((await api.issue('observer')).jwt,undefined,analysis+revision)).status,403);
+      assert.equal((await api.request(finance.jwt,undefined,analysis+(revision+1))).status,409);
+      assert.equal(comparisons,0);
+      const advisory=await api.request(finance.jwt,undefined,analysis+revision);
+      assert.equal(advisory.status,200);
+      assert.equal((await advisory.json()).priority,'AUTHORIZATION');
+      assert.equal(comparisons,1);
       assert.match(paymentRegister(disputed).rows[0].issues, /Check approval audit/);
       const hold = page.getByRole('alert', { name: 'Approval audit conflict' });
       await page.goto(root + '/?search=' + second.id + '&team=finance&stage=Payment');
@@ -250,6 +266,18 @@ await browserSandbox((lab) =>
       await openActions();
       await hold.waitFor({ timeout: 8000 });
       const priorAttempts = attempts;
+      await button('Review checks step by step').tap();
+      await hold.getByText('Compare payment records').waitFor();
+      await button('View audit trail').tap();
+      assert.deepEqual(await trail.locator('.trail-identifiers dt').allTextContents(), ['Claim','Receipt']);
+      await trail.getByRole('button',{name:'Open guided review'}).tap();
+      await trail.waitFor({state:'detached'});
+      await hold.getByText('Compare payment records').waitFor();
+      await button('Check signed evidence').tap();
+      await button('Previous check').tap();
+      await button('Check signed evidence').tap();
+      await button('Review next action').tap();
+      assert.equal(commands.length, 0);
       await button('Flag for Operations').tap();
       await button('Cancel').tap();
       assert.equal(commands.length, 0);

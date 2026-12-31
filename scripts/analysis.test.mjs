@@ -413,3 +413,27 @@ test('recovery advice is restricted to fictional topics and cannot authorize a p
   }
   await assert.rejects(prepareRecovery('unknown',fake),/unsupported_example/);
 });
+
+test('approval analysis accepts cited gaps only and never sends identifiers or payment amounts',async()=>{
+  const {approvalAnalysis,approvalFacts}=await import('../apps/api/dist/approvalAdvisor.js');
+  const claim={approvalAuditIssue:true,review:{total:12500},events:[],payment:'NONE',
+    updates:[{action:'RETURN',audit_expected:false,note:'private-record'}],id:'hidden-claim'};
+  assert.equal(approvalFacts(claim,'observer'),undefined);
+  assert.equal(approvalFacts({...claim,approvalAuditIssue:false},'finance'),undefined);
+  assert.equal(approvalFacts({...claim,auditReferredAt:'now'},'finance'),undefined);
+  const facts=approvalFacts(claim,'finance');
+  assert.deepEqual(facts.HANDOFF,{unsigned:1,missingReturns:1});
+  const valid={priority:'RESERVATION',finding:'CONFLICT',citations:['RESERVATION','HANDOFF']};
+  let calls=0;
+  const run=approvalAnalysis({complete:async({evidence})=>{
+    calls++;
+    assert.doesNotMatch(JSON.stringify(evidence),/hidden-claim|private-record|12500/);
+    return JSON.stringify(valid);
+  }});
+  assert.deepEqual(await Promise.all([run(facts),run(facts)]),[valid,valid]);
+  assert.equal(calls,1);
+  for(const bad of [{...valid,finding:'SUPPORTS'},{...valid,citations:['RESERVATION']},
+    {...valid,citations:['HANDOFF','HANDOFF']},{...valid,command:'pay'}, {...valid,priority:'AUTHORIZATION'}])
+    await assert.rejects(approvalAnalysis({complete:async()=>JSON.stringify(bad)})(facts));
+  await assert.rejects(approvalAnalysis({complete:async()=>{throw Error('disabled')}})(facts));
+});

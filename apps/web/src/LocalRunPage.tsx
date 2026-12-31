@@ -992,7 +992,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                     aria-label="Claim actions"
                     className={'next-step ' + (c.approvalAuditIssue || rejection ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
                   >
-                    {c.approvalAuditIssue ? <ApprovalReview
+                    {c.approvalAuditIssue ? <ApprovalReview batch={batch.id}
                       key={[c.id, c.version, role, c.auditReferredAt].join('/')}
                       claim={c} role={role} inspect={() => setAuditClaim(c.id)}
                       disabled={mutation.isPending || query.isError || session.isError}
@@ -1754,7 +1754,18 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <b>{state === 'NONE' ? 'Not started' : readable(state!)}</b>
                       </div>
                     ))}
-                    <ClaimAudit control={{open: auditClaim === c.id, setOpen: show => setAuditClaim(show ? c.id : '')}} local={c} batch={batch} paymentIntegrations={!!paymentIntegrations} role={session.isError ? undefined : session.data} />
+                    <ClaimAudit
+                      {...((c.auditReferredAt ? role === 'admin' || role === 'sandbox' : role === 'finance') &&
+                        !session.isError && {reviewHold: () => {
+                          setAuditClaim('');
+                          showActions(c.id);
+                          requestAnimationFrame(() => {
+                            const review = document.querySelector<HTMLElement>('.approval-review');
+                            review?.scrollIntoView({block:'nearest'});
+                            review?.focus({preventScroll:true});
+                          });
+                        }})}
+                      control={{open: auditClaim === c.id, setOpen: show => setAuditClaim(show ? c.id : '')}} local={c} batch={batch} paymentIntegrations={!!paymentIntegrations} role={session.isError ? undefined : session.data} />
                   </div>
                 </div>
               </section>
