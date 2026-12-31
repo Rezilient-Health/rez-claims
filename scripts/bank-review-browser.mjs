@@ -38,7 +38,7 @@ await browserSandbox((lab) =>
       comparisons++;
       assert.doesNotMatch(JSON.stringify(evidence), /claim|employee|12500/i);
       // The reservation is present but its signed approval was removed.
-      return JSON.stringify({finding:'INSUFFICIENT',priority:'AUTHORIZATION',citations:['AUTHORIZATION']});
+      return JSON.stringify({finding:'INSUFFICIENT',priority:'SIGNED_HISTORY',citations:['SIGNED_HISTORY']});
     }};
     const api = await operatorLab(store);
     const browser = await chromium.launch();
@@ -208,7 +208,9 @@ await browserSandbox((lab) =>
       assert.equal(comparisons,0);
       const advisory=await api.request(finance.jwt,undefined,analysis+revision);
       assert.equal(advisory.status,200);
-      assert.equal((await advisory.json()).priority,'AUTHORIZATION');
+      assert.deepEqual(disputed.claims.find(c=>c.id===second.id).approvalChecks,
+        {reservation:false,handoff:true,signer:true});
+      assert.equal((await advisory.json()).priority,'SIGNED_HISTORY');
       assert.equal(comparisons,1);
       assert.match(paymentRegister(disputed).rows[0].issues, /Check approval audit/);
       const hold = page.getByRole('alert', { name: 'Approval audit conflict' });

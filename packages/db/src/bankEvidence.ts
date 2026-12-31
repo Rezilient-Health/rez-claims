@@ -72,8 +72,10 @@ export async function bankFindings(
     : 'claim' in scope
       ? Prisma.sql`AND c.id=${scope.claim}::uuid`
       : Prisma.sql`AND c.batch_id=ANY(${scope.batches}::uuid[])`;
-  const rows = await tx.$queryRaw<{ id: string; audit_issue: boolean; referred_at: Date | null }[]>`
+  const rows = await tx.$queryRaw<{ id: string; audit_issue: boolean; reservation: boolean; handoff: boolean; signer: boolean; referred_at: Date | null }[]>`
     SELECT c.id, approval.valid IS NOT TRUE AS audit_issue,
+      signatures.reservation IS TRUE AS reservation, signatures.handoff IS TRUE AS handoff,
+      signatures.signer IS TRUE AS signer,
       (SELECT max(ref.at) FROM audit_events ref WHERE ref.entity='local_claim'
         AND ref.entity_id=c.id AND ref.action='APPROVAL_AUDIT_REFERRED') AS referred_at
     FROM local_claims c
@@ -90,7 +92,7 @@ export async function bankFindings(
     CROSS JOIN LATERAL (
       -- A reservation may predate mandatory review signatures. Surface missing
       -- evidence before offering payout, without synthesizing a signed return.
-      SELECT (${reservationAudit}) AND (c.claim_state <> 'APPROVED' OR NOT EXISTS (
+      SELECT (${reservationAudit}) AS reservation, (c.claim_state <> 'APPROVED' OR NOT EXISTS (
         SELECT FROM local_review_actions h
         LEFT JOIN audit_events e ON e.entity_id=h.claim_id AND e.review_revision=h.revision
         LEFT JOIN local_review_confirmations fc ON fc.claim_id=h.claim_id AND fc.revision=h.revision
@@ -102,10 +104,13 @@ export async function bankFindings(
               OR (h.acting_role='PRICING' AND fc.statement=${reviewStatements.SERVICE_RATE}))
             ELSE fc.event_id IS NULL END
         ) IS NOT TRUE
-      )) AND (d.claim_id IS NULL OR EXISTS (
+      )) AS handoff, (d.claim_id IS NULL OR EXISTS (
         SELECT FROM audit_events reviewer WHERE reviewer.entity='local_claim'
           AND reviewer.entity_id=c.id AND reviewer.action='APPROVE'
-          AND (reviewer.employee_id<>d.employee_id OR d.employee_id IN (${sandboxSigner})))) AS valid
+          AND (reviewer.employee_id<>d.employee_id OR d.employee_id IN (${sandboxSigner})))) AS signer
+    ) signatures
+    CROSS JOIN LATERAL (
+      SELECT signatures.reservation AND signatures.handoff AND signatures.signer AS valid
     ) approval
     LEFT JOIN LATERAL (
       SELECT count(*) FILTER (WHERE action='BANK_DISPATCH_AUTHORIZED') AS authorizations,
@@ -185,6 +190,8 @@ export async function bankFindings(
     issues: new Set(rows.map((r) => r.id)),
     auditReferrals: new Map(rows.flatMap(r => r.audit_issue && r.referred_at
       ? [[r.id, r.referred_at.toISOString()] as const] : [])),
+    approvalChecks: new Map(rows.filter(r => r.audit_issue).map(({id,reservation,handoff,signer}) =>
+      [id, {reservation,handoff,signer}] as const)),
     approvalAudit: new Set(rows.filter((r) => r.audit_issue).map((r) => r.id)),
   };
 }

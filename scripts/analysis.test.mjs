@@ -437,3 +437,22 @@ test('approval analysis accepts cited gaps only and never sends identifiers or p
     await assert.rejects(approvalAnalysis({complete:async()=>JSON.stringify(bad)})(facts));
   await assert.rejects(approvalAnalysis({complete:async()=>{throw Error('disabled')}})(facts));
 });
+
+test('approval analysis distinguishes incomplete signatures from a failed payout signer check', async () => {
+  const { approvalAnalysis, approvalFacts } = await import('../apps/api/dist/approvalAdvisor.js');
+  const claim = { approvalAuditIssue: true, bankIssue: true, bankDispatch: {}, updates: [],
+    review: { total: 12500 }, events: [], payment: 'NONE' };
+  const evidence = approvalFacts({ ...claim,
+    approvalChecks: { handoff: false, reservation: false, signer: true } }, 'finance');
+  assert.equal(evidence.AUTHORIZATION, 'recorded');
+  assert.equal(evidence.HANDOFF.failedSignatureCheck, true);
+  assert.equal(evidence.SIGNED_HISTORY, 'unverified');
+  const result = { finding: 'CONFLICT', priority: 'RESERVATION',
+    citations: ['RESERVATION', 'HANDOFF', 'SIGNED_HISTORY'] };
+  const compare = approvalAnalysis({ complete: async () => JSON.stringify(result) });
+  assert.deepEqual(await compare(evidence), result);
+  const different = approvalFacts({ ...claim,
+    approvalChecks: { handoff: true, reservation: true, signer: false } }, 'finance');
+  assert.equal(different.AUTHORIZATION, 'verify');
+  await assert.rejects(compare(different), /unsupported finding/);
+});

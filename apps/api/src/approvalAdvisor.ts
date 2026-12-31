@@ -11,17 +11,17 @@ const result = z.strictObject({
   priority:z.enum(['HANDOFF','RESERVATION','AUTHORIZATION','SIGNED_HISTORY']),
   citations:z.array(z.enum(['HANDOFF','RESERVATION','AUTHORIZATION','SIGNED_HISTORY'])),
 });
-const instructions = 'Investigate a synthetic claims approval hold. Use only supplied evidence. Identify the first unresolved source to retrieve and cite every affected source exactly once. HANDOFF applies only to a positive count. RESERVATION applies only to a label ending in needs review and takes priority as CONFLICT. AUTHORIZATION applies only to verify. No payout instruction is expected while blocked, so none is normal. SIGNED_HISTORY is a fallback source only when no specific source applies. Without a reservation conflict report INSUFFICIENT. No authority to clear a hold, authorize payment or send files. Return only the schema.';
+const instructions = 'Investigate a synthetic claims approval hold. Use only supplied evidence. Identify the first unresolved source to retrieve and cite every affected source exactly once. HANDOFF applies to a positive count or failed signature check. RESERVATION applies only to a label ending in needs review and takes priority as CONFLICT. AUTHORIZATION applies only to verify. No payout instruction is expected while blocked, so none is normal. Cite SIGNED_HISTORY for an unverified approval or reservation signature chain even when amounts match, or as fallback when no other source applies. Without a reservation conflict report INSUFFICIENT. No authority to clear a hold, authorize payment or send files. Return only the schema.';
 export function approvalFacts(c:Case,role:Operator) {
   const assigned = c.auditReferredAt ? role==='admin'||role==='sandbox' : role==='finance';
   if (!assigned || !c.approvalAuditIssue) return;
   const financial = reservationEvidence(c.payment,c.review?.total??null,c.events);
   const facts = {
-    HANDOFF: { unsigned:c.updates.filter(u=>u.audit_expected===false).length,
+    HANDOFF: { ...(c.approvalChecks?.handoff===false ? {failedSignatureCheck:true} : {}), unsigned:c.updates.filter(u=>u.audit_expected===false).length,
       missingReturns:c.updates.filter(u=>u.action==='RETURN'&&!u.confirmation).length },
     RESERVATION:financial.label,
-    AUTHORIZATION:c.bankDispatch ? (c.bankIssue?'verify':'recorded') : 'none',
-    SIGNED_HISTORY:'unverified',
+    AUTHORIZATION:c.approvalChecks?.signer===false ? 'verify' : c.bankDispatch ? 'recorded' : 'none',
+    SIGNED_HISTORY:c.approvalChecks ? (c.approvalChecks.reservation ? 'matched' : 'unverified') : 'unknown',
   };
   return facts;
 }
@@ -35,11 +35,11 @@ export function approvalAnalysis(provider:ApprovalAdvisor) {
     if(reply.length>512) throw Error('invalid finding');
     const output=result.parse(JSON.parse(reply));
     const expected=new Set<string>();
-    if(evidence.HANDOFF.unsigned || evidence.HANDOFF.missingReturns) expected.add('HANDOFF');
+    if(evidence.HANDOFF.failedSignatureCheck || evidence.HANDOFF.unsigned || evidence.HANDOFF.missingReturns) expected.add('HANDOFF');
     const mismatch=evidence.RESERVATION.endsWith('needs review');
     if(mismatch) expected.add('RESERVATION');
     if(evidence.AUTHORIZATION==='verify') expected.add('AUTHORIZATION');
-    if(!expected.size) expected.add('SIGNED_HISTORY');
+    if(evidence.SIGNED_HISTORY==='unverified' || !expected.size) expected.add('SIGNED_HISTORY');
     if(output.finding!==(mismatch?'CONFLICT':'INSUFFICIENT') || !expected.has(output.priority) ||
       (mismatch && output.priority!=='RESERVATION') || output.citations.length!==expected.size ||
       !output.citations.every(slot=>expected.delete(slot))) throw Error('unsupported finding');

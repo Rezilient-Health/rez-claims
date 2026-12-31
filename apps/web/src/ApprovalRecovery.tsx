@@ -26,7 +26,10 @@ export function approvalComparison(claim: Claim) {
   const records = [
     ...(gaps.length ? ['the original signed review history for ' +
       gaps.map(g => 'revision ' + g.revision).join(', ')] : []),
-    ...(!financial.valid || !gaps.length ? ['the signed approval and any reservation, batch and payout authorizations'] : []),
+    ...(!gaps.length && claim.approvalChecks?.handoff===false ? ['the signed specialist handoffs'] : []),
+    ...(!financial.valid || claim.approvalChecks?.reservation===false ? ['the signed approval and reservation, including any batch record'] : []),
+    ...(claim.approvalChecks?.signer===false ? ['the reviewer and payout signer records'] : []),
+    ...(!claim.approvalChecks && !gaps.length && financial.valid ? ['the signed approval and any reservation, batch and payout authorizations'] : []),
   ];
   return { gaps, postings, financial, records: records.join(' and ') };
 }
@@ -48,7 +51,7 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
   const reviewing = sent ? operations : role === 'finance';
   const {read}=useWorkspaceEvidence();
   const advice=useQuery({
-    queryKey:['approval-analysis',batch,claim.id,claim.version,role,claim.auditReferredAt,records,financial.label,claim.bankIssue],
+    queryKey:['approval-analysis',batch,claim.id,claim.version,role,claim.auditReferredAt,records,financial.label,claim.approvalChecks],
     enabled:assisted && reviewing, retry:false, staleTime:60000, refetchOnWindowFocus:false,
     queryFn:async({signal})=>{
       const params=new URLSearchParams({batch,claim:claim.id,version:String(claim.version)});
@@ -59,7 +62,7 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
         case 'HANDOFF':return 'Locate the original signed handoffs and any return confirmation first.';
         case 'RESERVATION':return 'Compare the original approval with the reservation amount, signer and sequence first.';
         case 'AUTHORIZATION':return 'Verify the payout authorization against the original Finance reservation first.';
-        case 'SIGNED_HISTORY':return 'Retrieve the signed approval history before assessing payment.';
+        case 'SIGNED_HISTORY':return 'Check the signed approval and reservation records first.';
         default:return null;
       }
     },
@@ -110,7 +113,7 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
     <div className="approval-evidence">
       {gaps.map(g => <div key={g.revision}><b>{g.label} · Revision {g.revision}</b>
         <p>Missing {g.missing}.</p></div>)}
-      {!gaps.length && <p>The audit could not verify the signed approval chain. Check the original approval and any individual or batch reservation.</p>}
+      {!gaps.length && <p>Verify {records}.</p>}
     </div>
 
   </>;
@@ -132,10 +135,10 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
       <h3>{gaps.length ? 'Signed evidence missing' : 'Approval could not be verified'}</h3>
       <div className="approval-evidence">
         <strong>{financial.valid && financial.label==='Reservation matched'
-          ? 'Approval and reservation match · '+money(total!) : financial.valid ? 'No reservation recorded' : financial.label}</strong>
+          ? 'Approval and reservation amounts match · '+money(total!) : financial.valid ? 'No reservation recorded' : financial.label}</strong>
         {gaps.map(g=><div key={g.revision}><b>{g.label} · Revision {g.revision}</b>
           <p>Missing {g.missing}.</p></div>)}
-        {!gaps.length && <p>Verify {records}.</p>}
+        {(!gaps.length || claim.approvalChecks?.reservation===false || claim.approvalChecks?.signer===false) && <p>Verify {records}.</p>}
       </div>
       {assisted && <p role="status">{advice.isFetching ? 'Checking the evidence with AI…' :
         advice.data ? 'AI recommendation · '+advice.data : 'Automated checks only. AI advice unavailable.'}</p>}
