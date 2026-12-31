@@ -24,8 +24,13 @@ U --> Eligible{Import verified and rate ranges supported for this new run?}
 Eligible -->|Yes| D[Compare corrected reference in a linked run]
 Eligible -->|No| History[Keep historical results. Correct and save a new version before replay]
 History --> R
-B -->|Yes| E[Calculate each service line]
-D --> E
+B -->|Yes| V{Reviewed scope, version and method match?}
+D --> V
+V -->|No| C
+V -->|Test comparison| P[Compare approved inputs against original services and dated terms]
+P -->|Reserved or paid| Prior[Preserve payment and request correction review]
+P -->|Held or unpaid| E[Calculate services and encounter totals. Apply benefits]
+V -->|Supported run| E
 E --> J{Any zero payment line?}
 J -->|No| F{Balanced and supported?}
 F -->|No| G[Hold and document discrepancy]

@@ -216,6 +216,7 @@ export async function inspectEmployerRoute(
   return providerParticipation(item, scope.organization, network);
 }
 
+import { createHash } from 'node:crypto';
 import { ComponentAssignment } from '@rez-claims/contracts';
 import { compareComponents } from '@rez-claims/domain';
 
@@ -242,7 +243,12 @@ export async function inspectComponents(
   const history=(await host.directory.employers()).history.map(e=>e.change);
   const snapshot=await host.read(structuredClone(scope)).catch(()=>null);
   const result=compareComponents(item,scope,history,snapshot,network,policy);
-  return {...result,evidence:{receipt:scope.receipt,archive:scope.archive,ordinal:scope.ordinal,
+  const submitted = createHash('sha256').update(JSON.stringify([
+    scope.organization,scope.group,scope.plan,item.reference,item.form,item.dependent,
+    item.lines.map(l=>[l.number,l.code,l.modifiers,l.revenue,item.form==='837P'?l.pos:item.facility,
+      l.cents,l.units,l.unitBasis]),
+  ])).digest('hex');
+  return {...result,evidence:{submitted,receipt:scope.receipt,archive:scope.archive,ordinal:scope.ordinal,
     claim:scope.claimId,revision:scope.revision,eligibility:scope.eligibilityVersion,
     engagement:scope.engagementVersion,policy:scope.policyVersion,network:scope.network}};
 }

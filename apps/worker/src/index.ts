@@ -59,3 +59,4 @@ export { publishTest835, testDeliveryStatus, trackTest835 } from './testDelivery
 export { inspectTestPosting } from './posting.js';
 export { inspectProfileArchive } from './profileInspection.js';
 export { inspectComponents } from './claimArchive.js';
+export { previewContract } from './contractPreview.js';

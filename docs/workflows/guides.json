@@ -290,7 +290,7 @@
       [
         "Finance · Rate review",
         "Compare the amount",
-        "For eligible per-unit services, multiply the verified rate by whole units and compare with charges."
+        "Compare units, rounding, encounter rules and member share against reviewed terms. Preserve prior payments. Hold uncertain or zero amounts."
       ]
     ],
     "question": "Is each allowance supported?",

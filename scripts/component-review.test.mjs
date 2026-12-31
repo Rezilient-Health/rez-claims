@@ -410,3 +410,103 @@ test('An exclusion on a second line holds the complete claim', async () => {
     ['include', 'exclude'],
   );
 });
+
+import { previewContract } from '@rez-claims/worker';
+test('Contract preview binds approved comparison to the archived services and independent review', async () => {
+  const row = cases.find((x) => x.route === 'review');
+  const components = await fixture(row).inspect();
+  const match = { code: '99213', modifiers: [], site: '11', drg: '', revenue: '' };
+  const scope = {
+    organization,
+    group,
+    plan,
+    schedule,
+    setting: 'PB',
+    revision: 'SYN-A',
+    planRevision: 'SYN-B',
+  };
+  const period = { start: '2026-01-01', end: '2026-12-31' };
+  const sources = ['a'.repeat(64), 'b'.repeat(64)];
+  const source = JSON.stringify({
+    format: 'schedule-review-v1',
+    sources,
+    rows: [
+      {
+        sheet: 'Test',
+        section: 'Professional',
+        row: 1,
+        flags: [],
+        fields: ['99213', '', 'Office', '10', '8'],
+      },
+    ],
+  });
+  const terms = JSON.stringify({
+    ...scope,
+    ...period,
+    sourceHashes: sources,
+    rounding: 'extended-half-up',
+    aboveBilled: 'hold',
+    stopLoss: 'disabled',
+    benefits: { individual: 0, family: 0, memberBps: 0, hsa: false },
+    rules: [
+      {
+        ...match,
+        ...period,
+        id: 'SYN-1',
+        rank: 1,
+        fallback: false,
+        method: { kind: 'professional', column: 'office', row: 1 },
+      },
+    ],
+  });
+  const encounter = JSON.stringify({
+    ...scope,
+    claim: row.reference,
+    member: 'Subscriber',
+    opening: [{ year: 2026, Subscriber: 0, Dependent: 0 }],
+    lines: [
+      {
+        ...match,
+        line: 1,
+        date: '2026-12-08',
+        billed: 10025,
+        units: 1,
+        basis: 'units',
+        carveOut: false,
+      },
+    ],
+  });
+  const hash = (s) => createHash('sha256').update(s).digest('hex');
+  const record = {
+    author: 'SYN-A',
+    reviewer: 'SYN-R',
+    state: 'held',
+    decision: 'approved-for-comparison',
+    source: hash(source),
+    terms: hash(terms),
+    encounter: hash(encounter),
+    components: hash(JSON.stringify(components)),
+  };
+  const check = (patch = {}, a = source, b = terms, c = encounter, d = components) =>
+    previewContract({ ...record, ...patch }, a, b, c, d);
+  assert.equal(check().payable, row.expectedCents, check().reason);
+  assert.equal(check().paymentAllowed, false);
+  for (const patch of [
+    { state: 'paid' },
+    { state: 'reserved' },
+    { reviewer: record.author },
+    { decision: 'proposed' },
+  ])
+    assert.equal(check(patch).status, 'held');
+  assert.equal(check({}, source + ' ').status, 'held');
+  assert.equal(check({}, source, terms + ' ').status, 'held');
+  assert.equal(
+    check({}, source, terms, encounter, { ...components, payer: 'SYN-OTHER' }).status,
+    'held',
+  );
+  const changed = encounter.replace('10025', '10026');
+  assert.equal(
+    check({ encounter: hash(changed) }, source, terms, changed).reason,
+    'Verify original services',
+  );
+});
