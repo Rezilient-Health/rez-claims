@@ -1883,7 +1883,7 @@ export function createLocalClaims(
     async audit(filter: AuditFilter) {
       return db.$transaction((tx) => readAudit(tx, filter), { isolationLevel: 'RepeatableRead' });
     },
-    async overview(withCoverage = false) {
+    async overview(withCoverage = false, financeGroups = false) {
       const pending = new Map<string, PendingReply>();
       // Keep independent collections as sequential reads in the same snapshot.
       // Parallel nested includes can queue overlapping queries on a single pg client.
@@ -2055,7 +2055,7 @@ export function createLocalClaims(
                 sent_at: true,
               },
             }),
-            withCoverage ? await enrollmentEvidence(tx) : [],
+            withCoverage || financeGroups ? await enrollmentEvidence(tx) : [],
           ] as const;
           const issues = await issueLookup(
             tx,
@@ -2186,7 +2186,7 @@ export function createLocalClaims(
             )?.evidence_ref;
             const claim = c.canonical === null ? null : CanonicalClaim.safeParse(c.canonical).data;
             const invalid = claim === undefined;
-            const coverageLabel = withCoverage && !invalid && !patients.has(c.id) && !changed.has(c.id)
+            const coverageLabel = (withCoverage || (financeGroups && c.claim_state === 'APPROVED')) && !invalid && !patients.has(c.id) && !changed.has(c.id)
               ? label(b, c.person_id, claim?.lines) : undefined;
             const groupName = coverageLabel && names.get(coverageLabel);
             return {
@@ -2200,8 +2200,10 @@ export function createLocalClaims(
               type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
               ...(invalid ? { submissionIssue: true } : {}),
-              ...(coverageLabel ? { coverageLabel } : {}),
-              ...(groupName ? { groupName } : {}),
+              ...(withCoverage && coverageLabel ? { coverageLabel } : {}),
+              ...(withCoverage && groupName ? { groupName } : {}),
+              ...(financeGroups && c.claim_state === 'APPROVED' && coverageLabel?.startsWith('SYN-')
+                ? {financeGroup: {id: coverageLabel, ...(groupName ? {name: groupName} : {})}} : {}),
               member: patients.has(c.id) ? '' : claim?.memberId ?? '',
               ...(patients.has(c.id) ? { patientLinkProblems: patients.get(c.id) } : {}),
               owner: c.owner,
@@ -3677,7 +3679,7 @@ export function createLocalClaims(
           select: { batch_id: true, payment_connection: true, bank_dispatch: { select: { claim_id: true } } },
         });
         const approval = command.stripeAuthorization;
-        if (approval && bank.kind !== 'stored-payment-routes') throw Error('BANK_MISMATCH');
+        if (approval && (bank.kind !== 'stored-payment-routes' || employee?.role !== 'finance')) throw Error('BANK_MISMATCH');
         const client = paymentClient(claim, (claim.bank_dispatch && !approval) || command.lookupOnly ? 'lookup' : 'payout');
         if (approval && (client.kind !== 'stripe-connect-test' || approval.connection !== claim.payment_connection ||
             approval.confirmed !== true || command.lookupOnly)) throw Error('BANK_MISMATCH');
@@ -3692,7 +3694,8 @@ export function createLocalClaims(
             if ((step === 'inspect' || step === 'authorize') && authorized && !(await authorized()))
               throw Error('SERVICE_DENIED');
             return result;
-          }), !!approval);
+          }), approval && employee ? {leg:approval.leg, employeeId:employee.employeeId,
+            active:authorized ?? (async()=>true)} : undefined);
         return;
       }
       const proof =

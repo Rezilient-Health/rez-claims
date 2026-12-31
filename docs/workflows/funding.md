@@ -148,7 +148,14 @@ Deposit -->|No| K
 Deposit -->|Yes| Recheck{Same payer, policy, request and amount after balance check?}
 Recheck -->|No| VerifyPayer
 Recheck -->|Yes| AddTest[Record attempt. Submit test card funding once]
-AddTest -->|Response lost| Lookup[Check original request in Stripe without resending]
+AddTest -->|Invalid payment method parameter| Rejected{Matched provider logs prove rejection before processing for every attempt?}
+Rejected -->|No| SH
+Rejected -->|Yes| Correct{Host attestation, new Finance approval, no existing receipt and unchanged payer balance and demand?}
+Correct -->|No| SH
+Correct -->|Yes| Corrected[Record correction once. Keep original funding reference and use a separate stable key for changed parameters]
+Corrected -->|Verified| FundProof
+Corrected -->|Unknown or failed| Lookup
+AddTest -->|Response lost| Lookup[Check original receipt up to three times. Finance can recheck without resending]
 Lookup -->|Unique verified receipt| FundProof
 Lookup -->|Missing or ambiguous| SH
 AddTest --> FundProof{Original intent, charge and balance posting match?}
@@ -167,7 +174,9 @@ SA -->|No| SW[Hold reservation. No transfer]
 SA -->|Yes| ST[Record instruction and one opaque transfer attempt]
 ST --> SP{Unique transfer and available connected funds?}
 SP -->|No| SL[Look up original transfer. Wait for funds or investigate. Never resend]
-SP -->|Yes| SO[Record one connected payout attempt]
+SP -->|Yes| PayGate{Finance separately confirms transfer and bank destination?}
+PayGate -->|No| WaitPay[Keep funds on the connected account. No payout or 835]
+PayGate -->|Yes| SO[Record Finance authorization and one connected payout attempt]
 SO --> SS{Verified payout status?}
 SS -->|Pending or in transit| SI[Keep in flight. Apply initiation policy only]
 SS -->|Failed or unknown| SH[Finance investigates. Retain references and hold funds]

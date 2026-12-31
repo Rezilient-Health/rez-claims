@@ -282,3 +282,37 @@ test('inbound bank checks cannot submit payments or read a different route', asy
     await assert.rejects(bankRouteLab('status', invalid), /INVALID_TEST_BANK_PATH/);
   await assert.rejects(bankRouteLab('inbound', 'rez-claims-demo/file/'), /INVALID_TEST_BANK_PATH/);
 });
+
+test('Stripe requires a new scoped Finance decision after the transfer', async () => {
+  const legs:string[]=[];
+  const employeeId=randomUUID();
+  const transfer={leg:'transfer' as const,employeeId,active:async()=>true};
+  const payout={...transfer,leg:'payout' as const};
+  let pending=false;
+  const receipt={...payment,bankReference:randomUUID(),state:'ACCEPTED' as const};
+  const route={
+    kind:'stripe-connect-test' as const,
+    async availableCents(){return payment.amountCents;},
+    async lookup(){return null;},
+    async submit():Promise<never>{throw Error('unexpected combined dispatch');},
+    async sendLeg(input:typeof payment, approval:typeof transfer|typeof payout){
+      assert.deepEqual(input,payment);
+      legs.push(approval.leg);
+      return approval.leg==='payout'?receipt:null;
+    },
+  };
+  const run=async(step:BankStep)=>{
+    if(step==='inspect') return {payment,pending};
+    if(step==='authorize') pending=true;
+    else assert.deepEqual(step,receipt);
+  };
+  await assert.rejects(dispatchReserved(route,run),/AUTHORIZATION_MISSING/);
+  await assert.rejects(dispatchReserved(route,run,payout),/MISMATCH/);
+  await dispatchReserved(route,run,transfer);
+  assert.deepEqual(legs,['transfer']);
+  await assert.rejects(dispatchReserved(route,run,transfer),/MISMATCH/);
+  await assert.rejects(dispatchReserved(route,run),/UNKNOWN/);
+  assert.deepEqual(legs,['transfer']);
+  await dispatchReserved(route,run,payout);
+  assert.deepEqual(legs,['transfer','payout']);
+});

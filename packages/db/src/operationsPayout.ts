@@ -1,8 +1,10 @@
 import { payerRefresh, type Deposit } from './payerRefresh.js';
 import { lockPayer, readPosition, transferCount } from './payerPosition.js';
 import { createHash } from 'node:crypto';
-import { LocalReview, type OperationsGrant, type PaymentSetupBoard } from '@rez-claims/contracts';
-import type { BankPort, BankRecord, Payout } from '@rez-claims/domain';
+import { coverageLookup } from '@rez-claims/domain';
+import { enrollmentEvidence } from './employerEvidence.js';
+import { CanonicalClaim, LocalReview, type OperationsGrant, type PaymentSetupBoard } from '@rez-claims/contracts';
+import type { LegApproval, BankPort, BankRecord, Payout } from '@rez-claims/domain';
 import type { PrismaClient, Prisma } from './generated/prisma/client.js';
 
 type Status = NonNullable<PaymentSetupBoard[number]['stripe']>;
@@ -13,7 +15,7 @@ export type OperationsGateway = {
   offline?: true;
   readDeposit?(id:string,reference:string,cents:number): Promise<Deposit>;
   lookupFunding?(id:string, cents:number): Promise<string|undefined>;
-  fund(cents: number,refresh?:{id:string;cash:number}): Promise<string>;
+  fund(cents: number,refresh?:{id:string;cash:number;correctRejected?:true}): Promise<string>;
   bank: BankPort;
   payout: {
     funds(): Promise<number>;
@@ -117,6 +119,15 @@ export function operationsPayout(
     await checkOwner(tx);
     if (id !== claim) throw mismatch();
     const row = await tx.local_claims.findUniqueOrThrow({ where: { id } });
+    // A dated employer conflict cannot be overridden by a UI filter.
+    // Local comparison data alone never grants a payment route.
+    const enrollment = await enrollmentEvidence(tx);
+    const original = CanonicalClaim.safeParse(row.canonical).data;
+    if (!original || !enrollment || !row.person_id) throw mismatch();
+    const employer = coverageLookup(enrollment.map(r => r.change))({
+      personId: row.person_id, dates: original.lines.map(line => line.serviceDate),
+    });
+    if ('group' in employer && employer.group !== group) throw mismatch();
     const review = LocalReview.parse(row.review);
     if (
       row.batch_id !== batch ||
@@ -144,7 +155,7 @@ export function operationsPayout(
     SELECT stage,reference,recorded FROM sandbox_payout_events
     WHERE claim_id=${claim}::uuid AND connection=${connection}::uuid ORDER BY recorded,stage`;
 
-  async function record(stage: Stage, ref: string | null = null) {
+  async function record(stage: Stage, ref: string | null = null, approval?:LegApproval) {
     return db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM local_bank_dispatch WHERE claim_id=${claim}::uuid FOR UPDATE`;
       const dispatch = await tx.local_bank_dispatch.findUniqueOrThrow({
@@ -153,6 +164,7 @@ export function operationsPayout(
       if (dispatch.amount !== amount) throw mismatch();
       if (stage === 'sending' || stage === 'paying') {
         await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${batch}, 1750))`;
+        if (!approval || approval.leg!==(stage==='sending'?'transfer':'payout') || !await approval.active()) throw mismatch();
         if (stage === 'sending') await checkAllocation(tx,true);
         const current = await validate(tx, claim, true);
         if (
@@ -192,6 +204,7 @@ export function operationsPayout(
           entity_id: claim,
           action: 'STRIPE_TEST_' + stage.toUpperCase(),
           actor: 'Stripe sandbox',
+          ...(approval && {employee_id:approval.employeeId,employee_role:'finance'}),
         },
       });
     });
@@ -222,7 +235,7 @@ export function operationsPayout(
       throw Error('AWAITING_FUNDS');
   }
 
-  async function observe(payment: Payout, issue: boolean): Promise<BankRecord | null> {
+  async function observe(payment: Payout, issue?:LegApproval): Promise<BankRecord | null> {
     if (payment.amountCents !== amount || payment.clientReference !== claim) throw mismatch();
     const row = await validate(db, claim, true);
     const dispatch = await db.local_bank_dispatch.findUnique({ where: { claim_id: claim } });
@@ -255,10 +268,11 @@ export function operationsPayout(
       ready();
       if ((await funding(db))[0]?.stage === 'requested') throw Error('BANK_OUTCOME_UNKNOWN');
       if ((await availableCents()) < amount) throw Error('AWAITING_FUNDS');
-      await record('sending');
+      await record('sending',null,issue);
       sample = undefined;
       transfer = await gateway.bank.submit(instruction);
     }
+    else if (issue?.leg==='transfer') throw mismatch();
     if (!dispatch) return result('ACCEPTED'); // Existing unmatched authorization hold.
     const id = transfer.bankReference;
     if (!(await history(db)).some((e) => e.stage === 'sending')) throw mismatch();
@@ -266,11 +280,12 @@ export function operationsPayout(
     await record('transferred', id);
     // A balance read failure must never turn a successful transfer into a retry.
     await refreshCash().catch(() => undefined);
+    if (issue?.leg==='transfer') return null;
     let payout = await gateway.payout.lookup(id);
     if (!payout && issue) {
       ready();
       if ((await gateway.payout.funds()) < amount) throw Error('AWAITING_FUNDS');
-      await record('paying');
+      await record('paying',null,issue);
       payout = await gateway.payout.submit(id);
     }
     if (!payout) return null;
@@ -332,10 +347,10 @@ export function operationsPayout(
       if (observation.recovered) return;
       await refresh.assess(tx,employee,observation,confirmation);
     },
-    async completeRefresh(employee:string,cmd:{request:string;cents:number},cash:number) {
+    async completeRefresh(employee:string,cmd:{request:string;cents:number;correctRejected?:true|undefined},cash:number) {
       if (!refresh || !gateway.readDeposit) throw mismatch();
       sample = undefined;
-      const ref = await gateway.fund(cmd.cents,{id:cmd.request,cash});
+      const ref = await gateway.fund(cmd.cents,{id:cmd.request,cash,...(cmd.correctRejected && {correctRejected:true as const})});
       const entry = await gateway.readDeposit(cmd.request,ref,cmd.cents);
       await db.$transaction(async tx=>{
         await refresh.confirm(tx,employee,cmd.request,ref);
@@ -365,7 +380,9 @@ export function operationsPayout(
       await tx.$executeRaw`INSERT INTO sandbox_funding_requests(claim_id,connection,available,shortfall,audit)
         VALUES (${claim}::uuid,${connection}::uuid,${available},${cents},${audit.id}::uuid)`;
     },
-    async requestEvidence() {
+    async requestEvidence(correction?:{request:string;cents:number}) {
+      if (correction && (!gateway.lookupFunding ||
+          await gateway.lookupFunding(correction.request,correction.cents))) throw mismatch();
       await availableCents();
       if (!sample) throw mismatch();
       return sample;
@@ -421,12 +438,9 @@ export function operationsPayout(
     adapter: {
       kind: 'stripe-connect-test' as const,
       availableCents,
-      lookup: (payment: Payout) => observe(payment, false),
-      async submit(payment: Payout) {
-        const receipt = await observe(payment, true);
-        if (!receipt) throw Error('BANK_OUTCOME_UNKNOWN');
-        return receipt;
-      },
+      lookup: (payment: Payout) => observe(payment),
+      sendLeg: (payment:Payout, approval:LegApproval) => observe(payment,approval),
+      async submit():Promise<never> { throw Error('BANK_AUTHORIZATION_MISSING'); },
     },
   };
 }

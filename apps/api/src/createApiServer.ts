@@ -161,7 +161,7 @@ export function createApiServer(
     patients?(claimId?: string): Promise<ClaimsPatients>;
     employers?(): Promise<EmployerDirectory>;
     settingsRevision?(): Promise<number>;
-    overview?(withCoverage?: boolean): Promise<Overview>;
+    overview?(withCoverage?: boolean, financeGroups?: boolean): Promise<Overview>;
     operate?(input: OpsCommand, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
     alertPages?(input: AlertSettings, teams: AlertSettings['team'][]): Promise<Map<string, Alerts>>;
@@ -898,7 +898,7 @@ export function createApiServer(
           const result = await verifiedRead(
             'review_queue',
             () => overviews(scope(), async () =>
-              Overview.parse({ ...(await local.overview!(withCoverage)), role }),
+              Overview.parse({ ...(await local.overview!(withCoverage, role === 'finance')), role }),
             ),
             currentAccess,
           );

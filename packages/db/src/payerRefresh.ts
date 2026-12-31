@@ -5,7 +5,7 @@ import { lockPayer, readPosition } from './payerPosition.js';
 type Tx = Prisma.TransactionClient;
 type Observation = {cash:number; observed:number; transfers:number};
 export type Deposit = {posting:string;net:number;fee:number;refunded:number;cleared:boolean;disputed:boolean};
-type Open = { id:string; cents:bigint; sending:boolean; connection:string; same:boolean; at:Date; actor:string };
+type Open = { sent:Date|null; legacyAttempt:Date|null; corrected:boolean; claim:string; available:bigint; id:string; cents:bigint; sending:boolean; connection:string; same:boolean; at:Date; actor:string };
 type Refresh = NonNullable<NonNullable<PaymentSetupBoard[number]['stripe']>['refresh']>;
 const changed = () => Error('BANK_MISMATCH');
 
@@ -18,7 +18,14 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
   const snapshot = JSON.stringify(policy);
   async function current(tx:Tx) {
     const rows = await tx.$queryRaw<Open[]>`
-      SELECT r.id,r.cents,r.connection,r.policy=${snapshot}::jsonb AS same,a.at,a.employee_id AS actor,
+      SELECT r.id,r.cents,r.connection,r.claim_id AS claim,r.available,
+        (SELECT s.at FROM sandbox_refresh_events e JOIN audit_events s ON s.id=e.audit
+          WHERE e.request=r.id AND e.stage='sending') AS sent,
+        (SELECT t.at FROM audit_events t WHERE t.entity='payer_refresh' AND t.entity_id=r.id
+          AND t.action='PAYER_REFRESH_PARAMETER_CORRECTED') AS "legacyAttempt",
+        EXISTS(SELECT FROM audit_events t WHERE t.entity='payer_refresh' AND t.entity_id=r.id
+          AND t.action='PAYER_REFRESH_DYNAMIC_METHODS') AS corrected,
+        r.policy=${snapshot}::jsonb AS same,a.at,a.employee_id AS actor,
         EXISTS(SELECT FROM sandbox_refresh_events e WHERE e.request=r.id AND e.stage='sending') AS sending
       FROM sandbox_payer_refresh r JOIN audit_events a ON a.id=r.audit
       WHERE r.platform_hash=${platform} AND NOT EXISTS
@@ -51,9 +58,23 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
       WHERE request=${id}::uuid ORDER BY seq DESC LIMIT 1`;
     return entry;
   }
+  function correction(row:Open,viewer?:string) {
+    const proof=grant.rejectedRefresh;
+    if (!proof || !row.sending || row.corrected || !row.sent || row.claim!==grant.claim ||
+        !viewer || viewer!==grant.sandboxOperator || policy?.approvals!==1 ||
+        proof.request!==row.id || proof.cents!==Number(row.cents)) return false;
+    // Earlier builds tried to reuse the original key. Require separate proof
+    // Stripe rejected that submission before authorizing the corrected key.
+    if (row.legacyAttempt) {
+      if (!proof.keyConflictAt || Math.abs(Date.parse(proof.keyConflictAt)-row.legacyAttempt.getTime())>=60000)
+        return false;
+    } else if (proof.keyConflictAt) return false;
+    const age=Date.now()-row.sent.getTime();
+    return age>=0 && age<20*3600000 && Math.abs(Date.parse(proof.observed)-row.sent.getTime())<60000;
+  }
   function canFund(row:Open,viewer?:string) {
     return !!viewer && grant.authorized && row.same && row.connection===connection &&
-      !row.sending && (row.actor!==viewer.toLowerCase() ||
+      (!row.sending || correction(row,viewer)) && (row.actor!==viewer.toLowerCase() ||
         (policy!.approvals===1 && viewer===grant.sandboxOperator)) &&
       Number(row.cents)>=50 && Number(row.cents)<=(policy!.sandboxLimit ?? 0);
   }
@@ -77,13 +98,15 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
         (${id}::uuid,${entry.posting},${entry.net},${entry.fee},${entry.refunded},
          ${entry.cleared},${entry.disputed},${event}::uuid)`;
     },
-    async assess(tx:Tx,employee:string,sample:Observation,confirm?:{request:string;cents:number}) {
+    async assess(tx:Tx,employee:string,sample:Observation,confirm?:{request:string;cents:number;correctRejected?:true}) {
       await lockPayer(tx,platform);
       const claim = await tx.local_claims.findUniqueOrThrow({where:{id:grant.claim}});
       const demand = claim.claim_state==='APPROVED' && !claim.payment_connection ? grant.amount : 0;
-      const result = await readPosition(tx,platform,sample,policy,demand,fixture);
       const prior = await current(tx);
-      if (!result || result.available===null || result.request===null || prior?.sending ||
+      const retry=confirm?.correctRejected;
+      if (retry && (!prior || !correction(prior,employee) || !demand)) throw changed();
+      const result = await readPosition(tx,platform,sample,policy,demand,fixture,retry ? prior?.id : undefined);
+      if (!result || result.available===null || result.request===null || (prior?.sending && !retry) ||
           (prior && prior.connection!==connection)) {
         if (confirm) throw changed();
         return;
@@ -91,7 +114,13 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
       if (confirm) {
         if (!prior || prior.id!==confirm.request || Number(prior.cents)!==confirm.cents ||
             result.request!==confirm.cents || !canFund(prior,employee)) throw changed();
-        await record(tx,employee,prior.id,'sending');
+        if (retry) {
+          if (result.available!==Number(prior.available) || result.pending!==0) throw changed();
+          // Consume once under the payer lock, even if the next network response is lost.
+          await tx.audit_events.create({data:{entity:'payer_refresh',entity_id:prior.id,
+            employee_id:employee,employee_role:'finance',actor:'sandbox finance',
+            action:'PAYER_REFRESH_DYNAMIC_METHODS'}});
+        } else await record(tx,employee,prior.id,'sending');
         return;
       }
       if (prior && prior.same && Number(prior.cents)===result.request) return;
@@ -118,7 +147,7 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
         lastReference:last ? 'pi_…'+last.reference.slice(-4) : null,
         open:row ? {id:row.id,cents:Number(row.cents),sending:row.sending,
           due:new Date(row.at.getTime()+policy.noticeMs).toISOString(),
-          allowed:canFund(row,viewer),recipients:policy.recipients} : null};
+          ...(correction(row,viewer) && {correctable:true as const}),allowed:canFund(row,viewer),recipients:policy.recipients} : null};
     },
   };
 }

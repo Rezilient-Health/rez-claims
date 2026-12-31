@@ -84,18 +84,22 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
   const policy = source?.refresh;
   const open = policy?.open;
   const [review, select] = useState<string>();
+  const [watch, track] = useState<{key:string; count:number}>();
+  const key = [route.account,route.id,route.revision,route.profileRevision,open?.id,open?.cents].join('/');
+  const approval = key + (open?.correctable ? '/correction' : '/initial');
   const expired = useExpiredBalance(source?.position?.expires);
   const submit = useWorkspaceSubmit();
   const cache = useQueryClient();
   const request = useMutation({
     ...immediateCommand,
     mutationFn: async () => {
-      if (!open || open.sending || !open.allowed || review!==open.id || disabled || expired) throw Error();
+      if (!open || (open.sending && !open.correctable) || !open.allowed || review!==approval || disabled || expired) throw Error();
+      track({key,count:0});
       const response = await submit('/api/payment-integrations',{
         method:'POST',headers:{'content-type':'application/json','x-synthetic-run':'1'},
         body:JSON.stringify({action:'refresh_funds',account:route.account,connection:route.id,
           revision:route.revision,profileRevision:route.profileRevision,confirmed:true,
-          request:open.id,cents:open.cents}),
+          request:open.id,cents:open.cents,...(open.correctable && {correctRejected:true})}),
       });
       if (!response.ok) throw Error();
       PaymentSetupBoard.parse(await response.json());
@@ -105,6 +109,35 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
       await Promise.all(['payout','payment-routing'].map(key=>cache.invalidateQueries({queryKey:['operations',key]})));
     }
   });
+  // Only follow a submission from this view. A balance check can recover a
+  // delayed receipt by reference. It cannot submit the funding command.
+  const receipt = useMutation({
+    ...immediateCommand,
+    mutationFn: async () => {
+      const response = await submit('/api/payment-integrations', {
+        method:'POST', headers:{'content-type':'application/json','x-synthetic-run':'1'},
+        body:JSON.stringify({action:'balance',account:route.account,connection:route.id,
+          revision:route.revision,profileRevision:route.profileRevision,confirmed:true}),
+      });
+      if (!response.ok) throw Error();
+      PaymentSetupBoard.parse(await response.json());
+    },
+    onError: () => track(undefined),
+    onSettled: () => Promise.all(['payout','payment-routing'].map(
+      name => cache.invalidateQueries({queryKey:['operations',name]}))),
+  });
+  const attempt = watch?.key===key ? watch.count : undefined;
+  const checking = attempt!==undefined && (attempt<3 || receipt.isPending) &&
+    open?.sending && !open.correctable && route.current && source?.enabled;
+  const lookup = receipt.mutate;
+  useEffect(() => {
+    if (!checking || disabled || receipt.isPending || request.isPending || attempt===undefined) return;
+    const timer = setTimeout(() => {
+      track({key,count:attempt+1});
+      lookup();
+    }, 3000 * (attempt+1));
+    return () => clearTimeout(timer);
+  },[checking,disabled,receipt.isPending,request.isPending,attempt,key,lookup]);
   if (!source || !policy || !route.current) return null;
   const stale = expired || source.available===null || disabled;
   const deposit = policy.deposit;
@@ -127,16 +160,17 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
       {!stale && !open.sending && !!shortage && shortage < open.cents &&
         <p>{money(shortage)} covers the shortfall. The remaining {money(open.cents-shortage)} restores the available balance.</p>}
       <p>{open.id.slice(0,8).toUpperCase()} · {open.recipients.join(', ')} · Due {new Date(open.due).toLocaleString()}</p>
-      {open.sending ? <p role="status">Deposit unconfirmed. Select Check payer balance to look up the original request. If it remains unconfirmed, Finance must verify the request in Stripe. Do not resend.</p> :
+      {open.correctable && <p role="status">Stripe rejected the original request before processing. Review the corrected request once before resubmitting.</p>}
+      {open.sending && !open.correctable ? <p role="status">Deposit unconfirmed. {checking ? 'Checking for the original receipt. No new funding will be sent.' : 'Select Check payer balance to look up the original request. If it remains unconfirmed, Finance must verify the request in Stripe. Do not resend.'}</p> :
        exceedsLimit ? <p role="status">Above the {money(policy.limit!)} sandbox limit. Finance must verify cleared deposits or obtain revised funding authority. Do not split this request.</p> :
        !open.allowed ? <p>Finance must verify the approved limit, connection and signing authority.</p> :
        stale ? <p>Check the payer balance before confirming this request.</p> :
-       review === open.id ? <>
+       review === approval ? <>
         <p>Fund {source.payer} · …{source.platformSuffix} with {money(open.cents)} using {source.offline ? 'offline test funds' : 'the Stripe test card'}? Fees may reduce the cleared balance. This does not pay a claim.</p>
-        <button className="claim-button primary" disabled={request.isPending} onClick={()=>request.mutate()}>Confirm test funding</button>
+        <button className="claim-button primary" disabled={request.isPending} onClick={()=>request.mutate()}>{open.correctable ? 'Confirm corrected funding' : 'Confirm test funding'}</button>
         <button className="claim-button" disabled={request.isPending} onClick={()=>select(undefined)}>Cancel</button>
-       </> : <button className="claim-button primary" disabled={request.isPending} onClick={()=>select(open.id)}>Review funding request</button>}
+       </> : <button className="claim-button primary" disabled={request.isPending} onClick={()=>select(approval)}>Review funding request</button>}
     </>}
-    {request.isError && <p role="alert">Funding could not be verified. Check the balance and original request before continuing.</p>}
+    {request.isError && watch?.key===key && !open?.sending && <p role="alert">Funding could not be verified. Check the balance and original request before continuing.</p>}
   </section>;
 }

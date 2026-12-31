@@ -94,6 +94,9 @@ function VerifiedPayment(props: ComponentProps<typeof ClaimPayout>) {
   const rows = index.data?.rows ?? [];
   const row = rows.find((r) => r.id === claim.id && r.batch === batch.id);
   const run = index.data?.runs.find((r) => r.id === batch.id);
+  const route = claimAccount(props.query, props);
+  if (row && (row.patientLinkProblems?.length || (row.financeGroup && row.financeGroup.id !== route?.provisionedGroup)))
+    return <p role="alert">Blocked pending Benefits &amp; Claims. Verify the patient’s organization before payment.</p>;
   const blocked =
     props.blocked ||
     index.isError ||
@@ -121,7 +124,8 @@ function VerifiedPayment(props: ComponentProps<typeof ClaimPayout>) {
   );
 }
 
-export function FinanceQueue({ rows, history, connections, run, holds, routingPending }: {
+export function FinanceQueue({ organization, rows, history, connections, run, holds, routingPending }: {
+  organization: (r: CaseRow) => string | undefined;
   history: CaseRow[];
   connections: PaymentSetupBoard;
   rows: CaseRow[];
@@ -162,6 +166,7 @@ export function FinanceQueue({ rows, history, connections, run, holds, routingPe
     if (r.payment === 'RESERVED') return 'Review payment';
     if (r.payment === 'AWAITING_FUNDS') return 'Funding needed';
     const account = receipt(r);
+    if (account?.refresh?.deposit?.cleared && account.available === null) return 'Check payer balance';
     if (account?.requestedShortfall && account.available === null) return 'Funding requested · Check balance';
     if (account && account.available !== null && account.available < account.amount)
       return account.requestedShortfall ? 'Funding requested' : 'Funding needed';
@@ -183,13 +188,13 @@ export function FinanceQueue({ rows, history, connections, run, holds, routingPe
       <select aria-label="Outstanding claim scope" value={selected ? 'run' : 'all'}
         onChange={e => {select(e.target.value === 'run'); setLimit(10);}}>
         <option value="all">All runs</option>
-        <option value="run">Selected run</option>
+        {run && <option value="run">Selected run</option>}
       </select>
     </div>
     {!matches.length && <p>{view === 'open' && !rows.length ? 'No outstanding claims.' : 'No matching claims. Check the run or search filter.'}</p>}
     {matches.slice(0,limit).map(r =>
       <Link key={r.id} to={claimUrl(r)} state={{workspace,source:'Finance'}}>
-        <div><strong>{r.id.slice(0,8).toUpperCase()}</strong><small>{r.type} · Run {r.batch.slice(0,8)}</small></div>
+        <div><strong>{r.id.slice(0,8).toUpperCase()}</strong><small>{organization(r)} · {r.type} · Run {r.batch.slice(0,8)}</small></div>
         <span>{stage(r)}{receipt(r) && <small>{receipt(r)?.offline ? 'Offline test' : 'Stripe sandbox'}</small>}</span>
         <b>{r.amount === null ? 'Verify amount' : money(r.amount)}</b>
         <Icon name="next" />
@@ -211,6 +216,8 @@ export function LedgerPreview({batch, claim, blocked, connected}: {
     if (board.isError) return <p role="alert">Funding source unavailable.</p>;
     if (!board.data) return <p role="status">Checking funding source…</p>;
     const route = board.data.rows.find(r => r.account === batch.id && r.stripe?.claim === claim.id);
+    if (!route && setupHold(board.data.rows,batch.id,claim.id) && claim.payment === 'NONE')
+      return <p role="status">No verified funding account for this claim. Integration must check the payer mapping.</p>;
     if (route?.stripe) {
       if (blocked || route.stripe.amount !== claim.review?.total || route.stripe.schedule !== claim.review.schedule ||
           !claim.submission?.billingNpi?.endsWith(route.stripe.providerSuffix) || !(route.current || route.stripe.bound))

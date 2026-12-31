@@ -222,6 +222,10 @@ export const Overview = z.object({
       type: z.string().nullable(),
       member: z.string(),
       coverageLabel: CoverageLabel.optional(),
+      financeGroup: z.object({
+        id: z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/),
+        name: EmployerGroupName.optional(),
+      }).optional(),
       groupName: EmployerGroupName.optional(),
       owner: z.string().nullable(),
       escalated: z.boolean(),

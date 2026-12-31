@@ -139,18 +139,21 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
     if (usd.length !== 1 || !Number.isSafeInteger(usd[0].amount)) throw Error('INVALID_TEST_BALANCE');
     return Math.max(0, usd[0].amount);
   }
-  async function fund(amount: number, refresh?:{id:string; cash:number}) {
+  async function fund(amount: number, refresh?:{id:string; cash:number;correctRejected?:true}) {
     if (refresh && (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(refresh.id) ||
       !Number.isSafeInteger(refresh.cash) || refresh.cash < 0)) throw Error('INVALID_TEST_CONFIGURATION');
     if (!platform || !Number.isSafeInteger(amount) || amount < 50 || amount > (refresh ? 1000000 : 500000))
       throw Error('INVALID_TEST_CONFIGURATION');
     const cash = await availableCents();
     if (refresh ? cash !== refresh.cash : cash >= cents) throw Error('ALREADY_FUNDED');
+    // Parameter corrections need a distinct stable key. Keep the original lookup reference.
+    const keySuffix = refresh?.correctRejected ? refresh.id+'-dynamic-v1' : refresh?.id;
     const receipt = await request('payment_intents', new URLSearchParams({
       amount: String(amount), currency: 'usd', confirm: 'true',
-      payment_method: 'pm_card_bypassPending', 'payment_method_types[]': 'card',
+      payment_method: 'pm_card_bypassPending', 'automatic_payment_methods[enabled]': 'true',
+      'automatic_payment_methods[allow_redirects]': 'never',
       'metadata[funding]': refresh?.id ?? reference,
-    }),false,refresh?.id);
+    }),false,keySuffix);
     return verifyFunding(receipt, amount, refresh?.id ?? reference);
   }
   async function lookupFunding(id:string, amount:number) {
@@ -160,7 +163,8 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
     const results = await request('payment_intents/search?' + params);
     // Search can lag behind a write. Absence is never evidence of failure.
     if (results.object !== 'search_result' || results.has_more !== false ||
-        !Array.isArray(results.data) || results.data.length !== 1) return;
+        !Array.isArray(results.data) || results.data.length > 1) throw Error('UNVERIFIED_TEST_FUNDING');
+    if (!results.data.length) return;
     return verifyFunding(results.data[0], amount, id);
   }
   function verifyFunding(receipt:Record<string,unknown>, amount:number, expected:string) {

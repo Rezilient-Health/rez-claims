@@ -45,3 +45,39 @@ test('reject mismatched payer, refresh, charge, posting, currency, fee and envir
   for(const change of [{metadata:{funding:'other'}},{livemode:true},{id:'pi_Other'},{amount:100}])
     await assert.rejects(inspect({},{},change));
 });
+
+test('test refresh distinguishes corrected parameters, dynamic methods and no redirect or automatic retry',async()=>{
+  let posts=0;
+  const adapter=stripeOperations({
+    platform,reference:crypto.randomUUID(),account:'acct_Recipient1',testBank:'ba_Example1',
+    key:'sk_test_'+'x'.repeat(24),email:'fixture@example.com'
+  },12500,async(target,options)=>{
+    const path=new URL(String(target)).pathname;
+    if(path==='/v1/account') return Response.json({object:'account',id:platform});
+    if(path==='/v1/accounts/acct_Recipient1') return Response.json({object:'account',id:'acct_Recipient1',
+      email:'fixture@example.com',capabilities:{transfers:'active'},settings:{payouts:{schedule:{interval:'manual'}}}});
+    if(path==='/v1/balance') return Response.json({object:'balance',livemode:false,available:[{currency:'usd',amount:0}]});
+    if(path==='/v1/payment_intents/search') return Response.json({object:'search_result',has_more:false,data:[{},{}]});
+    assert.equal(path,'/v1/payment_intents');
+    assert.equal(new Headers(options?.headers).get('Idempotency-Key'),'refresh-'+request+(posts===0?'':'-dynamic-v1'));
+    assert(options?.body instanceof URLSearchParams);
+    assert.deepEqual(Object.fromEntries(options.body),{amount:'1000000',currency:'usd',confirm:'true',
+      payment_method:'pm_card_bypassPending','automatic_payment_methods[enabled]':'true',
+      'automatic_payment_methods[allow_redirects]':'never','metadata[funding]':request});
+    posts++;
+    if(posts===1) return Response.json({}, {status:400});
+    if(posts===2) throw Error('timeout');
+    return Response.json({object:'payment_intent',id:reference,livemode:false,status:'succeeded',
+      currency:'usd',amount:1000000,amount_received:1000000,metadata:{funding:request}});
+  });
+  await assert.rejects(adapter.lookupFunding(request,1000000),/UNVERIFIED/);
+  await assert.rejects(adapter.fund(1000000,{id:request,cash:100}),/ALREADY_FUNDED/);
+  assert.equal(posts,0);
+  const submit=()=>adapter.fund(1000000,{id:request,cash:0,...(posts>0 && {correctRejected:true as const})});
+  await assert.rejects(submit(),/PROVIDER_UNAVAILABLE/);
+  assert.equal(posts,1);
+  await assert.rejects(submit(),/timeout/);
+  assert.equal(posts,2);
+  assert.equal(await submit(),reference);
+  assert.equal(posts,3);
+});
