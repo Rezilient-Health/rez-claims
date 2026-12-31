@@ -109,6 +109,30 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
       state: 'ACCEPTED',
     };
   }
+  // A merchant can report active v1 transfers without being a Connect recipient.
+  // Keep lookup and balance reads independent of new transfer eligibility.
+  async function verifyRecipient() {
+    if (!platform) return;
+    const response = await send(
+      'https://api.stripe.com/v2/core/accounts/' + account + '?include[0]=configuration.recipient',
+      {
+        headers: new Headers({ authorization: 'Bearer ' + key, 'Stripe-Version': '2026-12-16.endive' }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(6000),
+      },
+    );
+    if (!response.ok) throw Error('TEST_PROVIDER_UNAVAILABLE');
+    const row = parseSyntheticObject(new Uint8Array(await response.arrayBuffer()), 'stripe-account');
+    const configuration = row.configuration as {
+      recipient?: { applied?: boolean; capabilities?: { stripe_balance?: { stripe_transfers?: { status?: string } } } };
+    } | null;
+    if (
+      row.object !== 'v2.core.account' || row.id !== account || row.livemode !== false || row.closed !== false ||
+      !Array.isArray(row.applied_configurations) || !row.applied_configurations.includes('recipient') ||
+      configuration?.recipient?.applied !== true ||
+      configuration.recipient.capabilities?.stripe_balance?.stripe_transfers?.status !== 'active'
+    ) throw Error('CHECK_TEST_RECIPIENT');
+  }
   async function availableCents(connected = false) {
     if (platform) {
       const owner = await request('account');
@@ -225,6 +249,7 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
     async submit(payment) {
       validate(payment);
       if ((await availableCents()) < cents) throw Error('AWAITING_FUNDS');
+      await verifyRecipient();
       return verify(
         await request(
           'transfers',
@@ -281,6 +306,7 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
         (platform ? destination.status !== 'verified' : !['new', 'validated', 'verified'].includes(destination.status))
       )
         throw Error('CHECK_TEST_BANK');
+      await verifyRecipient();
       return availableCents(true);
     },
     async lookup(transfer: string) {

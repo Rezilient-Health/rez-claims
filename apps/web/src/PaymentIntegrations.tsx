@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { SetupAdvice, setupDiagnostics, paymentChecks as required, paymentReadiness, setupChecklist, PaymentSetupBoard, type PaymentSetupCommand, localFundingExample } from '@rez-claims/contracts';
-import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
+import { checkCommandAccess, VerificationError, immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
 import type { SetupHold } from './paymentRouting.js';
 import './paymentIntegrations.css';
 
@@ -169,7 +169,7 @@ function Connection({ row, finance, busy, save, diagnostic, focused, targeted }:
           connection: row.id, revision: row.revision, profileRevision: row.profileRevision,
         }),
       });
-      if (!response.ok) throw Error();
+      if (!response.ok) { await checkCommandAccess(response); throw Error(); }
       const checked = PaymentSetupBoard.parse(await response.json()).find(item =>
         item.id === row.id && item.account === row.account && item.status === 'tested' &&
         item.revision === row.revision && item.profileRevision === row.profileRevision &&
@@ -232,7 +232,7 @@ function Connection({ row, finance, busy, save, diagnostic, focused, targeted }:
         {choice === 'verify' && row.stripe ? <>
           {readiness.isPending && <p role="status">Checking payer, provider and bank…</p>}
           {readiness.isError && <>
-            <p role="alert">Could not verify the payment route. Check the payer and provider enrollment with Integration before continuing.</p>
+            <p role="alert">{readiness.error instanceof VerificationError ? readiness.error.message : 'Could not verify the payment route. Check the payer and provider enrollment with Integration before continuing.'}</p>
             <button className="claim-button" disabled={busy} onClick={() => readiness.mutate()}>Retry checks</button>
           </>}
           {readiness.isSuccess && <RouteChecks stripe={row.stripe} available={readiness.data} destination={row.destination} />}

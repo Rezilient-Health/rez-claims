@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PaymentSetupBoard } from '@rez-claims/contracts';
-import { immediateCommand, useWorkspaceSubmit } from './commandAccess.js';
+import { checkCommandAccess, VerificationError, immediateCommand, useWorkspaceSubmit } from './commandAccess.js';
 import { money } from './demoModel.js';
 
 type Route = PaymentSetupBoard[number];
@@ -34,7 +34,7 @@ export function PayerFunding({ route, claim, disabled }: {
           revision: route.revision, profileRevision: route.profileRevision, confirmed: true,
         }),
       });
-      if (!response.ok) throw Error();
+      if (!response.ok) { await checkCommandAccess(response); throw Error(); }
       PaymentSetupBoard.parse(await response.json());
     },
     onSettled: () => cache.invalidateQueries({ queryKey: ['operations', 'payment-routing'] }),
@@ -71,7 +71,7 @@ export function PayerFunding({ route, claim, disabled }: {
         <small>Only untransferred reservations reduce the cleared balance. Pending deposits cannot fund claims.</small>
       </details>
     </>}
-    {check.isError ? <p role="alert">Balance unavailable. Check again.</p> :
+    {check.isError ? <p role="alert">{check.error instanceof VerificationError ? check.error.message : 'Balance unavailable. Check again.'}</p> :
       preview && <small>Reservation holds funds locally. Only the transfer reduces the payer balance.</small>}
   </section>
   {!claim && <RefreshRequest route={route} disabled={disabled || check.isPending || check.isError}/> }

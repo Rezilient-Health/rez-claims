@@ -135,7 +135,10 @@ SF -->|No| K
 SF -->|Yes| Approved[Claims Review approves calculated payable]
 Approved --> Workspace[Finance opens approved claim from its queue or continues in claim review]
 Workspace --> VerifyPayer[Verify payer account and test bank alongside claim evidence]
-VerifyPayer --> Fresh{Fresh payer balance and known obligations?}
+VerifyPayer --> RecipientReady{Open sandbox account with active recipient transfers?}
+RecipientReady -->|Missing or inactive| RecipientHold[Integration verifies the connected account and recipient capability. Keep funds on hold]
+RecipientHold -->|After correction| VerifyPayer
+RecipientReady -->|Yes| Fresh{Fresh payer balance and known obligations?}
 Fresh -->|No| SH
 Fresh -->|Yes| Trigger{Below threshold or approved claim exceeds available funds?}
 Trigger -->|Yes| Request[Create or reuse one payer request. Exclude pending deposits and deduct reservations once]
@@ -171,9 +174,12 @@ SR --> ReservedCheck{Fresh cleared funds still cover reservations?}
 ReservedCheck -->|No or unknown| HeldReservation[Finance keeps the original reservation. Recheck cleared funds and cancel stale confirmation] --> VerifyPayer
 ReservedCheck -->|Yes| SA{Finance confirms payee and amount?}
 SA -->|No| SW[Hold reservation. No transfer]
-SA -->|Yes| ST[Record instruction and one opaque transfer attempt]
+SA -->|Yes| Preflight{Recipient still eligible before dispatch?}
+Preflight -->|No| RecipientHold
+Preflight -->|Yes| ST[Record instruction and one opaque transfer attempt]
 ST --> SP{Unique transfer and available connected funds?}
 SP -->|No| SL[Look up original transfer. Wait for funds or investigate. Never resend]
+SL -->|No match after dispatch| TraceHold[Finance retains reservation. Integration checks original Stripe request and recipient. No payout or 835]
 SP -->|Yes| PayGate{Finance separately confirms transfer and bank destination?}
 PayGate -->|No| WaitPay[Keep funds on the connected account. No payout or 835]
 PayGate -->|Yes| SO[Record Finance authorization and one connected payout attempt]

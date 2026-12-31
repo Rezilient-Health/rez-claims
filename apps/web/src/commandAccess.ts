@@ -53,6 +53,14 @@ export async function checkCommandAccess(response: Response) {
       throw new VerificationError(
         'The bank balance is too low. Verify available funds before initiating the payout.',
       );
+    case 'recipient_readiness':
+      throw new VerificationError(
+        'Blocked pending Integration. Verify the provider account and its active Stripe recipient transfer capability. Then recheck readiness.',
+      );
+    case 'transfer_not_located':
+      throw new BankStatusError(
+        'No matching transfer found. Finance must keep the reservation and ask Integration to compare the original Stripe request with the recipient configuration. Do not resend.',
+      );
     case 'bank_verification':
       throw new BankStatusError(
         'The bank result could not be verified. Check the original payment reference with Finance. Do not issue a new payout.',
