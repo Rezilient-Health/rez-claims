@@ -87,7 +87,7 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
         id,
       );
-      if (!checkOnly && process.env.FLOW_SHOTS && ['platform', 'schedule-gates', 'reporting'].includes(id))
+      if (!checkOnly && process.env.FLOW_SHOTS && ['platform', 'schedule-gates', 'reporting', 'employer-inquiry'].includes(id))
         await article.screenshot({
           path: process.env.FLOW_SHOTS + id + width + '.png',
         });

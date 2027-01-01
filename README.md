@@ -84,11 +84,11 @@ FinThrive drops the 837 in S3 for Rezilient. Rezilient prices the claim against 
 
 [How the fee schedule works and what can be automated](docs/CLAIMS_AUTOMATION.md)
 
-[837 intake to 835 delivery](docs/workflows/claim-disposition.md) · [Workflow diagrams](http://127.0.0.1:4311/operations?tab=Settings&section=workflows) · [Approved workflows](http://127.0.0.1:4311/operations?tab=Settings&section=workflows&status=approved) · [Plan manager](docs/PLAN_MANAGER.md)
+[Workflow index and tests](docs/WORKFLOW_INDEX.md) · [837 intake to 835 delivery](docs/workflows/claim-disposition.md) · [Workflow diagrams](http://127.0.0.1:4311/operations?tab=Settings&section=workflows) · [Approved workflows](http://127.0.0.1:4311/operations?tab=Settings&section=workflows&status=approved) · [Plan manager](docs/PLAN_MANAGER.md)
 
 Every claims workflow needs a supporting diagram. The [catalog](docs/workflows/catalog.json) maps actions to the diagrams displayed in Settings. Only a recorded approval for the current revision qualifies for the approved view. See [diagram maintenance](agent-ref.md#workflow-diagrams).
 
-Open the downloaded WakeMed walkthrough in a browser. Use **Explore workflows** or the related buttons in each section to see its owners, decision, outcomes and evidence. Expand the steps to follow individual branches. Export PDF prints the original nine-page guide, the current section, an open workflow, all 24 workflows or the combined 33 pages. In Settings, the complete technical diagram and SVG download are available below the guide.
+Open the downloaded WakeMed walkthrough in a browser. Use **Explore workflows** or the related buttons in each section to see its owners, decision, outcomes and evidence. Expand the steps to follow individual branches. Export PDF prints the original nine-page guide, the current section, an open workflow, all workflows or the combined guide. In Settings, the complete technical diagram and SVG download are available below the guide.
 
 Keep a corresponding entry in [workflow guides](docs/workflows/guides.json) for every diagram. The revision covers the summary, diagram and action mapping. Edit the walkthrough in `scripts/workflow-guide/walkthrough.template`. With dependencies and Playwright Chromium installed, run `node scripts/workflow-guide/export.mjs` from the repository root to refresh the interactive walkthrough and catalog PDF in `docs/references`. Verify the footer and one landscape page per workflow before sharing.
 

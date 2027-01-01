@@ -1,3 +1,4 @@
+import {identifyInquiry,inquiryQueue,inquiryTasks,recordInquiry} from './employerInquiries.js';
 import { configureMailbox, mailboxSetup } from './mailboxSetup.js';
 import { receiptQueue, reviewReceipt, contactViews, receiveContact, recordContact } from './correspondence.js';
 import { checkStoredSource } from './lockedSchedule.js';
@@ -599,7 +600,9 @@ export function scheduleWorkspace(
         const sourceRequests=employee.role==='reviewer' ? contacts.filter(c=>!c.view.terms && !c.view.roster).map(c=>c.view) : [];
         const rosterByTask=new Map(contacts.filter(c=>c.view.roster).map(c=>[c.view.requestId,c.view.contact]));
         const termsByTask=new Map(contacts.filter(c=>c.view.terms).map(c=>[c.view.requestId,c.view.contact]));
+        const inquiries=p && host.assignments ? await inquiryQueue(tx,p,host,employee) : [];
         return ScheduleInbox.parse({
+          ...(p && host.assignments && {inquiries}),
           ...(p && employee.role === "admin" && {receiptReview:await receiptQueue(tx,p), mailboxSetup:await mailboxSetup(tx,p,host.testMailbox)}),
           ...(sourceRequests.length && {sourceRequests}),
           outstanding: p && employee.role === 'admin' ? (await stale(tx, p)).length : 0,
@@ -684,6 +687,26 @@ export function scheduleWorkspace(
     },
     async command(employee: EmployeeAudit, input: ScheduleCommand, authorized?: () => Promise<boolean>) {
       const cmd = ScheduleCommand.parse(input);
+      if (cmd.action==='EMPLOYER_INQUIRY') {
+        const check=async(tx:Tx)=>{
+          const p=await active(tx);
+          if(!host.assignments || !p || digest(p)!==cmd.policy) throw Error('STALE_REVIEW');
+          return p;
+        };
+        if (cmd.request.kind!=='OPEN') return scheduleTransaction(db,authorized,async tx=>
+          recordInquiry(tx,await check(tx),host,employee,cmd));
+        if(employee.role!=='reviewer' && employee.role!=='admin') throw Error('NOT_ALLOWED');
+        const {p,tasks}=await scheduleTransaction(db,authorized,async tx=>{
+          const p=await check(tx);
+          return {p,tasks:await inquiryTasks(tx,p,host)};
+        });
+        const id=await identifyInquiry(host,p,tasks,cmd.request);
+        return scheduleTransaction(db,authorized,async tx=>{
+          const fresh=await check(tx);
+          if(!isDeepStrictEqual(tasks,await inquiryTasks(tx,fresh,host))) throw Error('STALE_REVIEW');
+          await recordInquiry(tx,fresh,host,employee,cmd,id);
+        });
+      }
       if (cmd.action === 'CONFIGURE_MAILBOX') {
         if (employee.role !== 'admin') throw Error('NOT_ALLOWED');
         return scheduleTransaction(db, authorized, async tx => {

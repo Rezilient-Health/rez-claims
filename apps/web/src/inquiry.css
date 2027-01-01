@@ -1,0 +1,15 @@
+.employer-inquiry { padding:16px; margin:12px 0; border:1px solid #d1def1; background:#f4f8ff; border-radius:12px; overflow-wrap:anywhere; }
+.employer-inquiry .tools, .inquiry-item {display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+.employer-inquiry h3 { margin:0 }
+.inquiry-item { padding-top:12px; margin-top:12px; border-top:1px solid #d1def1 }
+.inquiry-item div { flex:1 1 260px; min-width:0 }
+.employer-inquiry small { display:block; color:#405874 }
+.employer-inquiry form { display:grid; gap:12px; max-width:32rem; margin-top:12px; grid-template-columns:minmax(0,1fr) }
+.employer-inquiry label:not(.encounter-check) {display:grid;gap:5px;grid-template-columns:minmax(0,1fr);height:auto}
+.employer-inquiry input:not([type=checkbox]),.employer-inquiry select {box-sizing:border-box; width:100%;min-width:0; height:44px; border:1px solid #b9cfee; background:white; border-radius:8px; padding:8px}
+@media(max-width:540px){.employer-inquiry .claim-button {width:100%}}
+.employer-inquiry .tools {padding:0}
+.employer-inquiry form label.encounter-check { display:flex; align-items:flex-start; gap:10px; height:auto; line-height:1.45 }
+.employer-inquiry form label.encounter-check input[type=checkbox] { margin:0; width:20px; min-width:20px; height:20px; flex:none; accent-color:#1d55d6 }
+.employer-inquiry:has(form) {max-width:36rem}
+.employer-inquiry form {max-width:none}

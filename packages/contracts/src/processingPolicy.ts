@@ -152,7 +152,16 @@ export const CorrectionChain = z.strictObject({
   subsequent: correctionLink,
 });
 export type CorrectionChain = z.infer<typeof CorrectionChain>;
+const inquiryReason=z.enum(['STATUS','DELAY','CORRECTION']);
+const inquiryEvent=z.enum(['OPEN','FOLLOW_UP','LEAD','CLOSE']);
 export const ScheduleCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action:z.literal('EMPLOYER_INQUIRY'), policy:fingerprint, reference, confirmed:z.literal(true),
+    request:z.discriminatedUnion('kind',[
+      z.strictObject({kind:z.literal('OPEN'),reason:inquiryReason,claim:z.string().regex(/^SYN-[a-zA-Z0-9-]{1,34}$/),receipt:z.uuid().optional()}),
+      z.strictObject({kind:z.enum(['FOLLOW_UP','LEAD','CLOSE']),id:z.uuid(),sequence:z.int().positive(),task:z.uuid()}),
+    ]),
+  }),
   ConfigureMailbox, ReviewReceipt, ...contactCommands,
   z.strictObject({ ...codingRequest, action: z.literal('CONFIRM_POSTING') }),
   z.strictObject({ ...codingRequest, action: z.literal('STAGE_CORRECTION') }),
@@ -273,6 +282,11 @@ const rosterProof = z.strictObject({
     .min(1),
 });
 export const ScheduleInbox = z.strictObject({
+  inquiries:z.array(z.strictObject({
+    id:z.uuid(),task:z.uuid(),sequence:z.int().positive(),opened:z.iso.datetime(),reason:inquiryReason,
+    owner:z.enum(['admin','reviewer','pricing','finance','benefits']), lead:z.boolean(),
+    events:z.array(z.strictObject({kind:inquiryEvent,at:z.iso.datetime(),reference,revision:z.int().positive()})),
+  })).optional(),
   mailboxSetup:MailboxSetup.optional(),
   receiptReview:z.array(ReceiptReview).optional(),
   sourceRequests: z.array(z.strictObject({

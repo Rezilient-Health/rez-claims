@@ -21,6 +21,8 @@ Keep Status, the checklist and the README summary aligned. Record the previous i
 
 ## Workflow diagrams
 
+Start with the [workflow index](docs/WORKFLOW_INDEX.md) to trace each decision to its diagram, implementation and regression checks. Keep the source links in `scripts/workflow-index.mjs` and the scenario suite mapping current. After building, run `npm run inventory` and include the refreshed index with the workflow. Distinguish proposed branches from executable paths and record gaps in the source document. Preserve prior revisions in Git.
+
 Every new claims workflow requires a supporting Mermaid diagram and an entry in [the workflow catalog](docs/workflows/catalog.json) in the same change. Update the diagram when any decision, actor, handoff, outcome or exception changes. Include the manual route and applicable approval gates. Map new actions, routes and scenarios in the catalog and extend the coverage check for new command families. Verify rendering under Operations → Settings → Workflow diagrams on desktop and mobile. Run `npm run check` before handoff.
 
 Keep a new or changed revision awaiting approval until an authorized decision for that exact revision is recorded. [Approval records](docs/workflows/approvals.json) are keyed by workflow ID with the full `revision` printed by `node scripts/workflow-coverage.mjs`, ISO `date` and `decision` ticket key. Never infer approval from a passing test, PR merge or implementation status. Preserve earlier approvals in Git history.

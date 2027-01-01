@@ -188,7 +188,7 @@ export function inventory() {
     const examples = claims.filter((c) => c.tasks.includes(key)).map((c) => c.name);
     if (!Object.hasOwn(families, family) || (family === 'submission' && !examples.length))
       throw Error('Missing scenario mapping for ' + key);
-    const correspondence = ['workspace/CONFIGURE_MAILBOX','workspace/REVIEW_RECEIPT','workspace/SAVE_CONTACT_DRAFT','workspace/RECORD_SECURE_REQUEST','workspace/SUBMIT_TEST_REQUEST'].includes(key);
+    const correspondence = ['workspace/EMPLOYER_INQUIRY','workspace/CONFIGURE_MAILBOX','workspace/REVIEW_RECEIPT','workspace/SAVE_CONTACT_DRAFT','workspace/RECORD_SECURE_REQUEST','workspace/SUBMIT_TEST_REQUEST'].includes(key);
     const coding =
       ['workspace/CODING_REPLY', 'workspace/CLOSE_REQUEST'].includes(key) ||
       codingRoutes.some((route) => key === 'schedule/' + route);
@@ -201,7 +201,7 @@ export function inventory() {
       examples,
       workflow,
       ticket: correspondence ? 1804 : key === 'workspace/CONFIRM_POSTING' ? 1802 : key === 'schedule/CONFIRM_PROVIDER' ? 1731 : ['review/EXPORT_REVIEW_HISTORY','posting/EXPORT_AUDIT'].includes(key) ? 1721 : coding ? 1801 : families[family],
-      suite: correspondence ? sources.managed : key === 'workspace/CONFIRM_POSTING' ? 'schedule-inbox-browser.mjs' : key === 'schedule/CONFIRM_PROVIDER' ? 'provider-review-browser.mjs' : key === 'review/EXPORT_REVIEW_HISTORY' ? 'investigation-drill.mjs' : key === 'posting/EXPORT_AUDIT' ? 'posting-followup.mjs' : coding ? sources.managed : (sources[family] ?? 'guided.test.mjs'),
+      suite: key === 'workspace/EMPLOYER_INQUIRY' ? 'provider-review-browser.mjs' : correspondence ? sources.managed : key === 'workspace/CONFIRM_POSTING' ? 'schedule-inbox-browser.mjs' : key === 'schedule/CONFIRM_PROVIDER' ? 'provider-review-browser.mjs' : key === 'review/EXPORT_REVIEW_HISTORY' ? 'investigation-drill.mjs' : key === 'posting/EXPORT_AUDIT' ? 'posting-followup.mjs' : coding ? sources.managed : (sources[family] ?? 'guided.test.mjs'),
     };
   });
   return { claims, decisions, blockers, intake: intakeInventory(), remittances: remittanceInventory() };

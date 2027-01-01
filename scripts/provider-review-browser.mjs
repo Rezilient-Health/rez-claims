@@ -222,6 +222,19 @@ await browserSandbox(async ({ url, root, db }) => {
       w.command(benefits, { ...confirm(claim), outcome: 'CONFIRM_COMPARISON' }),
       /REVIEW_NOT_ALLOWED/,
     );
+    const reviewer=person('reviewer');
+    const exerciseInquiry=!range&&!facilityTerms&&!alternate;
+    const call={action:'EMPLOYER_INQUIRY',policy:(await w.inbox(reviewer)).active.fingerprint,
+      reference:'SYN-CALL01',confirmed:true,request:{kind:'OPEN',claim:'SYN-000000910',reason:'DELAY'}};
+    if(exerciseInquiry){
+      await assert.rejects(w.command(pricing,call),/NOT_ALLOWED/);
+      await assert.rejects(w.command(reviewer,{...call,confirmed:false}));
+      await assert.rejects(w.command(reviewer,{...call,request:{...call.request,receipt:assignments[1].id}}),/STALE_REVIEW/);
+      await assert.rejects(w.command(reviewer,{...call,policy:'a'.repeat(64)}),/STALE_REVIEW/);
+      let authChecks=0;
+      await assert.rejects(w.command(reviewer,call,async()=>++authChecks===1),/SERVICE_DENIED/);
+      assert.equal((await w.inbox(reviewer)).inquiries.length,0);
+    }
     let operator = benefits;
     await withControlBrowser(
       root,
@@ -259,6 +272,38 @@ await browserSandbox(async ({ url, root, db }) => {
           assert.ok(await button.isEnabled());
           await button.scrollIntoViewIfNeeded();
           await button.click();
+        }
+        if(exerciseInquiry){
+          operator=reviewer;
+          await page.goto(origin+'/operations?tab=Claims');
+          const calls=page.getByRole('region',{name:'Employer inquiries'});
+          await calls.getByRole('button',{name:'Employer called'}).click();
+          await calls.getByLabel(/837 claim reference/).fill(call.request.claim);
+          await calls.getByLabel('Reason').selectOption('DELAY');
+          await calls.getByLabel('Secure case reference').fill(call.reference);
+          await calls.getByRole('checkbox').check();
+          for(const width of [1440,768,320]){
+            await page.setViewportSize({width,height:900});
+            assert.ok(await calls.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            if(process.env.PROVIDER_SHOTS)await calls.screenshot({path:process.env.PROVIDER_SHOTS+'call-'+width+'.png'});
+          }
+          await calls.getByRole('button',{name:'Prioritize claim'}).click();
+          await calls.getByText('Processing delay · Benefits').waitFor();
+          const first=(await w.inbox(benefits)).inquiries[0];
+          assert.equal(first.task,claim.taskId);
+          assert.equal((await w.inbox(pricing)).inquiries.length,0);
+          await assert.rejects(w.command(reviewer,{...call,reference:'SYN-CALL02'}),/STALE_REVIEW/);
+          const follow={...call,reference:'SYN-CALL02',request:{kind:'FOLLOW_UP',id:first.id,sequence:1,task:first.task}};
+          await assert.rejects(w.command(benefits,follow),/NOT_ALLOWED/);
+          const both=await Promise.allSettled([w.command(reviewer,follow),w.command(reviewer,{...follow,reference:'SYN-CALL03'})]);
+          assert.equal(both.filter(r=>r.status==='fulfilled').length,1);
+          await w.command(benefits,{...follow,reference:'SYN-LEAD01',request:{...follow.request,kind:'LEAD',sequence:2}});
+          const lead=(await w.inbox(admin)).inquiries[0];
+          assert.equal(lead.lead,true);
+          assert.equal(lead.opened,first.opened);
+          assert.equal(lead.events.length,3);
+          await page.setViewportSize({width:1440,height:900});
+          operator=benefits;
         }
         await visit();
         await proof.getByText('Request dated participation').waitFor();
@@ -320,6 +365,22 @@ await browserSandbox(async ({ url, root, db }) => {
         await inspect('matched');
         await submitEvidence(send);
         await panel.getByText(/Sent to Pricing/).waitFor();
+        if(exerciseInquiry){
+          const changed=(await w.inbox(pricing)).inquiries[0];
+          assert.equal(changed.owner,'pricing');
+          assert.notEqual(changed.task,claim.taskId);
+          assert.equal((await w.inbox(benefits)).inquiries.length,0);
+          const close={...call,policy:(await w.inbox(reviewer)).active.fingerprint,reference:'SYN-DONE01',
+            request:{kind:'CLOSE',id:changed.id,sequence:3,task:changed.task}};
+          await assert.rejects(w.command(reviewer,{...close,request:{...close.request,task:claim.taskId}}),/STALE_REVIEW/);
+          await assert.rejects(w.command(pricing,close),/NOT_ALLOWED/);
+          const before=await rows(pricing);
+          await w.command(reviewer,close);
+          assert.deepEqual(await rows(pricing),before);
+          assert.equal((await w.inbox(reviewer)).inquiries.length,0);
+          assert.equal((await db.query('SELECT count(*)::int AS n FROM local_employer_inquiries')).rows[0].n,4);
+          await assert.rejects(db.query('DELETE FROM local_employer_inquiries'),/append only/);
+        }
         if (range) {
           operator = pricing;
           await visit();
@@ -778,7 +839,7 @@ await browserSandbox(async ({ url, root, db }) => {
     );
     assert.deepEqual(
       actions.rows.map((r) => r.action),
-      ['REQUEST_EVIDENCE','SAVE_CONTACT_DRAFT','SUBMIT_TEST_REQUEST','CONFIRM_PROVIDER','CONFIRM_PROVIDER'],
+      [...(exerciseInquiry?['INQUIRY_LEAD']:[]),'REQUEST_EVIDENCE','SAVE_CONTACT_DRAFT','SUBMIT_TEST_REQUEST','CONFIRM_PROVIDER','CONFIRM_PROVIDER'],
     );
     await changeRate('P2', 1000);
     // Append faults after normal revocation. Each successive check fails earlier in the chain.

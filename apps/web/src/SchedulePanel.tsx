@@ -1,3 +1,4 @@
+import {EmployerInquiries} from './EmployerInquiries.js';
 import { CommunicationSetup } from './CommunicationSetup.js';
 import { ReceiptQueue } from './ReceiptQueue.js';
 import { SourceContact } from './SourceContact.js';
@@ -158,6 +159,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
   const { read, confirm } = useWorkspaceEvidence();
   const submit = useWorkspaceSubmit();
   const [selected, pick] = useState('');
+  const [inquiryVersion,refreshInquiries]=useState(0);
   const [filter, filterBy] = useState('');
   const [page, setPage] = useState(0);
   const [guidedTask, setGuidedTask] = useState('');
@@ -198,6 +200,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
       return destination;
     },
     onSuccess: async (result, command) => {
+      if(command.action==='EMPLOYER_INQUIRY')refreshInquiries(n=>n+1);
       const rosterRequest = role === 'benefits' && command.action === 'RECORD' &&
         command.outcome === 'REQUEST_EVIDENCE' && query.data?.rows.some(row =>
           row.taskId === command.taskId && row.participation);
@@ -218,8 +221,13 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
   // for this mounted Pricing workspace, never the underlying claim evidence.
   const [holds, setHolds] = useState(new Map<string, string>());
   const data = useMemo(() => {
-    const inbox = query.data;
-    if (!inbox || role !== 'pricing' || !holds.size) return inbox;
+    let inbox = query.data;
+    if (!inbox) return inbox;
+    if (inbox.inquiries?.length) {
+      const ranks=new Map(inbox.inquiries.map((item,i)=>[item.task,i]));
+      inbox={...inbox,rows:[...inbox.rows].sort((a,b)=>(ranks.get(a.taskId)??Infinity)-(ranks.get(b.taskId)??Infinity))};
+    }
+    if (role !== 'pricing' || !holds.size) return inbox;
     const rows = inbox.rows.map(row => {
       const reason = holds.get(row.taskId + '/' + row.fingerprint);
       if (!reason || row.archiveCheck === 'VERIFIED' || historyHold(row.reason))
@@ -267,7 +275,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
   if (query.isError || save.isError)
     return (
       <div className="panel tools" role="alert">
-        Check the current revision and audit history before continuing.
+        {save.variables?.action==='EMPLOYER_INQUIRY'?'Inquiry not confirmed. Check the employer, claim reference and open requests. If the reference repeats, include the receipt ID. Ask Operations to verify unresolved records.':'Check the current revision and audit history before continuing.'}
         <button
           className="claim-button"
           onClick={() => {
@@ -302,6 +310,12 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
   ) : null;
   const receipts = role==='admin' && data && (integration || controls)
     ? <ReceiptQueue inbox={data} save={cmd=>save.mutate(cmd)} disabled={save.isPending || query.isFetching}/> : null;
+  const inquiries=data?.active && data.inquiries && !integration && (role!=='admin'||controls) &&
+    (role==='reviewer'||role==='admin'||data.inquiries.length>0) ? <EmployerInquiries
+      key={data.active.fingerprint+'/'+inquiryVersion} role={role} data={data}
+      save={cmd=>save.mutate(cmd)} disabled={save.isPending||query.isFetching}
+      open={task=>{const row=data.rows.find(r=>r.taskId===task);if(row){filterBy('');pick(row.fingerprint)}}}/> : null;
+  if (inquiries && !controls && !data?.rows.length && !sentToPricing && !handoff) return <>{inquiries}{sources}</>;
   if (receipts && !controls && !data?.rows.length) return receipts;
   if (sources && !data?.rows.length) return sources;
   if (showEmpty && !handoff && !sentToPricing && !controls && data && !data.rows.length)
@@ -324,6 +338,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
   const disabled = save.isPending || query.isFetching;
   return (
     <section className="panel schedule-inbox" aria-label="Schedule review">
+      {inquiries}
       {sources}
       {receipts}
       {controls && showEmpty && setup}
@@ -464,7 +479,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
                         : title(row.reason)}
                   </b>
                   <small>
-                    {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
+                    {data.inquiries?.some(i=>i.task===row.taskId)&&'Priority · '}{row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
                   </small>
                   {historyHold(row.reason) ? null : row.handoffTeam ? (
                     <small>Next team · {teamNames[row.handoffTeam]} · Payment held</small>
