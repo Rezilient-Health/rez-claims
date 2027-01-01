@@ -600,9 +600,10 @@ export function scheduleWorkspace(
         const sourceRequests=employee.role==='reviewer' ? contacts.filter(c=>!c.view.terms && !c.view.roster).map(c=>c.view) : [];
         const rosterByTask=new Map(contacts.filter(c=>c.view.roster).map(c=>[c.view.requestId,c.view.contact]));
         const termsByTask=new Map(contacts.filter(c=>c.view.terms).map(c=>[c.view.requestId,c.view.contact]));
-        const inquiries=p && host.assignments ? await inquiryQueue(tx,p,host,employee) : [];
+        const queue=p && host.assignments ? await inquiryQueue(tx,p,host,employee) : null;
         return ScheduleInbox.parse({
-          ...(p && host.assignments && {inquiries}),
+          ...(queue && {inquiries:queue.inquiries}),
+          ...(queue && employee.role==='admin' && {heldInquiryCount:queue.held.size}),
           ...(p && employee.role === "admin" && {receiptReview:await receiptQueue(tx,p), mailboxSetup:await mailboxSetup(tx,p,host.testMailbox)}),
           ...(sourceRequests.length && {sourceRequests}),
           outstanding: p && employee.role === 'admin' ? (await stale(tx, p)).length : 0,

@@ -63,12 +63,23 @@ export async function inquiryQueue(tx:Tx,p:ProcessingPolicy,host:ScheduleHost,ac
     WHERE i.organization=${p.organization} AND i.employer_group=${p.group}
       AND NOT EXISTS(SELECT 1 FROM local_employer_inquiries c WHERE c.inquiry=i.inquiry AND c.kind='CLOSE')
     ORDER BY i.inquiry,i.sequence`;
-  if(!events.length) return [];
+  const held=new Set<string>();
+  if(!events.length) return {inquiries:[],held,heldTasks:new Set<string>()};
   const tasks=new Map((await inquiryTasks(tx,p,host)).map(t=>[key(t),t]));
   const result=new Map<string,View>();
+  // Suppress the entire history if any event no longer matches the active assignment.
+  // Keep the underlying receipt and ordinal reserved while Operations verifies the change.
+  const heldTasks=new Set<string>();
   for (const e of events) {
     const task=tasks.get(e.receipt+'/'+e.ordinal);
-    if(!task || task.binding!==e.binding) continue;
+    if(!task || task.binding!==e.binding) {
+      held.add(e.id);
+      if(task) heldTasks.add(task.task);
+    }
+  }
+  for (const e of events) {
+    if(held.has(e.id)) continue;
+    const task=tasks.get(e.receipt+'/'+e.ordinal)!;
     const at=e.stamp.toISOString();
     const view:View=result.get(e.id)??{id:e.id,task:task.task,owner:task.owner,opened:at,
       sequence:0,lead:false,reason:e.reason,events:[]};
@@ -78,18 +89,19 @@ export async function inquiryQueue(tx:Tx,p:ProcessingPolicy,host:ScheduleHost,ac
     view.events.push({at,kind:e.kind,reference:e.reference,revision:e.revision});
     result.set(e.id,view);
   }
-  return [...result.values()].filter(v=>all || actor.role==='reviewer' || actor.role==='admin' ||
+  const inquiries=[...result.values()].filter(v=>all || actor.role==='reviewer' || actor.role==='admin' ||
     actor.role===v.owner).sort((a,b)=>a.opened.localeCompare(b.opened));
+  return {inquiries,held,heldTasks};
 }
 
 // Called with the employer policy locked. A callback is never a claim disposition.
 export async function recordInquiry(tx:Tx,p:ProcessingPolicy,host:ScheduleHost,actor:EmployeeAudit,
   cmd:Command,verifiedTask?:string) {
   const r=cmd.request;
-  const open=await inquiryQueue(tx,p,host,actor,true);
+  const {inquiries:open,heldTasks}=await inquiryQueue(tx,p,host,actor,true);
   const current=r.kind==='OPEN'?undefined:open.find(v=>v.id===r.id);
   if(r.kind==='OPEN'){
-    if(!verifiedTask || open.some(v=>v.task===verifiedTask)) throw Error('STALE_REVIEW');
+    if(!verifiedTask || heldTasks.has(verifiedTask) || open.some(v=>v.task===verifiedTask)) throw Error('STALE_REVIEW');
   } else if(!current || current.sequence!==r.sequence || current.task!==r.task ||
     (r.kind==='LEAD' && current.lead)) throw Error('STALE_REVIEW');
   if(actor.role!=='reviewer' && actor.role!=='admin' && !(r.kind==='LEAD' && current?.owner===actor.role))

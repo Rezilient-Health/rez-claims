@@ -337,6 +337,29 @@ await browserSandbox(async ({ url, root, db }) => {
         await proof.getByText(/Submitted to test outbox/).waitFor();
         await assert.rejects(w.command(benefits,submit),/STALE_REVIEW/);
         await activate(1);
+        if(exerciseInquiry){
+          const held=await w.inbox(admin);
+          assert.equal(held.heldInquiryCount,1);
+          assert.equal(held.inquiries.length,0);
+          operator=admin;
+          await page.goto(origin+'/operations?tab=Reference%20data');
+          const paused=page.getByRole('region',{name:'Employer inquiries'});
+          await paused.getByText(/Operations verification required/).waitFor({timeout:5000});
+          await paused.getByRole('heading',{name:'Priority reviews · 1'}).waitFor();
+          assert.doesNotMatch(await paused.innerText(), /SYN-CALL|SYN-LEAD|Processing delay/);
+          for(const width of [320,768,1440]){
+            await page.setViewportSize({width,height:900});
+            assert.ok(await paused.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            if(process.env.PROVIDER_SHOTS)await paused.screenshot({path:process.env.PROVIDER_SHOTS+'paused-'+width+'.png'});
+          }
+          operator=benefits;
+          for(const role of [reviewer,benefits,pricing]){
+            const restricted=await w.inbox(role);
+            assert.equal(restricted.heldInquiryCount,undefined);
+            assert.equal(restricted.inquiries.length,0);
+          }
+          await assert.rejects(w.command(reviewer,{...call,policy:held.active.fingerprint,reference:'SYN-STALE01'}),/STALE_REVIEW/);
+        }
         await assert.rejects(w.command(benefits,submit),/STALE_REVIEW/);
         await tick();
         await assert.rejects(w.command(benefits, confirm(claim)), /STALE_REVIEW/);
@@ -367,6 +390,8 @@ await browserSandbox(async ({ url, root, db }) => {
         await panel.getByText(/Sent to Pricing/).waitFor();
         if(exerciseInquiry){
           const changed=(await w.inbox(pricing)).inquiries[0];
+          assert.equal((await w.inbox(admin)).heldInquiryCount,0);
+          assert.equal(changed.events[0].reference,call.reference);
           assert.equal(changed.owner,'pricing');
           assert.notEqual(changed.task,claim.taskId);
           assert.equal((await w.inbox(benefits)).inquiries.length,0);

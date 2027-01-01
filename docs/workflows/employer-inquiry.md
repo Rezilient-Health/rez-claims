@@ -15,7 +15,10 @@ flowchart TD
   Match -->|Yes| Open[Confirm reason and secure reference]
   Update --> Queue[Prioritize current task and preserve original opening time]
   Open --> Queue
-  Queue --> Review{Can the owning role proceed?}
+  Queue --> Scope{Assignment still verified?}
+  Scope -->|No| Pause[Operations sees hold count only. Check archive and employer assignment]
+  Pause -->|Verified recheck| Queue
+  Scope -->|Yes| Review{Can the owning role proceed?}
   Review -->|Blocked| Lead[Flag for Operations lead. Keep original controls]
   Lead --> Queue
   Review -->|Yes| Task[Continue normal claim checks with existing owner]

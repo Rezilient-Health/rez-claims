@@ -9,7 +9,10 @@
 .employer-inquiry input:not([type=checkbox]),.employer-inquiry select {box-sizing:border-box; width:100%;min-width:0; height:44px; border:1px solid #b9cfee; background:white; border-radius:8px; padding:8px}
 @media(max-width:540px){.employer-inquiry .claim-button {width:100%}}
 .employer-inquiry .tools {padding:0}
-.employer-inquiry form label.encounter-check { display:flex; align-items:flex-start; gap:10px; height:auto; line-height:1.45 }
+.employer-inquiry form label.encounter-check { display:flex; flex-flow:row nowrap; align-items:flex-start; gap:10px; height:auto; line-height:1.45 }
 .employer-inquiry form label.encounter-check input[type=checkbox] { margin:0; width:20px; min-width:20px; height:20px; flex:none; accent-color:#1d55d6 }
+.employer-inquiry form label.encounter-check span {flex:1;min-width:0}
 .employer-inquiry:has(form) {max-width:36rem}
 .employer-inquiry form {max-width:none}
+.employer-inquiry .inquiry-hold {margin:14px 0 0;max-width:66ch;line-height:1.5}
+.employer-inquiry .inquiry-hold strong {display:block;margin-bottom:4px}

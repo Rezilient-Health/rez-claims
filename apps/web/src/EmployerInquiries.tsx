@@ -20,15 +20,20 @@ export function EmployerInquiries({data,role,disabled,save,open}:{
   if(!items||!active) return null;
   const coordinator=role==='reviewer'||role==='admin';
   if(!items.length&&!coordinator)return null;
+  const held=role==='admin' ? data.heldInquiryCount ?? 0 : 0;
   const current=items.find(i=>i.id===selection);
   const editing=selection==='new'||!!current;
   return <section className="employer-inquiry" aria-label="Employer inquiries">
-    <div className="tools"><h3>Priority reviews · {items.length}</h3>
+    <div className="tools"><h3>Priority reviews · {items.length+held}</h3>
       {coordinator&&!editing&&<button className="claim-button" disabled={disabled}
         onClick={()=>{choose('OPEN');select('new')}}>Employer called</button>}</div>
+    {held>0 && <p role="status" className="inquiry-hold">
+      <strong>Operations verification required · {held} on hold</strong>
+      After rechecks finish, verify the employer assignment against the archived 837. Callbacks stay paused until they match.
+    </p>}
     {!editing&&items.map(i=><div key={i.id} className="inquiry-item">
       <div><strong>{reasons[i.reason]} · {teamNames[i.owner]}</strong>
-        <small>Task {i.task.slice(0,8)} · Opened {new Date(i.opened).toLocaleString()}{i.lead?' · Operations lead flagged':''}</small></div>
+        <small>{i.events[0]?.reference} · Task {i.task.slice(0,8)} · Opened {new Date(i.opened).toLocaleString()}{i.lead?' · Operations lead flagged':''}</small></div>
       {data.rows.some(r=>r.taskId===i.task)&&<button className="claim-button" onClick={()=>open(i.task)}>Review task</button>}
       <button className="claim-button" onClick={()=>{select(i.id);choose(coordinator?'FOLLOW_UP':'LEAD')}}>Inquiry history</button>
     </div>)}

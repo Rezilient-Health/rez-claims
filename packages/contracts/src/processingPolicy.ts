@@ -282,6 +282,7 @@ const rosterProof = z.strictObject({
     .min(1),
 });
 export const ScheduleInbox = z.strictObject({
+  heldInquiryCount:z.int().nonnegative().optional(),
   inquiries:z.array(z.strictObject({
     id:z.uuid(),task:z.uuid(),sequence:z.int().positive(),opened:z.iso.datetime(),reason:inquiryReason,
     owner:z.enum(['admin','reviewer','pricing','finance','benefits']), lead:z.boolean(),
