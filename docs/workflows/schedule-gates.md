@@ -250,6 +250,16 @@ X --> DONE
 ROUTEADMIN{Unique current employer contacts and test mailbox?} -->|No| OFFLINECONTACT[Keep manual tracking and existing cases]
 ROUTEADMIN -->|Yes| CHECKMAIL[Integration confirms scoped test route]
 CHECKMAIL -->|Changed or disabled| OFFLINECONTACT
+CHECKMAIL -->|Linked prior payment| PRIORWAIT{Original trace and amount match?}
+PRIORWAIT -->|No| REPAIR
+PRIORWAIT -->|Pending bank settlement| CONTACTBANKWAIT[Finance checks bank response window]
+PRIORWAIT -->|Settled without acknowledgment| ACKWAIT[Integration checks FinThrive response window]
+CONTACTBANKWAIT --> DUECONTACT{Response overdue and no prior request?}
+ACKWAIT --> DUECONTACT
+DUECONTACT -->|No| HOLDPRIOR[Wait for evidence without repeating a request]
+DUECONTACT -->|Yes| VERIFYREQUEST[Confirm one test request or record a secure reference]
+VERIFYREQUEST -->|Uncertain| INBOXREVIEW
+VERIFYREQUEST -->|Reply| CHECKPRIOR[Verify bank or 835 evidence separately before revalidation]
 CHECKMAIL -->|Enabled| HUMANMAIL[Claims Review confirms each test request separately]
 CHECKMAIL -->|Signed rate request| RATECONTACT[Pricing verifies archived line and confirms schedule owner request]
 RATECONTACT -->|Signed response| RATEUPDATE[Verify a new schedule revision and compare again]

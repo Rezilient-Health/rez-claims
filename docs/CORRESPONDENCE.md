@@ -113,3 +113,11 @@ flowchart TD
 **Pending verification.** Exact resends need the original response history. Group, transaction and claim responses need their own evidence. Claim content corrections require separate clinical and billing checks. Confirm partner response rules and deadlines before enabling external delivery.
 
 Regression checks cover [draft eligibility](../scripts/intake-response.test.mjs) and [receipt isolation, callbacks and unchanged report membership](../scripts/provider-review-browser.mjs).
+
+## Prior payment evidence
+
+For a linked replacement or void, check the original payment trace, amount and employer assignment first. A conflict stays internal. When the bank status is pending, Finance owns settlement follow-up. After settlement, Integration administrators own requests for missing FinThrive acknowledgment evidence.
+
+Check the response window and existing outreach. If the deadline is unknown, confirm it with Operations before proceeding. Save a draft, confirm one isolated test submission or record an existing secure request reference. Recheck the original channel for uncertain delivery. The reply itself cannot settle a payment, replace an acknowledgment or authorize another transfer. Revalidate the original evidence before continuing.
+
+See the [decision tree](workflows/schedule-gates.md) and [managed route checks](../scripts/managed-finance-contact.mjs).

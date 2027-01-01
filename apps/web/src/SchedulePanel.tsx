@@ -299,10 +299,10 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
   const handoff = save.isSuccess && save.data
     ? 'Dispute closed without adjustment. Sent to ' + teamNames[save.data] + ' with payment on hold.'
     : null;
-  const sources = role === 'reviewer' && data?.sourceRequests?.length ? (
-    <section className="panel schedule-inbox" aria-label="Source coding follow-up">
-      <h2>Revenue Integrity follow-up · {data.sourceRequests.length}</h2>
-      <small>{data.active?.organization} · {data.active?.group} · Verify prior contact before reaching out. Share the reply with Pricing for verification.</small>
+  const sources = data?.sourceRequests?.length ? (
+    <section className="panel schedule-inbox" aria-label={role==='admin'?'Delivery follow-up':role==='finance'?'Settlement follow-up':'Source coding follow-up'}>
+      <h2>{role==='admin'?'FinThrive acknowledgment':role==='finance'?'Bank settlement':'Revenue Integrity'} follow-up · {data.sourceRequests.length}</h2>
+      <small>{data.active?.organization} · {data.active?.group} · Verify prior contact before reaching out.{role==='reviewer' && ' Share the reply with Pricing for verification.'}</small>
       {data.sourceRequests.map(request => (
         <SourceContact key={request.contact.context + '/' + request.contact.sequence}
           question={request} save={cmd=>save.mutate(cmd)} disabled={save.isPending || query.isFetching} />
@@ -317,7 +317,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
       save={cmd=>save.mutate(cmd)} disabled={save.isPending||query.isFetching}
       open={task=>{const row=data.rows.find(r=>r.taskId===task);if(row){filterBy('');pick(row.fingerprint)}}}/> : null;
   if (inquiries && !controls && !data?.rows.length && !sentToPricing && !handoff) return <>{inquiries}{sources}</>;
-  if (receipts && !controls && !data?.rows.length) return receipts;
+  if (receipts && !controls && !data?.rows.length) return <>{receipts}{sources}</>;
   if (sources && !data?.rows.length) return sources;
   if (showEmpty && !handoff && !sentToPricing && !controls && data && !data.rows.length)
     return <section className="panel employee-empty" role="status"><h2>Schedule review</h2><p>No claims awaiting your review.</p></section>;

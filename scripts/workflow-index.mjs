@@ -63,6 +63,7 @@ export function workflowIndex(items) {
     const rows = decisions.filter(d => d.workflow.id === id);
     const checks = rows.map(d => link(posix.normalize('scripts/' + d.suite)));
     if (id === 'intake') checks.push(link('scripts/provider-review-browser.mjs'), link('scripts/intake-response.test.mjs'), link('scripts/managed-intake-proof.mjs'));
+    if (id === 'schedule-gates') checks.push(link('scripts/managed-finance-contact.mjs'));
     if (id === 'platform') checks.push(link('scripts/managed-processing.mjs'));
     if (id === 'claim-disposition') checks.push(link('scripts/disposition-response.test.mjs'));
     if (!checks.length) throw Error('Missing checks for ' + id);

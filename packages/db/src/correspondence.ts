@@ -4,10 +4,12 @@ import { ReceiptReview, type ReviewReceipt, ContactReceipt, ContactView, type Co
 import type { Prisma } from './generated/prisma/client.js';
 
 type Tx = Prisma.TransactionClient;
-type Source = { roster?:boolean; terms?:boolean; requestId:string; revision:number; correction:boolean; line:string; responses:number };
+type Source = { external?:"SETTLEMENT"|"DELIVERY"; roster?:boolean; terms?:boolean; requestId:string; revision:number; correction:boolean; line:string; responses:number };
 type Last = Pick<ContactView, 'option'|'sequence'|'state'|'reference'|'delivery'|'reply'|'secureFollowup'> & {
   requestId:string; issue:string; at:Date; recipient:string|null;
 };
+export const contactOwner=(v:SourceWithoutResponses)=>v.external==='SETTLEMENT'?'finance':v.external==='DELIVERY'?'admin':v.roster?'benefits':v.terms?'pricing':'reviewer';
+type SourceWithoutResponses=Omit<Source,'responses'>;
 const issueFor = (correction:boolean) => correction ? 'CORRECTED_837' : 'CODING';
 const template = 'source-v1';
 
@@ -32,8 +34,8 @@ export async function contactViews(tx:Tx,p:ProcessingPolicy, sources:Source[], c
     c.from<=day && day<=c.through);
   const latest = new Map(rows.map(row=>[row.requestId+'/'+row.issue,row]));
   return sources.map(({responses,...source})=>{
-    const issue=source.roster?'PARTICIPATION':source.terms?'TERMS':issueFor(source.correction);
-    const matches=dated?.filter(c=>source.roster ? c.partner==='ROSTER_OWNER' && c.issue==='PARTICIPATION' : source.terms ? c.partner==='RATE_OWNER' && c.issue==='TERMS' :
+    const issue=source.external ?? (source.roster?'PARTICIPATION':source.terms?'TERMS':issueFor(source.correction));
+    const matches=dated?.filter(c=>source.external ? c.issue===source.external && c.partner===(source.external==='SETTLEMENT'?'BANK':'FINTHRIVE') : source.roster ? c.partner==='ROSTER_OWNER' && c.issue==='PARTICIPATION' : source.terms ? c.partner==='RATE_OWNER' && c.issue==='TERMS' :
       c.partner==='REVENUE_INTEGRITY' && c.issue==='CODING');
     const route=matches?.length===1 ? {...matches[0]!,mailbox:config!.mailbox} : null;
     const last=latest.get(source.requestId+'/'+issue);
@@ -55,8 +57,9 @@ export async function recordContact(tx:Tx,p:ProcessingPolicy,employee:EmployeeAu
   current:Awaited<ReturnType<typeof contactViews>>[number],cmd:ContactCommand) {
   const {view,route,issue}=current;
   const {contact}=view;
-  if (employee.role!==(view.roster?'benefits':view.terms?'pricing':'reviewer') || cmd.requestId!==view.requestId || cmd.context!==contact.context ||
+  if (employee.role!==contactOwner(view) || cmd.requestId!==view.requestId || cmd.context!==contact.context ||
     cmd.sequence!==contact.sequence || !['NEW','DRAFT'].includes(contact.state)) throw Error('STALE_REVIEW');
+  if (view.external && cmd.action!=='SAVE_CONTACT_DRAFT' && !cmd.windowChecked) throw Error('STALE_REVIEW');
   const send=cmd.action==='SUBMIT_TEST_REQUEST';
   if (send && !route) throw Error('NOT_ALLOWED');
   const reference=cmd.action==='RECORD_SECURE_REQUEST' ? cmd.reference : null;
@@ -69,7 +72,7 @@ export async function recordContact(tx:Tx,p:ProcessingPolicy,employee:EmployeeAu
     (audit,organization,employer_group,request_id,issue,sequence,revision,context,template,edit,state,
      mailbox,recipient,approval,message_id,thread_id,reference)
     VALUES (${event.id}::uuid,${p.organization},${p.group},${cmd.requestId}::uuid,${issue},
-     ${cmd.sequence+1},${p.revision},${send?current.sourceContext:cmd.context},${template},${cmd.option},${state},
+     ${cmd.sequence+1},${p.revision},${send?current.sourceContext:cmd.context},${view.external ? 'prior-window-v1' : template},${cmd.option},${state},
      ${route?.mailbox??null},${route?.recipient??null},${route?.approval??null}::uuid,
      ${send?randomUUID():null}::uuid,${send?randomUUID():null}::uuid,${reference})`;
 }

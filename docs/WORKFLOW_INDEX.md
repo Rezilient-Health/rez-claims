@@ -22,7 +22,7 @@ Search by role, action key or ticket. Approval applies only to the matching diag
 | [Plan versions and corrections](#plans) | Benefits → Benefits or Claims Review → Authorized reviewer | 75ed071b2c4b pending |
 | [Service pricing and fee schedule review](#pricing) | Claims Review → Finance · Rate review | 2ee14932c622 pending |
 | [Employer priority review](#employer-inquiry) | Claims Review → Current team → Claims Review or Operations | 26d67f05d8d9 pending |
-| [Fee schedule processing controls](#schedule-gates) | Administrator → Finance · Rate review → Finance | 55a371c93f0f pending |
+| [Fee schedule processing controls](#schedule-gates) | Administrator → Finance · Rate review → Finance | f71c78b4d15a pending |
 | [Fictional benefit comparison](#benefit-comparison) | Benefits | fd0e5e1f8707 pending |
 | [Zero-payment resolution](#zero) | Claims Review → Finance · Rate review → Benefits or Claims Review | b85bde2903ce pending |
 | [Escalation and assisted review](#review) | Claims Review → Assigned specialist | b821f9ecb8c0 pending |
@@ -305,7 +305,7 @@ Protect rate changes and corrected claims from unverified financial actions.
 
 **Implementation** — [scheduleTasks.ts](../packages/db/src/scheduleTasks.ts), [scheduleWorkspace.ts](../packages/db/src/scheduleWorkspace.ts)
 
-**Checks** — [guided.test.mjs](../scripts/guided.test.mjs), [managed-processing.mjs](../scripts/managed-processing.mjs), [schedule-inbox-browser.mjs](../scripts/schedule-inbox-browser.mjs), [schedule-gates.test.mjs](../scripts/schedule-gates.test.mjs)
+**Checks** — [guided.test.mjs](../scripts/guided.test.mjs), [managed-processing.mjs](../scripts/managed-processing.mjs), [schedule-inbox-browser.mjs](../scripts/schedule-inbox-browser.mjs), [schedule-gates.test.mjs](../scripts/schedule-gates.test.mjs), [managed-finance-contact.mjs](../scripts/managed-finance-contact.mjs)
 
 **Actions** — `schedule/CONFIRM_COMPARISON`, `schedule/REQUEST_EVIDENCE`, `schedule/SOURCE_CODING`, `schedule/INTERNAL_MAPPING`, `schedule/DISPUTE`, `workspace/ACTIVATE`, `workspace/RECORD`, `workspace/CONFIGURE_MAILBOX`, `workspace/REVIEW_RECEIPT`, `workspace/SAVE_CONTACT_DRAFT`, `workspace/SUBMIT_TEST_REQUEST`, `workspace/RECORD_SECURE_REQUEST`, `workspace/CODING_REPLY`, `workspace/CLOSE_REQUEST`, `workspace/CONFIRM_POSTING`, `workspace/STAGE_CORRECTION`, `workspace/ADJUSTMENT`, `workspace/DISPUTE_DECISION`, `workspace/STEP`, `managed/INSPECT`, `managed/ACCEPT_GUIDANCE`, `managed/DECLINE_GUIDANCE`, `managed/MATCH_SETTLEMENT`, `managed/REVERSE`, `managed/VOID_UNPAID`, `managed/STAGE_835`
 

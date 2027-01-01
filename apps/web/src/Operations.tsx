@@ -707,6 +707,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           </div>
         </div>
       )}
+      {financeHome && role==='finance' && <SchedulePanel role={role}/>}
       {tab === 'Claims' && view === 'Integration' && <SchedulePanel role={role} integration={!requestedRun}/>}
       {checkSetup && board.isError && <p role="alert">Payment routing unavailable. Refresh before reviewing queue ownership.</p>}
       {!stale && !requestedRun && (tab === 'Claims' || tab === 'Payments') && setupItems.length > 0 &&

@@ -294,10 +294,11 @@ export const ScheduleInbox = z.strictObject({
   sourceRequests: z.array(z.strictObject({
     contact: ContactView,
     requestId: z.uuid(),
-    line: z.string().regex(/^\d+$/),
+    external:z.enum(['SETTLEMENT','DELIVERY']).optional(),
+    line: z.string().regex(/^(all|\d+)$/),
     revision: z.int().positive(),
     correction: z.boolean(),
-  })).optional(),
+  }).refine(v=>v.external ? v.line==='all' && !v.correction : v.line!=='all')).optional(),
   outstanding: z.int().nonnegative(),
   active: profile.nullable(),
   choices: z.array(profile),

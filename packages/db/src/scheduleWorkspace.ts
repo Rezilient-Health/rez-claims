@@ -1,7 +1,8 @@
 import { intakeRejections } from './intakeRejections.js';
 import {identifyInquiry,inquiryQueue,inquiryTasks,recordInquiry,verifyCallback} from './employerInquiries.js';
 import { configureMailbox, mailboxSetup } from './mailboxSetup.js';
-import { receiptQueue, reviewReceipt, contactViews, receiveContact, recordContact } from './correspondence.js';
+import { financialContacts } from './financialContacts.js';
+import { contactOwner, receiptQueue, reviewReceipt, contactViews, receiveContact, recordContact } from './correspondence.js';
 import { checkStoredSource } from './lockedSchedule.js';
 import { invalidCodingHistory, matchesSubmission } from './codingHistory.js';
 import { compareAmendment } from './managedEvidence.js';
@@ -22,7 +23,7 @@ import {
   type ManagedSettings,
 } from '@rez-claims/contracts';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
-import { inspectTestSubmissions, type ClaimRoute } from '@rez-claims/x12';
+import { indexClaimArchive, inspectTestSubmissions, type ClaimRoute } from '@rez-claims/x12';
 import type { createScheduleTasks } from './scheduleTasks.js';
 import { serviceCodingIssue } from '@rez-claims/domain';
 
@@ -253,6 +254,7 @@ export function scheduleWorkspace(
       }
     }
     const setup=await mailboxSetup(tx,p,host.testMailbox);
+    sourceRequests.push(...await financialContacts(tx,p,host.assignments,digest));
     return contactViews(tx,p,sourceRequests,setup.enabled ? host.testMailbox : undefined,setup.sequence);
   }
   return {
@@ -600,8 +602,8 @@ export function scheduleWorkspace(
             row.data.followup = 'VERIFY_VOID_HISTORY';
           }
         }
-        const contacts=p && (employee.role==='reviewer'||employee.role==='pricing'||employee.role==='benefits') ? await contactCases(tx,p) : [];
-        const sourceRequests=employee.role==='reviewer' ? contacts.filter(c=>!c.view.terms && !c.view.roster).map(c=>c.view) : [];
+        const contacts=p ? await contactCases(tx,p) : [];
+        const sourceRequests=contacts.filter(c=>!c.view.terms && !c.view.roster && contactOwner(c.view)===employee.role).map(c=>c.view);
         const rosterByTask=new Map(contacts.filter(c=>c.view.roster).map(c=>[c.view.requestId,c.view.contact]));
         const termsByTask=new Map(contacts.filter(c=>c.view.terms).map(c=>[c.view.requestId,c.view.contact]));
         const queue=p && host.assignments ? await inquiryQueue(tx,p,host,employee) : null;
@@ -733,14 +735,14 @@ export function scheduleWorkspace(
         });
       }
       if (cmd.action === 'SUBMIT_TEST_REQUEST' || cmd.action === 'SAVE_CONTACT_DRAFT' || cmd.action === 'RECORD_SECURE_REQUEST') {
-        if (employee.role !== 'reviewer' && employee.role !== 'pricing' && employee.role !== 'benefits') throw Error('NOT_ALLOWED');
+        if (!['finance','admin','reviewer','pricing','benefits'].includes(employee.role)) throw Error('NOT_ALLOWED');
         // Confirm the scoped signed request before reading its archive outside the lock.
         const original=await scheduleTransaction(db,authorized,async tx=>{
           const p=await active(tx);
           if (!p) throw Error('NO_POLICY');
           const current=(await contactCases(tx,p)).find(c=>c.view.requestId===cmd.requestId);
           if (!current) throw Error('STALE_REVIEW');
-          if (employee.role!==(current.view.roster?'benefits':current.view.terms?'pricing':'reviewer')) throw Error('NOT_ALLOWED');
+          if (employee.role!==contactOwner(current.view)) throw Error('NOT_ALLOWED');
           if (current.view.contact.context!==cmd.context) throw Error('STALE_REVIEW');
           return tx.local_schedule_tasks.findUniqueOrThrow({where:{id:cmd.requestId}});
         });
@@ -748,14 +750,18 @@ export function scheduleWorkspace(
         const bytes=await host.readVerifiedArchive(proof.archive);
         if (!bytes || createHash('sha256').update(bytes).digest('hex')!==proof.archive) throw Error('ARCHIVE_READ_FAILED');
         const submitted=inspectTestSubmissions(bytes)[original.ordinal-1];
+        const prior=host.assignments?.get(original.receipt_id+'/'+original.ordinal)?.prior;
         if (!submitted || submitted.ordinal!==original.ordinal || submitted.group!==proof.group ||
-            (employee.role!=='benefits' && !matchesSubmission(proof,submitted))) throw Error('STALE_REVIEW');
+            (['admin','finance'].includes(employee.role)
+              ? !prior || submitted.issues.length>0 || !['7','8'].includes(submitted.frequency??'') ||
+                indexClaimArchive(bytes,{size:bytes.length,sha256:proof.archive},host.route).entries[submitted.transaction-1]?.format!==prior.form || submitted.form!==prior.form || submitted.prior.length!==1 || submitted.prior[0]!==prior.payerControl
+              : employee.role!=='benefits' && !matchesSubmission(proof,submitted))) throw Error('STALE_REVIEW');
         return scheduleTransaction(db, authorized, async tx => {
           const p = await active(tx);
           if (!p) throw Error('NO_POLICY');
           const current = (await contactCases(tx,p)).find(c => c.view.requestId === cmd.requestId);
           if (!current) throw Error('STALE_REVIEW');
-          if (employee.role!==(current.view.roster?'benefits':current.view.terms?'pricing':'reviewer')) throw Error('NOT_ALLOWED');
+          if (employee.role!==contactOwner(current.view)) throw Error('NOT_ALLOWED');
           const fresh=await tx.local_schedule_tasks.findUniqueOrThrow({where:{id:cmd.requestId}});
           if (!isDeepStrictEqual(original,fresh)) throw Error('STALE_REVIEW');
           if (current.view.roster) {

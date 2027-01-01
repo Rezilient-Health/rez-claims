@@ -22,8 +22,8 @@ const common = {
 };
 export const contactCommands = [
   z.strictObject({...common, action:z.literal('SAVE_CONTACT_DRAFT')}),
-  z.strictObject({...common, action:z.literal('SUBMIT_TEST_REQUEST'), confirmed:z.literal(true)}),
-  z.strictObject({...common, action:z.literal('RECORD_SECURE_REQUEST'), confirmed:z.literal(true), reference:synthetic}),
+  z.strictObject({...common, action:z.literal('SUBMIT_TEST_REQUEST'), confirmed:z.literal(true),windowChecked:z.literal(true).optional()}),
+  z.strictObject({...common, action:z.literal('RECORD_SECURE_REQUEST'), confirmed:z.literal(true), windowChecked:z.literal(true).optional(), reference:synthetic}),
 ] as const;
 export type ContactCommand = z.infer<(typeof contactCommands)[number]>;
 
@@ -37,8 +37,10 @@ export const ContactView = z.strictObject({
 export type ContactView = z.infer<typeof ContactView>;
 
 // Editing is limited to verified clauses. No user, model or inbound text is interpolated.
-export function codingMessage(id: string, correction: boolean, edit: ContactView['option'], terms=false, roster=false) {
-  const question = roster ? 'Please confirm provider participation for each service date and role. Include the effective dates and roster version.' : terms
+export function codingMessage(id: string, correction: boolean, edit: ContactView['option'], terms=false, roster=false, external?:'SETTLEMENT'|'DELIVERY') {
+  const question = external==='SETTLEMENT' ? 'Please confirm the settlement status and effective date for the original transfer. Do not initiate another payment.'
+    : external==='DELIVERY' ? 'Please confirm pickup and supply the missing acknowledgment for the original 835 through the file exchange.'
+    : roster ? 'Please confirm provider participation for each service date and role. Include the effective dates and roster version.' : terms
     ? 'Please confirm the applicable signed schedule entry and effective dates. If multiple entries apply, provide the signed precedence rule.'
     : correction
     ? 'Please provide the separate corrected 837 through the agreed file exchange and confirm its submission reference.'

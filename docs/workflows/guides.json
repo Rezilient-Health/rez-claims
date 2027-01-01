@@ -332,7 +332,7 @@
       [
         "Finance",
         "Check prior exposure",
-        "Verify a positive obligation and settlement before comparing the 835 and posting. Match every signed dispute action to its result. Ask Operations to restore missing results before independent approval."
+        "Match the prior trace and amount. If overdue, Finance requests bank evidence or Integration requests the missing 835 acknowledgment. Verify settlement and posting separately. Match every signed dispute action to its result. Ask Operations to restore missing results before independent approval."
       ]
     ],
     "question": "Can the correction be recorded once?",
