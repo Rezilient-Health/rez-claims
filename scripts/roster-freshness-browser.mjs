@@ -63,13 +63,14 @@ await browserSandbox(async ({ url, root }) => {
         await page.setViewportSize({width,height:900});
         await page.goto(origin+'/runs?batch='+id+'&claim='+combined.id);
         if (width===320) await button('Claim actions').click();
+        await page.locator('.review-options > summary').click();
         const toggle = page.locator('button.review-path');
         await toggle.waitFor();
         if (await toggle.innerText()!=='Use manual workflow') await toggle.click();
         const combinedReview=page.getByRole('region',{name:'Roster and provider review'});
         await checkCutoff(combinedReview);
         await combinedReview.getByText('Provider check · Line 1').waitFor();
-        assert.equal(await button('Escalate with AI').count(),0);
+        assert.equal(await page.locator('.ai-launch').count(),0);
         if (process.env.PLAN_SHOTS) await combinedReview.screenshot({path:process.env.PLAN_SHOTS+'combined-'+width+'.png'});
         await button('Continue manual review').click();
         await checkCutoff(combinedReview);
@@ -83,6 +84,7 @@ await browserSandbox(async ({ url, root }) => {
       for (const width of [320,1440]) {
         await open(width);
         if (width===320) await button('Claim actions').click();
+        await page.locator('.review-options > summary').click();
         const toggle = page.locator('button.review-path');
         if (await toggle.innerText()==='Use manual workflow') await toggle.click();
         const manual = page.getByRole('region',{name:'Manual evidence check'});
@@ -92,21 +94,23 @@ await browserSandbox(async ({ url, root }) => {
         if (width===1440) await toggle.click();
       }
       assert.equal((await current()).updates.length,0);
-      await button('Escalate with AI').click();
+      await button('Review exception').click();
       await confirmEvidence(panel);
       await checkCutoff(panel);
       assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       if(process.env.PLAN_SHOTS) await panel.screenshot({path:process.env.PLAN_SHOTS+'assisted-1440.png'});
       await button('Approve suggestion').click();
       assert.equal((await current()).escalated,false);
+      const handoff = page.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/api/local-runs'));
       await button('Send escalation to Benefits').click();
-      await button('Investigate with AI').waitFor();
+      assert.ok((await handoff).ok());
+      await page.getByRole('heading',{name:'Escalated to Benefits',exact:true}).waitFor();
       const referred = await current();
       assert.equal(referred.owner,'BENEFITS');
       assert.match(referred.updates.at(-1).note,/updated eligibility roster/);
       await open(320);
       await button('Claim actions').click();
-      await button('Investigate with AI').click();
+      await button('Review exception').click();
       await confirmEvidence(panel);
       await checkCutoff(panel);
       assert.match(await panel.getByLabel('Specialist note draft').inputValue(),/updated eligibility roster/);
@@ -142,6 +146,7 @@ await browserSandbox(async ({ url, root }) => {
         await page.setViewportSize({width,height:900});
         await page.goto(origin+'/runs?batch='+mixedId+'&claim='+mixed.id);
         if (width===320) await button('Claim actions').click();
+        await page.locator('.review-options > summary').click();
         const toggle = page.locator('button.review-path');
         await toggle.waitFor();
         if ((await toggle.innerText()==='Use manual workflow') !== (width===1440)) await toggle.click();

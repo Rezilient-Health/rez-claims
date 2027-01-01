@@ -313,6 +313,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
     (c.claim === 'HELD' || reviewException);
   const finance = role === 'finance' || role === 'sandbox';
   const operations = role === 'admin' || role === 'sandbox';
+  const reviewerHold = c?.claim === 'HELD' && !c.escalated && !manualZero && !pricingRecovery && allowed(role, 'approve');
   const teamForm = c && !manualZero &&
     !pricingRecovery &&
     allowed(role, 'approve') &&
@@ -1082,7 +1083,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                       )}
                       </>}
                     </LocalGuidance>}
-                    {(showAssistance || (manualZero && canAssist)) && assistance.control}
+                    {!reviewerHold && (showAssistance || (manualZero && canAssist)) && assistance.control}
                     {!holdReason && balances && c.payment === 'NONE' && c.claim === 'APPROVED' && (
                       <p>
                         Available funds · <b>{money(balances.available)}</b>
@@ -1374,7 +1375,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         review={{href:'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id,
                           assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
                     ) : ((operations && c.claim === 'REJECTED') ||
-                      ((pricingRecovery ? operations : allowed(role, 'approve')) && !manualZero && c.claim === 'HELD' && !c.escalated && (pricingRecovery || c.scenario !== 'possible-duplicate')) ||
+                      (pricingRecovery && operations && !manualZero && c.claim === 'HELD' && !c.escalated) ||
                       (c.responseIssue ? (remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance' ? finance : operations)
                         : operations && c.remit === 'REJECTED')) && (
                       <Link
@@ -1410,9 +1411,22 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
 
                     {!manualZero && !pricingRecovery && (followUpTeam || !assistance.enabled) &&
                       allowed(role, 'approve') && !c.escalated && ['HELD', 'REVIEW'].includes(c.claim) && (
-                      <ManualReview key={c.id + ':' + c.version} expanded={assistance.continuing}>
+                      <ManualReview exception={reviewerHold} key={c.id + ':' + c.version} expanded={assistance.continuing}>
                         {teamForm || <p>A reviewer must assign or escalate this claim. You can inspect the evidence below.</p>}
                       </ManualReview>
+                    )}
+                    {reviewerHold && ((showAssistance && assistance.control) || c.scenario !== 'possible-duplicate') && (
+                      <details className="review-options" key={[c.id, c.version, role].join('/')}>
+                        <summary>Review options</summary>
+                        <div>
+                          {showAssistance && assistance.control}
+                          {c.scenario !== 'possible-duplicate' && (
+                            <Link className="claim-button" to={'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id}>
+                              Open exception records
+                            </Link>
+                          )}
+                        </div>
+                      </details>
                     )}
                   </div>
                   </ClaimFinance>
@@ -1559,7 +1573,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         )}
                     </>
                   )}
-                  {((assistance.enabled && teamForm) || c.updates.length > 0) && (
+                  {((assistance.enabled && !followUpTeam && teamForm) || c.updates.length > 0) && (
                     <details className="claim-menu" key={c.escalated ? 'history' : 'review-team'}>
                       <summary>
                         Review team · {readable(c.owner ?? 'UNASSIGNED')}
@@ -1583,7 +1597,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                           </small>
                         </div>
                       ))}
-                      {assistance.enabled && teamForm}
+                      {assistance.enabled && !followUpTeam && teamForm}
                     </details>
                   )}
 

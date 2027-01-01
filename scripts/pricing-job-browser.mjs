@@ -275,7 +275,7 @@ await browserSandbox(async ({ db, url, root, name }) => {
         0,
       );
       assert.equal(
-        await page.getByRole("button", { name: "Investigate with AI" }).count(),
+        await page.locator(".ai-launch").count(),
         0,
       );
     }

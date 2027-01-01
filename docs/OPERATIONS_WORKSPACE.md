@@ -6,14 +6,18 @@ Use the main header to change workspaces. On narrow screens, open the workspace 
 
 Open **Settings → Developer tools → Local claims** to manage synthetic runs.
 
+## Reviewing a held claim
+
+For a reviewer hold such as a missing fee schedule entry, choose **Review exception**. When guidance is available, inspect the evidence before confirming the proposed handoff. With guidance disabled, the same button opens the manual review form. **Review options** groups the manual switch and exception records where available. Returning from specialist review keeps the underlying hold until the evidence supports a disposition.
+
 ## Approval referrals
 
 Open **Operations → Flagged for Operations** to see unresolved approval audits that Finance has handed off, oldest first. Each row shows the claim, run and referral time. Finance can also open **View Operations queue** from the flagged claim. Viewing the queue does not grant review permissions.
 
 Select the claim as Operations and choose **Locate signed records**. Compare the original actor, revision and time for each missing handoff.
 
-- **Original records located** prepares an internal verification request. Once the audit administrator confirms correction, recheck the records.
-- **Missing or conflicting records** prepares an escalation for the Operations lead to consider a new review. A draft does not send a message or clear a hold.
+- **Original records located** opens **Prepare verification request**. Choose **Flag for audit administrator** to record the internal handoff. Once the audit administrator confirms correction, recheck the records.
+- **Missing or conflicting records** opens **Flag for Operations lead** for a decision on a new review. A draft does not send a message or clear a hold.
 
 Refresh the queue after correction. The referral leaves the queue when the approval audit passes. Separate bank and remittance exceptions still require their own checks.
 

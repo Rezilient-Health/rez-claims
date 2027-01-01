@@ -42,7 +42,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     const provider = (await store.list(undefined, batch))[0].claims.find(c => c.scenario === 'unknown-provider');
     for (const claim of [provider, await current()]) {
       await page.goto(preview + '/runs?batch=' + batch + '&claim=' + claim.id);
-      await button('Escalate with AI').click();
+      await button('Review exception').click();
       await confirmEvidence(panel);
       await button('Approve suggestion').waitFor();
       assert.equal(await page.locator('.model-review').count(), 0);

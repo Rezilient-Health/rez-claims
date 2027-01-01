@@ -62,10 +62,16 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
         await capture('clean-' + width, actions);
         await page.goto(view);
         if (width < 1100) await button('Claim actions').click();
+        const options = actions.locator('.review-options > summary');
+        await options.waitFor();
+        assert.equal(await actions.getByRole('button',{name:'Review exception',exact:true}).count(),1);
+        assert.equal(await actions.locator('.review-path:visible, a:visible').count(),0);
+        if (width < 1100) await options.click();
         if (width < 1100) await button('Back to guidance').click();
         await actions.getByText('AI recommendation', {exact:true}).waitFor();
         assert.equal(await page.locator('.ai-controls').count(), 0);
         await capture('context-' + width, actions);
+        if (width >= 1100) await options.click();
         await button('Use manual workflow').click();
         assert.equal(await actions.locator('.ai-launch').count(), 0);
         await button('Back to guidance').waitFor();
@@ -134,7 +140,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     const unlisted = run.claims.find(c => c.scenario === 'unlisted');
     url = origin + '/runs?batch=' + batch + '&claim=' + unlisted.id;
     await open('reviewer', 390);
-    await button('Review manually').click();
+    await button('Review exception').click();
     const form = page.locator('.role-fields');
     await form.getByLabel('Assign to role').selectOption('PRICING');
     await form.getByLabel('Internal note').fill('Verify the applicable rate.');

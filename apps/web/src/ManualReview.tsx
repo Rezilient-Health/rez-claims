@@ -1,6 +1,6 @@
 import { useEffect, useRef, useId, useState, type ReactNode } from 'react';
 
-export function ManualReview({ children, expanded }: { children: ReactNode; expanded?: boolean }) {
+export function ManualReview({ children, expanded, exception }: { exception?: boolean; children: ReactNode; expanded?: boolean }) {
   const [open, setOpen] = useState(!!expanded);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -20,7 +20,7 @@ export function ManualReview({ children, expanded }: { children: ReactNode; expa
         aria-controls={id}
         onClick={() => setOpen(!open)}
       >
-        {open ? 'Close manual review' : 'Review manually'}
+        {open ? 'Close manual review' : exception ? 'Review exception' : 'Review manually'}
       </button>
       <div id={id} hidden={!open}>
         {children}

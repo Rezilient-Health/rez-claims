@@ -44,7 +44,7 @@ export async function manualContinuation(page, origin, store, batch) {
     await page.goto(origin + '/runs?batch=' + batch + '&claim=' + claim.id);
     if (width === 320) await button('Claim actions').click();
     const before = await preference();
-    await button('Escalate with AI').click();
+    await button('Review exception').click();
     if (fault === 'rejected' || fault === 'conflict') {
       await button('Show evidence').click();
       await panel.getByRole('checkbox',{name:/I reviewed the evidence/}).check();
