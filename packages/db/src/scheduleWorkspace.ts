@@ -188,7 +188,7 @@ export function scheduleWorkspace(
         SELECT result FROM local_coding_events WHERE request_id=old.id AND result<>'INCOMPLETE'
         ORDER BY sequence DESC LIMIT 1
       ) event ON true
-      WHERE t.policy_hash=${digest(p)} AND t.evidence->>'owner'='pricing'
+      WHERE t.policy_hash=${digest(p)} AND t.policy_revision=${p.revision} AND t.evidence->>'owner'='pricing'
         AND t.evidence->>'organization'=${p.organization} AND t.evidence->>'group'=${p.group}
         AND (event.result IS NULL OR event.result='CORRECTION_REQUIRED')
         AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id
@@ -203,7 +203,7 @@ export function scheduleWorkspace(
       JOIN local_schedule_reviews r ON r.task_id=t.id AND r.confirmed AND r.outcome='REQUEST_EVIDENCE'
       JOIN audit_events a ON a.id=r.event_id AND a.entity='schedule_task' AND a.entity_id=t.id
         AND a.action=r.outcome AND a.actor='pricing' AND a.employee_role='pricing' AND a.employee_id IS NOT NULL
-      WHERE t.policy_hash=${digest(p)} AND t.revision=${p.revision} AND t.evidence->>'owner'='pricing'
+      WHERE t.policy_hash=${digest(p)} AND t.policy_revision=${p.revision} AND t.evidence->>'owner'='pricing'
         AND t.evidence->>'organization'=${p.organization} AND t.evidence->>'group'=${p.group}
         AND t.evidence#>>'{rateEvidence,line}'=t.evidence#>>'{gate,line}'
         AND EXISTS (SELECT 1 FROM local_schedule_steps s JOIN audit_events i ON i.id=s.event_id
@@ -227,16 +227,16 @@ export function scheduleWorkspace(
       sourceRequests.push({...request,terms:true});
     }
     if (p.providerRoster) {
-      const roster=await tx.$queryRaw<Array<{requestId:string;receipt:string;ordinal:number;archive:string;
+      const roster=await tx.$queryRaw<Array<{requestId:string;receipt:string;ordinal:number;revision:number;archive:string;
         assignmentHash:string}>>`
-        SELECT t.id AS "requestId",t.receipt_id AS receipt,t.ordinal,f.sha256 AS archive,
+        SELECT t.id AS "requestId",t.receipt_id AS receipt,t.ordinal,t.revision,f.sha256 AS archive,
           t.evidence->>'assignmentHash' AS "assignmentHash"
         FROM local_schedule_tasks t
         JOIN inbound_files f ON f.receipt_id=t.receipt_id AND f.sha256=t.evidence->>'archive'
         JOIN local_schedule_reviews r ON r.task_id=t.id AND r.confirmed AND r.outcome='REQUEST_EVIDENCE'
         JOIN audit_events a ON a.id=r.event_id AND a.entity='schedule_task' AND a.entity_id=t.id
           AND a.action=r.outcome AND a.actor='benefits' AND a.employee_role='benefits' AND a.employee_id IS NOT NULL
-        WHERE t.policy_hash=${digest(p)} AND t.revision=${p.revision} AND t.evidence->>'owner'='benefits'
+        WHERE t.policy_hash=${digest(p)} AND t.policy_revision=${p.revision} AND t.evidence->>'owner'='benefits'
           AND t.evidence->>'organization'=${p.organization} AND t.evidence->>'group'=${p.group}
           AND t.evidence#>>'{participation,version}'=${p.providerRoster.version}
           AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id
@@ -244,7 +244,7 @@ export function scheduleWorkspace(
       for (const item of roster) {
         const assignment=host.assignments?.get(item.receipt+'/'+item.ordinal);
         if (!assignment || assignment.sha256!==item.archive || digest(assignment)!==item.assignmentHash) continue;
-        sourceRequests.push({requestId:item.requestId,line:'all',revision:p.revision,
+        sourceRequests.push({requestId:item.requestId,line:'all',revision:item.revision,
           correction:false,responses:0,roster:true});
       }
     }

@@ -93,6 +93,8 @@ await browserSandbox(async ({ url, root, db }) => {
       },
     }));
     profiles.push({ ...policy, revision: 3 });
+    const laterPolicy=process.argv.includes('--later-policy');
+    if (laterPolicy) profiles[1].providerRoster.records=records.slice(0,1);
     const scope = {
       group: policy.group,
       organization: policy.organization,
@@ -181,7 +183,8 @@ await browserSandbox(async ({ url, root, db }) => {
         fingerprint: choices[i].fingerprint,
         confirmed: true,
       });
-    await activate(0);
+    if (laterPolicy) await w.command(admin,{action:'ACTIVATE', previous:0, fingerprint:choices[1].fingerprint,confirmed:true});
+    else await activate(0);
     const config=(await w.inbox(admin)).mailboxSetup;
     await w.command(admin,{action:'CONFIGURE_MAILBOX',enable:true,confirmed:true,
       fingerprint:config.fingerprint,sequence:config.sequence});
@@ -200,6 +203,19 @@ await browserSandbox(async ({ url, root, db }) => {
       confirmed: true,
       outcome: 'CONFIRM_PROVIDER',
     });
+    if (laterPolicy) {
+      // This receipt first arrived under the second policy. Its first task is revision one.
+      assert.equal(claim.revision,1);
+      await w.command(benefits,{...confirm(claim),outcome:'REQUEST_EVIDENCE'});
+      const current=async()=> (await rows(benefits)).find(r=>r.taskId===claim.taskId);
+      const contact=(await current()).rosterContact;
+      assert.equal(contact.recipient,'SYN-ROSTER');
+      await w.command(benefits,{action:'SAVE_CONTACT_DRAFT',requestId:claim.taskId,
+        sequence:0,option:'STANDARD',context:contact.context});
+      assert.equal((await current()).rosterContact.state,'DRAFT');
+      console.log('Verified first roster request on a later policy revision.');
+      return;
+    }
     await assert.rejects(w.command(benefits, confirm(claim)), /REVIEW_NOT_ALLOWED/);
     await assert.rejects(w.command(pricing, confirm(claim)), /STALE_REVIEW/);
     await assert.rejects(

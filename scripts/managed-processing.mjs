@@ -1711,6 +1711,19 @@ await browserSandbox(async ({ url, db, root }) => {
     const termsRow=async()=> (await w.inbox(signer)).rows.find(r=>r.taskId===competing.taskId);
     const terms=(await termsRow()).termsContact;
     assert.equal(terms.recipient,'SYN-RATES');
+    // A mismatched stored policy must never expose a contact, even if the task number matches.
+    const shiftPolicy=async delta=>{
+      await db.query('BEGIN');
+      try {
+        await db.query('ALTER TABLE local_schedule_tasks DISABLE TRIGGER preserve_schedule_tasks');
+        await db.query('UPDATE local_schedule_tasks SET policy_revision=policy_revision+$2 WHERE id=$1',[competing.taskId,delta]);
+        await db.query('ALTER TABLE local_schedule_tasks ENABLE TRIGGER preserve_schedule_tasks');
+        await db.query('COMMIT');
+      } catch (error) { await db.query('ROLLBACK'); throw error; }
+    };
+    await shiftPolicy(1);
+    try { assert.equal((await termsRow()).termsContact,undefined); }
+    finally { await shiftPolicy(-1); }
     const requestTerms={...submit,requestId:competing.taskId,context:terms.context,sequence:terms.sequence};
     await assert.rejects(w.command(coordinator,requestTerms),/NOT_ALLOWED/);
     await assert.rejects(w.command(finance,requestTerms),/NOT_ALLOWED/);
