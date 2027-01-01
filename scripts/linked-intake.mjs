@@ -1,6 +1,7 @@
 // This test sender is independent of the remittance fixture and its approved amounts.
 import { testFiles, route } from './submission-fixtures.mjs';
 import {
+  compareDelivery,
   encodeTestReply,
   indexClaimArchive,
   inspectTestSubmissions,
@@ -205,22 +206,81 @@ function intakeReplies(interchange, entries, claims) {
         status: c.subscriber ? 'accepted' : 'identifier',
       })),
     },
-  ].map((request, i) => {
-    const address = {
-      sender: 'SYN-PARTNER',
-      receiver: 'SYN-REZ',
-      senderGs: 'SYN-INBOX',
-      receiverGs: 'SYN-CLAIMS',
-      original: interchange,
-      date: '261218',
-      time: '1200',
-      generated: '202612181201',
-      control: String(((Number(interchange) + i) % 999999999) + 1).padStart(9, '0'),
-    };
+  ].map((request, i) => testReply(interchange, request, senderControl(interchange, -1 - i)));
+}
+
+function testReply(interchange, request, control) {
+  const address = {
+    sender: 'SYN-PARTNER',
+    receiver: 'SYN-REZ',
+    senderGs: 'SYN-INBOX',
+    receiverGs: 'SYN-CLAIMS',
+    original: interchange,
+    date: '261218',
+    time: '1200',
+    generated: '202612181201',
+    control,
+  };
+  return {
+    kind: request.kind,
+    bytes: Buffer.from(encodeTestReply(address, request)),
+    check: (actual) => verifyTestReply(actual, address, request),
+  };
+}
+
+// A separate file from the same sender, distinct from every mixed-file claim.
+// Only ISA13 and IEA02 change between its rejection and its resubmission.
+export function sender837(form, control, sourceId) {
+  return Buffer.from(
+    corrected837(form, control, sourceId)
+      .toString()
+      .replace('CLM*SYN-REJECT*', 'CLM*SYN-SEPARATE*')
+      .replace('REF*6R*SYN-L4', 'REF*6R*SYN-L5'),
+  );
+}
+
+// Reserve the five controls preceding the original in this isolated test run.
+// One negative TA1, one fresh sender control and three acceptance replies.
+export function senderControl(original, distance = 4) {
+  return String(((Number(original) - 1 - distance + 999999999) % 999999999) + 1).padStart(9, '0');
+}
+
+export function reviewSenderFile(bytes, receipt, form, id, previous, retry) {
+  const { interchange, entries } = indexClaimArchive(bytes, receipt, route);
+  const comparison = compareDelivery(previous, { control: interchange, sha256: receipt.sha256 });
+  if (
+    !bytes.equals(sender837(form, interchange, id)) ||
+    entries.length !== 1 ||
+    entries[0].format !== form ||
+    comparison !== (retry ? 'DISTINCT' : 'REUSED_CONTROL')
+  )
+    throw Error('SENDER_FILE_MISMATCH');
+  if (!retry) {
     return {
-      kind: request.kind,
-      bytes: Buffer.from(encodeTestReply(address, request)),
-      check: (actual) => verifyTestReply(actual, address, request),
+      interchange,
+      replies: [
+        testReply(interchange, { kind: 'TA1', reason: '025' }, senderControl(interchange, 5)),
+      ],
+      status: 'REUSED_CONTROL',
+      next: 'REQUEST_NEW_CONTROL',
     };
-  });
+  }
+  if (interchange !== senderControl(previous.control)) throw Error('UNEXPECTED_SENDER_CONTROL');
+  const claims = inspectTestSubmissions(bytes);
+  const [claim] = claims;
+  if (
+    claims.length !== 1 ||
+    claim.issues.length ||
+    claim.reference !== 'SYN-SEPARATE' ||
+    !claim.subscriber ||
+    claim.group !== 'SYN-GROUP' ||
+    claim.billingNpi !== provider
+  )
+    throw Error('SENDER_CLAIM_MISMATCH');
+  return {
+    interchange,
+    replies: intakeReplies(interchange, entries, claims),
+    status: 'INTAKE_ACCEPTED',
+    next: 'VERIFY_ELIGIBILITY',
+  };
 }

@@ -4,6 +4,9 @@ import { exercise } from './synthetic-exchange.mjs';
 import { fake } from './fake-s3.mjs';
 import {
   exercise835,
+  recordCollision,
+  recordResend,
+  verifyResend,
   recordCorrection,
   verifyCorrection,
   verify835,
@@ -13,7 +16,13 @@ import {
 import { collect835 } from './partner-835.mjs';
 import { createHash } from 'node:crypto';
 import { exampleRemittance } from '@rez-claims/x12/examples';
-import { corrected837, mixed837, reviewIntake } from './linked-intake.mjs';
+import {
+  sender837,
+  senderControl,
+  corrected837,
+  mixed837,
+  reviewIntake,
+} from './linked-intake.mjs';
 
 test('fresh version-bound synthetic drop, archive, processing and pickup', async () => {
   const client = fake();
@@ -175,7 +184,7 @@ function inspectStore(client) {
       if (constructor.name === 'ListObjectsV2Command') {
         assert.match(
           input.Prefix,
-          /^rez-claims-demo\/(?:exchange\/outbound\/[a-f0-9-]{36}(?:-correction-0004)?\.|processing\/[a-f0-9-]{36}\/response-|exchange\/inbound\/[a-f0-9-]{36}\.)$/,
+          /^rez-claims-demo\/(?:exchange\/outbound\/[a-f0-9-]{36}(?:-correction-0004|-collision|-resend)?\.|processing\/[a-f0-9-]{36}\/response-|exchange\/inbound\/[a-f0-9-]{36}\.)$/,
         );
         const matches = [...client.keys.keys()].filter((k) => k.startsWith(input.Prefix));
         return {
@@ -423,3 +432,74 @@ for (const form of ['837P', '837I']) {
     },
   );
 }
+
+for (const form of ['837P', '837I']) {
+  test(
+    form + ' rejects only the reused envelope and requires a linked unchanged resend',
+    async () => {
+      const store = fake();
+      const reader = inspectStore(store);
+      const source = await exercise835(store, {}, form, undefined, {
+        timing: 'SETTLEMENT',
+        milestone: form === '837I' ? 'INITIATED' : 'SETTLED',
+      });
+      const prior = JSON.parse(store.keys.get(source.manifest));
+      const original = prior.intake.original;
+      const before = new Map([...store.keys].map(([k, v]) => [k, Buffer.from(v)]));
+      const collision = sender837(form, original, source.id);
+      const control = senderControl(original);
+      const corrected = sender837(form, control, source.id);
+      await assert.rejects(recordCollision(reader, {}, source, mixed837(form, original)));
+      await assert.rejects(recordCollision(reader, {}, source, corrected));
+      await assert.rejects(recordResend(reader, {}, source, corrected));
+      assert.deepEqual(store.keys, before);
+      const rejected = await recordCollision(reader, {}, source, collision);
+      const root = 'rez-claims-demo/exchange/outbound/' + source.id;
+      const ta1 = store.keys.get(root + '-collision.TA1');
+      assert.ok(ta1.toString().includes('TA1*' + original + '*261218*1200*R*025~'));
+      assert.equal(store.keys.size, before.size + 4);
+      ta1[0] ^= 1;
+      await assert.rejects(recordResend(reader, {}, rejected, corrected), /CHECKSUM_MISMATCH/);
+      ta1[0] ^= 1;
+      for (const invalid of [
+        collision,
+        corrected837(form, control, source.id),
+        sender837(form, prior.control, source.id),
+        sender837(form, control, '00000000-0000-0000-0000-000000000000'),
+        Buffer.from(corrected.toString().replace('71046', '71047')),
+      ])
+        await assert.rejects(recordResend(reader, {}, rejected, invalid));
+      assert.equal(store.keys.size, before.size + 4);
+      const ref = await recordResend(reader, {}, rejected, corrected);
+      const decision = await verifyResend(reader, {}, ref);
+      assert.equal(decision.parent, rejected.collision);
+      assert.equal(decision.next, 'VERIFY_ELIGIBILITY');
+      assert.equal(decision.status, 'INTAKE_ACCEPTED');
+      assert.equal(decision.interchange, control);
+      assert.equal(store.keys.size, before.size + 10);
+      for (const [key, value] of before) assert.deepEqual(store.keys.get(key), value);
+      await assert.rejects(recordResend(reader, {}, rejected, corrected));
+      await assert.rejects(recordCollision(reader, {}, source, collision));
+      for (const [key, file] of store.keys) {
+        if (before.has(key)) continue;
+        file[0] ^= 1;
+        await assert.rejects(verifyResend(reader, {}, ref), /CHECKSUM_MISMATCH/);
+        file[0] ^= 1;
+      }
+      for (const extra of ['-collision.999', '-collision.277CA', '-resend.835']) {
+        store.keys.set(root + extra, Buffer.from('unexpected'));
+        await assert.rejects(verifyResend(reader, {}, ref), /CORRECTION_INVENTORY_MISMATCH/);
+        store.keys.delete(root + extra);
+      }
+    },
+  );
+}
+
+test('sender control allocation wraps without zero or overlap with the original responses', () => {
+  for (const original of ['000000001', '000000004', '999999999']) {
+    const range = Array.from({ length: 10 }, (_, i) => senderControl(original, i - 4));
+    assert.equal(new Set(range).size, 10);
+    assert.ok(range.every((c) => /^\d{9}$/.test(c) && Number(c) > 0));
+    assert.equal(range[4], original);
+  }
+});

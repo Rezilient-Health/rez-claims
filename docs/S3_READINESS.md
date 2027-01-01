@@ -179,3 +179,26 @@ flowchart TD
 ```
 
 Run `node --test scripts/synthetic-exchange.test.mjs` for offline verification. Retain the separate correction digest returned by `recordCorrection` and check it with `verifyCorrection`. A partial write requires inspection of the pinned versions before any recovery. Do not overwrite an existing attempt. The prior 277CA remains a rejection and existing remittances remain unchanged. Intake acceptance gives no payment authority. The simulator does not close an Operations task or prove actual partner acceptance.
+
+### Reused control and corrected envelope
+
+Integration compares the sender, control and archive digest before processing claim content. This isolated profile uses TA1 rejection 025 for different files sharing an interchange control. FinThrive must confirm the actual rejection code, control reuse window and resend convention. Identical bytes follow duplicate review.
+
+```mermaid
+flowchart TD
+  A[Verify first mixed 837 and retained responses] --> B{Same sender and ISA13?}
+  B -->|No| C[Normal intake]
+  B -->|Yes| D{Same digest?}
+  D -->|Yes| E[Duplicate review]
+  D -->|No| F[Archive second file and issue rejection TA1 only]
+  F --> G[Integration requests a fresh sender control]
+  G --> H{Original rejection verified and only ISA13 and IEA02 changed?}
+  H -->|No| I[Integration holds resend and investigates records with Operations]
+  H -->|Yes| J[Verify new archive and TA1, 999 and 277CA]
+  J -->|Accepted| K[Verify eligibility separately]
+  J -->|Missing or inconsistent| I
+```
+
+Run `node --test scripts/synthetic-exchange.test.mjs` with the offline versioned store. Retain the original run ID and digest, the `recordCollision` rejection digest and the `recordResend` correction digest. `verifyResend` checks all three inventories. Preserve partial writes for investigation. The test sender reserves five controls immediately before the original for the negative TA1, corrected envelope and its three replies. Neither stage issues an 835, clears an Operations hold or authorizes payment. These tests do not contact FinThrive.
+
+On December 31, the isolated versioned S3 exchange passed separate readback for both correction paths on one professional and one institutional mixed file. Each had a distinct second file rejected for control reuse, a control-only resend, and a separate correction to the original identifier rejection. All four corrected files reached eligibility verification. The professional run retained its previously accepted test 835 and the institutional run retained its deferred status. The sender and pickup agent were simulated under one AWS test identity. Production correlation and partner acceptance remain open.

@@ -3,7 +3,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { buildTestRemittance, inspectEnvelope } from '@rez-claims/x12';
 import { exampleRemittance } from '@rez-claims/x12/examples';
-import { mixed837, reviewIntake, reviewCorrection } from './linked-intake.mjs';
+import {
+  mixed837,
+  reviewIntake,
+  reviewCorrection,
+  senderControl,
+  reviewSenderFile,
+} from './linked-intake.mjs';
 import { collect835 } from './partner-835.mjs';
 import { testClient, versionedTestFiles } from './synthetic-exchange.mjs';
 
@@ -300,7 +306,7 @@ async function correctionSource(client, scope, { id, digest }) {
     );
     const controls = (first, n) =>
       Array.from({ length: n }, (_, i) => ((Number(first) - 1 + i) % 999999999) + 1);
-    const used = controls(intake.original, 5);
+    const used = controls(senderControl(intake.original, 5), 10);
     if (
       !Number(interchange) ||
       controls(interchange, 4).some((c) => used.includes(c) || c === Number(control))
@@ -324,7 +330,14 @@ async function correctionSource(client, scope, { id, digest }) {
 }
 
 export async function recordCorrection(client, scope, source, bytes) {
-  const { paths, manifest, check } = await correctionSource(client, scope, source);
+  const context = await correctionSource(client, scope, source);
+  const correction = await storeIntake(client, scope, context, bytes);
+  const receipt = { id: source.id, digest: source.digest, correction };
+  await verifyCorrection(client, scope, receipt);
+  return receipt;
+}
+
+async function storeIntake(client, scope, { paths, manifest, check }, bytes) {
   const { replies, decision } = check(bytes);
   const { put, read, created } = versionedTestFiles(client, scope);
   const keys = paths.map((path) => 'rez-claims-demo/' + path);
@@ -341,19 +354,17 @@ export async function recordCorrection(client, scope, source, bytes) {
   }));
   const result = 'rez-claims-demo/' + manifest;
   await put(result, Buffer.from(JSON.stringify({ decision, evidence })));
-  const receipt = {
-    id: decision.id,
-    digest: decision.digest,
-    correction: created.get(result).digest,
-  };
-  await verifyCorrection(client, scope, receipt);
-  return receipt;
+  return created.get(result).digest;
 }
 
 export async function verifyCorrection(client, scope, receipt) {
-  const { paths, manifest, get, check, key } = await correctionSource(client, scope, receipt);
-  if (!/^[a-f0-9]{64}$/.test(receipt.correction)) throw Error('INVALID_CORRECTION_RECEIPT');
-  const { decision, evidence } = JSON.parse(await get(manifest, receipt.correction));
+  const context = await correctionSource(client, scope, receipt);
+  return (await readIntake(client, scope, context, receipt.correction)).decision;
+}
+
+async function readIntake(client, scope, { paths, manifest, get, check, key }, digest) {
+  if (!/^[a-f0-9]{64}$/.test(digest)) throw Error('INVALID_CORRECTION_RECEIPT');
+  const { decision, evidence } = JSON.parse(await get(manifest, digest));
   if (!Array.isArray(evidence) || evidence.length !== paths.length)
     throw Error('INVALID_CORRECTION_EVIDENCE');
   const files = [];
@@ -379,7 +390,7 @@ export async function verifyCorrection(client, scope, receipt) {
     )
   )
     throw Error('CORRECTION_INVENTORY_MISMATCH');
-  return decision;
+  return { decision, archive: files[1] };
 }
 
 export async function verify835(client, scope, id, digest) {
@@ -563,6 +574,70 @@ export async function followUp835(client, scope, ref, partner = collect835) {
   );
   await read(key);
   return { id, digest: ref.digest, receipts: [...(ref.receipts ?? []), created.get(key).digest] };
+}
+
+// Revalidate the original run and the pinned rejection before accepting a resend.
+// Different keys for the two stages preserve the failed submission and its TA1.
+async function senderContext(client, scope, { id, digest, collision }, retry) {
+  const { get, intake, summary } = await inspectDelivery(client, scope, id, digest);
+  if (!intake) throw Error('MISSING_CONTROL_OWNER');
+  const { form } = summary;
+  const control = intake.original;
+  const previous = { control, sha256: sha(mixed837(form, control)) };
+  function stage(resend) {
+    const suffix = resend ? 'resend' : 'collision';
+    const key = id + '-' + suffix;
+    return {
+      key,
+      get,
+      paths: intakeKeys(key).slice(0, resend ? 5 : 3),
+      manifest: 'processing/' + id + '/' + suffix + '.json',
+      check(bytes) {
+        const receipt = { size: bytes.length, sha256: sha(bytes) };
+        const { replies, ...result } = reviewSenderFile(bytes, receipt, form, id, previous, resend);
+        const parent = resend ? collision : digest;
+        return { replies, decision: { id, parent, form, ...result } };
+      },
+    };
+  }
+  if (!retry) return stage(false);
+  const { archive } = await readIntake(client, scope, stage(false), collision);
+  // Rebuild from the pinned archive, changing only the two envelope controls.
+  const rows = archive.toString().split('~');
+  const isa = rows[0].split('*');
+  isa[13] = senderControl(control);
+  rows[0] = isa.join('*');
+  rows[rows.length - 2] = 'IEA*1*' + isa[13];
+  const expected = Buffer.from(rows.join('~'));
+  const context = stage(true);
+  return {
+    ...context,
+    check(bytes) {
+      if (!bytes.equals(expected)) throw Error('RESEND_ARCHIVE_MISMATCH');
+      return context.check(bytes);
+    },
+  };
+}
+
+export async function recordCollision(client, scope, { id, digest }, bytes) {
+  const context = await senderContext(client, scope, { id, digest }, false);
+  const collision = await storeIntake(client, scope, context, bytes);
+  await readIntake(client, scope, context, collision);
+  return { id, digest, collision };
+}
+
+export async function recordResend(client, scope, { id, digest, collision }, bytes) {
+  const source = { id, digest, collision };
+  const context = await senderContext(client, scope, source, true);
+  const resend = await storeIntake(client, scope, context, bytes);
+  const receipt = { ...source, resend };
+  await verifyResend(client, scope, receipt);
+  return receipt;
+}
+
+export async function verifyResend(client, scope, receipt) {
+  const context = await senderContext(client, scope, receipt, true);
+  return (await readIntake(client, scope, context, receipt.resend)).decision;
 }
 
 if (import.meta.main) {
