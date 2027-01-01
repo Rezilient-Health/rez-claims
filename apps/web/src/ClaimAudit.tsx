@@ -1,4 +1,4 @@
-import { issueName, referralStatus } from './claimTasks.js';
+import { approvalRoute, issueName, referralStatus } from './claimTasks.js';
 import { ApprovalRecovery, handoffOnly, HandoffEvidence } from './ApprovalRecovery.js';
 import { CommandAlert } from './CommandAlert.js';
 import { planReasons, matchesTimeline } from '@rez-claims/contracts';
@@ -646,7 +646,8 @@ export function ClaimAudit(props: Source & { control?: { open: boolean; setOpen:
   );
 }
 
-export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, error, refresh, assisted }: {
+export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, error, refresh, assisted, route }: {
+  route?: ((stage:'LEAD'|'AUDIT_ADMIN')=>void) | undefined;
   batch: string;
   assisted: boolean;
   claim: LocalRuns[number]['claims'][number];
@@ -682,10 +683,10 @@ export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, er
     {checking ? 'Checking records…' : 'Recheck records'}
   </button>;
   return <section className="approval-review" tabIndex={-1} role="alert" aria-label="Approval audit conflict">
-    <ApprovalRecovery batch={batch} assisted={assisted} claim={claim} role={role} inspect={inspect}>
+    <ApprovalRecovery route={route} disabled={disabled} batch={batch} assisted={assisted} claim={claim} role={role} inspect={inspect}>
     {sent ? <>
       {checkButton}
-      <p role="status">Flagged for Operations · {new Date(sent).toLocaleString()}</p>
+      <p role="status">{approvalRoute(claim) ? 'Routed' : 'Flagged for Operations'} · {new Date(approvalRoute(claim)?.at ?? sent).toLocaleString()}</p>
 
     </> : role !== 'finance' ? <p>Finance owns this review and can flag missing records for Operations.</p>
       : error ? <>

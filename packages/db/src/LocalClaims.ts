@@ -3264,7 +3264,7 @@ export function createLocalClaims(
             remit: c.remit_state,
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             // A present empty history advertises handoff support to newer clients.
-            ...(c.exchangeReferrals || c.acknowledgmentIssue || c.missingAcceptance ||
+            ...(c.exchangeReferrals || c.approvalAuditIssue || c.acknowledgmentIssue || c.missingAcceptance ||
                 c.referenceIssues?.includes('SUBMISSION_MISMATCH')
               ? { exchangeReferrals: c.exchangeReferrals ?? [] } : {}),
             ...(c.auditReferredAt ? { auditReferredAt: c.auditReferredAt } : {}),

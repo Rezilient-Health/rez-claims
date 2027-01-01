@@ -1,4 +1,4 @@
-import { exchangeReview, issueName, referralStatus } from './claimTasks.js';
+import { approvalRoute, exchangeReview, issueName, referralStatus } from './claimTasks.js';
 import { financeOrganizations } from '@rez-claims/contracts';
 import { FinanceSelection } from './FinanceSelection.js';
 import { PayerFunding } from './PayerFunding.js';
@@ -280,8 +280,10 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const data = index.data;
   const rows = data?.rows ?? [];
   const referrals = tab !== 'Overview' ? [] : rows.flatMap(row => {
+    const followUp = approvalRoute(row);
     const items = row.approvalAuditIssue && row.auditReferredAt
-      ? [{row, at:row.auditReferredAt, label:'Review approval evidence', from:'Flagged by Finance'}] : [];
+      ? [{row, at:followUp?.at ?? row.auditReferredAt, label:'Review approval evidence',
+          from:followUp ? referralStatus[followUp.stage] : 'Flagged by Finance'}] : [];
     if (row.exchangeReferrals?.length) for (const task of claimTasks(row)) {
       const step = task.operationsReferral && exchangeReview(row,task.title)?.current;
       if (step) items.push({row, at:step.at, label:issueName[step.issue], from:referralStatus[step.stage]});

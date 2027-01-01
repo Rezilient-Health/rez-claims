@@ -357,12 +357,16 @@ export function investigationStep(title: string, reasons: readonly string[]) {
 
 type Row = CaseRow | LocalRuns[number]['claims'][number];
 export const issueName = {
-  SOURCE:'Original 837', INTAKE:'Intake acknowledgment', ACCEPTANCE:'835 acceptance',
+  APPROVAL:'Approval audit', SOURCE:'Original 837', INTAKE:'Intake acknowledgment', ACCEPTANCE:'835 acceptance',
 };
 export const referralStatus = {
-  OPERATIONS:'Operations review', LEAD:'Operations lead review',
+  AUDIT_ADMIN:'Audit administrator review', OPERATIONS:'Operations review', LEAD:'Operations lead review',
   INTEGRATION:'Integration follow-up', REQUESTED:'Awaiting FinThrive', RECEIVED:'Response to verify',
 };
+
+export function approvalRoute(row:Row) {
+  return row.exchangeReferrals?.find(r=>r.issue==='APPROVAL' && r.receipt===row.receipt && r.version===row.version);
+}
 
 export function exchangeReview(row:Row, title:string) {
   const issue:ExchangeReferral['issue'] | undefined =

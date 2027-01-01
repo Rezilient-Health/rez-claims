@@ -165,8 +165,8 @@ export function canReviewPricingReturn(
     singleZeroService(review);
 }
 const referralFields = {
-  issue: z.enum(['SOURCE','INTAKE','ACCEPTANCE']),
-  stage: z.enum(['OPERATIONS','INTEGRATION','REQUESTED','RECEIVED','LEAD']),
+  issue: z.enum(['SOURCE','INTAKE','ACCEPTANCE','APPROVAL']),
+  stage: z.enum(['OPERATIONS','INTEGRATION','REQUESTED','RECEIVED','LEAD','AUDIT_ADMIN']),
   receipt: z.uuid(),
   version: z.int().nonnegative(),
   document: z.uuid().nullable(),
@@ -176,6 +176,7 @@ export const ExchangeReferral = z.strictObject({ ...referralFields, audit: z.uui
 export type ExchangeReferral = z.infer<typeof ExchangeReferral>;
 export function referralSteps(stage?: ExchangeReferral['stage']): ExchangeReferral['stage'][] {
   switch(stage) {
+    case 'AUDIT_ADMIN': return [];
     case 'OPERATIONS': return ['INTEGRATION','LEAD'];
     case 'INTEGRATION': return ['REQUESTED','LEAD'];
     case 'REQUESTED': return ['RECEIVED','LEAD'];

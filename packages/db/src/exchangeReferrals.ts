@@ -1,5 +1,6 @@
 import { ExchangeReferral, referralSteps, type LocalCommand } from '@rez-claims/contracts';
 import { Prisma } from './generated/prisma/client.js';
+import { bankFindings } from './bankEvidence.js';
 import { responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues } from './acknowledgmentEvidence.js';
 import { changedSources } from './originalSubmission.js';
@@ -29,7 +30,9 @@ export async function exchangeHistory(tx: Tx, ids?: string[]) {
 export async function recordReferral(tx:Tx, cmd:Command, batch:string,
   employee:{ employee_id?:string; employee_role?:string }) {
   const {id,issue,stage,receipt,version,document,reference,previous} = cmd;
-  const valid = issue === 'SOURCE' ? (await changedSources(tx,batch,[id])).has(id)
+  const approval = issue==='APPROVAL' ? await bankFindings(tx,{claim:id}) : undefined;
+  const valid = approval ? approval.approvalAudit.has(id) && approval.auditReferrals.has(id)
+    : issue === 'SOURCE' ? (await changedSources(tx,batch,[id])).has(id)
     : issue === 'INTAKE' ? (await acknowledgmentIssues(tx,[batch],[id])).has(id)
     : (await responseIssues(tx,{claim:id})).get(id)?.missingAcceptance;
   const files = issue === 'ACCEPTANCE'
@@ -37,7 +40,10 @@ export async function recordReferral(tx:Tx, cmd:Command, batch:string,
   if (!valid || document !== (files.length===1 ? files[0]!.id : null)) throw Error('STALE');
   const last = (await exchangeHistory(tx,[id])).get(id)?.find(e =>
     e.issue===issue && e.version===version && e.receipt===receipt && e.document===document);
-  if ((last?.audit ?? null)!==previous || !referralSteps(last?.stage).includes(stage) ||
+  const allowed = approval
+    ? (stage==='LEAD' || stage==='AUDIT_ADMIN') && stage!==last?.stage
+    : referralSteps(last?.stage).includes(stage);
+  if ((last?.audit ?? null)!==previous || !allowed ||
       (stage==='REQUESTED' || stage==='RECEIVED') !== !!reference) throw Error('STALE');
   const audit = await tx.audit_events.create({data:{
     ...employee,actor:'simulated operations',entity:'local_claim',entity_id:id,

@@ -105,8 +105,6 @@ jobs:
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/employer-history.mjs
       - if: steps.scope.outputs.full == 'true'
-        run: node scripts/line-proposal-drill.mjs
-      - if: steps.scope.outputs.full == 'true'
         run: node scripts/schedule-drill.mjs
       - if: steps.scope.outputs.browser == 'true'
         name: Install Chromium for browser checks
@@ -161,6 +159,8 @@ jobs:
         run: node scripts/managed-processing.mjs && node scripts/provider-review-browser.mjs
       - if: steps.scope.outputs.plans == 'true'
         run: node scripts/plan-manager-browser.mjs && node scripts/plan-approval-drill.mjs && node scripts/roster-freshness-browser.mjs && node scripts/copay-browser.mjs
+      - if: steps.scope.outputs.full == 'true'
+        run: node scripts/line-proposal-drill.mjs
       - if: steps.scope.outputs.full == 'true'
         run: node scripts/supporting-evidence.mjs
       - if: steps.scope.outputs.full == 'true'

@@ -1,3 +1,4 @@
+import { approvalRoute, referralStatus } from './claimTasks.js';
 import { useQuery } from '@tanstack/react-query';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { Draft } from './RecoveryOptions.js';
@@ -62,7 +63,9 @@ export function HandoffEvidence({claim}: {claim: Claim}) {
   </div>;
 }
 
-export function ApprovalRecovery({ batch, claim, role, inspect, assisted, children }: {
+export function ApprovalRecovery({ batch, claim, role, inspect, assisted, children, route, disabled }: {
+  route?: ((stage:'LEAD'|'AUDIT_ADMIN')=>void) | undefined;
+  disabled:boolean;
   children: React.ReactNode;
   batch:string;
   assisted: boolean;
@@ -95,6 +98,17 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
       }
     },
   });
+  const current = approvalRoute(claim);
+  const destination = step==='missing' ? 'LEAD' : 'AUDIT_ADMIN';
+  if (sent && current && step==='summary') return <>
+    <h3>{referralStatus[current.stage]}</h3>
+    <p>{current.stage==='LEAD' ? 'The Operations lead must decide how to recover missing or conflicting evidence.'
+      : 'The audit administrator must verify the original signatures and correct any missing links.'} {holdMessage(claim)}</p>
+    {reviewing ? <>
+      {children}
+      <button type="button" className="claim-button" onClick={()=>setStep('search')}>Review evidence again</button>
+    </> : <Link className="claim-button operations-referral" to="/operations?tab=Overview&view=All+teams#referrals">View Operations queue</Link>}
+  </>;
   const queueLink = <Link className="claim-button operations-referral" to="/operations?tab=Overview&view=All+teams#referrals">View Operations queue</Link>;
   if (handoffOnly(claim) && !reviewing && sent) return <>
     <h3>Flagged for Operations</h3>
@@ -134,11 +148,24 @@ export function ApprovalRecovery({ batch, claim, role, inspect, assisted, childr
     <h3>{step === 'missing' ? 'Escalate to the Operations lead' : 'Request audit administrator review'}</h3>
     <p>{step === 'missing'
       ? 'No verified resolution is available. Request a decision on a new review. Keep the hold in place.'
-      : 'Send this request through the approved internal channel. Recheck after correction.'}</p>
+      : route ? 'Ask the audit administrator to validate the original records and restore missing links.'
+        : 'Send this request through the approved internal channel. Recheck after correction.'}</p>
+    {route && reviewing && sent && (current?.stage===destination
+      ? <p role="status">Already assigned for this review.</p>
+      : <>
+        <p>This updates the Operations queue only. No message will be sent.</p>
+        <button type="button" className="claim-button primary" disabled={disabled}
+          onClick={()=>route(destination)}>{destination==='LEAD' ? 'Flag for Operations lead' : 'Flag for audit administrator'}</button>
+      </>)}
+    <details open={!route}>
+      <summary>Internal follow-up draft</summary>
+      <div>
       <Draft owner="Operations" path={{evidence:records,next:'Verify the original records.',
         escalation:'Claim ' + claim.id.slice(0,8).toUpperCase() + ' · ' + (step==='request'
           ? 'Audit administrator, please validate the original records and confirm whether the links can be restored.'
           : 'Operations lead, please review the missing or conflicting evidence and authorize a new review if appropriate. Keep payment and 835 on hold.')}}/>
+      </div>
+    </details>
     <button className="claim-button" onClick={() => setStep(step === 'missing' ? 'search' : 'found')}>Back</button>
   </>;
   const total = claim.review?.total;

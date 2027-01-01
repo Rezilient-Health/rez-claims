@@ -11,6 +11,7 @@ import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
 import { TaskPanel, RoleStep } from './TaskPanel.js';
+import { approvalRoute } from './claimTasks.js';
 import { handoffOnly } from './ApprovalRecovery.js';
 import { ApprovalReview, ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
@@ -999,7 +1000,11 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                     className={'next-step ' + (c.approvalAuditIssue || rejection ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
                   >
                     {c.approvalAuditIssue ? <ApprovalReview batch={batch.id}
-                      key={[c.id, c.version, role, c.auditReferredAt].join('/')}
+                      key={[c.id, c.version, role, c.auditReferredAt, approvalRoute(c)?.audit].join('/')}
+                      route={c.exchangeReferrals && !batch.s3Demo && (role==='admin' || role==='sandbox')
+                        ? stage=>mutation.mutate({id:c.id,receipt:c.receipt,version:c.version,action:'refer_exchange',
+                            stage,issue:'APPROVAL',confirmed:true,document:null,previous:approvalRoute(c)?.audit??null})
+                        : undefined}
                       claim={c} role={role} inspect={() => setAuditClaim(c.id)}
                       disabled={mutation.isPending || query.isError || session.isError}
                       assisted={assistance.enabled && !batch.s3Demo}

@@ -8,10 +8,12 @@ export type Handoff = {
   failed:boolean;
 };
 const actions = {
+  AUDIT_ADMIN:'Refer to audit administrator',
   OPERATIONS:'Flag for Operations', LEAD:'Escalate to Operations lead',
   INTEGRATION:'Route to Integration', REQUESTED:'Record external request', RECEIVED:'Record response',
 };
 const descriptions = {
+  AUDIT_ADMIN:'The audit administrator must validate the signed records before recovery.',
   OPERATIONS:'Operations will check the original records. This keeps the hold in place.',
   LEAD:'The Operations lead must investigate the unresolved evidence. The hold stays in place.',
   INTEGRATION:'Integration will verify the exchange and decide whether to contact FinThrive. Nothing is sent.',
