@@ -17,11 +17,13 @@ type Scope = {
 };
 // A case can escalate once, either before proposing an adjustment or
 // after a decline. An authorization or no-change closure ends the decision path.
+const referral = (decision: string) => decision === 'ESCALATE' || decision === 'APPEAL';
 const successors: Record<string, string[]> = {
-  OPEN: ['ESCALATE', 'PROPOSE', 'NO_CHANGE'],
+  OPEN: ['ESCALATE', 'APPEAL', 'PROPOSE', 'NO_CHANGE'],
+  APPEAL: ['PROPOSE', 'NO_CHANGE'],
   ESCALATE: ['PROPOSE', 'NO_CHANGE'],
   PROPOSE: ['DECLINE', 'AUTHORIZE'],
-  DECLINE: ['ESCALATE', 'NO_CHANGE'],
+  DECLINE: ['ESCALATE', 'APPEAL', 'NO_CHANGE'],
 };
 
 
@@ -58,7 +60,7 @@ export async function disputeHistory(tx: Prisma.TransactionClient, scopes: Scope
       FROM local_schedule_tasks t JOIN audit_events a
         ON a.entity = 'schedule_task' AND a.entity_id = t.id
       WHERE t.receipt_id = ANY(${receipts}::uuid[])
-        AND ((a.action IN ('DISPUTE','DISPUTE_ESCALATE','DISPUTE_NO_CHANGE',
+        AND ((a.action IN ('DISPUTE','DISPUTE_ESCALATE','DISPUTE_APPEAL','DISPUTE_NO_CHANGE',
           'DISPUTE_PROPOSE','DISPUTE_AUTHORIZE','DISPUTE_DECLINE') AND NOT EXISTS (
           SELECT 1 FROM local_dispute_events d
           JOIN local_schedule_reviews r ON r.task_id = d.request_id AND r.outcome = 'DISPUTE'
@@ -120,7 +122,10 @@ export async function disputeHistory(tx: Prisma.TransactionClient, scopes: Scope
             (prev?.event.employee_id === event.employee_id || !isDeepStrictEqual(prev?.adjustment, e.adjustment))) ||
           (e.decision === 'AUTHORIZE' && prev?.task_id !== e.task_id))
         invalid.add(key);
-      if (e.decision === 'ESCALATE') escalator = event.employee_id;
+      if (referral(e.decision)) {
+        if (escalator) invalid.add(key);
+        escalator = event.employee_id;
+      }
     }
     if (events.at(-1)?.decision !== 'NO_CHANGE') active.set(key, review);
   }
@@ -147,12 +152,13 @@ export async function decideDispute(
     current.task_id !== cmd.requestId ||
     current.dispute_events.length !== cmd.sequence ||
     !successors[current.dispute_events.at(-1)?.decision ?? '']?.includes(cmd.decision) ||
-    current.dispute_events.some((e) => e.reference === cmd.reference || e.decision === cmd.decision)
+    current.dispute_events.some((e) => e.reference === cmd.reference || e.decision === cmd.decision ||
+      (referral(e.decision) && referral(cmd.decision)))
   )
     throw Error('STALE_REVIEW');
   if (
     current.dispute_events.some(
-      (e) => e.decision === 'ESCALATE' && e.event.employee_id === actor.employeeId,
+      (e) => referral(e.decision) && e.event.employee_id === actor.employeeId,
     )
   )
     throw Error('INDEPENDENT_REVIEW_REQUIRED');

@@ -10,7 +10,9 @@ Shape -->|Yes| Repair[Hold for source verification before pricing or original li
 Repair --> F
 Shape -->|No| SCOPE{Statement in header and service dates and controls after the corresponding service?}
 SCOPE -->|No| Repair
-SCOPE -->|Yes| Ref{Each supplied REF 6R nonblank, once per line and unique within the claim?}
+SCOPE -->|Yes| Header{Original F8 control confined to claim header outside entity, coverage and service loops?}
+Header -->|No| Repair
+Header -->|Yes| Ref{Each supplied REF 6R nonblank, once per line and unique within the claim?}
 Ref -->|No| Repair
 Ref -->|Yes or omitted| E{Complete and balanced?}
 E -->|No| F[Operations requests corrected evidence]
@@ -38,6 +40,12 @@ S --> P[Human verifies evidence before disposition]
 L --> P
 M --> P
 N --> P
+P -->|Dispute opened| Case[Record reason, evidence, amount, owner and deadline]
+Case -->|Appeal received or internal escalation| Independent[Another team member reviews the evidence]
+Independent -->|No change| Closed[Close dispute only. Payment stays held]
+Independent -->|New verified adjustment| Proposal[Finance proposes a correction for independent authorization]
+Proposal -->|Declined| Held[Keep hold. Never reuse a declined proposal]
+Proposal -->|Approved| Stage[Stage internally only. No payment or outbound release]
 F --> Q[Resume on corrected evidence]
 H --> Q
 Q --> D

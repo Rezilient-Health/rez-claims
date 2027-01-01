@@ -254,6 +254,21 @@ test('professional and institutional corrections require a one-to-one scoped F8 
         );
       }
       const source = file(prefix + '-' + kind).toString();
+      // A provider's reference must never become the payer claim control.
+      const provider = prefix === 'P' ? '82' : '71';
+      const providerLoop = 'NM1*' + provider + '*1*TEST*PROVIDER****XX*0000000006~';
+      const scoped = source
+        .replace('REF*F8*SYN-ORIGINAL~', '')
+        .replace('LX*1~', providerLoop + 'REF*F8*SYN-ORIGINAL~LX*1~')
+        .replace(/SE\*(\d+)\*/, (_, count) => 'SE*' + (Number(count) + 1) + '*');
+      const [foreignProvider] = inspectTestSubmissions(Buffer.from(scoped));
+      assert.deepEqual(foreignProvider.prior, []);
+      assert.ok(foreignProvider.issues.includes('MISPLACED_ORIGINAL_CONTROL'));
+      assert.equal(correctionReview(foreignProvider, policy, [h]).step, 'VERIFY_SOURCE');
+      const valid = source.replace('LX*1~', providerLoop + 'LX*1~')
+        .replace(/SE\*(\d+)\*/, (_, count) => 'SE*' + (Number(count) + 1) + '*');
+      const [withProvider] = inspectTestSubmissions(Buffer.from(valid));
+      assert.equal(correctionReview(withProvider, policy, [h]).original, h.claimId);
       const otherPayer = source
         .replace('REF*F8*SYN-ORIGINAL~', '')
         .replace('LX*1~', 'SBR*S*18*SYN-OTHER~REF*F8*SYN-ORIGINAL~LX*1~')

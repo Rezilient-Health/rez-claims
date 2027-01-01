@@ -1,5 +1,9 @@
 # Claims build goal
 
+**January 1 · Phase 9 · Local validation** · [Reconciliation, corrections and appeals](PHASE_09.md) covers the original 837, prior payment, dispute decisions and separate HB and PB posting evidence. WakeMed import and Cash Management evidence, adjustment authority and workflow approvals remain open.
+
+[Finance settings #503](https://github.com/Rezilient-Health/rez-claims/pull/503) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/53206771917). The existing [transfer hold](PAYMENT_REHEARSAL.md#rejected-stripe-sandbox-transfer) still requires the original rejection log. Reporting and service deadlines follow Phase 9 verification.
+
 [Phase 8 exchange evidence and open decisions](PHASE_08.md) · December 31, 2026
 
 [Platform readiness and acceptance evidence](PLATFORM_READINESS.md)

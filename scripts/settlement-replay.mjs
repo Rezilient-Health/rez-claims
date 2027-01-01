@@ -208,6 +208,28 @@ await sandbox(async ({ url, db }) => {
       // The history and bank can agree with each other but identify a different
       // claim than the archived assignment for this same payer control.
       const verified = histories.get(id);
+      // Do not reuse an earlier settled comparison if later evidence is incomplete.
+      for (const [state, remit, reason] of [
+        ['PENDING', 'SENT', 'CHECK_PENDING_PAYMENT'],
+        ['RETURNED', 'ACKNOWLEDGED', 'RECONCILE_RETURN'],
+        ['SETTLED', 'SENT', 'AWAIT_ACKNOWLEDGMENT'],
+        ['NONE', 'ACKNOWLEDGED', 'MATCH_BANK_TRACE'],
+      ]) {
+        const changed = structuredClone(verified);
+        changed.history[0].payment = state;
+        changed.history[0].remit = remit;
+        changed.settlement.acknowledged = remit === 'ACKNOWLEDGED';
+        changed.settlement.bank = state === 'NONE' ? null : { state, trace, amount };
+        histories.set(id, changed);
+        const { evidence } = await repeat();
+        assert.equal(evidence.owner, 'finance');
+        assert.equal(evidence.followup, reason);
+        assert.equal(evidence.exposure.bank, state === 'NONE' ? null : state);
+        assert.equal(evidence.exposure.paid, amount);
+        assert.ok(!evidence.exposure.adjustment && !evidence.exposure.chain);
+        assert.ok(!evidence.replacement && !evidence.unpaidVoid);
+        await assert.rejects(workspace.command(pricing, command), /STALE_REVIEW/);
+      }
       const conflicting = structuredClone(verified);
       const other = original + '-OTHER';
       conflicting.history[0].claimId = other;

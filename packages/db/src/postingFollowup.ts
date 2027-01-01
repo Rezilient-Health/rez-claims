@@ -88,6 +88,7 @@ export function postingFollowup(
     // distinct events. Replaying the original posting cannot clear a reversal.
     type Line = (typeof first.evidence.lines)[number];
     const events = new Map<string, Line>();
+    const released = new Set<string>();
     const active = new Map<number, string>();
     const reversed = new Map<string, string>();
     const reversals: { line: number; originalCents: number | null }[] = [];
@@ -95,11 +96,25 @@ export function postingFollowup(
     // Check in both directions, including a later source reusing a past event.
     const sources = new Set(history.map((report) => report.source.toLowerCase()));
     const reserved = new Set(sources);
+    // An amended report can repeat a milestone only with the same meaning.
+    const milestones = new Map<string, string>();
+    for (const report of history) {
+      for (const [kind, entry] of [['import', report.epicImport], ['release', report.cashRelease]] as const) {
+        if (!entry) continue;
+        const id = entry.reference.toLowerCase();
+        const key = JSON.stringify([kind, postingTimeKey(entry.at), 'status' in entry ? entry.status : null,
+          kind === 'release' ? report.epicImport?.reference.toLowerCase() : null]);
+        if ((milestones.has(id) && milestones.get(id) !== key) || sources.has(id))
+          throw Error('REUSED_POSTING_EVENT');
+        milestones.set(id, key);
+        reserved.add(id);
+      }
+    }
     for (const report of history) {
       for (const line of report.lines) {
         if (!line.workqueue) continue;
         const queue = line.workqueue.toLowerCase();
-        if (sources.has(queue)) throw Error('REUSED_POSTING_EVENT');
+        if (sources.has(queue) || milestones.has(queue)) throw Error('REUSED_POSTING_EVENT');
         reserved.add(queue);
       }
     }
@@ -116,6 +131,7 @@ export function postingFollowup(
           (existing && (active.get(line.line) !== id || !isDeepStrictEqual(existing, line)))
         )
           throw Error('REUSED_POSTING_EVENT');
+        if (report.cashRelease) released.add(id);
         incoming.set(id, line);
         if (!line.reversalOf || existing) continue;
         const target = line.reversalOf.toLowerCase();
@@ -135,7 +151,7 @@ export function postingFollowup(
           line: line.line,
           // A disputed amount is observable but cannot substantiate a reversal.
           originalCents:
-            original && !original.workqueue && line.line <= first.lines.length ? original.posted : null,
+            original && released.has(target) && !original.workqueue && line.line <= first.lines.length ? original.posted : null,
         });
       }
       for (const [id, line] of incoming) {
@@ -191,6 +207,7 @@ export function postingFollowup(
           ...(reversals.length && { reversals }),
           source837,
           source835: current.evidence.digest,
+          stage: current.stage,
           billing: current.evidence.billing,
           lines: current.lines.filter((line) => !line.matched).map((line) => line.line),
           unlinked: current.unlinked.length,

@@ -15,7 +15,7 @@ Search by role, action key or ticket. Approval applies only to the matching diag
 | [Claim review and payment](#claims) | Finance · Rate review → Claims Review → Finance | 657a133cbe49 pending |
 | [Integration routes](#exchange) | Administrator → Integrations | fb6b681924cb pending |
 | [837 intake and validation](#intake) | FinThrive → Integrations → Claims Operations | 463dd7ae2661 pending |
-| [837 claim types and routing](#submission) | Integrations → Claims Operations → Claims Review | 368f48f8ebe4 pending |
+| [837 claim types and routing](#submission) | Integrations → Claims Operations → Claims Review | d9679e65731b pending |
 | [Duplicate investigation](#duplicates) | Integrations → Claims Review | dffaf18d85b0 pending |
 | [Enrollment and patient identity](#enrollment) | Administrator → Benefits → Claims Review | 89f0c7ef7fbe pending |
 | [Provider roster correction](#provider) | Claims Review → Benefits | 25af244bc467 pending |
@@ -29,7 +29,7 @@ Search by role, action key or ticket. Approval applies only to the matching diag
 | [Payment authorization and funding](#funding) | Claims Review → Integration and Finance → Finance approver | 9030e00b8932 pending |
 | [835 delivery and response](#remit) | Finance → Integrations → Claims Operations | 6a5976697f55 pending |
 | [Settlement, reconciliation and returns](#settlement) | Finance | 0252a70e9a53 pending |
-| [Epic posting and financial review](#posting) | Finance | be9a125dfec8 pending |
+| [Epic posting and financial review](#posting) | Finance | 6445d7489130 pending |
 | [Queue ownership and service clocks](#service-clock) | Claims Operations → Team owner | 1a8d7b225a5e pending |
 | [Reporting access and evidence](#reporting) | Internal reviewer → Reporting team → Authorized reviewer | 7681e76491b3 pending |
 | [Partner certification](#certification) | Administrator → Integrations → Test owner | 53e90d384a3b pending |

@@ -424,6 +424,8 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
               billing: expected.billing,
               bankReference: receipt.reference,
               document: doc.id,
+              epicImport: { reference: randomUUID(), at: doc.sentAt, status: 'ACCEPTED' },
+              cashRelease: { reference: randomUUID(), at: new Date().toISOString() },
               digest: doc.sha256,
               source: randomUUID(),
               observedAt: new Date().toISOString(),
@@ -454,6 +456,31 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
             const run = await snapshot();
             assert.equal(compareLocalClose(run, grant).route, 'REQUEST_POSTING');
             assert.equal(compareLocalClose(run, grant, posting).route, 'FINANCE_SIGN_OFF');
+            const rejected = { ...posting.epicImport, status: 'REJECTED' };
+            for (const [stage, patch] of [
+              ['IMPORT_PENDING', { epicImport: undefined, cashRelease: undefined }],
+              ['IMPORT_REJECTED', { epicImport: rejected, cashRelease: undefined, lines: [] }],
+              ['RELEASE_PENDING', { cashRelease: undefined }],
+            ]) {
+              const report = { ...posting, ...patch };
+              const gap = compareLocalClose(run, grant, report);
+              assert.equal(gap.stage, stage);
+              assert.equal(gap.route, 'FINANCE_DISPUTE');
+              const position = postingPosition(run, [{ grant, posting: report }]);
+              assert.equal(position.totals.posted, null);
+              assert.equal(position.followUp.matched, 0);
+              assert.equal(position.followUp.discrepancies, 1);
+            }
+            for (const patch of [
+              { epicImport: rejected },
+              { epicImport: undefined },
+              { cashRelease: { ...posting.cashRelease, reference: posting.epicImport.reference } },
+              { cashRelease: { ...posting.cashRelease, reference: posting.lines[0].event } },
+              { epicImport: { ...posting.epicImport, reference: posting.bankReference } },
+              { cashRelease: { ...posting.cashRelease, at: '2000-01-01T00:00:00Z' } },
+              { epicImport: { ...posting.epicImport, at: '2099-01-01T00:00:00Z' } },
+            ]) assert.throws(() => compareLocalClose(run, grant, { ...posting, ...patch }),
+              /INVALID_POSTING|POSTING_MISMATCH/);
             assert.equal(
               compareLocalClose(run, grant, {
                 ...posting,

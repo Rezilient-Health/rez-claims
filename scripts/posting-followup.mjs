@@ -47,6 +47,22 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
     sourceEmployer = 'SYN-OTHER';
     await assert.rejects(monitor(), /SERVICE_DENIED/);
     sourceEmployer = access.employer;
+    const rejectedImport = { ...posting, lines: [], cashRelease: undefined,
+      epicImport: { ...posting.epicImport, status: 'REJECTED' } };
+    for (const report of [rejectedImport, { ...posting, cashRelease: undefined }]) {
+      firstReport = report;
+      const [waiting] = await monitor();
+      assert.equal(waiting.resolved, false);
+      assert.equal(waiting.posting.posted, null);
+      assert.equal(ServiceBoard.safeParse([{ ...waiting, resolved: true }]).success, false);
+    }
+    firstReport = rejectedImport;
+    latest = { ...posting, source: randomUUID(), observedAt: reversal.observedAt };
+    await assert.rejects(monitor(), /REUSED_POSTING_EVENT/);
+    latest.epicImport = { ...posting.epicImport, reference: randomUUID() };
+    // A corrected case without any staff actions leaves the open queue.
+    assert.deepEqual(await monitor(), []);
+    latest = undefined;
     firstReport = reversal;
     const [held] = await monitor();
     assert.equal(held.posting.reversals[0].originalCents, null);
@@ -153,6 +169,20 @@ export async function verifyPostingCase({ url, db, root }, store, snapshot, gran
               await page.setViewportSize({ width, height: 900 });
               if (process.env.POSTING_SHOTS)
                 await panel.screenshot({ path: process.env.POSTING_SHOTS + width + '.png' });
+            }
+            for (const [report, message] of [
+              [rejectedImport, /Epic rejected the PB import/],
+              [{ ...posting, cashRelease: undefined }, /Request Cash Management release evidence/],
+            ]) {
+              firstReport = report;
+              await page.reload();
+              await panel.getByText(message).waitFor();
+              for (const width of [320, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                await checkPhonePanel(page, panel);
+                if (process.env.POSTING_SHOTS)
+                  await panel.screenshot({ path: process.env.POSTING_SHOTS + report.epicImport.status + width + '.png' });
+              }
             }
             firstReport = adjustmentOnly;
             await page.reload();
