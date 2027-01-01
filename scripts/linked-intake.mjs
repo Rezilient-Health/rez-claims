@@ -1,0 +1,167 @@
+// This test sender is independent of the remittance fixture and its approved amounts.
+import { testFiles, route } from './submission-fixtures.mjs';
+import {
+  encodeTestReply,
+  indexClaimArchive,
+  inspectTestSubmissions,
+  verifyTestReply,
+} from '@rez-claims/x12';
+
+const provider = '0000000006';
+const services = [
+  [
+    'SYN-A',
+    [
+      ['99283', 100, 'SYN-L1'],
+      ['71046', 70, 'SYN-L2'],
+    ],
+  ],
+  ['SYN-B', [['71046', 70, 'SYN-L2']]],
+  ['SYN-HOLD', [['99999', 50, 'SYN-L3']]],
+  ['SYN-REJECT', [['71046', 70, 'SYN-L4']]],
+];
+export function mixed837(form, control) {
+  if (!['837P', '837I'].includes(form) || !/^[0-9]{9}$/.test(control)) throw Error('TEST_ONLY');
+  const facility = form === '837I';
+  const source = testFiles.find((f) => f.name === (facility ? 'outpatient' : 'office')).text;
+  const [isa, gs, st, ...body] = source.replace('XX*SYN-PROVIDER', 'XX*' + provider).split('~');
+  const header = body.slice(
+    0,
+    body.findIndex((s) => s.startsWith('CLM*')),
+  );
+  const transactions = services.flatMap(([ref, lines], index) => {
+    const tx = String(index + 1).padStart(4, '0');
+    const total = lines.reduce((sum, line) => sum + line[1], 0);
+    const rows = [
+      ...header.map((s) =>
+        s.startsWith('BHT*')
+          ? 'BHT*0019*00*' + ref + '*20261218*1200*CH'
+          : ref === 'SYN-REJECT'
+            ? s.replace('****MI*SYN-SUB', '')
+            : s,
+      ),
+      'CLM*' + ref + '*' + total + '***' + (facility ? '13:A' : '11:B') + ':1*Y*A*Y*Y',
+      ...(facility ? ['DTP*434*RD8*20261208-20261208', 'CL1*1*1*01'] : []),
+      ...lines.flatMap(([code, amount, line], i) => [
+        'LX*' + (i + 1),
+        (facility ? 'SV2*0450*' : 'SV1*') +
+          'HC:' +
+          code +
+          '*' +
+          amount +
+          '*UN*1' +
+          (facility ? '' : '***1'),
+        'DTP*472*D8*20261208',
+        'REF*6R*' + line,
+      ]),
+    ];
+    return [st.replace('*0001*', '*' + tx + '*'), ...rows, 'SE*' + (rows.length + 2) + '*' + tx];
+  });
+  return Buffer.from(
+    [
+      isa.replace(isa.split('*')[13], control),
+      gs,
+      ...transactions,
+      'GE*4*1',
+      'IEA*1*' + control,
+      '',
+    ].join('~'),
+  );
+}
+
+export function reviewIntake(bytes, receipt, form, batch, timing, milestone) {
+  if (!['INITIATION', 'SETTLEMENT'].includes(timing) || !['INITIATED', 'SETTLED'].includes(milestone))
+    throw Error('TEST_MILESTONE');
+  const { interchange, entries } = indexClaimArchive(bytes, receipt, route);
+  if (
+    entries.length !== 4 ||
+    entries.some((e) => e.format !== form) ||
+    !bytes.equals(mixed837(form, interchange))
+  )
+    throw Error('SOURCE_MISMATCH');
+  const claims = inspectTestSubmissions(bytes);
+  const approved = new Map(batch.claims.map((c) => [c.reference, c]));
+  if (approved.size !== batch.claims.length || claims.length !== entries.length)
+    throw Error('INVENTORY_MISMATCH');
+  const due = timing === 'INITIATION' || milestone === 'SETTLED';
+  const decisions = claims.map((c, i) => {
+    if (
+      c.transaction !== i + 1 ||
+      c.issues.length ||
+      c.billingNpi !== provider ||
+      c.group !== 'SYN-GROUP'
+    )
+      throw Error('INTAKE_MISMATCH');
+    const common = { reference: c.reference, transaction: entries[i].transaction, billed: c.cents };
+    if (!c.subscriber) return { ...common, status: 'REJECTED_IDENTIFIER' };
+    if (c.lines.some((l) => l.code === '99999')) return { ...common, status: 'HOLD_MISSING_RATE' };
+    const allocation = approved.get(c.reference);
+    if (
+      !allocation ||
+      allocation.form !== form ||
+      allocation.payee !== 'SYN-PROVIDER' ||
+      allocation.billed !== c.cents ||
+      allocation.lines.length !== c.lines.length ||
+      allocation.lines.some((l, j) => {
+        const source = c.lines[j];
+        return (
+          l.reference !== source.control ||
+          l.procedure !== source.code ||
+          l.billed !== source.cents ||
+          String(l.units) !== source.units ||
+          source.unitBasis !== 'UN' ||
+          source.modifiers.length ||
+          (l.revenue ?? '') !== source.revenue ||
+          l.date.replaceAll('-', '') !== source.dates.join()
+        );
+      })
+    )
+      throw Error('ALLOCATION_MISMATCH');
+    approved.delete(c.reference);
+    return { ...common, status: due ? 'DUE' : 'AWAITING_SETTLEMENT', paid: allocation.paid };
+  });
+  if (approved.size || batch.amount !== decisions.reduce((sum, d) => sum + (d.paid ?? 0), 0))
+    throw Error('INVENTORY_MISMATCH');
+  const replies = [
+    { kind: 'TA1', reason: '000' },
+    {
+      kind: '999',
+      source: {
+        group: '1',
+        guide: entries[0].version,
+        transactions: entries.map((e) => ({ control: e.transaction })),
+      },
+    },
+    {
+      kind: '277CA',
+      batch: 'SYN-' + interchange,
+      claims: claims.map((c) => ({
+        reference: c.reference,
+        provider,
+        member: c.subscriber ? 'SYN-SUB' : '',
+        start: '20261208',
+        end: '20261208',
+        cents: c.cents,
+        status: c.subscriber ? 'accepted' : 'identifier',
+      })),
+    },
+  ].map((request, i) => {
+    const address = {
+      sender: 'SYN-PARTNER',
+      receiver: 'SYN-REZ',
+      senderGs: 'SYN-INBOX',
+      receiverGs: 'SYN-CLAIMS',
+      original: interchange,
+      date: '261218',
+      time: '1200',
+      generated: '202612181201',
+      control: String(((Number(interchange) + i) % 999999999) + 1).padStart(9, '0'),
+    };
+    return {
+      kind: request.kind,
+      bytes: Buffer.from(encodeTestReply(address, request)),
+      check: (actual) => verifyTestReply(actual, address, request),
+    };
+  });
+  return { decisions, replies };
+}
