@@ -9,8 +9,8 @@ const guidance={
   READY:'Confirm the employer and approved contacts before enabling the test inbox and outbox.',
   ACTIVE:'The test inbox and outbox are enabled. Each request still requires confirmation.',
 };
-const partner={REVENUE_INTEGRITY:'Revenue Integrity',FINTHRIVE:'FinThrive',ELIGIBILITY:'Eligibility',RATE_OWNER:'Rate owner',BANK:'Bank'};
-const issues={CODING:'Coding',SOURCE:'Source files',DELIVERY:'Delivery',COVERAGE:'Coverage',TERMS:'Terms',SETTLEMENT:'Settlement'};
+const partner={ROSTER_OWNER:'Roster owner',REVENUE_INTEGRITY:'Revenue Integrity',FINTHRIVE:'FinThrive',ELIGIBILITY:'Eligibility',RATE_OWNER:'Rate owner',BANK:'Bank'};
+const issues={PARTICIPATION:'Provider participation',CODING:'Coding',SOURCE:'Source files',DELIVERY:'Delivery',COVERAGE:'Coverage',TERMS:'Terms',SETTLEMENT:'Settlement'};
 
 export function CommunicationSetup({inbox,disabled,save,refresh}:{
   inbox:ScheduleInbox;disabled:boolean;save:(cmd:ConfigureMailbox)=>void;refresh:()=>void;

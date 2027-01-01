@@ -198,7 +198,10 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
       return destination;
     },
     onSuccess: async (result, command) => {
-      if (result || command.action === 'RECORD' || command.action === 'ACTIVATE') pick('');
+      const rosterRequest = role === 'benefits' && command.action === 'RECORD' &&
+        command.outcome === 'REQUEST_EVIDENCE' && query.data?.rows.some(row =>
+          row.taskId === command.taskId && row.participation);
+      if (result || (command.action === 'RECORD' && !rosterRequest) || command.action === 'ACTIVATE') pick('');
       choose('');
       const refreshed = await query.refetch();
       if (filter && 'taskId' in command) {
@@ -993,12 +996,12 @@ function RateEvidence({ row,save,disabled }: { row: ScheduleInbox['rows'][number
         <div>
           <b>
             {row.outcome === 'REQUEST_EVIDENCE'
-              ? 'Pricing · Awaiting signed terms'
+              ? 'Pricing · Signed terms request'
               : row.outcome === 'DISPUTE'
                 ? 'Pricing · Disputed terms'
                 : 'Pricing · Evidence needed'}
           </b>
-          <span>
+          {(!row.termsContact || row.termsContact.state==='NEW' || row.termsContact.state==='DRAFT') && <span>
             {source.basis === 'COMPETING'
               ? 'Ask the schedule owner which entry applies. Obtain written precedence and a corrected signed schedule.'
               : source.basis === 'APPLICABLE'
@@ -1008,7 +1011,7 @@ function RateEvidence({ row,save,disabled }: { row: ScheduleInbox['rows'][number
                     ? 'Request dated terms for the submitted revenue code from the schedule owner.'
                     : 'Ask the schedule owner for corrected terms covering this line.'
                   : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
-          </span>
+          </span>}
           {row.outcome === 'REQUEST_EVIDENCE' && (row.termsContact ?
             <SourceContact key={row.termsContact.context+'/'+row.termsContact.sequence}
               question={{terms:true,requestId:row.taskId,revision:row.revision,correction:false,
@@ -1301,7 +1304,11 @@ function ProviderFinding({
           ))}
         </details>
       ) : null}
-      {row.outcome ? (
+      {row.rosterContact && row.outcome==='REQUEST_EVIDENCE' ?
+        <SourceContact key={row.rosterContact.context+'/'+row.rosterContact.sequence}
+          question={{requestId:row.taskId,revision:row.revision,roster:true,correction:false,
+            line:'all',contact:row.rosterContact}} disabled={disabled} save={submit}/> :
+        row.outcome ? (
         <p>
           Request recorded. Benefits must obtain dated evidence from the roster owner. An
           administrator can activate the corrected revision for recheck. Payment remains on hold.

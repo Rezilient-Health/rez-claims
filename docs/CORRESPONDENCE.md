@@ -18,6 +18,10 @@ Integration reviews communication exceptions. Match the receipt to the original 
 
 Claims Review passes verified evidence to Pricing. Pricing checks the original request, dated source and current claim revision. A corrected 837 must arrive separately when needed. An email reply cannot replace an EDI acknowledgment, change the claim, authorize payment or prove posting.
 
+## Provider participation
+
+Benefits records the missing participation evidence, then asks the approved roster owner to verify all provider roles and service dates. The server rebuilds the comparison from the archived 837 and active roster before recording the request. A request for one employer cannot use another employer’s roster contact. If no approved test route exists, record a verified secure reference instead. Review the dated response before an administrator activates a revised roster. Recheck the full service period. Payment remains on hold during review.
+
 ## Signed schedule terms
 
 Finance staff in the Pricing role inspect the archived service line and request evidence when a rate is missing or competing entries require a precedence rule. The schedule owner receives a request for signed terms and effective dates through the approved channel. The test outbox uses only the employer’s dated rate-owner contact. Claims Review cannot submit this request, and the Revenue Integrity contact cannot substitute for the schedule owner.

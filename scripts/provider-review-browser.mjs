@@ -143,6 +143,10 @@ await browserSandbox(async ({ url, root, db }) => {
       });
     await addRoute(1, scope.location);
     const settings = {
+      testMailbox:{mailbox:'SYN-INBOX',contacts:[{
+        organization:scope.organization,group:scope.group,partner:'ROSTER_OWNER',issue:'PARTICIPATION',
+        recipient:'SYN-ROSTER',approval:randomUUID(),from:'2020-01-01',through:'2099-12-31',
+      }]},
       profiles,
       receipts: assignments,
       finance: {
@@ -178,6 +182,9 @@ await browserSandbox(async ({ url, root, db }) => {
         confirmed: true,
       });
     await activate(0);
+    const config=(await w.inbox(admin)).mailboxSetup;
+    await w.command(admin,{action:'CONFIGURE_MAILBOX',enable:true,confirmed:true,
+      fingerprint:config.fingerprint,sequence:config.sequence});
     const tick = managedTick(runtime, receipts, { readVerifiedArchive });
     await tick();
     const rows = async (who) => (await w.inbox(who)).rows;
@@ -247,8 +254,29 @@ await browserSandbox(async ({ url, root, db }) => {
         const request = proof.getByRole('button', { name: 'Record evidence request' });
         assert.ok(await request.isDisabled());
         await submitEvidence(request);
-        await panel.getByText(/Await a revised roster/).waitFor();
+        await panel.getByText(/Prepare the roster request/).waitFor();
+        const item=(await rows(benefits)).find(r=>r.taskId===claim.taskId);
+        assert.equal(item.rosterContact.recipient,'SYN-ROSTER');
+        const submit={action:'SUBMIT_TEST_REQUEST',requestId:claim.taskId,confirmed:true,
+          sequence:0,option:'STANDARD',context:item.rosterContact.context};
+        await assert.rejects(w.command(pricing,submit),/NOT_ALLOWED/);
+        const hash=assignments[0].sha256;
+        const originalBytes=files.get(hash);
+        files.delete(hash);
+        try {await assert.rejects(w.command(benefits,submit),/ARCHIVE_READ_FAILED/);}
+        finally {files.set(hash,originalBytes);}
+        await proof.getByText('Roster owner request template').click();
+        await proof.getByText(/Test recipient · SYN-ROSTER/).waitFor();
+        await inspect('contact');
+        await proof.getByRole('button',{name:'Save draft'}).click();
+        await panel.getByText('Continue the roster draft').waitFor();
+        await proof.getByText('Roster owner request template').click();
+        await submitEvidence(proof.getByRole('button',{name:'Submit to test outbox'}));
+        await panel.getByText('Await delivery confirmation').waitFor();
+        await proof.getByText(/Submitted to test outbox/).waitFor();
+        await assert.rejects(w.command(benefits,submit),/STALE_REVIEW/);
         await activate(1);
+        await assert.rejects(w.command(benefits,submit),/STALE_REVIEW/);
         await tick();
         await assert.rejects(w.command(benefits, confirm(claim)), /STALE_REVIEW/);
         await visit();
@@ -734,7 +762,7 @@ await browserSandbox(async ({ url, root, db }) => {
     );
     assert.deepEqual(
       actions.rows.map((r) => r.action),
-      ['REQUEST_EVIDENCE', 'CONFIRM_PROVIDER', 'CONFIRM_PROVIDER'],
+      ['REQUEST_EVIDENCE','SAVE_CONTACT_DRAFT','SUBMIT_TEST_REQUEST','CONFIRM_PROVIDER','CONFIRM_PROVIDER'],
     );
     await changeRate('P2', 1000);
     // Append faults after normal revocation. Each successive check fails earlier in the chain.

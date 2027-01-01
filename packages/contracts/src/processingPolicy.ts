@@ -331,6 +331,7 @@ export const ScheduleInbox = z.strictObject({
       steps: z.array(ScheduleStep),
       inspected: z.boolean(),
       termsContact:ContactView.optional(),
+      rosterContact:ContactView.optional(),
       rateEvidence: z
         .strictObject({
           line: key,

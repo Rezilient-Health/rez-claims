@@ -128,7 +128,8 @@ D -->|Original| PROV{Eligible for Pricing with a provisioned roster?}
 PROV -->|No| EDIT
 PROV -->|Yes| ROLE[Benefits completes provider roster correction]
 ROLE -->|Confirmed for this revision| EDIT
-ROLE -->|Evidence needed| FOLLOW
+ROLE -->|Evidence needed| ROSTERCONTACT[Benefits verifies roster owner and records dated participation request]
+ROSTERCONTACT --> FOLLOW
 EDIT{Service shape, code, modifiers, site, units and revenue valid?}
 EDIT -->|No| BAD[Hold for coding review and verify source or mapping]
 BAD --> NA

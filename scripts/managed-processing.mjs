@@ -974,7 +974,7 @@ await browserSandbox(async ({ url, db, root }) => {
             await confirm('Record finding');
             await panel.getByText(/Finding recorded/).waitFor();
             await expand(row);
-            await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
+            await panel.getByText(/Pricing · Signed terms request/).waitFor();
             if(missing){
               const contact=panel.locator('.coding-request');
               await contact.getByText('Schedule owner request template').click();
@@ -1430,7 +1430,7 @@ await browserSandbox(async ({ url, db, root }) => {
         await panel.getByText(/Finding recorded/).waitFor();
         await page.reload();
         await expand();
-        await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
+        await panel.getByText(/Pricing · Signed terms request/).waitFor();
         const template = panel.locator('.evidence-draft');
         await template.getByText('Schedule owner request template').click();
         assert.match(await template.innerText(), /signed precedence rule/);

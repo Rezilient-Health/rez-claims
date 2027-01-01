@@ -226,6 +226,28 @@ export function scheduleWorkspace(
       if (invalid.has(key) || !assignment || assignment.sha256!==archive || digest(assignment)!==assignmentHash) continue;
       sourceRequests.push({...request,terms:true});
     }
+    if (p.providerRoster) {
+      const roster=await tx.$queryRaw<Array<{requestId:string;receipt:string;ordinal:number;archive:string;
+        assignmentHash:string}>>`
+        SELECT t.id AS "requestId",t.receipt_id AS receipt,t.ordinal,f.sha256 AS archive,
+          t.evidence->>'assignmentHash' AS "assignmentHash"
+        FROM local_schedule_tasks t
+        JOIN inbound_files f ON f.receipt_id=t.receipt_id AND f.sha256=t.evidence->>'archive'
+        JOIN local_schedule_reviews r ON r.task_id=t.id AND r.confirmed AND r.outcome='REQUEST_EVIDENCE'
+        JOIN audit_events a ON a.id=r.event_id AND a.entity='schedule_task' AND a.entity_id=t.id
+          AND a.action=r.outcome AND a.actor='benefits' AND a.employee_role='benefits' AND a.employee_id IS NOT NULL
+        WHERE t.policy_hash=${digest(p)} AND t.revision=${p.revision} AND t.evidence->>'owner'='benefits'
+          AND t.evidence->>'organization'=${p.organization} AND t.evidence->>'group'=${p.group}
+          AND t.evidence#>>'{participation,version}'=${p.providerRoster.version}
+          AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id
+            AND n.ordinal=t.ordinal AND n.revision>t.revision)`;
+      for (const item of roster) {
+        const assignment=host.assignments?.get(item.receipt+'/'+item.ordinal);
+        if (!assignment || assignment.sha256!==item.archive || digest(assignment)!==item.assignmentHash) continue;
+        sourceRequests.push({requestId:item.requestId,line:'all',revision:p.revision,
+          correction:false,responses:0,roster:true});
+      }
+    }
     const setup=await mailboxSetup(tx,p,host.testMailbox);
     return contactViews(tx,p,sourceRequests,setup.enabled ? host.testMailbox : undefined,setup.sequence);
   }
@@ -573,8 +595,9 @@ export function scheduleWorkspace(
             row.data.followup = 'VERIFY_VOID_HISTORY';
           }
         }
-        const contacts=p && (employee.role==='reviewer'||employee.role==='pricing') ? await contactCases(tx,p) : [];
-        const sourceRequests=employee.role==='reviewer' ? contacts.filter(c=>!c.view.terms).map(c=>c.view) : [];
+        const contacts=p && (employee.role==='reviewer'||employee.role==='pricing'||employee.role==='benefits') ? await contactCases(tx,p) : [];
+        const sourceRequests=employee.role==='reviewer' ? contacts.filter(c=>!c.view.terms && !c.view.roster).map(c=>c.view) : [];
+        const rosterByTask=new Map(contacts.filter(c=>c.view.roster).map(c=>[c.view.requestId,c.view.contact]));
         const termsByTask=new Map(contacts.filter(c=>c.view.terms).map(c=>[c.view.requestId,c.view.contact]));
         return ScheduleInbox.parse({
           ...(p && employee.role === "admin" && {receiptReview:await receiptQueue(tx,p), mailboxSetup:await mailboxSetup(tx,p,host.testMailbox)}),
@@ -613,7 +636,7 @@ export function scheduleWorkspace(
                   rejectedMapping(request.line, data, rejected),
               })),
               ...(data.participation && employee.role === 'benefits'
-                ? { participation: data.participation, providerHistory }
+                ? { participation: data.participation, providerHistory, rosterContact:rosterByTask.get(row.taskId) }
                 : {}),
               ...(data.confirmedRoster ? { confirmedRoster: data.confirmedRoster } : {}),
               ...(termsByTask.has(row.taskId) && {termsContact:termsByTask.get(row.taskId)}),
@@ -678,14 +701,14 @@ export function scheduleWorkspace(
         });
       }
       if (cmd.action === 'SUBMIT_TEST_REQUEST' || cmd.action === 'SAVE_CONTACT_DRAFT' || cmd.action === 'RECORD_SECURE_REQUEST') {
-        if (employee.role !== 'reviewer' && employee.role !== 'pricing') throw Error('NOT_ALLOWED');
+        if (employee.role !== 'reviewer' && employee.role !== 'pricing' && employee.role !== 'benefits') throw Error('NOT_ALLOWED');
         // Confirm the scoped signed request before reading its archive outside the lock.
         const original=await scheduleTransaction(db,authorized,async tx=>{
           const p=await active(tx);
           if (!p) throw Error('NO_POLICY');
           const current=(await contactCases(tx,p)).find(c=>c.view.requestId===cmd.requestId);
           if (!current) throw Error('STALE_REVIEW');
-          if (employee.role!==(current.view.terms?'pricing':'reviewer')) throw Error('NOT_ALLOWED');
+          if (employee.role!==(current.view.roster?'benefits':current.view.terms?'pricing':'reviewer')) throw Error('NOT_ALLOWED');
           if (current.view.contact.context!==cmd.context) throw Error('STALE_REVIEW');
           return tx.local_schedule_tasks.findUniqueOrThrow({where:{id:cmd.requestId}});
         });
@@ -694,15 +717,21 @@ export function scheduleWorkspace(
         if (!bytes || createHash('sha256').update(bytes).digest('hex')!==proof.archive) throw Error('ARCHIVE_READ_FAILED');
         const submitted=inspectTestSubmissions(bytes)[original.ordinal-1];
         if (!submitted || submitted.ordinal!==original.ordinal || submitted.group!==proof.group ||
-            !matchesSubmission(proof,submitted)) throw Error('STALE_REVIEW');
+            (employee.role!=='benefits' && !matchesSubmission(proof,submitted))) throw Error('STALE_REVIEW');
         return scheduleTransaction(db, authorized, async tx => {
           const p = await active(tx);
           if (!p) throw Error('NO_POLICY');
           const current = (await contactCases(tx,p)).find(c => c.view.requestId === cmd.requestId);
           if (!current) throw Error('STALE_REVIEW');
-          if (employee.role!==(current.view.terms?'pricing':'reviewer')) throw Error('NOT_ALLOWED');
+          if (employee.role!==(current.view.roster?'benefits':current.view.terms?'pricing':'reviewer')) throw Error('NOT_ALLOWED');
           const fresh=await tx.local_schedule_tasks.findUniqueOrThrow({where:{id:cmd.requestId}});
           if (!isDeepStrictEqual(original,fresh)) throw Error('STALE_REVIEW');
+          if (current.view.roster) {
+            const evidence=providerEvidence(submitted,p,proof.archive,proof.assignmentHash);
+            if (!isDeepStrictEqual(evidence,fresh.evidence) ||
+                digest({receiptId:fresh.receipt_id,ordinal:fresh.ordinal,policyHash:digest(p),evidence})!==fresh.fingerprint)
+              throw Error('STALE_REVIEW');
+          }
           await recordContact(tx,p,employee,current,cmd);
         });
       }

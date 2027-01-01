@@ -7,8 +7,8 @@ export const TestMailbox = z.strictObject({
   mailbox: synthetic,
   contacts: z.array(z.strictObject({
     organization: key, group: key, recipient: synthetic,
-    partner: z.enum(['REVENUE_INTEGRITY','FINTHRIVE','ELIGIBILITY','RATE_OWNER','BANK']),
-    issue: z.enum(['CODING','SOURCE','DELIVERY','COVERAGE','TERMS','SETTLEMENT']),
+    partner: z.enum(['REVENUE_INTEGRITY','FINTHRIVE','ELIGIBILITY','RATE_OWNER','BANK','ROSTER_OWNER']),
+    issue: z.enum(['CODING','SOURCE','DELIVERY','COVERAGE','TERMS','SETTLEMENT','PARTICIPATION']),
     from: z.iso.date(), through: z.iso.date(), approval: z.uuid(),
   }).refine(c => c.from <= c.through)),
 });
@@ -37,8 +37,8 @@ export const ContactView = z.strictObject({
 export type ContactView = z.infer<typeof ContactView>;
 
 // Editing is limited to verified clauses. No user, model or inbound text is interpolated.
-export function codingMessage(id: string, correction: boolean, edit: ContactView['option'], terms=false) {
-  const question = terms
+export function codingMessage(id: string, correction: boolean, edit: ContactView['option'], terms=false, roster=false) {
+  const question = roster ? 'Please confirm provider participation for each service date and role. Include the effective dates and roster version.' : terms
     ? 'Please confirm the applicable signed schedule entry and effective dates. If multiple entries apply, provide the signed precedence rule.'
     : correction
     ? 'Please provide the separate corrected 837 through the agreed file exchange and confirm its submission reference.'
