@@ -61,9 +61,11 @@ export function TaskPanel({
           handoff={handoff} task={t} owner={ownerName(t)} role={role} claim={claim} />;
         if (blocksProgress(t, claim, reservationBlocked || !!ledgerBlocked)) {
           const owner = ownerName(t);
+          const referral = exchangeReview(claim,t.title)?.current;
           if (t.title === 'Review rejection')
             return <div key={t.stage} className="audit-owner" role="group" aria-label="Intake responsibility">
               <strong>Blocked pending {owner}</strong> · <span>{t.title}</span>
+              {referral && <p role="status">{referralStatus[referral.stage]}</p>}
             </div>;
           if ((claim.approvalAuditIssue || (reservationBlocked && t.title==='Verify reservation evidence')) && t.stage === 'Payment')
             return <div key={t.stage} className="audit-owner" role="group" aria-label="Payment responsibility">
@@ -74,7 +76,6 @@ export function TaskPanel({
             claim.reasons?.length ? claim.reasons.map(label).join(' · ') : undefined;
           const investigation = investigationStep(t.title, claim.reasons);
           const sourceCheck = ['Verify original 837','Check original 837','Verify acknowledgment','Verify 999 acceptance'].includes(t.title);
-          const referral = exchangeReview(claim,t.title)?.current;
           const specialist = t.stage === 'Review' || t.stage === 'Escalation';
           const bankLookup = t.title === 'Check bank confirmation';
           const message = [owner, 'Claim ' + claim.id.slice(0, 8).toUpperCase(),

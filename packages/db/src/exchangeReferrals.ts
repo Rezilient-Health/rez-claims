@@ -1,4 +1,4 @@
-import { ExchangeReferral, referralSteps, type LocalCommand } from '@rez-claims/contracts';
+import { ExchangeReferral, referralSteps, rejectionSteps, type LocalCommand } from '@rez-claims/contracts';
 import { Prisma } from './generated/prisma/client.js';
 import { reservationGroups } from './reservationGroups.js';
 import { bankFindings } from './bankEvidence.js';
@@ -33,7 +33,13 @@ export async function recordReferral(tx:Tx, cmd:Command, batch:string,
   const {id,issue,stage,receipt,version,document,reference,previous} = cmd;
   const approval = issue==='APPROVAL' ? await bankFindings(tx,{claim:id}) : undefined;
   const reservation = issue === 'RESERVATION';
-  const valid = reservation ? (await reservationGroups(tx,batch)).some(group =>
+  const rejected = issue==='REJECTION' ? await tx.local_claims.findFirst({
+    where:{id,batch_id:batch,claim_state:'REJECTED',payment_state:'NONE',receipt_id:receipt,version},
+    select:{reasons:true,documents:{where:{kind:{not:'835'}},select:{failed_at:true}}},
+  }) : null;
+  const valid = issue==='REJECTION' ? rejected && !rejected.documents.some(d=>d.failed_at) &&
+    !(await changedSources(tx,batch,[id])).has(id) && !(await acknowledgmentIssues(tx,[batch],[id])).has(id)
+    : reservation ? (await reservationGroups(tx,batch)).some(group =>
     !group.verified && (group.observed.includes(id) || group.items.some(item=>item.id===id)))
     : approval ? approval.approvalAudit.has(id) && approval.auditReferrals.has(id)
     : issue === 'SOURCE' ? (await changedSources(tx,batch,[id])).has(id)
@@ -44,7 +50,8 @@ export async function recordReferral(tx:Tx, cmd:Command, batch:string,
   if (!valid || document !== (files.length===1 ? files[0]!.id : null)) throw Error('STALE');
   const last = (await exchangeHistory(tx,[id])).get(id)?.find(e =>
     e.issue===issue && e.version===version && e.receipt===receipt && e.document===document);
-  const allowed = reservation
+  const allowed = rejected ? rejectionSteps(rejected.reasons,last?.stage).includes(stage)
+    : reservation
     ? finance ? stage==='OPERATIONS' && !last : stage==='LEAD' && last?.stage==='OPERATIONS'
     : approval
     ? (stage==='LEAD' || stage==='AUDIT_ADMIN') && stage!==last?.stage

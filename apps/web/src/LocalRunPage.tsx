@@ -1376,7 +1376,12 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                     </div>
                     {rejection ? (
                       <RecoveryOptions key={[c.id, c.version, role].join('/')} claim={c} role={role}
-                        task={rejection} owner="Integration"
+                        task={rejection} owner={rejection.operationsReferral ? "Operations" : "Integration"}
+                        handoff={c.exchangeReferrals && !batch.s3Demo && (role==='admin' || role==='sandbox') ? {
+                          submit:cmd=>mutation.mutate(cmd),
+                          pending:mutation.isPending || query.isError || session.isError,
+                          failed:attempted?.action==='refer_exchange' && attempted.id===c.id && !!commandError,
+                        } : undefined}
                         review={{href:'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id,
                           assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
                     ) : ((pricingRecovery && operations && !manualZero && c.claim === 'HELD' && !c.escalated) ||

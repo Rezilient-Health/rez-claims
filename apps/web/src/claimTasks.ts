@@ -358,7 +358,7 @@ export function investigationStep(title: string, reasons: readonly string[]) {
 
 type Row = CaseRow | LocalRuns[number]['claims'][number];
 export const issueName = {
-  RESERVATION:'Reservation evidence', APPROVAL:'Approval audit', SOURCE:'Original 837', INTAKE:'Intake acknowledgment', ACCEPTANCE:'835 acceptance',
+  REJECTION:'837 rejection', RESERVATION:'Reservation evidence', APPROVAL:'Approval audit', SOURCE:'Original 837', INTAKE:'Intake acknowledgment', ACCEPTANCE:'835 acceptance',
 };
 export const referralStatus = {
   AUDIT_ADMIN:'Audit administrator review', OPERATIONS:'Operations review', LEAD:'Operations lead review',
@@ -371,6 +371,7 @@ export function approvalRoute(row:Row) {
 
 export function exchangeReview(row:Row, title:string) {
   const issue:ExchangeReferral['issue'] | undefined =
+    title === 'Review rejection' ? 'REJECTION' :
     title === 'Verify reservation evidence' ? 'RESERVATION' :
     title === 'Verify original 837' ? 'SOURCE' :
     title === 'Verify acknowledgment' ? 'INTAKE' :

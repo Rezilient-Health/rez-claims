@@ -31,7 +31,17 @@ BA -->|Temporary failure| BB[Record error and retry the same verified receipt]
 BB --> BQ
 BA -->|Source changed or duplicate| BC[Quarantine reference for Operations review]
 C -->|No| D[Quarantine and record rejection]
-D --> E[Correct source and submit a new linked file]
+D --> RJ{Integration checks original receipt and rejection}
+RJ -->|Exact duplicate| DUPCHECK[Keep rejected. Refer disputed evidence internally]
+RJ -->|Invalid header or reused control| EXT[Record secure FinThrive request reference. No automatic send]
+RJ -->|Evidence disputed| OPSCHECK[Operations verifies original records]
+DUPCHECK -->|Disputed| OPSCHECK
+EXT -->|Reply reference| OPSCHECK
+EXT -->|Overdue| LEADCHECK[Escalate to Operations lead]
+OPSCHECK -->|Unresolved| LEADCHECK
+LEADCHECK -->|Return evidence to Integration| RJ
+OPSCHECK -->|Validated correction required| E[Correct source and submit a new linked file]
+E --> A
 C -->|Yes| REV{Managed schedule still matches the quarantine check at evaluation?}
 REV -->|Changed| BB
 REV -->|Same or unmanaged| F[Check transaction syntax and identify claims]

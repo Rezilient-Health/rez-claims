@@ -31,6 +31,39 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
     await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1',[rejected.id,source.canonical]);
     await page.reload();
     await page.getByRole('button',{name:'Review exception'}).waitFor();
+    const reject={...cmd,id:rejected.id,receipt:rejected.receipt,version:rejected.version,issue:'REJECTION',stage:'REQUESTED',reference:'CASE-837'};
+    await assert.rejects(store.command(reject,'finance'),/ROLE_DENIED/);
+    await assert.rejects(store.command({...reject,reference:undefined},'admin'),/STALE/);
+    await assert.rejects(store.command({...cmd,issue:'REJECTION'},'admin'),/STALE/);
+    await click('Review exception');
+    await click('Record external request');
+    const request=page.getByRole('article',{name:'Evidence handoff'});
+    await request.getByLabel('Secure correspondence reference').fill('CASE-837');
+    for(const width of [1360,768,375]){
+      await page.setViewportSize({width,height:840});
+      await request.scrollIntoViewIfNeeded();
+      assert.ok(await request.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      if(process.env.CLAIMS_UI_CAPTURE) await request.screenshot({path:'/private/tmp/rejected-'+width+'.png'});
+    }
+    await request.getByRole('button',{name:'Confirm handoff'}).click();
+    await page.getByText('Awaiting FinThrive',{exact:true}).first().waitFor();
+    await assert.rejects(store.command(reject,'admin'),/STALE/);
+    const lookup=async scenario=>(await store.list(undefined,batch))[0].claims.find(c=>c.scenario===scenario);
+    for(const [stage,reference] of [['RECEIVED','REPLY-837'],['OPERATIONS'],['LEAD'],['INTEGRATION']]){
+      const previous=(await lookup('reused-control')).exchangeReferrals[0].audit;
+      await store.command({...reject,previous,stage,reference},'admin');
+      const after=await lookup('reused-control');
+      assert.equal(after.exchangeReferrals[0].stage,stage);
+      assert.equal(!!claimTasks(after)[0].operationsReferral,['OPERATIONS','LEAD'].includes(stage));
+      assert.deepEqual({...after,exchangeReferrals:[]},rejected);
+    }
+    for(const scenario of ['exact-duplicate','bad-isa']){
+      const other=await lookup(scenario);
+      const action={...reject,id:other.id,receipt:other.receipt,version:other.version};
+      if(scenario==='exact-duplicate') await assert.rejects(store.command(action,'admin'),/STALE/);
+      else await store.command(action,'admin');
+    }
+    await page.setViewportSize({width:1360,height:850});
     await page.goto(origin+'/runs?batch='+batch+'&claim='+id);
     await click('Resolution paths');
     await click('Flag for Operations');

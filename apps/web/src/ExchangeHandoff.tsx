@@ -1,4 +1,4 @@
-import { referralSteps, type ExchangeReferral, type LocalCommand } from '@rez-claims/contracts';
+import { referralSteps, rejectionSteps, type ExchangeReferral, type LocalCommand } from '@rez-claims/contracts';
 import { useState } from 'react';
 import { referralStatus, type exchangeReview } from './claimTasks.js';
 
@@ -22,7 +22,7 @@ const descriptions = {
 };
 
 export function ExchangeHandoff({claim,review,control}:{
-  claim:{id:string;receipt:string;version:number};
+  claim:{id:string;receipt:string;version:number;reasons:readonly string[]};
   review:NonNullable<ReturnType<typeof exchangeReview>>;
   control:Handoff;
 }) {
@@ -30,11 +30,13 @@ export function ExchangeHandoff({claim,review,control}:{
   const [stage,choose]=useState<ExchangeReferral['stage']>();
   const [reference,setReference]=useState('');
   const needsReference=stage==='REQUESTED'||stage==='RECEIVED';
+  const steps=issue==='REJECTION' ? rejectionSteps(claim.reasons,current?.stage) : referralSteps(current?.stage);
   return <article aria-label="Evidence handoff">
-    <h3>{current ? referralStatus[current.stage] : 'If the evidence cannot be verified'}</h3>
+    <h3>{current ? referralStatus[current.stage] : issue==='REJECTION' ? 'Track follow-up' : 'If the evidence cannot be verified'}</h3>
+    {issue==='REJECTION' && <p>The original stays rejected. Validate any correction as a separate submission linked to this receipt.</p>}
     {current && <small>Recorded {new Date(current.at).toLocaleString()}{current.reference && ' · '+current.reference}</small>}
     {control.failed && <p role="alert">Handoff could not be confirmed. Refresh and check the audit trail before retrying.</p>}
-    {!stage ? referralSteps(current?.stage).map(next=>
+    {!stage ? steps.map(next=>
       <button type="button" key={next} className="claim-button" disabled={control.pending}
         onClick={()=>choose(next)}>{actions[next]}</button>) : <>
       <p>{descriptions[stage]}</p>

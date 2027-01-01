@@ -165,7 +165,7 @@ export function canReviewPricingReturn(
     singleZeroService(review);
 }
 const referralFields = {
-  issue: z.enum(['SOURCE','INTAKE','ACCEPTANCE','APPROVAL','RESERVATION']),
+  issue: z.enum(['SOURCE','INTAKE','ACCEPTANCE','APPROVAL','RESERVATION','REJECTION']),
   stage: z.enum(['OPERATIONS','INTEGRATION','REQUESTED','RECEIVED','LEAD','AUDIT_ADMIN']),
   receipt: z.uuid(),
   version: z.int().nonnegative(),
@@ -174,6 +174,18 @@ const referralFields = {
 };
 export const ExchangeReferral = z.strictObject({ ...referralFields, audit: z.uuid(), at: z.iso.datetime() });
 export type ExchangeReferral = z.infer<typeof ExchangeReferral>;
+// Recording correspondence never reverses an intake rejection.
+export function rejectionSteps(reasons: readonly string[], stage?: ExchangeReferral['stage']): ExchangeReferral['stage'][] {
+  const external = reasons.length === 1 && ['REUSED_CONTROL','INVALID_ISA'].includes(reasons[0]!);
+  switch(stage) {
+    case undefined: case 'INTEGRATION': return external ? ['REQUESTED','OPERATIONS'] : ['OPERATIONS'];
+    case 'OPERATIONS': return ['INTEGRATION','LEAD'];
+    case 'LEAD': return ['INTEGRATION'];
+    case 'REQUESTED': return ['RECEIVED','LEAD'];
+    case 'RECEIVED': return ['OPERATIONS','LEAD'];
+    default: return [];
+  }
+}
 export function referralSteps(stage?: ExchangeReferral['stage']): ExchangeReferral['stage'][] {
   switch(stage) {
     case 'AUDIT_ADMIN': return [];
