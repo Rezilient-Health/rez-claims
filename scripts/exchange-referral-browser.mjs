@@ -17,6 +17,13 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
     await assert.rejects(store.command({...cmd,...change},'admin'),/STALE/);
   await assert.rejects(store.command(cmd,'admin',undefined,async()=>false),/SERVICE_DENIED/);
   assert.deepEqual((await current()).exchangeReferrals,[]);
+  const analyzed=[];
+  store.approvalAdvisor={complete:async({evidence})=>{
+    analyzed.push(evidence);
+    const internal=evidence.comparison==='UNVERIFIED';
+    return JSON.stringify({destination:internal?'OPERATIONS':'FINTHRIVE',reason:internal?'VERIFY_RECORDS':'NEW_CONTROL',
+      citations:['envelope','comparison','acknowledgment']});
+  }};
   await withControlBrowser(lab.root,undefined,async(page,origin)=>{
     const click=name=>page.getByRole('button',{name,exact:true}).click();
     // Verification of a disputed original takes priority over reviewing a rejection.
@@ -39,13 +46,31 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
     assert.equal(await page.getByText('Open exception records').count(),0);
     assert.equal(await page.getByText('Flag for Operations').count(),0);
     await page.getByText(/Could not verify a unique earlier file/).waitFor();
-    await page.getByRole('button',{name:'Escalate to Operations',exact:true}).waitFor();
+    assert.equal(analyzed.length,0);
+    await click('Escalate');
+    await page.getByText('AI recommendation · Operations',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Draft for FinThrive').count(),0);
+    assert.equal((await store.list(undefined,batch))[0].claims.find(c=>c.id===rejected.id).exchangeReferrals.length,0);
     await assert.rejects(store.command(reject,'admin'),/STALE/);
     await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1',[id,saved.canonical]);
     await page.reload();
     await click('Review exception');
     await page.getByText('Same ISA13 · 000000001',{exact:true}).waitFor();
     await click('Escalate');
+    await page.getByText('AI recommendation · FinThrive',{exact:true}).waitFor();
+    assert.deepEqual(analyzed,[{envelope:'REUSED_CONTROL',comparison:'UNVERIFIED',acknowledgment:'TA1_PUBLISHED'},
+      {envelope:'REUSED_CONTROL',comparison:'SAME_CONTROL_DISTINCT_FILES',acknowledgment:'TA1_PUBLISHED'}]);
+    if(process.env.CLAIMS_UI_CAPTURE) await page.locator('.resolution-paths').screenshot({path:'/private/tmp/assisted521.png'});
+    await click('Cancel');
+    const analysisRoute='**/api/escalation-analysis?*';
+    await page.route(analysisRoute,r=>r.fulfill({status:503,body:'{}'}));
+    await click('Escalate');
+    await page.getByText(/AI review unavailable/).waitFor();
+    assert.equal(await page.getByLabel('Draft for FinThrive').count(),0);
+    await click('Cancel');
+    await page.unroute(analysisRoute);
+    await click('Escalate');
+    await click('Change route');
     const finding=page.getByLabel('What did you verify?');
     await finding.selectOption('OPERATIONS');
     await page.getByRole('button',{name:'Send to Operations'}).waitFor();

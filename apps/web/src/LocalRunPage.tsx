@@ -1382,7 +1382,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                           pending:mutation.isPending || query.isError || session.isError,
                           failed:attempted?.action==='refer_exchange' && attempted.id===c.id && !!commandError,
                         } : undefined}
-                        review={{claims:batch.claims, assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
+                        review={{batch:batch.id,claims:batch.claims, assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
                     ) : ((pricingRecovery && operations && !manualZero && c.claim === 'HELD' && !c.escalated) ||
                       (c.responseIssue ? (remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance' ? finance : operations)
                         : operations && c.remit === 'REJECTED')) && (

@@ -1,3 +1,4 @@
+import { escalationAnalysis, escalationSnapshot } from './escalationAdvisor.js';
 import { approvalAnalysis, approvalFacts, type ApprovalAdvisor } from './approvalAdvisor.js';
 import { SetupQuestion, PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
 import { TimelineRequest, PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
@@ -210,6 +211,7 @@ export function createApiServer(
     const monitor = serviceAccess?.(viewer);
     return monitor?.acceptsViewer?.(viewer) ? monitor : undefined;
   }
+  const routeRejection = local?.approvalAdvisor && escalationAnalysis(local.approvalAdvisor);
   const compareAudit = local?.approvalAdvisor && approvalAnalysis(local.approvalAdvisor);
   const overviews = refreshReads<Overview>();
   const registers = refreshReads<LocalRuns>();
@@ -1365,6 +1367,29 @@ export function createApiServer(
         if (result.state === 'invalid') return send(409, { error: 'unverified_worklist' });
         if (result.state === 'unavailable') return send(503, { error: 'worklist_unavailable' });
         return send(200, result.data);
+      }
+      if (local && path==='/api/escalation-analysis' && request.method==='GET') {
+        response.setHeader('Cache-Control','no-store');
+        if (!routeRejection || !['admin','sandbox'].includes(role) || request.headers['x-synthetic-run']!=='1')
+          return send(403,{error:'disabled'});
+        const params=new URLSearchParams(request.url?.split('?')[1]);
+        const batch=params.get('batch'), claim=params.get('claim'), version=params.get('version');
+        const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+        if (!batch || !claim || !uuid.test(batch) || !uuid.test(claim) || !version ||
+            !/^\d+$/.test(version) || params.size!==3) return send(400,{error:'invalid_scope'});
+        const snapshot=async()=>{
+          if (!await currentAccess()) return;
+          const run=LocalRuns.parse(await local.list(undefined,batch,withCoverage)).find(r=>r.id===batch);
+          return run && escalationSnapshot(run,claim,version,role);
+        };
+        try {
+          const before=await snapshot();
+          if (!before || !await currentAccess()) return send(409,{error:'unavailable'});
+          const result=await routeRejection(before.facts);
+          if (JSON.stringify(before)!==JSON.stringify(await snapshot()) || !await currentAccess())
+            return send(409,{error:'changed'});
+          return send(200,{...result,receipt:before.receipt,previous:before.previous});
+        } catch { return send(503,{error:'unavailable'}); }
       }
       if (local && path==='/api/approval-analysis' && request.method==='GET') {
         response.setHeader('Cache-Control','no-store');

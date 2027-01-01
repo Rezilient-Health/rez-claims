@@ -630,6 +630,19 @@ export const LocalRuns = z.array(
 );
 export type LocalRuns = z.infer<typeof LocalRuns>;
 
+type IntakeRow = LocalRuns[number]['claims'][number];
+export function earlierControl(claim:IntakeRow,claims:readonly IntakeRow[]) {
+  const source=claim.submission?.source;
+  const received=claim.events[0]?.at;
+  const candidates=claims.filter(c=>c.id!==claim.id && c.submission?.source.interchange===source?.interchange &&
+    received && c.events[0]?.at && Date.parse(c.events[0].at)<Date.parse(received));
+  const prior=candidates.length===1 ? candidates[0] : undefined;
+  if (!source || !prior?.submission || prior.submissionIssue || prior.referenceIssues?.length ||
+      prior.receipt===claim.receipt || prior.submission.source.sha256===source.sha256)
+    return;
+  return prior;
+}
+
 export const workKinds = [
   ...ReferenceIssue.options,
   'COMPARISON_UNVERIFIED',

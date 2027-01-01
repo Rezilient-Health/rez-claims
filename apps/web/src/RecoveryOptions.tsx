@@ -5,23 +5,11 @@ import guidance from './auditGuidance.json';
 import { label, notes } from './ReviewReason.js';
 import { Drawer } from '@mui/material';
 import { useState } from 'react';
-import type { LocalRuns, Operator } from '@rez-claims/contracts';
+import { earlierControl, type LocalRuns, type Operator } from '@rez-claims/contracts';
 import type { claimTasks } from './claimTasks.js';
 import { recoveryPaths, type Path } from './recoveryPaths.js';
 
 type Claim = LocalRuns[number]['claims'][number];
-
-function earlierControl(claim:Claim,claims:readonly Claim[]) {
-  const source=claim.submission?.source;
-  const received=claim.events[0]?.at;
-  const candidates=claims.filter(c=>c.id!==claim.id && c.submission?.source.interchange===source?.interchange &&
-    received && c.events[0]?.at && Date.parse(c.events[0].at)<Date.parse(received));
-  const prior=candidates.length===1 ? candidates[0] : undefined;
-  if (!source || !prior?.submission || prior.submissionIssue || prior.referenceIssues?.length ||
-      prior.receipt===claim.receipt || prior.submission.source.sha256===source.sha256)
-    return;
-  return prior;
-}
 
 function ControlComparison({claim,prior}:{claim:Claim;prior:Claim|undefined}) {
   const source=claim.submission?.source;
@@ -31,7 +19,7 @@ function ControlComparison({claim,prior}:{claim:Claim;prior:Claim|undefined}) {
     {[prior,claim].map(c=><span key={c.id}>
       {c===prior?'Earlier':'Rejected'} · {c.id.slice(0,8).toUpperCase()} · {c.events[0]!.at.slice(11,23)} UTC
     </span>)}
-    <p>File fingerprints differ. Keep the earlier receipt and request a new control number for the rejected file.</p>
+    <p>File fingerprints differ. The earlier receipt stays unchanged.</p>
   </>;
 }
 
@@ -57,7 +45,7 @@ export function Draft({path, owner}: {path:Path; owner:string}) {
 export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
   help?: boolean;
   handoff?: Handoff | undefined;
-  review?: { claims:readonly Claim[]; assisted:boolean };
+  review?: { batch:string; claims:readonly Claim[]; assisted:boolean };
   claim:Claim;task:ReturnType<typeof claimTasks>[number];owner:string;role:Operator;
 }) {
   const [open,show]=useState(false);
@@ -65,6 +53,8 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
   const exchange = exchangeReview(claim, task.title);
   const collision=!!review && claim.reasons.includes('REUSED_CONTROL');
   const prior=collision ? earlierControl(claim, review.claims) : undefined;
+  const response=claim.documents.length===1 ? claim.documents[0] : undefined;
+  const missingEvidence=(collision && !prior) || response?.kind!=='TA1' || !response.sent || !!response.failed;
   const tracking = handoff && exchange?.issue==='REJECTION';
   const acceptance = task.title === 'Verify 999 acceptance';
   const remittances = claim.documents.filter(d => d.kind === '835');
@@ -99,7 +89,6 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
             {collision && <ControlComparison claim={claim} prior={prior}/>}
             {guided && prior ? <>
               <p>Confirm the sender against both envelopes before contacting FinThrive.</p>
-              <small>AI guidance for this pattern · Confirm against the original files.</small>
             </> : claim.reasons.filter(reason=>reason!=='REUSED_CONTROL').map(reason => <p key={reason}>{notes[reason]?.[2] ?? 'Verify the submission and intake responses before requesting a correction.'}</p>)}
           </div>
           <small>Receipt {claim.receipt.slice(0,8).toUpperCase()} · {claim.documents.map(d=>d.kind+' '+(d.failed?'failed':d.sent?'sent':'queued')).join(' · ')}</small>
@@ -121,8 +110,9 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
               <span key={d.id}>Outbound {d.kind} · {d.failed ? 'Failed' : d.sent ? 'Sent' : 'Queued'} · {d.id.slice(0,8).toUpperCase()}</span>)}
           </>}
         </div>}
-        {handoff && exchange && <ExchangeHandoff key={[claim.receipt,exchange.document,exchange.current?.audit,prior?.id].join('/')}
-          missingOriginal={collision && !prior}
+        {handoff && exchange && <ExchangeHandoff key={[claim.receipt,exchange.document,exchange.current?.audit,prior?.id,missingEvidence,review?.assisted].join('/')}
+          analysis={review?.assisted && tracking ? {batch:review.batch,role} : undefined}
+          missingOriginal={!!tracking && missingEvidence}
           draft={tracking && paths[0]?.partner==='FinThrive' ? <Draft path={paths[0]} owner={owner}/> : null}
           control={handoff} claim={claim} review={exchange}/>}
         {!tracking && <>{paths.filter(path => !evidenceHold || !path.partner || externalNeeded).map(path=><article key={path.evidence}>

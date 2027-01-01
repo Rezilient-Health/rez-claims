@@ -37,7 +37,7 @@ export async function recordReferral(tx:Tx, cmd:Command, batch:string,
   const reservation = issue === 'RESERVATION';
   const rejected = issue==='REJECTION' ? await tx.local_claims.findFirst({
     where:{id,batch_id:batch,claim_state:'REJECTED',payment_state:'NONE',receipt_id:receipt,version},
-    select:{reasons:true,documents:{where:{kind:{not:'835'}},select:{failed_at:true}}},
+    select:{reasons:true,documents:{where:{kind:{not:'835'}},select:{kind:true,failed_at:true,sent_at:true}}},
   }) : null;
   const valid = issue==='REJECTION' ? rejected && !rejected.documents.some(d=>d.failed_at) &&
     !(await changedSources(tx,batch,[id])).has(id) && !(await acknowledgmentIssues(tx,[batch],[id])).has(id)
@@ -60,6 +60,8 @@ export async function recordReferral(tx:Tx, cmd:Command, batch:string,
     : referralSteps(last?.stage).includes(stage);
   if ((last?.audit ?? null)!==previous || !allowed ||
       (stage==='REQUESTED' || stage==='RECEIVED') !== !!reference) throw Error('STALE');
+  if (stage==='REQUESTED' && rejected && (rejected.documents.length!==1 ||
+      rejected.documents[0]?.kind!=='TA1' || !rejected.documents[0].sent_at)) throw Error('STALE');
   if (stage==='REQUESTED' && rejected?.reasons.includes('REUSED_CONTROL')) {
     const files=await tx.local_claims.findMany({where:{batch_id:batch},
       select:{id:true,receipt_id:true,canonical:true,events:{orderBy:{revision:'asc'},take:1,select:{at:true}}}});

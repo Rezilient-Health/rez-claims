@@ -1,5 +1,6 @@
 import { referralSteps, rejectionSteps, type ExchangeReferral, type LocalCommand } from '@rez-claims/contracts';
-import { useState } from 'react';
+import { useWorkspaceEvidence } from './commandAccess.js';
+import { useEffect, useState } from 'react';
 import { referralStatus, type exchangeReview } from './claimTasks.js';
 
 export type Handoff = {
@@ -23,7 +24,8 @@ const descriptions = {
   RECEIVED:'Record the reference for the reply received through an approved channel. The reply still needs verification.',
 };
 
-export function ExchangeHandoff({claim,review,control,draft,missingOriginal}:{
+export function ExchangeHandoff({claim,review,control,draft,missingOriginal,analysis}:{
+  analysis:{batch:string;role:string}|undefined;
   missingOriginal:boolean;
   draft?:React.ReactNode;
   claim:{id:string;receipt:string;version:number;duplicateOf?:string|undefined;reasons:readonly string[]};
@@ -39,30 +41,74 @@ export function ExchangeHandoff({claim,review,control,draft,missingOriginal}:{
   const steps=issue==='REJECTION' ? rejectionSteps(claim.reasons,current?.stage) : referralSteps(current?.stage);
   const rejection=issue==='REJECTION';
   const [routing,setRouting]=useState(false);
-  const external=rejection && steps.includes('REQUESTED') && !missingOriginal;
+  const external=rejection && steps.includes('REQUESTED');
+  const {read}=useWorkspaceEvidence();
+  const [mode,setMode]=useState<'idle'|'checking'|'manual'|'suggested'|'unavailable'|'changed'>('idle');
+  const batch=analysis?.batch;
+  const previous=current?.audit??null;
+  useEffect(()=>{
+    if (mode!=='checking' || !batch) return;
+    const abort=new AbortController();
+    const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(23000)]);
+    const params=new URLSearchParams({batch,claim:claim.id,version:String(claim.version)});
+    void (async()=>{
+      try {
+        const response=await read('/api/escalation-analysis?'+params,{signal,cache:'no-store',headers:{'x-synthetic-run':'1'}});
+        if (abort.signal.aborted) return;
+        if ([401,409].includes(response.status)) return setMode('changed');
+        if (!response.ok) throw Error();
+        const result=await response.json();
+        if (abort.signal.aborted) return;
+        if (result.receipt!==claim.receipt || result.previous!==previous) return setMode('changed');
+        if (result.destination==='OPERATIONS') choose('OPERATIONS');
+        else if (result.destination==='FINTHRIVE' && !missingOriginal) choose('REQUESTED');
+        else throw Error();
+        setMode('suggested');
+      } catch { if (!abort.signal.aborted) setMode('unavailable'); }
+    })();
+    return ()=>abort.abort();
+  },[mode,batch,claim.id,claim.version,claim.receipt,previous,missingOriginal,read]);
+  function reset(){
+    choose(undefined);setReference('');setCompared(false);setRouting(false);setMode('idle');
+  }
   const routes=steps.filter(next=>(next!=='DUPLICATE_CONFIRMED'||claim.duplicateOf) &&
     (!missingOriginal || next!=='REQUESTED'));
   return <article aria-label="Evidence handoff">
     <h3>{current ? referralStatus[current.stage] : rejection ? 'Next step' : 'If the evidence cannot be verified'}</h3>
-    {rejection && !closing && <p>{external
-      ? 'Ask FinThrive for a corrected file. If the original records are unclear, escalate to Operations first.'
+    {rejection && !closing && !routing && <p>{external && !missingOriginal
+      ? batch ? 'Escalate to check the records and prepare the next step.' : 'Choose a route after checking the original records.'
       : 'The original stays rejected. Validate any correction as a separate submission linked to this receipt.'}</p>}
     {current && <small>Recorded {new Date(current.at).toLocaleString()}{current.reference && ' · '+current.reference}</small>}
     {control.failed && <p role="alert">Handoff could not be confirmed. Refresh and check the audit trail before retrying.</p>}
     {external && !routing ?
       <button type="button" className="claim-button primary" disabled={control.pending}
-        onClick={()=>setRouting(true)}>Escalate</button> :
+        onClick={()=>{setRouting(true);setMode(batch?'checking':'manual')}}>Escalate</button> :
+      external && mode==='checking' ? <>
+        <p role="status">Checking the envelope and acknowledgment with AI…</p>
+        <button type="button" className="claim-button" onClick={()=>setMode('manual')}>Choose manually</button>
+      </> : external && mode==='changed' ? <p role="alert">Records or access changed. Refresh the claim before escalating.</p> :
       <>
-      {external && <label>What did you verify?
+      {external && mode==='unavailable' && <p role="status">AI review unavailable. Choose the route using the evidence above.</p>}
+      {external && mode==='suggested' && <>
+        <strong>AI recommendation · {stage==='REQUESTED'?'FinThrive':'Operations'}</strong>
+        <p>{stage==='OPERATIONS'
+          ? 'The original files or rejection response could not be verified. Operations should check the records first.'
+          : claim.reasons.includes('REUSED_CONTROL')
+            ? 'The two files share a control number and a TA1 was issued. Request a new control number for the rejected file.'
+            : 'The interchange header failed validation and a TA1 was issued. Request a corrected header.'}</p>
+        {!missingOriginal && <button className="claim-button" type="button" disabled={control.pending}
+          onClick={()=>{choose(undefined);setReference('');setMode('manual')}}>Change route</button>}
+      </>}
+      {external && mode!=='suggested' && <label>What did you verify?
         <select disabled={control.pending} value={stage??''}
           onChange={e=>{choose(steps.find(s=>s===e.target.value));setReference('')}}>
           <option value="">Choose a finding</option>
-          <option value="REQUESTED">Correction needed · FinThrive</option>
+          {!missingOriginal && <option value="REQUESTED">Correction needed · FinThrive</option>}
           <option value="OPERATIONS">Records unclear · Operations</option>
         </select>
       </label>}
       {external && stage==='REQUESTED' && draft}
-      {external && !stage ? <button className="claim-button" type="button" onClick={()=>setRouting(false)}>Cancel</button> :
+      {external && !stage ? <button className="claim-button" type="button" onClick={reset}>Cancel</button> :
       !stage ? routes.map(next=>
       <button type="button" key={next} className="claim-button" disabled={control.pending}
         onClick={()=>choose(next)}>{missingOriginal && next==='OPERATIONS' ? 'Escalate to Operations' : actions[next]}</button>) : <>
@@ -84,7 +130,7 @@ export function ExchangeHandoff({claim,review,control,draft,missingOriginal}:{
         {control.pending ? 'Recording…' : closing ? 'Close duplicate review' : external ? stage==='REQUESTED' ? 'Record sent request' : 'Send to Operations' : 'Confirm handoff'}
       </button>
       <button type="button" className="claim-button" disabled={control.pending}
-        onClick={()=>{choose(undefined);setReference('');setCompared(false);setRouting(false)}}>Cancel</button>
+        onClick={reset}>Cancel</button>
     </>}
     </>}
   </article>;

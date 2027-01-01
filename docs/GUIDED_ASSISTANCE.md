@@ -251,3 +251,11 @@ If the only failure is the specialist signature history, Finance sees one referr
 For the local synthetic API, opt in with `CLAIMS_APPROVAL_ADVISOR=codex` and an installed, authorized Codex CLI. The default is disabled. The API accepts an injected provider with the same constrained completion interface. Only the current owner can request analysis. The API retrieves the specified batch and revision, excludes Demo and rechecks scope after comparison. The model receives counts of unverified handoffs and missing return confirmations, a reservation comparison label, and authorization and history categories. No raw claim, identifier, amount or note goes to the model.
 
 An advisory classification can prioritize a source to retrieve. It must cite all affected categories exactly once. An absent payout instruction is normal on a hold. Unsupported findings, failed calls and timeouts leave the deterministic evidence and manual actions available. Identical abstract fact patterns can reuse a validated recommendation. The server retains responsibility for the signed-record check, permissions and referral history.
+
+## Intake escalation
+
+For an invalid interchange header or a reused control number, **Review exception** shows the source comparison. **Escalate** requests analysis only when assistance is enabled and the current owner can act. The local adapter above receives three categories covering the envelope failure, prior file comparison and acknowledgment. It receives no raw identifiers or files. Equivalent inputs can share a validated classification for 30 seconds.
+
+The API rechecks the receipt, earlier source, role, referral and revision. Changed evidence requires a refresh. Missing proof routes to Operations. Verified evidence supports preparing a FinThrive correction draft. Only an explicit confirmation records an internal handoff or the reference of a request already sent through an approved channel. The claim stays rejected. The model cannot send messages or change the disposition.
+
+Use **Choose manually** during analysis or **Change route** after a recommendation. Invalid output or an unavailable provider opens the manual decision. Disable the local provider by removing its configuration and restarting the API. The evidence checks remain in force.

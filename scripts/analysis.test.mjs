@@ -456,3 +456,37 @@ test('approval analysis distinguishes incomplete signatures from a failed payout
   assert.equal(different.AUTHORIZATION, 'verify');
   await assert.rejects(compare(different), /unsupported finding/);
 });
+
+test('envelope escalation limits evidence to the Integration owner and current rejected revision',async()=>{
+  const {escalationSnapshot}=await import('../apps/api/dist/escalationAdvisor.js');
+  const c={id:'private',version:2,claim:'REJECTED',payment:'NONE',remit:'NONE',receipt:'private-receipt',
+    reasons:['INVALID_ISA'],exchangeReferrals:[],documents:[{id:'private-ta1',kind:'TA1',sent:true,
+      acknowledgment:{kind:'TA1',accepted:false,errors:['INVALID_ISA'],receipt:'private-receipt'}}]};
+  const snapshot=(change={},role='admin',version='2',s3Demo=false)=>
+    escalationSnapshot({claims:[{...c,...change}],s3Demo},c.id,version,role);
+  assert.deepEqual(snapshot().facts,{envelope:'INVALID_ISA',comparison:'HEADER_REJECTED',acknowledgment:'TA1_PUBLISHED'});
+  for(const role of ['observer','reviewer','finance','benefits','pricing']) assert.equal(snapshot({},role),undefined);
+  assert.equal(snapshot({},'admin','1'),undefined);
+  assert.equal(snapshot({},'admin','2',true),undefined);
+  for(const change of [{payment:'RESERVED'},{remit:'READY'},{claim:'HELD'},{submissionIssue:true},
+    {reasons:['EXACT_DUPLICATE']},{acknowledgmentIssue:true},{exchangeReferrals:[{issue:'REJECTION',
+      version:2,receipt:c.receipt,stage:'REQUESTED',document:null}]}]) assert.equal(snapshot(change),undefined);
+  assert.equal(snapshot({documents:[]}).facts.acknowledgment,'UNVERIFIED');
+  assert.equal(snapshot({documents:[{...c.documents[0],acknowledgment:null}]}).facts.acknowledgment,'UNVERIFIED');
+});
+
+test('envelope advice rejects uncited, unauthorized or inconsistent suggestions',async()=>{
+  const {escalationAnalysis}=await import('../apps/api/dist/escalationAdvisor.js');
+  const facts={envelope:'REUSED_CONTROL',comparison:'SAME_CONTROL_DISTINCT_FILES',acknowledgment:'TA1_PUBLISHED'};
+  const answer={destination:'FINTHRIVE',reason:'NEW_CONTROL',citations:['envelope','comparison','acknowledgment']};
+  const analyze=result=>escalationAnalysis({complete:async()=>JSON.stringify(result)});
+  assert.deepEqual(await analyze(answer)(facts),answer);
+  for (const bad of [{...answer,destination:'OPERATIONS'}, {...answer,reason:'CORRECT_HEADER'},
+    {...answer,citations:['comparison','comparison','acknowledgment']},{...answer,citations:[]},
+    {...answer,action:'send'}]) await assert.rejects(analyze(bad)(facts));
+  for(const key of ['comparison','acknowledgment']){
+    const missing={...facts,[key]:'UNVERIFIED'};
+    await assert.rejects(analyze(answer)(missing));
+    assert.equal((await analyze({...answer,destination:'OPERATIONS',reason:'VERIFY_RECORDS'})(missing)).destination,'OPERATIONS');
+  }
+});
