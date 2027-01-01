@@ -159,7 +159,7 @@ export const ScheduleCommand = z.discriminatedUnion('action', [
     action:z.literal('EMPLOYER_INQUIRY'), policy:fingerprint, reference, confirmed:z.literal(true),
     request:z.discriminatedUnion('kind',[
       z.strictObject({kind:z.literal('OPEN'),reason:inquiryReason,claim:z.string().regex(/^SYN-[a-zA-Z0-9-]{1,34}$/),receipt:z.uuid().optional()}),
-      z.strictObject({kind:z.enum(['FOLLOW_UP','LEAD','CLOSE']),id:z.uuid(),sequence:z.int().positive(),task:z.uuid()}),
+      z.strictObject({kind:z.enum(['FOLLOW_UP','LEAD','CLOSE']),id:z.uuid(),sequence:z.int().positive(),task:z.uuid().nullable()}),
     ]),
   }),
   ConfigureMailbox, ReviewReceipt, ...contactCommands,
@@ -284,7 +284,8 @@ const rosterProof = z.strictObject({
 export const ScheduleInbox = z.strictObject({
   heldInquiryCount:z.int().nonnegative().optional(),
   inquiries:z.array(z.strictObject({
-    id:z.uuid(),task:z.uuid(),sequence:z.int().positive(),opened:z.iso.datetime(),reason:inquiryReason,
+    intake:z.strictObject({receipt:z.uuid(),ordinal:z.int().positive(),reason:z.enum(['DUPLICATE','REUSED_CONTROL'])}).optional(),
+    id:z.uuid(),task:z.uuid().nullable(),sequence:z.int().positive(),opened:z.iso.datetime(),reason:inquiryReason,
     owner:z.enum(['admin','reviewer','pricing','finance','benefits']), lead:z.boolean(),
     events:z.array(z.strictObject({kind:inquiryEvent,at:z.iso.datetime(),reference,revision:z.int().positive()})),
   })).optional(),

@@ -13,7 +13,7 @@ type Receipt = {
 };
 
 // Fetch only configured receipts. Never reveal the first sender's receipt to another group.
-async function rejected(tx: Tx, ids: string[]) {
+export async function rejected(tx: Tx, ids: string[]) {
   return tx.$queryRaw<Receipt[]>`
     SELECT f.receipt_id AS id, f.received_at AS received, f.sha256, f.size,
       f.duplicate_of AS duplicate, c.conflict_with AS conflict, c.scope_hash AS scope,
@@ -28,6 +28,17 @@ async function rejected(tx: Tx, ids: string[]) {
     WHERE f.receipt_id=ANY(${ids}::uuid[]) AND
       (f.duplicate_of IS NOT NULL OR c.conflict_with IS NOT NULL)
     ORDER BY f.received_at, f.receipt_id`;
+}
+
+export async function readRejected(host: ScheduleHost, row: Receipt) {
+  if (!row.verified) throw Error('STALE_SOURCE');
+  const bytes = await host.readVerifiedArchive(row.sha256);
+  if (!bytes || BigInt(bytes.length) !== row.size) throw Error('INVALID_ARCHIVE');
+  const index = indexClaimArchive(bytes, { size: bytes.length, sha256: row.sha256 }, host.route);
+  if (row.conflict && controlScope(host.route, index.interchange) !== row.scope)
+    throw Error('INVALID_CONTROL');
+  const claims = inspectTestSubmissions(bytes);
+  return claims.map(c => index.entries[c.transaction - 1]?.format === c.form ? c : undefined);
 }
 
 export function intakeRejections(db: PrismaClient, host: ScheduleHost,
@@ -58,16 +69,10 @@ export function intakeRejections(db: PrismaClient, host: ScheduleHost,
       const ordinals = assigned.get(row.id)!;
       try {
         if (!row.verified || ![...ordinals.values()].includes(row.sha256)) throw Error('STALE_SOURCE');
-        const bytes = await host.readVerifiedArchive(row.sha256);
-        if (!bytes || BigInt(bytes.length) !== row.size) throw Error('INVALID_ARCHIVE');
-        const index = indexClaimArchive(bytes, { size: bytes.length, sha256: row.sha256 }, host.route);
-        if (row.conflict && controlScope(host.route, index.interchange) !== row.scope)
-          throw Error('INVALID_CONTROL');
-        const claims = inspectTestSubmissions(bytes);
+        const claims = await readRejected(host, row);
         for (const [ordinal, sha] of ordinals) {
           const claim = claims[ordinal - 1];
-          if (sha !== row.sha256 || !claim || claim.ordinal !== ordinal || claim.group !== scope.group ||
-              index.entries[claim.transaction - 1]?.format !== claim.form) {
+          if (sha !== row.sha256 || !claim || claim.ordinal !== ordinal || claim.group !== scope.group) {
             withheld++;
             continue;
           }

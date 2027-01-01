@@ -38,7 +38,7 @@ Integration uses the 837 submitter claim reference (CLM01) alongside the interch
 
 ## Employer calls and batch reports
 
-An employer can ask for faster investigation of one claim at any stage. This path is independent of the rejection report. The [managed priority review](workflows/employer-inquiry.md) covers assigned claims with verified archive access. Pre-task rejections, report integration and operational sign-off remain open. The diagram below shows the intended combined flow.
+An employer can ask for faster investigation of one claim at any stage. This path is independent of the rejection report. The [managed priority review](workflows/employer-inquiry.md) covers assigned claims with verified archive access. Operations can also track an individual inquiry on a verified duplicate or reused control before task creation. Other rejection types, correction tracking and operational sign-off remain open. The diagram below shows the intended combined flow.
 
 ```mermaid
 flowchart TD
@@ -53,6 +53,8 @@ flowchart TD
   Active -->|No| Create[Record callback reference and priority reason]
   Link --> Owner
   Create --> Owner{Current action owner available?}
+  Owner -->|Rejected at intake| Ops[Operations coordinates with Integration. Keep original rejected]
+  Ops --> Close
   Owner -->|Yes| Team[Prioritize individual review in owning queue]
   Owner -->|No or overdue| Lead[Operations lead assigns coverage]
   Lead --> Team

@@ -307,7 +307,7 @@
     "summary": "Prioritize an employer call independently of batch rejections and payment decisions.",
     "steps": [
       ["Claims Review", "Verify the caller", "Confirm employer authority. Match CLM01 to one assigned 837 claim. Add the receipt ID if the reference repeats."],
-      ["Current team", "Review the task", "Follow the verified assignment. Operations checks assignment changes before callbacks resume. Flag unresolved blockers for the lead."],
+      ["Current team", "Check the source", "Follow the assigned task. For rejected files, Operations asks Integration to trace duplicates or compare reused controls. Keep the rejection. Flag blockers for the lead."],
       ["Claims Review or Operations", "Record the outcome", "Record a verified callback with a new secure reference. Close only the inquiry. Preserve all claim decisions and batch history."]
     ],
     "question": "Can the caller and the claim be verified?",

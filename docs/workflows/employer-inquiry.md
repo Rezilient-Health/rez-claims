@@ -13,12 +13,19 @@ flowchart TD
   Trace --> Match
   Match -->|Unavailable| Hold[Ask Operations to verify archive and assignment]
   Match -->|Yes| Open[Confirm reason and secure reference]
-  Update --> Queue[Prioritize current task and preserve original opening time]
+  Update --> Queue[Prioritize inquiry and preserve original opening time]
   Open --> Queue
   Queue --> Scope{Assignment still verified?}
   Scope -->|No| Pause[Operations sees hold count only. Check archive and employer assignment]
   Pause -->|Verified recheck| Queue
-  Scope -->|Yes| Review{Can the owning role proceed?}
+  Scope -->|Yes| Source{Rejected before task creation?}
+  Source -->|Duplicate| First[Operations asks Integration to trace first submission]
+  Source -->|Reused control| Compare[Operations asks Integration to compare envelopes and request new control]
+  First --> Original[Keep original rejected and retain report membership]
+  Compare --> Original
+  Original -->|Blocked| Lead
+  Original -->|Verified response| Result
+  Source -->|No| Review{Can the owning role proceed?}
   Review -->|Blocked| Lead[Flag for Operations lead. Keep original controls]
   Lead --> Queue
   Review -->|Yes| Task[Continue normal claim checks with existing owner]
@@ -29,9 +36,11 @@ flowchart TD
 
 ## How to verify
 
-Use **Employer called** in the managed Claims Review workspace. Record the test 837 reference, reason and a new opaque secure case reference. Confirm caller authority outside the application. No call is placed. A repeated call uses **Inquiry history**. The receiving team sees **Review task** and retains its existing checks. An Operations lead flag preserves the original owner. Each event records the employee, task revision, time and reference. Closing the inquiry leaves claim processing and payment unchanged.
+Use **Employer called** in the managed Claims Review workspace. Record the test 837 reference, reason and a new opaque secure case reference. Confirm caller authority outside the application. No call is placed. A repeated call uses **Inquiry history**. The receiving team sees **Review task** and retains its existing checks. An Operations lead flag preserves the original owner. Each event records the employee, task or intake policy revision, time and reference. Closing the inquiry leaves claim processing and payment unchanged.
 
-The current implementation requires an assigned managed task and an accessible archived 837. Unmatched intake and pre-task rejections require source verification. A missing match never authorizes disclosure. Keep external sending disabled.
+For a duplicate file or reused interchange control number, the caller can be prioritized before a task exists. Operations uses the assigned receipt and claim position. Test both the original and duplicate CLM01 without a receipt and expect an ambiguous lookup to stop. Provide the exact rejected receipt and verify **Inquiry history** shows the reason and next step. A callback requires the same verified archive. Closing the inquiry preserves the rejection report and creates no processing task.
+
+Other unmatched receipts require source verification. A missing match never authorizes disclosure. Keep external sending disabled.
 
 ## Related implementation and tests
 

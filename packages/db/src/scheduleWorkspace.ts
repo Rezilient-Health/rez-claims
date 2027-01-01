@@ -1,5 +1,5 @@
 import { intakeRejections } from './intakeRejections.js';
-import {identifyInquiry,inquiryQueue,inquiryTasks,recordInquiry} from './employerInquiries.js';
+import {identifyInquiry,inquiryQueue,inquiryTasks,recordInquiry,verifyCallback} from './employerInquiries.js';
 import { configureMailbox, mailboxSetup } from './mailboxSetup.js';
 import { receiptQueue, reviewReceipt, contactViews, receiveContact, recordContact } from './correspondence.js';
 import { checkStoredSource } from './lockedSchedule.js';
@@ -696,18 +696,22 @@ export function scheduleWorkspace(
           if(!host.assignments || !p || digest(p)!==cmd.policy) throw Error('STALE_REVIEW');
           return p;
         };
-        if (cmd.request.kind!=='OPEN') return scheduleTransaction(db,authorized,async tx=>
+        if (cmd.request.kind!=='OPEN' && cmd.request.task!==null) return scheduleTransaction(db,authorized,async tx=>
           recordInquiry(tx,await check(tx),host,employee,cmd));
         if(employee.role!=='reviewer' && employee.role!=='admin') throw Error('NOT_ALLOWED');
-        const {p,tasks}=await scheduleTransaction(db,authorized,async tx=>{
+        const request=cmd.request;
+        const {p,tasks,target}=await scheduleTransaction(db,authorized,async tx=>{
           const p=await check(tx);
-          return {p,tasks:await inquiryTasks(tx,p,host)};
+          const target=request.kind==='OPEN'?undefined:
+            (await inquiryQueue(tx,p,host,employee)).inquiries.find(i=>i.id===request.id)?.intake;
+          return {p,tasks:await inquiryTasks(tx,p,host),target};
         });
-        const id=await identifyInquiry(host,p,tasks,cmd.request);
+        const verified=request.kind==='OPEN'?await identifyInquiry(host,p,tasks,request):
+          await verifyCallback(host,p,tasks.find(t=>t.receipt===target?.receipt && t.ordinal===target.ordinal));
         return scheduleTransaction(db,authorized,async tx=>{
           const fresh=await check(tx);
           if(!isDeepStrictEqual(tasks,await inquiryTasks(tx,fresh,host))) throw Error('STALE_REVIEW');
-          await recordInquiry(tx,fresh,host,employee,cmd,id);
+          await recordInquiry(tx,fresh,host,employee,cmd,verified);
         });
       }
       if (cmd.action === 'CONFIGURE_MAILBOX') {

@@ -193,7 +193,7 @@ await browserSandbox(async ({ url, root, db }) => {
     if(!range && !facilityTerms && !alternate){
       const extra=[];
       const source=files.get(assignments[0].sha256);
-      for(const bytes of [source,Buffer.from(source.toString().replace('SYN-000000910','SYN-000000980')),
+      for(const bytes of [source,Buffer.from(source.toString().replace('CLM*SYN-000000910','CLM*SYN-000000980')),
         Buffer.from(source.toString().replace('SYN-GROUP','SYN-OTHER'))]){
         const sha256=createHash('sha256').update(bytes).digest('hex');
         files.set(sha256,bytes);
@@ -215,11 +215,39 @@ await browserSandbox(async ({ url, root, db }) => {
         assert.equal(report.withheld,1);
         assert.deepEqual(report.rows.map(r=>r.reason).sort(),['DUPLICATE','REUSED_CONTROL']);
         assert.doesNotMatch(JSON.stringify(report),new RegExp(assignments[0].id+'|SYN-OTHER|SYN-000000910|'+extra[2].id));
+        const agent=person('reviewer');
+        const priority={action:'EMPLOYER_INQUIRY',policy:report.policy,reference:'SYN-URGENT01',confirmed:true,
+          request:{kind:'OPEN',claim:'SYN-000000910',reason:'DELAY'}};
+        const scoped=i=>({...priority,request:{...priority.request,receipt:extra[i].id}});
+        await assert.rejects(board.command(agent,priority),/STALE_REVIEW/);
+        await assert.rejects(board.command(agent,scoped(2)),/STALE_REVIEW/);
+        await board.command(agent,scoped(0));
+        const urgent=(await board.inbox(admin)).inquiries[0];
+        assert.deepEqual(urgent.intake,{receipt:extra[0].id,ordinal:1,reason:'DUPLICATE'});
+        assert.equal(urgent.task,null);
+        assert.equal(urgent.owner,'admin');
+        assert.equal((await board.inbox(benefits)).inquiries.length,0);
+        assert.equal((await w.inbox(admin)).heldInquiryCount,1);
+        await assert.rejects(board.command(agent,{...scoped(0),reference:'SYN-URGENT02'}),/STALE_REVIEW/);
+        const update=(kind,sequence,id=urgent.id)=>({...priority,reference:'SYN-STEP'+sequence+kind.replace('_',''),
+          request:{kind,id,sequence,task:null}});
         files.delete(extra[0].sha256);
+        await assert.rejects(board.command(admin,update('FOLLOW_UP',1)),/INVALID_ARCHIVE/);
         try { assert.equal((await board.intakeRejections(admin,valid)).withheld,2); }
         finally { files.set(extra[0].sha256,source); }
+        await board.command(agent,update('FOLLOW_UP',1));
+        await assert.rejects(board.command(admin,update('CLOSE',1)),/STALE_REVIEW/);
+        await board.command(admin,update('LEAD',2));
+        await board.command(agent,update('CLOSE',3));
+        await board.command(agent,{...priority,reference:'SYN-URGENT02',request:{...priority.request,claim:'SYN-000000980'}});
+        const conflict=(await board.inbox(agent)).inquiries[0];
+        assert.equal(conflict.intake.receipt,extra[1].id);
         await withControlBrowser(root,receipts,async(page,origin)=>{
           await page.goto(origin+'/operations?tab=Reference%20data');
+          const calls=page.getByRole('region',{name:'Employer inquiries'});
+          await calls.getByRole('button',{name:'Inquiry history'}).click();
+          await calls.getByText(/request a new control number/).waitFor();
+          assert.equal(await calls.getByRole('button',{name:'Review task'}).count(),0);
           const region=page.getByRole('region',{name:'Intake rejection report'});
           await region.getByRole('button',{name:'Review rejected files'}).click();
           await region.getByText('2 affected files · 2 assigned claims').waitFor();
@@ -231,9 +259,15 @@ await browserSandbox(async ({ url, root, db }) => {
           for(const width of [320,768,1440]){
             await page.setViewportSize({width,height:900});
             assert.ok(await region.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            assert.ok(await calls.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            if(process.env.PROVIDER_SHOTS)await calls.screenshot({path:process.env.PROVIDER_SHOTS+'priority-'+width+'.png'});
             if(process.env.PROVIDER_SHOTS)await region.screenshot({path:process.env.PROVIDER_SHOTS+'rejected-'+width+'.png'});
           }
         },local,'dist',{access:async()=>admin,schedule:()=>board});
+        await board.command(admin,{...update('CLOSE',1,conflict.id),reference:'SYN-CLOSE02'});
+        assert.deepEqual(await board.intakeRejections(admin,valid),report);
+        assert.equal((await db.query('SELECT count(*)::int AS n FROM local_employer_inquiries WHERE task IS NULL')).rows[0].n,6);
+        assert.equal((await db.query('SELECT count(*)::int AS n FROM local_schedule_tasks WHERE receipt_id=ANY($1::uuid[])',[extra.map(e=>e.id)])).rows[0].n,0);
       }finally{await reportRuntime.close()}
     }
     const rows = async (who) => (await w.inbox(who)).rows;
@@ -449,7 +483,7 @@ await browserSandbox(async ({ url, root, db }) => {
           await w.command(reviewer,close);
           assert.deepEqual(await rows(pricing),before);
           assert.equal((await w.inbox(reviewer)).inquiries.length,0);
-          assert.equal((await db.query('SELECT count(*)::int AS n FROM local_employer_inquiries')).rows[0].n,4);
+          assert.equal((await db.query('SELECT count(*)::int AS n FROM local_employer_inquiries WHERE task IS NOT NULL')).rows[0].n,4);
           await assert.rejects(db.query('DELETE FROM local_employer_inquiries'),/append only/);
         }
         if (range) {

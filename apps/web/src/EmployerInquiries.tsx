@@ -10,6 +10,10 @@ const reasons={STATUS:'Status request',DELAY:'Processing delay',CORRECTION:'Corr
 const labels={OPEN:'Prioritize claim',FOLLOW_UP:'Record callback',LEAD:'Flag for Operations lead',CLOSE:'Close inquiry'};
 const history={OPEN:'Opened',FOLLOW_UP:'Callback recorded',LEAD:'Flagged for lead',CLOSE:'Closed'};
 
+const target=(i:Inquiry)=>i.intake?
+  (i.intake.reason==='DUPLICATE'?'Duplicate file':'Control number reused')+' · Receipt '+i.intake.receipt.slice(0,8)+' · Claim '+i.intake.ordinal:
+  'Task '+i.task?.slice(0,8);
+
 export function EmployerInquiries({data,role,disabled,save,open}:{
   data:ScheduleInbox;role:Operator;disabled:boolean;save:(cmd:Command)=>void;open:(task:string)=>void;
 }){
@@ -33,8 +37,8 @@ export function EmployerInquiries({data,role,disabled,save,open}:{
     </p>}
     {!editing&&items.map(i=><div key={i.id} className="inquiry-item">
       <div><strong>{reasons[i.reason]} · {teamNames[i.owner]}</strong>
-        <small>{i.events[0]?.reference} · Task {i.task.slice(0,8)} · Opened {new Date(i.opened).toLocaleString()}{i.lead?' · Operations lead flagged':''}</small></div>
-      {data.rows.some(r=>r.taskId===i.task)&&<button className="claim-button" onClick={()=>open(i.task)}>Review task</button>}
+        <small>{i.events[0]?.reference} · {target(i)} · Opened {new Date(i.opened).toLocaleString()}{i.lead?' · Operations lead flagged':''}</small></div>
+      {i.task&&data.rows.some(r=>r.taskId===i.task)&&<button className="claim-button" onClick={()=>open(i.task!)}>Review task</button>}
       <button className="claim-button" onClick={()=>{select(i.id);choose(coordinator?'FOLLOW_UP':'LEAD')}}>Inquiry history</button>
     </div>)}
     {editing&&<form key={selection+kind} onSubmit={event=>{
@@ -47,7 +51,12 @@ export function EmployerInquiries({data,role,disabled,save,open}:{
       save({action:'EMPLOYER_INQUIRY',policy:active.fingerprint,request,reference:value('reference'),confirmed:true});
     }}>
       <strong>{active.organization} · {active.group}</strong>
-      {current?<><span>Task {current.task.slice(0,8)} · {teamNames[current.owner]}</span>
+      {current?<><span>{target(current)} · {teamNames[current.owner]}</span>
+         {current.intake&&<div><strong>Rejected at intake</strong>
+          <small>Receipt {current.intake.receipt}</small>
+          <p>{current.intake.reason==='DUPLICATE'?
+            'Ask Integration to trace the first submission before requesting a resend.':
+            'Ask Integration to compare both envelopes and request a new control number for the corrected file.'} The original stays rejected.</p></div>}
         {current.events.map(e=><small key={e.reference}>{history[e.kind]} · {e.reference} · Revision {e.revision} · {new Date(e.at).toLocaleString()}</small>)}
         {coordinator&&<label>Next action<select value={kind} onChange={e=>choose(e.target.value as Kind)}>
           <option value="FOLLOW_UP">Record callback</option>

@@ -3,7 +3,7 @@ import { posix } from 'node:path';
 import { inventory } from './scenario-inventory.mjs';
 
 const implementations = {
-  'employer-inquiry': ['db/employerInquiries', 'db/scheduleWorkspace', 'web/EmployerInquiries'],
+  'employer-inquiry': ['db/employerInquiries', 'db/intakeRejections', 'db/scheduleWorkspace', 'web/EmployerInquiries'],
   recovery: ['db/incidentRecovery'],
   'service-clock': ['db/serviceMonitor', 'contracts/serviceClock'],
   reporting: ['domain/registeredReport'],
