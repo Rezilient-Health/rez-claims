@@ -2,6 +2,8 @@
 
 **December 31 · RP-1804 · Phase 8 · in progress**
 
+The [workflow index](WORKFLOW_INDEX.md) tracks the implemented routes. The [intake flow](workflows/intake.md) separates quarantine, test publication, pickup and control-only resubmission. Keep urgent employer inquiries independent of batch rejection handling. Validate the original and replacement separately.
+
 Verify [communications](CORRESPONDENCE.md) by employer and role, including disabled routes, unmatched receipts, duplicate prevention and manual fallback. Keep external delivery separate from FinThrive file exchange and acceptance.
 
 **December 31 · RP-1750 · Finance payment runs · in progress**

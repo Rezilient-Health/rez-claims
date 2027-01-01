@@ -14,7 +14,7 @@ Search by role, action key or ticket. Approval applies only to the matching diag
 | [837 intake to 835 delivery](#claim-disposition) | Integration → Benefits and Claims → Finance and Integration | 89ed8e393fdb pending |
 | [Claim review and payment](#claims) | Finance · Rate review → Claims Review → Finance | 657a133cbe49 pending |
 | [Integration routes](#exchange) | Administrator → Integrations | fb6b681924cb pending |
-| [837 intake and validation](#intake) | FinThrive → Integrations → Claims Operations | 5954be04210c pending |
+| [837 intake and validation](#intake) | FinThrive → Integrations → Claims Operations | 463dd7ae2661 pending |
 | [837 claim types and routing](#submission) | Integrations → Claims Operations → Claims Review | 368f48f8ebe4 pending |
 | [Duplicate investigation](#duplicates) | Integrations → Claims Review | dffaf18d85b0 pending |
 | [Enrollment and patient identity](#enrollment) | Administrator → Benefits → Claims Review | 89f0c7ef7fbe pending |

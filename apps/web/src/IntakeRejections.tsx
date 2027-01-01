@@ -55,9 +55,13 @@ export function IntakeRejectionReport({ policy }: { policy: string }) {
               <small>Control {row.response.control} · Published {new Date(row.response.published).toLocaleString()}</small>
               {row.response.pickedUp && <small>Test pickup {new Date(row.response.pickedUp).toLocaleString()}</small>}
             </> : <small>Acknowledgment unverified</small>}
-            <p>{row.reason === 'DUPLICATE'
+            {row.resend ? <>
+              <strong>New interchange control verified</strong>
+              <small>Replacement receipt {row.resend.receipt} · {new Date(row.resend.received).toLocaleString()}</small>
+              <p>Check intake on the new receipt. The original stays rejected.</p>
+            </> : <p>{row.reason === 'DUPLICATE'
               ? 'Integration checks the original receipt and response before any retry. Avoid processing a second copy.'
-              : 'Integration compares both envelopes and requests a new control number for the changed file.'}</p>
+              : 'Integration compares both envelopes and requests a new control number for the changed file.'}</p>}
           </div>
         </article>)}
         <button className="claim-button" onClick={() => void result.refetch()}>Refresh report</button>

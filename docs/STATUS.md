@@ -2,7 +2,12 @@
 
 **December 31 · RP-1804 · Phase 8 · in progress**
 
-Following [#501](https://github.com/Rezilient-Health/rez-claims/pull/501), Integration can review isolated delivery issues and configure [test communications](CORRESPONDENCE.md) for managed Revenue Integrity cases. Wider role coverage, workflow sign-off and partner validation remain open.
+[Phase 7 PR #501](https://github.com/Rezilient-Health/rez-claims/pull/501) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/53054210275). Phase 8 work remains on the feature branch.
+
+- **Managed workspace** · [Employer calls](workflows/employer-inquiry.md) can take priority outside the batch report. An exact resend or reused control can be investigated before task creation. Missing assignments and ambiguous references require Operations verification.
+- **Local files** · The [intake report](CORRESPONDENCE.md#rejection-evidence-and-employer-callbacks) verifies test TA1 publication and pickup separately for reused controls. A new receipt with only a corrected control can be linked without accepting the claim. See the [workflow index](WORKFLOW_INDEX.md) for implementation and regression coverage.
+- **Isolated test S3** · Verified mixed professional and institutional intake, 835 release decisions, publication, simulated pickup and test responses. These exercises use separate evidence from managed local files. FinThrive connectivity, companion rules, certification and Epic posting remain unconfirmed.
+- **Remaining** · Extend response evidence and role-specific contact coverage. Verify phase acceptance, diagram revisions, full branch review and CI. Keep external messaging and unsupported processing disabled.
 
 [Automatic funding requests](PAYMENT_REHEARSAL.md#automatic-funding-requests) · RP-1890 · Optional sandbox monitoring records payer requests independently of Finance sessions. Finance retains deposit confirmation. Production activation and employer notifications remain pending.
 

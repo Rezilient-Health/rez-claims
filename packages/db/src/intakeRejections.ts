@@ -32,18 +32,52 @@ export async function rejected(tx: Tx, ids: string[]) {
 }
 
 export async function readRejected(host: ScheduleHost, row: Receipt) {
-  return (await inspectRejected(host,row)).claims;
+  return (await inspectAssigned(host,row)).claims;
 }
 
-async function inspectRejected(host: ScheduleHost, row: Receipt) {
+async function inspectAssigned(host: ScheduleHost, row: Receipt) {
   if (!row.verified) throw Error('STALE_SOURCE');
   const bytes = await host.readVerifiedArchive(row.sha256);
   if (!bytes || BigInt(bytes.length) !== row.size) throw Error('INVALID_ARCHIVE');
   const index = indexClaimArchive(bytes, { size: bytes.length, sha256: row.sha256 }, host.route);
-  if (row.conflict && controlScope(host.route, index.interchange) !== row.scope)
+  if (row.scope && controlScope(host.route, index.interchange) !== row.scope)
     throw Error('INVALID_CONTROL');
   const claims = inspectTestSubmissions(bytes);
-  return {bytes,claims:claims.map(c => index.entries[c.transaction - 1]?.format === c.form ? c : undefined)};
+  return {bytes,control:index.interchange,claims:claims.map(c => index.entries[c.transaction - 1]?.format === c.form ? c : undefined)};
+}
+
+// Only compare explicitly paired receipts. A later CLM01 match by itself is
+// insufficient. Neither recording nor reading the link reprocesses the claim.
+async function replacements(tx:Tx,ids:string[]){
+  if(!ids.length)return [];
+  return tx.$queryRaw<Receipt[]>`
+    SELECT f.receipt_id AS id,f.received_at AS received,f.sha256,f.size,
+      f.duplicate_of AS duplicate,c.conflict_with AS conflict,c.scope_hash AS scope,
+      (h.verified AND h.linked) IS TRUE AS verified
+    FROM inbound_files f
+    JOIN intake_history h ON h.receipt_id=f.receipt_id
+    JOIN test_interchange_controls c ON c.receipt_id=f.receipt_id
+    WHERE f.receipt_id=ANY(${ids}::uuid[]) AND f.duplicate_of IS NULL AND c.conflict_with IS NULL
+    ORDER BY f.receipt_id`;
+}
+
+async function verifyResend(host:ScheduleHost,group:string,row:Receipt,
+  original:Awaited<ReturnType<typeof inspectAssigned>>,replacement:Receipt){
+  if(!row.conflict || row.duplicate || !replacement.scope || replacement.scope===row.scope ||
+    replacement.received<=row.received || !replacement.verified)return;
+  const positions=original.claims.filter(c=>c && c.group===group &&
+    host.assignments?.get(row.id+'/'+c.ordinal)?.sha256===row.sha256);
+  if(!positions.length || positions.some(c=>!c ||
+    host.assignments?.get(replacement.id+'/'+c.ordinal)?.sha256!==replacement.sha256))return;
+  const fresh=await inspectAssigned(host,replacement);
+  if(fresh.control===original.control || fresh.claims.length!==original.claims.length)return;
+  // Test route uses fixed-width ISA13 and final IEA02. Compare all other bytes,
+  // including line charges, BHT, claim references and unassigned positions.
+  const raw=Buffer.from(original.bytes).toString('latin1');
+  if(raw.slice(90,99)!==original.control || !raw.endsWith('*'+original.control+'~'))return;
+  const updated=raw.slice(0,90)+fresh.control+raw.slice(99,-10)+fresh.control+'~';
+  if(!Buffer.from(updated,'latin1').equals(fresh.bytes))return;
+  return {receipt:replacement.id,received:replacement.received.toISOString()};
 }
 
 export function intakeRejections(db: PrismaClient, host: ScheduleHost,
@@ -56,14 +90,23 @@ export function intakeRejections(db: PrismaClient, host: ScheduleHost,
       ordinals.set(a.ordinal, a.sha256);
       assigned.set(a.id, ordinals);
     }
+    const links=host.intakeResends??[];
+    const uses=new Map<string,number>();
+    for(const pair of links)for(const id of [pair.rejected,pair.replacement])uses.set(id,(uses.get(id)??0)+1);
+    const unique=links.filter(l=>uses.get(l.rejected)===1 && uses.get(l.replacement)===1 &&
+      assigned.has(l.rejected) && assigned.has(l.replacement));
     const snapshot = () => db.$transaction(async tx => {
       const p = await active(tx);
       if (!p) throw Error('NO_POLICY');
       return { policy: digest(p), organization: p.organization, group: p.group,
+        targets:await replacements(tx,unique.map(l=>l.replacement)),
         receipts: await rejected(tx, [...assigned.keys()]) };
     });
     const before = await snapshot();
-    const { receipts, ...scope } = before;
+    const { receipts,targets, ...scope } = before;
+    const targetById=new Map(targets.map(t=>[t.id,t]));
+    const pairs=new Map(unique.filter(l=>l.policy===scope.policy).map(l=>[l.rejected,targetById.get(l.replacement)]));
+    const resends=new Map<string,NonNullable<IntakeRejections['rows'][number]['resend']>>();
     const partner = host.route.sender.interchangeId;
     const items: RejectedItem[] = [];
     const verify=intakeTransport(host,scope);
@@ -76,7 +119,13 @@ export function intakeRejections(db: PrismaClient, host: ScheduleHost,
       const ordinals = assigned.get(row.id)!;
       try {
         if (!row.verified || ![...ordinals.values()].includes(row.sha256)) throw Error('STALE_SOURCE');
-        const {bytes,claims} = await inspectRejected(host, row);
+        const original=await inspectAssigned(host,row);
+        const {bytes,claims}=original;
+        const replacement=pairs.get(row.id);
+        if(replacement){
+          const link=await verifyResend(host,scope.group,row,original,replacement).catch(()=>undefined);
+          if(link)resends.set(row.id,link);
+        }
         for (const [ordinal, sha] of ordinals) {
           const claim = claims[ordinal - 1];
           if (sha !== row.sha256 || !claim || claim.ordinal !== ordinal || claim.group !== scope.group) {
@@ -97,7 +146,7 @@ export function intakeRejections(db: PrismaClient, host: ScheduleHost,
     const received = new Map(receipts.map(r => [r.id, r.received.toISOString()]));
     return IntakeRejections.parse({ ...scope, partner, withheld,
       rows: rejectionReport([scope], items).map(r => ({
-        receipt: r.receipt, received: received.get(r.receipt), reason: r.reason, level: r.level,
+        receipt: r.receipt, received: received.get(r.receipt), resend:resends.get(r.receipt), reason: r.reason, level: r.level,
         claims: r.claims.map(Number).sort((a,b) => a-b), ...responses.get(r.receipt),
       })),
     });

@@ -559,6 +559,9 @@ export const ManagedSettings = z
   .strictObject({
     finance: FinanceHost.optional(),
     testMailbox: TestMailbox.optional(),
+    intakeResends: z.array(z.strictObject({
+      rejected:z.uuid(),replacement:z.uuid(),policy:fingerprint,
+    })).max(10000).optional(),
     intakeEvidence: z.array(TestIntakeEvidence).max(10000).optional(),
     profiles: z.array(ProcessingPolicy).min(1),
     guidance: PricingGuide.optional().catch(undefined),
@@ -674,6 +677,7 @@ export const IntakeRejections = z.strictObject({
     reason: z.enum(['DUPLICATE', 'REUSED_CONTROL']),
     level: z.literal('INTERCHANGE'),
     claims: z.array(z.int().positive()).nonempty(),
+    resend:z.strictObject({receipt:z.uuid(),received:z.iso.datetime()}).optional(),
     acknowledgment: z.enum(['UNVERIFIED','TEST_PUBLISHED','TEST_PICKED_UP']),
     response: z.strictObject({
       control:z.string().regex(/^\d{9}$/), digest:fingerprint, published:z.iso.datetime(),

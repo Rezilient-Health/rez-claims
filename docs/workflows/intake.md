@@ -35,6 +35,9 @@ REPORT -->|No| WITHHELD[Show withheld count only. Operations verifies source]
 REPORT -->|Yes| GROUPED[Group by employer, partner, receipt, level, position and cause]
 GROUPED -->|Exact resend| RESEND[Integration checks original processing. No second claim]
 GROUPED -->|Reused control| REUSED[Integration verifies the changed file needs a new control]
+REUSED --> RESENDPAIR{One assigned later receipt with fresh control and identical claim data?}
+RESENDPAIR -->|Verified pair| NEWRECEIPT[Inspect replacement intake. Preserve original rejection]
+RESENDPAIR -->|Missing or disputed| DISPUTED[Integration verifies correction independently. Do not infer acceptance]
 REUSED --> PROOF{Managed test TA1 rejection matches source and publication record?}
 PROOF -->|No| UNKNOWN[Integration verifies response. No blind retry]
 PROOF -->|Yes| PICKUP{Separate test pickup matches publication and time?}

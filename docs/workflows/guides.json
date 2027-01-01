@@ -116,7 +116,7 @@
       [
         "Claims Operations",
         "Check acceptance",
-        "Check withheld assignments. For reused controls, verify the test TA1 publication and pickup separately. Investigate conflicting worker records before retry."
+        "Check withheld assignments and conflicting worker records. Verify test TA1 publication and pickup separately. For a fresh control, inspect the linked receipt. Keep the original rejected."
       ]
     ],
     "question": "Can the claim enter processing?",

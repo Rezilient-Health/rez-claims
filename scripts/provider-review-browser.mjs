@@ -243,7 +243,7 @@ await browserSandbox(async ({ url, root, db }) => {
         await board.command(agent,{...priority,reference:'SYN-URGENT02',request:{...priority.request,claim:'SYN-000000980'}});
         const conflict=(await board.inbox(agent)).inquiries[0];
         assert.equal(conflict.intake.receipt,extra[1].id);
-        await exerciseTransport({root,url,settings:{...settings,receipts:[...assignments,...extra]},files,
+        await exerciseTransport({root,url,db,store:receipts,settings:{...settings,receipts:[...assignments,...extra]},files,
           admin,report,receipt:extra[1],testUI:transport=>withControlBrowser(root,receipts,async(page,origin)=>{
           await page.goto(origin+'/operations?tab=Reference%20data');
           const calls=page.getByRole('region',{name:'Employer inquiries'});
@@ -258,6 +258,7 @@ await browserSandbox(async ({ url, root, db }) => {
           assert.equal(await region.getByRole('article').count(),1);
           assert.match(await region.getByRole('article').innerText(),/Control number reused/);
           await region.getByText('Test TA1 · Pickup verified').waitFor();
+          await region.getByText('New interchange control verified').waitFor();
           await region.getByLabel('Filter by reason').selectOption('');
           for(const width of [320,768,1440]){
             await page.setViewportSize({width,height:900});

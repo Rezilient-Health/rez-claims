@@ -86,6 +86,7 @@ export function managedRuntime(
     profiles: config.profiles,
     finance: config.finance,
     testMailbox: config.testMailbox,
+    intakeResends: config.intakeResends,
     intakeEvidence: config.intakeEvidence,
     route: managedTestRoute,
     readVerifiedArchive: read,

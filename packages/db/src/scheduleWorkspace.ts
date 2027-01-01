@@ -86,6 +86,7 @@ export type ScheduleHost = {
   profiles: readonly unknown[];
   finance?: ManagedSettings['finance'];
   testMailbox?: ManagedSettings['testMailbox'];
+  intakeResends?: ManagedSettings['intakeResends'];
   intakeEvidence?: ManagedSettings['intakeEvidence'];
   assignments?: ReadonlyMap<string, ManagedSettings['receipts'][number]>;
   route: ClaimRoute;
