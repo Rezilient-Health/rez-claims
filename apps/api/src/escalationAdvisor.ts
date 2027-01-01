@@ -1,4 +1,4 @@
-import { earlierControl, rejectionSteps, type LocalRuns, type Operator } from '@rez-claims/contracts';
+import { earlierControl, rejectionEvidence, matchesDraft, rejectionPlan as finding, rejectionSteps, type LocalRuns, type Operator } from '@rez-claims/contracts';
 import { z } from 'zod';
 import type { ApprovalAdvisor } from './approvalAdvisor.js';
 
@@ -14,28 +14,26 @@ export function escalationSnapshot(run:LocalRuns[number],id:string,version:strin
   const reused=c.reasons[0]==='REUSED_CONTROL';
   const prior=reused ? earlierControl(c,run.claims) : undefined;
   const ack=c.documents.length===1 && c.documents[0]?.kind==='TA1' ? c.documents[0] : undefined;
-  const linked=ack?.acknowledgment;
-  const published=ack?.sent && !ack.failed && linked?.kind==='TA1' && linked.receipt===c.receipt &&
-    linked.accepted===false && linked.errors.length===1 && linked.errors[0]===c.reasons[0];
+  const evidence=rejectionEvidence(c,run.claims);
+  const {published}=evidence;
   // Keep all identifiers and raw records in the local revalidation snapshot.
   return {
-    receipt:c.receipt, previous:last?.audit??null, earlier:prior?.receipt, reply:ack?.id,
+    evidence,receipt:c.receipt, previous:last?.audit??null, earlier:prior?.receipt, reply:ack?.id,
     digest:c.submission?.source.sha256, earlierDigest:prior?.submission?.source.sha256,
     facts:{
       envelope:reused?'REUSED_CONTROL':'INVALID_ISA',
-      comparison:reused ? prior?'SAME_CONTROL_DISTINCT_FILES':'UNVERIFIED' : 'HEADER_REJECTED',
+      comparison:reused ? evidence.comparison?'SAME_CONTROL_DISTINCT_FILES':'UNVERIFIED' : 'HEADER_REJECTED',
       acknowledgment:published?'TA1_PUBLISHED':'UNVERIFIED',
     },
   };
 }
 
 type Facts=NonNullable<ReturnType<typeof escalationSnapshot>>['facts'];
-const finding=z.strictObject({
-  destination:z.enum(['OPERATIONS','FINTHRIVE']),
-  reason:z.enum(['VERIFY_RECORDS','NEW_CONTROL','CORRECT_HEADER']),
-  citations:z.array(z.enum(['envelope','comparison','acknowledgment'])),
-});
-const instructions='Evaluate this synthetic 837 intake rejection. Recommend OPERATIONS / VERIFY_RECORDS if any evidence is UNVERIFIED. Otherwise recommend FINTHRIVE / NEW_CONTROL for distinct files with the same control or FINTHRIVE / CORRECT_HEADER for a rejected header. Cite envelope, comparison and acknowledgment once each. No authority to send, modify claims, pay, or release files. Return schema only.';
+const instructions=`Investigate the rejected synthetic 837 using envelope, comparison and acknowledgment. Cite each exactly once. Choose the destination, reason and template, then compose a secure request by arranging approved sections. Local rendering supplies verified identifiers, UTC receipt times and publication evidence.
+If any evidence is UNVERIFIED, return OPERATIONS, VERIFY_RECORDS, INTERNAL_CHECK and an empty sections array. Never draft externally in that case.
+For REUSED_CONTROL with SAME_CONTROL_DISTINCT_FILES and TA1_PUBLISHED, use FINTHRIVE, NEW_CONTROL and ISA13_REUSE. Include IDENTIFY (rejected claim and controls), COMPARE (earlier receipt and different fingerprints), REJECTION (TA1), RENUMBER (resend only the rejected file), CONFIRM (new control and delivery time).
+For INVALID_ISA with HEADER_REJECTED and TA1_PUBLISHED, use FINTHRIVE, CORRECT_HEADER and INVALID_HEADER. Include IDENTIFY, REJECTION, REPAIR (correct the header), CONFIRM.
+Use each required section once. Begin with IDENTIFY and end with CONFIRM for external drafts. No sending, release, payment or claim changes. Return schema only.`;
 
 export function escalationAnalysis(provider:ApprovalAdvisor) {
   const cache=new Map<string,Promise<z.infer<typeof finding>>>();
@@ -49,8 +47,7 @@ export function escalationAnalysis(provider:ApprovalAdvisor) {
     const result=finding.parse(JSON.parse(raw));
     const internal=facts.comparison==='UNVERIFIED'||facts.acknowledgment!=='TA1_PUBLISHED';
     const reason=internal?'VERIFY_RECORDS':facts.envelope==='REUSED_CONTROL'?'NEW_CONTROL':'CORRECT_HEADER';
-    if (result.destination!==(internal?'OPERATIONS':'FINTHRIVE') || result.reason!==reason ||
-        result.citations.length!==3 || new Set(result.citations).size!==3) throw Error('unsupported finding');
+    if (!matchesDraft(result,reason)) throw Error('unsupported finding');
     return result;
   }
   return async (facts:Facts)=>{

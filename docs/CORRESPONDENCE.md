@@ -31,3 +31,7 @@ Before saving or confirming, the server checks the original 837 against the arch
 ## Validation and release
 
 Run the managed processing drill with a disposable local database and the built web client. Check [workflow coverage](workflows/schedule-gates.md) and [decision guidance](GUIDED_ASSISTANCE.md). The test inbox covers Revenue Integrity and schedule-owner requests. Other external routes require separate role and evidence checks. No production mailbox, partner address, delivery authority, retention policy or service deadline is configured. Integration and business owners must approve those details before external delivery.
+
+### Identifying the rejected submission
+
+Integration uses the 837 submitter claim reference (CLM01) alongside the interchange (ISA13), group (GS06), transaction set (ST02) and receipt time. CLM01 alone cannot establish uniqueness. Keep the internal claim and receipt IDs for audit. For reused ISA13, compare both receipt times and distinguish the files by fingerprint. Request a new control number for the rejected file only. For an unreadable ISA, identify the receipt and TA1 by time without guessing claim identifiers. Confirm the recipient and use an approved secure channel. Only synthetic references are supported in this workspace.

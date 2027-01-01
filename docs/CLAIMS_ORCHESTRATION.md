@@ -165,3 +165,7 @@ After building, run `node scripts/review-parity.mjs` with the disposable Postgre
 | Eligibility unconfirmed | Benefits | Dated enrollment |
 
 Check for one referral, one specialist note and one confirmed return per claim. The actor, role, claim revision and confirmation must agree across paths. Assisted evidence reviews and declines remain distinct audit events. The specialist returns the finding to Claims Review. The original hold remains until the missing evidence is verified. Payment and remittance must remain inactive.
+
+### Intake rejection drafts
+
+Escalate checks the receipt, earlier envelope and published TA1. The model receives categorical findings and proposes a destination, scenario template and ordered sections. The application validates the plan and supplies identifiers and timestamps locally. Neither raw files nor patient details enter the model prompt. Manual review uses the same template and evidence checks. Missing or ambiguous comparison records on reused controls require Operations review. Drafting, copying and recording a secure reference never send a message or reopen the original claim.

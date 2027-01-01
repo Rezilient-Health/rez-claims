@@ -38,7 +38,10 @@ ADVICE -->|Current verified AI finding| ROUTE{Human reviews route}
 ADVICE -->|Manual or unavailable| ROUTE
 ADVICE -->|Evidence or access changed| RELOAD[Refresh and recheck scope]
 ROUTE -->|Unclear records| OPSCHECK
-ROUTE -->|Confirmed correction| EXT[Prepare FinThrive draft. Record reference only after secure contact]
+ROUTE -->|Confirmed correction| FTDRAFT[Select header repair or reused ISA13 template. Include verified receipt and TA1 evidence]
+FTDRAFT -->|Reused control| FTCOMPARE[Identify rejected CLM01, GS06 and ST02. Compare receipt times and file fingerprints]
+FTCOMPARE --> EXT[Prepare FinThrive draft. Record reference only after secure contact]
+FTDRAFT -->|Invalid header| EXT
 RJ -->|Evidence disputed| OPSCHECK[Operations verifies original records]
 DUPCHECK -->|Disputed| OPSCHECK
 EXT -->|Reply reference| CORRESP{Integration matches sender, organization and request?}

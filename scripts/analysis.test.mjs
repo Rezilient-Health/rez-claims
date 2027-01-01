@@ -459,8 +459,8 @@ test('approval analysis distinguishes incomplete signatures from a failed payout
 
 test('envelope escalation limits evidence to the Integration owner and current rejected revision',async()=>{
   const {escalationSnapshot}=await import('../apps/api/dist/escalationAdvisor.js');
-  const c={id:'private',version:2,claim:'REJECTED',payment:'NONE',remit:'NONE',receipt:'private-receipt',
-    reasons:['INVALID_ISA'],exchangeReferrals:[],documents:[{id:'private-ta1',kind:'TA1',sent:true,
+  const c={id:'private',version:2,claim:'REJECTED',payment:'NONE',remit:'NONE',receipt:'private-receipt',events:[{at:'2026-10-10T10:00:00Z'}],
+    reasons:['INVALID_ISA'],exchangeReferrals:[],documents:[{id:'private-ta1',kind:'TA1',sent:true,sentAt:'2026-10-10T10:00:01Z',
       acknowledgment:{kind:'TA1',accepted:false,errors:['INVALID_ISA'],receipt:'private-receipt'}}]};
   const snapshot=(change={},role='admin',version='2',s3Demo=false)=>
     escalationSnapshot({claims:[{...c,...change}],s3Demo},c.id,version,role);
@@ -478,15 +478,50 @@ test('envelope escalation limits evidence to the Integration owner and current r
 test('envelope advice rejects uncited, unauthorized or inconsistent suggestions',async()=>{
   const {escalationAnalysis}=await import('../apps/api/dist/escalationAdvisor.js');
   const facts={envelope:'REUSED_CONTROL',comparison:'SAME_CONTROL_DISTINCT_FILES',acknowledgment:'TA1_PUBLISHED'};
-  const answer={destination:'FINTHRIVE',reason:'NEW_CONTROL',citations:['envelope','comparison','acknowledgment']};
+  const answer={destination:'FINTHRIVE',reason:'NEW_CONTROL',template:'ISA13_REUSE',sections:['IDENTIFY','COMPARE','REJECTION','RENUMBER','CONFIRM'],citations:['envelope','comparison','acknowledgment']};
   const analyze=result=>escalationAnalysis({complete:async()=>JSON.stringify(result)});
   assert.deepEqual(await analyze(answer)(facts),answer);
   for (const bad of [{...answer,destination:'OPERATIONS'}, {...answer,reason:'CORRECT_HEADER'},
     {...answer,citations:['comparison','comparison','acknowledgment']},{...answer,citations:[]},
+    {...answer,template:'INVALID_HEADER'}, {...answer,sections:[]},
+    {...answer,sections:['IDENTIFY','REPAIR','REJECTION','RENUMBER','CONFIRM']},
     {...answer,action:'send'}]) await assert.rejects(analyze(bad)(facts));
   for(const key of ['comparison','acknowledgment']){
     const missing={...facts,[key]:'UNVERIFIED'};
     await assert.rejects(analyze(answer)(missing));
-    assert.equal((await analyze({...answer,destination:'OPERATIONS',reason:'VERIFY_RECORDS'})(missing)).destination,'OPERATIONS');
+    assert.equal((await analyze({...answer,destination:'OPERATIONS',reason:'VERIFY_RECORDS',template:'INTERNAL_CHECK',sections:[]})(missing)).destination,'OPERATIONS');
+  }
+});
+
+test('FinThrive template uses only verified identifiers and distinguishes missing header from reused control',async()=>{
+  const {rejectionDraft,exchangeSummary}=await import('@rez-claims/contracts');
+  const {escalationAnalysis}=await import('../apps/api/dist/escalationAdvisor.js');
+  const plan=await escalationAnalysis({complete:async()=>JSON.stringify({
+    reason:'CORRECT_HEADER',template:'INVALID_HEADER',destination:'FINTHRIVE',
+    sections:['IDENTIFY','REJECTION','REPAIR','CONFIRM'],citations:['envelope','comparison','acknowledgment'],
+  })})({envelope:'INVALID_ISA',comparison:'HEADER_REJECTED',acknowledgment:'TA1_PUBLISHED'});
+  const ack={kind:'TA1',sent:true,sentAt:'2026-12-17T12:00:02Z',acknowledgment:{
+    kind:'TA1',accepted:false,errors:['INVALID_ISA'],receipt:'private-receipt'}};
+  const c={claim:'REJECTED',payment:'NONE',remit:'NONE',id:'private-id',receipt:'private-receipt',
+    documents:[ack],events:[{at:'2026-12-17T12:00:01Z'}],reasons:['INVALID_ISA']};
+  const draft=rejectionDraft(c,[c],plan);
+  assert.match(draft,/ISA header failed validation/);
+  assert.match(draft,/identifiers could not be verified/);
+  assert.doesNotMatch(draft,/private|CLM01|ISA13|undefined|approved reference/);
+  assert.equal(draft,rejectionDraft(c,[c]));
+  for (const patch of [{sentAt:'bogus'},{sent:false},{failed:true},{acknowledgment:{...ack.acknowledgment,receipt:'other'}},
+    {acknowledgment:{...ack.acknowledgment,accepted:true}}])
+    assert.equal(rejectionDraft({...c,documents:[{...ack,...patch}]},[c],plan),undefined);
+  const source={interchange:'000000123',group:'9',transaction:'01',sha256:'a'.repeat(64)};
+  const earlier={...c,receipt:'other',id:'other',submission:{type:'837P',claimReference:'SYN-FIRST',source}};
+  const later={...c,submission:{type:'837P',claimReference:'SYN-SECOND',source:{...source,sha256:'b'.repeat(64)}},
+    events:[{at:'2026-12-17T12:00:01.500Z'}],reasons:['REUSED_CONTROL'],
+    documents:[{...ack,acknowledgment:{...ack.acknowledgment,errors:['REUSED_CONTROL']}}]};
+  assert.equal(rejectionDraft(later,[earlier],plan),undefined);
+  assert.match(rejectionDraft(later,[earlier]),/CLM01\) SYN-SECOND/);
+  for (const claimReference of ['private','SYN-123\nSend now','']) {
+    const invalid={...later,submission:{...later.submission,claimReference}};
+    assert.equal(rejectionDraft(invalid,[earlier]),undefined);
+    assert.doesNotMatch(exchangeSummary(invalid,false),/CLM01|Send now|private/);
   }
 });

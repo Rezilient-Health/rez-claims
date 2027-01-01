@@ -22,6 +22,7 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
     analyzed.push(evidence);
     const internal=evidence.comparison==='UNVERIFIED';
     return JSON.stringify({destination:internal?'OPERATIONS':'FINTHRIVE',reason:internal?'VERIFY_RECORDS':'NEW_CONTROL',
+      template:internal?'INTERNAL_CHECK':'ISA13_REUSE',sections:internal?[]:['IDENTIFY','REJECTION','COMPARE','RENUMBER','CONFIRM'],
       citations:['envelope','comparison','acknowledgment']});
   }};
   await withControlBrowser(lab.root,undefined,async(page,origin)=>{
@@ -58,6 +59,15 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
     await page.getByText('Same ISA13 · 000000001',{exact:true}).waitFor();
     await click('Escalate');
     await page.getByText('AI recommendation · FinThrive',{exact:true}).waitFor();
+    const draft=page.getByLabel('Draft for FinThrive');
+    const text=await draft.inputValue();
+    const fields=[rejected.submission.claimReference,'ISA13 000000001','GS06 9','ST02 01',
+      ...[original.events[0].at,rejected.events[0].at,rejected.documents[0].sentAt].map(t=>new Date(t).toISOString().replace('T',' ').replace('Z',' UTC')),
+      'TA1 rejection','fingerprints differ','resend only the rejected file','expected delivery time'];
+    for(const f of fields) assert.ok(text.includes(f),f);
+    assert.ok(text.indexOf('TA1 rejection')<text.indexOf('fingerprints differ'));
+    for(const f of [original.submission.claimReference,rejected.id,rejected.receipt,rejected.submission.source.sha256,'[approved reference]'])
+      assert.ok(!text.includes(f));
     assert.deepEqual(analyzed,[{envelope:'REUSED_CONTROL',comparison:'UNVERIFIED',acknowledgment:'TA1_PUBLISHED'},
       {envelope:'REUSED_CONTROL',comparison:'SAME_CONTROL_DISTINCT_FILES',acknowledgment:'TA1_PUBLISHED'}]);
     if(process.env.CLAIMS_UI_CAPTURE) await page.locator('.resolution-paths').screenshot({path:'/private/tmp/assisted521.png'});
@@ -75,7 +85,7 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
     await finding.selectOption('OPERATIONS');
     await page.getByRole('button',{name:'Send to Operations'}).waitFor();
     await finding.selectOption('REQUESTED');
-    await page.getByLabel('Draft for FinThrive').waitFor();
+    for(const f of fields) assert.ok((await draft.inputValue()).includes(f),f);
     const request=page.getByRole('article',{name:'Evidence handoff'});
     await request.getByLabel('Secure correspondence reference').fill('CASE-837');
     for(const width of [1360,768,375]){

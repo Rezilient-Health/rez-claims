@@ -1,4 +1,4 @@
-import { referralSteps, rejectionSteps, type ExchangeReferral, type LocalCommand } from '@rez-claims/contracts';
+import { matchesDraft, rejectionPlan, type RejectionPlan, referralSteps, rejectionSteps, type ExchangeReferral, type LocalCommand } from '@rez-claims/contracts';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { useEffect, useState } from 'react';
 import { referralLabel, type exchangeReview } from './claimTasks.js';
@@ -27,7 +27,7 @@ const descriptions = {
 export function ExchangeHandoff({claim,review,control,draft,missingOriginal,analysis}:{
   analysis:{batch:string;role:string}|undefined;
   missingOriginal:boolean;
-  draft?:React.ReactNode;
+  draft?:((plan?:RejectionPlan)=>React.ReactNode)|undefined;
   claim:{exchangeReferrals?:readonly ExchangeReferral[]|undefined;id:string;receipt:string;version:number;duplicateOf?:string|undefined;reasons:readonly string[]};
   review:NonNullable<ReturnType<typeof exchangeReview>>;
   control:Handoff;
@@ -45,6 +45,7 @@ export function ExchangeHandoff({claim,review,control,draft,missingOriginal,anal
   const needsReference=stage==='REQUESTED'||stage==='RECEIVED';
   const steps=issue==='REJECTION' ? rejectionSteps(claim.reasons,current?.stage) : referralSteps(current?.stage);
   const rejection=issue==='REJECTION';
+  const [plan,setPlan]=useState<RejectionPlan>();
   const [routing,setRouting]=useState(false);
   const external=rejection && steps.includes('REQUESTED');
   const {read}=useWorkspaceEvidence();
@@ -65,6 +66,12 @@ export function ExchangeHandoff({claim,review,control,draft,missingOriginal,anal
         const result=await response.json();
         if (abort.signal.aborted) return;
         if (result.receipt!==claim.receipt || result.previous!==previous) return setMode('changed');
+        const {receipt,previous:prior,...advice}=result;
+        const parsed=rejectionPlan.parse(advice);
+        const expected=parsed.destination==='OPERATIONS' ? 'VERIFY_RECORDS' :
+          claim.reasons[0]==='REUSED_CONTROL' ? 'NEW_CONTROL' : 'CORRECT_HEADER';
+        if (!matchesDraft(parsed,expected)) throw Error();
+        setPlan(parsed);
         if (result.destination==='OPERATIONS') choose('OPERATIONS');
         else if (result.destination==='FINTHRIVE' && !missingOriginal) choose('REQUESTED');
         else throw Error();
@@ -72,9 +79,9 @@ export function ExchangeHandoff({claim,review,control,draft,missingOriginal,anal
       } catch { if (!abort.signal.aborted) setMode('unavailable'); }
     })();
     return ()=>abort.abort();
-  },[mode,batch,claim.id,claim.version,claim.receipt,previous,missingOriginal,read]);
+  },[mode,batch,claim.reasons[0],claim.id,claim.version,claim.receipt,previous,missingOriginal,read]);
   function reset(){
-    choose(undefined);setReference('');setCompared(false);setRouting(false);setMode('idle');
+    setPlan(undefined);choose(undefined);setReference('');setCompared(false);setRouting(false);setMode('idle');
   }
   const routes=steps.filter(next=>(next!=='DUPLICATE_CONFIRMED'||claim.duplicateOf) &&
     (!missingOriginal || next!=='REQUESTED'));
@@ -141,7 +148,7 @@ export function ExchangeHandoff({claim,review,control,draft,missingOriginal,anal
             ? 'The two files share a control number and a TA1 was issued. Request a new control number for the rejected file.'
             : 'The interchange header failed validation and a TA1 was issued. Request a corrected header.'}</p>
         {!missingOriginal && <button className="claim-button" type="button" disabled={control.pending}
-          onClick={()=>{choose(undefined);setReference('');setMode('manual')}}>Change route</button>}
+          onClick={()=>{setPlan(undefined);choose(undefined);setReference('');setMode('manual')}}>Change route</button>}
       </>}
       {external && mode!=='suggested' && <label>What did you verify?
         <select disabled={control.pending} value={stage??''}
@@ -151,7 +158,7 @@ export function ExchangeHandoff({claim,review,control,draft,missingOriginal,anal
           <option value="OPERATIONS">Records unclear · Operations</option>
         </select>
       </label>}
-      {external && stage==='REQUESTED' && draft}
+      {external && stage==='REQUESTED' && draft?.(plan)}
       {external && !stage ? <button className="claim-button" type="button" onClick={reset}>Cancel</button> :
       !stage ? routes.map(next=>
       <button type="button" key={next} className="claim-button" disabled={control.pending}

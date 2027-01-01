@@ -5,7 +5,7 @@ import guidance from './auditGuidance.json';
 import { label, notes } from './ReviewReason.js';
 import { Drawer } from '@mui/material';
 import { useState } from 'react';
-import { earlierControl, type LocalRuns, type Operator } from '@rez-claims/contracts';
+import { rejectionDraft, exchangeSummary, earlierControl, type LocalRuns, type Operator } from '@rez-claims/contracts';
 import type { claimTasks } from './claimTasks.js';
 import { recoveryPaths, type Path } from './recoveryPaths.js';
 
@@ -23,15 +23,15 @@ function ControlComparison({claim,prior}:{claim:Claim;prior:Claim|undefined}) {
   </>;
 }
 
-export function Draft({path, owner}: {path:Path; owner:string}) {
-  const [draft, edit] = useState(path.request
+export function Draft({path, owner, message}: {path:Path; owner:string; message?:string|undefined}) {
+  const [draft, edit] = useState(message ?? (path.request
     ? 'Subject: ' + path.evidence + ' · [approved reference]\n\n' + path.request +
       '\n\nPlease respond through the agreed secure channel with the supporting reference and effective date, if applicable.'
-    : 'Internal review requested by ' + owner + '.\n\n' + path.escalation + '\nEvidence to compare: ' + path.evidence + '.\nPlease return the verified finding and source reference.');
+    : 'Internal review requested by ' + owner + '.\n\n' + path.escalation + '\nEvidence to compare: ' + path.evidence + '.\nPlease return the verified finding and source reference.'));
   const [status, notify] = useState('');
   return <>
     <label>Draft for {path.partner ?? 'internal review'}
-      <textarea rows={7} value={draft} onChange={e=>{edit(e.target.value);notify('');}} />
+      <textarea className={message?'exchange-message':undefined} rows={message?15:7} value={draft} onChange={e=>{edit(e.target.value);notify('');}} />
     </label>
     <small>Confirm the recipient and use the approved secure channel. Keep patient details and bank information out of this draft.</small>
     <button className="claim-button primary" disabled={!draft.trim()} onClick={async()=>{
@@ -54,7 +54,8 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
   const collision=!!review && claim.reasons.includes('REUSED_CONTROL');
   const prior=collision ? earlierControl(claim, review.claims) : undefined;
   const response=claim.documents.length===1 ? claim.documents[0] : undefined;
-  const missingEvidence=(collision && !prior) || response?.kind!=='TA1' || !response.sent || !!response.failed;
+  const initialDraft=review && exchange?.issue==='REJECTION' ? rejectionDraft(claim,review.claims) : undefined;
+  const missingEvidence=!initialDraft || (collision && !prior) || response?.kind!=='TA1' || !response.sent || !!response.failed;
   const tracking = handoff && exchange?.issue==='REJECTION';
   const acceptance = task.title === 'Verify 999 acceptance';
   const remittances = claim.documents.filter(d => d.kind === '835');
@@ -110,10 +111,14 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
               <span key={d.id}>Outbound {d.kind} · {d.failed ? 'Failed' : d.sent ? 'Sent' : 'Queued'} · {d.id.slice(0,8).toUpperCase()}</span>)}
           </>}
         </div>}
-        {handoff && exchange && <ExchangeHandoff key={[claim.receipt,exchange.document,exchange.current?.audit,prior?.id,missingEvidence,review?.assisted].join('/')}
+        {handoff && exchange && <ExchangeHandoff key={[claim.receipt,claim.version,initialDraft,exchange.document,exchange.current?.audit,prior?.id,missingEvidence,review?.assisted].join('/')}
           analysis={review?.assisted && tracking ? {batch:review.batch,role} : undefined}
           missingOriginal={!!tracking && missingEvidence}
-          draft={tracking && paths[0]?.partner==='FinThrive' ? <Draft path={paths[0]} owner={owner}/> : null}
+          draft={tracking && review && paths[0]?.partner==='FinThrive' ? plan=>{
+            const message=rejectionDraft(claim,review.claims,plan);
+            return message ? <Draft path={paths[0]!} owner={owner} message={message}/> :
+              <p role="alert">The investigation changed. Recheck the receipt before contacting FinThrive.</p>;
+          } : undefined}
           control={handoff} claim={claim} review={exchange}/>}
         {!tracking && exchange?.current?.stage!=='RECEIVED' && <>{paths.filter(path => !evidenceHold || !path.partner || externalNeeded).map(path=><article key={path.evidence}>
           <h3>{path.partner ? 'If confirmation is needed from ' + path.partner : 'Internal review'}</h3>
@@ -126,7 +131,10 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
           </div>
           <strong>If unresolved</strong><p>{path.escalation}</p>
           <details><summary>Prepare {path.partner ?? 'internal'} follow-up</summary>
-            <Draft path={path} owner={owner}/></details>
+            <Draft path={path} owner={owner} message={path.partner==='FinThrive' && path.request ?
+              ['Subject: '+(remittances.length?'835 delivery review':'837 receipt review'),'Hello FinThrive,',
+                exchangeSummary(claim,remittances.length>0),path.request,
+                'Please respond through the agreed secure channel.'].filter(Boolean).join('\n\n') : undefined}/></details>
         </article>)}
         {evidenceHold && <button className="claim-button" aria-expanded={externalNeeded}
           onClick={() => setExternalNeeded(!externalNeeded)}>
