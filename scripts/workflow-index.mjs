@@ -52,6 +52,8 @@ export function workflowIndex(items) {
     '',
     'Search by role, action key or ticket. Approval applies only to the matching diagram revision. Use Git history to compare earlier revisions.',
     '',
+    link('docs/CORRESPONDENCE.md', 'Employer calls and rejection evidence') + ' · How an urgent inquiry relates to a rejected file, response evidence and batch reporting.',
+    '',
     '| Workflow | Roles | Revision |',
     '| --- | --- | --- |',
   ];
@@ -60,7 +62,7 @@ export function workflowIndex(items) {
     if (!implementations[id]?.length) throw Error('Missing implementation for ' + id);
     const rows = decisions.filter(d => d.workflow.id === id);
     const checks = rows.map(d => link(posix.normalize('scripts/' + d.suite)));
-    if (id === 'intake') checks.push(link('scripts/provider-review-browser.mjs'));
+    if (id === 'intake') checks.push(link('scripts/provider-review-browser.mjs'), link('scripts/intake-response.test.mjs'));
     if (id === 'platform') checks.push(link('scripts/managed-processing.mjs'));
     if (id === 'claim-disposition') checks.push(link('scripts/disposition-response.test.mjs'));
     if (!checks.length) throw Error('Missing checks for ' + id);

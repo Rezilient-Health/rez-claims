@@ -6,6 +6,8 @@ Open a diagram to follow its branches. Use the source files and checks to verify
 
 Search by role, action key or ticket. Approval applies only to the matching diagram revision. Use Git history to compare earlier revisions.
 
+[Employer calls and rejection evidence](CORRESPONDENCE.md) · How an urgent inquiry relates to a rejected file, response evidence and batch reporting.
+
 | Workflow | Roles | Revision |
 | --- | --- | --- |
 | [Platform overview](#platform) | Integrations → Claims Review → Finance | 4398c586c5b6 pending |
@@ -135,7 +137,7 @@ Establish exactly what arrived and which claims can enter review.
 
 **Implementation** — [intake.ts](../packages/domain/src/intake.ts), [intakeDraft.ts](../apps/worker/src/intakeDraft.ts), [intakeRejections.ts](../packages/db/src/intakeRejections.ts), [IntakeRejections.tsx](../apps/web/src/IntakeRejections.tsx)
 
-**Checks** — [guided.test.mjs](../scripts/guided.test.mjs), [provider-review-browser.mjs](../scripts/provider-review-browser.mjs)
+**Checks** — [guided.test.mjs](../scripts/guided.test.mjs), [provider-review-browser.mjs](../scripts/provider-review-browser.mjs), [intake-response.test.mjs](../scripts/intake-response.test.mjs)
 
 **Actions** — `reply/record_reply`, `reply/clarify_reply`, `reply/accept_reply`, `reply/withdraw_reply`, `followup/verify_site`, `followup/verify_rate`, `followup/verify_route`, `followup/verify_policy`, `site/confirm_site`, `site/correct_site`, `local/start`, `local/retry`, `scenario/bad-isa`, `scenario/reused-control`, `demo/Archive file`, `demo/Accept interchange`, `demo/Reject interchange`, `demo/Accept claim`, `demo/Resubmit correction`, `demo/Escalate review`, `demo/Simulate missing 837`, `demo/Restart demo`, `ack/CONTENT`, `ack/DELIVERY`, `ack/DIGEST`, `ack/INTAKE`, `ack/MISSING`, `ack/RECEIPT`, `ack/UNEXPECTED`, `intake/CHARGE_MISMATCH`, `intake/INVALID_CLAIM`, `intake/INVALID_FILING_INDICATOR`, `intake/INVALID_NPI_CHECKSUM`, `intake/PAYER_MISMATCH`, `reference/REFERENCE_MISMATCH`, `reference/ROSTER_MISMATCH`, `reference/SCHEDULE_MISMATCH`, `reference/SUBMISSION_MISMATCH`, `replay/CONFLICT`, `replay/OPERATOR`, `replay/ORIGINAL_VERSION`, `replay/RECEIPT`, `replay/REPLAY_VERSION`, `replay/SOURCE`, `replay/START`, `replay/UNVERIFIED`
 

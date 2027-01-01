@@ -69,3 +69,36 @@ flowchart TD
 ```
 
 For a reused interchange number, a caller can identify a time-sensitive claim within the rejected interchange. Integration tracks the needed correction at file level. The individual inquiry retains its own owner and callback evidence. No inquiry permits partial acceptance of an invalid interchange. A completed claim can receive a status inquiry without reopening payment. Unverified callers receive no claim details. Automatic acknowledgments follow the configured exchange agreement independently of reporting cadence.
+
+## Rejection evidence and employer callbacks
+
+**Current managed behavior · RP-1804.** Start with the [intake diagram](workflows/intake.md) for the file or the [employer inquiry diagram](workflows/employer-inquiry.md) for a call. Both routes can apply to the same receipt. An inquiry changes who follows up and when. It does not change any claim decision.
+
+```mermaid
+flowchart TD
+  Input[Assigned 837 receipt] --> Check{Archive, employer, position and intake history agree?}
+  Check -->|No| Hold[Operations verifies the source. Withhold details]
+  Check -->|Yes| Cause{Managed quarantine reason}
+  Cause -->|Exact resend| Duplicate[Integration traces first submission and prior response]
+  Cause -->|Reused control| Conflict[Integration compares envelopes and requests a fresh control for a changed file]
+  Duplicate --> Report[Retain rejection in report. Acknowledgment unverified]
+  Conflict --> Report
+  Caller[Verified employer call] --> Find{One assigned CLM01 and receipt?}
+  Find -->|No| Hold
+  Find -->|Yes| Case[Operations tracks a priority inquiry on the rejected claim position]
+  Case -->|Blocked| Lead[Flag Operations lead]
+  Lead --> Case
+  Case -->|Verified callback| Close[Close inquiry only]
+  Case -. Same receipt and position .-> Report
+```
+
+| Question | Evidence and boundary |
+| --- | --- |
+| Why did processing stop? | [Managed intake](../apps/worker/src/managedTick.ts) stops before task creation on a duplicate or conflicting registration. [Rejection reporting](../packages/db/src/intakeRejections.ts) verifies the assigned archive and receipt history independently. A report row alone cannot prove that a response exists. |
+| Which response should be prepared? | The [isolated draft tool](../apps/worker/src/intakeDraft.ts) directs exact resends to the previous response. A reused control can produce a TA1 draft only under the applicable test profile. Unconfirmed rules stay with Integration. Drafting does not publish. |
+| Was anything actually sent? | [Local claim evidence](../packages/db/src/acknowledgmentEvidence.ts) verifies stored documents and publication records in its own run. The managed report has no verified response link and returns **UNVERIFIED**. Never borrow a local run's evidence, infer pickup from publication or count an employer callback as acknowledgment. |
+| What closes the urgent case? | [Inquiry history](../packages/db/src/employerInquiries.ts) records the verified callback and outcome. The original file stays rejected. Check the new submission independently before claiming a correction succeeded. |
+
+**Pending verification.** Link any future response by environment, employer, partner, receipt, affected envelope position and content digest. Require publication evidence for a sent status and separate evidence for pickup. Keep ambiguous matches unverified. Track replacement receipts separately. Confirm partner response rules and deadlines before enabling external delivery.
+
+Regression checks cover [draft eligibility](../scripts/intake-response.test.mjs) and [receipt isolation, callbacks and unchanged report membership](../scripts/provider-review-browser.mjs).
