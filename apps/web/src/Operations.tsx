@@ -1,5 +1,5 @@
 import { StripeSummary } from './StripeSummary.js';
-import { duplicateClosed, approvalRoute, exchangeReview, issueName, referralStatus } from './claimTasks.js';
+import { duplicateClosed, approvalRoute, exchangeReview, issueName, referralLabel, referralStatus } from './claimTasks.js';
 import { TransactionHistory } from './TransactionHistory.js';
 import { transactionOwner, financeOrganizations } from '@rez-claims/contracts';
 import { FinanceSelection } from './FinanceSelection.js';
@@ -288,7 +288,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           from:followUp ? referralStatus[followUp.stage] : 'Flagged by Finance'}] : [];
     if (row.exchangeReferrals?.length) for (const task of claimTasks(row)) {
       const step = task.operationsReferral && exchangeReview(row,task.title)?.current;
-      if (step) items.push({row, at:step.at, label:issueName[step.issue], from:referralStatus[step.stage]});
+      if (step) items.push({row, at:step.at, label:issueName[step.issue], from:referralLabel(step)});
     }
     return items;
   }).sort((a,b) => Date.parse(a.at) - Date.parse(b.at));

@@ -1,7 +1,7 @@
 import { referralSteps, rejectionSteps, type ExchangeReferral, type LocalCommand } from '@rez-claims/contracts';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { useEffect, useState } from 'react';
-import { referralStatus, type exchangeReview } from './claimTasks.js';
+import { referralLabel, type exchangeReview } from './claimTasks.js';
 
 export type Handoff = {
   submit:(command:Extract<LocalCommand,{action:'refer_exchange'}>)=>void;
@@ -28,11 +28,16 @@ export function ExchangeHandoff({claim,review,control,draft,missingOriginal,anal
   analysis:{batch:string;role:string}|undefined;
   missingOriginal:boolean;
   draft?:React.ReactNode;
-  claim:{id:string;receipt:string;version:number;duplicateOf?:string|undefined;reasons:readonly string[]};
+  claim:{exchangeReferrals?:readonly ExchangeReferral[]|undefined;id:string;receipt:string;version:number;duplicateOf?:string|undefined;reasons:readonly string[]};
   review:NonNullable<ReturnType<typeof exchangeReview>>;
   control:Handoff;
 }) {
   const {current,document,issue}=review;
+  const [finding,setFinding]=useState<ExchangeReferral['finding']>();
+  const reply=current?.stage==='RECEIVED';
+  const history=claim.exchangeReferrals?.filter(r=>r.issue===issue && r.receipt===claim.receipt &&
+    r.version===claim.version && r.document===document);
+  const request=reply && history?.[1]?.stage==='REQUESTED' ? history[1] : undefined;
   const [stage,choose]=useState<ExchangeReferral['stage']>();
   const [reference,setReference]=useState('');
   const [compared,setCompared]=useState(false);
@@ -73,11 +78,50 @@ export function ExchangeHandoff({claim,review,control,draft,missingOriginal,anal
   }
   const routes=steps.filter(next=>(next!=='DUPLICATE_CONFIRMED'||claim.duplicateOf) &&
     (!missingOriginal || next!=='REQUESTED'));
+  if (reply) return <article aria-label="Evidence handoff">
+    <h3>Verify FinThrive reply</h3>
+    {!request?.reference || !current.reference ?
+      <p role="alert">Request history is incomplete. Ask Operations to verify the signed records before continuing.</p> : <>
+      <div className="approval-evidence">
+        <span>Request · {request.reference}</span>
+        <span>Reply · {current.reference}</span>
+        <span>Receipt · {claim.receipt.slice(0,8).toUpperCase()} · Revision {claim.version}</span>
+      </div>
+      <label>Does the secure reply match the sender, organization and original request?
+        <select value={finding??''} disabled={control.pending}
+          onChange={e=>setFinding(e.target.value==='MATCHED'?'MATCHED':e.target.value==='UNVERIFIED'?'UNVERIFIED':undefined)}>
+          <option value="">Choose a finding</option>
+          <option value="MATCHED">I verified the match</option>
+          <option value="UNVERIFIED">Conflicting or incomplete evidence</option>
+        </select>
+      </label>
+      {finding && <>
+        <p>{finding==='MATCHED' ? 'Operations will verify the underlying records. Matching correspondence does not clear the hold.'
+          : 'The Operations lead will investigate the discrepancy. Do not rely on this reply.'}</p>
+        <button type="button" className="claim-button primary" disabled={control.pending}
+          onClick={()=>control.submit({action:'refer_exchange',id:claim.id,receipt:claim.receipt,version:claim.version,
+            stage:finding==='MATCHED'?'OPERATIONS':'LEAD',issue,document,previous:current.audit,
+            replyReview:{request:request.audit,finding},confirmed:true})}>
+          {control.pending?'Recording…':finding==='MATCHED'?'Confirm and route to Operations':'Escalate to Operations lead'}
+        </button>
+      </>}
+      {control.failed && <p role="alert">Unable to record review. Refresh and check the audit trail before retrying.</p>}
+    </>}
+  </article>;
   return <article aria-label="Evidence handoff">
-    <h3>{current ? referralStatus[current.stage] : rejection ? 'Next step' : 'If the evidence cannot be verified'}</h3>
+    <h3>{current ? referralLabel(current) : rejection ? 'Next step' : 'If the evidence cannot be verified'}</h3>
     {rejection && !closing && !routing && <p>{external && !missingOriginal
       ? batch ? 'Escalate to check the records and prepare the next step.' : 'Choose a route after checking the original records.'
       : 'The original stays rejected. Validate any correction as a separate submission linked to this receipt.'}</p>}
+    {current?.finding && <div className="approval-evidence">
+      <span>Request · {history?.[2]?.reference}</span>
+      <span>Reply · {history?.[1]?.reference}</span>
+      <p>{current.finding==='UNVERIFIED' ? 'Resolve the sender or request discrepancy before routing back to Integration.' :
+        issue==='REJECTION' ? 'Verify a separate corrected 837 against the rejected receipt. The original stays rejected.' :
+        issue==='ACCEPTANCE' ? 'Verify the archived 999 against the published 835 controls.' :
+        issue==='INTAKE' ? 'Compare the archived acknowledgment with the original transaction controls.' :
+        'Compare the original 837 with its archived receipt and fingerprint.'}</p>
+    </div>}
     {current && <small>Recorded {new Date(current.at).toLocaleString()}{current.reference && ' · '+current.reference}</small>}
     {control.failed && <p role="alert">Handoff could not be confirmed. Refresh and check the audit trail before retrying.</p>}
     {external && !routing ?

@@ -41,7 +41,9 @@ ROUTE -->|Unclear records| OPSCHECK
 ROUTE -->|Confirmed correction| EXT[Prepare FinThrive draft. Record reference only after secure contact]
 RJ -->|Evidence disputed| OPSCHECK[Operations verifies original records]
 DUPCHECK -->|Disputed| OPSCHECK
-EXT -->|Reply reference| OPSCHECK
+EXT -->|Reply reference| CORRESP{Integration matches sender, organization and request?}
+CORRESP -->|Confirmed match| OPSCHECK
+CORRESP -->|Incomplete or conflicting| LEADCHECK
 EXT -->|Overdue| LEADCHECK[Escalate to Operations lead]
 OPSCHECK -->|Unresolved| LEADCHECK
 LEADCHECK -->|Return evidence to Integration| RJ

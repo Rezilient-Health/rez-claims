@@ -1,4 +1,4 @@
-import { approvalRoute, issueName, referralStatus } from './claimTasks.js';
+import { approvalRoute, issueName, referralLabel } from './claimTasks.js';
 import { ApprovalRecovery, handoffOnly, HandoffEvidence } from './ApprovalRecovery.js';
 import { CommandAlert } from './CommandAlert.js';
 import { planReasons, matchesTimeline } from '@rez-claims/contracts';
@@ -386,7 +386,7 @@ function Timeline(props: Source) {
           )}
           {props.local.serviceReviewIssue && <p role="alert">835 service review history could not be verified.</p>}
           {props.local.exchangeReferrals?.map(r => <p key={r.audit}>
-            {issueName[r.issue]} · {referralStatus[r.stage]} · Revision {r.version} · {new Date(r.at).toLocaleString()}
+            {issueName[r.issue]} · {referralLabel(r)} · Revision {r.version} · {new Date(r.at).toLocaleString()}
             {r.reference && ' · '+r.reference}
             {r.priorClaim && ' · Original claim '+r.priorClaim.slice(0,8).toUpperCase()}
           </p>)}

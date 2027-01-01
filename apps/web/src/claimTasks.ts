@@ -368,6 +368,12 @@ export const referralStatus = {
   INTEGRATION:'Integration follow-up', REQUESTED:'Awaiting FinThrive', RECEIVED:'Response to verify',
 };
 
+export function referralLabel(row:ExchangeReferral) {
+  if (row.finding==='MATCHED') return 'Reply matched · Operations verification';
+  if (row.finding==='UNVERIFIED') return 'Unverified reply · Operations lead review';
+  return referralStatus[row.stage];
+}
+
 export function duplicateClosed(row:Row) {
   if (row.claim!=='REJECTED' || row.payment!=='NONE' || row.remit!=='NONE' || !row.duplicateOf ||
     ('documents' in row ? row.documents : row.docs).some(d=>d.kind==='835') ||

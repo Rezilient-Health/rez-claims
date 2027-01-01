@@ -115,7 +115,7 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
           missingOriginal={!!tracking && missingEvidence}
           draft={tracking && paths[0]?.partner==='FinThrive' ? <Draft path={paths[0]} owner={owner}/> : null}
           control={handoff} claim={claim} review={exchange}/>}
-        {!tracking && <>{paths.filter(path => !evidenceHold || !path.partner || externalNeeded).map(path=><article key={path.evidence}>
+        {!tracking && exchange?.current?.stage!=='RECEIVED' && <>{paths.filter(path => !evidenceHold || !path.partner || externalNeeded).map(path=><article key={path.evidence}>
           <h3>{path.partner ? 'If confirmation is needed from ' + path.partner : 'Internal review'}</h3>
           <p>{path.next}</p>
           <div className="approval-evidence">

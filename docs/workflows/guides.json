@@ -121,7 +121,7 @@
     ],
     "question": "Can the claim enter processing?",
     "yes": "Keep the receipt and acknowledgments. Continue other local runs during retry waits. Roll back interrupted pricing if the worker lease expires.",
-    "no": "Keep duplicates rejected. For invalid headers or reused controls, select Escalate. Check the suggested route or choose manually. Route unclear records to Operations or prepare a FinThrive correction and record secure correspondence references. Operations verifies evidence or escalates to its lead. Link and revalidate any corrected submission.",
+    "no": "Keep duplicates rejected. For invalid headers or reused controls, select Escalate. Check the suggested route or choose manually. Route unclear records to Operations. For a FinThrive reply, match sender, organization and request. Send matches to Operations for source verification and conflicts to its lead. Revalidate corrected submissions separately.",
     "evidence": [
       "Receipt and controls",
       "Original file",

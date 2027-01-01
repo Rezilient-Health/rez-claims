@@ -173,7 +173,8 @@ const referralFields = {
   document: z.uuid().nullable(),
   reference: z.string().regex(/^[A-Z0-9][A-Z0-9.-]{2,31}$/).optional(),
 };
-export const ExchangeReferral = z.strictObject({ ...referralFields, audit: z.uuid(), at: z.iso.datetime() });
+const replyFinding = z.enum(['MATCHED','UNVERIFIED']);
+export const ExchangeReferral = z.strictObject({ ...referralFields, finding:replyFinding.optional(), audit: z.uuid(), at: z.iso.datetime() });
 export type ExchangeReferral = z.infer<typeof ExchangeReferral>;
 // Recording correspondence never reverses an intake rejection.
 export function rejectionSteps(reasons: readonly string[], stage?: ExchangeReferral['stage']): ExchangeReferral['stage'][] {
@@ -207,6 +208,7 @@ export function referralSteps(stage?: ExchangeReferral['stage']): ExchangeReferr
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('refer_exchange'), id: z.uuid(), ...referralFields,
+    replyReview:z.strictObject({request:z.uuid(),finding:replyFinding}).optional(),
     previous: z.uuid().nullable(), confirmed: z.literal(true),
   }),
   z.strictObject({

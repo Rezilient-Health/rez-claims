@@ -88,12 +88,46 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
     await page.getByText('Awaiting FinThrive',{exact:true}).first().waitFor();
     await assert.rejects(store.command(reject,'admin'),/STALE/);
     const lookup=async scenario=>(await store.list(undefined,batch))[0].claims.find(c=>c.scenario===scenario);
-    for(const [stage,reference] of [['RECEIVED','REPLY-837'],['OPERATIONS'],['LEAD'],['INTEGRATION']]){
+    const requestId=(await lookup('reused-control')).exchangeReferrals[0].audit;
+    await page.goto(rejectedUrl);
+    await click('Claim actions');
+    await click('Review exception');
+    await click('Record response');
+    await request.getByLabel('Secure correspondence reference').fill('REPLY-837');
+    await click('Confirm handoff');
+    await request.getByRole('heading',{name:'Verify FinThrive reply'}).waitFor();
+    const previous=(await lookup('reused-control')).exchangeReferrals[0].audit;
+    const route={...reject,previous,reference:undefined,stage:'OPERATIONS'};
+    const replyReview={request:requestId,finding:'MATCHED'};
+    for(const review of [undefined,{...replyReview,request:randomUUID()},{...replyReview,finding:'UNVERIFIED'}])
+      await assert.rejects(store.command({...route,replyReview:review},'admin'),/STALE/);
+    await assert.rejects(store.command({...route,replyReview},'reviewer'),/ROLE_DENIED/);
+    await request.getByText('Request · CASE-837').waitFor();
+    await request.getByText('Reply · REPLY-837').waitFor();
+    assert.equal(await request.getByRole('button').count(),0);
+    const review=request.getByRole('combobox');
+    await review.selectOption('UNVERIFIED');
+    await request.getByRole('button',{name:'Escalate to Operations lead'}).waitFor();
+    for(const width of [1360,768,375]){
+      await page.setViewportSize({width,height:840});
+      await request.scrollIntoViewIfNeeded();
+      assert.ok(await request.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      if(process.env.CLAIMS_UI_CAPTURE) await request.screenshot({path:'/private/tmp/reply523-'+width+'.png'});
+    }
+    await review.selectOption('MATCHED');
+    assert.equal(await request.getByRole('button').count(),1);
+    await click('Confirm and route to Operations');
+    await request.getByRole('heading',{name:'Reply matched · Operations verification'}).waitFor();
+    await assert.rejects(store.command({...route,replyReview},'admin'),/STALE/);
+    await page.goto(origin+'/operations');
+    await page.locator('#referrals').getByText('Reply matched · Operations verification',{exact:false}).waitFor();
+    for(const stage of ['LEAD','INTEGRATION']){
       const previous=(await lookup('reused-control')).exchangeReferrals[0].audit;
-      await store.command({...reject,previous,stage,reference},'admin');
+      await store.command({...reject,previous,stage,reference:undefined},'admin');
       const after=await lookup('reused-control');
       assert.equal(after.exchangeReferrals[0].stage,stage);
-      assert.equal(!!claimTasks(after)[0].operationsReferral,['OPERATIONS','LEAD'].includes(stage));
+      assert.equal(after.exchangeReferrals.find(r=>r.stage==='OPERATIONS').finding,'MATCHED');
+      assert.equal(!!claimTasks(after)[0].operationsReferral,stage==='LEAD');
       assert.deepEqual({...after,exchangeReferrals:[]},rejected);
     }
     for(const scenario of ['exact-duplicate','bad-isa']){
@@ -134,13 +168,15 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
     await page.locator('#referrals').getByText('No referrals awaiting Operations.').waitFor();
   },store);
   await assert.rejects(store.command(cmd,'admin'),/STALE/);
-  for (const [stage,reference] of [['RECEIVED','REPLY-ONE'],['OPERATIONS'],['LEAD']]){
+  for (const [stage,reference] of [['RECEIVED','REPLY-ONE'],['LEAD'],['OPERATIONS']]){
     const previous=(await current()).exchangeReferrals[0].audit;
     const next={...cmd,stage,previous,reference};
+    if(stage==='LEAD') next.replyReview={request:(await current()).exchangeReferrals[1].audit,finding:'UNVERIFIED'};
     if(reference) await assert.rejects(store.command({...next,reference:undefined},'admin'),/STALE/);
     await store.command(next,'admin');
     const record=await current();
     assert.equal(record.exchangeReferrals[0].stage,stage);
+    if(stage==='LEAD') assert.equal(record.exchangeReferrals[0].finding,'UNVERIFIED');
     assert.equal(record.version,original.version);
     assert.equal(claimTasks(record).some(t=>t.operationsReferral),['OPERATIONS','LEAD'].includes(stage));
   }
