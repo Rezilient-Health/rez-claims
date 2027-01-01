@@ -1,3 +1,4 @@
+import { approvalRoute, issueName, referralLabel } from './claimTasks.js';
 import { ApprovalRecovery, handoffOnly, HandoffEvidence } from './ApprovalRecovery.js';
 import { CommandAlert } from './CommandAlert.js';
 import { planReasons, matchesTimeline } from '@rez-claims/contracts';
@@ -384,6 +385,11 @@ function Timeline(props: Source) {
             <p role="alert">Receipt history needs verification. Ask Operations to check the original file and archive event before exporting claim history.</p>
           )}
           {props.local.serviceReviewIssue && <p role="alert">835 service review history could not be verified.</p>}
+          {props.local.exchangeReferrals?.map(r => <p key={r.audit}>
+            {issueName[r.issue]} · {referralLabel(r)} · Revision {r.version} · {new Date(r.at).toLocaleString()}
+            {r.reference && ' · '+r.reference}
+            {r.priorClaim && ' · Original claim '+r.priorClaim.slice(0,8).toUpperCase()}
+          </p>)}
           {props.local.auditReferredAt && <p>Finance flagged approval records for Operations · {new Date(props.local.auditReferredAt).toLocaleString()}</p>}
           {props.local.approvalAuditIssue && (handoffOnly(props.local)
             ? <HandoffEvidence claim={props.local} /> : <ApprovalAuditHold role={props.role} />)}
@@ -641,7 +647,8 @@ export function ClaimAudit(props: Source & { control?: { open: boolean; setOpen:
   );
 }
 
-export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, error, refresh, assisted }: {
+export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, error, refresh, assisted, route }: {
+  route?: ((stage:'LEAD'|'AUDIT_ADMIN')=>void) | undefined;
   batch: string;
   assisted: boolean;
   claim: LocalRuns[number]['claims'][number];
@@ -677,10 +684,10 @@ export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, er
     {checking ? 'Checking records…' : 'Recheck records'}
   </button>;
   return <section className="approval-review" tabIndex={-1} role="alert" aria-label="Approval audit conflict">
-    <ApprovalRecovery batch={batch} assisted={assisted} claim={claim} role={role} inspect={inspect}>
+    <ApprovalRecovery route={route} disabled={disabled} batch={batch} assisted={assisted} claim={claim} role={role} inspect={inspect}>
     {sent ? <>
       {checkButton}
-      <p role="status">Flagged for Operations · {new Date(sent).toLocaleString()}</p>
+      <p role="status">{approvalRoute(claim) ? 'Routed' : 'Flagged for Operations'} · {new Date(approvalRoute(claim)?.at ?? sent).toLocaleString()}</p>
 
     </> : role !== 'finance' ? <p>Finance owns this review and can flag missing records for Operations.</p>
       : error ? <>
@@ -688,7 +695,7 @@ export function ApprovalReview({ batch, claim, role, inspect, flag, disabled, er
         <strong>Handoff requires review</strong>
         <CommandAlert error={error} grouped={false} />
       </> : confirming ? <>
-        <p>Send this claim to the Operations alerts queue? The hold will remain in place.</p>
+        <p>Send this claim to the Operations work queue? The hold will remain in place.</p>
         <button className="claim-button primary" disabled={disabled} onClick={flag}>{disabled ? 'Checking handoff…' : 'Confirm handoff'}</button>
         <button disabled={disabled} className="claim-button" onClick={() => confirm(false)}>Cancel</button>
       </> : <>

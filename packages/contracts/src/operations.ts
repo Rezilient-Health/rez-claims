@@ -4,7 +4,7 @@ import { PlanStep, SupportStep } from './planRule.js';
 import { EmployerGroupName, employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
-import { serviceWorkKinds, PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, PatientLinkProblem, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
+import { LedgerGap, ExchangeReferral, serviceWorkKinds, PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, PatientLinkProblem, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum([
   'sandbox',
   'reviewer',
@@ -58,6 +58,7 @@ export function allowed(role: Operator, action: string) {
             'acknowledge',
             'review_rejection',
             'review_services',
+            'refer_exchange',
             'retry_exchange',
             'reference',
             'register_employer',
@@ -178,6 +179,16 @@ export const ReplayFinding = z.enum([
 export type ReplayFinding = z.infer<typeof ReplayFinding>;
 
 export const Overview = z.object({
+  transactions: z.array(z.object({
+    id: z.uuid(), claim: z.uuid(), batch: z.uuid(), processedAt: z.iso.datetime(),
+    kind: z.enum(['PAYMENT_RESERVED','PAYMENT_INITIATED','PAYMENT_SETTLED','PAYMENT_RETURNED']),
+    adapter:z.string().nullable(), receipt:z.uuid().nullable(), schedule:z.uuid().nullable(), connection:z.uuid().nullable(), remittance:z.uuid().nullable(),
+    cents: z.int().positive(), bankReference: z.uuid().nullable(), reconstructed: z.boolean(),
+    gaps: z.array(LedgerGap).optional(),
+    discrepancy: z.boolean(), attribution: z.enum(['route','historical-route','coverage','unknown','legacy']),
+    organization: z.string().nullable(), groupId: z.string().nullable(),
+    groupName: z.string().nullable(), payer: z.string().nullable(),
+  })).optional(),
   processing: z
     .object({
       revision: z.int(),
@@ -251,6 +262,8 @@ export const Overview = z.object({
       reassessmentPending: z.boolean().optional(),
       comparisonIssue: z.boolean().optional(),
       approvalAuditIssue: z.boolean().optional(),
+      duplicateOf: z.uuid().optional(),
+      exchangeReferrals: z.array(ExchangeReferral).optional(),
       auditReferredAt: z.iso.datetime().optional(),
       ledgerIssue: z.boolean().optional(),
       ledgerWait: z.boolean().optional(),

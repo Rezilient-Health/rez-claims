@@ -1,4 +1,5 @@
-import { confirmedReviewWrite, localFundingExample } from '@rez-claims/contracts';
+import { LedgerFindings } from './LedgerFindings.js';
+import { ledgerGaps, confirmedReviewWrite, localFundingExample } from '@rez-claims/contracts';
 import { initialZeroReview, needsZeroDecision, ZeroPayment } from './ZeroPayment.js';
 import { ClaimAnalysis } from './ReceiptExplorer.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
@@ -11,6 +12,8 @@ import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
 import { TaskPanel, RoleStep } from './TaskPanel.js';
+import { ReservationReview } from './ReservationReview.js';
+import { approvalRoute, exchangeReview } from './claimTasks.js';
 import { handoffOnly } from './ApprovalRecovery.js';
 import { ApprovalReview, ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
@@ -83,6 +86,7 @@ const recovery: Record<IntakeStage, string> = {
 type Row = LocalRuns[number]['claims'][number];
 type Step = Exclude<
   LocalCommand['action'],
+  | 'refer_exchange'
   | 'flag_audit'
   | 'review_payout'
   | 'propose_line'
@@ -311,6 +315,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
     (c.claim === 'HELD' || reviewException);
   const finance = role === 'finance' || role === 'sandbox';
   const operations = role === 'admin' || role === 'sandbox';
+  const reviewerHold = c?.claim === 'HELD' && !c.escalated && !manualZero && !pricingRecovery && allowed(role, 'approve');
   const teamForm = c && !manualZero &&
     !pricingRecovery &&
     allowed(role, 'approve') &&
@@ -947,7 +952,11 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <p role="alert">Role unavailable. Claim actions are paused.</p>
                       )}
                       {session.data && !session.isError && (
-                        <TaskPanel inspect={() => setAuditClaim(c.id)} paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
+                        <TaskPanel handoff={c.exchangeReferrals && !batch.s3Demo && (role==='admin' || role==='sandbox') ? {
+                          submit:cmd=>mutation.mutate(cmd),
+                          pending:mutation.isPending || query.isError || session.isError,
+                          failed:attempted?.action==='refer_exchange' && attempted.id===c.id && !!commandError,
+                        } : undefined} inspect={() => setAuditClaim(c.id)} paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
                       )}
                     </JourneyHeader>
                     {c.claim === 'APPROVED' && (finance || role === 'admin') &&
@@ -991,10 +1000,15 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                   <div
                     role="region"
                     aria-label="Claim actions"
-                    className={'next-step ' + (c.approvalAuditIssue || rejection ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
+                    className={'next-step ' + (c.approvalAuditIssue || traceBlocked(batch,c.id) || rejection ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
                   >
+                    <LedgerFindings gaps={ledgerGaps(batch.ledger, c.id)} />
                     {c.approvalAuditIssue ? <ApprovalReview batch={batch.id}
-                      key={[c.id, c.version, role, c.auditReferredAt].join('/')}
+                      key={[c.id, c.version, role, c.auditReferredAt, approvalRoute(c)?.audit].join('/')}
+                      route={c.exchangeReferrals && !batch.s3Demo && (role==='admin' || role==='sandbox')
+                        ? stage=>mutation.mutate({id:c.id,receipt:c.receipt,version:c.version,action:'refer_exchange',
+                            stage,issue:'APPROVAL',confirmed:true,document:null,previous:approvalRoute(c)?.audit??null})
+                        : undefined}
                       claim={c} role={role} inspect={() => setAuditClaim(c.id)}
                       disabled={mutation.isPending || query.isError || session.isError}
                       assisted={assistance.enabled && !batch.s3Demo}
@@ -1072,13 +1086,13 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                       )}
                       </>}
                     </LocalGuidance>}
-                    {(showAssistance || (manualZero && canAssist)) && assistance.control}
+                    {!reviewerHold && (showAssistance || (manualZero && canAssist)) && assistance.control}
                     {!holdReason && balances && c.payment === 'NONE' && c.claim === 'APPROVED' && (
                       <p>
                         Available funds · <b>{money(balances.available)}</b>
                       </p>
                     )}
-                    {!manualZero && c.reasons.length > 0 && (
+                    {!manualZero && (c.claim!=='REJECTED' || !journey(c,batch).finished) && c.reasons.length > 0 && (
                       <aside>
                         {c.reasons.map((r) => (
                           <div key={r}>
@@ -1208,13 +1222,15 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         require a corrected confirmation.
                       </aside>
                     )}
-                    {finance && !handoffOnly(c) && traceBlocked(batch, c.id) && (
-                      <Link
-                        className="claim-button"
-                        to={'/operations?tab=Payments&run=' + batch.id}
-                      >
+                    {finance && c.approvalAuditIssue && !handoffOnly(c) && traceBlocked(batch,c.id) && (
+                      <Link className="claim-button" to={'/operations?tab=Payments&run='+batch.id+'#reservation-checks'}>
                         Review batch evidence
                       </Link>
+                    )}
+                    {(finance || role==='admin') && !c.approvalAuditIssue && traceBlocked(batch,c.id) && (
+                      <ReservationReview key={[c.id,c.version,role,exchangeReview(c,'Verify reservation evidence')?.current?.audit].join('/')}
+                        batch={batch} claim={c} role={role} disabled={mutation.isPending || query.isError || session.isError}
+                        submit={cmd=>mutation.mutate(cmd)} />
                     )}
                     {finance && !handoffOnly(c) && ledgerBlocked && c.claim === 'APPROVED' && !traceBlocked(batch, c.id) && (
                       <Link className="claim-button" to={'/operations?tab=Payments&run=' + batch.id}>
@@ -1360,11 +1376,14 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                     </div>
                     {rejection ? (
                       <RecoveryOptions key={[c.id, c.version, role].join('/')} claim={c} role={role}
-                        task={rejection} owner="Integration"
-                        review={{href:'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id,
-                          assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
-                    ) : ((operations && c.claim === 'REJECTED') ||
-                      ((pricingRecovery ? operations : allowed(role, 'approve')) && !manualZero && c.claim === 'HELD' && !c.escalated && (pricingRecovery || c.scenario !== 'possible-duplicate')) ||
+                        task={rejection} owner={rejection.operationsReferral ? "Operations" : "Integration"}
+                        handoff={c.exchangeReferrals && !batch.s3Demo && (role==='admin' || role==='sandbox') ? {
+                          submit:cmd=>mutation.mutate(cmd),
+                          pending:mutation.isPending || query.isError || session.isError,
+                          failed:attempted?.action==='refer_exchange' && attempted.id===c.id && !!commandError,
+                        } : undefined}
+                        review={{batch:batch.id,claims:batch.claims, assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
+                    ) : ((pricingRecovery && operations && !manualZero && c.claim === 'HELD' && !c.escalated) ||
                       (c.responseIssue ? (remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance' ? finance : operations)
                         : operations && c.remit === 'REJECTED')) && (
                       <Link
@@ -1400,9 +1419,22 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
 
                     {!manualZero && !pricingRecovery && (followUpTeam || !assistance.enabled) &&
                       allowed(role, 'approve') && !c.escalated && ['HELD', 'REVIEW'].includes(c.claim) && (
-                      <ManualReview key={c.id + ':' + c.version} expanded={assistance.continuing}>
+                      <ManualReview exception={reviewerHold} key={c.id + ':' + c.version} expanded={assistance.continuing}>
                         {teamForm || <p>A reviewer must assign or escalate this claim. You can inspect the evidence below.</p>}
                       </ManualReview>
+                    )}
+                    {reviewerHold && ((showAssistance && assistance.control) || c.scenario !== 'possible-duplicate') && (
+                      <details className="review-options" key={[c.id, c.version, role].join('/')}>
+                        <summary>Review options</summary>
+                        <div>
+                          {showAssistance && assistance.control}
+                          {c.scenario !== 'possible-duplicate' && (
+                            <Link className="claim-button" to={'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id}>
+                              Open exception records
+                            </Link>
+                          )}
+                        </div>
+                      </details>
                     )}
                   </div>
                   </ClaimFinance>
@@ -1549,7 +1581,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         )}
                     </>
                   )}
-                  {((assistance.enabled && teamForm) || c.updates.length > 0) && (
+                  {((assistance.enabled && !followUpTeam && teamForm) || c.updates.length > 0) && (
                     <details className="claim-menu" key={c.escalated ? 'history' : 'review-team'}>
                       <summary>
                         Review team · {readable(c.owner ?? 'UNASSIGNED')}
@@ -1573,7 +1605,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                           </small>
                         </div>
                       ))}
-                      {assistance.enabled && teamForm}
+                      {assistance.enabled && !followUpTeam && teamForm}
                     </details>
                   )}
 

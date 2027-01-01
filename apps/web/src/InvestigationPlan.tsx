@@ -194,7 +194,7 @@ export function investigationSummary(context: InvestigationContext) {
   const { demoEscalation, draft, blocked, authorized, proposal } = planState(context);
   const referral = demoEscalation || (authorized && !blocked && draft?.operation === 'ESCALATE');
   return {
-    action: referral ? 'Escalate with AI' : 'Investigate with AI',
+    action: context.kind === 'local' ? 'Review exception' : referral ? 'Escalate with AI' : 'Investigate with AI',
     proposal: authorized ? proposal : 'Review the evidence with the assigned team.',
   };
 }
@@ -298,7 +298,7 @@ export function InvestigationPlan({
             className="claim-button"
             to={'/operations?tab=Exceptions&run=' + context.batch + '&claim=' + local.id}
           >
-            Review exception
+            Open exception records
           </Link>
         )
       )}

@@ -1,5 +1,9 @@
 # rez-claims
 
+**December 31 · RP-1804 · Phase 8 · internal validation**
+
+The [communications walkthrough](docs/CORRESPONDENCE.md) covers employer setup, secure manual follow-up and isolated test messages. External delivery stays disabled. See the [Phase 8 evidence and remaining decisions](docs/PHASE_08.md) and [workflow index](docs/WORKFLOW_INDEX.md).
+
 **December 30 · RP-1890 · Employer funding · in progress**
 
 [Claim disposition #495](https://github.com/Rezilient-Health/rez-claims/pull/495) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52880661685) at `17a0a61e`. The [Finance walkthrough](docs/PAYMENT_REHEARSAL.md#wakemed-sandbox-funding) covers payer-specific balances, automatic request creation on balance checks and explicit sandbox funding confirmation. Funding cannot authorize a payment. Grouped payment release and external approvals remain open.
@@ -80,11 +84,11 @@ FinThrive drops the 837 in S3 for Rezilient. Rezilient prices the claim against 
 
 [How the fee schedule works and what can be automated](docs/CLAIMS_AUTOMATION.md)
 
-[837 intake to 835 delivery](docs/workflows/claim-disposition.md) · [Workflow diagrams](http://127.0.0.1:4311/operations?tab=Settings&section=workflows) · [Approved workflows](http://127.0.0.1:4311/operations?tab=Settings&section=workflows&status=approved) · [Plan manager](docs/PLAN_MANAGER.md)
+[Workflow index and tests](docs/WORKFLOW_INDEX.md) · [837 intake to 835 delivery](docs/workflows/claim-disposition.md) · [Workflow diagrams](http://127.0.0.1:4311/operations?tab=Settings&section=workflows) · [Approved workflows](http://127.0.0.1:4311/operations?tab=Settings&section=workflows&status=approved) · [Plan manager](docs/PLAN_MANAGER.md)
 
 Every claims workflow needs a supporting diagram. The [catalog](docs/workflows/catalog.json) maps actions to the diagrams displayed in Settings. Only a recorded approval for the current revision qualifies for the approved view. See [diagram maintenance](agent-ref.md#workflow-diagrams).
 
-Open the downloaded WakeMed walkthrough in a browser. Use **Explore workflows** or the related buttons in each section to see its owners, decision, outcomes and evidence. Expand the steps to follow individual branches. Export PDF prints the original nine-page guide, the current section, an open workflow, all 24 workflows or the combined 33 pages. In Settings, the complete technical diagram and SVG download are available below the guide.
+Open the downloaded WakeMed walkthrough in a browser. Use **Explore workflows** or the related buttons in each section to see its owners, decision, outcomes and evidence. Expand the steps to follow individual branches. Export PDF prints the original nine-page guide, the current section, an open workflow, all workflows or the combined guide. In Settings, the complete technical diagram and SVG download are available below the guide.
 
 Keep a corresponding entry in [workflow guides](docs/workflows/guides.json) for every diagram. The revision covers the summary, diagram and action mapping. Edit the walkthrough in `scripts/workflow-guide/walkthrough.template`. With dependencies and Playwright Chromium installed, run `node scripts/workflow-guide/export.mjs` from the repository root to refresh the interactive walkthrough and catalog PDF in `docs/references`. Verify the footer and one landscape page per workflow before sharing.
 
@@ -225,3 +229,5 @@ Richard authorized implementation on December 16, 2026. Financial, fee schedule,
 - [Stack handoff](docs/CLAIMS_PLATFORM_STACK_HANDOFF.md) and [engineering standards snapshot](docs/reference/engineering-standards.md).
 - [Original project deck](docs/reference/wakemed-solution-project-plan.pptx) · Historical record only.
 - [Source provenance and authority](docs/SOURCES.md).
+
+See the [claims and payment data model](docs/TRANSACTION_MODEL.md) for transaction history, organization attribution and report definitions.

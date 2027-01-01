@@ -163,3 +163,110 @@ test('recovery routes preserve internal holds and distinguish clearinghouse and 
   assert.deepEqual(parallel.map(p=>p.partner),['FinThrive','Bank']);
   assert.deepEqual(forRow({payment:'RECONCILED',remit:'ACKNOWLEDGED',docs:[]}),[]);
 });
+
+test('archive and acknowledgment holds start with internal recovery before partner follow-up', async () => {
+  const {recoveryPaths} = await import('../apps/web/src/recoveryPaths.ts');
+  for (const title of ['Verify original 837', 'Check original 837', 'Verify acknowledgment', 'Verify 999 acceptance']) {
+    const paths = recoveryPaths({title, team:'admin', stage:'Intake'}, []);
+    assert.deepEqual(paths.map(p=>p.partner), [undefined, 'FinThrive']);
+    assert.match(paths[0].escalation, /Operations/);
+    assert.match(paths[1].request, /Do not resubmit|Do not retransmit/i);
+  }
+});
+
+import { TransactionQuery, transactionReport, transactionOwner } from '@rez-claims/contracts';
+test('organization and UTC date filters keep each payment stage and net only money movements', () => {
+  const row = {id:'txn', claim:'one', batch:'a', organization:'SYN-A', payer:'WakeMed',
+    groupId:'SYN-1', kind:'PAYMENT_SETTLED', processedAt:'2026-12-31T00:00:00.000Z',cents:12500};
+  const q = {org:transactionOwner(row).key, from:'2026-12-31', through:'2026-12-31', stage:''};
+  const rows = [row,{...row,kind:'PAYMENT_RESERVED'},{...row,kind:'PAYMENT_INITIATED'},
+    {...row,organization:'SYN-B',claim:'outside'},{...row,processedAt:'2027-01-01T00:00:00.000Z'},
+    {...row,processedAt:'2026-12-30T23:59:59.999Z'}];
+  const report=transactionReport(rows,q);
+  assert.equal(report.net,12500);
+  assert.equal(report.rows.length,3);
+  assert.doesNotMatch(report.csv,/outside/);
+  assert.equal(transactionReport([...rows,{...row,kind:'PAYMENT_RETURNED'}],q).net,0);
+  assert.equal(transactionReport(rows,{...q,stage:'PAYMENT_INITIATED'}).net,0);
+  assert.equal(transactionReport([{...row,discrepancy:true}],q).csv,null);
+  assert.equal(TransactionQuery.safeParse({...q,from:'2027-01-01'}).success,false);
+  assert.equal(transactionOwner({}).key,'unassigned');
+});
+
+import { ledgerGaps } from '@rez-claims/contracts';
+test('ledger evidence separates claim settlement from shared funding problems', () => {
+  const ledger = { issues: [
+    {claim:'one', kind:'PAYMENT_SETTLED', gap:'SETTLEMENT_REFERENCE'},
+    {claim:null, kind:'FUNDING_RECEIVED', gap:'SHORTFALL_ACTOR'},
+    {claim:'two', kind:'PAYMENT_RESERVED'},
+  ] };
+  assert.deepEqual(ledgerGaps(ledger,'one'), ['SETTLEMENT_REFERENCE','SHORTFALL_ACTOR']);
+  assert.deepEqual(ledgerGaps(ledger,'two'), ['SHORTFALL_ACTOR']);
+  assert.deepEqual(ledgerGaps(null,'one'), []);
+});
+
+import { stripeStages } from '../apps/web/src/stripeStages.ts';
+test('Stripe pipeline uses one current stage per claim and requires bank and ledger proof',()=>{
+  const row={id:'c',batch:'b',claim:'APPROVED',payment:'RESERVED',amount:12500};
+  const stripe={bound:true,offline:false,claim:'c',amount:12500,events:[],schedule:'s',payer:'p'};
+  const route={account:'b',id:'k',organization:'o',provisionedGroup:'g',provider:'stripe-connect-test',stripe};
+  const entry={claim:'c',batch:'b',adapter:route.provider,connection:'k',organization:'o',groupId:'g',schedule:'s',payer:'p',cents:12500};
+  const entries=[{...entry,kind:'PAYMENT_RESERVED'}];
+  const stage=()=>stripeStages([row],[route],entries)[0]?.stage;
+  assert.equal(stage(),'waiting');
+  stripe.events.push({stage:'sending',reference:null});
+  assert.equal(stage(),'review');
+  stripe.events.push({stage:'transferred',reference:'tr_…abcd'});
+  assert.equal(stage(),'transferred');
+  stripe.events.push({stage:'paying'},{stage:'pending',reference:'po_…abcd'});
+  assert.equal(stage(),'transferred');
+  stripe.events.push({stage:'paid',reference:'po_…abcd'});
+  assert.equal(stage(),'paid');
+  entries.push({...entry,kind:'PAYMENT_INITIATED'},{...entry,kind:'PAYMENT_SETTLED',bankReference:'ref'});
+  assert.equal(stage(),'review');
+  row.payment='SETTLED';
+  row.dispatchOutcome='PENDING';
+  assert.equal(stage(),'review');
+  row.dispatchOutcome='ACCEPTED';
+  assert.equal(stage(),'settled');
+  row.payment='RECONCILED';
+  assert.equal(stage(),'settled');
+  for(const change of [{discrepancy:true},{cents:1},{connection:'wrong'},{groupId:'other'},{bankReference:null}]){
+    assert.equal(stripeStages([row],[route],[...entries.slice(0,2),{...entries[2],...change}])[0].stage,'review');
+  }
+  assert.equal(stripeStages([row],[route,route],entries)[0].stage,'review');
+  assert.deepEqual(stripeStages([{...row,batch:'other'}],[route],entries),[]);
+  assert.deepEqual(stripeStages([row],[{...route,stripe:{...stripe,offline:true}}],entries),[]);
+  assert.equal(stripeStages([{...row,returned:true}],[route],entries)[0].stage,'review');
+  stripe.events.push({stage:'failed'});
+  assert.equal(stage(),'review');
+});
+
+import { journalStages } from '../apps/web/src/stripeStages.ts';
+test('Finance records count each approved claim once and isolate disputed settlements',()=>{
+  const claim={claim:'APPROVED',batch:'run',amount:12500};
+  const rows=['NONE','RESERVED','INITIATED','SETTLED','RECONCILED'].map((payment,i)=>({...claim,id:String(i),payment}));
+  const entries=rows.flatMap((row,i)=>['PAYMENT_RESERVED','PAYMENT_INITIATED','PAYMENT_SETTLED'].slice(0,i)
+    .map(kind=>({kind,batch:'run',claim:row.id,cents:12500})));
+  assert.deepEqual(journalStages(rows,entries).map(r=>r.stage),['waiting','reserved','initiated','settled','settled']);
+  rows[4].approvalAuditIssue=true;
+  rows[1].dispatchOutcome='PENDING';
+  assert.deepEqual(journalStages(rows,entries).map(r=>r.stage),['waiting','review','initiated','settled','review']);
+  assert.equal(journalStages([rows[3]],[])[0].stage,'review');
+  assert.equal(journalStages([{...rows[2],claim:'REJECTED'}],entries).length,0);
+});
+
+test('closing a duplicate review requires the current rejected claim and the same verified prior receipt link',()=>{
+  const row={...claim,claim:'REJECTED',payment:'NONE',remit:'NONE',docs:[],reasons:['EXACT_DUPLICATE'],
+    receipt:'receipt',version:3,duplicateOf:'original',exchangeReferrals:[{
+      issue:'REJECTION',stage:'DUPLICATE_CONFIRMED',receipt:'receipt',version:3,document:null,priorClaim:'original'
+    }]};
+  assert.deepEqual(claimTasks(row),[{stage:'Complete',team:null,title:'Duplicate review complete'}]);
+  for(const change of [{receipt:'other'},{version:4},{duplicateOf:undefined},{duplicateOf:'other'},
+    {payment:'RESERVED'},{reasons:['REUSED_CONTROL']},{submissionIssue:true},{acknowledgmentIssue:true},
+    {referenceIssues:['SUBMISSION_MISMATCH']},{remit:'SENT'},{docs:[{kind:'835',state:'Sent'}]}]){
+    const [task]=claimTasks({...row,...change});
+    assert.equal(task.team,'admin',JSON.stringify(change));
+    assert.notEqual(task.stage,'Complete');
+  }
+});

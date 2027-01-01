@@ -202,6 +202,9 @@ await browserSandbox((lab) =>
         assert.deepEqual((await snapshot(index)).claims.find(c => c.id === row.id), before);
         assert.deepEqual(await work(kind), [row.id]);
       }
+      // Stop the open claim's polling before introducing a new audit fault.
+      // Only the explicit authorization probes below should request an analysis.
+      await page.goto('about:blank');
       await alterRejection('RESERVE', 'MISSING');
       const auditAlerts = async () =>
         (await store.alerts({ team: 'Finance', batch: ids[1] })).rows.map((r) => r.kind);
@@ -325,6 +328,15 @@ await browserSandbox((lab) =>
       assert.equal(await button('Flag for Operations').count(), 0);
       assert.equal(await button('Initiate payout').count(), 0);
       await checkPhonePanel(page, hold);
+      await hold.getByRole('link', { name: 'View Operations queue' }).tap();
+      const referrals = page.getByRole('region', { name: 'Operations work queue' });
+      const referral = referrals.getByRole('link').filter({ hasText: second.id.slice(0,8).toUpperCase() });
+      await referral.waitFor({ timeout: 8000 });
+      await checkPhonePanel(page, referrals);
+      await referral.tap();
+      await page.getByText('Back to Operations', {exact: true}).waitFor({ timeout: 8000 });
+      await openActions();
+      await hold.waitFor();
       await alterRejection('MISSING', 'RESERVE');
       // A fresh read can remove the resolved blocker in-place, even without a
       // claim revision change. The separate payout rejection still needs Finance.
@@ -336,6 +348,41 @@ await browserSandbox((lab) =>
       assert.equal(attempts, priorAttempts);
       assert.deepEqual(await auditAlerts(), ['Bank payout rejected']);
       assert.deepEqual(await work('APPROVAL_AUDIT_CONFLICT'), []);
+      await page.goto(root + '/operations');
+      await referrals.getByText('No referrals awaiting Operations.').waitFor({timeout:8000});
+      assert.equal(await referral.count(), 0);
+      await page.getByRole('link',{name:'Payment transactions'}).tap();
+      const report = page.getByRole('region',{name:'Payment transactions'});
+      await report.getByLabel('Stage').selectOption('PAYMENT_RESERVED');
+      await report.getByText(/2 transactions .*Net settled change .*0.00/).waitFor();
+      assert.equal(await report.locator('.claim-event').count(),2);
+      const exported = page.waitForEvent('download');
+      await report.getByText('Export CSV').tap();
+      const csv = await readFile(await (await exported).path(),'utf8');
+      assert.equal(csv.trim().split('\n').length,3);
+      assert.ok(csv.includes(first.id) && csv.includes(second.id) && !csv.includes(older.id));
+      assert.equal((await api.request((await api.issue('reviewer')).jwt,undefined,
+        'transactions.csv?org=&stage=&from=&through=')).status,403);
+      await report.getByText('Close history').tap();
+      const cards = page.locator('.overview-metrics .card');
+      for (const title of ['Received today','Exceptions','Net settled','Approved unpaid']) {
+        const card = cards.filter({hasText:title});
+        const value = await card.locator('b').innerText();
+        await card.tap();
+        const results = page.getByRole('region',{name:title,exact:true});
+        await results.waitFor();
+        assert.ok((await results.locator('h2').innerText()).includes(value));
+        assert.equal(await card.getAttribute('aria-current'),'page');
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      }
+      const unpaid = page.getByRole('region',{name:'Approved unpaid'});
+      const paymentRow = unpaid.locator('.claim-event a').filter({hasText:second.id.slice(0,8).toUpperCase()});
+      await paymentRow.tap();
+      await page.getByRole('button',{name:'Back to Operations'}).tap();
+      await paymentRow.waitFor();
+      await unpaid.getByRole('link',{name:'Back to overview'}).tap();
+      await referrals.waitFor();
+
       for (const [claim, title] of [
         [first, 'Check bank confirmation'],
         [second, 'Review rejected payout'],

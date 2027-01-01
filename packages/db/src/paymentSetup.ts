@@ -394,6 +394,12 @@ export function paymentSetup(
     routes.resolve(account, connection, 'payout');
     return p.destination;
   }
-  return { kind: 'stored-payment-routes' as const, monitorFunding, runDestination, pendingOwner, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
+  function allocation(account:string, connection:string, claim:string) {
+    const p = profiles.find(row => row.id === connection && row.account === account);
+    if (!p || (p.stripe && p.stripe.routing.claim !== claim)) throw mismatch();
+    return {adapter:p.provider, organization:p.organization, group:p.stripe?.allocation.group ?? provisionedGroup,
+      payer:p.stripe?.allocation.payer};
+  }
+  return { kind: 'stored-payment-routes' as const, allocation, monitorFunding, runDestination, pendingOwner, access, ...(assistant ? { diagnose } : {}), solo, reserve, resolve, close: () => db.$disconnect() };
 }
 export type StoredPaymentRoutes = ReturnType<typeof paymentSetup>;

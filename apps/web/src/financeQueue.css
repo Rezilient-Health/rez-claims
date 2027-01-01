@@ -91,3 +91,25 @@
   display:grid; gap:4px; background:white; padding:12px; border-radius:8px;
 }
 .funding-history { display:grid; gap:8px; max-height:22rem; overflow:auto; }
+
+.ops .stripe-stages { margin: 0 0 20px; }
+.ops .stripe-stages h3, .ops .ledger-scope { margin: 0 0 12px; font-size: 16px; }
+.ops .ledger-scope small { color:#516982; font-weight:500; margin-left:6px; }
+.ops .stripe-stages .cards { grid-template-columns: repeat(5,minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+.ops .stripe-stages .card { padding:15px 12px; gap:10px; font-size:14px; }
+.ops .stripe-stages .card b { font-size:clamp(17px,1.6vw,22px); overflow-wrap:anywhere; }
+.ops .stripe-stages .tile { width:34px; height:34px; flex-shrink:0; }
+.ops .stripe-stages small { display:block; margin-top:4px; color:#516982; }
+@media (max-width:1150px) {
+  .ops .stripe-stages .tile { display:none; }
+}
+@media (max-width:880px) {
+  .ops .stripe-stages .cards { grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px; }
+  .ops .stripe-stages .card:last-child { grid-column:1/-1; }
+}
+.ops .stripe-stages :is(.stage-heading,.tools) { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.ops .stripe-stages .stage-heading { margin-bottom:12px; }
+.ops .stripe-stages :is(.stage-heading,.tools) h3 { margin:0; }
+@media (max-width:380px) {
+  .ops .stripe-stages .claim-event .event small { grid-area:auto; grid-column:1/-1; }
+}

@@ -51,6 +51,7 @@ DRILLS = {
     "scripts/service-monitor-browser.mjs": "alerts",
     "scripts/workflows-browser.mjs": "diagrams",
     "scripts/provider-review-browser.mjs": "managed",
+    "scripts/managed-finance-contact.mjs": "managed",
     "scripts/managed-processing.mjs": "managed",
     "scripts/posting-followup.mjs": "posting",
     "scripts/ledger-drill.mjs": "posting",

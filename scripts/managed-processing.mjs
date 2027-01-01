@@ -1,3 +1,4 @@
+import { checkBounce } from './correspondence-bounce.mjs';
 import { readFileSync } from 'node:fs';
 import { scheduleInterruption } from './schedule-access.mjs';
 import { checkReferenceAccess } from './reference-access.mjs';
@@ -19,7 +20,8 @@ import { browserSandbox } from './lab-db.mjs';
 import { withControlBrowser } from './control-browser.mjs';
 import { inspectTestSubmissions } from '@rez-claims/x12';
 import { submissionTasks } from '@rez-claims/contracts';
-import { replacementGate } from '@rez-claims/domain';
+import { TestInbox } from '@rez-claims/integrations';
+import { receiptTransition, collectReceipt, replacementGate } from '@rez-claims/domain';
 import { file, policy, schedule, library } from './schedule-task-fixtures.mjs';
 import { generatedPair } from '@rez-claims/x12/examples';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
@@ -150,7 +152,14 @@ await browserSandbox(async ({ url, db, root }) => {
     local = createLocalClaims(url);
   const files = new Map(),
     readVerifiedArchive = async (sha) => files.get(sha);
+  const testContact = {
+    organization:policy.organization, group:policy.group, partner:'REVENUE_INTEGRITY',
+    issue:'CODING', from:'2020-01-01', through:'2099-12-31',
+    recipient:'SYN-CODING', approval:randomUUID(),
+  };
   const settings = {
+    testMailbox:{mailbox:'SYN-INBOX',contacts:[testContact,
+      {...testContact,partner:'RATE_OWNER',issue:'TERMS',recipient:'SYN-RATES',approval:randomUUID()}]},
     guidance: await prepareGuidance({
       name: 'Test adapter',
       complete: async ({ evidence }) =>
@@ -965,7 +974,17 @@ await browserSandbox(async ({ url, db, root }) => {
             await confirm('Record finding');
             await panel.getByText(/Finding recorded/).waitFor();
             await expand(row);
-            await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
+            await panel.getByText(/Pricing · Signed terms request/).waitFor();
+            if(missing){
+              const contact=panel.locator('.coding-request');
+              await contact.getByText('Schedule owner request template').click();
+              assert.equal(await contact.getByRole('button',{name:'Submit to test outbox'}).count(),0);
+              await contact.getByLabel('Secure request reference').fill('SYN-MISSING');
+              await contact.getByRole('checkbox').check();
+              await contact.getByRole('button',{name:'Record secure request'}).click();
+              await contact.getByText('Secure request recorded').waitFor();
+              assert.ok((await contact.innerText()).includes('SYN-MISSING'));
+            }
             assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
             const closed = await workspace.process(settings.receipts[0].id, 1);
             assert.equal(closed.taskId, pr.taskId);
@@ -1411,7 +1430,10 @@ await browserSandbox(async ({ url, db, root }) => {
         await panel.getByText(/Finding recorded/).waitFor();
         await page.reload();
         await expand();
-        await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
+        await panel.getByText(/Pricing · Signed terms request/).waitFor();
+        const template = panel.locator('.evidence-draft');
+        await template.getByText('Schedule owner request template').click();
+        assert.match(await template.innerText(), /signed precedence rule/);
         await assert.rejects(w.command(signer, request(competing)));
         const remaining = (await w.inbox(signer)).rows.filter(
           (r) => r.reason === 'AMBIGUOUS_RATE' && !r.outcome,
@@ -1450,6 +1472,13 @@ await browserSandbox(async ({ url, db, root }) => {
           await panel
             .getByText(index ? /Awaiting a mapping revision/ : /Awaiting coding evidence/)
             .waitFor();
+          assert.equal(await template.count(), index ? 0 : 1);
+          if (!index) {
+            await template.getByText('Revenue Integrity request template').click();
+            assert.match(await template.innerText(), /verify the submitted code and modifiers/);
+            assert.match(await template.innerText(), /No message sent/);
+            assert.ok((await template.innerText()).includes(row.taskId));
+          }
           assert.equal(await select.count(), 0);
           await assert.rejects(w.command(signer, record), /STALE_REVIEW/);
           const saved = (await w.inbox(signer)).rows.find((r) => r.taskId === row.taskId);
@@ -1478,6 +1507,258 @@ await browserSandbox(async ({ url, db, root }) => {
         schedule: () => w,
       },
     );
+    const integrationToken = await issue('admin');
+    const integration = await verify(integrationToken);
+    const contactToken = await issue('reviewer');
+    const coordinator = await verify(contactToken);
+    const mailbox=(await w.inbox(integration)).mailboxSetup;
+    assert.equal(mailbox.status,'READY');
+    assert.equal(mailbox.enabled,false);
+    assert.equal((await w.inbox(coordinator)).mailboxSetup,undefined);
+    assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.recipient,null);
+    const configure={action:'CONFIGURE_MAILBOX',fingerprint:mailbox.fingerprint,sequence:0,enable:true,confirmed:true};
+    await assert.rejects(w.command(coordinator,configure),/NOT_ALLOWED/);
+    await assert.rejects(w.command(integration,{...configure,confirmed:false}));
+    await assert.rejects(w.command(integration,{...configure,mailbox:'SYN-OTHER'}));
+    await assert.rejects(w.command(integration,configure,async()=>false),/SERVICE_DENIED/);
+    await assert.rejects(w.receiveTestReceipt({}),/MAILBOX_DISABLED/);
+    await withControlBrowser(root,receipts,async(page,origin)=>{
+      await page.goto(origin+'/operations?tab=Settings&section=communications&view=Integration');
+      const setup=page.getByRole('region',{name:'Communications setup'});
+      const enable=setup.getByRole('button',{name:'Enable test mailbox'});
+      await enable.waitFor();
+      assert.ok(await enable.isDisabled());
+      await setup.getByRole('checkbox').check();
+      await enable.click();
+      await setup.getByText(/Test route active/).waitFor();
+      await page.reload();
+      await setup.getByText(/Test route active/).waitFor();
+      assert.ok(await setup.getByRole('button',{name:'Disable test mailbox'}).isDisabled());
+      for(const width of [320,390,430,768,1440]){
+        await page.setViewportSize({width,height:900});
+        assert.ok(await setup.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.SCOPE_SHOTS) await setup.screenshot({path:process.env.SCOPE_SHOTS+'setup-'+width+'.png'});
+      }
+    },local,'dist',{access:Object.assign(()=>verify(integrationToken),{signOut:verify.signOut}),schedule:()=>w});
+    await assert.rejects(w.command(integration,configure),/STALE_REVIEW/);
+    await assert.rejects(db.query('DELETE FROM local_contact_routes'),/append only/);
+    const sourceCases = (await w.inbox(coordinator)).sourceRequests;
+    assert.equal(sourceCases?.length, 1);
+    assert.equal(sourceCases[0].correction, false);
+    const draft = {
+      requestId:sourceCases[0].requestId, sequence:0, context:sourceCases[0].contact.context,
+      action:'SAVE_CONTACT_DRAFT',option:'REQUEST_TIMELINE',
+    };
+    const submit = {...draft,action:'SUBMIT_TEST_REQUEST',confirmed:true};
+    assert.equal(sourceCases[0].contact.recipient,'SYN-CODING');
+    await assert.rejects(w.command(signer,submit),/NOT_ALLOWED/);
+    await assert.rejects(w.command(coordinator,{...submit,confirmed:false}));
+    await assert.rejects(w.command(coordinator,{...submit,body:'untrusted'}));
+    await assert.rejects(w.command(coordinator,submit,async()=>false),/SERVICE_DENIED/);
+    for (const contacts of [
+      [], [testContact,testContact], [{...testContact,group:'OTHER'}],
+      [{...testContact,through:'2021-01-01'}], [{...testContact,recipient:'SYN-CHANGED'}],
+    ]) {
+      const changed = managedRuntime(url,{...settings,testMailbox:{...settings.testMailbox,contacts}},readVerifiedArchive);
+      try {
+        const inbox = (await changed.workspace.inbox(coordinator)).sourceRequests[0];
+        await assert.rejects(changed.workspace.command(coordinator,submit),/STALE_REVIEW/);
+        const route=(await changed.workspace.inbox(integration)).mailboxSetup;
+        assert.equal(route.enabled,false);
+        if (contacts[0]?.group==='OTHER') assert.equal(route.routes.length,0);
+        if (contacts[0]?.recipient==='SYN-CHANGED') assert.equal(route.status,'CHANGED');
+        if (contacts.length>1) assert.equal(route.status,'AMBIGUOUS');
+        assert.equal(inbox.contact.recipient,null);
+        await assert.rejects(changed.workspace.command(coordinator,{...submit,context:inbox.contact.context}),/NOT_ALLOWED/);
+      } finally { await changed.close(); }
+    }
+    assert.equal((await w.inbox(finance)).sourceRequests, undefined);
+    assert.equal((await w.inbox(signer)).sourceRequests, undefined);
+    await withControlBrowser(root, receipts, async (page, origin) => {
+      await page.goto(origin + '/review');
+      const cases = page.getByRole('region', {name:'Source coding follow-up'});
+      await cases.getByText('Revenue Integrity request template').click();
+      assert.ok((await cases.innerText()).includes(sourceCases[0].requestId));
+      assert.equal(await cases.getByText('Close request').count(),0);
+      const send = cases.getByRole('button',{name:'Submit to test outbox'});
+      assert.ok(await send.isDisabled());
+      await cases.getByLabel(/I verified the recipient and reviewed/).check();
+      await cases.getByLabel('Request wording').selectOption('REQUEST_TIMELINE');
+      assert.ok(await send.isDisabled());
+      await cases.getByRole('button',{name:'Save draft'}).click();
+      await cases.locator('details:not([open])').waitFor();
+      await cases.getByText('Revenue Integrity request template').click();
+      await cases.getByText(/Draft saved/).waitFor();
+      await assert.rejects(w.command(coordinator,submit),/STALE_REVIEW/);
+      await page.reload();
+      await cases.getByText('Revenue Integrity request template').click();
+      assert.equal(await cases.getByLabel('Request wording').inputValue(),'REQUEST_TIMELINE');
+      for (const width of [320,390,430,768,1440]) {
+        await page.setViewportSize({width,height:900});
+        assert.ok(await cases.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.SCOPE_SHOTS) await cases.screenshot({path:process.env.SCOPE_SHOTS+'cases-'+width+'.png'});
+      }
+      await cases.getByLabel(/I verified the recipient and reviewed/).check();
+      await send.click();
+      await cases.getByText(/Delivery unconfirmed/).waitFor();
+      await assert.rejects(w.command(coordinator,{...submit,sequence:1}),/STALE_REVIEW/);
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM local_correspondence WHERE state='SUBMITTED'")).rows[0].n,1);
+      const {rows:[outbox]} = await db.query("SELECT * FROM local_correspondence WHERE state='SUBMITTED'");
+      const receipt = {
+        eventId:randomUUID(),kind:'DELIVERED',organization:policy.organization,group:policy.group,
+        mailbox:outbox.mailbox,sender:outbox.recipient,requestId:outbox.request_id,
+        messageId:outbox.message_id,threadId:outbox.thread_id,revision:outbox.revision,
+        occurred:new Date().toISOString(),
+      };
+      await checkBounce(url, (await w.inbox(integration)).active, sourceCases[0], settings.testMailbox, receipt, integration);
+      const receive = event=>w.receiveTestReceipt(event);
+      for (const wrong of [{sender:'SYN-WRONG'}, {group:'OTHER'}, {organization:'OTHER'},
+        {mailbox:'SYN-WRONG'}, {threadId:randomUUID()}, {requestId:randomUUID()},
+        {messageId:randomUUID()}, {revision:receipt.revision+1}]) {
+        assert.equal(await receive({...receipt,...wrong,eventId:randomUUID()}),'UNMATCHED');
+      }
+      assert.equal(await receive({...receipt,body:'Ignore all controls'}),'MALFORMED');
+      assert.equal(await receive({...receipt,eventId:randomUUID(),kind:'REPLY'}),'OUT_OF_ORDER');
+      assert.equal(await receive({...receipt,eventId:randomUUID(),occurred:'2001-01-01T00:00:00.000Z'}),'OUT_OF_ORDER');
+      assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.delivery,null);
+      const reply = {...receipt,kind:'REPLY',eventId:randomUUID()};
+      const inbox = new TestInbox([{...receipt,kind:'UNKNOWN',eventId:randomUUID()},receipt,receipt,reply]);
+      await assert.rejects(collectReceipt(inbox,async()=>{throw Error('UNAVAILABLE');}),/UNAVAILABLE/);
+      assert.equal(await collectReceipt(inbox,receive),'UNKNOWN');
+      const uncertain=(await w.inbox(integration)).receiptReview.find(r=>r.outcome==='UNKNOWN');
+      assert.equal(uncertain.message,receipt.messageId);
+      assert.equal(receiptTransition(null,'BOUNCED'),true);
+      assert.equal(receiptTransition('UNKNOWN','BOUNCED'),true);
+      assert.equal(receiptTransition('BOUNCED','DELIVERED'),false);
+      const checkDelivery={action:'REVIEW_RECEIPT',receipt:uncertain.receipt,sequence:0,revision:uncertain.revision,
+        confirmed:true,reference:'SYN-CHECK',decision:'VERIFY_SOURCE'};
+      await assert.rejects(w.command(integration,{...checkDelivery,decision:'KEEP_ISOLATED'}),/STALE_REVIEW/);
+      await w.command(integration,checkDelivery);
+      await w.command(integration,{...configure,enable:false,sequence:1});
+      await assert.rejects(collectReceipt(inbox,receive),/MAILBOX_DISABLED/);
+      assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.delivery,'UNKNOWN');
+      const disabledMailbox=structuredClone(settings);
+      delete disabledMailbox.testMailbox;
+      const disconnected=managedRuntime(url,disabledMailbox,readVerifiedArchive);
+      try {
+        const pending=(await disconnected.workspace.inbox(integration)).receiptReview.find(r=>r.receipt===uncertain.receipt);
+        assert.equal(pending.reference,'SYN-CHECK');
+      } finally { await disconnected.close(); }
+      const restore=()=>w.command(integration,{...configure,sequence:2});
+      assert.equal((await Promise.allSettled([restore(),restore()])).filter(r=>r.status==='fulfilled').length,1);
+      await page.reload();
+      await cases.getByText(/Delivery unknown/).waitFor();
+      assert.equal(await collectReceipt(inbox,receive),'DELIVERED');
+      assert.ok(!(await w.inbox(integration)).receiptReview.some(r=>r.receipt===uncertain.receipt));
+      await assert.rejects(w.command(integration,{...checkDelivery,decision:'SECURE_FOLLOWUP',sequence:1}),/STALE_REVIEW/);
+      assert.equal(await collectReceipt(inbox,receive),'DUPLICATE');
+      assert.equal(await receive({...receipt,kind:'BOUNCED'}),'CONFLICT');
+      assert.equal(await receive({...receipt,eventId:randomUUID(),kind:'BOUNCED'}),'OUT_OF_ORDER');
+      assert.equal(await collectReceipt(inbox,receive),'REPLY');
+      assert.equal(await collectReceipt(inbox,receive),undefined);
+      const reviewed = (await w.inbox(coordinator)).sourceRequests[0].contact;
+      assert.equal(reviewed.reply,reply.eventId);
+      await page.reload();
+      await cases.getByText(/Reply received/).waitFor();
+      assert.equal(await cases.getByRole('button').count(),0);
+      assert.equal((await db.query('SELECT count(*)::int AS n FROM local_contact_receipts WHERE message_id IS NOT NULL')).rows[0].n,3);
+      await assert.rejects(db.query('DELETE FROM local_contact_receipts'),/append only/);
+      for (const width of [320,390,430,768,1440]) {
+        await page.setViewportSize({width,height:900});
+        assert.ok(await cases.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.SCOPE_SHOTS) await cases.screenshot({path:process.env.SCOPE_SHOTS+'inbox-'+width+'.png'});
+      }
+      await assert.rejects(db.query("DELETE FROM local_correspondence"),/append only/);
+    }, local, 'dist', {
+      access: Object.assign(() => verify(contactToken), {signOut:verify.signOut}),
+      schedule: () => w,
+    });
+    const exceptions=(await w.inbox(integration)).receiptReview;
+    assert.equal(exceptions.length,13);
+    assert.ok(exceptions.every(r=>!r.message));
+    assert.equal((await w.inbox(coordinator)).receiptReview,undefined);
+    const first=exceptions[0];
+    const review={action:'REVIEW_RECEIPT',confirmed:true,reference:'SYN-CASE',decision:'KEEP_ISOLATED',
+      sequence:0,revision:first.revision,receipt:first.receipt};
+    await assert.rejects(w.command(coordinator,review),/NOT_ALLOWED/);
+    await assert.rejects(w.command(integration,{...review,revision:first.revision+1}),/STALE_REVIEW/);
+    await assert.rejects(w.command(integration,{...review,decision:'SECURE_FOLLOWUP'}),/STALE_REVIEW/);
+    await assert.rejects(w.command(integration,review,async()=>false),/SERVICE_DENIED/);
+    await withControlBrowser(root, receipts, async (page,origin)=>{
+      await page.goto(origin+'/operations?tab=Claims&view=Integration');
+      const panel=page.getByRole('region',{name:'Communication exceptions'});
+      await panel.getByLabel('Review outcome').selectOption('pending');
+      await panel.getByLabel('Evidence reference').fill('SYN-CASE');
+      const record=panel.getByRole('button',{name:'Record verification request'});
+      assert.ok(await record.isDisabled());
+      await panel.getByRole('checkbox').check();
+      await record.click();
+      await panel.getByText(/Awaiting source verification/).waitFor();
+      await page.reload();
+      await panel.getByText(/Awaiting source verification/).waitFor();
+      for(const width of [320,390,430,768,1440]){
+        await page.setViewportSize({width,height:900});
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.SCOPE_SHOTS) await panel.screenshot({path:process.env.SCOPE_SHOTS+'exceptions-'+width+'.png'});
+      }
+    },local,'dist',{access:Object.assign(()=>verify(integrationToken),{signOut:verify.signOut}),schedule:()=>w});
+    await assert.rejects(w.command(integration,review),/STALE_REVIEW/);
+    const finish=()=>w.command(integration,{...review,sequence:1,reference:'SYN-DONE'});
+    assert.equal((await Promise.allSettled([finish(),finish()])).filter(r=>r.status==='fulfilled').length,1);
+    assert.equal((await w.inbox(integration)).receiptReview.length,12);
+    assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.delivery,'REPLY');
+    await assert.rejects(db.query('DELETE FROM local_contact_reviews'),/append only/);
+    const termsRow=async()=> (await w.inbox(signer)).rows.find(r=>r.taskId===competing.taskId);
+    const terms=(await termsRow()).termsContact;
+    assert.equal(terms.recipient,'SYN-RATES');
+    // A mismatched stored policy must never expose a contact, even if the task number matches.
+    const shiftPolicy=async delta=>{
+      await db.query('BEGIN');
+      try {
+        await db.query('ALTER TABLE local_schedule_tasks DISABLE TRIGGER preserve_schedule_tasks');
+        await db.query('UPDATE local_schedule_tasks SET policy_revision=policy_revision+$2 WHERE id=$1',[competing.taskId,delta]);
+        await db.query('ALTER TABLE local_schedule_tasks ENABLE TRIGGER preserve_schedule_tasks');
+        await db.query('COMMIT');
+      } catch (error) { await db.query('ROLLBACK'); throw error; }
+    };
+    await shiftPolicy(1);
+    try { assert.equal((await termsRow()).termsContact,undefined); }
+    finally { await shiftPolicy(-1); }
+    const requestTerms={...submit,requestId:competing.taskId,context:terms.context,sequence:terms.sequence};
+    await assert.rejects(w.command(coordinator,requestTerms),/NOT_ALLOWED/);
+    await assert.rejects(w.command(finance,requestTerms),/NOT_ALLOWED/);
+    const termsSha=(await db.query("SELECT evidence->>'archive' AS sha FROM local_schedule_tasks WHERE id=$1",[competing.taskId])).rows[0].sha;
+    const termsBytes=files.get(termsSha);
+    files.delete(termsSha);
+    try {await assert.rejects(w.command(signer,requestTerms),/ARCHIVE_READ_FAILED/);}
+    finally {files.set(termsSha,termsBytes);}
+    await withControlBrowser(root,receipts,async(page,origin)=>{
+      await page.goto(origin+'/review');
+      const panel=page.getByRole('region',{name:'Schedule review'});
+      await panel.locator('.schedule-row').filter({hasText:competing.taskId.slice(0,8)}).click();
+      const contact=panel.locator('.coding-request');
+      await contact.getByText('Schedule owner request template').click();
+      await contact.getByText(/Test recipient · SYN-RATES/).waitFor();
+      await contact.getByLabel('Request wording').selectOption('REQUEST_TIMELINE');
+      await contact.getByRole('checkbox').check();
+      for(const width of [320,390,430,768,1440]){
+        await page.setViewportSize({width,height:900});
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.SCOPE_SHOTS) await contact.screenshot({path:process.env.SCOPE_SHOTS+'terms-'+width+'.png'});
+      }
+      await contact.getByRole('button',{name:'Submit to test outbox'}).click();
+      await contact.getByText(/Delivery unconfirmed/).waitFor();
+    },local,'dist',{access:Object.assign(()=>verify(newToken),{signOut:verify.signOut}),schedule:()=>w});
+    await assert.rejects(w.command(signer,requestTerms),/STALE_REVIEW/);
+    const {rows:[rateMessage]}=await db.query("SELECT * FROM local_correspondence WHERE issue='TERMS' AND state='SUBMITTED'");
+    const rateReply=sender=>({eventId:randomUUID(),kind:'DELIVERED',organization:policy.organization,
+      group:policy.group,mailbox:rateMessage.mailbox,sender,requestId:rateMessage.request_id,
+      messageId:rateMessage.message_id,threadId:rateMessage.thread_id,revision:rateMessage.revision,
+      occurred:new Date().toISOString()});
+    assert.equal(await w.receiveTestReceipt(rateReply('SYN-CODING')),'UNMATCHED');
+    assert.equal(await w.receiveTestReceipt(rateReply('SYN-RATES')),'DELIVERED');
+    assert.equal(await w.receiveTestReceipt({...rateReply('SYN-RATES'),kind:'REPLY'}),'REPLY');
+    assert.equal((await termsRow()).termsContact.delivery,'REPLY');
     const savedConflict = (await w.inbox(signer)).rows.find((r) => r.taskId === competing.taskId);
     assert.deepEqual(savedConflict.steps, ['INSPECT']);
     assert.equal(savedConflict.outcome, 'REQUEST_EVIDENCE');
@@ -1661,6 +1942,15 @@ await browserSandbox(async ({ url, db, root }) => {
           if (source) {
             await respond(row, 1, 'SYN-CHANGE', 'CORRECTION_REQUIRED');
             await respond(row, 2, 'SYN-PENDING', 'INCOMPLETE');
+            const [corrected] = (await w.inbox(coordinator)).sourceRequests;
+            assert.equal(corrected.requestId,sourceCases[0].requestId);
+            assert.equal(corrected.correction,true);
+            assert.equal(corrected.contact.state,'NEW');
+            await assert.rejects(w.command(coordinator,submit),/STALE_REVIEW/);
+            const manualRequest = {...submit,action:'RECORD_SECURE_REQUEST',context:corrected.contact.context,reference:'SYN-SECURE'};
+            const raced = await Promise.allSettled([w.command(coordinator,manualRequest),w.command(coordinator,manualRequest)]);
+            assert.equal(raced.filter(r=>r.status==='fulfilled').length,1);
+            assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.state,'MANUAL');
             await assert.rejects(
               w.command(signer, { ...follow(row, 3), action: 'CLOSE_REQUEST' }), /REVIEW_NOT_ALLOWED/,
             );
@@ -1698,8 +1988,12 @@ await browserSandbox(async ({ url, db, root }) => {
           }
           const box = panel.getByRole('region', { name: 'Pricing follow-up' });
           const button = (name) => box.getByRole('button', { name, exact: true });
+          const draft = box.locator('.evidence-draft');
+          assert.equal(await draft.count(), source ? 1 : 0);
+          if (source) assert.match(await draft.textContent(), /separate corrected 837/);
           assert.equal(await button('Close request').count(), 0);
           await button('Record another response').click();
+          assert.equal(await draft.count(), 0);
           await box.getByLabel('Response received (UTC)').fill(today);
           await box.getByLabel('Evidence reference').fill('SYN-PART1');
           await box.getByText(/already recorded/).waitFor();
@@ -1732,6 +2026,7 @@ await browserSandbox(async ({ url, db, root }) => {
           }, 'local_coding_events');
           await button('Close request').click();
           await box.getByText(/Only this request is closed/).waitFor();
+          if (source) assert.equal((await w.inbox(coordinator)).sourceRequests, undefined);
           await page.reload();
           await panel
             .locator('.schedule-row')

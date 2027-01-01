@@ -51,7 +51,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     await history.waitFor();
     await page.keyboard.press('Escape');
     await history.waitFor({ state: 'hidden' });
-    await button('Escalate with AI').click();
+    await button('Review exception').click();
     await confirmEvidence(panel);
     await button('Decline suggestion').click();
     await panel.getByText(/Suggestion declined/).waitFor();
@@ -94,7 +94,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
       }
     }
     await page.unroute('**/api/local-runs', loseReply);
-    await button('Investigate with AI').click();
+    await button('Review exception').click();
     await confirmEvidence(panel);
     await button('Approve suggestion').click();
     const finding = await panel.getByLabel('Specialist note draft').inputValue();
@@ -118,7 +118,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     };
     await checkLayout(page);
     assert.equal(await page.getByRole('link', { name: 'Review exception' }).count(), 0);
-    await button('Investigate with AI').click();
+    await button('Review exception').click();
     await confirmEvidence(panel);
     await panel.getByRole('button', { name: 'Write follow-up' }).click();
     await panel.waitFor({ state: 'hidden' });
@@ -136,14 +136,14 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     await field.fill('Review still pending.');
     assert.ok(await manual.isDisabled());
     assert.equal(await confirmation.isChecked(), false);
-    await button('Investigate with AI').click();
+    await button('Review exception').click();
     await panel.getByText(/draft has been preserved/).waitFor();
     assert.equal(await panel.getByLabel('Pricing resolution').count(), 0);
     await page.keyboard.press('Escape');
     await panel.waitFor({ state: 'hidden' });
     assert.equal(await field.inputValue(), 'Review still pending.');
     await field.fill('');
-    await button('Investigate with AI').click();
+    await button('Review exception').click();
     await panel.getByText(finding, { exact: true }).waitFor();
     await panel.getByLabel(pricingReturnEvidenceText).waitFor();
     const statement = panel.locator('.review-confirmation');
@@ -199,7 +199,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     await decision.waitFor();
     await assist.click();
     await page.locator('.assisted-finding').waitFor();
-    assert.equal(await button('Investigate with AI').count(), 0);
+    assert.equal(await page.locator('.ai-launch').count(), 0);
     assert.equal(await page.getByRole('link', { name: 'Review exception' }).count(), 0);
     await decision.getByText('Service and schedule evidence').click();
     await decision.getByText(/ZERO × 1/).first().waitFor();
@@ -359,7 +359,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     assert.equal(referred.claim, 'HELD');
     assert.equal(referred.payment, 'NONE');
     assert.match(referred.updates.at(-1).note, /Verify the applicable plan rule/);
-    assert.equal(await button('Investigate with AI').count(), 0);
+    assert.equal(await page.locator('.ai-launch').count(), 0);
     const draft = 'Plan rules require the correct contracted rate.';
     const original = await current();
     for (const width of [1440, 320]) {
@@ -459,7 +459,7 @@ await browserSandbox(lab => stage(lab, 2, async ({ store, ids: [batch, recoveryB
     assert.equal(disputed.owner, 'PRICING');
     assert.equal(disputed.payment, 'NONE');
     assert.equal(disputed.review.total, 0);
-    assert.equal(await button('Investigate with AI').count(), 0);
+    assert.equal(await page.locator('.ai-launch').count(), 0);
     console.log('Zero-pay specialist note, protected manual draft, explicit Pricing return and hold verified.');
   }, store).finally(() => receipts.close());
   await verifyHandoffs(lab.db, store, batch);

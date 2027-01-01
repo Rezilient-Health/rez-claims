@@ -51,13 +51,10 @@ function envelope(id) {
   );
 }
 
-export async function exercise(client, scope) {
-  const id = randomUUID();
-  const name = id + '.837';
-  const inbound = root + 'exchange/inbound/' + name;
-  const expected = envelope(id);
+export function versionedTestFiles(client, scope) {
   const created = new Map();
   async function put(Key, Body) {
+    if (!Key.startsWith(root) || Key.includes('..') || created.has(Key)) throw Error('INVALID_TEST_KEY');
     const ChecksumSHA256 = createHash('sha256').update(Body).digest('base64');
     const result = await client.send(
       new PutObjectCommand({
@@ -96,6 +93,15 @@ export async function exercise(client, scope) {
     if (hash(bytes) !== digest) throw Error('CHECKSUM_MISMATCH');
     return bytes;
   }
+  return { created, put, read };
+}
+
+export async function exercise(client, scope) {
+  const id = randomUUID();
+  const name = id + '.837';
+  const inbound = root + 'exchange/inbound/' + name;
+  const expected = envelope(id);
+  const {created, put, read} = versionedTestFiles(client, scope);
   await put(inbound, expected);
   let copy, receipt;
   const poller = new InboundReceiptPoller(

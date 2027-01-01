@@ -494,6 +494,7 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.approval-review details[open] > div { display:grid; gap:12px; min-width:0; }
 .approval-review button { width: 100%; min-height: 44px; }
 .approval-posting { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .resolution-paths { padding:20px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr); color:#061f40; overflow-wrap:anywhere; }
@@ -503,6 +504,33 @@
 .resolution-paths h2 { font-size:21px }
 .resolution-paths h3 { font-size:16px }
 .resolution-paths :is(p,small) { color:#455e79; line-height:1.5 }
-.resolution-paths summary { color:#194dcc; cursor:pointer; font-weight:600; padding:12px 0 }
-.resolution-paths textarea { font:inherit; width:100%; padding:10px; margin:8px 0; border:1px solid #b9cfee; box-sizing:border-box; border-radius:8px; }
+.approval-review summary, .resolution-paths summary { color:#194dcc; cursor:pointer; font-weight:600; padding:12px 0 }
+.resolution-paths textarea.exchange-message { field-sizing:content; min-height:10em; line-height:1.45; overflow-wrap:anywhere; }
+.resolution-paths input, .resolution-paths textarea { font:inherit; width:100%; padding:10px; margin:8px 0; border:1px solid #b9cfee; box-sizing:border-box; border-radius:8px; }
 .resolution-paths details button { width:100%; margin-top:10px }
+
+.run-detail .claim-blocker details.handoff-tools { min-width:0; max-width:100%; background:transparent; border:0; padding:0; margin:0 }
+.claim-blocker .handoff-tools summary {
+  cursor:pointer; color:var(--rez-action-blue); font-weight:600;
+  padding:12px 0; line-height:20px;
+}
+.handoff-tools[open] { flex:1 0 100% }
+.handoff-tools > div { display:flex; gap:10px; flex-wrap:wrap }
+.next-step .role-check { font-size:13px; line-height:1.5; color:#415c7a }
+.next-step .role-check p { margin:4px 0 }
+.next-step[aria-label="Claim actions"] > :is(button,a) + :is(button,a) { margin-block-start:12px }
+
+.flow-role .recovery-help {
+  background: transparent;
+  border: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  cursor: pointer;
+  color: #164bbb;
+  font: inherit;
+  font-weight: 600;
+}
+.flow-role .recovery-help:hover { text-decoration: underline }
+.resolution-paths select { font:inherit; width:100%; min-height:44px; border:1px solid #b9cfee; border-radius:8px; color:inherit; background:white; margin-top:6px; }
+.resolution-paths .encounter-check { display:grid; grid-template-columns:20px minmax(0,1fr); align-items:flex-start; gap:10px; line-height:1.5; }
+.resolution-paths .encounter-check input { accent-color:#245ee9; width:20px; height:20px; margin:1px 0 0; padding:0; }

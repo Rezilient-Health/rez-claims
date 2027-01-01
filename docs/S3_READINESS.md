@@ -97,3 +97,108 @@ Before enabling real test traffic, confirm archive verification permissions, Obj
 Run `npm run s3:worker -- --listen SETTLEMENT empty` to allocate a fresh four-case receiver. Add `--full` for the full matrix. Copy the printed UUID to a second terminal and run `npm run s3:worker -- --send RUN_UUID professional` to deliver a single case. Omit the scenario to finish sending the set. Use `--resume RUN_UUID` to restart the receiver.
 
 The receiver lists only that UUID's inbound prefix. Both processes share the local database as an ownership registry. The sender records each created version. Unknown keys are never downloaded. Repeating a send before completion reuses recorded versions. Duplicate fixtures wait for the original. Review opens once the full set is priced. The original combined command remains available. The sender simulates a partner and cannot upload arbitrary input.
+
+## Versioned 835 and 999 test exchange · RP-1747
+
+The separate remittance drill uses generated X12 test files. Use the test SSO profile and an existing workspace build. The publishing command creates two fresh deliveries. Run it only for an authorized test. Retain each reported ID and manifest digest outside the bucket. Use the read-only command for subsequent verification.
+
+```sh
+npm run s3:remittance -- --isolated-test
+npm run s3:remittance -- --verify RUN_UUID MANIFEST_SHA256
+```
+
+Each run archives a test 835, reads back the pinned version, then publishes the same bytes under the isolated outbound prefix. The simulated receiver has a pickup function for that file and a reply function for one inbound 999. It checks the destination and the expected two claims, three services, adjustments and $175.00 total against a fresh test allocation. A pickup without a reply stays pending. A rejection stays rejected. Stop on any ambiguous write, checksum failure, unexpected sender, conflicting status or control mismatch. Integration should inspect the original versions before considering a new delivery. No retry, overwrite, payment, settlement or Epic posting occurs.
+
+The processing manifest records versions, digests, claim allocations, trace and pickup status. Verification reads only the four derived keys for that UUID, checks the retained manifest digest, reads the recorded file versions and independently verifies the expected allocation and response. Preserve partial runs if a manifest cannot be produced. The test profile echoes the original ISA control and uses fixed group and transaction identifiers scoped to a unique delivery. FinThrive must confirm the actual correlation rules, acknowledgment requirements and timing.
+
+On December 31 both the professional and institutional batches passed publication and separate readback in the versioned S3 test bucket. These two generated batches use synthetic payment allocations and one test AWS identity. The receiver is simulated. This exercise does not establish partner connectivity, production acceptance or end-to-end linkage to an incoming claim file.
+
+### Linked intake and claim decisions
+
+Run `npm run s3:remittance -- --linked-test` only for a new authorized test. Use the same read-only verification command above to recheck a saved ID and digest. Three isolated runs exercise professional release at initiation, institutional deferral before settlement and institutional release at settlement. The latter two are separate test cases. No bank transaction or user authorization is created.
+
+Each test sends four synthetic 837 transactions in one group. The receiver checks the original digest, route, controls, claim and service details against the fixed test profile, then publishes and reads back TA1, 999 and 277CA files. Claim A and B tie to a separate test allocation for $120 and $55. A missing rate stays held after intake acceptance. A missing identifier receives a test claim rejection. Neither enters the paid batch. When the configured test milestone is pending, none of the claims produce an 835. Verification compares the actual outbound key list for that run with the expected files and replays the archived evidence and decisions.
+
+December 31 verification found exactly the expected files in the isolated test bucket for all three runs. The earlier standalone manifests also passed readback. These checks rely on fixed fixture identifiers, rates and synthetic milestones. Agreement on partner rules, actual pricing authorization and settlement remain separate.
+
+### Delayed pickup and response history
+
+The isolated simulator keeps one publication per delivery. Run `node --test scripts/synthetic-exchange.test.mjs` for offline professional and institutional examples. A test profile can pass `followUp835` the retained delivery reference and a simulated receiver. Keep the returned ordered list of receipt digests with the original ID and manifest digest. Every observation binds to that delivery, the previous digest, the published file and the interchange control. Raw replies use separate versioned inbound keys. No follow-up publishes an 835, repeats a payment or edits the original manifest.
+
+For read-only verification use `npm run s3:remittance -- --verify ID MANIFEST_SHA256 [RECEIPT_SHA256 ...]` with the receipt digests in order. The verifier checks both the processing receipt inventory and inbound objects. A stale receipt list, partial write or unexpected object requires Integration review. Preserve all versions and recover the original retained evidence before continuing.
+
+The [operational workflow](workflows/remit.md) governs delivery and escalation. This companion diagram shows the test receiver's evidence checks.
+
+```mermaid
+flowchart TD
+  A[Verify archived and published 835] --> B{Pickup observed?}
+  B -->|No| C[Track pickup against original publication]
+  B -->|Yes| D{999 received?}
+  D -->|No| E[Track original response deadline]
+  C -->|Pickup recorded| D
+  E -->|Reply arrives| F[Append receipt and replay history]
+  D -->|Yes| F
+  F --> G{All receipts and files accounted for?}
+  G -->|No| H[Integration holds delivery for investigation]
+  G -->|Yes| I{Response comparison}
+  I -->|Identical repeat| J[Preserve decision and deadline]
+  I -->|Conflicting decisions| H
+  I -->|Malformed or unmatched| K[Retain and request correct evidence]
+  K -->|New response| F
+  I -->|Rejected| L[Review correction and authorization separately]
+  I -->|Accepted| M[Record acknowledgment and check posting separately]
+```
+
+| Evidence | Integration action |
+| --- | --- |
+| Awaiting pickup | Verify delivery and obtain pickup evidence. Do not infer a rejection. |
+| Awaiting 999 | Check the response window and request the original acknowledgment if overdue. |
+| Malformed or unrelated reply | Retain the reply and request a correctly correlated response for the same file. |
+| Rejection | Investigate the rejected delivery. A different acknowledgment cannot silently clear it. |
+| Identical repeat | Retain the observation without changing the matched result. |
+| Conflicting replies | Keep the hold and escalate to the Integration owner for source confirmation. |
+| Matched acceptance | Continue independent settlement and posting checks. |
+
+`verifyResponses` accepts a test window in milliseconds from publication. Only a response after the cutoff is late. A later duplicate does not restart the clock. The original immediate responses have no independently measured arrival time. Older publications without a timestamp cannot support timing checks. Production deadlines and response requirements still need partner agreement.
+
+The delayed and conflicting response paths have offline test coverage. The five existing isolated S3 deliveries passed read-only inventory checks. No partner mailbox or production delivery was used.
+
+### Corrected 837 after an identifier rejection
+
+The isolated exchange test covers one identifier rejection in a mixed 837P or 837I. Integration retains the original manifest ID and digest outside the bucket. The test sender binds BHT03 to that run and sends only the rejected transaction under a fresh interchange control. This correlation convention is specific to the fixture. Integration needs FinThrive to confirm the actual correction identifiers, response requirements and retry policy.
+
+```mermaid
+flowchart TD
+  A[Read original archive, claim decision and 277CA] --> B{One rejected identifier and matching correction?}
+  B -->|No| H[Integration investigates and preserves original rejection]
+  B -->|Yes| C[Archive only corrected transaction under new control]
+  C --> D[Verify TA1, 999 and 277CA against corrected submission]
+  D --> E{Original and corrected versions intact and no extra outbound file?}
+  E -->|No| H
+  E -->|Yes| F[Close identifier issue for this receipt and start eligibility verification]
+```
+
+Run `node --test scripts/synthetic-exchange.test.mjs` for offline verification. Retain the separate correction digest returned by `recordCorrection` and check it with `verifyCorrection`. A partial write requires inspection of the pinned versions before any recovery. Do not overwrite an existing attempt. The prior 277CA remains a rejection and existing remittances remain unchanged. Intake acceptance gives no payment authority. The simulator does not close an Operations task or prove actual partner acceptance.
+
+### Reused control and corrected envelope
+
+Integration compares the sender, control and archive digest before processing claim content. This isolated profile uses TA1 rejection 025 for different files sharing an interchange control. FinThrive must confirm the actual rejection code, control reuse window and resend convention. Identical bytes follow duplicate review.
+
+```mermaid
+flowchart TD
+  A[Verify first mixed 837 and retained responses] --> B{Same sender and ISA13?}
+  B -->|No| C[Normal intake]
+  B -->|Yes| D{Same digest?}
+  D -->|Yes| E[Duplicate review]
+  D -->|No| F[Archive second file and issue rejection TA1 only]
+  F --> G[Integration requests a fresh sender control]
+  G --> H{Original rejection verified and only ISA13 and IEA02 changed?}
+  H -->|No| I[Integration holds resend and investigates records with Operations]
+  H -->|Yes| J[Verify new archive and TA1, 999 and 277CA]
+  J -->|Accepted| K[Verify eligibility separately]
+  J -->|Missing or inconsistent| I
+```
+
+Run `node --test scripts/synthetic-exchange.test.mjs` with the offline versioned store. Retain the original run ID and digest, the `recordCollision` rejection digest and the `recordResend` correction digest. `verifyResend` checks all three inventories. Preserve partial writes for investigation. The test sender reserves five controls immediately before the original for the negative TA1, corrected envelope and its three replies. Neither stage issues an 835, clears an Operations hold or authorizes payment. These tests do not contact FinThrive.
+
+On December 31, the isolated versioned S3 exchange passed separate readback for both correction paths on one professional and one institutional mixed file. Each had a distinct second file rejected for control reuse, a control-only resend, and a separate correction to the original identifier rejection. All four corrected files reached eligibility verification. The professional run retained its previously accepted test 835 and the institutional run retained its deferred status. The sender and pickup agent were simulated under one AWS test identity. Production correlation and partner acceptance remain open.

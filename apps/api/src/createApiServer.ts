@@ -1,5 +1,6 @@
+import { escalationAnalysis, escalationSnapshot } from './escalationAdvisor.js';
 import { approvalAnalysis, approvalFacts, type ApprovalAdvisor } from './approvalAdvisor.js';
-import { SetupQuestion, PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
+import { IntakeRejections, SetupQuestion, PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
 import { TimelineRequest, PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
@@ -21,7 +22,7 @@ import {
   ScheduleLines,
   ScheduleCoverage,
   type ServicePeriod,
-  DailyQuery,
+  DailyQuery, TransactionQuery, transactionReport,
   paymentRegister,
   registerCSV,
   registerOnHold,
@@ -166,7 +167,7 @@ export function createApiServer(
     patients?(claimId?: string): Promise<ClaimsPatients>;
     employers?(): Promise<EmployerDirectory>;
     settingsRevision?(): Promise<number>;
-    overview?(withCoverage?: boolean, financeGroups?: boolean): Promise<Overview>;
+    overview?(withCoverage?: boolean, financeGroups?: boolean, includeTransactions?: boolean): Promise<Overview>;
     operate?(input: OpsCommand, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
     alertPages?(input: AlertSettings, teams: AlertSettings['team'][]): Promise<Map<string, Alerts>>;
@@ -189,6 +190,7 @@ export function createApiServer(
   recoveryFolder?: string,
   comparisonReviewers: ReadonlySet<string> = new Set(),
   scheduleAccess?:(employee:VerifiedEmployee)=>{
+    intakeRejections?(viewer:VerifiedEmployee,authorized:()=>Promise<boolean>):Promise<IntakeRejections>;
     payees?(viewer:VerifiedEmployee,authorized:()=>Promise<boolean>,input?:PayeeReviewCommand):Promise<PayeeReviews>;
     correctionExport?(actor:EmployeeAudit,requestId:string):Promise<string>;
     inbox(actor:EmployeeAudit, selected?:string, authorized?:()=>Promise<boolean>):Promise<ScheduleInbox>;
@@ -210,6 +212,7 @@ export function createApiServer(
     const monitor = serviceAccess?.(viewer);
     return monitor?.acceptsViewer?.(viewer) ? monitor : undefined;
   }
+  const routeRejection = local?.approvalAdvisor && escalationAnalysis(local.approvalAdvisor);
   const compareAudit = local?.approvalAdvisor && approvalAnalysis(local.approvalAdvisor);
   const overviews = refreshReads<Overview>();
   const registers = refreshReads<LocalRuns>();
@@ -478,6 +481,18 @@ export function createApiServer(
           return send(409, { error: 'payment_setup_changed' });
         }
       }
+      if (path === '/api/intake-rejections') {
+        response.setHeader('Cache-Control', 'no-store');
+        const workspace = employee && scheduleAccess?.(employee);
+        if (!employee || !workspace?.intakeRejections || role !== 'admin' || !displayed)
+          return send(403, { error: 'permission_denied' });
+        if (request.method !== 'GET') return send(405, { error: 'invalid_method' });
+        try {
+          const result = await readForSession(workspace.intakeRejections(employee, currentAccess));
+          if (result) return send(200, IntakeRejections.parse(result.data));
+          return;
+        } catch { return send(409, { error: 'evidence_changed' }); }
+      }
       if (path === '/api/schedule-payees') {
         response.setHeader('Cache-Control', 'no-store');
         const workspace = employee && scheduleAccess?.(employee);
@@ -532,9 +547,11 @@ export function createApiServer(
         let command:ScheduleCommand;
         try{command=ScheduleCommand.parse(JSON.parse(body));}
         catch{return send(400,{error:'invalid_request'});}
+        if(['SUBMIT_TEST_REQUEST','SAVE_CONTACT_DRAFT','RECORD_SECURE_REQUEST'].includes(command.action) && !['reviewer','pricing','benefits','finance','admin'].includes(role))
+          return send(403,{error:'permission_denied'});
         if((command.action==='CODING_REPLY'||command.action==='CLOSE_REQUEST')&&role!=='pricing')
           return send(403,{error:'permission_denied'});
-        if(command.action==='ACTIVATE'&&role!=='admin')return send(403,{error:'permission_denied'});
+        if((command.action==='ACTIVATE'||command.action==='REVIEW_RECEIPT'||command.action==='CONFIGURE_MAILBOX')&&role!=='admin')return send(403,{error:'permission_denied'});
         return saveEvidence(
           () => workspace.command(attribution, command, currentAccess), 'evidence_changed',
         );
@@ -651,6 +668,25 @@ export function createApiServer(
           return csv('synthetic-payments-' + batch, registerCSV(report));
         } catch {
           return send(409, { error: conflictCode });
+        }
+      }
+      if (local?.overview && local.operate && request.method === 'GET' && path === '/api/transactions.csv') {
+        if (!['admin','finance','sandbox'].includes(role)) return send(403, { error: 'permission_denied' });
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const input = TransactionQuery.safeParse(Object.fromEntries(params));
+        if (!input.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_report' });
+        try {
+          const result = await readForSession(local.overview(false,false,true));
+          if (!result) return;
+          const {transactions} = Overview.parse({...result.data,role});
+          if (!transactions) return send(409,{error:'unavailable'});
+          const report = transactionReport(transactions,input.data);
+          if (report.net === null) return send(409,{error:'unverified_totals'});
+          if (!report.csv) return send(404,{error:'empty_report'});
+          return csv('claim-transactions', report.csv);
+        } catch {
+          return send(409,{error:'unverified_totals'});
         }
       }
       // Same internal session boundary as the Operations overview. The CSV
@@ -907,7 +943,7 @@ export function createApiServer(
           const result = await verifiedRead(
             'review_queue',
             () => overviews(scope(), async () =>
-              Overview.parse({ ...(await local.overview!(withCoverage, role === 'finance')), role }),
+              Overview.parse({ ...(await local.overview!(withCoverage, role === 'finance', ['admin','finance','sandbox'].includes(role))), role }),
             ),
             currentAccess,
           );
@@ -1347,6 +1383,29 @@ export function createApiServer(
         if (result.state === 'unavailable') return send(503, { error: 'worklist_unavailable' });
         return send(200, result.data);
       }
+      if (local && path==='/api/escalation-analysis' && request.method==='GET') {
+        response.setHeader('Cache-Control','no-store');
+        if (!routeRejection || !['admin','sandbox'].includes(role) || request.headers['x-synthetic-run']!=='1')
+          return send(403,{error:'disabled'});
+        const params=new URLSearchParams(request.url?.split('?')[1]);
+        const batch=params.get('batch'), claim=params.get('claim'), version=params.get('version');
+        const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+        if (!batch || !claim || !uuid.test(batch) || !uuid.test(claim) || !version ||
+            !/^\d+$/.test(version) || params.size!==3) return send(400,{error:'invalid_scope'});
+        const snapshot=async()=>{
+          if (!await currentAccess()) return;
+          const run=LocalRuns.parse(await local.list(undefined,batch,withCoverage)).find(r=>r.id===batch);
+          return run && escalationSnapshot(run,claim,version,role);
+        };
+        try {
+          const before=await snapshot();
+          if (!before || !await currentAccess()) return send(409,{error:'unavailable'});
+          const result=await routeRejection(before.facts);
+          if (JSON.stringify(before)!==JSON.stringify(await snapshot()) || !await currentAccess())
+            return send(409,{error:'changed'});
+          return send(200,{...result,receipt:before.receipt,previous:before.previous});
+        } catch { return send(503,{error:'unavailable'}); }
+      }
       if (local && path==='/api/approval-analysis' && request.method==='GET') {
         response.setHeader('Cache-Control','no-store');
         if (!compareAudit || !['admin','finance','sandbox'].includes(role) ||
@@ -1414,7 +1473,7 @@ export function createApiServer(
           if (!input.success) return send(400, { error: 'invalid_request' });
           if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
           if (!(await maySubmit())) return;
-          const recheck = allowed('reviewer', input.data.action) || allowed('finance', input.data.action);
+          const recheck = input.data.action === 'refer_exchange' || allowed('reviewer', input.data.action) || allowed('finance', input.data.action);
           try {
             if (recheck) await local.command(input.data, role, attribution, currentAccess);
             else await local.command(input.data, role, attribution);

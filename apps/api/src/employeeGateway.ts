@@ -203,6 +203,7 @@ export function employeeGateway(provider: IdentityProvider, options: Options) {
         '/api/session/logout',
         '/api/schedule-inbox',
         '/api/schedule-payees',
+        '/api/intake-rejections',
         '/api/correction-audit.csv',
       ].includes(path)
     )

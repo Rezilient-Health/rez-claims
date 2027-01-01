@@ -1,3 +1,4 @@
+import type { Handoff } from './ExchangeHandoff.js';
 import { RecoveryOptions } from './RecoveryOptions.js';
 import type { LocalRuns, Operator } from '@rez-claims/contracts';
 import { projectedHold, setupHold, routeTasks } from './paymentRouting.js';
@@ -7,7 +8,7 @@ import { useState } from 'react';
 import { taskView } from './OperationsTeams.js';
 import { label } from './ReviewReason.js';
 import { decisions } from './decisionLibrary.js';
-import { investigationStep, taskDecision, blocksProgress, claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
+import { exchangeReview, referralStatus, investigationStep, taskDecision, blocksProgress, claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
 import { traceBlocked } from './ReservationGroups.js';
 type Batch = LocalRuns[number];
 type Responsibility = ReturnType<typeof claimTasks>[number];
@@ -38,12 +39,12 @@ export function TaskPanel({
   claim,
   batch,
   role,
-  currentStep, paymentIntegrations, inspect,
+  currentStep, paymentIntegrations, inspect, handoff,
 }: {
   claim: Batch['claims'][number];
   batch: Batch;
   role: Operator;
-  currentStep: string; paymentIntegrations?: boolean; inspect: () => void;
+  handoff?: Handoff | undefined; currentStep: string; paymentIntegrations?: boolean; inspect: () => void;
 }) {
   const board = usePaymentBoard(['operations','payout',batch.id,claim.id],
     !!paymentIntegrations && !batch.s3Demo && ['admin','finance'].includes(role) &&
@@ -57,14 +58,16 @@ export function TaskPanel({
     <div className="claim-tasks" data-claim={claim.id} data-teams={tasks.map(t => t.team).filter(Boolean).join(' ')} role="group" aria-label={'Viewing as ' + roleLabel(role)}>
       {tasks.sort((a, b) => Number(b.team === role) - Number(a.team === role)).map((t) => {
         const routes = <RecoveryOptions key={[claim.id,claim.version,role,t.title].join('/')}
-          task={t} owner={ownerName(t)} role={role} claim={claim} />;
+          handoff={handoff} task={t} owner={ownerName(t)} role={role} claim={claim} />;
         if (blocksProgress(t, claim, reservationBlocked || !!ledgerBlocked)) {
           const owner = ownerName(t);
+          const referral = exchangeReview(claim,t.title)?.current;
           if (t.title === 'Review rejection')
             return <div key={t.stage} className="audit-owner" role="group" aria-label="Intake responsibility">
               <strong>Blocked pending {owner}</strong> · <span>{t.title}</span>
+              {referral && <p role="status">{referralStatus[referral.stage]}</p>}
             </div>;
-          if (claim.approvalAuditIssue && t.stage === 'Payment')
+          if ((claim.approvalAuditIssue || (reservationBlocked && t.title==='Verify reservation evidence')) && t.stage === 'Payment')
             return <div key={t.stage} className="audit-owner" role="group" aria-label="Payment responsibility">
               <strong>Blocked pending {owner}</strong>
             </div>;
@@ -72,19 +75,28 @@ export function TaskPanel({
             (t.stage === 'Escalation' || (t.stage === 'Review' && t.team === 'reviewer')) &&
             claim.reasons?.length ? claim.reasons.map(label).join(' · ') : undefined;
           const investigation = investigationStep(t.title, claim.reasons);
+          const sourceCheck = ['Verify original 837','Check original 837','Verify acknowledgment','Verify 999 acceptance'].includes(t.title);
+          const specialist = t.stage === 'Review' || t.stage === 'Escalation';
+          const bankLookup = t.title === 'Check bank confirmation';
           const message = [owner, 'Claim ' + claim.id.slice(0, 8).toUpperCase(),
             t.stage + ' blocked', reason, t.title].filter(Boolean).join(' · ');
+          const tools = <>
+            {investigation && <button type="button" className="claim-button" onClick={inspect}>Inspect audit evidence</button>}
+            {routes}
+            <CopyFollowUp message={message} />
+          </>;
           return <div className="claim-blocker" key={message} role="group" aria-label={t.stage + ' responsibility'}>
             <div>
               <strong>Blocked pending {owner}</strong>
               {t.title === currentStep
                 ? reason && <p>{reason}</p>
                 : <p>{reason && <>{reason} · </>}<span>{t.title}</span></p>}
-              {investigation && <p>{investigation}</p>}
+              {referral ? <p role="status">{referralStatus[referral.stage]}</p> : investigation && <p>{investigation}</p>}
             </div>
-            {investigation && <button type="button" className="claim-button" onClick={inspect}>Inspect audit evidence</button>}
-            {routes}
-            <CopyFollowUp message={message} />
+            {sourceCheck ? routes : specialist || bankLookup ? <details className="handoff-tools">
+              <summary>{bankLookup ? 'Bank follow-up' : 'Escalation details'}</summary>
+              <div>{tools}</div>
+            </details> : tools}
           </div>;
         }
         return (
@@ -98,7 +110,8 @@ export function TaskPanel({
             </>}
             {t.title !== currentStep && <span>{t.title}</span>}
             {(t.stage === 'Remittance' || t.team === 'automation' || t.stage === 'Reconciliation' ||
-              t.title === 'Verify settlement') && routes}
+              t.title === 'Verify settlement') && <RecoveryOptions help key={[claim.id,claim.version,role,t.title].join('/')}
+                handoff={handoff} task={t} owner={ownerName(t)} role={role} claim={claim} />}
           </div>
         );
       })}
@@ -141,11 +154,10 @@ export function RoleStep({ claim, batch, role, fallback }: {
   return <>
     <strong>{mine.title}</strong>
     <p>{instructions[mine.title] ?? (tasks.length === 1 ? fallback : 'Check the evidence for your team before continuing.')}</p>
-    {check && <details className="reply-evidence" key={key}>
-      <summary>What to verify</summary>
-      <p>{check.question}</p>
-      <p>Compare {check.evidence.join(', ')}.</p>
+    {check && <div className="role-check" key={key}>
+      {mine.title === 'Review pricing' && <strong>{check.question}</strong>}
+      {mine.title !== 'Verify settlement' && <p>Compare {check.evidence.join(', ')}.</p>}
       <p>If evidence is missing · {check.missing}.</p>
-    </details>}
+    </div>}
   </>;
 }

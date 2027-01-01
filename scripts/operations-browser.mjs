@@ -403,6 +403,7 @@ operations: try {
       if (review) {
         assert.equal(await card.locator('.ai-launch, .review-path').count(), 0);
       } else if (!reject) {
+        if (name !== 'zero-pay') await card.locator('.review-options > summary').click();
         const ai = scenarioPage.locator('button.review-path');
         if ((await ai.innerText()) === 'Use manual workflow') await ai.click();
       }
@@ -416,7 +417,7 @@ operations: try {
         assert.equal(await card.getByRole('link', {name: 'Review exception'}).count(), 0);
       } else if (review && !await card.getByRole('button', { name: 'Review manually' }).count())
         await scenarioPage.locator('.run-detail summary').filter({hasText: 'Review team'}).click();
-      else await card.getByRole('button', { name: 'Review manually' }).click();
+      else await card.getByRole('button', { name: review ? 'Review manually' : 'Review exception' }).click();
       assert.equal(await approve.count(), Number(review), name);
       assert.equal(await card.getByRole('button', { name: 'Reserve funds' }).count(), 0, name);
       if (!reject)
@@ -441,8 +442,9 @@ operations: try {
             await card.getByRole('button', {name:'Review exception'}).click();
           }
           await panel.getByText('Check the original submission').waitFor();
-          await panel.getByRole('link',{name:'Open exception records'}).click();
-        } else await card.getByRole('link', { name: 'Review exception', exact: true }).click();
+          assert.equal(await panel.getByRole('link',{name:'Open exception records'}).count(),0);
+          await scenarioPage.goto(new URL('/operations?tab=Exceptions&run='+new URL(scenarioPage.url()).searchParams.get('batch')+'&claim='+c.id,scenarioPage.url()).href);
+        } else await card.getByRole('link', { name: 'Open exception records', exact: true }).click();
         await scenarioPage.locator('.exception-step').waitFor();
         const replay = scenarioPage.getByText('Reprocess in a fresh local run');
         if (name === 'exact-duplicate') assert.equal(await replay.count(), 0);
@@ -1693,7 +1695,7 @@ operations: try {
   await exceptionCase.getByRole('link', { name: 'Review claim and evidence' }).click();
   await p.waitForURL(root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
   const savedPlan = await snapshotRun();
-  await button('Escalate with AI').click();
+  await button('Review exception').click();
   await button('Show evidence').click();
   const proof = plan.locator('.ai-evidence');
   await proof.getByText('ABSENT × 1').waitFor();
@@ -1730,8 +1732,8 @@ operations: try {
   incompleteReview[0].claims.find((claim) => claim.id === heldClaim.id).review.evidence = [];
   const alteredSnapshot = (route) => route.fulfill({ json: incompleteReview });
   await p.route(runPath, alteredSnapshot);
-  await button('Investigate with AI').waitFor();
-  await button('Investigate with AI').click();
+  await p.locator('.ai-next').getByText(/Unable to resolve from the available evidence/).waitFor();
+  await button('Review exception').click();
   await plan.getByText(/Assisted updates paused/).waitFor();
   await plan.getByText(/Verify the dated roster with Benefits/).waitFor();
   assert.equal(await plan.getByLabel('Specialist note draft').count(), 0);
@@ -1740,8 +1742,8 @@ operations: try {
   assert.equal(await button('Approve suggestion').count(), 0);
   assert.equal(await button('Send escalation to Pricing').count(), 0);
   await p.unroute(runPath, alteredSnapshot);
-  await button('Escalate with AI').waitFor();
-  await button('Escalate with AI').click();
+  await p.locator('.ai-next').getByText('Escalate to Pricing.', {exact:true}).waitFor();
+  await button('Review exception').click();
   await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await closePlan();
@@ -1749,11 +1751,12 @@ operations: try {
   const headerSize = () =>
     p.locator('.claim-summary').evaluate((el) => [el.offsetWidth, el.offsetHeight]);
   const enabledSize = await headerSize();
+  await p.locator('.review-options > summary').click();
   await button('Use manual workflow').click();
   const nextCard = p.locator('.flow-detail .next-step');
   await nextCard.getByText('What happens next').waitFor();
   await checkEvidenceOrder(p);
-  await button('Review manually').click();
+  await button('Review exception').click();
   await nextCard.getByLabel('Assign to role').selectOption('PRICING');
   await nextCard.getByLabel('Internal note').fill('Verify the service rate');
   assert.equal(p.url(), root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
@@ -1769,7 +1772,7 @@ operations: try {
   await checkPhonePanel(p, rates);
   await checkResizing(p, rates);
   await rates.locator('> summary').click();
-  assert.equal(await button('Escalate with AI').count(), 0);
+  assert.equal(await p.locator('.ai-launch').count(), 0);
   assert.equal(await nextCard.getByText('AI recommendation').count(), 0);
   assert.deepEqual(await headerSize(), enabledSize);
   await button('Back to guidance').click();
@@ -1784,7 +1787,7 @@ operations: try {
   await p.locator('section.run-detail .next-step').waitFor();
   await p.setViewportSize({ width: 390, height: 820 });
   await button('Claim actions').click();
-  await nextCard.getByRole('button', { name: 'Escalate with AI' }).click();
+  await nextCard.getByRole('button', { name: 'Review exception' }).click();
   assert.equal(await button('Send escalation to Pricing').count(), 0);
   await confirmEvidence(plan);
   await button('Approve suggestion').click();
@@ -1847,7 +1850,7 @@ operations: try {
   await specialistField.waitFor();
   assert.equal(await specialistField.inputValue(), 'Checking service dates.');
   assert.deepEqual(await snapshotRun(), beforeFinding);
-  await button('Investigate with AI').click();
+  await button('Review exception').click();
   await plan.getByText(/draft has been preserved/).waitFor();
   assert.equal(await plan.getByRole('button', { name: 'Approve suggestion' }).count(), 0);
   const openSpecialist = async (name) => {
@@ -1859,7 +1862,7 @@ operations: try {
   await openSpecialist('Continue specialist note');
   assert.equal(await specialistField.inputValue(), 'Checking service dates.');
   await specialistField.fill('');
-  await button('Investigate with AI').click();
+  await button('Review exception').click();
   await confirmEvidence(plan);
   await plan.getByText(/Unresolved · Pricing/).waitFor();
   const previewNote = plan.getByLabel('Specialist note draft');
@@ -1875,7 +1878,7 @@ operations: try {
   await button('Decline suggestion').click();
   await openSpecialist('Open specialist review');
   assert.equal(await specialistField.inputValue(), '');
-  await button('Investigate with AI').click();
+  await button('Review exception').click();
   await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await plan.getByText(/Specialist note filled in/).waitFor();
@@ -1888,14 +1891,14 @@ operations: try {
   await button('Discard draft and write my own').click();
   assert.equal(await specialistField.inputValue(), '');
   await specialistField.fill('');
-  await button('Investigate with AI').click();
+  await button('Review exception').click();
   await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await button('Reconsider').click();
   await closePlan();
   assert.equal(await specialistField.inputValue(), '');
   assert.deepEqual(await snapshotRun(), beforeFinding);
-  await button('Investigate with AI').click();
+  await button('Review exception').click();
   await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await p.route('**/api/local-runs', async (route) => {
@@ -1916,11 +1919,11 @@ operations: try {
   await p.reload();
   await specialistField.waitFor();
   assert.equal(await specialistField.inputValue(), finding);
-  await button('Investigate with AI').click();
+  await button('Review exception').click();
   await plan.getByText(/Specialist note saved/).waitFor();
   assert.equal(await plan.getByRole('button', { name: 'Save specialist note' }).count(), 0);
   assert.equal(
-    await plan.getByRole('link', { name: 'Review exception' }).getAttribute('href'),
+    await plan.getByRole('link', { name: 'Open exception records' }).getAttribute('href'),
     '/operations?tab=Exceptions&run=' + run + '&claim=' + heldClaim.id,
   );
   await closePlan();
@@ -1983,7 +1986,7 @@ operations: try {
   await p.reload();
   await p.getByRole('group', { name: 'Viewing as Benefits', exact: true }).waitFor();
   await p.getByText(/Waiting for Pricing/).first().waitFor();
-  assert.equal(await button('Investigate with AI').count(), 0);
+  assert.equal(await p.locator('.ai-launch').count(), 0);
   assert.equal(await p.getByLabel('Specialist note', {exact:true}).count(), 0);
   assert.equal(await button('Approve suggestion').count(), 0);
   assert.equal(await button('Save specialist note').count(), 0);
@@ -2024,7 +2027,7 @@ operations: try {
   await p.reload();
   await escalationCase.getByText(followUpText, { exact: false }).waitFor();
   assert.equal(await specialistField.inputValue(), finding);
-  await button('Investigate with AI').click();
+  await button('Review exception').click();
   await plan.getByText(/Specialist note saved/).waitFor();
   assert.equal(await previewNote.count(), 0);
   assert.equal(await button('Approve suggestion').count(), 0);

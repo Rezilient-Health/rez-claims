@@ -1,3 +1,5 @@
+import { transactionHistory } from './transactionHistory.js';
+import { exchangeHistory, recordReferral } from './exchangeReferrals.js';
 import { selectedTerms, checkSelectedRelease } from './financeSelection.js';
 import type { StoredPaymentRoutes } from './paymentSetup.js';
 import { publicationFields, workerPublication } from './publicationAudit.js';
@@ -22,7 +24,7 @@ import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { changedSource, changedSources, replayChecks, requireOriginalSubmission, type ReplayCheck } from './originalSubmission.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
-import { claimLedgerIssue, escalationTiming, reviewerReturn, type RegistryQuery } from '@rez-claims/contracts';
+import { ledgerGaps, claimLedgerIssue, escalationTiming, reviewerReturn, type RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkFindings, patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
@@ -717,10 +719,24 @@ export function createLocalClaims(
       );
     if (command.action === 'reconcile' && c.events.some((e) => e.action === 'PAYMENT_RETURNED'))
       throw Error('RETURNED');
+    if (command.action === 'refer_exchange') {
+      if (role !== 'admin' && role !== 'sandbox') throw Error('ROLE_DENIED');
+      if (!command.confirmed || !c.batch.ready || c.batch.s3_demo || c.receipt_id !== command.receipt ||
+          c.version !== command.version) throw Error('STALE');
+      await recordReferral(tx,command,batch_id,attribution(employee));
+      return;
+    }
     if (command.action === 'flag_audit') {
       if (role !== 'finance') throw Error('ROLE_DENIED');
       if (!command.confirmed || !c.batch.ready || c.version !== command.version || c.claim_state !== 'APPROVED')
         throw Error('STALE');
+      if (command.reservationReceipt) {
+        if (c.batch.s3_demo || c.receipt_id!==command.reservationReceipt) throw Error('STALE');
+        await recordReferral(tx, {action:'refer_exchange', issue:'RESERVATION', stage:'OPERATIONS',
+          id, version:c.version, receipt:command.reservationReceipt, document:null, previous:null,
+          confirmed:true},batch_id,attribution(employee),true);
+        return;
+      }
       // The batch lock serializes referrals. Preserve the signed claim revision and financial events.
       const findings = await bankFindings(tx, { claim: id });
       if (!findings.approvalAudit.has(id)) throw Error('STALE');
@@ -1529,7 +1545,7 @@ export function createLocalClaims(
         },
       });
     }
-    await tx.local_claims.update({
+    const updatedClaim = await tx.local_claims.update({
       where: { id, version: c.version },
       data: {
         claim_state: state,
@@ -1563,6 +1579,22 @@ export function createLocalClaims(
             : undefined,
       employee,
     );
+    if (label === 'RESERVE') {
+      const connection = updatedClaim.payment_connection;
+      const route = connection && bank?.kind === 'stored-payment-routes'
+        ? bank.allocation(batch_id, connection, id) : undefined;
+      const directory = await enrollmentEvidence(tx);
+      const match = coverageProjection(directory)(c.batch, updatedClaim.person_id, canonical.lines);
+      const group = route ? route.group : match.startsWith('SYN-') ? match : undefined;
+      const employer = directory?.map(r=>r.change).find(change=>
+        change.action==='register_employer' && change.group===group);
+      const name = employer?.action==='register_employer' ? employer.groupName : null;
+      await tx.$executeRaw`INSERT INTO local_transaction_owners
+        (reservation,receipt,schedule,connection,adapter,organization,employer_group,employer_name,payer,attribution)
+        VALUES (${'PAYMENT_RESERVED:'+updatedClaim.id},${c.receipt_id}::uuid,${review.schedule}::uuid,${connection}::uuid,
+          ${route?.adapter ?? (connection?'test-route':'local')},${route?.organization ?? null},
+          ${group ?? null},${name ?? null},${route?.payer ?? null},${route?'route':group?'coverage':'unknown'})`;
+    }
   }
   async function startBatch(
     tx: Tx,
@@ -1883,7 +1915,7 @@ export function createLocalClaims(
     async audit(filter: AuditFilter) {
       return db.$transaction((tx) => readAudit(tx, filter), { isolationLevel: 'RepeatableRead' });
     },
-    async overview(withCoverage = false, financeGroups = false) {
+    async overview(withCoverage = false, financeGroups = false, includeTransactions = false) {
       const pending = new Map<string, PendingReply>();
       // Keep independent collections as sequential reads in the same snapshot.
       // Parallel nested includes can queue overlapping queries on a single pg client.
@@ -1913,6 +1945,8 @@ export function createLocalClaims(
         replayProblems,
         ledgers,
         reviewStarts,
+        referrals,
+        transactions,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -2098,6 +2132,8 @@ export function createLocalClaims(
               where: { revision: 0 },
               select: { claim_id: true, at: true },
             })).map(e => [e.claim_id, e.at])),
+            await exchangeHistory(tx),
+            includeTransactions ? await transactionHistory(tx) : undefined,
           ] as const;
         },
         // The queue verifies all runs, including historical bank and receipt
@@ -2125,6 +2161,10 @@ export function createLocalClaims(
       const eventsByClaim = groupRows(postings, (e) => e.claim_id);
       const docsByClaim = groupRows(documents, (d) => d.claim_id);
       return Overview.parse({
+        transactions: transactions?.map(t => {
+          const ledger = ledgers.get(t.batch);
+          return !ledger?.balances || ledger.issues.length ? {...t, discrepancy:true, gaps: ledgerGaps(ledger, t.claim)} : t;
+        }),
         processing: {
           ...processing,
           next: processing.next_at?.toISOString() ?? null,
@@ -2238,6 +2278,8 @@ export function createLocalClaims(
                 !duplicates.issues.has(c.id) && !revokedByBatch.get(b.id)?.some((r) => r.role === 'reviewer')
                 ? { reassessmentPending: true } : {}),
               ...(disputes.has(c.id) ? { comparisonIssue: true } : {}),
+              ...(duplicates.links.has(c.id) ? { duplicateOf: duplicates.links.get(c.id)! } : {}),
+              ...(referrals.has(c.id) ? { exchangeReferrals: referrals.get(c.id)! } : {}),
               ...(auditReferrals.has(c.id) ? { auditReferredAt: auditReferrals.get(c.id)! } : {}),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
               ...(ledgerIssue ? { ledgerIssue: true } : {}),
@@ -3087,6 +3129,7 @@ export function createLocalClaims(
           const patientFindings = await patientLinkFindings(tx, batch_id.in);
           const patients = new Set(patientFindings.keys());
           const { issues: bankProblems, approvalAudit, approvalChecks } = await bankFindings(tx, { batches: batch_id.in });
+          const referrals = await exchangeHistory(tx,where.claim_id.in);
           // Retain the handoff in claim history after the active alert clears.
           const auditReferrals = new Map((await tx.audit_events.findMany({
             where: { entity: 'local_claim', action: 'APPROVAL_AUDIT_REFERRED',
@@ -3134,6 +3177,7 @@ export function createLocalClaims(
                 patientLinkProblems: patientFindings.get(c.id),
                 bankDispatch: dispatches.get(c.id),
                 bankIssue: bankProblems.has(c.id),
+                exchangeReferrals: referrals.get(c.id),
                 auditReferredAt: auditReferrals.get(c.id),
                 approvalAuditIssue: approvalAudit.has(c.id),
                 approvalChecks: approvalChecks.get(c.id),
@@ -3250,6 +3294,11 @@ export function createLocalClaims(
             ...(c.setupOwner ? { setupOwner: c.setupOwner } : {}),
             remit: c.remit_state,
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
+            // A present empty history advertises handoff support to newer clients.
+            ...(c.exchangeReferrals || c.claim_state==='REJECTED' || b.groups.some(g=>!g.verified &&
+                (g.observed.includes(c.id)||g.items.some(item=>item.id===c.id))) || c.approvalAuditIssue || c.acknowledgmentIssue || c.missingAcceptance ||
+                c.referenceIssues?.includes('SUBMISSION_MISMATCH')
+              ? { exchangeReferrals: c.exchangeReferrals ?? [] } : {}),
             ...(c.auditReferredAt ? { auditReferredAt: c.auditReferredAt } : {}),
             ...(c.approvalAuditIssue ? { approvalAuditIssue: true, approvalChecks: c.approvalChecks } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),

@@ -49,7 +49,7 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     await page.setViewportSize({width:1440,height:900});
     await open();
     const panel = page.getByRole('dialog',{name:'AI investigation'});
-    await button('Investigate with AI').click();
+    await button('Review exception').click();
     await confirmEvidence(panel);
     await button('Approve suggestion').click();
     await panel.getByRole('button',{name:'Save specialist note'}).click();
@@ -58,7 +58,7 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     assert.ok(recorded.updates.at(-1).investigation);
     await open();
     await box.getByText(/Specialist finding saved/).waitFor();
-    assert.equal(await button('Investigate with AI').count(),0);
+    assert.equal(await page.locator('.ai-launch').count(),0);
     assert.deepEqual(await box.locator('summary').allTextContents(),['Updated provider roster','Escalation and notes']);
     assert.ok(await box.locator('details + details').count());
     if (process.env.ROSTER_SHOTS) await box.screenshot({path:process.env.ROSTER_SHOTS+'saved.png'});
@@ -170,9 +170,8 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
       if (width===320) await button('Claim actions').click();
       await followUp.getByText(/Compare the dated provider roster/).waitFor();
       assert.equal(await page.getByRole('region',{name:'Manual evidence check'}).count(),0);
-      await button('Review manually').waitFor();
-      assert.equal(await button('Escalate with AI').count(),0);
-      assert.equal(await button('Investigate with AI').count(),0);
+      await button('Review exception').waitFor();
+      assert.equal(await page.locator('.ai-launch').count(),0);
       assert.ok(await followUp.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       if (process.env.ROSTER_SHOTS) await page.getByRole('region',{name:'Claim actions'}).screenshot({
         path:process.env.ROSTER_SHOTS+'return-'+width+'.png'});
@@ -207,7 +206,7 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     await page.setViewportSize({width:1440,height:900});
     await queue('NEW_RESPONSE','Obtain a new dated roster');
     await box.getByText(/New referral/).waitFor();
-    assert.equal(await button('Investigate with AI').count(),0);
+    assert.equal(await page.locator('.ai-launch').count(),0);
     assert.equal(await button('Resolve and return to review').count(),0);
     await assert.rejects(store.command({...base,version:reopened.version,operation:'RETURN',
       confirmedReview:'CLAIM_EVIDENCE',owner:'REVIEWER',note:'Reuse the old match.'},'benefits'));

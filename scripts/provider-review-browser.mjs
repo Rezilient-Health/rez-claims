@@ -1,3 +1,4 @@
+import {exerciseTransport} from './managed-intake-proof.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { browserSandbox } from './lab-db.mjs';
@@ -93,6 +94,8 @@ await browserSandbox(async ({ url, root, db }) => {
       },
     }));
     profiles.push({ ...policy, revision: 3 });
+    const laterPolicy=process.argv.includes('--later-policy');
+    if (laterPolicy) profiles[1].providerRoster.records=records.slice(0,1);
     const scope = {
       group: policy.group,
       organization: policy.organization,
@@ -143,6 +146,10 @@ await browserSandbox(async ({ url, root, db }) => {
       });
     await addRoute(1, scope.location);
     const settings = {
+      testMailbox:{mailbox:'SYN-INBOX',contacts:[{
+        organization:scope.organization,group:scope.group,partner:'ROSTER_OWNER',issue:'PARTICIPATION',
+        recipient:'SYN-ROSTER',approval:randomUUID(),from:'2020-01-01',through:'2099-12-31',
+      }]},
       profiles,
       receipts: assignments,
       finance: {
@@ -177,9 +184,96 @@ await browserSandbox(async ({ url, root, db }) => {
         fingerprint: choices[i].fingerprint,
         confirmed: true,
       });
-    await activate(0);
+    if (laterPolicy) await w.command(admin,{action:'ACTIVATE', previous:0, fingerprint:choices[1].fingerprint,confirmed:true});
+    else await activate(0);
+    const config=(await w.inbox(admin)).mailboxSetup;
+    await w.command(admin,{action:'CONFIGURE_MAILBOX',enable:true,confirmed:true,
+      fingerprint:config.fingerprint,sequence:config.sequence});
     const tick = managedTick(runtime, receipts, { readVerifiedArchive });
     await tick();
+    if(!range && !facilityTerms && !alternate){
+      const extra=[];
+      const source=files.get(assignments[0].sha256);
+      for(const bytes of [source,Buffer.from(source.toString().replace('CLM*SYN-000000910','CLM*SYN-000000980')),
+        Buffer.from(source.toString().replace('SYN-GROUP','SYN-OTHER'))]){
+        const sha256=createHash('sha256').update(bytes).digest('hex');
+        files.set(sha256,bytes);
+        const sourceHash=createHash('sha256').update(randomUUID()).digest('hex');
+        await receipts.record({sourceHash,sha256,size:bytes.length,archiveRef:sha256+'.bin'});
+        const id=(await db.query('SELECT receipt_id FROM inbound_files WHERE source_hash=$1',[sourceHash])).rows[0].receipt_id;
+        extra.push({id,ordinal:1,sha256});
+      }
+      const reportRuntime=managedRuntime(url,{...settings,receipts:[...assignments,...extra]},readVerifiedArchive);
+      try{
+        const board=reportRuntime.workspace;
+        const valid=async()=>true;
+        await assert.rejects(managedTick(reportRuntime,receipts,{readVerifiedArchive})(),/SCHEDULE_RECHECK_PENDING/);
+        assert.equal((await w.intakeRejections(admin,valid)).rows.length,0);
+        await assert.rejects(board.intakeRejections(benefits,valid),/NOT_ALLOWED/);
+        let checks=0;
+        await assert.rejects(board.intakeRejections(admin,async()=>++checks<3),/SERVICE_DENIED/);
+        const report=await board.intakeRejections(admin,valid);
+        assert.equal(report.withheld,1);
+        assert.deepEqual(report.rows.map(r=>r.reason).sort(),['DUPLICATE','REUSED_CONTROL']);
+        assert.doesNotMatch(JSON.stringify(report),new RegExp(assignments[0].id+'|SYN-OTHER|SYN-000000910|'+extra[2].id));
+        const agent=person('reviewer');
+        const priority={action:'EMPLOYER_INQUIRY',policy:report.policy,reference:'SYN-URGENT01',confirmed:true,
+          request:{kind:'OPEN',claim:'SYN-000000910',reason:'DELAY'}};
+        const scoped=i=>({...priority,request:{...priority.request,receipt:extra[i].id}});
+        await assert.rejects(board.command(agent,priority),/STALE_REVIEW/);
+        await assert.rejects(board.command(agent,scoped(2)),/STALE_REVIEW/);
+        await board.command(agent,scoped(0));
+        const urgent=(await board.inbox(admin)).inquiries[0];
+        assert.deepEqual(urgent.intake,{receipt:extra[0].id,ordinal:1,reason:'DUPLICATE'});
+        assert.equal(urgent.task,null);
+        assert.equal(urgent.owner,'admin');
+        assert.equal((await board.inbox(benefits)).inquiries.length,0);
+        assert.equal((await w.inbox(admin)).heldInquiryCount,1);
+        await assert.rejects(board.command(agent,{...scoped(0),reference:'SYN-URGENT02'}),/STALE_REVIEW/);
+        const update=(kind,sequence,id=urgent.id)=>({...priority,reference:'SYN-STEP'+sequence+kind.replace('_',''),
+          request:{kind,id,sequence,task:null}});
+        files.delete(extra[0].sha256);
+        await assert.rejects(board.command(admin,update('FOLLOW_UP',1)),/INVALID_ARCHIVE/);
+        try { assert.equal((await board.intakeRejections(admin,valid)).withheld,2); }
+        finally { files.set(extra[0].sha256,source); }
+        await board.command(agent,update('FOLLOW_UP',1));
+        await assert.rejects(board.command(admin,update('CLOSE',1)),/STALE_REVIEW/);
+        await board.command(admin,update('LEAD',2));
+        await board.command(agent,update('CLOSE',3));
+        await board.command(agent,{...priority,reference:'SYN-URGENT02',request:{...priority.request,claim:'SYN-000000980'}});
+        const conflict=(await board.inbox(agent)).inquiries[0];
+        assert.equal(conflict.intake.receipt,extra[1].id);
+        await exerciseTransport({root,url,db,store:receipts,settings:{...settings,receipts:[...assignments,...extra]},files,
+          admin,report,receipt:extra[1],testUI:transport=>withControlBrowser(root,receipts,async(page,origin)=>{
+          await page.goto(origin+'/operations?tab=Reference%20data');
+          const calls=page.getByRole('region',{name:'Employer inquiries'});
+          await calls.getByRole('button',{name:'Inquiry history'}).click();
+          await calls.getByText(/request a new control number/).waitFor();
+          assert.equal(await calls.getByRole('button',{name:'Review task'}).count(),0);
+          const region=page.getByRole('region',{name:'Intake rejection report'});
+          await region.getByRole('button',{name:'Review rejected files'}).click();
+          await region.getByText('2 affected files · 2 assigned claims').waitFor();
+          assert.equal(await region.getByRole('article').count(),2);
+          await region.getByLabel('Filter by reason').selectOption('REUSED_CONTROL');
+          assert.equal(await region.getByRole('article').count(),1);
+          assert.match(await region.getByRole('article').innerText(),/Control number reused/);
+          await region.getByText('Test TA1 · Pickup verified').waitFor();
+          await region.getByText('New interchange control verified').waitFor();
+          await region.getByLabel('Filter by reason').selectOption('');
+          for(const width of [320,768,1440]){
+            await page.setViewportSize({width,height:900});
+            assert.ok(await region.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            assert.ok(await calls.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            if(process.env.PROVIDER_SHOTS)await calls.screenshot({path:process.env.PROVIDER_SHOTS+'priority-'+width+'.png'});
+            if(process.env.PROVIDER_SHOTS)await region.screenshot({path:process.env.PROVIDER_SHOTS+'rejected-'+width+'.png'});
+          }
+        },local,'dist',{access:async()=>admin,schedule:()=>transport})});
+        await board.command(admin,{...update('CLOSE',1,conflict.id),reference:'SYN-CLOSE02'});
+        assert.deepEqual(await board.intakeRejections(admin,valid),report);
+        assert.equal((await db.query('SELECT count(*)::int AS n FROM local_employer_inquiries WHERE task IS NULL')).rows[0].n,6);
+        assert.equal((await db.query('SELECT count(*)::int AS n FROM local_schedule_tasks WHERE receipt_id=ANY($1::uuid[])',[extra.map(e=>e.id)])).rows[0].n,0);
+      }finally{await reportRuntime.close()}
+    }
     const rows = async (who) => (await w.inbox(who)).rows;
     const original = await rows(benefits);
     assert.equal(original.length, 2);
@@ -193,12 +287,38 @@ await browserSandbox(async ({ url, root, db }) => {
       confirmed: true,
       outcome: 'CONFIRM_PROVIDER',
     });
+    if (laterPolicy) {
+      // This receipt first arrived under the second policy. Its first task is revision one.
+      assert.equal(claim.revision,1);
+      await w.command(benefits,{...confirm(claim),outcome:'REQUEST_EVIDENCE'});
+      const current=async()=> (await rows(benefits)).find(r=>r.taskId===claim.taskId);
+      const contact=(await current()).rosterContact;
+      assert.equal(contact.recipient,'SYN-ROSTER');
+      await w.command(benefits,{action:'SAVE_CONTACT_DRAFT',requestId:claim.taskId,
+        sequence:0,option:'STANDARD',context:contact.context});
+      assert.equal((await current()).rosterContact.state,'DRAFT');
+      console.log('Verified first roster request on a later policy revision.');
+      return;
+    }
     await assert.rejects(w.command(benefits, confirm(claim)), /REVIEW_NOT_ALLOWED/);
     await assert.rejects(w.command(pricing, confirm(claim)), /STALE_REVIEW/);
     await assert.rejects(
       w.command(benefits, { ...confirm(claim), outcome: 'CONFIRM_COMPARISON' }),
       /REVIEW_NOT_ALLOWED/,
     );
+    const reviewer=person('reviewer');
+    const exerciseInquiry=!range&&!facilityTerms&&!alternate;
+    const call={action:'EMPLOYER_INQUIRY',policy:(await w.inbox(reviewer)).active.fingerprint,
+      reference:'SYN-CALL01',confirmed:true,request:{kind:'OPEN',claim:'SYN-000000910',reason:'DELAY'}};
+    if(exerciseInquiry){
+      await assert.rejects(w.command(pricing,call),/NOT_ALLOWED/);
+      await assert.rejects(w.command(reviewer,{...call,confirmed:false}));
+      await assert.rejects(w.command(reviewer,{...call,request:{...call.request,receipt:assignments[1].id}}),/STALE_REVIEW/);
+      await assert.rejects(w.command(reviewer,{...call,policy:'a'.repeat(64)}),/STALE_REVIEW/);
+      let authChecks=0;
+      await assert.rejects(w.command(reviewer,call,async()=>++authChecks===1),/SERVICE_DENIED/);
+      assert.equal((await w.inbox(reviewer)).inquiries.length,0);
+    }
     let operator = benefits;
     await withControlBrowser(
       root,
@@ -237,6 +357,38 @@ await browserSandbox(async ({ url, root, db }) => {
           await button.scrollIntoViewIfNeeded();
           await button.click();
         }
+        if(exerciseInquiry){
+          operator=reviewer;
+          await page.goto(origin+'/operations?tab=Claims');
+          const calls=page.getByRole('region',{name:'Employer inquiries'});
+          await calls.getByRole('button',{name:'Employer called'}).click();
+          await calls.getByLabel(/837 claim reference/).fill(call.request.claim);
+          await calls.getByLabel('Reason').selectOption('DELAY');
+          await calls.getByLabel('Secure case reference').fill(call.reference);
+          await calls.getByRole('checkbox').check();
+          for(const width of [1440,768,320]){
+            await page.setViewportSize({width,height:900});
+            assert.ok(await calls.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            if(process.env.PROVIDER_SHOTS)await calls.screenshot({path:process.env.PROVIDER_SHOTS+'call-'+width+'.png'});
+          }
+          await calls.getByRole('button',{name:'Prioritize claim'}).click();
+          await calls.getByText('Processing delay · Benefits').waitFor();
+          const first=(await w.inbox(benefits)).inquiries[0];
+          assert.equal(first.task,claim.taskId);
+          assert.equal((await w.inbox(pricing)).inquiries.length,0);
+          await assert.rejects(w.command(reviewer,{...call,reference:'SYN-CALL02'}),/STALE_REVIEW/);
+          const follow={...call,reference:'SYN-CALL02',request:{kind:'FOLLOW_UP',id:first.id,sequence:1,task:first.task}};
+          await assert.rejects(w.command(benefits,follow),/NOT_ALLOWED/);
+          const both=await Promise.allSettled([w.command(reviewer,follow),w.command(reviewer,{...follow,reference:'SYN-CALL03'})]);
+          assert.equal(both.filter(r=>r.status==='fulfilled').length,1);
+          await w.command(benefits,{...follow,reference:'SYN-LEAD01',request:{...follow.request,kind:'LEAD',sequence:2}});
+          const lead=(await w.inbox(admin)).inquiries[0];
+          assert.equal(lead.lead,true);
+          assert.equal(lead.opened,first.opened);
+          assert.equal(lead.events.length,3);
+          await page.setViewportSize({width:1440,height:900});
+          operator=benefits;
+        }
         await visit();
         await proof.getByText('Request dated participation').waitFor();
         await proof.getByText('NPI ending in 0014').waitFor();
@@ -247,8 +399,52 @@ await browserSandbox(async ({ url, root, db }) => {
         const request = proof.getByRole('button', { name: 'Record evidence request' });
         assert.ok(await request.isDisabled());
         await submitEvidence(request);
-        await panel.getByText(/Await a revised roster/).waitFor();
+        await panel.getByText(/Prepare the roster request/).waitFor();
+        const item=(await rows(benefits)).find(r=>r.taskId===claim.taskId);
+        assert.equal(item.rosterContact.recipient,'SYN-ROSTER');
+        const submit={action:'SUBMIT_TEST_REQUEST',requestId:claim.taskId,confirmed:true,
+          sequence:0,option:'STANDARD',context:item.rosterContact.context};
+        await assert.rejects(w.command(pricing,submit),/NOT_ALLOWED/);
+        const hash=assignments[0].sha256;
+        const originalBytes=files.get(hash);
+        files.delete(hash);
+        try {await assert.rejects(w.command(benefits,submit),/ARCHIVE_READ_FAILED/);}
+        finally {files.set(hash,originalBytes);}
+        await proof.getByText('Roster owner request template').click();
+        await proof.getByText(/Test recipient · SYN-ROSTER/).waitFor();
+        await inspect('contact');
+        await proof.getByRole('button',{name:'Save draft'}).click();
+        await panel.getByText('Continue the roster draft').waitFor();
+        await proof.getByText('Roster owner request template').click();
+        await submitEvidence(proof.getByRole('button',{name:'Submit to test outbox'}));
+        await panel.getByText('Await delivery confirmation').waitFor();
+        await proof.getByText(/Submitted to test outbox/).waitFor();
+        await assert.rejects(w.command(benefits,submit),/STALE_REVIEW/);
         await activate(1);
+        if(exerciseInquiry){
+          const held=await w.inbox(admin);
+          assert.equal(held.heldInquiryCount,1);
+          assert.equal(held.inquiries.length,0);
+          operator=admin;
+          await page.goto(origin+'/operations?tab=Reference%20data');
+          const paused=page.getByRole('region',{name:'Employer inquiries'});
+          await paused.getByText(/Operations verification required/).waitFor({timeout:5000});
+          await paused.getByRole('heading',{name:'Priority reviews · 1'}).waitFor();
+          assert.doesNotMatch(await paused.innerText(), /SYN-CALL|SYN-LEAD|Processing delay/);
+          for(const width of [320,768,1440]){
+            await page.setViewportSize({width,height:900});
+            assert.ok(await paused.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            if(process.env.PROVIDER_SHOTS)await paused.screenshot({path:process.env.PROVIDER_SHOTS+'paused-'+width+'.png'});
+          }
+          operator=benefits;
+          for(const role of [reviewer,benefits,pricing]){
+            const restricted=await w.inbox(role);
+            assert.equal(restricted.heldInquiryCount,undefined);
+            assert.equal(restricted.inquiries.length,0);
+          }
+          await assert.rejects(w.command(reviewer,{...call,policy:held.active.fingerprint,reference:'SYN-STALE01'}),/STALE_REVIEW/);
+        }
+        await assert.rejects(w.command(benefits,submit),/STALE_REVIEW/);
         await tick();
         await assert.rejects(w.command(benefits, confirm(claim)), /STALE_REVIEW/);
         await visit();
@@ -276,6 +472,24 @@ await browserSandbox(async ({ url, root, db }) => {
         await inspect('matched');
         await submitEvidence(send);
         await panel.getByText(/Sent to Pricing/).waitFor();
+        if(exerciseInquiry){
+          const changed=(await w.inbox(pricing)).inquiries[0];
+          assert.equal((await w.inbox(admin)).heldInquiryCount,0);
+          assert.equal(changed.events[0].reference,call.reference);
+          assert.equal(changed.owner,'pricing');
+          assert.notEqual(changed.task,claim.taskId);
+          assert.equal((await w.inbox(benefits)).inquiries.length,0);
+          const close={...call,policy:(await w.inbox(reviewer)).active.fingerprint,reference:'SYN-DONE01',
+            request:{kind:'CLOSE',id:changed.id,sequence:3,task:changed.task}};
+          await assert.rejects(w.command(reviewer,{...close,request:{...close.request,task:claim.taskId}}),/STALE_REVIEW/);
+          await assert.rejects(w.command(pricing,close),/NOT_ALLOWED/);
+          const before=await rows(pricing);
+          await w.command(reviewer,close);
+          assert.deepEqual(await rows(pricing),before);
+          assert.equal((await w.inbox(reviewer)).inquiries.length,0);
+          assert.equal((await db.query('SELECT count(*)::int AS n FROM local_employer_inquiries WHERE task IS NOT NULL')).rows[0].n,4);
+          await assert.rejects(db.query('DELETE FROM local_employer_inquiries'),/append only/);
+        }
         if (range) {
           operator = pricing;
           await visit();
@@ -734,7 +948,7 @@ await browserSandbox(async ({ url, root, db }) => {
     );
     assert.deepEqual(
       actions.rows.map((r) => r.action),
-      ['REQUEST_EVIDENCE', 'CONFIRM_PROVIDER', 'CONFIRM_PROVIDER'],
+      [...(exerciseInquiry?['INQUIRY_LEAD']:[]),'REQUEST_EVIDENCE','SAVE_CONTACT_DRAFT','SUBMIT_TEST_REQUEST','CONFIRM_PROVIDER','CONFIRM_PROVIDER'],
     );
     await changeRate('P2', 1000);
     // Append faults after normal revocation. Each successive check fails earlier in the chain.

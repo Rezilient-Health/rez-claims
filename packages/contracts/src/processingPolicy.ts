@@ -1,3 +1,4 @@
+import { ConfigureMailbox, MailboxSetup, ReceiptReview, ReviewReceipt, contactCommands, ContactView, TestMailbox } from './correspondence.js';
 import { FinanceHost } from './payee.js';
 import { Participation } from './participation.js';
 import { z } from 'zod';
@@ -151,7 +152,17 @@ export const CorrectionChain = z.strictObject({
   subsequent: correctionLink,
 });
 export type CorrectionChain = z.infer<typeof CorrectionChain>;
+const inquiryReason=z.enum(['STATUS','DELAY','CORRECTION']);
+const inquiryEvent=z.enum(['OPEN','FOLLOW_UP','LEAD','CLOSE']);
 export const ScheduleCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action:z.literal('EMPLOYER_INQUIRY'), policy:fingerprint, reference, confirmed:z.literal(true),
+    request:z.discriminatedUnion('kind',[
+      z.strictObject({kind:z.literal('OPEN'),reason:inquiryReason,claim:z.string().regex(/^SYN-[a-zA-Z0-9-]{1,34}$/),receipt:z.uuid().optional()}),
+      z.strictObject({kind:z.enum(['FOLLOW_UP','LEAD','CLOSE']),id:z.uuid(),sequence:z.int().positive(),task:z.uuid().nullable()}),
+    ]),
+  }),
+  ConfigureMailbox, ReviewReceipt, ...contactCommands,
   z.strictObject({ ...codingRequest, action: z.literal('CONFIRM_POSTING') }),
   z.strictObject({ ...codingRequest, action: z.literal('STAGE_CORRECTION') }),
   z.strictObject({
@@ -271,6 +282,23 @@ const rosterProof = z.strictObject({
     .min(1),
 });
 export const ScheduleInbox = z.strictObject({
+  heldInquiryCount:z.int().nonnegative().optional(),
+  inquiries:z.array(z.strictObject({
+    intake:z.strictObject({receipt:z.uuid(),ordinal:z.int().positive(),reason:z.enum(['DUPLICATE','REUSED_CONTROL'])}).optional(),
+    id:z.uuid(),task:z.uuid().nullable(),sequence:z.int().positive(),opened:z.iso.datetime(),reason:inquiryReason,
+    owner:z.enum(['admin','reviewer','pricing','finance','benefits']), lead:z.boolean(),
+    events:z.array(z.strictObject({kind:inquiryEvent,at:z.iso.datetime(),reference,revision:z.int().positive()})),
+  })).optional(),
+  mailboxSetup:MailboxSetup.optional(),
+  receiptReview:z.array(ReceiptReview).optional(),
+  sourceRequests: z.array(z.strictObject({
+    contact: ContactView,
+    requestId: z.uuid(),
+    external:z.enum(['SETTLEMENT','DELIVERY']).optional(),
+    line: z.string().regex(/^(all|\d+)$/),
+    revision: z.int().positive(),
+    correction: z.boolean(),
+  }).refine(v=>v.external ? v.line==='all' && !v.correction : v.line!=='all')).optional(),
   outstanding: z.int().nonnegative(),
   active: profile.nullable(),
   choices: z.array(profile),
@@ -319,6 +347,8 @@ export const ScheduleInbox = z.strictObject({
         .optional(),
       steps: z.array(ScheduleStep),
       inspected: z.boolean(),
+      termsContact:ContactView.optional(),
+      rosterContact:ContactView.optional(),
       rateEvidence: z
         .strictObject({
           line: key,
@@ -518,9 +548,22 @@ const snapshot = z.strictObject({
     })
     .optional(),
 });
+// Read-only test transport receipts pinned by the workspace administrator.
+// Response and pickup evidence are independent of processing assignments.
+const TestIntakeEvidence = z.strictObject({
+  receipt:z.uuid(), archive:fingerprint, policy:fingerprint,
+  control:z.string().regex(/^\d{9}$/), response:fingerprint,
+  generated:z.iso.datetime(), published:z.iso.datetime(), publication:fingerprint,
+  pickup:z.strictObject({at:z.iso.datetime(),digest:fingerprint}).optional(),
+});
 export const ManagedSettings = z
   .strictObject({
     finance: FinanceHost.optional(),
+    testMailbox: TestMailbox.optional(),
+    intakeResends: z.array(z.strictObject({
+      rejected:z.uuid(),replacement:z.uuid(),policy:fingerprint,
+    })).max(10000).optional(),
+    intakeEvidence: z.array(TestIntakeEvidence).max(10000).optional(),
     profiles: z.array(ProcessingPolicy).min(1),
     guidance: PricingGuide.optional().catch(undefined),
     receipts: z.array(
@@ -621,3 +664,26 @@ export const EmployeeGrants = z
       new Set(rows.map((r) => r.sub)).size === rows.length &&
       new Set(rows.map((r) => r.employeeId.toLowerCase())).size === rows.length,
   );
+
+// Read-only managed intake. A control registration does not prove that a response was sent.
+export const IntakeRejections = z.strictObject({
+  policy: fingerprint,
+  organization: key,
+  group: key,
+  partner: key,
+  withheld: z.int().nonnegative(),
+  rows: z.array(z.strictObject({
+    receipt: z.uuid(),
+    received: z.iso.datetime(),
+    reason: z.enum(['DUPLICATE', 'REUSED_CONTROL']),
+    level: z.literal('INTERCHANGE'),
+    claims: z.array(z.int().positive()).nonempty(),
+    resend:z.strictObject({receipt:z.uuid(),received:z.iso.datetime()}).optional(),
+    acknowledgment: z.enum(['UNVERIFIED','TEST_PUBLISHED','TEST_PICKED_UP']),
+    response: z.strictObject({
+      control:z.string().regex(/^\d{9}$/), digest:fingerprint, published:z.iso.datetime(),
+      pickedUp:z.iso.datetime().optional(),
+    }).optional(),
+  })),
+});
+export type IntakeRejections = z.infer<typeof IntakeRejections>;

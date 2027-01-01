@@ -164,7 +164,53 @@ export function canReviewPricingReturn(
   return owner === 'PRICING' && reasons.length === 1 && reasons[0] === 'ZERO_PAY_REVIEW' &&
     singleZeroService(review);
 }
+const referralFields = {
+  issue: z.enum(['SOURCE','INTAKE','ACCEPTANCE','APPROVAL','RESERVATION','REJECTION']),
+  stage: z.enum(['OPERATIONS','INTEGRATION','REQUESTED','RECEIVED','LEAD','AUDIT_ADMIN','DUPLICATE_CONFIRMED']),
+  priorClaim: z.uuid().optional(),
+  receipt: z.uuid(),
+  version: z.int().nonnegative(),
+  document: z.uuid().nullable(),
+  reference: z.string().regex(/^[A-Z0-9][A-Z0-9.-]{2,31}$/).optional(),
+};
+const replyFinding = z.enum(['MATCHED','UNVERIFIED']);
+export const ExchangeReferral = z.strictObject({ ...referralFields, finding:replyFinding.optional(), audit: z.uuid(), at: z.iso.datetime() });
+export type ExchangeReferral = z.infer<typeof ExchangeReferral>;
+// Recording correspondence never reverses an intake rejection.
+export function rejectionSteps(reasons: readonly string[], stage?: ExchangeReferral['stage']): ExchangeReferral['stage'][] {
+  if (reasons.length===1 && reasons[0]==='EXACT_DUPLICATE') {
+    if (stage==='DUPLICATE_CONFIRMED') return [];
+    if (stage==='OPERATIONS') return ['DUPLICATE_CONFIRMED','LEAD'];
+    if (stage==='LEAD') return ['INTEGRATION'];
+    return ['DUPLICATE_CONFIRMED','OPERATIONS'];
+  }
+  const external = reasons.length === 1 && ['REUSED_CONTROL','INVALID_ISA'].includes(reasons[0]!);
+  switch(stage) {
+    case undefined: case 'INTEGRATION': return external ? ['REQUESTED','OPERATIONS'] : ['OPERATIONS'];
+    case 'OPERATIONS': return ['INTEGRATION','LEAD'];
+    case 'LEAD': return ['INTEGRATION'];
+    case 'REQUESTED': return ['RECEIVED','LEAD'];
+    case 'RECEIVED': return ['OPERATIONS','LEAD'];
+    default: return [];
+  }
+}
+export function referralSteps(stage?: ExchangeReferral['stage']): ExchangeReferral['stage'][] {
+  switch(stage) {
+    case 'DUPLICATE_CONFIRMED': case 'AUDIT_ADMIN': return [];
+    case 'OPERATIONS': return ['INTEGRATION','LEAD'];
+    case 'INTEGRATION': return ['REQUESTED','LEAD'];
+    case 'REQUESTED': return ['RECEIVED','LEAD'];
+    case 'RECEIVED': return ['OPERATIONS','LEAD'];
+    case 'LEAD': return ['OPERATIONS','INTEGRATION'];
+    default: return ['OPERATIONS'];
+  }
+}
 export const LocalCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('refer_exchange'), id: z.uuid(), ...referralFields,
+    replyReview:z.strictObject({request:z.uuid(),finding:replyFinding}).optional(),
+    previous: z.uuid().nullable(), confirmed: z.literal(true),
+  }),
   z.strictObject({
     action: z.literal('investigation_step'),
     id: z.uuid(), version: z.int().nonnegative(), reviewId: z.uuid(),
@@ -216,6 +262,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('flag_audit'),
+    reservationReceipt: z.uuid().optional(),
     id: z.uuid(),
     version: z.int().nonnegative(),
     confirmed: z.literal(true),
@@ -361,6 +408,9 @@ export type AcknowledgmentProblem = z.infer<typeof AcknowledgmentProblem>;
 
 export const ReplayIssue = z.enum(['UNVERIFIED', 'CONFLICT']);
 const cents = z.int().nonnegative();
+export const LedgerGap = z.enum(['SETTLEMENT_REFERENCE', 'SHORTFALL_ACTOR']);
+export type LedgerGap = z.infer<typeof LedgerGap>;
+
 export const LocalLedger = z.strictObject({
   entries: z.int().nonnegative(),
   reconstructed: z.int().nonnegative(),
@@ -372,9 +422,15 @@ export const LocalLedger = z.strictObject({
     kind: z.enum(['FUNDING_RECEIVED', 'PAYMENT_RESERVED', 'PAYMENT_INITIATED',
       'PAYMENT_SETTLED', 'PAYMENT_RETURNED']),
     claim: z.uuid().nullable(),
+    gap: LedgerGap.optional(),
   })),
 });
 export type LocalLedger = z.infer<typeof LocalLedger>;
+
+export function ledgerGaps(ledger: LocalLedger | null | undefined, id: string) {
+  return [...new Set(ledger?.issues.flatMap(issue =>
+    issue.gap && (!issue.claim || issue.claim === id) ? [issue.gap] : []))];
+}
 
 // Funding and unscoped discrepancies affect all claims. An identified posting
 // dispute should not hide independent evidence for another claim.
@@ -503,6 +559,7 @@ export const LocalRuns = z.array(
         comparisonIssue: z.boolean().optional(),
         approvalAuditIssue: z.boolean().optional(),
         approvalChecks: z.object({reservation:z.boolean(), handoff:z.boolean(), signer:z.boolean()}).optional(),
+        exchangeReferrals: z.array(ExchangeReferral).optional(),
         auditReferredAt: z.iso.datetime().optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
@@ -574,6 +631,19 @@ export const LocalRuns = z.array(
   }),
 );
 export type LocalRuns = z.infer<typeof LocalRuns>;
+
+type IntakeRow = LocalRuns[number]['claims'][number];
+export function earlierControl(claim:IntakeRow,claims:readonly IntakeRow[]) {
+  const source=claim.submission?.source;
+  const received=claim.events[0]?.at;
+  const candidates=claims.filter(c=>c.id!==claim.id && c.submission?.source.interchange===source?.interchange &&
+    received && c.events[0]?.at && Date.parse(c.events[0].at)<Date.parse(received));
+  const prior=candidates.length===1 ? candidates[0] : undefined;
+  if (!source || !prior?.submission || prior.submissionIssue || prior.referenceIssues?.length ||
+      prior.receipt===claim.receipt || prior.submission.source.sha256===source.sha256)
+    return;
+  return prior;
+}
 
 export const workKinds = [
   ...ReferenceIssue.options,

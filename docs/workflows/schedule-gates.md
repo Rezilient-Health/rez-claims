@@ -128,7 +128,8 @@ D -->|Original| PROV{Eligible for Pricing with a provisioned roster?}
 PROV -->|No| EDIT
 PROV -->|Yes| ROLE[Benefits completes provider roster correction]
 ROLE -->|Confirmed for this revision| EDIT
-ROLE -->|Evidence needed| FOLLOW
+ROLE -->|Evidence needed| ROSTERCONTACT[Benefits verifies roster owner and records dated participation request]
+ROSTERCONTACT --> FOLLOW
 EDIT{Service shape, code, modifiers, site, units and revenue valid?}
 EDIT -->|No| BAD[Hold for coding review and verify source or mapping]
 BAD --> NA
@@ -184,10 +185,30 @@ O -->|Yes| Q[Record comparison, request or dispute and retain hold]
 Q -->|Terms requested| WAIT[Pricing awaits signed terms]
 WAIT -->|Verified revision activated| AD
 Q -->|Submitted code or modifier questioned| SRC[Pricing records request for Revenue Integrity]
-SRC -->|Dated response| RESP[Pricing verifies source and records response]
+SRC -->|Signed request and matching employer assignment| COORD[Claims Review coordinates with Revenue Integrity using the case reference]
+COORD -->|Select approved wording| CONTACTDRAFT[Save draft with current revision and case reference]
+CONTACTDRAFT --> CONTACT{Already sent through approved secure channel?}
+CONTACT -->|Yes| MANUAL[Verify recipient and record unique secure reference]
+CONTACT -->|No| CONTACTROUTE{Exactly one approved employer and issue route today?}
+CONTACTROUTE -->|No| PAUSE
+CONTACTROUTE -->|Yes| CONFIRMCONTACT{Employee confirms current draft and destination?}
+CONFIRMCONTACT -->|No| CONTACTDRAFT
+CONFIRMCONTACT -->|Yes| OUTBOX[Stage once in isolated outbox. Delivery unconfirmed]
+OUTBOX --> RECEIPTCHECK{Known sender, employer, thread, message, case and revision in order?}
+RECEIPTCHECK -->|No| MAILHOLD[Quarantine for Integration without changing the claim]
+RECEIPTCHECK -->|Duplicate| MAILSTOP[Keep original receipt only]
+RECEIPTCHECK -->|Unknown or bounced| MAILVERIFY[Integration checks delivery. Do not resend]
+RECEIPTCHECK -->|Delivered| MAILWAIT[Await a correlated reply]
+MAILWAIT --> RECEIPTCHECK
+RECEIPTCHECK -->|Reply after delivery| MAILCHECK[Claims Review verifies the dated source independently]
+MAILCHECK -->|Evidence received| RESP
+MANUAL -->|Dated response| RESP[Pricing verifies source and records response]
+COORD -->|No approved channel or no response| PAUSE[Retain hold and confirm contact route with Operations]
+PAUSE -->|Route confirmed| COORD
 MAP -->|Dated response| RESP
 RESP -->|Source correction required| CORRECT[Pricing awaits separate corrected 837]
-CORRECT -->|Incomplete response| CORRECT
+CORRECT -->|Incomplete response| TRACK[Claims Review tracks separate corrected submission]
+TRACK --> CORRECT
 CORRECT -->|New dated original code confirmation| RESP
 CORRECT -->|Separate corrected submission| E
 RESP -->|Partial or mapping correction required| HOLD[Await clarification or corrected evidence]
@@ -226,6 +247,29 @@ AUDIT -->|Yes| X[Verify ownership of all three controls before staging in quaran
 AUDIT -->|No| REPAIR[Block actions. Operations verifies void history]
 REPAIR -->|Recheck| AUDIT
 X --> DONE
+ROUTEADMIN{Unique current employer contacts and test mailbox?} -->|No| OFFLINECONTACT[Keep manual tracking and existing cases]
+ROUTEADMIN -->|Yes| CHECKMAIL[Integration confirms scoped test route]
+CHECKMAIL -->|Changed or disabled| OFFLINECONTACT
+CHECKMAIL -->|Linked prior payment| PRIORWAIT{Original trace and amount match?}
+PRIORWAIT -->|No| REPAIR
+PRIORWAIT -->|Pending bank settlement| CONTACTBANKWAIT[Finance checks bank response window]
+PRIORWAIT -->|Settled without acknowledgment| ACKWAIT[Integration checks FinThrive response window]
+CONTACTBANKWAIT --> DUECONTACT{Response overdue and no prior request?}
+ACKWAIT --> DUECONTACT
+DUECONTACT -->|No| HOLDPRIOR[Wait for evidence without repeating a request]
+DUECONTACT -->|Yes| VERIFYREQUEST[Confirm one test request or record a secure reference]
+VERIFYREQUEST -->|Uncertain| INBOXREVIEW
+VERIFYREQUEST -->|Reply| CHECKPRIOR[Verify bank or 835 evidence separately before revalidation]
+CHECKMAIL -->|Enabled| HUMANMAIL[Claims Review confirms each test request separately]
+CHECKMAIL -->|Signed rate request| RATECONTACT[Pricing verifies archived line and confirms schedule owner request]
+RATECONTACT -->|Signed response| RATEUPDATE[Verify a new schedule revision and compare again]
+RATECONTACT -->|Delivery issue| INBOXREVIEW
+HUMANMAIL -->|Delivery issue| INBOXREVIEW
+INBOXREVIEW[Unmatched reply or uncertain delivery] --> SOURCECHECK{Integration verified source?}
+SOURCECHECK -->|Pending| SOURCEREF[Record verification request and keep in queue]
+SOURCEREF --> SOURCECHECK
+SOURCECHECK -->|Unrelated| ISOLATE[Keep isolated without linking to a claim]
+SOURCECHECK -->|Delivery issue| SECURECONTACT[Record secure follow-up without retry or release]
 R -->|Prior reversal on identical evidence| AUDIT
 ```
 

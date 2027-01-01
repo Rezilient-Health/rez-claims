@@ -600,3 +600,24 @@
   margin-block: 6px;
 }
 .roster-cutoff time { white-space: nowrap; }
+
+.next-step .review-options {
+  margin-top: 12px;
+  background: #f3f7ff;
+  border-radius: 8px;
+}
+.next-step .review-options summary {
+  padding: 12px;
+  cursor: pointer;
+  color: #164bbb;
+  font-weight: 600;
+}
+.review-options > div {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+.next-step .review-options .claim-button {
+  margin: 0;
+  width: 100%;
+}

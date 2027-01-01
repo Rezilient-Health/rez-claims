@@ -4,7 +4,7 @@
     intake: ['exchange', 'intake', 'submission', 'duplicates'],
     coverage: ['enrollment', 'provider', 'benefit-comparison'],
     pricing: ['pricing', 'schedule-gates', 'plans'],
-    review: ['review', 'zero'],
+    review: ['review', 'zero', 'employer-inquiry'],
     funding: ['funding', 'settlement', 'direct-test'],
     remit: ['remit', 'posting'],
     owners: ['service-clock', 'reporting'],

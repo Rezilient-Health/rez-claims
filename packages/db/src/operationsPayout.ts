@@ -299,6 +299,7 @@ export function operationsPayout(
   }
   return {
     routing: { claim, enabled: grant.authorized },
+    allocation: { group, payer },
     // Independent observation. Never prime the manual balance/authorization cache.
     monitor: refresh && grant.authorized ? {
       async read() {

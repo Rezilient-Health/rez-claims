@@ -1,3 +1,8 @@
+import { IntakeRejectionReport } from './IntakeRejections.js';
+import {EmployerInquiries} from './EmployerInquiries.js';
+import { CommunicationSetup } from './CommunicationSetup.js';
+import { ReceiptQueue } from './ReceiptQueue.js';
+import { SourceContact } from './SourceContact.js';
 import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { codingAge, openCodingRequest, reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp } from './CodingFollowUp.js';
@@ -150,11 +155,12 @@ function describe(p: ScheduleInbox['choices'][number]) {
     .filter(Boolean)
     .join(' · ');
 }
-export function SchedulePanel({ role, controls = false, showEmpty = false }: { role: Operator; showEmpty?: boolean; controls?: boolean }) {
+export function SchedulePanel({ role, controls = false, showEmpty = false, integration = false, communications = false }: { communications?:boolean; integration?:boolean; role: Operator; showEmpty?: boolean; controls?: boolean }) {
   const enabled = useContext(ScheduleEnabled);
   const { read, confirm } = useWorkspaceEvidence();
   const submit = useWorkspaceSubmit();
   const [selected, pick] = useState('');
+  const [inquiryVersion,refreshInquiries]=useState(0);
   const [filter, filterBy] = useState('');
   const [page, setPage] = useState(0);
   const [guidedTask, setGuidedTask] = useState('');
@@ -195,7 +201,11 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
       return destination;
     },
     onSuccess: async (result, command) => {
-      if (result || command.action === 'RECORD' || command.action === 'ACTIVATE') pick('');
+      if(command.action==='EMPLOYER_INQUIRY')refreshInquiries(n=>n+1);
+      const rosterRequest = role === 'benefits' && command.action === 'RECORD' &&
+        command.outcome === 'REQUEST_EVIDENCE' && query.data?.rows.some(row =>
+          row.taskId === command.taskId && row.participation);
+      if (result || (command.action === 'RECORD' && !rosterRequest) || command.action === 'ACTIVATE') pick('');
       choose('');
       const refreshed = await query.refetch();
       if (filter && 'taskId' in command) {
@@ -212,8 +222,13 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
   // for this mounted Pricing workspace, never the underlying claim evidence.
   const [holds, setHolds] = useState(new Map<string, string>());
   const data = useMemo(() => {
-    const inbox = query.data;
-    if (!inbox || role !== 'pricing' || !holds.size) return inbox;
+    let inbox = query.data;
+    if (!inbox) return inbox;
+    if (inbox.inquiries?.length) {
+      const ranks=new Map(inbox.inquiries.map((item,i)=>[item.task,i]));
+      inbox={...inbox,rows:[...inbox.rows].sort((a,b)=>(ranks.get(a.taskId)??Infinity)-(ranks.get(b.taskId)??Infinity))};
+    }
+    if (role !== 'pricing' || !holds.size) return inbox;
     const rows = inbox.rows.map(row => {
       const reason = holds.get(row.taskId + '/' + row.fingerprint);
       if (!reason || row.archiveCheck === 'VERIFIED' || historyHold(row.reason))
@@ -261,7 +276,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
   if (query.isError || save.isError)
     return (
       <div className="panel tools" role="alert">
-        Check the current revision and audit history before continuing.
+        {save.variables?.action==='EMPLOYER_INQUIRY'?'Inquiry not confirmed. Check the employer, claim reference and open requests. If the reference repeats, include the receipt ID. Ask Operations to verify unresolved records.':'Check the current revision and audit history before continuing.'}
         <button
           className="claim-button"
           onClick={() => {
@@ -274,6 +289,9 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
         </button>
       </div>
     );
+  const setup = role==='admin' && data ? <CommunicationSetup inbox={data} disabled={save.isPending || query.isFetching}
+    save={cmd=>save.mutate(cmd)} refresh={()=>void query.refetch()}/> : null;
+  if (communications) return setup ?? <p role="status">Checking communication settings…</p>;
   const sentToPricing =
     save.isSuccess &&
     save.variables.action === 'RECORD' &&
@@ -281,6 +299,26 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
   const handoff = save.isSuccess && save.data
     ? 'Dispute closed without adjustment. Sent to ' + teamNames[save.data] + ' with payment on hold.'
     : null;
+  const sources = data?.sourceRequests?.length ? (
+    <section className="panel schedule-inbox" aria-label={role==='admin'?'Delivery follow-up':role==='finance'?'Settlement follow-up':'Source coding follow-up'}>
+      <h2>{role==='admin'?'FinThrive acknowledgment':role==='finance'?'Bank settlement':'Revenue Integrity'} follow-up · {data.sourceRequests.length}</h2>
+      <small>{data.active?.organization} · {data.active?.group} · Verify prior contact before reaching out.{role==='reviewer' && ' Share the reply with Pricing for verification.'}</small>
+      {data.sourceRequests.map(request => (
+        <SourceContact key={request.contact.context + '/' + request.contact.sequence}
+          question={request} save={cmd=>save.mutate(cmd)} disabled={save.isPending || query.isFetching} />
+      ))}
+    </section>
+  ) : null;
+  const receipts = role==='admin' && data && (integration || controls)
+    ? <ReceiptQueue inbox={data} save={cmd=>save.mutate(cmd)} disabled={save.isPending || query.isFetching}/> : null;
+  const inquiries=data?.active && data.inquiries && !integration && (role!=='admin'||controls) &&
+    (role==='reviewer'||role==='admin'||data.inquiries.length>0) ? <EmployerInquiries
+      key={data.active.fingerprint+'/'+inquiryVersion} role={role} data={data}
+      save={cmd=>save.mutate(cmd)} disabled={save.isPending||query.isFetching}
+      open={task=>{const row=data.rows.find(r=>r.taskId===task);if(row){filterBy('');pick(row.fingerprint)}}}/> : null;
+  if (inquiries && !controls && !data?.rows.length && !sentToPricing && !handoff) return <>{inquiries}{sources}</>;
+  if (receipts && !controls && !data?.rows.length) return <>{receipts}{sources}</>;
+  if (sources && !data?.rows.length) return sources;
   if (showEmpty && !handoff && !sentToPricing && !controls && data && !data.rows.length)
     return <section className="panel employee-empty" role="status"><h2>Schedule review</h2><p>No claims awaiting your review.</p></section>;
   if (!data || (!controls && !data.rows.length))
@@ -301,6 +339,11 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
   const disabled = save.isPending || query.isFetching;
   return (
     <section className="panel schedule-inbox" aria-label="Schedule review">
+      {inquiries}
+      {controls && active && role==='admin' && <IntakeRejectionReport key={active.fingerprint} policy={active.fingerprint}/>}
+      {sources}
+      {receipts}
+      {controls && showEmpty && setup}
       <h2>
         {controls
           ? 'Schedule processing'
@@ -350,7 +393,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
           submissions.
         </p>
       )}
-      {save.isSuccess && (
+      {save.isSuccess && !['SAVE_CONTACT_DRAFT','SUBMIT_TEST_REQUEST','RECORD_SECURE_REQUEST'].includes(save.variables.action) && (
         <p role="status">
           {handoff ?? (sentToPricing
             ? 'Benefits confirmed the roster. Sent to Pricing with payment on hold.'
@@ -438,7 +481,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
                         : title(row.reason)}
                   </b>
                   <small>
-                    {row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
+                    {data.inquiries?.some(i=>i.task===row.taskId)&&'Priority · '}{row.form} · Task {row.taskId.slice(0, 8)} · Revision {row.revision}
                   </small>
                   {historyHold(row.reason) ? null : row.handoffTeam ? (
                     <small>Next team · {teamNames[row.handoffTeam]} · Payment held</small>
@@ -662,7 +705,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
                       </div>
                     );
                   })}
-                  {row.rateEvidence && <RateEvidence row={row} />}
+                  {row.rateEvidence && <RateEvidence row={row} disabled={disabled} save={cmd=>save.mutate(cmd)} />}
                   {!row.rateEvidence && row.line && <b>Check service line {row.line}</b>}
                   {!row.participation &&
                     !row.rateEvidence &&
@@ -861,7 +904,7 @@ function OtherFinding({ collapse, children }: { collapse: boolean; children: Rea
   );
 }
 type Step = Extract<ScheduleCommand, { action: 'STEP' }>;
-function CodingRequest({ route, at }: { route: string; at?: string }) {
+function CodingRequest({ route }: { route: string }) {
   const source = route === 'SOURCE_CODING';
   return (
     <div className="coding-request">
@@ -870,15 +913,9 @@ function CodingRequest({ route, at }: { route: string; at?: string }) {
       </b>
       <span>
         {source
-          ? 'Obtain confirmation of the submitted code and modifiers from WakeMed Revenue Integrity through the approved channel. Link any corrected 837 separately. Preserve the original.'
+          ? 'Use only for a disputed code or modifier. Claims Review coordinates with WakeMed Revenue Integrity. A missing rate alone belongs with Pricing.'
           : 'Compare the site and service mapping with signed terms. A verified mapping revision triggers a recheck of the archived 837.'}
       </span>
-      {at && (
-        <small>
-          Recorded {new Date(at).toLocaleString()} · Awaiting{' '}
-          {source ? 'coding evidence' : 'a mapping revision'}. No external message sent.
-        </small>
-      )}
     </div>
   );
 }
@@ -897,7 +934,7 @@ function SubmittedCoding({ coding }: {
   );
 }
 
-function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
+function RateEvidence({ row,save,disabled }: { row: ScheduleInbox['rows'][number];save:(cmd:ScheduleCommand)=>void;disabled:boolean }) {
   const source = row.rateEvidence!;
   const line = row.lines.find((l) => l.line === source.line);
   const amendment = row.amendment;
@@ -972,20 +1009,16 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
           </span>
         </div>
       )}
-      {row.outcome === 'SOURCE_CODING' || row.outcome === 'INTERNAL_MAPPING' ? (
-        row.codingHistory?.some((r) => r.requestId === row.taskId && r.events.length) ? null : (
-          <CodingRequest route={row.outcome} at={row.requestedAt} />
-        )
-      ) : (
+      {!openCodingRequest(row) && row.outcome !== 'SOURCE_CODING' && row.outcome !== 'INTERNAL_MAPPING' && (
         <div>
           <b>
             {row.outcome === 'REQUEST_EVIDENCE'
-              ? 'Pricing · Awaiting signed terms'
+              ? 'Pricing · Signed terms request'
               : row.outcome === 'DISPUTE'
                 ? 'Pricing · Disputed terms'
                 : 'Pricing · Evidence needed'}
           </b>
-          <span>
+          {(!row.termsContact || row.termsContact.state==='NEW' || row.termsContact.state==='DRAFT') && <span>
             {source.basis === 'COMPETING'
               ? 'Ask the schedule owner which entry applies. Obtain written precedence and a corrected signed schedule.'
               : source.basis === 'APPLICABLE'
@@ -995,10 +1028,15 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
                     ? 'Request dated terms for the submitted revenue code from the schedule owner.'
                     : 'Ask the schedule owner for corrected terms covering this line.'
                   : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
-          </span>
+          </span>}
+          {row.outcome === 'REQUEST_EVIDENCE' && (row.termsContact ?
+            <SourceContact key={row.termsContact.context+'/'+row.termsContact.sequence}
+              question={{terms:true,requestId:row.taskId,revision:row.revision,correction:false,
+                line:source.line,contact:row.termsContact}} disabled={disabled || row.archiveCheck!=='VERIFIED'} save={save}/>
+            : <span>Ask Operations to verify the signed request and service line before contacting the schedule owner.</span>)}
           {row.outcome && (
             <span>
-              Pricing follows up with the schedule owner outside Claims. Activating a verified
+              Pricing verifies the signed response. Activating a verified
               revision triggers a fresh comparison of the archived 837.
             </span>
           )}
@@ -1283,7 +1321,11 @@ function ProviderFinding({
           ))}
         </details>
       ) : null}
-      {row.outcome ? (
+      {row.rosterContact && row.outcome==='REQUEST_EVIDENCE' ?
+        <SourceContact key={row.rosterContact.context+'/'+row.rosterContact.sequence}
+          question={{requestId:row.taskId,revision:row.revision,roster:true,correction:false,
+            line:'all',contact:row.rosterContact}} disabled={disabled} save={submit}/> :
+        row.outcome ? (
         <p>
           Request recorded. Benefits must obtain dated evidence from the roster owner. An
           administrator can activate the corrected revision for recheck. Payment remains on hold.

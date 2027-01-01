@@ -6,8 +6,8 @@ export const QueueNavigation = createContext<{
   origin?: { workspace: string; filters: string };
   back: string;
   reviewState?: { workspace: string; filters: string } | undefined;
-  claimOrigin?: { workspace: string; source: 'Claims' | 'Activity' };
-  returnTo?: 'Claims' | 'Activity' | 'Finance' | 'alerts';
+  claimOrigin?: { workspace: string; source: 'Operations' | 'Claims' | 'Activity' };
+  returnTo?: 'Operations' | 'Claims' | 'Activity' | 'Finance' | 'alerts';
   workspace?: string;
 }>({ back: '/review' });
 
@@ -48,15 +48,17 @@ export function queueNavigation(
     typeof state.filters === 'string'
       ? filters(state.filters)
       : '';
-  const source = location.pathname === '/activity' ? 'Activity' as const :
+  const tab = new URLSearchParams(location.search).get('tab') || 'Overview';
+  const source = location.pathname === '/operations' && tab === 'Overview' ? 'Operations' as const :
+    location.pathname === '/activity' ? 'Activity' as const :
     location.pathname === '/operations' && new URLSearchParams(location.search).get('tab') === 'Claims'
       ? 'Claims' as const : undefined;
   const prior = location.pathname === '/runs' && state?.workspace === workspace ? state?.source : null;
   return {
     workspace,
     ...(source && { claimOrigin: { workspace, source } }),
-    ...(prior === 'Claims' || prior === 'Activity' || prior === 'Finance' || prior === 'alerts'
-      ? { returnTo: prior as 'Claims' | 'Activity' | 'Finance' | 'alerts' } : {}),
+    ...(prior === 'Operations' || prior === 'Claims' || prior === 'Activity' || prior === 'Finance' || prior === 'alerts'
+      ? { returnTo: prior as 'Operations' | 'Claims' | 'Activity' | 'Finance' | 'alerts' } : {}),
     origin:
       location.pathname === '/review' ? { workspace, filters: filters(location.search) } : undefined,
     reviewState: saved ? { workspace, filters: saved } : undefined,

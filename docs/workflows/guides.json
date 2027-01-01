@@ -116,12 +116,12 @@
       [
         "Claims Operations",
         "Check acceptance",
-        "Verify receipt history and the source digest. Match each response to one worker publication. Investigate conflicting employee attribution before retry."
+        "Check withheld assignments and conflicting worker records. Verify test TA1 publication and pickup separately. For a fresh control, inspect the linked receipt. Keep the original rejected."
       ]
     ],
     "question": "Can the claim enter processing?",
     "yes": "Keep the receipt and acknowledgments. Continue other local runs during retry waits. Roll back interrupted pricing if the worker lease expires.",
-    "no": "Isolate the failure. Preserve the rejected file and link any corrected submission.",
+    "no": "Keep duplicates rejected. For invalid headers or reused controls, select Escalate. Check the draft against the TA1 and receipt. For reused ISA13, verify the rejected CLM01 and both receipt times. Route unclear records to Operations. For a FinThrive reply, match sender, organization and request. Send matches to Operations for source verification and conflicts to its lead. Revalidate corrected submissions separately.",
     "evidence": [
       "Receipt and controls",
       "Original file",
@@ -164,7 +164,7 @@
       [
         "Integrations",
         "Compare controls",
-        "Check the file fingerprint, sender and control numbers against earlier receipts."
+        "Compare both claims, receipts and published responses. Confirm an exact duplicate to close review only. Keep the rejection and refer disputed records to Operations."
       ],
       [
         "Claims Review",
@@ -302,6 +302,19 @@
       "Units and allowance"
     ]
   },
+  "employer-inquiry": {
+    "group": "Claim review",
+    "summary": "Prioritize an employer call independently of batch rejections and payment decisions.",
+    "steps": [
+      ["Claims Review", "Verify the caller", "Confirm employer authority. Match CLM01 to one assigned 837 claim. Add the receipt ID if the reference repeats."],
+      ["Current team", "Check the source", "Follow the assigned task. For rejected files, Operations asks Integration to trace duplicates or compare reused controls. Keep the rejection. Flag blockers for the lead."],
+      ["Claims Review or Operations", "Record the outcome", "Record a verified callback with a new secure reference. Close only the inquiry. Preserve all claim decisions and batch history."]
+    ],
+    "question": "Can the caller and the claim be verified?",
+    "yes": "Open one inquiry or append a callback. Preserve the original opening time.",
+    "no": "Withhold claim details. Ask Operations to verify the employer scope, receipt and archive.",
+    "evidence": ["Caller attestation", "Archived 837 and assignment", "Callback history"]
+  },
   "schedule-gates": {
     "group": "Coverage and rates",
     "summary": "Protect rate changes and corrected claims from unverified financial actions.",
@@ -309,17 +322,17 @@
       [
         "Administrator",
         "Validate the version",
-        "Verify dates, scope and rates against signed terms. Restore missing entry order before activation. Refer conflicting original IDs or F8 controls on the same receipt to Claims Review."
+        "Check signed rates, dates, scope and entry order. Integration verifies the employer, test mailbox and dated contacts. Check failed or unmatched replies without resending. Refer conflicting claim IDs or F8 controls to Claims Review."
       ],
       [
         "Finance · Rate review",
         "Compare the lines",
-        "Verify both versions, amendments and the original bill type, including removed services. Hold for Operations if a request differs from the archived 837 or replies and signatures conflict."
+        "Compare both versions, bill type, amendments and removed services. Benefits requests dated participation. Claims Review verifies disputed codes with Revenue Integrity. Pricing verifies signed terms. Refer conflicts to Operations."
       ],
       [
         "Finance",
         "Check prior exposure",
-        "Verify a positive obligation and settlement before comparing the 835 and posting. Match every signed dispute action to its result. Ask Operations to restore missing results before independent approval."
+        "Match the prior trace and amount. If overdue, Finance requests bank evidence or Integration requests the missing 835 acknowledgment. Verify settlement and posting separately. Match every signed dispute action to its result. Ask Operations to restore missing results before independent approval."
       ]
     ],
     "question": "Can the correction be recorded once?",

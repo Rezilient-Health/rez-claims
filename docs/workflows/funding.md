@@ -21,8 +21,8 @@ REFER -->|No| K
 REFER -->|Yes| OPSREF[Record one Operations alert and preserve the signed history]
 OPSREF --> Owned[Finance sees referral status. Operations investigates with optional assistance] --> CompareAudit[Compare signed revisions and return confirmation with approval and reservation]
 CompareAudit --> HasSource{Original evidence located?}
-HasSource -->|No or conflicting| InternalHold[Prepare internal follow-up. Ask Operations lead for re-review decision. Never recreate signatures] --> K
-HasSource -->|Yes| Restore[Audit administrator verifies source and restores links through authorized recovery]
+HasSource -->|No or conflicting| InternalHold[Flag for Operations lead in the queue. Request a review decision. Never recreate signatures] --> K
+HasSource -->|Yes| Restore[Flag for audit administrator in the queue. Verify source and restore links through authorized recovery]
 Restore --> RECHECK[Operations verifies the records. Payment and 835 remain held]
 RECHECK --> SIGN
 SIGN -->|Yes| BR{Required Benefits findings match archived lines and active roster?}
@@ -101,6 +101,13 @@ Add --> C
 C -->|Yes| E[Recheck Finance session before committing the entire batch reservation]
 E --> ORDER{Earlier approval consumed once for this reservation and full payable amount?}
 ORDER -->|No| REVIEW[Hold payment and check original approval and reservation history]
+REVIEW --> BatchProof{Original batch list, actors and every reserved amount verified?}
+BatchProof -->|No| BatchHold[Show the affected claims. Finance verifies the original reservation without repeating payment]
+BatchHold -->|Evidence unavailable| BatchOps[Finance confirms a referral to Operations for the claim revision]
+BatchOps -->|Still disputed| BatchLead[Operations flags the lead for a recovery decision. Hold remains]
+BatchLead -->|Corrected original records| BatchProof
+BatchOps -->|Corrected original records| BatchProof
+BatchProof -->|Yes| CheckAgain[Clear resolved referral and recheck remaining approval and payment holds] --> ORDER
 ORDER -->|Yes| SelectedRun{Selected Finance run?}
 SelectedRun -->|No| F[Independent payment authorization]
 SelectedRun -->|Yes| RunTerms{Frozen claims, amounts, approvals, payees and original route verified?}

@@ -25,8 +25,16 @@ export async function localLedgers(tx: Prisma.TransactionClient, ids: string[]) 
     LEFT JOIN (
       SELECT d.batch_id, jsonb_agg(jsonb_build_object(
         'kind', split_part(d.posting_key, ':', 1), 'claim', c.id
-      ) ORDER BY d.posting_key) AS items
+      ) || CASE
+        WHEN p.kind='PAYMENT_SETTLED' AND p.bank_ref IS NULL
+          THEN '{"gap":"SETTLEMENT_REFERENCE"}'::jsonb
+        WHEN d.posting_key='FUNDING_RECEIVED:' || d.batch_id::text AND EXISTS (
+          SELECT FROM local_events e JOIN local_claims member ON member.id=e.claim_id
+          WHERE member.batch_id=d.batch_id AND e.action='FUNDING_SHORTFALL' AND e.actor_id IS NULL
+        ) THEN '{"gap":"SHORTFALL_ACTOR"}'::jsonb
+        ELSE '{}'::jsonb END ORDER BY d.posting_key) AS items
       FROM local_ledger_discrepancies d
+      LEFT JOIN local_ledger_entries p ON p.batch_id=d.batch_id AND p.posting_key=d.posting_key
       LEFT JOIN local_claims c ON c.batch_id=d.batch_id
         AND c.id::text=split_part(d.posting_key, ':', 2)
       WHERE d.batch_id=ANY(${ids}::uuid[]) GROUP BY d.batch_id

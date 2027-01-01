@@ -44,6 +44,17 @@ export function scheduleQueueItem(row: Row): {
     return { state: 'Waiting', next: 'Operations must recheck the original 837 · Payment held' };
   if (row.reason === 'VERIFY_PROVIDER_HISTORY' || row.reason === 'VERIFY_CODING_HISTORY' || row.reason === 'VERIFY_VOID_HISTORY' || row.reason === 'VERIFY_DISPUTE_HISTORY')
     return { state: 'Waiting', next: 'Operations review needed · Payment held' };
+  const contact = row.rosterContact ?? row.termsContact;
+  if (row.outcome === 'REQUEST_EVIDENCE' && contact) {
+    const subject = row.rosterContact ? 'roster' : 'signed terms';
+    if (contact.state === 'NEW') return {state:'Review', next:'Prepare the '+subject+' request'};
+    if (contact.state === 'DRAFT') return {state:'Review', next:'Continue the '+subject+' draft'};
+    if (contact.delivery === 'REPLY') return {state:'Review', next:'Verify the '+subject+' reply'};
+    if (!contact.secureFollowup && (contact.delivery === 'BOUNCED' || contact.delivery === 'UNKNOWN'))
+      return {state:'Waiting', next:'Integration is checking delivery'};
+    if (contact.state === 'SUBMITTED' && !contact.delivery)
+      return {state:'Waiting', next:'Await delivery confirmation'};
+  }
   if (row.participation) {
     if (row.outcome) return { state: 'Waiting', next: 'Await a revised roster from the source' };
     return {

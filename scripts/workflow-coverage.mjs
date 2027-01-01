@@ -1,6 +1,7 @@
+import { workflowIndex } from './workflow-index.mjs';
 import { keys as decisions } from './analysis/guided.mjs';
 import assert from 'node:assert/strict';
-import { readdir } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import {
   recoveryActions, TimelineRequest, PostingAuditRequest, EnrollmentCommand, serviceSteps, ReportRequest, Certification, postingOutcomes,
   LabEvent, LocalCommand,
@@ -89,3 +90,5 @@ for (const file of await readdir('docs/workflows')) {
 }
 for (const item of items) console.log(item.id, item.revision, item.approval ? 'approved' : 'pending');
 console.log(items.length + ' diagrams cover ' + actual.length + ' actions, routes and cases.');
+assert.ok(await readFile('docs/WORKFLOW_INDEX.md', 'utf8') === workflowIndex(items),
+  'Workflow index is stale. Run npm run inventory and review the changes.');

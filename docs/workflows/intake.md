@@ -30,8 +30,41 @@ PIN -->|Verified| C{Valid interchange and controls?}
 BA -->|Temporary failure| BB[Record error and retry the same verified receipt]
 BB --> BQ
 BA -->|Source changed or duplicate| BC[Quarantine reference for Operations review]
+BC -->|Managed Operations report| REPORT{Assigned receipt, ordinal, group, history and archive verified?}
+REPORT -->|No| WITHHELD[Show withheld count only. Operations verifies source]
+REPORT -->|Yes| GROUPED[Group by employer, partner, receipt, level, position and cause]
+GROUPED -->|Exact resend| RESEND[Integration checks original processing. No second claim]
+GROUPED -->|Reused control| REUSED[Integration verifies the changed file needs a new control]
+REUSED --> RESENDPAIR{One assigned later receipt with fresh control and identical claim data?}
+RESENDPAIR -->|Verified pair| NEWRECEIPT[Inspect replacement intake. Preserve original rejection]
+RESENDPAIR -->|Missing or disputed| DISPUTED[Integration verifies correction independently. Do not infer acceptance]
+REUSED --> PROOF{Managed test TA1 rejection matches source and publication record?}
+PROOF -->|No| UNKNOWN[Integration verifies response. No blind retry]
+PROOF -->|Yes| PICKUP{Separate test pickup matches publication and time?}
+PICKUP -->|No| PUBLISHED[Show test publication. Integration checks pickup]
+PICKUP -->|Yes| COLLECTED[Show verified test pickup. Original stays rejected]
 C -->|No| D[Quarantine and record rejection]
-D --> E[Correct source and submit a new linked file]
+D --> RJ{Integration checks original receipt and rejection}
+RJ -->|Exact duplicate| DUPCHECK[Keep rejected. Refer disputed evidence internally]
+RJ -->|Invalid header or reused control| ADVICE{Integration selects Escalate}
+ADVICE -->|Current verified AI finding| ROUTE{Human reviews route}
+ADVICE -->|Manual or unavailable| ROUTE
+ADVICE -->|Evidence or access changed| RELOAD[Refresh and recheck scope]
+ROUTE -->|Unclear records| OPSCHECK
+ROUTE -->|Confirmed correction| FTDRAFT[Select header repair or reused ISA13 template. Include verified receipt and TA1 evidence]
+FTDRAFT -->|Reused control| FTCOMPARE[Identify rejected CLM01, GS06 and ST02. Compare receipt times and file fingerprints]
+FTCOMPARE --> EXT[Prepare FinThrive draft. Record reference only after secure contact]
+FTDRAFT -->|Invalid header| EXT
+RJ -->|Evidence disputed| OPSCHECK[Operations verifies original records]
+DUPCHECK -->|Disputed| OPSCHECK
+EXT -->|Reply reference| CORRESP{Integration matches sender, organization and request?}
+CORRESP -->|Confirmed match| OPSCHECK
+CORRESP -->|Incomplete or conflicting| LEADCHECK
+EXT -->|Overdue| LEADCHECK[Escalate to Operations lead]
+OPSCHECK -->|Unresolved| LEADCHECK
+LEADCHECK -->|Return evidence to Integration| RJ
+OPSCHECK -->|Validated correction required| E[Correct source and submit a new linked file]
+E --> A
 C -->|Yes| REV{Managed schedule still matches the quarantine check at evaluation?}
 REV -->|Changed| BB
 REV -->|Same or unmanaged| F[Check transaction syntax and identify claims]
@@ -127,3 +160,9 @@ REPLAY -->|Yes| LINK[Operations checks linked references and replay start before
 ```
 
 A local pricing retry keeps its original receipt, attempt count and due time across restarts. Active leases remain with their worker. Once a lease expires or a retry becomes due, the oldest eligible run takes priority again. Dead letters still require a recorded hold. The pending list includes delayed runs. Partner exchanges retain their separate run selection.
+
+## Managed intake report
+
+In the managed administrator workspace, open **Intake exceptions → Review rejected files**. Each interchange lists only claim positions assigned to the current employer. The received time belongs to that receipt. The first sender’s receipt, patient details and unrelated positions stay out of the report. Repeated control numbers never serve as grouping keys.
+
+The current report covers archived resends and reused interchange controls. It runs on demand and does not publish a response. Registration alone does not establish acknowledgment. Group, transaction and individual claim rejection reporting, linked correction tracking and report distribution remain separate work.

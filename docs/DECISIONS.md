@@ -1,5 +1,7 @@
 # Decisions, blockers and source questions
 
+[Phase 8 exchange evidence and open decisions](PHASE_08.md) · December 31, 2026
+
 [Delivery lanes and ticket map](SCOPE_LANES.md) · Engineering work can proceed with isolated fixtures. Partner decisions and production authorization remain open.
 
 Richard confirmed the local integration direction on December 16, 2026. The production decisions below remain open unless explicitly resolved. Source defaults are provisional requirements, not recorded approvals. Named people below come from the source; proposed technical owners are marked as such. Record the decision date, actual approver, evidence link, affected packages and changed requirements when resolving an entry.

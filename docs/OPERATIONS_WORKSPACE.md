@@ -6,6 +6,33 @@ Use the main header to change workspaces. On narrow screens, open the workspace 
 
 Open **Settings → Developer tools → Local claims** to manage synthetic runs.
 
+## Reviewing a held claim
+
+For a reviewer hold such as a missing fee schedule entry, choose **Review exception**. When guidance is available, inspect the evidence before confirming the proposed handoff. With guidance disabled, the same button opens the manual review form. **Review options** groups the manual switch and exception records where available. Returning from specialist review keeps the underlying hold until the evidence supports a disposition.
+
+## Approval referrals
+
+Open **Operations → Flagged for Operations** to see unresolved approval audits that Finance has handed off, oldest first. Each row shows the claim, run and referral time. Finance can also open **View Operations queue** from the flagged claim. Viewing the queue does not grant review permissions.
+
+Select the claim as Operations and choose **Locate signed records**. Compare the original actor, revision and time for each missing handoff.
+
+- **Original records located** opens **Prepare verification request**. Choose **Flag for audit administrator** to record the internal handoff. Once the audit administrator confirms correction, recheck the records.
+- **Missing or conflicting records** opens **Flag for Operations lead** for a decision on a new review. A draft does not send a message or clear a hold.
+
+Refresh the queue after correction. The referral leaves the queue when the approval audit passes. Separate bank and remittance exceptions still require their own checks.
+
+### Batch reservations
+
+Open **Review batch evidence** to compare the selected claim with the other reservations on the same trace. A mismatch elsewhere in the batch can block a matching claim. Finance can flag an unresolved batch for Operations. Operations can escalate missing records to the lead. A handoff records ownership for this claim revision and leaves the ledger untouched. Once the source is corrected, refresh to verify the entire batch. Keep the audit history and respect any separate approval hold.
+
+## Exchange evidence holds
+
+Integration opens **Resolution paths** for the failed check. Start with the receipt, revision and signed records. For an original 837 mismatch, compare the archive with the parsed claim before requesting a correction. Preserve both versions. Operations investigates internal archive discrepancies.
+
+For **Verify 999 acceptance**, use the outbound 835 reference, publication time, inbound reply, reply time and acceptance event. A 999 sent at intake acknowledges a different transaction. It cannot establish that FinThrive accepted the 835. Keep independent Finance findings open until verified.
+
+Use **Need records from FinThrive** only if the internal review cannot establish the missing evidence. The draft asks for confirmation and preserves the existing transaction. Copying it neither contacts FinThrive nor triggers replay. After receiving evidence, match the original controls and recheck the affected record. Escalate contradictory evidence to the Integration lead.
+
 ## Finance payment runs
 
 Open Finance and choose a funded local run. **Payment runs → Select claims** shows approved unpaid items on supported local routes. Compare the obligations and remaining balance, then review the selection. After reservation, **Review release** opens the saved group. Follow any claim link to check payout and remittance evidence. Use [the Finance walkthrough](PAYMENT_REHEARSAL.md#selected-finance-runs) for recovery steps. Stripe payments retain individual controls.

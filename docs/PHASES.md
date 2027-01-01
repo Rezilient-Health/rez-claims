@@ -1,5 +1,13 @@
 # Phase plan
 
+**December 31 · RP-1804 · Phase 8 · internal validation**
+
+[Phase 8 evidence, owner decisions and next steps](PHASE_08.md)
+
+The [workflow index](WORKFLOW_INDEX.md) tracks the implemented routes. The [intake flow](workflows/intake.md) separates quarantine, test publication, pickup and control-only resubmission. Keep urgent employer inquiries independent of batch rejection handling. Validate the original and replacement separately.
+
+Verify [communications](CORRESPONDENCE.md) by employer and role, including disabled routes, unmatched receipts, duplicate prevention and manual fallback. Keep external delivery separate from FinThrive file exchange and acceptance.
+
 **December 31 · RP-1750 · Finance payment runs · in progress**
 
 [Employer funding #496](https://github.com/Rezilient-Health/rez-claims/pull/496) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52929359425) at `0edaedf6`. The [Finance run walkthrough](PAYMENT_REHEARSAL.md#selected-finance-runs) covers separate reservation and release, original destinations, individual recovery and the offline five-claim exercise. Stripe sandbox funding, transfer and connected payout still require scoped evidence and user action. Partner pickup and posting remain separate checks.

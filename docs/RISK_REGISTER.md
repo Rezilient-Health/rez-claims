@@ -1,5 +1,7 @@
 # WakeMed claims risk register
 
+[Phase 8 exchange evidence and open decisions](PHASE_08.md) · December 31, 2026
+
 [Delivery lanes and ticket map](SCOPE_LANES.md) · Engineering work can proceed with isolated fixtures. Partner decisions and production authorization remain open.
 
 December 21, 2026 · [Scope review](SCOPE_REVIEW.md) · [Decision log](DECISIONS.md) · [Exchange evidence](EDI_EXCHANGE_DRAFT.md)

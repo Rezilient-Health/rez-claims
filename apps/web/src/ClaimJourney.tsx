@@ -1,5 +1,5 @@
 import { patientLinkGuidance } from './PatientLinkEvidence.js';
-import { localLedgerHold } from './claimTasks.js';
+import { localLedgerHold, exchangeReview, duplicateClosed } from './claimTasks.js';
 import { payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import { traceBlocked } from './ReservationGroups.js';
@@ -79,6 +79,10 @@ export function journey(c: Claim, b: Batch) {
     ...(b.trigger === 'SETTLEMENT' ? [] : [settle]),
     ['Reconcile', finished],
   ];
+  if (duplicateClosed(c) && !blocked && !failed && !c.bankIssue && !c.approvalAuditIssue)
+    return {steps:[...steps.slice(0,2),['Duplicate confirmed',true] as const],current:-1,
+      title:'Duplicate review complete',next:'The duplicate remains rejected. No payment or 835 is due for this submission.',
+      finished:true,paused:false};
   const current = steps.findIndex((x) => !x[1]);
   const reason = c.reasons[0] ?? '';
   function guide(): [string, string] {
@@ -112,6 +116,8 @@ export function journey(c: Claim, b: Batch) {
         issues.length > 1 ? 'Reference data needs verification' : label(issues[0]!),
         issues.map((reason) => notes[reason]?.[2]).join(' '),
       ];
+    if (blocked && exchangeReview(c,'Verify reservation evidence')?.current)
+      return ['Check reservation evidence', 'Operations must verify the original batch before Finance can continue.'];
     if (blocked)
       return [
         'Finance review required',

@@ -21,6 +21,17 @@ O -->|No| O5[Show unknown team wait and flag incomplete timing]
 D -->|Approval timing| T1{Every approved claim has a receipt and subsequent or simultaneous approval?}
 T1 -->|Yes| T2[Show mean time to approval]
 T1 -->|No| T3[Withhold the affected mean in the report and daily CSV]
+D -->|Payment transactions| TX{Finance or Operations admin access?}
+TX -->|No| C
+TX -->|Yes| TXOWNER{Reservation has a recorded organization?}
+TXOWNER -->|Yes| TXSNAP[Use the original allocation and payment connection]
+TXOWNER -->|No| TXUNKNOWN[Show unverified separately. Never substitute current enrollment]
+TXSNAP --> TXRANGE[Filter organization, payment stage and UTC processing dates]
+TXUNKNOWN --> TXRANGE
+TXRANGE --> TXMATCH{Ledger balances and selected postings agree?}
+TXMATCH -->|No| STOP
+TXMATCH -->|Yes| TXNET[Count settlement less returns. Keep reservations and initiation separate]
+TXNET --> TXDOWNLOAD[Recheck permissions and matching rows before internal CSV download]
 D -->|Finance| F[Count blocked claims once and show concurrent bank and 835 issues separately]
 F --> AMOUNTS{Payment evidence complete and each approval within billed charges?}
 AMOUNTS -->|No| PAUSE[Withhold totals and daily export until verified]

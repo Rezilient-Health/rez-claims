@@ -140,6 +140,18 @@ await browserSandbox((lab) =>
       await region.getByText(/locate the original 999/).waitFor();
       assert.equal(await region.getByText('Missing', { exact: true }).count(), 2);
       await checkPhonePanel(page, region);
+      await page.goto(origin + '/runs?batch=' + batch + '&claim=' + id);
+      const task = page.getByRole('group',{name:'Remittance responsibility'});
+      await task.getByRole('button',{name:'Resolution paths'}).click();
+      const paths = page.getByRole('dialog',{name:'Resolution paths'});
+      await paths.getByText('Expected inbound reply · 999 accepted').waitFor();
+      await paths.getByText('Recorded reply · Missing').waitFor();
+      await paths.getByText('Acceptance event · Missing').waitFor();
+      assert.equal(await paths.getByText(/999 · Sent|Prepare FinThrive/).count(),0);
+      await paths.getByText('Need records from FinThrive').click();
+      await paths.getByText('Prepare FinThrive follow-up').click();
+      assert.match(await paths.getByLabel('Draft for FinThrive').inputValue(), /Do not retransmit/);
+      await paths.getByRole('button',{name:'Close'}).click();
       for (const team of ['finance', 'admin']) {
         await page.goto(origin + '/?team=' + team);
         const row = page.getByRole('row').filter({ hasText: id.slice(0, 8).toUpperCase() });
@@ -185,3 +197,8 @@ await browserSandbox((lab) =>
     }
   }),
 );
+
+if (process.argv.includes('--restore')) {
+  await import('./exchange-referral-browser.mjs');
+  await import('./reservation-referral-browser.mjs');
+}

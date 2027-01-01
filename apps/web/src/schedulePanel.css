@@ -282,3 +282,25 @@
 .schedule-inbox .schedule-row time { white-space: nowrap; }
 .payee-parties dt { color: #425f7c; font-size: 13px; }
 .payee-parties dd { margin: 3px 0 0; font-weight: 600; }
+.schedule-inbox .evidence-draft { min-width: 0; overflow-wrap: anywhere; }
+.schedule-inbox .evidence-draft summary { cursor: pointer; color: #1749be; padding: 12px 0; }
+.schedule-inbox .coding-request .evidence-draft[open] > :not(summary) { display: block; margin-top: 12px; }
+.schedule-inbox .coding-request .evidence-draft[open] label.schedule-check { display: flex; }
+.schedule-inbox .coding-request .evidence-draft select { width: 100%; min-height: 44px; }
+.schedule-inbox .coding-request label > select { display:block; width:100%; min-height:44px; margin-top:4px; }
+
+.receipt-queue .coding-request { margin-top:12px; }
+@media (min-width: 760px) {
+  .receipt-queue .coding-request { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px 24px; }
+  .receipt-queue .coding-request > * { grid-column:1; }
+  .receipt-queue .coding-request > label:not(:first-child),
+  .receipt-queue .coding-request > button,
+  .receipt-queue .coding-request > small:last-child { grid-column:2; }
+  .receipt-queue .coding-request { grid-auto-flow:row dense; }
+}
+.communication-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.schedule-inbox .communication-route button { max-width:320px; }
+@media (max-width: 520px) {
+  .communication-heading button { width:100%; }
+  .schedule-inbox .communication-route button { max-width:none; }
+}

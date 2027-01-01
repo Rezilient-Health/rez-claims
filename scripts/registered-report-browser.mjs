@@ -71,6 +71,12 @@ await browserSandbox((lab) =>
         'finance',
       );
     }
+    const transactions = (await store.overview(false, true, true)).transactions;
+    assert.deepEqual(transactions.map(t=>t.kind).sort(),['PAYMENT_INITIATED','PAYMENT_RESERVED','PAYMENT_SETTLED']);
+    assert.ok(transactions.every(t=>t.claim===id && t.cents===12500 && t.groupId==='SYN-A' &&
+      t.attribution==='coverage' && t.receipt && t.schedule && t.remittance && !t.discrepancy));
+    assert.equal((await store.overview(true)).transactions, undefined);
+    await assert.rejects(lab.db.query("UPDATE local_transaction_owners SET employer_group='SYN-B'"));
     const receipts = createReceiptStore(lab.url);
     const submission = sample('professional').submission;
     const third = (await store.list(undefined, outside))[0].claims.find(c => c.id === rows[2].id);

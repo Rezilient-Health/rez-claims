@@ -1,4 +1,7 @@
-import { financeOrganizations } from '@rez-claims/contracts';
+import { StripeSummary } from './StripeSummary.js';
+import { duplicateClosed, approvalRoute, exchangeReview, issueName, referralLabel, referralStatus } from './claimTasks.js';
+import { TransactionHistory } from './TransactionHistory.js';
+import { transactionOwner, financeOrganizations } from '@rez-claims/contracts';
 import { FinanceSelection } from './FinanceSelection.js';
 import { PayerFunding } from './PayerFunding.js';
 import { Queue } from './Queue.js';
@@ -15,7 +18,7 @@ import { ReviewTabs, DemoSetting, OperationsTeams, workspaceTitle, teamView, tea
 import { useContext, useEffect, useMemo, type MutableRefObject } from 'react';
 import { PayeePanel } from './PayeePanel.js';
 import { ServiceMonitor } from './ServiceMonitor.js';
-import { SchedulePanel } from './SchedulePanel.js';
+import { ScheduleEnabled, SchedulePanel } from './SchedulePanel.js';
 import { WorkflowLibrary } from './WorkflowLibrary.js';
 import { ReviewLab } from './ReviewAnalysis.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
@@ -278,8 +281,20 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   });
   const data = index.data;
   const rows = data?.rows ?? [];
+  const referrals = tab !== 'Overview' ? [] : rows.flatMap(row => {
+    const followUp = approvalRoute(row);
+    const items = row.approvalAuditIssue && row.auditReferredAt
+      ? [{row, at:followUp?.at ?? row.auditReferredAt, label:'Review approval evidence',
+          from:followUp ? referralStatus[followUp.stage] : 'Flagged by Finance'}] : [];
+    if (row.exchangeReferrals?.length) for (const task of claimTasks(row)) {
+      const step = task.operationsReferral && exchangeReview(row,task.title)?.current;
+      if (step) items.push({row, at:step.at, label:issueName[step.issue], from:referralLabel(step)});
+    }
+    return items;
+  }).sort((a,b) => Date.parse(a.at) - Date.parse(b.at));
   const mixed = useMixedAssignments(data?.role);
   const mixedCount = mixed.allowed && mixed.query.isSuccess ? mixed.query.data.rows.length : 0;
+  const managedConnections=useContext(ScheduleEnabled) && data?.role==='admin';
   const connectionPage = tab === 'Settings' && params.get('section') === 'payments' && paymentIntegrations &&
     (requestedView === 'Integration' || requestedView === 'Finance') &&
     (data?.role === 'admin' || (data?.role === 'finance' && !simulation));
@@ -312,7 +327,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     if (paymentFocus) document.querySelector<HTMLElement>('.claim-payment')?.focus();
   }, [paymentFocus, location.key]);
   const requestedRun = params.get('run');
-  const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
+  const paid = (r: CaseRow) => r.claim === 'APPROVED' && !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
   const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const financeHome = tab === 'Payments' && !paymentFocus && !requestedRun && requestedView === 'Finance';
   const organizations = financeOrganizations(financeHome ? rows : [],
@@ -485,7 +500,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       row.pendingReply || row.serviceWork || row.responseIssue ||
       row.acknowledgmentIssue ||
       row.referenceIssues?.length ||
-      exception(row),
+      (!duplicateClosed(row) && exception(row)),
   );
   const age = (r: CaseRow) => Math.max(0, Math.floor((Date.now() - Date.parse(r.at)) / 3600000));
   const days = Array.from({ length: 7 }, (_, i) =>
@@ -602,12 +617,29 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     params.getAll('run').length === 1 && info?.id === requestedRun ? requestedRun : '');
   const integrationAudit = params.get('section') === 'integration' && !requestedRun && !params.get('claim');
   const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
+  const latest = new Map(data.transactions?.slice().reverse().map(t=>[t.claim,t]));
+  const showHistory = (financeHome || tab==='Overview') && params.get('history')==='payments';
+  const historyLink = data.transactions && <Link className="claim-button" to={'/operations?'+destination({
+    tab,history:'payments', ...(org?{organization:org,txOrg:org}:{}),
+  })}>Payment transactions</Link>;
+  const stripeSummary = checkSetup && (role==='finance'||role==='admin');
+  const stripePanel = (stripeSummary || financeHome) && <StripeSummary key={tab+org+stripeSummary}
+    connected={stripeSummary} finance={financeHome} rows={rows.filter(inScope)}
+    board={board.data?.rows ?? []} entries={data.transactions}
+    unavailable={stale || (stripeSummary && !board.isSuccess)} />;
   const metrics = [
-    ['Received today', String(volumes[0]), 'Claims'],
-    ['Approved unpaid', sum(outstanding), 'Payments'],
-    ['Exceptions', String(issues.length), 'Exceptions'],
-    ['Net settled', sum(rows.filter(paid)), 'Payments'],
-  ] as const;
+    {id:'received', title:'Received today', items:rows.filter(r=>r.at.startsWith(days[0]!)), cash:false},
+    {id:'unpaid', title:'Approved unpaid', items:outstanding, cash:true},
+    {id:'exceptions', title:'Exceptions', items:issues, cash:false},
+    {id:'settled', title:'Net settled', items:rows.filter(paid), cash:true},
+  ];
+  const metric = metrics.find(item=>item.id===params.get('metric'));
+  const metricValue = (item:typeof metrics[number])=>item.cash ? sum(item.items) : String(item.items.length);
+  const metricPath = (id:string, index=0) => '/operations?' + destination({
+    tab:'Overview', metric:id, ...(index ? {page:String(index+1)} : {}),
+  });
+  const lastMetricPage = Math.max(0, Math.ceil((metric?.items.length ?? 0)/12)-1);
+  const metricPage = Math.min(lastMetricPage,Math.max(0, Math.floor(Number(params.get('page')) || 1)-1));
   const visibleTabs = tabs.filter(
     (t) =>
       (t !== 'Audit' || mayAudit) &&
@@ -675,6 +707,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           </div>
         </div>
       )}
+      {financeHome && role==='finance' && <SchedulePanel role={role}/>}
+      {tab === 'Claims' && view === 'Integration' && <SchedulePanel role={role} integration={!requestedRun}/>}
       {checkSetup && board.isError && <p role="alert">Payment routing unavailable. Refresh before reviewing queue ownership.</p>}
       {!stale && !requestedRun && (tab === 'Claims' || tab === 'Payments') && setupItems.length > 0 &&
         <section className="panel connection-holds" aria-label="Payment connection queue">
@@ -733,21 +767,63 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           <p role="alert">Patient history requires registry access.</p>
         ))}
       {tab === 'Activity' && <Queue activity role={role} />}
-      {tab === 'Overview' && (
+      {showHistory && (data.transactions && !stale ?
+        <TransactionHistory entries={data.transactions} claims={rows} refresh={()=>void index.refetch()} /> :
+        <p role="alert">Payment history unavailable. Check access and refresh.</p>)}
+      {tab === 'Overview' && !showHistory && (
         <>
-          <div className="cards">
-            {metrics.map(([label, value, to], i) => (
-              <Link className={'card tone' + [1, 0, 2, 3][i]} key={label} to={path(to)}>
+          {!metric && <section className="panel" aria-label="Operations work queue" id="referrals">
+            <div className="op-line"><h2>Flagged for Operations{!stale && ' · ' + referrals.length}</h2>{historyLink}</div>
+            {stale ? <p>Refresh to verify outstanding referrals.</p> : !referrals.length
+              ? <p>No referrals awaiting Operations.</p>
+              : <div className="operations-claims">
+                {referrals.map(({row,at,label,from}) => <ClaimEvent key={row.id+label} row={row} at={at}>
+                  <span className="claim-event-title">{label}</span>
+                  <span className="claim-event-work">{from} · {row.type} · Run {short(row.batch)}</span>
+                </ClaimEvent>)}
+              </div>}
+          </section>}
+          {!metric && stripePanel}
+          <h3 className="ledger-scope">All claim records <small>Includes local test runs and settlements pending audit</small></h3>
+          <div className="cards overview-metrics">
+            {metrics.map((item, i) => (
+              <Link className={'card tone' + [1, 0, 2, 3][i]} key={item.id} to={metricPath(item.id)}
+                aria-current={metric===item ? 'page' : undefined}>
                 <span className="tile">
                   <Icon name={i === 3 ? 'Reviewed' : i === 0 ? 'file' : 'history'} />
                 </span>
-                <span>
-                  {label}
-                  <b>{value}</b>
-                </span>
+                <span>{item.title}<b>{stale ? 'Unavailable' : metricValue(item)}</b></span>
               </Link>
             ))}
           </div>
+          {metric ? <section className="panel metric-results" aria-label={metric.title}>
+            <div className="tools">
+              <h2>{metric.title}{!stale && <> · {metric.items.length} {metric.items.length===1?'claim':'claims'}
+                {metric.cash && ' · '+metricValue(metric)}{metric.id==='received' && ' · '+days[0]+' UTC'}</>}</h2>
+              <Link className="claim-button" to={path('Overview')}>Back to overview</Link>
+            </div>
+            {stale ? <p role="alert">Refresh to verify these claims.</p> : !metric.items.length ?
+              <p>No matching claims.</p> : <>
+              {metric.items.slice(metricPage*12,metricPage*12+12).map(r=>{
+                const posting = metric.cash ? latest.get(r.id) : undefined;
+                const owner = posting ? transactionOwner(posting).label : r.groupName || r.coverageLabel;
+                return <ClaimEvent key={r.id} row={r} at={posting?.processedAt ?? r.at}
+                  dateLabel={posting ? 'Processed ' : 'Received '}>
+                  <span className="claim-event-title">{r.type ?? 'Invalid file'} · {metric.id==='exceptions'
+                    ? reasons(r).map(label).join(' · ') || tasksFor(r).map(t=>t.title).join(' · ') || human(r.claim)
+                    : metric.cash ? (r.returned?'Returned':r.payment==='NONE'?'Awaiting reservation':human(r.payment))
+                    : human(r.claim)}</span>
+                  <span className="claim-event-meta">Run {short(r.batch)}{owner ? ' · '+owner : ''}</span>
+                  {metric.cash && <span className="metric-amount">{r.amount===null?'Amount unavailable':money(r.amount)}</span>}
+                </ClaimEvent>
+              })}
+              {lastMetricPage>0 && <nav aria-label="Claim pages" className="metric-pages">
+                {metricPage>0 && <Link className="claim-button" to={metricPath(metric.id,metricPage-1)}>Previous</Link>}
+                <span>Page {metricPage+1} of {lastMetricPage+1}</span>
+                {metricPage<lastMetricPage && <Link className="claim-button" to={metricPath(metric.id,metricPage+1)}>Next</Link>}
+              </nav>}
+            </>}
+          </section> : <>
           {monitor && <ServiceMonitor />}
           {data.processing && <Processing data={data} send={send} disabled={!can('schedule')} />}
           <div className="op-grid">
@@ -801,6 +877,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
               </Link>
             ))}
           </section>
+          </>}
         </>
       )}
       {tab === 'Files' && simulation && !focus && <MixedReceipt />}
@@ -1520,14 +1597,14 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           )}
         </section>
       )}
-      {tab === 'Payments' && !paymentFocus && (
+      {tab === 'Payments' && !paymentFocus && !showHistory && (
         <>
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
           {financeHome ? <>
             <div className="finance-toolbar">
-              <h2>Claims &amp; funding</h2>
+              <h2>Claims &amp; funding</h2>{historyLink}
               <select aria-label="Finance organization" value={org}
                 onChange={e => navigate(e.target.value ? {tab,organization:e.target.value} : {tab})}>
                 <option value="">All organizations</option>
@@ -1550,6 +1627,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
               {(simulation || paymentIntegrations) && role === 'finance' &&
                 <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">{simulation ? 'Payment integrations' : 'Connections setup'}</Link>}
             </div>
+            {stripePanel}
             <div className="cash-ledger">
               {checkSetup && !board.isSuccess ? <p>Checking funding source…</p> :
                 !org && checkSetup ? null :
@@ -1890,7 +1968,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
         </>
       )}
       {tab==='Reference data' && role==='admin' && <SchedulePanel controls role={role}/>}
-      {tab === 'Claims' && <SchedulePanel role={role}/>}
+      {tab === 'Claims' && view !== 'Integration' && <SchedulePanel role={role}/>}
       {tab === 'Reference data' &&
         (versions.data ? (
           <ReferenceAdmin
@@ -2019,6 +2097,9 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <PlanManager role={role} />}
+      {connectionPage && managedConnections && <nav className="settings-sections" aria-label="Connections">
+        <Link className="claim-button" to="/operations?tab=Settings&section=communications&view=Integration">Communications</Link>
+      </nav>}
       {connectionPage && (role === 'admin' || role === 'finance') && <PaymentIntegrations role={role}
         hold={activeHold?.connection === targetConnection ? activeHold : undefined} />}
       {tab === 'Settings' && !connectionPage && (
@@ -2033,11 +2114,13 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
   const [params, navigate] = useSearchParams();
+  const communications=useContext(ScheduleEnabled) && data.role==='admin';
   const sections = [
     ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
     ...(allowed(data.role, 'register_employer') ? [{ id: 'onboarding', name: 'Organization onboarding' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
+    ...(communications ? [{id:'communications',name:'Communications'}] : []),
     { id: 'developer', name: 'Developer tools' },
     ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: sandboxFinance ? 'Payment integrations' : 'Connections setup' }] : []),
     ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
@@ -2070,7 +2153,8 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
     {active.id === 'payments' && sandboxFinance && <SandboxPaymentSettings directTest={directTest} />}
     {active.id === 'payments' && !sandboxFinance && paymentIntegrations && (data.role === 'finance' || data.role === 'admin') &&
       <PaymentIntegrations role={data.role} />}
-    <div hidden={active.id === 'developer' || active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
+    {active.id==='communications' && communications && <SchedulePanel role={data.role} communications/>}
+    <div hidden={active.id === 'communications' || active.id === 'developer' || active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;

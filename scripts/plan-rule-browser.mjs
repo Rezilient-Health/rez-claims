@@ -221,7 +221,7 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     assert.ok(await button('Save and keep on hold').isDisabled());
     await page.locator('button.review-path').click();
     await page.getByText(/Source · Member cost share/).waitFor();
-    assert.equal(await button('Investigate with AI').count(),0);
+    assert.equal(await page.locator('.ai-launch').count(),0);
     if(process.env.PLAN_SHOTS) await page.getByRole('region',{name:'Zero payment resolution'}).screenshot({path:process.env.PLAN_SHOTS+'evidence.png'});
     await page.getByLabel('I reviewed the findings.').check();
     await button('Save and keep on hold').click();
@@ -358,7 +358,7 @@ await browserSandbox(lab => stage(lab, 5, async ({store, ids}) => {
     const finding = price.getByLabel('Pricing finding');
     await price.getByText('Difference · $125.00').waitFor();
     await price.getByText('Suggested check').waitFor();
-    assert.equal(await button('Investigate with AI').count(),0);
+    assert.equal(await page.locator('.ai-launch').count(),0);
     for (const width of [1440,768,390,320]) {
       await page.setViewportSize({width,height:900});
       if(width===768) await button('Claim actions').click();

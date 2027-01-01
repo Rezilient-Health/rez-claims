@@ -1,5 +1,7 @@
 # Claims build goal
 
+[Phase 8 exchange evidence and open decisions](PHASE_08.md) · December 31, 2026
+
 [Platform readiness and acceptance evidence](PLATFORM_READINESS.md)
 
 [Scenario inventory](SCENARIO_INVENTORY.md) · 1.2 local coverage includes synthetic comparisons and manual alternatives. Approval remains open.
