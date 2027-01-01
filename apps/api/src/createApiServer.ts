@@ -534,6 +534,8 @@ export function createApiServer(
         let command:ScheduleCommand;
         try{command=ScheduleCommand.parse(JSON.parse(body));}
         catch{return send(400,{error:'invalid_request'});}
+        if(['SUBMIT_TEST_REQUEST','SAVE_CONTACT_DRAFT','RECORD_SECURE_REQUEST'].includes(command.action) && role!=='reviewer')
+          return send(403,{error:'permission_denied'});
         if((command.action==='CODING_REPLY'||command.action==='CLOSE_REQUEST')&&role!=='pricing')
           return send(403,{error:'permission_denied'});
         if(command.action==='ACTIVATE'&&role!=='admin')return send(403,{error:'permission_denied'});

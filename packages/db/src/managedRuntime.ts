@@ -85,6 +85,7 @@ export function managedRuntime(
   const workspace = tasks.workspace({
     profiles: config.profiles,
     finance: config.finance,
+    testMailbox: config.testMailbox,
     route: managedTestRoute,
     readVerifiedArchive: read,
     assignments,

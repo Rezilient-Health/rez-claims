@@ -1,3 +1,4 @@
+import { contactViews, recordContact } from './correspondence.js';
 import { checkStoredSource } from './lockedSchedule.js';
 import { invalidCodingHistory } from './codingHistory.js';
 import { compareAmendment } from './managedEvidence.js';
@@ -81,6 +82,7 @@ export type ScheduleHost = {
   sourceKey?: import('node:crypto').KeyObject | undefined;
   profiles: readonly unknown[];
   finance?: ManagedSettings['finance'];
+  testMailbox?: ManagedSettings['testMailbox'];
   assignments?: ReadonlyMap<string, ManagedSettings['receipts'][number]>;
   route: ClaimRoute;
   readVerifiedArchive: (hash: string) => Promise<Uint8Array | null | undefined>;
@@ -163,6 +165,43 @@ export function scheduleWorkspace(
  WHERE a.organization=${p.organization} AND a.employer_group=${p.group} AND a.revision<${p.revision}
  AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id AND n.ordinal=t.ordinal AND n.revision>t.revision)
  ORDER BY t.receipt_id,t.ordinal`;
+  }
+  async function contactCases(tx: Tx, p: ProcessingPolicy) {
+    // Project only signed, outstanding source questions into Claims Review.
+    // Pricing retains the task, its evidence and all write authority.
+    const sourceRequests = [];
+    const candidates = await tx.$queryRaw<Array<{
+      requestId: string; line: string; revision: number; correction: boolean;
+      responses: number; receipt: string; ordinal: number; archive: string; assignmentHash: string;
+    }>>`
+      SELECT (SELECT count(*)::integer FROM local_coding_events WHERE request_id=old.id) AS responses, old.id AS "requestId", old.evidence#>>'{rateEvidence,line}' AS line,
+        old.revision, t.receipt_id AS receipt, t.ordinal, f.sha256 AS archive,
+        t.evidence->>'assignmentHash' AS "assignmentHash",
+        COALESCE(event.result='CORRECTION_REQUIRED',false) AS correction
+      FROM local_schedule_tasks t
+      JOIN inbound_files f ON f.receipt_id=t.receipt_id AND f.sha256=t.evidence->>'archive'
+      JOIN local_schedule_tasks old ON old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal
+        AND old.revision<=t.revision
+      JOIN local_schedule_reviews r ON r.task_id=old.id AND r.outcome='SOURCE_CODING'
+      LEFT JOIN LATERAL (
+        SELECT result FROM local_coding_events WHERE request_id=old.id AND result<>'INCOMPLETE'
+        ORDER BY sequence DESC LIMIT 1
+      ) event ON true
+      WHERE t.policy_hash=${digest(p)} AND t.evidence->>'owner'='pricing'
+        AND t.evidence->>'organization'=${p.organization} AND t.evidence->>'group'=${p.group}
+        AND (event.result IS NULL OR event.result='CORRECTION_REQUIRED')
+        AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id
+          AND n.ordinal=t.ordinal AND n.revision>t.revision)
+      ORDER BY old.id`;
+    const invalid = await invalidCodingHistory(tx, p, candidates);
+    for (const {receipt, ordinal, archive, assignmentHash, ...request} of candidates) {
+      const key = receipt + '/' + ordinal;
+      const assignment = host.assignments?.get(key);
+      if (invalid.has(key) || !assignment || assignment.sha256 !== archive ||
+          digest(assignment) !== assignmentHash) continue;
+      sourceRequests.push(request);
+    }
+    return contactViews(tx, p, sourceRequests, host.testMailbox);
   }
   return {
     ...(host.finance && {payees:payeeWorkspace(db, host, profiles, host.finance, library)}),
@@ -497,42 +536,8 @@ export function scheduleWorkspace(
             row.data.followup = 'VERIFY_VOID_HISTORY';
           }
         }
-        // Project only signed, outstanding source questions into Claims Review.
-        // Pricing retains the task, its evidence and all write authority.
-        const sourceRequests = [];
-        if (p && employee.role === 'reviewer') {
-          const candidates = await tx.$queryRaw<Array<{
-            requestId: string; line: string; revision: number; correction: boolean;
-            receipt: string; ordinal: number; archive: string; assignmentHash: string;
-          }>>`
-            SELECT old.id AS "requestId", old.evidence#>>'{rateEvidence,line}' AS line,
-              old.revision, t.receipt_id AS receipt, t.ordinal, f.sha256 AS archive,
-              t.evidence->>'assignmentHash' AS "assignmentHash",
-              COALESCE(event.result='CORRECTION_REQUIRED',false) AS correction
-            FROM local_schedule_tasks t
-            JOIN inbound_files f ON f.receipt_id=t.receipt_id AND f.sha256=t.evidence->>'archive'
-            JOIN local_schedule_tasks old ON old.receipt_id=t.receipt_id AND old.ordinal=t.ordinal
-              AND old.revision<=t.revision
-            JOIN local_schedule_reviews r ON r.task_id=old.id AND r.outcome='SOURCE_CODING'
-            LEFT JOIN LATERAL (
-              SELECT result FROM local_coding_events WHERE request_id=old.id AND result<>'INCOMPLETE'
-              ORDER BY sequence DESC LIMIT 1
-            ) event ON true
-            WHERE t.policy_hash=${digest(p)} AND t.evidence->>'owner'='pricing'
-              AND t.evidence->>'organization'=${p.organization} AND t.evidence->>'group'=${p.group}
-              AND (event.result IS NULL OR event.result='CORRECTION_REQUIRED')
-              AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id
-                AND n.ordinal=t.ordinal AND n.revision>t.revision)
-            ORDER BY old.id`;
-          const invalid = await invalidCodingHistory(tx, p, candidates);
-          for (const {receipt, ordinal, archive, assignmentHash, ...request} of candidates) {
-            const key = receipt + '/' + ordinal;
-            const assignment = host.assignments?.get(key);
-            if (invalid.has(key) || !assignment || assignment.sha256 !== archive ||
-                digest(assignment) !== assignmentHash) continue;
-            sourceRequests.push(request);
-          }
-        }
+        const sourceRequests = p && employee.role === 'reviewer'
+          ? (await contactCases(tx,p)).map(c => c.view) : [];
         return ScheduleInbox.parse({
           ...(sourceRequests.length && {sourceRequests}),
           outstanding: p && employee.role === 'admin' ? (await stale(tx, p)).length : 0,
@@ -616,6 +621,16 @@ export function scheduleWorkspace(
     },
     async command(employee: EmployeeAudit, input: ScheduleCommand, authorized?: () => Promise<boolean>) {
       const cmd = ScheduleCommand.parse(input);
+      if (cmd.action === 'SUBMIT_TEST_REQUEST' || cmd.action === 'SAVE_CONTACT_DRAFT' || cmd.action === 'RECORD_SECURE_REQUEST') {
+        if (employee.role !== 'reviewer') throw Error('NOT_ALLOWED');
+        return scheduleTransaction(db, authorized, async tx => {
+          const p = await active(tx);
+          if (!p) throw Error('NO_POLICY');
+          const current = (await contactCases(tx,p)).find(c => c.view.requestId === cmd.requestId);
+          if (!current) throw Error('STALE_REVIEW');
+          await recordContact(tx,p,employee,current,cmd);
+        });
+      }
       if (cmd.action === 'ACTIVATE') {
         const profile = profiles.find((v) => digest(v) === cmd.fingerprint);
         if (employee.role !== 'admin' || !profile || profile.revision <= cmd.previous)

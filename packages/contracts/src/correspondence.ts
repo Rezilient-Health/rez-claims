@@ -1,0 +1,47 @@
+import { z } from 'zod';
+
+const key = z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/);
+const synthetic = z.string().regex(/^SYN-[A-Z0-9-]{4,36}$/);
+// References only. An address, raw message or credential is never a valid route.
+export const TestMailbox = z.strictObject({
+  mailbox: synthetic,
+  contacts: z.array(z.strictObject({
+    organization: key, group: key, recipient: synthetic,
+    partner: z.enum(['REVENUE_INTEGRITY','FINTHRIVE','ELIGIBILITY','RATE_OWNER','BANK']),
+    issue: z.enum(['CODING','SOURCE','DELIVERY','COVERAGE','TERMS','SETTLEMENT']),
+    from: z.iso.date(), through: z.iso.date(), approval: z.uuid(),
+  }).refine(c => c.from <= c.through)),
+});
+export type TestMailbox = z.infer<typeof TestMailbox>;
+
+export const contactOptions = ['STANDARD','INCLUDE_REFERENCE','REQUEST_TIMELINE'] as const;
+const option = z.enum(contactOptions);
+const common = {
+  requestId: z.uuid(), context: z.string().regex(/^[a-f0-9]{64}$/),
+  sequence: z.int().nonnegative(), option,
+};
+export const contactCommands = [
+  z.strictObject({...common, action:z.literal('SAVE_CONTACT_DRAFT')}),
+  z.strictObject({...common, action:z.literal('SUBMIT_TEST_REQUEST'), confirmed:z.literal(true)}),
+  z.strictObject({...common, action:z.literal('RECORD_SECURE_REQUEST'), confirmed:z.literal(true), reference:synthetic}),
+] as const;
+export type ContactCommand = z.infer<(typeof contactCommands)[number]>;
+
+export const ContactView = z.strictObject({
+  context: common.context, sequence: common.sequence, option,
+  recipient: synthetic.nullable(), state:z.enum(['NEW','DRAFT','SUBMITTED','MANUAL']),
+  reference:z.string().nullable(), at:z.iso.datetime().nullable(),
+});
+export type ContactView = z.infer<typeof ContactView>;
+
+// Editing is limited to verified clauses. No user, model or inbound text is interpolated.
+export function codingMessage(id: string, correction: boolean, edit: ContactView['option']) {
+  const question = correction
+    ? 'Please provide the separate corrected 837 through the agreed file exchange and confirm its submission reference.'
+    : 'Please verify the submitted code and modifiers against the original billing record. Confirm whether a correction is required.';
+  const extra = {
+    STANDARD: '', INCLUDE_REFERENCE: ' Include this case reference in the reply.',
+    REQUEST_TIMELINE: ' Please confirm the expected response date.',
+  }[edit];
+  return 'Case ' + z.uuid().parse(id) + ' · ' + question + extra + ' Return supporting evidence through the approved secure channel.';
+}

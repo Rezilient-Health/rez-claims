@@ -150,7 +150,13 @@ await browserSandbox(async ({ url, db, root }) => {
     local = createLocalClaims(url);
   const files = new Map(),
     readVerifiedArchive = async (sha) => files.get(sha);
+  const testContact = {
+    organization:policy.organization, group:policy.group, partner:'REVENUE_INTEGRITY',
+    issue:'CODING', from:'2020-01-01', through:'2099-12-31',
+    recipient:'SYN-CODING', approval:randomUUID(),
+  };
   const settings = {
+    testMailbox:{mailbox:'SYN-INBOX',contacts:[testContact]},
     guidance: await prepareGuidance({
       name: 'Test adapter',
       complete: async ({ evidence }) =>
@@ -1493,6 +1499,30 @@ await browserSandbox(async ({ url, db, root }) => {
     const sourceCases = (await w.inbox(coordinator)).sourceRequests;
     assert.equal(sourceCases?.length, 1);
     assert.equal(sourceCases[0].correction, false);
+    const draft = {
+      requestId:sourceCases[0].requestId, sequence:0, context:sourceCases[0].contact.context,
+      action:'SAVE_CONTACT_DRAFT',option:'REQUEST_TIMELINE',
+    };
+    const submit = {...draft,action:'SUBMIT_TEST_REQUEST',confirmed:true};
+    assert.equal(sourceCases[0].contact.recipient,'SYN-CODING');
+    await assert.rejects(w.command(signer,submit),/NOT_ALLOWED/);
+    await assert.rejects(w.command(coordinator,{...submit,confirmed:false}));
+    await assert.rejects(w.command(coordinator,{...submit,body:'untrusted'}));
+    await assert.rejects(w.command(coordinator,submit,async()=>false),/SERVICE_DENIED/);
+    for (const contacts of [
+      [], [testContact,testContact], [{...testContact,group:'OTHER'}],
+      [{...testContact,through:'2021-01-01'}], [{...testContact,recipient:'SYN-CHANGED'}],
+    ]) {
+      const changed = managedRuntime(url,{...settings,testMailbox:{...settings.testMailbox,contacts}},readVerifiedArchive);
+      try {
+        const inbox = (await changed.workspace.inbox(coordinator)).sourceRequests[0];
+        await assert.rejects(changed.workspace.command(coordinator,submit),/STALE_REVIEW/);
+        if (contacts[0]?.recipient!=='SYN-CHANGED') {
+          assert.equal(inbox.contact.recipient,null);
+          await assert.rejects(changed.workspace.command(coordinator,{...submit,context:inbox.contact.context}),/NOT_ALLOWED/);
+        }
+      } finally { await changed.close(); }
+    }
     assert.equal((await w.inbox(finance)).sourceRequests, undefined);
     assert.equal((await w.inbox(signer)).sourceRequests, undefined);
     await withControlBrowser(root, receipts, async (page, origin) => {
@@ -1500,12 +1530,31 @@ await browserSandbox(async ({ url, db, root }) => {
       const cases = page.getByRole('region', {name:'Source coding follow-up'});
       await cases.getByText('Revenue Integrity request template').click();
       assert.ok((await cases.innerText()).includes(sourceCases[0].requestId));
-      assert.equal(await cases.getByRole('button').count(), 0);
-      for (const width of [320,768,1440]) {
+      assert.equal(await cases.getByText('Close request').count(),0);
+      const send = cases.getByRole('button',{name:'Submit to test outbox'});
+      assert.ok(await send.isDisabled());
+      await cases.getByLabel(/I verified the recipient and reviewed/).check();
+      await cases.getByLabel('Request wording').selectOption('REQUEST_TIMELINE');
+      assert.ok(await send.isDisabled());
+      await cases.getByRole('button',{name:'Save draft'}).click();
+      await cases.locator('details:not([open])').waitFor();
+      await cases.getByText('Revenue Integrity request template').click();
+      await cases.getByText(/Draft saved/).waitFor();
+      await assert.rejects(w.command(coordinator,submit),/STALE_REVIEW/);
+      await page.reload();
+      await cases.getByText('Revenue Integrity request template').click();
+      assert.equal(await cases.getByLabel('Request wording').inputValue(),'REQUEST_TIMELINE');
+      for (const width of [320,390,430,768,1440]) {
         await page.setViewportSize({width,height:900});
         assert.ok(await cases.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
         if (process.env.SCOPE_SHOTS) await cases.screenshot({path:process.env.SCOPE_SHOTS+'cases-'+width+'.png'});
       }
+      await cases.getByLabel(/I verified the recipient and reviewed/).check();
+      await send.click();
+      await cases.getByText(/Delivery unconfirmed/).waitFor();
+      await assert.rejects(w.command(coordinator,{...submit,sequence:1}),/STALE_REVIEW/);
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM local_correspondence WHERE state='SUBMITTED'")).rows[0].n,1);
+      await assert.rejects(db.query("DELETE FROM local_correspondence"),/append only/);
     }, local, 'dist', {
       access: Object.assign(() => verify(contactToken), {signOut:verify.signOut}),
       schedule: () => w,
@@ -1693,7 +1742,15 @@ await browserSandbox(async ({ url, db, root }) => {
           if (source) {
             await respond(row, 1, 'SYN-CHANGE', 'CORRECTION_REQUIRED');
             await respond(row, 2, 'SYN-PENDING', 'INCOMPLETE');
-            assert.deepEqual((await w.inbox(coordinator)).sourceRequests, [{...sourceCases[0], correction:true}]);
+            const [corrected] = (await w.inbox(coordinator)).sourceRequests;
+            assert.equal(corrected.requestId,sourceCases[0].requestId);
+            assert.equal(corrected.correction,true);
+            assert.equal(corrected.contact.state,'NEW');
+            await assert.rejects(w.command(coordinator,submit),/STALE_REVIEW/);
+            const manualRequest = {...submit,action:'RECORD_SECURE_REQUEST',context:corrected.contact.context,reference:'SYN-SECURE'};
+            const raced = await Promise.allSettled([w.command(coordinator,manualRequest),w.command(coordinator,manualRequest)]);
+            assert.equal(raced.filter(r=>r.status==='fulfilled').length,1);
+            assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.state,'MANUAL');
             await assert.rejects(
               w.command(signer, { ...follow(row, 3), action: 'CLOSE_REQUEST' }), /REVIEW_NOT_ALLOWED/,
             );

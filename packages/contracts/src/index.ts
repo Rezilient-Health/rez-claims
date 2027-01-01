@@ -63,3 +63,4 @@ export * from './responsePolicy.js';
 export * from './reviewedRemittance.js';
 export * from './financeOrganizations.js';
 export * from './transactions.js';
+export * from './correspondence.js';

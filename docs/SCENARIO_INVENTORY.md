@@ -222,12 +222,15 @@ Each row identifies the review owner and suggested check. The service validates 
 | [benefits/service](../docs/workflows/benefit-comparison.md) | Benefits | fictional allowance, opening credits, sample copay | Compare calculated shares without posting | Recover the missing opening balance | Check | [benefits/service](../scripts/copay-browser.mjs) |
 | [benefits/reverse](../docs/workflows/benefit-comparison.md) | Benefits | original service, reversal history, opening credits | Rebuild the fictional allocation in service order | Obtain the original service and prior events | Check | [benefits/reverse](../scripts/copay-browser.mjs) |
 
-### workspace · RP-1790, RP-1801, RP-1802
+### workspace · RP-1790, RP-1804, RP-1801, RP-1802
 
 | Decision | Owner | Evidence | Manual next check | If unresolved | Method | Regression |
 | --- | --- | --- | --- | --- | --- | --- |
 | [workspace/STEP](../docs/workflows/schedule-gates.md) | Specialist | task revision, assigned role | Record one reviewed step | Refresh evidence | Human | [workspace/STEP](../scripts/guided.test.mjs) |
 | [workspace/ACTIVATE](../docs/workflows/schedule-gates.md) | Admin | approved profile, group, signature | Record activation and recheck submissions | Retain the current revision | Human | [workspace/ACTIVATE](../scripts/guided.test.mjs) |
+| [workspace/SAVE_CONTACT_DRAFT](../docs/workflows/schedule-gates.md) | Claims Review | signed source request, current case, selected wording | Save the selected wording without sending | Verify the current request with Pricing | Human | [workspace/SAVE_CONTACT_DRAFT](../scripts/managed-processing.mjs) |
+| [workspace/SUBMIT_TEST_REQUEST](../docs/workflows/schedule-gates.md) | Claims Review | current request, unique approved test recipient, confirmation | Stage once in the isolated outbox | Ask Integration to verify the contact before submission | Human | [workspace/SUBMIT_TEST_REQUEST](../scripts/managed-processing.mjs) |
+| [workspace/RECORD_SECURE_REQUEST](../docs/workflows/schedule-gates.md) | Claims Review | current request, verified secure contact reference | Record the reference and wait for evidence | Verify the original contact with Operations | Human | [workspace/RECORD_SECURE_REQUEST](../scripts/managed-processing.mjs) |
 | [workspace/CODING_REPLY](../docs/workflows/schedule-gates.md) | Pricing | prior request, dated response, archived line | Confirm the response and retain the original | Obtain a complete reply or corrected submission | Human | [workspace/CODING_REPLY](../scripts/managed-processing.mjs) |
 | [workspace/CONFIRM_POSTING](../docs/workflows/schedule-gates.md) | Finance | authorized posting difference, new verified posting, bank trace, acknowledged 835, signed lines | Confirm once and refer any separate rate difference to Finance | Retain the hold and obtain verified posting evidence | Human | [workspace/CONFIRM_POSTING](../scripts/schedule-inbox-browser.mjs) |
 | [workspace/STAGE_CORRECTION](../docs/workflows/schedule-gates.md) | Finance | original and replacement references, approved test documents, authorization, shared 835 control register | Stage the linked documents once in quarantine | Keep delivery blocked and obtain corrected evidence | Human | [workspace/STAGE_CORRECTION](../scripts/guided.test.mjs) |

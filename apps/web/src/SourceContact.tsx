@@ -1,0 +1,74 @@
+import { useState } from 'react';
+import { codingMessage, type ContactCommand, type ScheduleInbox } from '@rez-claims/contracts';
+
+type Question = NonNullable<ScheduleInbox['sourceRequests']>[number];
+
+export function SourceContact({ question, save, disabled }: {
+  question: Question;
+  save: (command: ContactCommand) => void;
+  disabled: boolean;
+}) {
+  const {requestId, correction, contact} = question;
+  const {context, sequence, recipient, state} = contact;
+  const [option, edit] = useState(contact.option);
+  const [manual, mode] = useState(!recipient);
+  const [reference, setReference] = useState('');
+  const [checked, confirm] = useState(false);
+  const base = {requestId, context, sequence, option};
+  const message = codingMessage(requestId, correction, option);
+  const recorded = state === 'MANUAL' || state === 'SUBMITTED';
+  return (
+    <div className="coding-request">
+      <b>Case {requestId.slice(0,8)} · Line {question.line} · Revision {question.revision}</b>
+      {recorded ? <>
+        <span role="status">{state === 'MANUAL' ? 'Secure request recorded' :
+          'Submitted to test outbox · Delivery unconfirmed'} · {contact.reference}</span>
+        <small>{contact.at && new Date(contact.at).toLocaleString()} · Keep the hold. Verify the original request before any further contact.</small>
+      </> : <>
+        <span>{correction ? 'Track the separate corrected 837.' : 'Confirm the submitted code and modifiers with Revenue Integrity.'}</span>
+        {!recipient && <small>No unique approved test route. Ask Integration to check the contact or use an approved secure channel.</small>}
+        <details className="evidence-draft">
+          <summary>Revenue Integrity request template</summary>
+          <p>{message}</p>
+          <label>Request wording
+            <select value={option} disabled={disabled} onChange={e=>{
+              edit(e.target.value as typeof option);
+              confirm(false);
+            }}>
+              <option value="STANDARD">Standard request</option>
+              <option value="INCLUDE_REFERENCE">Ask for the case reference</option>
+              <option value="REQUEST_TIMELINE">Ask for a response date</option>
+            </select>
+          </label>
+          {(state!=='DRAFT' || option!==contact.option) && <button className="claim-button" disabled={disabled}
+            onClick={()=>save({...base,action:'SAVE_CONTACT_DRAFT'})}>Save draft</button>}
+          {state==='DRAFT' && option===contact.option && <small role="status">Draft saved · No message sent</small>}
+          {recipient && <label>Channel
+            <select value={manual ? 'manual' : 'test'} disabled={disabled} onChange={e=>{
+              mode(e.target.value==='manual');
+              confirm(false);
+            }}>
+              <option value="test">Isolated test outbox</option>
+              <option value="manual">Already sent securely</option>
+            </select>
+          </label>}
+          {manual ? <label>Secure request reference
+            <input value={reference} disabled={disabled} placeholder="SYN-…" maxLength={40}
+              onChange={e=>{setReference(e.target.value); confirm(false);}} />
+            <small>Use SYN- and 4–36 uppercase letters, numbers or hyphens. No patient details.</small>
+          </label> : <small>Test recipient · {recipient} · No external delivery</small>}
+          <label className="schedule-check">
+            <input type="checkbox" checked={checked} disabled={disabled} onChange={e=>confirm(e.target.checked)} />
+            {manual ? 'I verified the recipient and reference of the request already sent.' :
+              'I verified the recipient and reviewed this test request.'}
+          </label>
+          <button className="claim-button" disabled={disabled || !checked || (manual && !/^SYN-[A-Z0-9-]{4,36}$/.test(reference))}
+            onClick={()=>save(manual ? {...base,action:'RECORD_SECURE_REQUEST',reference,confirmed:true}
+              : {...base,action:'SUBMIT_TEST_REQUEST',confirmed:true})}>
+            {manual ? 'Record secure request' : 'Submit to test outbox'}
+          </button>
+        </details>
+      </>}
+    </div>
+  );
+}

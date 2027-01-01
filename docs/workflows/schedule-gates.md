@@ -185,7 +185,16 @@ Q -->|Terms requested| WAIT[Pricing awaits signed terms]
 WAIT -->|Verified revision activated| AD
 Q -->|Submitted code or modifier questioned| SRC[Pricing records request for Revenue Integrity]
 SRC -->|Signed request and matching employer assignment| COORD[Claims Review coordinates with Revenue Integrity using the case reference]
-COORD -->|Dated response| RESP[Pricing verifies source and records response]
+COORD -->|Select approved wording| CONTACTDRAFT[Save draft with current revision and case reference]
+CONTACTDRAFT --> CONTACT{Already sent through approved secure channel?}
+CONTACT -->|Yes| MANUAL[Verify recipient and record unique secure reference]
+CONTACT -->|No| CONTACTROUTE{Exactly one approved employer and issue route today?}
+CONTACTROUTE -->|No| PAUSE
+CONTACTROUTE -->|Yes| CONFIRMCONTACT{Employee confirms current draft and destination?}
+CONFIRMCONTACT -->|No| CONTACTDRAFT
+CONFIRMCONTACT -->|Yes| OUTBOX[Stage once in isolated outbox. Delivery unconfirmed]
+OUTBOX -->|Dated response| RESP
+MANUAL -->|Dated response| RESP[Pricing verifies source and records response]
 COORD -->|No approved channel or no response| PAUSE[Retain hold and confirm contact route with Operations]
 PAUSE -->|Route confirmed| COORD
 MAP -->|Dated response| RESP

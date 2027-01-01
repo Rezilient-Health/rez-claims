@@ -284,3 +284,6 @@
 .payee-parties dd { margin: 3px 0 0; font-weight: 600; }
 .schedule-inbox .evidence-draft { min-width: 0; overflow-wrap: anywhere; }
 .schedule-inbox .evidence-draft summary { cursor: pointer; color: #1749be; padding: 12px 0; }
+.schedule-inbox .coding-request .evidence-draft[open] > :not(summary) { display: block; margin-top: 12px; }
+.schedule-inbox .coding-request .evidence-draft[open] label.schedule-check { display: flex; }
+.schedule-inbox .coding-request .evidence-draft select { width: 100%; min-height: 44px; }

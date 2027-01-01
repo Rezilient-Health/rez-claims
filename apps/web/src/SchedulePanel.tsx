@@ -1,3 +1,4 @@
+import { SourceContact } from './SourceContact.js';
 import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { codingAge, openCodingRequest, reviewStates, scheduleQueueItem } from './scheduleQueue.js';
 import { CodingFollowUp, EvidenceDraft } from './CodingFollowUp.js';
@@ -286,11 +287,8 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
       <h2>Revenue Integrity follow-up · {data.sourceRequests.length}</h2>
       <small>{data.active?.organization} · {data.active?.group} · Verify prior contact before reaching out. Share the reply with Pricing for verification.</small>
       {data.sourceRequests.map(request => (
-        <div className="coding-request" key={request.requestId}>
-          <b>Case {request.requestId.slice(0, 8)} · Line {request.line} · Revision {request.revision}</b>
-          <span>{request.correction ? 'Track the separate corrected 837.' : 'Confirm the submitted code and modifiers with Revenue Integrity.'}</span>
-          <EvidenceDraft id={request.requestId} kind={request.correction ? 'correction' : 'coding'} />
-        </div>
+        <SourceContact key={request.contact.context + '/' + request.contact.sequence}
+          question={request} save={cmd=>save.mutate(cmd)} disabled={save.isPending || query.isFetching} />
       ))}
     </section>
   ) : null;
@@ -365,7 +363,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
           submissions.
         </p>
       )}
-      {save.isSuccess && (
+      {save.isSuccess && !['SAVE_CONTACT_DRAFT','SUBMIT_TEST_REQUEST','RECORD_SECURE_REQUEST'].includes(save.variables.action) && (
         <p role="status">
           {handoff ?? (sentToPricing
             ? 'Benefits confirmed the roster. Sent to Pricing with payment on hold.'
