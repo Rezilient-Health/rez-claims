@@ -538,7 +538,7 @@ export function createApiServer(
           return send(403,{error:'permission_denied'});
         if((command.action==='CODING_REPLY'||command.action==='CLOSE_REQUEST')&&role!=='pricing')
           return send(403,{error:'permission_denied'});
-        if(command.action==='ACTIVATE'&&role!=='admin')return send(403,{error:'permission_denied'});
+        if((command.action==='ACTIVATE'||command.action==='REVIEW_RECEIPT')&&role!=='admin')return send(403,{error:'permission_denied'});
         return saveEvidence(
           () => workspace.command(attribution, command, currentAccess), 'evidence_changed',
         );

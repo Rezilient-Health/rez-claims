@@ -246,6 +246,11 @@ AUDIT -->|Yes| X[Verify ownership of all three controls before staging in quaran
 AUDIT -->|No| REPAIR[Block actions. Operations verifies void history]
 REPAIR -->|Recheck| AUDIT
 X --> DONE
+INBOXREVIEW[Unmatched reply or uncertain delivery] --> SOURCECHECK{Integration verified source?}
+SOURCECHECK -->|Pending| SOURCEREF[Record verification request and keep in queue]
+SOURCEREF --> SOURCECHECK
+SOURCECHECK -->|Unrelated| ISOLATE[Keep isolated without linking to a claim]
+SOURCECHECK -->|Delivery issue| SECURECONTACT[Record secure follow-up without retry or release]
 R -->|Prior reversal on identical evidence| AUDIT
 ```
 

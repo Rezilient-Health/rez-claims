@@ -20,7 +20,7 @@ import { withControlBrowser } from './control-browser.mjs';
 import { inspectTestSubmissions } from '@rez-claims/x12';
 import { submissionTasks } from '@rez-claims/contracts';
 import { TestInbox } from '@rez-claims/integrations';
-import { collectReceipt, replacementGate } from '@rez-claims/domain';
+import { receiptTransition, collectReceipt, replacementGate } from '@rez-claims/domain';
 import { file, policy, schedule, library } from './schedule-task-fixtures.mjs';
 import { generatedPair } from '@rez-claims/x12/examples';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
@@ -1495,6 +1495,8 @@ await browserSandbox(async ({ url, db, root }) => {
         schedule: () => w,
       },
     );
+    const integrationToken = await issue('admin');
+    const integration = await verify(integrationToken);
     const contactToken = await issue('reviewer');
     const coordinator = await verify(contactToken);
     const sourceCases = (await w.inbox(coordinator)).sourceRequests;
@@ -1576,9 +1578,27 @@ await browserSandbox(async ({ url, db, root }) => {
       const inbox = new TestInbox([{...receipt,kind:'UNKNOWN',eventId:randomUUID()},receipt,receipt,reply]);
       await assert.rejects(collectReceipt(inbox,async()=>{throw Error('UNAVAILABLE');}),/UNAVAILABLE/);
       assert.equal(await collectReceipt(inbox,receive),'UNKNOWN');
+      const uncertain=(await w.inbox(integration)).receiptReview.find(r=>r.outcome==='UNKNOWN');
+      assert.equal(uncertain.message,receipt.messageId);
+      assert.equal(receiptTransition(null,'BOUNCED'),true);
+      assert.equal(receiptTransition('UNKNOWN','BOUNCED'),true);
+      assert.equal(receiptTransition('BOUNCED','DELIVERED'),false);
+      const checkDelivery={action:'REVIEW_RECEIPT',receipt:uncertain.receipt,sequence:0,revision:uncertain.revision,
+        confirmed:true,reference:'SYN-CHECK',decision:'VERIFY_SOURCE'};
+      await assert.rejects(w.command(integration,{...checkDelivery,decision:'KEEP_ISOLATED'}),/STALE_REVIEW/);
+      await w.command(integration,checkDelivery);
+      const disabledMailbox=structuredClone(settings);
+      delete disabledMailbox.testMailbox;
+      const disconnected=managedRuntime(url,disabledMailbox,readVerifiedArchive);
+      try {
+        const pending=(await disconnected.workspace.inbox(integration)).receiptReview.find(r=>r.receipt===uncertain.receipt);
+        assert.equal(pending.reference,'SYN-CHECK');
+      } finally { await disconnected.close(); }
       await page.reload();
       await cases.getByText(/Delivery unknown/).waitFor();
       assert.equal(await collectReceipt(inbox,receive),'DELIVERED');
+      assert.ok(!(await w.inbox(integration)).receiptReview.some(r=>r.receipt===uncertain.receipt));
+      await assert.rejects(w.command(integration,{...checkDelivery,decision:'SECURE_FOLLOWUP',sequence:1}),/STALE_REVIEW/);
       assert.equal(await collectReceipt(inbox,receive),'DUPLICATE');
       assert.equal(await receive({...receipt,kind:'BOUNCED'}),'CONFLICT');
       assert.equal(await receive({...receipt,eventId:randomUUID(),kind:'BOUNCED'}),'OUT_OF_ORDER');
@@ -1601,6 +1621,41 @@ await browserSandbox(async ({ url, db, root }) => {
       access: Object.assign(() => verify(contactToken), {signOut:verify.signOut}),
       schedule: () => w,
     });
+    const exceptions=(await w.inbox(integration)).receiptReview;
+    assert.equal(exceptions.length,13);
+    assert.ok(exceptions.every(r=>!r.message));
+    assert.equal((await w.inbox(coordinator)).receiptReview,undefined);
+    const first=exceptions[0];
+    const review={action:'REVIEW_RECEIPT',confirmed:true,reference:'SYN-CASE',decision:'KEEP_ISOLATED',
+      sequence:0,revision:first.revision,receipt:first.receipt};
+    await assert.rejects(w.command(coordinator,review),/NOT_ALLOWED/);
+    await assert.rejects(w.command(integration,{...review,revision:first.revision+1}),/STALE_REVIEW/);
+    await assert.rejects(w.command(integration,{...review,decision:'SECURE_FOLLOWUP'}),/STALE_REVIEW/);
+    await assert.rejects(w.command(integration,review,async()=>false),/SERVICE_DENIED/);
+    await withControlBrowser(root, receipts, async (page,origin)=>{
+      await page.goto(origin+'/operations?tab=Claims&view=Integration');
+      const panel=page.getByRole('region',{name:'Communication exceptions'});
+      await panel.getByLabel('Review outcome').selectOption('pending');
+      await panel.getByLabel('Evidence reference').fill('SYN-CASE');
+      const record=panel.getByRole('button',{name:'Record verification request'});
+      assert.ok(await record.isDisabled());
+      await panel.getByRole('checkbox').check();
+      await record.click();
+      await panel.getByText(/Awaiting source verification/).waitFor();
+      await page.reload();
+      await panel.getByText(/Awaiting source verification/).waitFor();
+      for(const width of [320,390,430,768,1440]){
+        await page.setViewportSize({width,height:900});
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.SCOPE_SHOTS) await panel.screenshot({path:process.env.SCOPE_SHOTS+'exceptions-'+width+'.png'});
+      }
+    },local,'dist',{access:Object.assign(()=>verify(integrationToken),{signOut:verify.signOut}),schedule:()=>w});
+    await assert.rejects(w.command(integration,review),/STALE_REVIEW/);
+    const finish=()=>w.command(integration,{...review,sequence:1,reference:'SYN-DONE'});
+    assert.equal((await Promise.allSettled([finish(),finish()])).filter(r=>r.status==='fulfilled').length,1);
+    assert.equal((await w.inbox(integration)).receiptReview.length,12);
+    assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.delivery,'REPLY');
+    await assert.rejects(db.query('DELETE FROM local_contact_reviews'),/append only/);
     const savedConflict = (await w.inbox(signer)).rows.find((r) => r.taskId === competing.taskId);
     assert.deepEqual(savedConflict.steps, ['INSPECT']);
     assert.equal(savedConflict.outcome, 'REQUEST_EVIDENCE');

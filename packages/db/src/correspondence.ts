@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { receiptTransition } from '@rez-claims/domain';
-import { ContactReceipt, ContactView, type ContactCommand, type EmployeeAudit, type ProcessingPolicy, type TestMailbox } from '@rez-claims/contracts';
+import { ReceiptReview, type ReviewReceipt, ContactReceipt, ContactView, type ContactCommand, type EmployeeAudit, type ProcessingPolicy, type TestMailbox } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
 type Tx = Prisma.TransactionClient;
@@ -112,4 +112,38 @@ export async function receiveContact(tx:Tx,p:ProcessingPolicy,mailbox:string,
     VALUES (${p.organization},${p.group},${mailbox},${audit.id}::uuid,${eventId}::uuid,${digest},
       ${message}::uuid,${message && event ? new Date(event.occurred):null},${outcome})`;
   return outcome;
+}
+
+// Never expose inbound identifiers from an unverified envelope. Older unknown
+// outcomes stop needing review when the original message receives a later event.
+export async function receiptQueue(tx:Tx,p:ProcessingPolicy) {
+  const rows=await tx.$queryRaw<{receipt:string;at:Date;outcome:string;message:string|null;
+    sequence:number;reference:string|null}[]>`
+    SELECT r.audit AS receipt,a.at,r.outcome,r.message_id AS message,
+      COALESCE(v.sequence,0) AS sequence,v.reference
+    FROM local_contact_receipts r JOIN audit_events a ON a.id=r.audit
+    LEFT JOIN LATERAL (
+      SELECT sequence,decision,reference FROM local_contact_reviews
+      WHERE receipt=r.audit ORDER BY sequence DESC LIMIT 1
+    ) v ON true
+    WHERE r.organization=${p.organization} AND r.employer_group=${p.group}
+      AND (v.decision IS NULL OR v.decision='VERIFY_SOURCE')
+      AND (r.message_id IS NULL OR (r.outcome IN ('UNKNOWN','BOUNCED') AND NOT EXISTS (
+        SELECT 1 FROM local_contact_receipts later WHERE later.message_id=r.message_id AND later.seq>r.seq)))
+    ORDER BY r.seq`;
+  return rows.map(row=>ReceiptReview.parse({...row,at:row.at.toISOString(),revision:p.revision}));
+}
+
+export async function reviewReceipt(tx:Tx,p:ProcessingPolicy,employee:EmployeeAudit,cmd:ReviewReceipt) {
+  if(employee.role!=='admin') throw Error('NOT_ALLOWED');
+  const row=(await receiptQueue(tx,p)).find(r=>r.receipt===cmd.receipt);
+  if(!row || row.revision!==cmd.revision || row.sequence!==cmd.sequence ||
+     (cmd.decision==='VERIFY_SOURCE' ? row.sequence!==0 :
+      cmd.decision!==(row.message?'SECURE_FOLLOWUP':'KEEP_ISOLATED'))) throw Error('STALE_REVIEW');
+  const audit=await tx.audit_events.create({data:{
+    actor:employee.role,employee_id:employee.employeeId,employee_role:employee.role,
+    entity:'contact_review',entity_id:row.receipt,action:cmd.decision,
+  }});
+  await tx.$executeRaw`INSERT INTO local_contact_reviews(receipt,audit,sequence,revision,decision,reference)
+    VALUES (${row.receipt}::uuid,${audit.id}::uuid,${row.sequence+1},${p.revision},${cmd.decision},${cmd.reference})`;
 }

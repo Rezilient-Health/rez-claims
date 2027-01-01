@@ -429,6 +429,7 @@
       "schedule/DISPUTE",
       "workspace/ACTIVATE",
       "workspace/RECORD",
+      "workspace/REVIEW_RECEIPT",
       "workspace/SAVE_CONTACT_DRAFT",
       "workspace/SUBMIT_TEST_REQUEST",
       "workspace/RECORD_SECURE_REQUEST",

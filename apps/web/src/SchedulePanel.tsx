@@ -1,3 +1,4 @@
+import { ReceiptQueue } from './ReceiptQueue.js';
 import { SourceContact } from './SourceContact.js';
 import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { codingAge, openCodingRequest, reviewStates, scheduleQueueItem } from './scheduleQueue.js';
@@ -151,7 +152,7 @@ function describe(p: ScheduleInbox['choices'][number]) {
     .filter(Boolean)
     .join(' · ');
 }
-export function SchedulePanel({ role, controls = false, showEmpty = false }: { role: Operator; showEmpty?: boolean; controls?: boolean }) {
+export function SchedulePanel({ role, controls = false, showEmpty = false, integration = false }: { integration?:boolean; role: Operator; showEmpty?: boolean; controls?: boolean }) {
   const enabled = useContext(ScheduleEnabled);
   const { read, confirm } = useWorkspaceEvidence();
   const submit = useWorkspaceSubmit();
@@ -292,6 +293,9 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
       ))}
     </section>
   ) : null;
+  const receipts = role==='admin' && data && (integration || controls)
+    ? <ReceiptQueue inbox={data} save={cmd=>save.mutate(cmd)} disabled={save.isPending || query.isFetching}/> : null;
+  if (receipts && !controls && !data?.rows.length) return receipts;
   if (sources && !data?.rows.length) return sources;
   if (showEmpty && !handoff && !sentToPricing && !controls && data && !data.rows.length)
     return <section className="panel employee-empty" role="status"><h2>Schedule review</h2><p>No claims awaiting your review.</p></section>;
@@ -314,6 +318,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
   return (
     <section className="panel schedule-inbox" aria-label="Schedule review">
       {sources}
+      {receipts}
       <h2>
         {controls
           ? 'Schedule processing'

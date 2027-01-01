@@ -55,3 +55,14 @@ export const ContactReceipt = z.strictObject({
   occurred:z.iso.datetime(),
 });
 export type ContactReceipt = z.infer<typeof ContactReceipt>;
+
+export const ReceiptReview = z.strictObject({
+  receipt:z.uuid(), revision:z.int().positive(), sequence:z.int().min(0).max(1),
+  outcome:z.enum(['MALFORMED','UNMATCHED','CONFLICT','OUT_OF_ORDER','UNKNOWN','BOUNCED']),
+  at:z.iso.datetime(), message:z.uuid().nullable(), reference:synthetic.nullable(),
+});
+export const ReviewReceipt = ReceiptReview.pick({receipt:true,revision:true,sequence:true}).extend({
+  action:z.literal('REVIEW_RECEIPT'), confirmed:z.literal(true), reference:synthetic,
+  decision:z.enum(['VERIFY_SOURCE','KEEP_ISOLATED','SECURE_FOLLOWUP']),
+});
+export type ReviewReceipt = z.infer<typeof ReviewReceipt>;

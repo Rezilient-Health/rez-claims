@@ -706,6 +706,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           </div>
         </div>
       )}
+      {tab === 'Claims' && view === 'Integration' && <SchedulePanel role={role} integration={!requestedRun}/>}
       {checkSetup && board.isError && <p role="alert">Payment routing unavailable. Refresh before reviewing queue ownership.</p>}
       {!stale && !requestedRun && (tab === 'Claims' || tab === 'Payments') && setupItems.length > 0 &&
         <section className="panel connection-holds" aria-label="Payment connection queue">
@@ -1965,7 +1966,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
         </>
       )}
       {tab==='Reference data' && role==='admin' && <SchedulePanel controls role={role}/>}
-      {tab === 'Claims' && <SchedulePanel role={role}/>}
+      {tab === 'Claims' && view !== 'Integration' && <SchedulePanel role={role}/>}
       {tab === 'Reference data' &&
         (versions.data ? (
           <ReferenceAdmin

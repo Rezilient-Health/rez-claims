@@ -1,4 +1,4 @@
-import { contactViews, receiveContact, recordContact } from './correspondence.js';
+import { receiptQueue, reviewReceipt, contactViews, receiveContact, recordContact } from './correspondence.js';
 import { checkStoredSource } from './lockedSchedule.js';
 import { invalidCodingHistory } from './codingHistory.js';
 import { compareAmendment } from './managedEvidence.js';
@@ -549,6 +549,7 @@ export function scheduleWorkspace(
         const sourceRequests = p && employee.role === 'reviewer'
           ? (await contactCases(tx,p)).map(c => c.view) : [];
         return ScheduleInbox.parse({
+          ...(p && employee.role === "admin" && {receiptReview:await receiptQueue(tx,p)}),
           ...(sourceRequests.length && {sourceRequests}),
           outstanding: p && employee.role === 'admin' ? (await stale(tx, p)).length : 0,
           active: p ? summary(p) : null,
@@ -631,6 +632,14 @@ export function scheduleWorkspace(
     },
     async command(employee: EmployeeAudit, input: ScheduleCommand, authorized?: () => Promise<boolean>) {
       const cmd = ScheduleCommand.parse(input);
+      if (cmd.action === 'REVIEW_RECEIPT') {
+        if (employee.role !== 'admin') throw Error('NOT_ALLOWED');
+        return scheduleTransaction(db, authorized, async tx => {
+          const p = await active(tx);
+          if (!p) throw Error('NO_POLICY');
+          await reviewReceipt(tx,p,employee,cmd);
+        });
+      }
       if (cmd.action === 'SUBMIT_TEST_REQUEST' || cmd.action === 'SAVE_CONTACT_DRAFT' || cmd.action === 'RECORD_SECURE_REQUEST') {
         if (employee.role !== 'reviewer') throw Error('NOT_ALLOWED');
         return scheduleTransaction(db, authorized, async tx => {

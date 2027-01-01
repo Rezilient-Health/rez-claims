@@ -309,7 +309,7 @@
       [
         "Administrator",
         "Validate the version",
-        "Verify dates, scope and rates against signed terms. Restore missing entry order before activation. Refer conflicting original IDs or F8 controls on the same receipt to Claims Review."
+        "Verify dates, scope and rates against signed terms. Restore missing entry order before activation. Integration checks unmatched replies and failed delivery against the original source without resending. Refer conflicting original IDs or F8 controls on the same receipt to Claims Review."
       ],
       [
         "Finance · Rate review",
