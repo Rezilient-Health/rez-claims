@@ -1,3 +1,4 @@
+import { StripeSummary } from './StripeSummary.js';
 import { approvalRoute, exchangeReview, issueName, referralStatus } from './claimTasks.js';
 import { TransactionHistory } from './TransactionHistory.js';
 import { transactionOwner, financeOrganizations } from '@rez-claims/contracts';
@@ -620,6 +621,11 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const historyLink = data.transactions && <Link className="claim-button" to={'/operations?'+destination({
     tab,history:'payments', ...(org?{organization:org,txOrg:org}:{}),
   })}>Payment transactions</Link>;
+  const stripeSummary = checkSetup && (role==='finance'||role==='admin');
+  const stripePanel = (stripeSummary || financeHome) && <StripeSummary key={tab+org+stripeSummary}
+    connected={stripeSummary} finance={financeHome} rows={rows.filter(inScope)}
+    board={board.data?.rows ?? []} entries={data.transactions}
+    unavailable={stale || (stripeSummary && !board.isSuccess)} />;
   const metrics = [
     {id:'received', title:'Received today', items:rows.filter(r=>r.at.startsWith(days[0]!)), cash:false},
     {id:'unpaid', title:'Approved unpaid', items:outstanding, cash:true},
@@ -774,6 +780,8 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                 </ClaimEvent>)}
               </div>}
           </section>}
+          {!metric && stripePanel}
+          <h3 className="ledger-scope">All claim records <small>Includes local test runs and settlements pending audit</small></h3>
           <div className="cards overview-metrics">
             {metrics.map((item, i) => (
               <Link className={'card tone' + [1, 0, 2, 3][i]} key={item.id} to={metricPath(item.id)}
@@ -1616,6 +1624,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
               {(simulation || paymentIntegrations) && role === 'finance' &&
                 <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">{simulation ? 'Payment integrations' : 'Connections setup'}</Link>}
             </div>
+            {stripePanel}
             <div className="cash-ledger">
               {checkSetup && !board.isSuccess ? <p>Checking funding source…</p> :
                 !org && checkSetup ? null :

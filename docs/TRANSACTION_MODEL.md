@@ -46,3 +46,21 @@ erDiagram
 Use distinct facts for receipts, service lines, reviews, cash postings, deposits, bank attempts, remittances and external posting evidence. Aggregate each before joining to avoid multiplying payment amounts by the number of lines or responses. Use separate service, receipt and processing periods. Preserve revision history and stable IDs across retries. External employer reporting requires its own audience authorization and aggregation controls.
 
 Current coverage is the Operations claim journal. Mixed-file intake remains a separate model. Before supporting multiple disbursements per claim or consolidated remittances, introduce payment instruction IDs and explicit claim-to-payment and payment-to-remittance allocations with per-line conservation checks. Never infer those links from matching dates or amounts. Verify organization-scoped access, export audit, retention and partner approval before external distribution.
+
+## Finance payment pipeline
+
+Each card shows approved claim amounts at one current stage for the selected organization. Select a card to see the matching claims. The totals are a snapshot. Adding stages across dates would count the same claim more than once. Use Payment transactions for dated postings.
+
+```mermaid
+flowchart LR
+  A[Approved claim linked to Stripe sandbox] --> B[Awaiting transfer]
+  B -->|Confirmed transfer reference| C[Transferred]
+  C -->|Connected payout confirmed paid| D[Paid out]
+  D -->|Accepted dispatch and matching bank and ledger evidence| E[Settled]
+  A -->|Missing or conflicting evidence at any stage, failure or return| F[Needs review]
+  F -->|Verify original records before any retry| G[Finance investigation]
+```
+
+The Stripe view uses recorded connector events tied to the claim, run and funding connection. A transfer request alone goes to review. A pending connected payout stays under Transferred. A settled claim stays under Settled after reconciliation. Platform deposits, unrelated transfers and offline tests are excluded. Check the payer balance separately for cash availability. Viewing a stage cannot authorize a transaction.
+
+**All claim records** includes local test runs. It groups ledger activity by approval, reservation, initiation and settlement, with disputed records in Needs review. Operations net settled includes recorded settlements pending audit. Finance shows the value of those exceptions separately beneath the cards.

@@ -204,3 +204,54 @@ test('ledger evidence separates claim settlement from shared funding problems', 
   assert.deepEqual(ledgerGaps(ledger,'two'), ['SHORTFALL_ACTOR']);
   assert.deepEqual(ledgerGaps(null,'one'), []);
 });
+
+import { stripeStages } from '../apps/web/src/stripeStages.ts';
+test('Stripe pipeline uses one current stage per claim and requires bank and ledger proof',()=>{
+  const row={id:'c',batch:'b',claim:'APPROVED',payment:'RESERVED',amount:12500};
+  const stripe={bound:true,offline:false,claim:'c',amount:12500,events:[],schedule:'s',payer:'p'};
+  const route={account:'b',id:'k',organization:'o',provisionedGroup:'g',provider:'stripe-connect-test',stripe};
+  const entry={claim:'c',batch:'b',adapter:route.provider,connection:'k',organization:'o',groupId:'g',schedule:'s',payer:'p',cents:12500};
+  const entries=[{...entry,kind:'PAYMENT_RESERVED'}];
+  const stage=()=>stripeStages([row],[route],entries)[0]?.stage;
+  assert.equal(stage(),'waiting');
+  stripe.events.push({stage:'sending',reference:null});
+  assert.equal(stage(),'review');
+  stripe.events.push({stage:'transferred',reference:'tr_…abcd'});
+  assert.equal(stage(),'transferred');
+  stripe.events.push({stage:'paying'},{stage:'pending',reference:'po_…abcd'});
+  assert.equal(stage(),'transferred');
+  stripe.events.push({stage:'paid',reference:'po_…abcd'});
+  assert.equal(stage(),'paid');
+  entries.push({...entry,kind:'PAYMENT_INITIATED'},{...entry,kind:'PAYMENT_SETTLED',bankReference:'ref'});
+  assert.equal(stage(),'review');
+  row.payment='SETTLED';
+  row.dispatchOutcome='PENDING';
+  assert.equal(stage(),'review');
+  row.dispatchOutcome='ACCEPTED';
+  assert.equal(stage(),'settled');
+  row.payment='RECONCILED';
+  assert.equal(stage(),'settled');
+  for(const change of [{discrepancy:true},{cents:1},{connection:'wrong'},{groupId:'other'},{bankReference:null}]){
+    assert.equal(stripeStages([row],[route],[...entries.slice(0,2),{...entries[2],...change}])[0].stage,'review');
+  }
+  assert.equal(stripeStages([row],[route,route],entries)[0].stage,'review');
+  assert.deepEqual(stripeStages([{...row,batch:'other'}],[route],entries),[]);
+  assert.deepEqual(stripeStages([row],[{...route,stripe:{...stripe,offline:true}}],entries),[]);
+  assert.equal(stripeStages([{...row,returned:true}],[route],entries)[0].stage,'review');
+  stripe.events.push({stage:'failed'});
+  assert.equal(stage(),'review');
+});
+
+import { journalStages } from '../apps/web/src/stripeStages.ts';
+test('Finance records count each approved claim once and isolate disputed settlements',()=>{
+  const claim={claim:'APPROVED',batch:'run',amount:12500};
+  const rows=['NONE','RESERVED','INITIATED','SETTLED','RECONCILED'].map((payment,i)=>({...claim,id:String(i),payment}));
+  const entries=rows.flatMap((row,i)=>['PAYMENT_RESERVED','PAYMENT_INITIATED','PAYMENT_SETTLED'].slice(0,i)
+    .map(kind=>({kind,batch:'run',claim:row.id,cents:12500})));
+  assert.deepEqual(journalStages(rows,entries).map(r=>r.stage),['waiting','reserved','initiated','settled','settled']);
+  rows[4].approvalAuditIssue=true;
+  rows[1].dispatchOutcome='PENDING';
+  assert.deepEqual(journalStages(rows,entries).map(r=>r.stage),['waiting','review','initiated','settled','review']);
+  assert.equal(journalStages([rows[3]],[])[0].stage,'review');
+  assert.equal(journalStages([{...rows[2],claim:'REJECTED'}],entries).length,0);
+});
