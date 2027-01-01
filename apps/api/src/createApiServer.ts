@@ -21,7 +21,7 @@ import {
   ScheduleLines,
   ScheduleCoverage,
   type ServicePeriod,
-  DailyQuery,
+  DailyQuery, TransactionQuery, transactionReport,
   paymentRegister,
   registerCSV,
   registerOnHold,
@@ -166,7 +166,7 @@ export function createApiServer(
     patients?(claimId?: string): Promise<ClaimsPatients>;
     employers?(): Promise<EmployerDirectory>;
     settingsRevision?(): Promise<number>;
-    overview?(withCoverage?: boolean, financeGroups?: boolean): Promise<Overview>;
+    overview?(withCoverage?: boolean, financeGroups?: boolean, includeTransactions?: boolean): Promise<Overview>;
     operate?(input: OpsCommand, employee?: EmployeeAudit, authorized?: () => Promise<boolean>): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
     alertPages?(input: AlertSettings, teams: AlertSettings['team'][]): Promise<Map<string, Alerts>>;
@@ -653,6 +653,25 @@ export function createApiServer(
           return send(409, { error: conflictCode });
         }
       }
+      if (local?.overview && local.operate && request.method === 'GET' && path === '/api/transactions.csv') {
+        if (!['admin','finance','sandbox'].includes(role)) return send(403, { error: 'permission_denied' });
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const input = TransactionQuery.safeParse(Object.fromEntries(params));
+        if (!input.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_report' });
+        try {
+          const result = await readForSession(local.overview(false,false,true));
+          if (!result) return;
+          const {transactions} = Overview.parse({...result.data,role});
+          if (!transactions) return send(409,{error:'unavailable'});
+          const report = transactionReport(transactions,input.data);
+          if (report.net === null) return send(409,{error:'unverified_totals'});
+          if (!report.csv) return send(404,{error:'empty_report'});
+          return csv('claim-transactions', report.csv);
+        } catch {
+          return send(409,{error:'unverified_totals'});
+        }
+      }
       // Same internal session boundary as the Operations overview. The CSV
       // contains only the selected daily aggregates, never individual rows.
       if (
@@ -907,7 +926,7 @@ export function createApiServer(
           const result = await verifiedRead(
             'review_queue',
             () => overviews(scope(), async () =>
-              Overview.parse({ ...(await local.overview!(withCoverage, role === 'finance')), role }),
+              Overview.parse({ ...(await local.overview!(withCoverage, role === 'finance', ['admin','finance','sandbox'].includes(role))), role }),
             ),
             currentAccess,
           );

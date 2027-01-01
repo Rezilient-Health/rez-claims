@@ -225,3 +225,5 @@ Richard authorized implementation on December 16, 2026. Financial, fee schedule,
 - [Stack handoff](docs/CLAIMS_PLATFORM_STACK_HANDOFF.md) and [engineering standards snapshot](docs/reference/engineering-standards.md).
 - [Original project deck](docs/reference/wakemed-solution-project-plan.pptx) · Historical record only.
 - [Source provenance and authority](docs/SOURCES.md).
+
+See the [claims and payment data model](docs/TRANSACTION_MODEL.md) for transaction history, organization attribution and report definitions.

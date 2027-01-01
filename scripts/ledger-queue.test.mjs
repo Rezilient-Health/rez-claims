@@ -173,3 +173,22 @@ test('archive and acknowledgment holds start with internal recovery before partn
     assert.match(paths[1].request, /Do not resubmit|Do not retransmit/i);
   }
 });
+
+import { TransactionQuery, transactionReport, transactionOwner } from '@rez-claims/contracts';
+test('organization and UTC date filters keep each payment stage and net only money movements', () => {
+  const row = {id:'txn', claim:'one', batch:'a', organization:'SYN-A', payer:'WakeMed',
+    groupId:'SYN-1', kind:'PAYMENT_SETTLED', processedAt:'2026-12-31T00:00:00.000Z',cents:12500};
+  const q = {org:transactionOwner(row).key, from:'2026-12-31', through:'2026-12-31', stage:''};
+  const rows = [row,{...row,kind:'PAYMENT_RESERVED'},{...row,kind:'PAYMENT_INITIATED'},
+    {...row,organization:'SYN-B',claim:'outside'},{...row,processedAt:'2027-01-01T00:00:00.000Z'},
+    {...row,processedAt:'2026-12-30T23:59:59.999Z'}];
+  const report=transactionReport(rows,q);
+  assert.equal(report.net,12500);
+  assert.equal(report.rows.length,3);
+  assert.doesNotMatch(report.csv,/outside/);
+  assert.equal(transactionReport([...rows,{...row,kind:'PAYMENT_RETURNED'}],q).net,0);
+  assert.equal(transactionReport(rows,{...q,stage:'PAYMENT_INITIATED'}).net,0);
+  assert.equal(transactionReport([{...row,discrepancy:true}],q).csv,null);
+  assert.equal(TransactionQuery.safeParse({...q,from:'2027-01-01'}).success,false);
+  assert.equal(transactionOwner({}).key,'unassigned');
+});

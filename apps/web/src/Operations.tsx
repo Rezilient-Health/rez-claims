@@ -1,5 +1,6 @@
 import { approvalRoute, exchangeReview, issueName, referralStatus } from './claimTasks.js';
-import { financeOrganizations } from '@rez-claims/contracts';
+import { TransactionHistory } from './TransactionHistory.js';
+import { transactionOwner, financeOrganizations } from '@rez-claims/contracts';
 import { FinanceSelection } from './FinanceSelection.js';
 import { PayerFunding } from './PayerFunding.js';
 import { Queue } from './Queue.js';
@@ -614,6 +615,11 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     params.getAll('run').length === 1 && info?.id === requestedRun ? requestedRun : '');
   const integrationAudit = params.get('section') === 'integration' && !requestedRun && !params.get('claim');
   const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
+  const latest = new Map(data.transactions?.slice().reverse().map(t=>[t.claim,t]));
+  const showHistory = (financeHome || tab==='Overview') && params.get('history')==='payments';
+  const historyLink = data.transactions && <Link className="claim-button" to={'/operations?'+destination({
+    tab,history:'payments', ...(org?{organization:org,txOrg:org}:{}),
+  })}>Payment transactions</Link>;
   const metrics = [
     {id:'received', title:'Received today', items:rows.filter(r=>r.at.startsWith(days[0]!)), cash:false},
     {id:'unpaid', title:'Approved unpaid', items:outstanding, cash:true},
@@ -752,10 +758,13 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           <p role="alert">Patient history requires registry access.</p>
         ))}
       {tab === 'Activity' && <Queue activity role={role} />}
-      {tab === 'Overview' && (
+      {showHistory && (data.transactions && !stale ?
+        <TransactionHistory entries={data.transactions} claims={rows} refresh={()=>void index.refetch()} /> :
+        <p role="alert">Payment history unavailable. Check access and refresh.</p>)}
+      {tab === 'Overview' && !showHistory && (
         <>
           {!metric && <section className="panel" aria-label="Operations work queue" id="referrals">
-            <h2>Flagged for Operations{!stale && ' · ' + referrals.length}</h2>
+            <div className="op-line"><h2>Flagged for Operations{!stale && ' · ' + referrals.length}</h2>{historyLink}</div>
             {stale ? <p>Refresh to verify outstanding referrals.</p> : !referrals.length
               ? <p>No referrals awaiting Operations.</p>
               : <div className="operations-claims">
@@ -784,16 +793,19 @@ export function Operations({ simulation, monitor, position, directTest = false, 
             </div>
             {stale ? <p role="alert">Refresh to verify these claims.</p> : !metric.items.length ?
               <p>No matching claims.</p> : <>
-              {metric.items.slice(metricPage*12,metricPage*12+12).map(r=>(
-                <ClaimEvent key={r.id} row={r} at={r.at}>
+              {metric.items.slice(metricPage*12,metricPage*12+12).map(r=>{
+                const posting = metric.cash ? latest.get(r.id) : undefined;
+                const owner = posting ? transactionOwner(posting).label : r.groupName || r.coverageLabel;
+                return <ClaimEvent key={r.id} row={r} at={posting?.processedAt ?? r.at}
+                  dateLabel={posting ? 'Processed ' : 'Received '}>
                   <span className="claim-event-title">{r.type ?? 'Invalid file'} · {metric.id==='exceptions'
                     ? reasons(r).map(label).join(' · ') || tasksFor(r).map(t=>t.title).join(' · ') || human(r.claim)
                     : metric.cash ? (r.returned?'Returned':r.payment==='NONE'?'Awaiting reservation':human(r.payment))
                     : human(r.claim)}</span>
-                  <span className="claim-event-meta">Run {short(r.batch)}{r.groupName || r.coverageLabel ? ' · '+(r.groupName || r.coverageLabel) : ''}</span>
+                  <span className="claim-event-meta">Run {short(r.batch)}{owner ? ' · '+owner : ''}</span>
                   {metric.cash && <span className="metric-amount">{r.amount===null?'Amount unavailable':money(r.amount)}</span>}
                 </ClaimEvent>
-              ))}
+              })}
               {lastMetricPage>0 && <nav aria-label="Claim pages" className="metric-pages">
                 {metricPage>0 && <Link className="claim-button" to={metricPath(metric.id,metricPage-1)}>Previous</Link>}
                 <span>Page {metricPage+1} of {lastMetricPage+1}</span>
@@ -1574,14 +1586,14 @@ export function Operations({ simulation, monitor, position, directTest = false, 
           )}
         </section>
       )}
-      {tab === 'Payments' && !paymentFocus && (
+      {tab === 'Payments' && !paymentFocus && !showHistory && (
         <>
           {location.state?.fromReviewQueue && (
             <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
           )}
           {financeHome ? <>
             <div className="finance-toolbar">
-              <h2>Claims &amp; funding</h2>
+              <h2>Claims &amp; funding</h2>{historyLink}
               <select aria-label="Finance organization" value={org}
                 onChange={e => navigate(e.target.value ? {tab,organization:e.target.value} : {tab})}>
                 <option value="">All organizations</option>

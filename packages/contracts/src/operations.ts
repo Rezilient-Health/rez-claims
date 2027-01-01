@@ -179,6 +179,15 @@ export const ReplayFinding = z.enum([
 export type ReplayFinding = z.infer<typeof ReplayFinding>;
 
 export const Overview = z.object({
+  transactions: z.array(z.object({
+    id: z.uuid(), claim: z.uuid(), batch: z.uuid(), processedAt: z.iso.datetime(),
+    kind: z.enum(['PAYMENT_RESERVED','PAYMENT_INITIATED','PAYMENT_SETTLED','PAYMENT_RETURNED']),
+    adapter:z.string().nullable(), receipt:z.uuid().nullable(), schedule:z.uuid().nullable(), connection:z.uuid().nullable(), remittance:z.uuid().nullable(),
+    cents: z.int().positive(), bankReference: z.uuid().nullable(), reconstructed: z.boolean(),
+    discrepancy: z.boolean(), attribution: z.enum(['route','historical-route','coverage','unknown','legacy']),
+    organization: z.string().nullable(), groupId: z.string().nullable(),
+    groupName: z.string().nullable(), payer: z.string().nullable(),
+  })).optional(),
   processing: z
     .object({
       revision: z.int(),

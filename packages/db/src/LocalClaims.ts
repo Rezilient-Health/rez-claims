@@ -1,3 +1,4 @@
+import { transactionHistory } from './transactionHistory.js';
 import { exchangeHistory, recordReferral } from './exchangeReferrals.js';
 import { selectedTerms, checkSelectedRelease } from './financeSelection.js';
 import type { StoredPaymentRoutes } from './paymentSetup.js';
@@ -1544,7 +1545,7 @@ export function createLocalClaims(
         },
       });
     }
-    await tx.local_claims.update({
+    const updatedClaim = await tx.local_claims.update({
       where: { id, version: c.version },
       data: {
         claim_state: state,
@@ -1578,6 +1579,22 @@ export function createLocalClaims(
             : undefined,
       employee,
     );
+    if (label === 'RESERVE') {
+      const connection = updatedClaim.payment_connection;
+      const route = connection && bank?.kind === 'stored-payment-routes'
+        ? bank.allocation(batch_id, connection, id) : undefined;
+      const directory = await enrollmentEvidence(tx);
+      const match = coverageProjection(directory)(c.batch, updatedClaim.person_id, canonical.lines);
+      const group = route ? route.group : match.startsWith('SYN-') ? match : undefined;
+      const employer = directory?.map(r=>r.change).find(change=>
+        change.action==='register_employer' && change.group===group);
+      const name = employer?.action==='register_employer' ? employer.groupName : null;
+      await tx.$executeRaw`INSERT INTO local_transaction_owners
+        (reservation,receipt,schedule,connection,adapter,organization,employer_group,employer_name,payer,attribution)
+        VALUES (${'PAYMENT_RESERVED:'+updatedClaim.id},${c.receipt_id}::uuid,${review.schedule}::uuid,${connection}::uuid,
+          ${route?.adapter ?? (connection?'test-route':'local')},${route?.organization ?? null},
+          ${group ?? null},${name ?? null},${route?.payer ?? null},${route?'route':group?'coverage':'unknown'})`;
+    }
   }
   async function startBatch(
     tx: Tx,
@@ -1898,7 +1915,7 @@ export function createLocalClaims(
     async audit(filter: AuditFilter) {
       return db.$transaction((tx) => readAudit(tx, filter), { isolationLevel: 'RepeatableRead' });
     },
-    async overview(withCoverage = false, financeGroups = false) {
+    async overview(withCoverage = false, financeGroups = false, includeTransactions = false) {
       const pending = new Map<string, PendingReply>();
       // Keep independent collections as sequential reads in the same snapshot.
       // Parallel nested includes can queue overlapping queries on a single pg client.
@@ -1929,6 +1946,7 @@ export function createLocalClaims(
         ledgers,
         reviewStarts,
         referrals,
+        transactions,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -2115,6 +2133,7 @@ export function createLocalClaims(
               select: { claim_id: true, at: true },
             })).map(e => [e.claim_id, e.at])),
             await exchangeHistory(tx),
+            includeTransactions ? await transactionHistory(tx) : undefined,
           ] as const;
         },
         // The queue verifies all runs, including historical bank and receipt
@@ -2142,6 +2161,10 @@ export function createLocalClaims(
       const eventsByClaim = groupRows(postings, (e) => e.claim_id);
       const docsByClaim = groupRows(documents, (d) => d.claim_id);
       return Overview.parse({
+        transactions: transactions?.map(t => {
+          const ledger = ledgers.get(t.batch);
+          return !ledger?.balances || ledger.issues.length ? {...t, discrepancy:true} : t;
+        }),
         processing: {
           ...processing,
           next: processing.next_at?.toISOString() ?? null,

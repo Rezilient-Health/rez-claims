@@ -202,6 +202,9 @@ await browserSandbox((lab) =>
         assert.deepEqual((await snapshot(index)).claims.find(c => c.id === row.id), before);
         assert.deepEqual(await work(kind), [row.id]);
       }
+      // Stop the open claim's polling before introducing a new audit fault.
+      // Only the explicit authorization probes below should request an analysis.
+      await page.goto('about:blank');
       await alterRejection('RESERVE', 'MISSING');
       const auditAlerts = async () =>
         (await store.alerts({ team: 'Finance', batch: ids[1] })).rows.map((r) => r.kind);
@@ -348,6 +351,19 @@ await browserSandbox((lab) =>
       await page.goto(root + '/operations');
       await referrals.getByText('No referrals awaiting Operations.').waitFor({timeout:8000});
       assert.equal(await referral.count(), 0);
+      await page.getByRole('link',{name:'Payment transactions'}).tap();
+      const report = page.getByRole('region',{name:'Payment transactions'});
+      await report.getByLabel('Stage').selectOption('PAYMENT_RESERVED');
+      await report.getByText(/2 transactions .*Net settled change .*0.00/).waitFor();
+      assert.equal(await report.locator('.claim-event').count(),2);
+      const exported = page.waitForEvent('download');
+      await report.getByText('Export CSV').tap();
+      const csv = await readFile(await (await exported).path(),'utf8');
+      assert.equal(csv.trim().split('\n').length,3);
+      assert.ok(csv.includes(first.id) && csv.includes(second.id) && !csv.includes(older.id));
+      assert.equal((await api.request((await api.issue('reviewer')).jwt,undefined,
+        'transactions.csv?org=&stage=&from=&through=')).status,403);
+      await report.getByText('Close history').tap();
       const cards = page.locator('.overview-metrics .card');
       for (const title of ['Received today','Exceptions','Net settled','Approved unpaid']) {
         const card = cards.filter({hasText:title});
