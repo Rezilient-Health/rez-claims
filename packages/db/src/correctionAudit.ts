@@ -61,12 +61,12 @@ export function verifyCorrection(
   if (
     !review.confirmed ||
     events.slice(0, -1).some(e => e.correction_chain || e.posting_confirmation) ||
-    !['OPEN,PROPOSE,AUTHORIZE', 'OPEN,ESCALATE,PROPOSE,AUTHORIZE'].includes(
+    !['OPEN,PROPOSE,AUTHORIZE', 'OPEN,ESCALATE,PROPOSE,AUTHORIZE', 'OPEN,APPEAL,PROPOSE,AUTHORIZE'].includes(
       events.map((e) => e.decision).join(','),
     ) ||
     events.some(
       (e) =>
-        e.decision === 'ESCALATE' &&
+        ['ESCALATE', 'APPEAL'].includes(e.decision) &&
         events.some(
           (later) => later.sequence > e.sequence && later.event.employee_id === e.event.employee_id,
         ),
@@ -289,7 +289,7 @@ export async function correctionAudit(
         result,
         amount,
         // No retroactive attribution of the comparison to the opening reviewer.
-        ...(result === 'OPEN' || result === 'ESCALATE'
+        ...(result === 'OPEN' || result === 'ESCALATE' || result === 'APPEAL'
           ? Array(9).fill('NA')
           : [
               kind,

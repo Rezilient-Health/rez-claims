@@ -40,6 +40,12 @@ S --> P[Human verifies evidence before disposition]
 L --> P
 M --> P
 N --> P
+P -->|Dispute opened| Case[Record reason, evidence, amount, owner and deadline]
+Case -->|Appeal received or internal escalation| Independent[Another team member reviews the evidence]
+Independent -->|No change| Closed[Close dispute only. Payment stays held]
+Independent -->|New verified adjustment| Proposal[Finance proposes a correction for independent authorization]
+Proposal -->|Declined| Held[Keep hold. Never reuse a declined proposal]
+Proposal -->|Approved| Stage[Stage internally only. No payment or outbound release]
 F --> Q[Resume on corrected evidence]
 H --> Q
 Q --> D

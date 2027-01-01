@@ -174,7 +174,7 @@ export const ScheduleCommand = z.discriminatedUnion('action', [
   z.strictObject({
     ...codingRequest,
     action: z.literal('DISPUTE_DECISION'),
-    decision: z.enum(['ESCALATE', 'NO_CHANGE']),
+    decision: z.enum(['ESCALATE', 'APPEAL', 'NO_CHANGE']),
     reference,
   }),
   z.strictObject({
@@ -459,6 +459,7 @@ export const ScheduleInbox = z.strictObject({
                   decision: z.enum([
                     'OPEN',
                     'ESCALATE',
+                    'APPEAL',
                     'NO_CHANGE',
                     'PROPOSE',
                     'AUTHORIZE',

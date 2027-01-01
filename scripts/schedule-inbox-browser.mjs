@@ -505,7 +505,7 @@ await (lab?.sandbox ?? browserSandbox)(async ({ name, url, root, db }) => {
         ids.push(remitId);
         await register837(receipts, host, remitId, route);
         await verifyTestControls(receipts, host);
-        const requestId = await verifyRemittanceOnly(workspace, remitId, correction, finance, person('finance'));
+        const requestId = await verifyRemittanceOnly(workspace, remitId, correction, finance, person('finance'), person('finance'));
         const posted = Buffer.from(bytes.toString().replaceAll('000009744', '000009745').replace('SYN-REMIT', 'SYN-POSTING'));
         const postedHash = createHash('sha256').update(posted).digest('hex');
         files.set(postedHash, posted);

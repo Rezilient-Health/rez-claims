@@ -31,7 +31,7 @@ export function responseReady(row: Row, request: Request) {
 
 export function needsIndependentReviewer(dispute: NonNullable<Row['disputes']>[number]) {
   const latest = dispute.events.at(-1);
-  return dispute.events.some((event) => event.decision === 'ESCALATE' && event.mine) ||
+  return dispute.events.some((event) => ['ESCALATE', 'APPEAL'].includes(event.decision) && event.mine) ||
     (latest?.decision === 'PROPOSE' && latest.mine);
 }
 
@@ -97,13 +97,13 @@ export function scheduleQueueItem(row: Row): {
   if (dispute && dispute.events.at(-1)?.decision !== 'NO_CHANGE')
     return {
       state:
-        latest?.decision === 'ESCALATE'
+        latest?.decision === 'ESCALATE' || latest?.decision === 'APPEAL'
           ? 'Review'
           : dispute.deadline < new Date().toISOString().slice(0, 10)
             ? 'Review'
             : 'Waiting',
       next:
-        (dispute.events.length > 1 ? 'Independent review' : 'Dispute response') +
+        (latest?.decision === 'APPEAL' ? 'Appeal review' : dispute.events.length > 1 ? 'Independent review' : 'Dispute response') +
         ' due ' +
         dispute.deadline,
     };

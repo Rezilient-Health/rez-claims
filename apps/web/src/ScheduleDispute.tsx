@@ -53,6 +53,7 @@ const decisions = {
   AUTHORIZE: 'Authorized for internal staging',
   DECLINE: 'Adjustment declined',
   OPEN: 'Opened',
+  APPEAL: 'Appeal received for independent review',
   ESCALATE: 'Escalated for independent review',
   NO_CHANGE: 'Closed without adjustment',
 };
@@ -119,6 +120,7 @@ export function ScheduleDispute({
 }) {
   const [checked, set] = useState(false);
   const last = record.events.at(-1)!;
+  const [appeal, setAppeal] = useState(false);
   const closed = last.decision === 'NO_CHANGE';
   const pending = last.decision === 'PROPOSE';
   const comparison = row.exposure?.adjustment;
@@ -204,7 +206,7 @@ export function ScheduleDispute({
               requestId: record.requestId,
               fingerprint: row.fingerprint,
               sequence: record.events.length,
-              decision: data.get('decision') as 'ESCALATE' | 'NO_CHANGE',
+              decision: data.get('decision') as 'ESCALATE' | 'APPEAL' | 'NO_CHANGE',
               reference: String(data.get('reference')),
               confirmed: true,
             });
@@ -215,7 +217,7 @@ export function ScheduleDispute({
           )}
           <label>
             Dispute decision
-            <select name="decision" required defaultValue="">
+            <select name="decision" required defaultValue="" onChange={e => setAppeal(e.target.value === 'APPEAL')}>
               <option value="">Choose a decision</option>
               {pending ? (
                 <>
@@ -231,14 +233,18 @@ export function ScheduleDispute({
                       Propose {adjustmentLabels[comparison.kind].toLowerCase()} · {usd(comparison.amount)}
                     </option>
                   )}
-                  {!record.events.some((event) => event.decision === 'ESCALATE') && (
-                    <option value="ESCALATE">Escalate for review</option>
+                  {!record.events.some((event) => ['ESCALATE', 'APPEAL'].includes(event.decision)) && (
+                    <>
+                      <option value="ESCALATE">Escalate for review</option>
+                      <option value="APPEAL">Record a received appeal</option>
+                    </>
                   )}
                   <option value="NO_CHANGE">Close with no change</option>
                 </>
               )}
             </select>
           </label>
+          {appeal && <small>Use the appeal evidence reference. Another reviewer on this team will review the dispute by the existing deadline. No external response is sent.</small>}
           <Reference />
           <label className="schedule-check">
             <input

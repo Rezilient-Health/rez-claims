@@ -208,6 +208,7 @@ export async function verifyAdjustment({
     ...decline, action: 'DISPUTE_DECISION', sequence: 4, decision: 'NO_CHANGE', reference: 'SYN-NONE',
   };
   await assert.rejects(workspace.command(finance, close), /INDEPENDENT_REVIEW_REQUIRED/);
+  await assert.rejects(workspace.command(independent, { ...close, decision: 'APPEAL' }), /STALE_REVIEW/);
   await workspace.command(independent, close);
   const closed = (await workspace.inbox(finance)).rows.find(r => r.taskId === recovery.taskId);
   assert.deepEqual(closed.disputes.at(-1).events.map(e => e.decision),
@@ -241,7 +242,8 @@ export async function verifyAdjustment({
   assert.match(await archived.innerText(), /SYN-DIRECTP/);
   assert.match(await archived.innerText(), /Bank · \$42\.00 paid/);
   assert.equal(await archived.locator('input,button,select').count(), 0);
-  await menu.selectOption('ESCALATE');
+  await menu.selectOption('APPEAL');
+  await panel.getByText(/Use the appeal evidence reference/).waitFor();
   assert.equal(await menu.locator('option[value=PROPOSE],option[value=AUTHORIZE]').count(), 0);
   await panel.getByLabel(/Evidence reference/).fill('SYN-DIRECTE');
   const submitDecision = panel.getByRole('button', { name: 'Save dispute decision' });
@@ -264,10 +266,14 @@ export async function verifyAdjustment({
     decision: 'NO_CHANGE', reference: 'SYN-DIRECTC' };
   await assert.rejects(workspace.command(other, resolve), /INDEPENDENT_REVIEW_REQUIRED/);
   await assert.rejects(workspace.command(independent, { ...resolve, decision: 'ESCALATE' }), /STALE_REVIEW/);
+  await assert.rejects(workspace.command(independent, { ...resolve, decision: 'APPEAL' }), /STALE_REVIEW/);
+  const appealed = (await workspace.inbox(independent)).rows.find(r => r.taskId === direct.taskId);
+  assert.equal(appealed.disputes.at(-1).deadline, '2099-01-01');
+  assert.equal(appealed.disputes.at(-1).events.at(-1).reference, 'SYN-DIRECTE');
   await workspace.command(independent, resolve);
   const record = (await workspace.inbox(finance)).rows.find(r => r.taskId === direct.taskId);
   assert.deepEqual(record.disputes.at(-1).events.map(e => e.decision),
-    ['OPEN', 'PROPOSE', 'DECLINE', 'ESCALATE', 'NO_CHANGE']);
+    ['OPEN', 'PROPOSE', 'DECLINE', 'APPEAL', 'NO_CHANGE']);
   history.settlement = snapshot;
   const docs = {
     submittedReference: 'SYN-P',
@@ -503,7 +509,7 @@ export async function verifyAdjustment({
 
 // The original 835 reports $1, the bank settled $9 and the replacement prices
 // at $30. Correct only the remittance. The $21 pricing gap is still unresolved.
-export async function verifyRemittanceOnly(workspace, id, history, finance, other) {
+export async function verifyRemittanceOnly(workspace, id, history, finance, other, appellant) {
   const original = 'SYN-PRIOR', payerControl = 'SYN-REMIT', trace = 'SYN-BANK';
   Object.assign(history.history[0], { claimId: original, payerControl, remit: 'ACKNOWLEDGED' });
   const files = {
@@ -529,12 +535,17 @@ export async function verifyRemittanceOnly(workspace, id, history, finance, othe
   await workspace.command(finance, { ...key, action: 'RECORD', outcome: 'DISPUTE',
     dispute: { reason: 'REMITTANCE', amount: 800, deadline: '2099-01-01', reference: 'SYN-MISMATCH' } });
   const action = { ...key, requestId: task.taskId, action: 'ADJUSTMENT' };
-  await workspace.command(finance, { ...action, decision: 'PROPOSE', sequence: 1, reference: 'SYN-FIX1' });
-  await workspace.command(other, { ...action, decision: 'AUTHORIZE', sequence: 2, reference: 'SYN-FIX2' });
-  const stage = { ...action, action: 'STAGE_CORRECTION', sequence: 3 };
+  await workspace.command(appellant, { ...action, action: 'DISPUTE_DECISION',
+    decision: 'APPEAL', sequence: 1, reference: 'SYN-APPEAL' });
+  await workspace.command(finance, { ...action, decision: 'PROPOSE', sequence: 2, reference: 'SYN-FIX1' });
+  const approve = { ...action, decision: 'AUTHORIZE', sequence: 3, reference: 'SYN-FIX2' };
+  await assert.rejects(workspace.command(appellant, approve), /INDEPENDENT_REVIEW_REQUIRED/);
+  await workspace.command(other, approve);
+  const stage = { ...action, action: 'STAGE_CORRECTION', sequence: 4 };
   const attempts = await Promise.allSettled([finance, other].map(actor => workspace.command(actor, stage)));
   assert.equal(attempts.filter(r => r.status === 'fulfilled').length, 1);
   const audit = await workspace.correctionExport(other, task.taskId);
+  assert.match(audit, /,APPEAL,/);
   const links = audit.trim().split('\r\n').slice(-3).map(row => row.split(','));
   for(const row of links) {
     assert.equal(row[19], 'CORRECT_835');
