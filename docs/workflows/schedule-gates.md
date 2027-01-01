@@ -184,10 +184,14 @@ O -->|Yes| Q[Record comparison, request or dispute and retain hold]
 Q -->|Terms requested| WAIT[Pricing awaits signed terms]
 WAIT -->|Verified revision activated| AD
 Q -->|Submitted code or modifier questioned| SRC[Pricing records request for Revenue Integrity]
-SRC -->|Dated response| RESP[Pricing verifies source and records response]
+SRC -->|Signed request and matching employer assignment| COORD[Claims Review coordinates with Revenue Integrity using the case reference]
+COORD -->|Dated response| RESP[Pricing verifies source and records response]
+COORD -->|No approved channel or no response| PAUSE[Retain hold and confirm contact route with Operations]
+PAUSE -->|Route confirmed| COORD
 MAP -->|Dated response| RESP
 RESP -->|Source correction required| CORRECT[Pricing awaits separate corrected 837]
-CORRECT -->|Incomplete response| CORRECT
+CORRECT -->|Incomplete response| TRACK[Claims Review tracks separate corrected submission]
+TRACK --> CORRECT
 CORRECT -->|New dated original code confirmation| RESP
 CORRECT -->|Separate corrected submission| E
 RESP -->|Partial or mapping correction required| HOLD[Await clarification or corrected evidence]

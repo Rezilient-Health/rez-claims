@@ -271,6 +271,12 @@ const rosterProof = z.strictObject({
     .min(1),
 });
 export const ScheduleInbox = z.strictObject({
+  sourceRequests: z.array(z.strictObject({
+    requestId: z.uuid(),
+    line: z.string().regex(/^\d+$/),
+    revision: z.int().positive(),
+    correction: z.boolean(),
+  })).optional(),
   outstanding: z.int().nonnegative(),
   active: profile.nullable(),
   choices: z.array(profile),

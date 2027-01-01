@@ -1488,6 +1488,28 @@ await browserSandbox(async ({ url, db, root }) => {
         schedule: () => w,
       },
     );
+    const contactToken = await issue('reviewer');
+    const coordinator = await verify(contactToken);
+    const sourceCases = (await w.inbox(coordinator)).sourceRequests;
+    assert.equal(sourceCases?.length, 1);
+    assert.equal(sourceCases[0].correction, false);
+    assert.equal((await w.inbox(finance)).sourceRequests, undefined);
+    assert.equal((await w.inbox(signer)).sourceRequests, undefined);
+    await withControlBrowser(root, receipts, async (page, origin) => {
+      await page.goto(origin + '/review');
+      const cases = page.getByRole('region', {name:'Source coding follow-up'});
+      await cases.getByText('Revenue Integrity request template').click();
+      assert.ok((await cases.innerText()).includes(sourceCases[0].requestId));
+      assert.equal(await cases.getByRole('button').count(), 0);
+      for (const width of [320,768,1440]) {
+        await page.setViewportSize({width,height:900});
+        assert.ok(await cases.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.SCOPE_SHOTS) await cases.screenshot({path:process.env.SCOPE_SHOTS+'cases-'+width+'.png'});
+      }
+    }, local, 'dist', {
+      access: Object.assign(() => verify(contactToken), {signOut:verify.signOut}),
+      schedule: () => w,
+    });
     const savedConflict = (await w.inbox(signer)).rows.find((r) => r.taskId === competing.taskId);
     assert.deepEqual(savedConflict.steps, ['INSPECT']);
     assert.equal(savedConflict.outcome, 'REQUEST_EVIDENCE');
@@ -1671,6 +1693,7 @@ await browserSandbox(async ({ url, db, root }) => {
           if (source) {
             await respond(row, 1, 'SYN-CHANGE', 'CORRECTION_REQUIRED');
             await respond(row, 2, 'SYN-PENDING', 'INCOMPLETE');
+            assert.deepEqual((await w.inbox(coordinator)).sourceRequests, [{...sourceCases[0], correction:true}]);
             await assert.rejects(
               w.command(signer, { ...follow(row, 3), action: 'CLOSE_REQUEST' }), /REVIEW_NOT_ALLOWED/,
             );
@@ -1746,6 +1769,7 @@ await browserSandbox(async ({ url, db, root }) => {
           }, 'local_coding_events');
           await button('Close request').click();
           await box.getByText(/Only this request is closed/).waitFor();
+          if (source) assert.equal((await w.inbox(coordinator)).sourceRequests, undefined);
           await page.reload();
           await panel
             .locator('.schedule-row')

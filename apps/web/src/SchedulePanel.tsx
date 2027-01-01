@@ -281,6 +281,20 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
   const handoff = save.isSuccess && save.data
     ? 'Dispute closed without adjustment. Sent to ' + teamNames[save.data] + ' with payment on hold.'
     : null;
+  const sources = role === 'reviewer' && data?.sourceRequests?.length ? (
+    <section className="panel schedule-inbox" aria-label="Source coding follow-up">
+      <h2>Revenue Integrity follow-up · {data.sourceRequests.length}</h2>
+      <small>{data.active?.organization} · {data.active?.group} · Verify prior contact before reaching out. Share the reply with Pricing for verification.</small>
+      {data.sourceRequests.map(request => (
+        <div className="coding-request" key={request.requestId}>
+          <b>Case {request.requestId.slice(0, 8)} · Line {request.line} · Revision {request.revision}</b>
+          <span>{request.correction ? 'Track the separate corrected 837.' : 'Confirm the submitted code and modifiers with Revenue Integrity.'}</span>
+          <EvidenceDraft id={request.requestId} kind={request.correction ? 'correction' : 'coding'} />
+        </div>
+      ))}
+    </section>
+  ) : null;
+  if (sources && !data?.rows.length) return sources;
   if (showEmpty && !handoff && !sentToPricing && !controls && data && !data.rows.length)
     return <section className="panel employee-empty" role="status"><h2>Schedule review</h2><p>No claims awaiting your review.</p></section>;
   if (!data || (!controls && !data.rows.length))
@@ -301,6 +315,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false }: { r
   const disabled = save.isPending || query.isFetching;
   return (
     <section className="panel schedule-inbox" aria-label="Schedule review">
+      {sources}
       <h2>
         {controls
           ? 'Schedule processing'
