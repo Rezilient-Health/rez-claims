@@ -466,8 +466,12 @@ await sandbox(async (lab) => {
     assert.deepEqual(saved.filter((r) => r.kind !== 'PAYMENT_RETURNED'), before);
     assert.equal(saved.find((r) => r.kind === 'PAYMENT_RETURNED').bank_ref, ret.reference);
     assert.equal(saved.find((r) => r.bank_ref === settle.bankReference).amount_cents, 12500);
+    // PostgreSQL checks the referencing table before running truncate triggers.
+    await assert.rejects(db.query('TRUNCATE local_ledger_entries'),
+      err => err.code === '0A000' && err.detail.includes('local_transaction_owners'));
+    await assert.rejects(db.query('TRUNCATE local_transaction_owners'), /Payment setup history is immutable/);
     for (const sql of ['UPDATE local_ledger_entries SET amount_cents=1', 'DELETE FROM local_ledger_entries',
-      'TRUNCATE local_ledger_entries'])
+      'TRUNCATE local_ledger_entries, local_transaction_owners'])
       await assert.rejects(db.query(sql), /append-only/);
     await assert.rejects(db.query('INSERT INTO local_ledger_entries SELECT * FROM local_ledger_entries LIMIT 1'),
       (err) => err.code === '23505');
