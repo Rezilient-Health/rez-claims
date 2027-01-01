@@ -37,38 +37,58 @@ export function PayerFunding({ route, claim, disabled }: {
       if (!response.ok) { await checkCommandAccess(response); throw Error(); }
       PaymentSetupBoard.parse(await response.json());
     },
-    onSettled: () => cache.invalidateQueries({ queryKey: ['operations', 'payment-routing'] }),
+    onSettled: async () => {
+      await Promise.all(['payment-routing','payout'].map(key =>
+        cache.invalidateQueries({ queryKey: ['operations', key] })));
+    },
   });
   const source = route.stripe;
   const position = source?.position;
   const expired = useExpiredBalance(position?.expires);
+  const monitor = source?.refresh?.monitor;
+  const oldMonitor = useExpiredBalance(monitor?.at && new Date(Date.parse(monitor.at)+120000).toISOString());
   if (!source) return null;
-  const available = check.isError || check.isPending || expired ? null : source.available;
+  const fresh = position?.fresh && !expired && !check.isError && !check.isPending;
+  const available = fresh && !position.unknown ? source.available : null;
+  const observedCash = fresh ? position.cash :
+    monitor?.state === 'current' && !oldMonitor && monitor.at ? monitor.cash : undefined;
+  const protectedAmount = source.refresh?.reserve;
+  const lastCash = observedCash == null && position && !fresh;
+  const uncertain = claim && position && position.unknown > 0;
+  const canRefresh = !claim || claim.dispatched || !!source.events.length;
   const preview = claim && !claim.dispatched && !source.events.length;
   const after = preview && available !== null ? available - (source.bound ? 0 : claim.amount) : null;
   return <>
   <section className="payer-funding" aria-label="Payer funding">
     <div><strong>{source.payer} · {source.offline ? 'Offline test' : 'Stripe sandbox'} · …{source.platformSuffix}</strong>
-      {!claim && route.current && <button className="claim-button" disabled={disabled || check.isPending}
+      {canRefresh && route.current && route.available && <button className="claim-button" disabled={disabled || check.isPending}
         onClick={() => check.mutate()}>Check payer balance</button>}
     </div>
     <dl aria-live="polite">
-      <div><dt>Available at last check</dt><dd>{available === null ? 'Unverified' : money(available)}</dd></div>
+      {claim && <>
+        <div><dt>{source.offline ? 'Test balance' : 'Stripe balance'}{lastCash && ' at last check'}</dt><dd>{lastCash ? money(position.cash) : observedCash == null ? 'Unverified' : money(observedCash)}</dd></div>
+        <div><dt>Protected reserve</dt><dd>{protectedAmount == null ? '—' : money(protectedAmount)}</dd></div>
+        <div><dt>Reserved for claims{position && !fresh && ' at last check'}</dt><dd>{position ? money(position.reserved) : 'Unverified'}</dd></div>
+        {uncertain && <div><dt>Unconfirmed transfers</dt><dd>{money(position.unknown)}</dd></div>}
+      </>}
+      <div><dt>{claim ? 'Available for claims' : 'Available at last check'}</dt><dd>{available === null ? 'Unverified' : money(available)}</dd></div>
       {claim && <div><dt>Claim amount</dt><dd>{money(claim.amount)}</dd></div>}
       {preview && <div><dt>{after !== null && after < 0 ? 'Funding needed' : 'Projected after transfer'}</dt>
         <dd>{after === null ? '—' : money(Math.abs(after))}</dd></div>}
     </dl>
+    {uncertain && <small role="status">Finance must verify the existing transfer before funds can be used. Do not resend payment.</small>}
+    {claim && !fresh && <small>{observedCash != null && monitor?.at && <>Balance observed {new Date(monitor.at).toLocaleString()} before reservations. </>}Check the payer balance to verify current reservations and available funds.</small>}
     {position && <>
       <small>Checked {new Date(position.observed).toLocaleString()} · {expired ? 'Refresh required' : position.unknown ? 'Transfer outcome unconfirmed' : 'Payer account'}</small>
       <details>
         <summary>Funding breakdown</summary>
         <dl>
           {([['Cleared balance',position.cash],['Pending deposits',position.pending],
-            ['Reserved',position.reserved],['Committed',position.committed],['Settled',position.settled],
+            ['Protected reserve',source.refresh?.reserve ?? null],['Reserved',position.reserved],['Committed',position.committed],['Settled',position.settled],
             ['Returned',position.returned],['Unconfirmed',position.unknown]] as const).map(([label,cents]) =>
-              <div key={label}><dt>{label}</dt><dd>{money(cents)}</dd></div>)}
+              <div key={label}><dt>{label}</dt><dd>{cents === null ? '—' : money(cents)}</dd></div>)}
         </dl>
-        <small>Only untransferred reservations reduce the cleared balance. Pending deposits cannot fund claims.</small>
+        <small>Available funds exclude untransferred reservations and the protected reserve. Pending deposits cannot fund claims.</small>
       </details>
     </>}
     {check.isError ? <p role="alert">{check.error instanceof VerificationError ? check.error.message : 'Balance unavailable. Check again.'}</p> :
@@ -148,6 +168,7 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
   const exceedsLimit = open && policy.limit && open.cents > policy.limit;
   return <section className="refresh-request" aria-label="Payer replenishment">
     <strong>{source.payer} funding policy</strong>
+    {!!policy.reserve && <p>Protected reserve · {money(policy.reserve)}</p>}
     {monitor && <div className="funding-observation" role="status">
       {old || monitor.state==='unavailable' ? 'Automatic check unavailable. Check the payer balance before continuing.' :
         monitor.state==='checking' ? 'Checking funding…' : <>
@@ -171,6 +192,7 @@ export function RefreshRequest({route,disabled}:{route:Route;disabled:boolean}) 
     {policy.lastReference && !deposit && <p>Check the payer balance to verify deposit {policy.lastReference}.</p>}
     {open && <>
       <strong>Funding request · {money(open.cents)}</strong>
+      <small>Internal request only. No notice sent to the employer.</small>
       {!stale && !open.sending && !!shortage && shortage < open.cents &&
         <p>{money(shortage)} covers the shortfall. The remaining {money(open.cents-shortage)} restores the available balance.</p>}
       <p>{open.id.slice(0,8).toUpperCase()} · {open.recipients.join(', ')} · Due {new Date(open.due).toLocaleString()}</p>

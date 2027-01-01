@@ -104,7 +104,10 @@ function Instruction({
     },
   });
   const [confirmation, check] = useState<string | false>(false);
-  const confirmationKey = receipt.position?.observed ?? 'unverified';
+  const recovery = receipt.recovery;
+  const retry = recovery?.stage === 'rejected';
+  const confirmLog = recovery?.stage === 'review';
+  const confirmationKey = [receipt.position?.observed, recovery?.stage, recovery?.request, receipt.events.length].join(':');
   const confirmed = confirmation === confirmationKey;
   const { id, version, review, payment, bankDispatch } = claim;
   const { amount, events } = receipt;
@@ -127,7 +130,7 @@ function Instruction({
   let command: LocalCommand | undefined;
   let approval = false;
   const beforeReserve = payment === 'NONE' || payment === 'AWAITING_FUNDS';
-  const beforeTransfer = payment === 'RESERVED' && receipt.bound && !bankDispatch && !last;
+  const beforeTransfer = payment === 'RESERVED' && receipt.bound && ((!bankDispatch && !last) || (retry && !!bankDispatch));
   const fundingWindow = beforeReserve || beforeTransfer;
   const short = !expired && receipt.available !== null && receipt.available < amount;
   const needsFunds = !receipt.refresh &&
@@ -182,30 +185,40 @@ function Instruction({
     message = needsFunds || receipt.refresh ? '' : 'Insufficient funds. Verify any pending deposit before continuing.';
   else if (beforeReserve) {
     if (balances.available < amount)
-      message = 'Insufficient employer funds. Review funding with Finance.';
+      message = 'Local ledger limit reached. Finance must reconcile this run before reservation.';
     else {
       label = 'Reserve ' + money(amount);
       command = { id, version, action: 'reserve' };
     }
   } else if (payment === 'RESERVED') {
-    if (bankDispatch && last !== 'transferred') {
-      message = 'Outcome unconfirmed. Check the original instruction without resending.';
+    if (bankDispatch && confirmLog && receipt.enabled) {
+      message = 'The matched Stripe log shows a recipient capability rejection. Recording it keeps the reservation and sends no funds.';
+      approval = true;
+      label = 'Record rejected transfer';
+      command = {id, version, action:'initiate', stripeAuthorization:{leg:'review_rejection', connection:route.id, confirmed:true}};
+    } else if (bankDispatch && last !== 'transferred' && !retry) {
+      message = recovery?.stage === 'retry_rejected'
+        ? 'Replacement rejected. Integration must reconcile both attempts with Stripe. Further transfers are blocked.'
+        : last === 'sending'
+          ? 'Check Stripe status. If no transfer is found, ask Integration to match the original POST /v1/transfers log to this reservation. Keep the funds reserved.'
+          : 'Outcome unconfirmed. Check the original instruction without resending.';
       command = { id, version, action: 'initiate', lookupOnly: true };
       label = 'Check Stripe status';
     } else if (!receipt.enabled) message = 'Test transaction authorization required.';
     else {
       approval = true;
       label =
-        last === 'transferred' ? 'Authorize ' + money(amount) + ' bank payout' : 'Authorize ' + money(amount) + ' transfer';
+        last === 'transferred' ? 'Authorize ' + money(amount) + ' bank payout' : 'Authorize ' + money(amount) + (retry ? ' replacement transfer' : ' transfer');
       message =
         last === 'transferred'
           ? 'Transfer received. Continue only the connected bank payout.'
+          : retry ? 'Verify the recipient before retrying. Bank payout requires separate approval.'
           : 'Transfer the approved amount to the provider’s connected account. The bank payout requires a separate confirmation.';
       command = {
         id,
         version,
         action: 'initiate',
-        stripeAuthorization: { leg:last==='transferred'?'payout':'transfer', connection: route.id, confirmed: true },
+        stripeAuthorization: { leg:last==='transferred'?'payout':retry?'retry_transfer':'transfer', connection: route.id, confirmed: true },
       };
     }
   } else if (payment === 'INITIATED' && bankDispatch?.state === 'ACCEPTED') {
@@ -263,7 +276,7 @@ function Instruction({
         ))}
       </ol>
       <div className="ops-event">
-        <span>Payer balance at last check</span>
+        <span>Available for claims at last check</span>
         <strong>
           {expired || receipt.available === null ? 'Awaiting verification' : money(receipt.available)}
         </strong>
@@ -360,8 +373,8 @@ function Instruction({
             </dd>
           </div>
           <div>
-            <dt>Employer available</dt>
-            <dd>{balances ? money(balances.available) : 'Check ledger'}</dd>
+            <dt>Available for claims</dt>
+            <dd>{expired || receipt.available === null ? 'Check payer balance' : money(receipt.available)}</dd>
           </div>
           <div>
             <dt>Billed</dt>
@@ -389,7 +402,7 @@ function Instruction({
           </div>
         </dl>
       </details>
-      {events.length > 0 && (
+      {!recovery && events.length > 0 && (
         <strong role="status">
           {receipt.offline ? 'Offline test' : 'Stripe sandbox'}{' · '}
           {last === 'paid' && !mismatch && receipt.bound && !blocked
@@ -402,8 +415,7 @@ function Instruction({
       {events.map((e) => (
         <div className="ops-event" key={e.stage}>
           <strong>
-            {e.stage[0]?.toUpperCase()}
-            {e.stage.slice(1).replace('_', ' ')} {e.reference}
+            {recovery && e.stage==='sending' ? 'Original attempt' : e.stage[0]?.toUpperCase()+e.stage.slice(1).replace('_', ' ')} {e.reference}
           </strong>
           <time>{new Date(e.at).toLocaleString()}</time>
         </div>
@@ -416,11 +428,16 @@ function Instruction({
             <strong>{d.sent ? 'Published locally' : 'Awaiting publication'}</strong>
           </div>
         ))}
+      {recovery && <div className="fund-confirm">
+        <strong>{confirmLog ? 'Review rejection' : retry ? 'Transfer rejected' : recovery.stage==='retrying' ? 'Replacement submitted for processing' : 'Replacement rejected'} · {recovery.request}</strong>
+        {(retry || confirmLog) && <p>Stripe reported missing transfer capability for …{receipt.recipient}. The original {money(amount)} reservation stays in place.</p>}
+
+      </div>}
       {message && <p role="status">{message}</p>}
       {approval && (
         <label className="ops-confirm">
           <input type="checkbox" checked={confirmed} onChange={(e) => check(e.target.checked ? confirmationKey : false)} />
-          <span>{last==='transferred' ? 'I verified the transfer and the provider’s bank destination.' : 'I verified the provider, funding and reimbursement.'}</span>
+          <span>{confirmLog ? 'I matched the Stripe rejection, recipient and amount to this attempt.' : retry ? 'I verified the recipient and authorize one replacement transfer.' : last==='transferred' ? 'I verified the transfer and the provider’s bank destination.' : 'I verified the provider, funding and reimbursement.'}</span>
         </label>
       )}
       {command && (

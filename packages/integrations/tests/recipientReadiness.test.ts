@@ -17,7 +17,7 @@ function recipient(status = 'active') {
   };
 }
 
-function fixture(read: () => Response) {
+function fixture(read: () => Response, rejection?:Response) {
   const posts: string[] = [];
   const gateway = stripeOperations({
     platform, account, email, testBank, reference, key: 'sk_test_' + 'x'.repeat(24),
@@ -38,7 +38,7 @@ function fixture(read: () => Response) {
         assert.equal(new Headers(init?.headers).has('Stripe-Account'), false);
         assert.equal(init?.body, undefined);
         return read();
-      case '/v1/transfers': return Response.json({ object: 'list', has_more: false, data: [] });
+      case '/v1/transfers': return rejection ?? Response.json({ object: 'list', has_more: false, data: [] });
       default: throw Error('Unexpected route');
     }
   });
@@ -67,4 +67,17 @@ test('recheck before dispatch and retain read-only lookup after recipient access
   await assert.rejects(gate.bank.submit(instruction), /TEST_PROVIDER_UNAVAILABLE/);
   assert.equal(await gate.bank.lookup(instruction), null);
   assert.deepEqual(gate.posts, []);
+});
+
+test('only a specific Stripe 400 with a request reference establishes recipient rejection', async () => {
+  const error = {type:'invalid_request_error',code:'insufficient_capabilities_for_transfer'};
+  const headers = {'Request-Id':'req_TestLog1234'};
+  const submit = (response:Response) => fixture(() => Response.json(recipient()), response).bank.submit(instruction);
+  await assert.rejects(submit(Response.json({error},{status:400,headers})), /RECIPIENT_TRANSFER_REJECTED/);
+  for (const response of [
+    Response.json({error},{status:500,headers}),
+    Response.json({error},{status:400}),
+    Response.json({error},{status:400,headers:{'Request-Id':'invalid'}}),
+    Response.json({error:{...error,code:'idempotency_error'}},{status:400,headers}),
+  ]) await assert.rejects(submit(response), /TEST_PROVIDER_UNAVAILABLE/);
 });

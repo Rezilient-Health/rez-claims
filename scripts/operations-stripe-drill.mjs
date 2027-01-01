@@ -111,6 +111,21 @@ export function wire(grant) {
       const rows = state[path];
       if (!body) data = { object: 'list', has_more: false, data: state.hideTransfer && path === 'transfers' ? [] : rows };
       else {
+        if (path==='transfers' && state.legacy) {
+          state.legacy=false;
+          state.originalKey=headers.get('Idempotency-Key');
+          return Response.json({error:{code:'insufficient_capabilities_for_transfer'}},{status:400});
+        }
+        if (path==='transfers' && state.rejectOnce) {
+          state.rejectOnce=false;
+          state.originalKey=headers.get('Idempotency-Key');
+          return Response.json({error:{type:'invalid_request_error',code:'insufficient_capabilities_for_transfer'}},
+            {status:400,headers:{'Request-Id':'req_Rejected1234'}});
+        }
+        if (path==='transfers' && state.originalKey) {
+          assert.equal(headers.get('Idempotency-Key'),state.originalKey+'-retry-1');
+          assert.equal(body.get('transfer_group'),state.originalKey);
+        }
         assert.equal(rows.length, 0);
         assert.equal(body.get('amount'), String(amount));
         assert.ok(headers.has('Idempotency-Key'));
@@ -420,8 +435,30 @@ if (import.meta.main)
           assert.equal(mock.transfers.length, 0);
           assert.equal((await current()).payment, 'RESERVED');
           mock.recipientStatus = 'active';
+          const review={...command,stripeAuthorization:{...command.stripeAuthorization,leg:'review_rejection'}};
+          const retry={...command,stripeAuthorization:{...command.stripeAuthorization,leg:'retry_transfer'}};
+          if (sandboxOperator) {
+            mock.legacy=true;
+            await assert.rejects(api.run('finance',command));
+            await assert.rejects(api.run('finance',review));
+            await assert.rejects(api.run('finance',retry));
+            assert.equal(mock.transfers.length,0);
+            await close();
+            grant.rejectedTransfer={request:'req_HostEvidence1',observed:new Date().toISOString(),
+              group:mock.originalKey,destination:grant.account,platform:grant.platform,cents:grant.amount,
+              currency:'usd',status:400,reason:'insufficient_capabilities_for_transfer'};
+            registry=await open();
+            local=createLocalClaims(lab.url, undefined, false, registry);
+            api=await operatorLab(local,sandboxOperator);
+            assert.equal((await active()).stripe.recovery.stage,'review');
+            await assert.rejects(api.run('finance',retry));
+            await api.run('finance',review);
+            await assert.rejects(api.run('finance',review));
+            assert.equal((await active()).stripe.recovery.stage,'rejected');
+            assert.equal(mock.transfers.length,0);
+          }
           mock.lost = 'transfers';
-          await assert.rejects(api.run('finance', command));
+          await assert.rejects(api.run('finance',sandboxOperator?retry:command));
           assert.equal(mock.transfers.length, 1);
           assert.equal(mock.payouts.length, 0);
           await close();
@@ -434,6 +471,8 @@ if (import.meta.main)
           mock.connected = grant.amount;
           // A delayed index after a lost response must not authorize another attempt.
           mock.hideTransfer = true;
+          await assert.rejects(api.run('finance',retry));
+          await assert.rejects(api.run('finance',review));
           const missing = await api.request((await api.issue('finance')).jwt, { ...init, lookupOnly: true });
           assert.equal(missing.status, 409);
           assert.equal((await missing.json()).reason, 'transfer_not_located');
@@ -521,11 +560,16 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
   });
   const page = await browser.newPage();
   page.setDefaultTimeout(9000);
+  page.on('pageerror',error=>console.error(error.message));
   const panel = page.getByRole('region', { name: 'Stripe sandbox payout' });
   const button = (name) => panel.getByRole('button', { name });
   async function capture(step) {
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 930 });
+      if (step==='recovery' && width===320) {
+        await page.getByRole('button',{name:'Claim actions',exact:true}).click();
+        await page.getByRole('dialog',{name:'Claim actions'}).waitFor();
+      }
       assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
       if (process.env.SCOPE_SHOTS)
         await panel.screenshot({
@@ -692,6 +736,11 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     await fundingPanel.getByText('Projected after transfer').waitFor();
     const expected = automatic ? new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((1000000-(await current()).review.total)/100) : '$5.00';
     assert.equal(await fundingPanel.locator(':scope > dl dd').last().innerText(), expected);
+    const visibleAmount = label => fundingPanel.locator(':scope > dl').getByText(label,{exact:true}).locator('..').locator('dd').innerText();
+    assert.equal(await visibleAmount('Available for claims'),expected);
+    assert.equal(await visibleAmount('Reserved for claims'),
+      new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((await current()).review.total/100));
+    assert.equal(await page.locator('.local-claim-funding').count(),0);
     await fundingPanel.getByText('Funding breakdown').click();
     const breakdown = fundingPanel.locator('details');
     assert.equal(await breakdown.getByText('Reserved',{exact:true}).locator('..').locator('dd').innerText(),
@@ -705,7 +754,20 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     }
     await fundingPanel.getByText('Funding breakdown').click();
     await panel.getByRole('checkbox').check();
+    mock.rejectOnce = scenario==='facility';
     await button(/Authorize .* transfer/).click();
+    if (scenario==='facility') {
+      await panel.getByText(/Transfer rejected · req_…1234/).waitFor();
+      assert.equal(mock.transfers.length+mock.payouts.length,0);
+      assert.equal((await current()).payment,'RESERVED');
+      await button(/Check payer balance/).click();
+      const replacement=button(/Authorize .* replacement transfer/);
+      await replacement.waitFor();
+      assert.ok(await replacement.isDisabled());
+      await capture('recovery');
+      await panel.getByRole('checkbox').check();
+      await replacement.click();
+    }
     const payout = button(/Authorize .* bank payout/);
     await payout.waitFor();
     assert.equal(mock.transfers.length, 1);
@@ -716,7 +778,7 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     await payout.click();
     await button(/Check and record/).waitFor();
     assert.equal(await panel.getByText(/Payout confirmed paid/).count(), 0);
-    await fundingPanel.locator(':scope > dl').getByText(expected).waitFor();
+    assert.equal(await visibleAmount('Available for claims'), expected);
     assert.equal(await fundingPanel.getByText('Projected after transfer').count(), 0);
     mock.payouts[0].status = 'paid';
     await button(/Check and record/).click();

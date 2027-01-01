@@ -1,7 +1,7 @@
 import { payerRefresh, type Deposit } from './payerRefresh.js';
 import { lockPayer, readPosition, transferCount } from './payerPosition.js';
 import { createHash } from 'node:crypto';
-import { coverageLookup } from '@rez-claims/domain';
+import { RecipientTransferRejected, coverageLookup } from '@rez-claims/domain';
 import { enrollmentEvidence } from './employerEvidence.js';
 import { CanonicalClaim, LocalReview, type OperationsGrant, type PaymentSetupBoard } from '@rez-claims/contracts';
 import type { LegApproval, BankPort, BankRecord, Payout } from '@rez-claims/domain';
@@ -16,7 +16,7 @@ export type OperationsGateway = {
   readDeposit?(id:string,reference:string,cents:number): Promise<Deposit>;
   lookupFunding?(id:string, cents:number): Promise<string|undefined>;
   fund(cents: number,refresh?:{id:string;cash:number;correctRejected?:true}): Promise<string>;
-  bank: BankPort;
+  bank: BankPort & {submit(payment:Payout,retry?:true):Promise<BankRecord>};
   payout: {
     funds(): Promise<number>;
     lookup(transfer: string): Promise<Receipt | null>;
@@ -46,6 +46,7 @@ export function operationsPayout(
   const { organization, group, payer, fundingCents } = grant;
   const refresh = payerRefresh(grant,platform,connection,fixture);
   type Tx = Prisma.TransactionClient;
+  const effective = (tx:Tx) => refresh ? refresh.effective(tx) : policy;
   async function isBound(tx: Tx) {
     const match = await tx.$queryRaw<unknown[]>`
       SELECT 1 FROM sandbox_payer_batches b JOIN sandbox_payer_accounts a USING(platform_hash)
@@ -75,7 +76,7 @@ export function operationsPayout(
       AND a.action='PAYER_FUNDING_REQUESTED' AND a.employee_role='finance' AND a.employee_id IS NOT NULL`;
   async function prepare(tx: Tx, employee: string, cents: number) {
     await lockPayer(tx,platform);
-    const position = sample && await readPosition(tx,platform,sample,policy,amount,fixture);
+    const position = sample && await readPosition(tx,platform,sample,await effective(tx),amount,fixture);
     if (refresh) throw mismatch();
     const [request] = await requests(tx);
     if (!position?.fresh || !position.shortage || position.pending || !request ||
@@ -155,6 +156,46 @@ export function operationsPayout(
     SELECT stage,reference,recorded FROM sandbox_payout_events
     WHERE claim_id=${claim}::uuid AND connection=${connection}::uuid ORDER BY recorded,stage`;
 
+  type Recovery = {stage:'rejected'|'retrying'|'retry_rejected'; request_id:string|null};
+  async function recovery(tx:Tx, events:Event[]) {
+    if (events.length!==1 || events[0]?.stage!=='sending') return;
+    const rows=await tx.$queryRaw<Recovery[]>`
+      SELECT stage,request_id FROM sandbox_transfer_recovery
+      WHERE claim_id=${claim}::uuid AND connection=${connection}::uuid`;
+    const first=rows.find(r=>r.stage==='rejected');
+    if (first?.request_id) {
+      const second=rows.find(r=>r.stage==='retry_rejected');
+      return {stage:second?.stage ?? rows.find(r=>r.stage==='retrying')?.stage ?? first.stage,
+        request:second?.request_id ?? first.request_id};
+    }
+    // Historical requests need independently matched Workbench evidence from the host.
+    const proof=grant.rejectedTransfer;
+    if (!proof || rows.length || proof.platform!==grant.platform || proof.destination!==grant.account ||
+        proof.group!=='operations-'+reference || proof.cents!==amount) return;
+    const elapsed=Date.parse(proof.observed)-events[0].recorded.getTime();
+    if (elapsed < -1000 || elapsed > 60000 || Date.parse(proof.observed)>Date.now()) return;
+    return {stage:'review' as const, request:proof.request};
+  }
+
+  async function appendRecovery(tx:Tx, stage:Recovery['stage'], request:string|null,
+      source:'stripe_response'|'finance'|'host_log', approval:LegApproval) {
+    await tx.$executeRaw`INSERT INTO sandbox_transfer_recovery(claim_id,connection,stage,request_id,source)
+      VALUES (${claim}::uuid,${connection}::uuid,${stage},${request},${source})`;
+    await tx.audit_events.create({data:{entity:'local_claim',entity_id:claim,
+      action:'STRIPE_TEST_TRANSFER_'+stage.toUpperCase(), actor:source==='stripe_response'?'Stripe sandbox':'Finance',
+      employee_id:approval.employeeId,employee_role:'finance'}});
+  }
+
+  async function captureRejection(error:RecipientTransferRejected, approval:LegApproval) {
+    await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT 1 FROM local_bank_dispatch WHERE claim_id=${claim}::uuid FOR UPDATE`;
+      const events=await history(tx);
+      if (events.length!==1 || events[0]?.stage!=='sending') throw mismatch();
+      await appendRecovery(tx,approval.leg==='retry_transfer'?'retry_rejected':'rejected',
+        error.requestId,'stripe_response',approval);
+    });
+  }
+
   async function record(stage: Stage, ref: string | null = null, approval?:LegApproval) {
     return db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM local_bank_dispatch WHERE claim_id=${claim}::uuid FOR UPDATE`;
@@ -164,8 +205,11 @@ export function operationsPayout(
       if (dispatch.amount !== amount) throw mismatch();
       if (stage === 'sending' || stage === 'paying') {
         await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${batch}, 1750))`;
-        if (!approval || approval.leg!==(stage==='sending'?'transfer':'payout') || !await approval.active()) throw mismatch();
-        if (stage === 'sending') await checkAllocation(tx,true);
+        if (!approval || !await approval.active()) throw mismatch();
+        const review=approval.leg==='review_rejection';
+        const retry=approval.leg==='retry_transfer';
+        if (stage==='paying' ? approval.leg!=='payout' : !(review || retry || approval.leg==='transfer')) throw mismatch();
+        if (stage === 'sending' && !review) await checkAllocation(tx,true);
         const current = await validate(tx, claim, true);
         if (
           !grant.authorized ||
@@ -180,6 +224,13 @@ export function operationsPayout(
           orderBy: { revision: 'desc' },
         });
         if (latest?.result !== 'selected') throw mismatch();
+        if (review || retry) {
+          const proof=await recovery(tx,await history(tx));
+          if (!proof || proof.stage!==(review?'review':'rejected')) throw mismatch();
+          await appendRecovery(tx,review?'rejected':'retrying',review?proof.request:null,
+            review?'host_log':'finance',approval);
+          return;
+        }
       }
       const events = await history(tx);
       const prior = events.find((e) => e.stage === stage);
@@ -229,7 +280,7 @@ export function operationsPayout(
 
   async function checkAllocation(tx: Tx, reserved = false) {
     await lockPayer(tx,platform);
-    const position = sample && await readPosition(tx,platform,sample,policy,reserved ? 0 : amount,fixture);
+    const position = sample && await readPosition(tx,platform,sample,await effective(tx),reserved ? 0 : amount,fixture);
     if ((!reserved && grant.sandboxOperator && !checked) || !position || position.available === null || position.shortage || position.pending ||
         (reserved && position.reserved < amount) || (await funding(tx))[0]?.stage === 'requested')
       throw Error('AWAITING_FUNDS');
@@ -264,17 +315,30 @@ export function operationsPayout(
     let transfer = await gateway.bank.lookup(instruction);
     if (!transfer) {
       // A negative lookup is diagnostic only. It never resets a signed dispatch.
-      if (events.length === 1 && events[0]?.stage === 'sending') throw Error('TRANSFER_NOT_LOCATED');
-      if (events.length) throw Error('BANK_OUTCOME_UNKNOWN');
+      const retry=issue?.leg==='retry_transfer';
+      if (issue?.leg==='review_rejection') {
+        ready();
+        await record('sending',null,issue);
+        sample=undefined;
+        return null;
+      }
+      if (!retry && events.length === 1 && events[0]?.stage === 'sending') throw Error('TRANSFER_NOT_LOCATED');
+      if (!retry && events.length) throw Error('BANK_OUTCOME_UNKNOWN');
       if (!issue) return null;
       ready();
       if ((await funding(db))[0]?.stage === 'requested') throw Error('BANK_OUTCOME_UNKNOWN');
       if ((await availableCents()) < amount) throw Error('AWAITING_FUNDS');
       await record('sending',null,issue);
       sample = undefined;
-      transfer = await gateway.bank.submit(instruction);
+      try {
+        transfer = await gateway.bank.submit(instruction,retry?true:undefined);
+      } catch (error) {
+        if (!(error instanceof RecipientTransferRejected)) throw error;
+        await captureRejection(error,issue);
+        return null;
+      }
     }
-    else if (issue?.leg==='transfer') throw mismatch();
+    else if (issue && issue.leg!=='payout') throw mismatch();
     if (!dispatch) return result('ACCEPTED'); // Existing unmatched authorization hold.
     const id = transfer.bankReference;
     if (!(await history(db)).some((e) => e.stage === 'sending')) throw mismatch();
@@ -282,7 +346,7 @@ export function operationsPayout(
     await record('transferred', id);
     // A balance read failure must never turn a successful transfer into a retry.
     await refreshCash().catch(() => undefined);
-    if (issue?.leg==='transfer') return null;
+    if (issue && issue.leg!=='payout') return null;
     let payout = await gateway.payout.lookup(id);
     if (!payout && issue) {
       ready();
@@ -384,6 +448,13 @@ export function operationsPayout(
       await availableCents();
       checked = true;
     },
+    async savePolicy(tx:Tx,employee:string,cmd:Parameters<NonNullable<typeof refresh>['save']>[2]) {
+      if (!refresh) throw mismatch();
+      await checkOwner(tx);
+      await refresh.save(tx,employee,cmd);
+      checked=false;
+      sample=undefined;
+    },
     checkAllocation,
     bind,
     validate,
@@ -391,7 +462,7 @@ export function operationsPayout(
     async requestFunding(tx: Tx, employee: string, cents: number, observed: NonNullable<typeof sample>) {
       await lockPayer(tx,platform);
       if (refresh) throw mismatch();
-      const position = await readPosition(tx,platform,observed,policy,amount,fixture);
+      const position = await readPosition(tx,platform,observed,await effective(tx),amount,fixture);
       const available = position?.available;
       if (available == null || position?.pending) throw mismatch();
       const row = await validate(tx, claim);
@@ -426,8 +497,10 @@ export function operationsPayout(
       const row = await tx.local_claims.findUniqueOrThrow({ where: { id: claim } });
       const event = (await funding(tx))[0];
       const request = (await requests(tx))[0];
+      const events=await history(tx);
+      const proof=await recovery(tx,events);
       const evidence = !grant.sandboxOperator || checked ? sample : undefined;
-      const position = evidence && await readPosition(tx,platform,evidence,policy,
+      const position = evidence && await readPosition(tx,platform,evidence,await effective(tx),
         row.payment_connection || row.claim_state !== 'APPROVED' ? 0 : amount,fixture);
       return {
         payer,
@@ -453,7 +526,8 @@ export function operationsPayout(
         bound: row.payment_connection === connection,
         providerSuffix: billingNpi.slice(-4),
         recipient: grant.account.slice(-4),
-        events: (await history(tx)).map((e) => ({
+        ...(proof && {recovery:{stage:proof.stage,request:'req_…'+proof.request.slice(-4)}}),
+        events: events.map((e) => ({
           stage: e.stage,
           at: e.recorded.toISOString(),
           reference: e.reference ? e.reference.slice(0, 3) + '…' + e.reference.slice(-4) : null,

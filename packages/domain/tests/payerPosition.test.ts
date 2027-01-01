@@ -48,3 +48,17 @@ test('WakeMed replenishes below the minimum or when an approved claim exceeds av
   assert.equal(forecast(380000,1100000),720000);
   assert.equal(forecast(1000000),0);
 });
+
+test('group reserve protects cleared funds separately from replenishment and payment commitments',()=>{
+  const group={...policy,threshold:300000,target:1000000,reserve:250000};
+  const calculate=(cash:number,demand:number)=>payerPosition({...input,cash,demand,policy:group});
+  const paid=calculate(970970,11200);
+  assert.equal(paid.available,708470);
+  assert.equal(paid.request,0);
+  assert.equal(calculate(275000,12500).shortage,0);
+  assert.equal(calculate(275000,12500).request,737500);
+  assert.equal(calculate(274999,12500).shortage,1);
+  assert.equal(calculate(970970,1050000).request,341530);
+  assert.throws(()=>payerPosition({...input,policy:{...group,reserve:300001}}));
+  assert.equal(payerPosition({...input,policy:{...group,reserve:0},cash:970970}).available,958470);
+});

@@ -216,10 +216,10 @@ export function LedgerPreview({batch, claim, blocked, connected}: {
     if (board.isError) return <p role="alert">Funding source unavailable.</p>;
     if (!board.data) return <p role="status">Checking funding source…</p>;
     const route = board.data.rows.find(r => r.account === batch.id && r.stripe?.claim === claim.id);
-    if (!route && setupHold(board.data.rows,batch.id,claim.id) && claim.payment === 'NONE')
+    if (!route && ['NONE','AWAITING_FUNDS'].includes(claim.payment))
       return <p role="status">No verified funding account for this claim. Integration must check the payer mapping.</p>;
     if (route?.stripe) {
-      if (blocked || route.stripe.amount !== claim.review?.total || route.stripe.schedule !== claim.review.schedule ||
+      if (blocked || !route.available || (!route.stripe.enabled && !route.stripe.bound) || route.stripe.amount !== claim.review?.total || route.stripe.schedule !== claim.review.schedule ||
           !claim.submission?.billingNpi?.endsWith(route.stripe.providerSuffix) || !(route.current || route.stripe.bound))
         return <p role="status">Verify funding and claim details before payment.</p>;
       return <PayerFunding route={route} disabled={blocked} claim={{
@@ -243,10 +243,15 @@ export function LedgerPreview({batch, claim, blocked, connected}: {
     ['Reserved', balance.reserved, balance.reserved + (simulateReserve ? amount : reserved ? -amount : 0)],
     ['Net paid', balance.netPaid, balance.netPaid + (simulateReserve ? 0 : amount)],
   ] as const;
-  return <section className="ledger-preview" aria-label="Payment preview">
+  return <div className="local-claim-funding">
+    <strong>Local test only</strong>
+    <p>This run uses a separate test ledger. It cannot show or reserve employer funds.</p>
+    <details>
+    <summary>View local ledger · Run {batch.id.slice(0,8)}</summary>
+    <section className="ledger-preview" aria-label="Payment preview">
     <div><strong>{returned ? 'Returned payment' : paid ? 'Payment settled' : 'Payment preview'}</strong>
       <strong>{money(amount)}</strong></div>
-    <small>Account ledger · Run {batch.id.slice(0,8)}</small>
+    <small>Local projection only · No Stripe transfer</small>
     {project && !reserved && <div className="projection-options" role="group" aria-label="Preview ledger change">
       <button type="button" aria-label="Preview reservation" aria-pressed={simulateReserve} onClick={() => setPreview('reserve')}>Reservation</button>
       <button type="button" aria-label="Preview settlement" aria-pressed={!simulateReserve} onClick={() => setPreview('settle')}>Settlement</button>
@@ -262,5 +267,7 @@ export function LedgerPreview({batch, claim, blocked, connected}: {
       : reserved ? 'Already reserved. Settlement moves these funds to net paid.'
       : simulateReserve ? 'Funds would be set aside for this claim. No payment is sent.'
       : 'Preview only. The claim amount moves from available to net paid after settlement.'}</small>
-  </section>;
+  </section>
+    </details>
+  </div>;
 }

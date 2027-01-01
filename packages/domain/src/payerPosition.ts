@@ -4,6 +4,7 @@ export type FundingPolicy = {
   initial: number;
   target: number;
   threshold: number;
+  reserve?: number;
   formula: 'shortfall' | 'restore';
   maxAgeMs: number;
   noticeMs: number;
@@ -33,9 +34,9 @@ export function payerPosition(input: {
   const cash = cents(input.cash);
   const demand = cents(input.demand);
   const pending = cents(input.pending);
-  const { target, initial, threshold, maxAgeMs, noticeMs, approvals, recipients } = policy;
+  const { target, initial, threshold, reserve = 0, maxAgeMs, noticeMs, approvals, recipients } = policy;
   if (!account || !cents(observed) || cents(now) < observed || !cents(maxAgeMs) ||
-      cents(threshold) > cents(target) || !cents(approvals) ||
+      cents(reserve) > threshold || (reserve > 0 && reserve >= target) || cents(threshold) > cents(target) || !cents(approvals) ||
       !['restore','shortfall'].includes(policy.formula) ||
       !recipients.length || recipients.some(r => !r.trim()) ||
       new Set(recipients).size !== recipients.length) throw Error('INVALID_FUNDING_POLICY');
@@ -53,13 +54,13 @@ export function payerPosition(input: {
   const usable = fresh && !amounts.unknown;
   const net = cash - amounts.reserved;
   const projected = net - demand;
-  const shortage = cents(Math.max(0,-projected));
+  const shortage = cents(Math.max(0,reserve-projected));
   const minimum = input.firstDeposit && cash === 0 ? initial : 0;
   const restore = policy.formula === 'restore' && (net < threshold || shortage > 0) ? target : 0;
   const requested = cents(Math.max(shortage, Math.max(minimum,restore) - net));
   return {
     ...amounts, cash, pending, fresh,
-    available: usable ? Math.max(0,net) : null,
+    available: usable ? Math.max(0,net-reserve) : null,
     shortage: usable ? shortage : null,
     request: usable && !pending ? requested : null,
     due: usable && !pending && requested ? cents(now+noticeMs) : null,

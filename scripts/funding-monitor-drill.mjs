@@ -82,7 +82,105 @@ await browserSandbox(lab=>stage(lab,1,async ({ids:[batch],store})=>{
     await registry.monitorFunding();
     assert.equal((await ledger()).history[0].stage,'superseded');
     assert.equal((await ledger()).open,null);
+    const route=await active();
+    const policy={account:batch,connection:route.id,revision:route.revision,profileRevision:route.profileRevision,
+      action:'set_funding_policy',group:scope.group,confirmed:true,policyRevision:0,
+      target:1000000,threshold:300000,reserve:250000};
+    const save=(person,override={})=>registry.access(person,async()=>true,{...policy,...override});
+    await assert.rejects(save(admin),/ROLE_DENIED/);
+    await assert.rejects(save(finance,{group:'SYN-OTHER'}));
+    await assert.rejects(save(finance,{reserve:310000}));
+    assert.equal((await ledger()).policyRevision,0);
+    await save(finance);
+    await assert.rejects(save(finance,{reserve:100000}));
+    assert.equal((await ledger()).policyRevision,1);
+    assert.equal((await ledger()).reserve,250000);
+    mock.funds=250000+c.review.total-1;
+    await registry.monitorFunding();
+    assert.equal((await ledger()).open.cents,1000000-mock.funds);
+    const balance=()=>registry.access(finance,async()=>true,{account:batch,connection:route.id,
+      revision:route.revision,profileRevision:route.profileRevision,action:'balance',confirmed:true});
+    await balance();
+    assert.equal((await active()).stripe.position.shortage,1);
+    const reserve=()=>api.run('finance',{id:c.id,version:c.version+1,action:'reserve'});
+    await assert.rejects(reserve());
+    if (process.env.CLAIMS_PAYOUT_BROWSER==='1') await policyBrowser(api);
+    else await save(finance,{policyRevision:1,reserve:100000,threshold:150000});
+    assert.equal((await ledger()).policyRevision,2);
+    assert.equal((await ledger()).open,null);
+    await registry.monitorFunding();
+    assert.equal((await ledger()).open,null);
+    await balance();
+    assert.equal((await active()).stripe.position.shortage,0);
+    await reserve();
+    assert.equal((await active()).stripe.position.reserved,c.review.total);
     assert.equal(writes,0);
     console.log('Funding monitor passed. Threshold, concurrency, permissions, outage, recovery and zero provider writes.');
   } finally { api.close(); await local.close(); await registry.close(); }
 }));
+
+async function policyBrowser(api) {
+  const { chromium } = await import('playwright');
+  const { preview } = await import('vite');
+  const viewer = await api.issue('finance');
+  const browser = await chromium.launch();
+  const web = await preview({
+    configFile: false,
+    root: 'apps/web',
+    preview: {
+      host: '127.0.0.1',
+      port: 0,
+      proxy: {
+        '/api/': {
+          target: new URL(api.endpoint).origin,
+          configure(proxy) {
+            proxy.on('proxyReq', (out) => out.setHeader('authorization', 'Bearer ' + viewer.jwt));
+          },
+        },
+      },
+    },
+  });
+  const page = await browser.newPage();
+  page.setDefaultTimeout(9000);
+
+  try {
+    await page.goto('http://127.0.0.1:'+web.httpServer.address().port+'/operations?tab=Settings&section=funding-policy&view=Finance');
+    const settings=page.url();
+    await page.goto(new URL('/operations?tab=Payments&view=Finance',settings).href);
+    const queue=page.locator('.request-board');
+    await queue.getByText('Funding requests · 1 open').waitFor();
+    await queue.getByRole('heading',{name:/WakeMed/}).waitFor();
+    await queue.getByRole('searchbox').fill('other');
+    await queue.getByText('No matching requests.').waitFor();
+    await queue.getByRole('searchbox').fill('SYN-GROUP');
+    for(const width of [1280,390,320]){
+      await page.setViewportSize({width,height:940});
+      if(process.env.SCOPE_SHOTS) await queue.screenshot({path:process.env.SCOPE_SHOTS+'/requests'+width+'.png'});
+      assert.ok(await queue.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    }
+    await queue.getByRole('link',{name:'View account'}).click();
+    await page.locator('#payer-account .refresh-request').waitFor();
+    await page.goto(settings);
+    const panel=page.locator('.finance-policy');
+    const employer=panel.getByRole('combobox',{name:'Employer group'});
+    await employer.waitFor();
+    assert.equal(await employer.locator('option:checked').innerText(),'WakeMed · SYN-GROUP');
+    await panel.getByText(/No employer notice is sent/).waitFor();
+    await panel.getByLabel('Protected reserve').fill('1000.00');
+    await panel.getByLabel('Refresh threshold').fill('1500.00');
+    for (const width of [1440,768,430,390,320]) {
+      await page.setViewportSize({width,height:940});
+      if(process.env.SCOPE_SHOTS) await page.screenshot({path:process.env.SCOPE_SHOTS+'/policy'+width+'.png',fullPage:true});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await panel.getByText('Review changes').click();
+    await panel.getByText('Confirm policy').click();
+    await panel.getByText(/Policy saved/).waitFor();
+    await page.reload();
+    await panel.getByText(/Revision 2/).waitFor();
+    assert.equal(await panel.getByLabel('Protected reserve').inputValue(),'1000.00');
+  } finally {
+    await browser.close();
+    web.httpServer.close();
+  }
+}

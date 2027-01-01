@@ -8,6 +8,11 @@ const base = z.strictObject({
   confirmed: z.literal(true),
 });
 export const PaymentSetupCommand = z.union([
+  base.extend({
+    action:z.literal('set_funding_policy'), group:z.string().regex(/^SYN-[A-Z0-9-]{1,28}$/),
+    policyRevision:z.int().nonnegative(), target:z.int().positive().max(2147483647),
+    threshold:z.int().nonnegative(), reserve:z.int().nonnegative(),
+  }).refine(p=>p.reserve<=p.threshold && p.threshold<=p.target && p.reserve<p.target),
   base.extend({action:z.literal('balance'), readiness:z.literal(true).optional()}),
   base.extend({action:z.literal('request_funding'), cents:z.int().positive()}),
   base.extend({action:z.literal('refresh_funds'),correctRejected:z.literal(true).optional(),request:z.uuid(),cents:z.int().min(50).max(1000000)}),
@@ -57,6 +62,8 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
       request:z.int().nonnegative().nullable(), due:z.int().nonnegative().nullable(),
     }).optional(),
     refresh:z.strictObject({
+      group:z.string().optional(), policyRevision:z.int().nonnegative().optional(),
+      reserve:z.int().nonnegative().optional(),
       monitor:z.strictObject({
         state:z.enum(['checking','current','held','unavailable']),at:z.iso.datetime().optional(),
         cash:z.int().nonnegative().optional(),
@@ -79,6 +86,10 @@ export const PaymentSetupBoard = z.array(PaymentSetupProfile.omit({
       id:z.uuid(),due:z.iso.datetime(),recipients:z.array(z.enum(['finance','admin'])),needsSecond:z.boolean(),
     }).optional(),
     requestedShortfall: z.int().positive().optional(),
+    recovery:z.strictObject({
+      stage:z.enum(['review','rejected','retrying','retry_rejected']),
+      request:z.string().regex(/^req_…[a-zA-Z0-9]{4}$/),
+    }).optional(),
     fundingState:z.enum(['none','requested','confirmed']), fundingRef:z.string().nullable(),
     singleOperator: z.boolean().optional(), offline: z.boolean(), claim: z.uuid(), schedule: z.uuid(), providerSuffix: z.string().regex(/^[0-9]{4}$/),
     recipient: z.string().regex(/^[a-zA-Z0-9]{4}$/), amount: z.int().positive(),
@@ -111,7 +122,7 @@ export const paymentChecks = [
   ['settlement', 'Settlement'], ['returns', 'Returns'],
 ] as const;
 
-type Step = Exclude<PaymentSetupCommand['action'], 'disable'|'refresh_funds'|'fund'|'balance'|'request_funding'>;
+type Step = Exclude<PaymentSetupCommand['action'], 'set_funding_policy'|'disable'|'refresh_funds'|'fund'|'balance'|'request_funding'>;
 const steps: Record<PaymentSetupBoard[number]['status'], Step | null> = {
   new: 'connect', disabled: 'reconnect', failed: 'test', connected: 'test',
   tested: 'verify', verified: 'select', selected: null,
@@ -226,6 +237,12 @@ export const OperationsGrant = z.strictObject({
     approvals:z.int().min(1).max(2)
   }).refine(p=>p.threshold<=p.target && new Set(p.recipients).size===p.recipients.length).optional(),
   // Host-only attestation from the matched Stripe request log, never a browser assertion.
+  rejectedTransfer:z.strictObject({
+    request:z.string().regex(/^req_[a-zA-Z0-9]{8,64}$/), observed:z.iso.datetime(),
+    group:z.string().regex(/^operations-[a-f0-9-]{36}$/), destination:z.string(), platform:z.string(),
+    cents:z.int().positive(), currency:z.literal('usd'), status:z.literal(400),
+    reason:z.literal('insufficient_capabilities_for_transfer'),
+  }).optional(),
   rejectedRefresh:z.strictObject({request:z.uuid(),cents:z.int().min(50).max(1000000),
     observed:z.iso.datetime(),reason:z.literal('unsupported_payment_method_types'),keyConflictAt:z.iso.datetime().optional()}).optional(),
   sandboxOperator: z.uuidv4().optional(), fundingCents: z.int().min(50).max(500000).optional(),

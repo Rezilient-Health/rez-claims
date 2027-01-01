@@ -179,6 +179,10 @@ export const ReplayFinding = z.enum([
 export type ReplayFinding = z.infer<typeof ReplayFinding>;
 
 export const Overview = z.object({
+  financeEmployers: z.array(z.object({
+    id: z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/),
+    name: EmployerGroupName.optional(),
+  })).optional(),
   transactions: z.array(z.object({
     id: z.uuid(), claim: z.uuid(), batch: z.uuid(), processedAt: z.iso.datetime(),
     kind: z.enum(['PAYMENT_RESERVED','PAYMENT_INITIATED','PAYMENT_SETTLED','PAYMENT_RETURNED']),

@@ -1,8 +1,10 @@
+import { FinancePolicy } from './FinancePolicy.js';
 import { StripeSummary } from './StripeSummary.js';
 import { duplicateClosed, approvalRoute, exchangeReview, issueName, referralLabel, referralStatus } from './claimTasks.js';
 import { TransactionHistory } from './TransactionHistory.js';
 import { transactionOwner, financeOrganizations } from '@rez-claims/contracts';
 import { FinanceSelection } from './FinanceSelection.js';
+import { FundingRequests } from './FundingRequests.js';
 import { PayerFunding } from './PayerFunding.js';
 import { Queue } from './Queue.js';
 import { FinanceQueue } from './ClaimFinance.js';
@@ -332,11 +334,20 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const financeHome = tab === 'Payments' && !paymentFocus && !requestedRun && requestedView === 'Finance';
   const organizations = financeOrganizations(financeHome ? rows : [],
     data?.role === 'finance' && checkSetup && board.isSuccess ? board.data.rows : []);
+  if (financeHome && data?.role==='finance') {
+    const connected=new Set(board.data?.rows.flatMap(r=>r.current && r.stripe ? [r.provisionedGroup] : []));
+    for (const group of data.financeEmployers ?? []) {
+      if (!connected.has(group.id)) organizations.labels.set('group/'+group.id,[group.name,group.id].filter(Boolean).join(' · '));
+    }
+  }
   const org = financeHome ? params.get('organization') ?? '' : '';
   const inScope = (r: CaseRow) => !org || organizations.keys.get(r.id) === org;
   const sources = organizations.sources.get(org) ?? [];
   const funding = sources.length === 1 && !params.has('ledger') ? sources[0]
     : sources.find(r => r.account === params.get('ledger'));
+  useEffect(()=>{
+    if (funding && location.hash==='#payer-account') document.getElementById('payer-account')?.scrollIntoView();
+  },[location.key,funding?.id]);
   const ledgerRun = financeHome
     ? org ? funding?.account : data?.runs.find(r => r.id === params.get('ledger'))?.id ?? outstanding[0]?.batch
     : undefined;
@@ -1623,12 +1634,17 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                   {r.s3 ? 'S3' : 'Local'} · {short(r.id)} · {new Date(r.at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
                 </option>)}
               </select>}
+              {checkSetup && role==='finance' && !simulation &&
+                <Link className="claim-button" to={'/operations?tab=Settings&section=funding-policy&view=Finance'+(funding?'&connection='+funding.id:org?'&employer='+encodeURIComponent(org):'')}>Funding policy</Link>}
               {(!org || funding) && <Link className="claim-button" to={run && (!checkSetup || funding) ? path('Payments',run) : '/operations?tab=Payments'}>Funding &amp; settlement</Link>}
               {(simulation || paymentIntegrations) && role === 'finance' &&
                 <Link className="claim-button" to="/operations?tab=Settings&section=payments&view=Finance">{simulation ? 'Payment integrations' : 'Connections setup'}</Link>}
             </div>
             {stripePanel}
-            <div className="cash-ledger">
+            {checkSetup && role==='finance' && !simulation && (board.isPending ? <p>Checking funding requests…</p> :
+              <FundingRequests key={org} routes={board.data?.rows ?? []} sources={organizations.sources}
+                organization={org} unavailable={stale || !board.isSuccess} />)}
+            <div id="payer-account" className="cash-ledger">
               {checkSetup && !board.isSuccess ? <p>Checking funding source…</p> :
                 !org && checkSetup ? null :
                 org && !funding ? <p role="status">{sources.length > 1 ? 'Choose a funding account.' : 'No verified funding connection for this selection. Open a claim to review its routing.'}</p> :
@@ -2103,31 +2119,34 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       {connectionPage && (role === 'admin' || role === 'finance') && <PaymentIntegrations role={role}
         hold={activeHold?.connection === targetConnection ? activeHold : undefined} />}
       {tab === 'Settings' && !connectionPage && (
-        <SettingsMenu mayAudit={mayAudit} directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
+        <SettingsMenu mayAudit={mayAudit} directTest={directTest} sandboxFinance={simulation && role === 'finance'} paymentIntegrations={paymentIntegrations} data={data} save={send} stale={stale} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}
     </main>
   );
 }
-function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, sandboxFinance, directTest, mayAudit }: {
-  mayAudit: boolean;
+function SettingsMenu({ data, save, stale, editable, disabled, paymentIntegrations, sandboxFinance, directTest, mayAudit }: {
+  mayAudit: boolean; stale: boolean;
   sandboxFinance: boolean; directTest: boolean; paymentIntegrations: boolean;
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
   const [params, navigate] = useSearchParams();
   const communications=useContext(ScheduleEnabled) && data.role==='admin';
+  const finance=data.role==='finance';
   const sections = [
+    ...(finance && paymentIntegrations && !sandboxFinance ? [{id:'funding-policy',name:'Funding policy'}] : []),
     ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
     ...(allowed(data.role, 'register_employer') ? [{ id: 'onboarding', name: 'Organization onboarding' }] : []),
-    { id: 'environment', name: 'Environment & defaults' },
-    { id: 'routes', name: 'Integration routes' },
+    ...(!finance || !(paymentIntegrations || sandboxFinance) ? [{id:'environment', name:'Environment & defaults'}] : []),
+    ...(editable ? [{ id: 'routes', name: 'Integration routes' }] : []),
     ...(communications ? [{id:'communications',name:'Communications'}] : []),
-    { id: 'developer', name: 'Developer tools' },
-    ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: sandboxFinance ? 'Payment integrations' : 'Connections setup' }] : []),
+    ...(editable ? [{ id: 'developer', name: 'Developer tools' }] : []),
+    ...(sandboxFinance || (paymentIntegrations && (finance || data.role==='admin')) ? [{ id: 'payments', name: sandboxFinance ? 'Payment integrations' : 'Connections setup' }] : []),
     ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
   ];
   const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;
   return <>
-    <DemoSetting />
+    {editable && <DemoSetting />}
+    {finance && <h2 className="settings-owner">Finance settings</h2>}
     <nav className="settings-sections" aria-label="Settings sections">
       {sections.map(({ id, name }) => (
         <button key={id} className="claim-button" aria-pressed={active.id === id}
@@ -2142,6 +2161,7 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
       ))}
       {mayAudit && <Link className="claim-button" to="/operations?tab=Audit&view=All+teams">Audit</Link>}
     </nav>
+    {active.id==='funding-policy' && finance && <FinancePolicy disabled={stale} employers={data.financeEmployers}/>}
     {active.id === 'developer' && <section className="panel tools">
       <h2>Local runs</h2>
       <Link className="claim-button" to="/runs">Local claims</Link>
@@ -2154,7 +2174,7 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
     {active.id === 'payments' && !sandboxFinance && paymentIntegrations && (data.role === 'finance' || data.role === 'admin') &&
       <PaymentIntegrations role={data.role} />}
     {active.id==='communications' && communications && <SchedulePanel role={data.role} communications/>}
-    <div hidden={active.id === 'communications' || active.id === 'developer' || active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
+    <div hidden={active.id==='funding-policy' || active.id === 'communications' || active.id === 'developer' || active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;

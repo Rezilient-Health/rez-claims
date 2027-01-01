@@ -1,5 +1,7 @@
 # Phase plan
 
+**January 1 · RP-1890 · Finance settings** · [Employer group funding policy](PAYMENT_REHEARSAL.md#employer-group-settings) is in local review after Phase 8 [#502](https://github.com/Rezilient-Health/rez-claims/pull/502). Verify the group, reserve and threshold before confirming. Workflow approval remains pending. The next step before Phase 9 is validation of [rejected transfer recovery](PAYMENT_REHEARSAL.md#rejected-stripe-sandbox-transfer) with the existing reservation.
+
 **December 31 · RP-1804 · Phase 8 · internal validation**
 
 [Phase 8 evidence, owner decisions and next steps](PHASE_08.md)

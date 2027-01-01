@@ -1,4 +1,4 @@
-import type { OperationsGrant, PaymentSetupBoard } from '@rez-claims/contracts';
+import type { PaymentSetupCommand, OperationsGrant, PaymentSetupBoard } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 import { lockPayer, readPosition } from './payerPosition.js';
 
@@ -15,8 +15,13 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
   fixture:(batch:string, connection:string)=>boolean) {
   const policy = grant.fundingPolicy;
   if (!policy) return;
-  const snapshot = JSON.stringify(policy);
-  async function current(tx:Tx) {
+  async function effective(tx:Tx) {
+    const [saved] = await tx.$queryRaw<{target:number; threshold:number; reserve:number; revision:number}[]>`
+      SELECT target,threshold,reserve,revision FROM sandbox_finance_policy
+      WHERE platform_hash=${platform} ORDER BY revision DESC LIMIT 1`;
+    return {...policy!, ...(saved ?? {reserve:0, revision:0})};
+  }
+  async function current(tx:Tx, snapshot:string) {
     const rows = await tx.$queryRaw<Open[]>`
       SELECT r.id,r.cents,r.connection,r.claim_id AS claim,r.available,
         (SELECT s.at FROM sandbox_refresh_events e JOIN audit_events s ON s.id=e.audit
@@ -79,7 +84,20 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
       Number(row.cents)>=50 && Number(row.cents)<=(policy!.sandboxLimit ?? 0);
   }
   return {
-    latest,
+    latest, effective,
+    async save(tx:Tx,employee:string,cmd:Extract<PaymentSetupCommand,{action:'set_funding_policy'}>) {
+      await lockPayer(tx,platform);
+      const before = await effective(tx);
+      if (cmd.group!==grant.group || before.formula!=='restore' || before.revision!==cmd.policyRevision ||
+          (before.target===cmd.target && before.threshold===cmd.threshold && before.reserve===cmd.reserve))
+        throw changed();
+      const prior = await current(tx,JSON.stringify(before));
+      if (prior?.sending || (prior && prior.connection!==connection)) throw changed();
+      if (prior) await record(tx,employee,prior.id,'superseded');
+      const id = await audit(tx,employee,'policy_updated');
+      await tx.$executeRaw`INSERT INTO sandbox_finance_policy(platform_hash,revision,target,threshold,reserve,audit)
+        VALUES (${platform},${before.revision+1},${cmd.target},${cmd.threshold},${cmd.reserve},${id}::uuid)`;
+    },
     async watermark(tx:Tx) {
       const [counts] = await tx.$queryRaw<{stamp:string}[]>`
         SELECT concat(count(DISTINCT r.id), '/', count(DISTINCT e.audit), '/', count(DISTINCT d.audit)) AS stamp
@@ -88,7 +106,7 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
         LEFT JOIN sandbox_deposit_evidence d ON d.request=r.id
         WHERE r.platform_hash=${platform}`;
       if (!counts) throw changed();
-      return counts.stamp;
+      return counts.stamp+'/'+(await effective(tx)).revision;
     },
     async reconcile(tx:Tx,employee:string|null,id:string,entry:Deposit) {
       await lockPayer(tx,platform);
@@ -112,7 +130,9 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
       await lockPayer(tx,platform);
       const claim = await tx.local_claims.findUniqueOrThrow({where:{id:grant.claim}});
       const demand = claim.claim_state==='APPROVED' && !claim.payment_connection ? grant.amount : 0;
-      const prior = await current(tx);
+      const policy = await effective(tx);
+      const snapshot = JSON.stringify(policy.revision ? policy : grant.fundingPolicy);
+      const prior = await current(tx,snapshot);
       if (employee===null && confirm) throw changed();
       const retry=confirm?.correctRejected;
       if (retry && (!prior || !correction(prior,employee ?? undefined) || !demand)) throw changed();
@@ -149,12 +169,14 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
     },
     async confirm(tx:Tx,employee:string,id:string,ref:string) {
       await lockPayer(tx,platform);
-      const row = await current(tx);
+      const policy = await effective(tx);
+      const row = await current(tx,JSON.stringify(policy.revision ? policy : grant.fundingPolicy));
       if (row?.id!==id || row.connection!==connection || !row.sending) throw changed();
       await record(tx,employee,id,'confirmed',ref);
     },
     async report(tx:Tx,viewer?:string):Promise<Refresh> {
-      const row = await current(tx);
+      const policy = await effective(tx);
+      const row = await current(tx,JSON.stringify(policy.revision ? policy : grant.fundingPolicy));
       const last = await latest(tx);
       const entry = last && await proof(tx,last.id);
       const requests = await tx.$queryRaw<{
@@ -177,7 +199,7 @@ export function payerRefresh(grant:OperationsGrant, platform:string, connection:
         ...(r.net!==null && {deposit:{net:Number(r.net),fee:Number(r.fee),refunded:Number(r.refunded),
           cleared:r.cleared===true,disputed:r.disputed===true}}),
       }));
-      return {history,formula:policy.formula,...(policy.sandboxLimit && {limit:policy.sandboxLimit}),target:policy.target,threshold:policy.threshold,initial:policy.initial,
+      return {group:grant.group,policyRevision:policy.revision,reserve:policy.reserve,history,formula:policy.formula,...(policy.sandboxLimit && {limit:policy.sandboxLimit}),target:policy.target,threshold:policy.threshold,initial:policy.initial,
         ...(entry && {deposit:{net:entry.net,fee:entry.fee,refunded:entry.refunded,cleared:entry.cleared,disputed:entry.disputed}}),
         lastReference:last ? 'pi_…'+last.reference.slice(-4) : null,
         open:row ? {id:row.id,cents:Number(row.cents),sending:row.sending,

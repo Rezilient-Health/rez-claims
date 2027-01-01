@@ -959,7 +959,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         } : undefined} inspect={() => setAuditClaim(c.id)} paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
                       )}
                     </JourneyHeader>
-                    {c.claim === 'APPROVED' && (finance || role === 'admin') &&
+                    {c.claim === 'APPROVED' && (finance || (role === 'admin' && !paymentIntegrations)) &&
                       <LedgerPreview connected={!!paymentIntegrations && role === 'finance' && !batch.s3Demo} batch={batch} claim={c} blocked={!!holdReason || traceBlocked(batch,c.id)} />}
                   </section>
                 </div>
@@ -1087,11 +1087,6 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                       </>}
                     </LocalGuidance>}
                     {!reviewerHold && (showAssistance || (manualZero && canAssist)) && assistance.control}
-                    {!holdReason && balances && c.payment === 'NONE' && c.claim === 'APPROVED' && (
-                      <p>
-                        Available funds · <b>{money(balances.available)}</b>
-                      </p>
-                    )}
                     {!manualZero && (c.claim!=='REJECTED' || !journey(c,batch).finished) && c.reasons.length > 0 && (
                       <aside>
                         {c.reasons.map((r) => (

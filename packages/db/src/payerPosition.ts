@@ -26,7 +26,10 @@ export async function readPosition(tx: Tx, key: string, sample: Balance, policy:
     sent:boolean; transferred:boolean; failed:boolean; returned:boolean
   }[]>`
     SELECT c.id, b.batch, c.payment_connection AS connection, r.amount, c.payment_state AS payment,
-      EXISTS(SELECT FROM sandbox_payout_events e WHERE e.claim_id=c.id AND e.stage='sending') AS sent,
+      EXISTS(SELECT FROM sandbox_payout_events e WHERE e.claim_id=c.id AND e.stage='sending')
+      AND NOT EXISTS(SELECT FROM sandbox_transfer_recovery t WHERE t.claim_id=c.id
+        AND t.connection=c.payment_connection AND t.stage='rejected' AND NOT EXISTS
+          (SELECT FROM sandbox_transfer_recovery x WHERE x.claim_id=c.id AND x.stage='retrying')) AS sent,
       EXISTS(SELECT FROM sandbox_payout_events e WHERE e.claim_id=c.id AND e.stage='transferred') AS transferred,
       EXISTS(SELECT FROM sandbox_payout_events e WHERE e.claim_id=c.id AND e.stage IN ('failed','canceled')) AS failed,
       EXISTS(SELECT FROM local_events e WHERE e.claim_id=c.id AND e.action='PAYMENT_RETURNED') AS returned

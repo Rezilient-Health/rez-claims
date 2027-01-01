@@ -45,6 +45,10 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
         await queue.getByText(/2 unpaid/).waitFor();
         await queue.getByRole('searchbox').fill(claim.id.toUpperCase());
         await queue.getByRole('link').click();
+        const local = page.locator('.local-claim-funding');
+        await local.getByText('Local test only').waitFor();
+        assert.equal(await preview.isVisible(),false);
+        await local.locator('summary').click();
         await preview.waitFor();
         assert.equal(new URL(page.url()).searchParams.get('claim'), claim.id);
       }
