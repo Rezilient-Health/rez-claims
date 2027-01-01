@@ -1,6 +1,8 @@
 # Current work and conversation handoff
 
-**January 1 · RP-1890 · Finance settings** · [Employer group funding policy](PAYMENT_REHEARSAL.md#employer-group-settings) is in local review after Phase 8 [#502](https://github.com/Rezilient-Health/rez-claims/pull/502). Verify the group, reserve and threshold before confirming. Workflow approval remains pending. The next step before Phase 9 is validation of [rejected transfer recovery](PAYMENT_REHEARSAL.md#rejected-stripe-sandbox-transfer) with the existing reservation.
+**January 1 · Phase 9 · Local validation** · [Reconciliation, corrections and appeals](PHASE_09.md) covers the original 837, prior payment, dispute decisions and separate HB and PB posting evidence. WakeMed import and Cash Management evidence, adjustment authority and workflow approvals remain open.
+
+[Finance settings #503](https://github.com/Rezilient-Health/rez-claims/pull/503) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/53206771917). The existing [transfer hold](PAYMENT_REHEARSAL.md#rejected-stripe-sandbox-transfer) still requires the original rejection log. Reporting and service deadlines follow Phase 9 verification.
 
 **December 31 · RP-1804 · Phase 8 · internal validation**
 
