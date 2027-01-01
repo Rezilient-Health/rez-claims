@@ -35,3 +35,35 @@ Run the managed processing drill with a disposable local database and the built 
 ### Identifying the rejected submission
 
 Integration uses the 837 submitter claim reference (CLM01) alongside the interchange (ISA13), group (GS06), transaction set (ST02) and receipt time. CLM01 alone cannot establish uniqueness. Keep the internal claim and receipt IDs for audit. For reused ISA13, compare both receipt times and distinguish the files by fingerprint. Request a new control number for the rejected file only. For an unreadable ISA, identify the receipt and TA1 by time without guessing claim identifiers. Confirm the recipient and use an approved secure channel. Only synthetic references are supported in this workspace.
+
+## Employer calls and batch reports
+
+An employer can ask for faster investigation of one claim at any stage. This path is independent of the rejection report. The following design awaits operational validation.
+
+```mermaid
+flowchart TD
+  Call[Employer requests priority review] --> Verify{Caller and employer scope verified?}
+  Verify -->|No| Hold[Operations verifies callback through approved directory. No disclosure]
+  Hold --> Verify
+  Verify -->|Yes| Find{One exact claim in that group?}
+  Find -->|Missing or ambiguous| Trace[Operations requests receipt or other control evidence]
+  Trace --> Find
+  Find -->|Yes| Active{Open request on this claim?}
+  Active -->|Yes| Link[Append follow-up to existing case]
+  Active -->|No| Create[Record callback reference and priority reason]
+  Link --> Owner
+  Create --> Owner{Current action owner available?}
+  Owner -->|Yes| Team[Prioritize individual review in owning queue]
+  Owner -->|No or overdue| Lead[Operations lead assigns coverage]
+  Lead --> Team
+  Team --> Result{Evidence supports resolution?}
+  Result -->|No| Block[Keep hold. Request missing evidence and track owner]
+  Block --> Team
+  Result -->|Yes| Check[Revalidate current claim state and required approvals]
+  Check --> Close[Record verified callback outcome. Close inquiry separately]
+  Intake[Routine intake responses] --> Report[Group rejections by employer, partner, receipt, level and cause]
+  Report --> Batch[Track affected claims and corrected submissions]
+  Team -. Preserve report membership and avoid repeated outreach .-> Batch
+```
+
+For a reused interchange number, a caller can identify a time-sensitive claim within the rejected interchange. Integration tracks the needed correction at file level. The individual inquiry retains its own owner and callback evidence. No inquiry permits partial acceptance of an invalid interchange. A completed claim can receive a status inquiry without reopening payment. Unverified callers receive no claim details. Automatic acknowledgments follow the configured exchange agreement independently of reporting cadence.
