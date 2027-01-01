@@ -79,6 +79,7 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
   const results: Submission[] = [];
   const serviceSeen = new Set<Line>();
   let form: Form | undefined, claim: Submission | undefined, line: Line | undefined;
+  let inClaimEntity = false;
   let billingNpi: string | undefined;
   let taxId: string | undefined, billingParty = false;
   let transaction = 0,
@@ -183,6 +184,7 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
       group = c;
     }
     if (tag === 'CLM') {
+      inClaimEntity = false;
       if (expectedPayer !== undefined && !payerMatched) throw Error('PAYER_UNVERIFIED');
       if (!['22', '23'].includes(level)) throw Error('INVALID_HIERARCHY');
       const [facility = '', qualifier, frequency = '', ...extra] = e.split(component);
@@ -226,6 +228,7 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
       results.push(claim);
     }
     if (!claim) continue;
+    if (tag === 'NM1') inClaimEntity = true;
     if (tag === 'NM1' && (a === '82' || a === '71')) {
       const scope = line ?? claim;
       const key = a === '82' ? 'rendering' : 'attending';
@@ -247,8 +250,8 @@ export function inspectTestSubmissions(bytes: Uint8Array, expectedPayer?: string
       claim.drugDetail = true;
     if (tag === 'SBR') claim.otherCoverage = true;
     if (tag === 'REF' && a === 'F8') {
-      // A reference in another payer's coverage loop cannot identify our original.
-      if (line || claim.otherCoverage) claim.issues.push('MISPLACED_ORIGINAL_CONTROL');
+      // Only the claim header can identify the original. Entity, coverage and service loops cannot.
+      if (line || claim.otherCoverage || inClaimEntity) claim.issues.push('MISPLACED_ORIGINAL_CONTROL');
       else claim.prior.push(b.trim());
     }
     // The medical profile binds 472 and 6R to an existing service, never

@@ -10,7 +10,9 @@ Shape -->|Yes| Repair[Hold for source verification before pricing or original li
 Repair --> F
 Shape -->|No| SCOPE{Statement in header and service dates and controls after the corresponding service?}
 SCOPE -->|No| Repair
-SCOPE -->|Yes| Ref{Each supplied REF 6R nonblank, once per line and unique within the claim?}
+SCOPE -->|Yes| Header{Original F8 control confined to claim header outside entity, coverage and service loops?}
+Header -->|No| Repair
+Header -->|Yes| Ref{Each supplied REF 6R nonblank, once per line and unique within the claim?}
 Ref -->|No| Repair
 Ref -->|Yes or omitted| E{Complete and balanced?}
 E -->|No| F[Operations requests corrected evidence]
