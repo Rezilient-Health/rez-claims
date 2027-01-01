@@ -1,3 +1,4 @@
+import { CommunicationSetup } from './CommunicationSetup.js';
 import { ReceiptQueue } from './ReceiptQueue.js';
 import { SourceContact } from './SourceContact.js';
 import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
@@ -152,7 +153,7 @@ function describe(p: ScheduleInbox['choices'][number]) {
     .filter(Boolean)
     .join(' · ');
 }
-export function SchedulePanel({ role, controls = false, showEmpty = false, integration = false }: { integration?:boolean; role: Operator; showEmpty?: boolean; controls?: boolean }) {
+export function SchedulePanel({ role, controls = false, showEmpty = false, integration = false, communications = false }: { communications?:boolean; integration?:boolean; role: Operator; showEmpty?: boolean; controls?: boolean }) {
   const enabled = useContext(ScheduleEnabled);
   const { read, confirm } = useWorkspaceEvidence();
   const submit = useWorkspaceSubmit();
@@ -276,6 +277,9 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
         </button>
       </div>
     );
+  const setup = role==='admin' && data ? <CommunicationSetup inbox={data} disabled={save.isPending || query.isFetching}
+    save={cmd=>save.mutate(cmd)} refresh={()=>void query.refetch()}/> : null;
+  if (communications) return setup ?? <p role="status">Checking communication settings…</p>;
   const sentToPricing =
     save.isSuccess &&
     save.variables.action === 'RECORD' &&
@@ -319,6 +323,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
     <section className="panel schedule-inbox" aria-label="Schedule review">
       {sources}
       {receipts}
+      {controls && showEmpty && setup}
       <h2>
         {controls
           ? 'Schedule processing'

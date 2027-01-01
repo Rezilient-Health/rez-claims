@@ -5,22 +5,24 @@ import type { Prisma } from './generated/prisma/client.js';
 
 type Tx = Prisma.TransactionClient;
 type Source = { requestId:string; revision:number; correction:boolean; line:string; responses:number };
-type Last = Pick<ContactView, 'option'|'sequence'|'state'|'reference'|'delivery'|'reply'> & {
+type Last = Pick<ContactView, 'option'|'sequence'|'state'|'reference'|'delivery'|'reply'|'secureFollowup'> & {
   requestId:string; issue:string; at:Date; recipient:string|null;
 };
 const issueFor = (correction:boolean) => correction ? 'CORRECTED_837' : 'CODING';
 const template = 'source-v1';
 
-export async function contactViews(tx:Tx,p:ProcessingPolicy, sources:Source[], config?:TestMailbox) {
+export async function contactViews(tx:Tx,p:ProcessingPolicy, sources:Source[], config:TestMailbox|undefined, routeSequence:number) {
   const ids = sources.map(r=>r.requestId);
   const rows = !ids.length ? [] : await tx.$queryRaw<Last[]>`
     SELECT DISTINCT ON (c.request_id,c.issue) c.request_id AS "requestId", c.issue,
       c.sequence,c.edit AS option,c.state,COALESCE(c.reference,c.message_id::text) AS reference,
       c.recipient,a.at,latest.outcome AS delivery,
+      (SELECT reference FROM local_contact_reviews WHERE receipt=latest.audit
+        AND decision='SECURE_FOLLOWUP' ORDER BY sequence DESC LIMIT 1) AS "secureFollowup",
       CASE WHEN latest.outcome='REPLY' THEN latest.event_id END AS reply
     FROM local_correspondence c JOIN audit_events a ON a.id=c.audit
     LEFT JOIN LATERAL (
-      SELECT outcome,event_id FROM local_contact_receipts WHERE message_id=c.message_id ORDER BY seq DESC LIMIT 1
+      SELECT audit,outcome,event_id FROM local_contact_receipts WHERE message_id=c.message_id ORDER BY seq DESC LIMIT 1
     ) latest ON true
     WHERE c.organization=${p.organization} AND c.employer_group=${p.group}
       AND c.request_id=ANY(${ids}::uuid[])
@@ -35,12 +37,14 @@ export async function contactViews(tx:Tx,p:ProcessingPolicy, sources:Source[], c
     const last=latest.get(source.requestId+'/'+issue);
     const context=createHash('sha256').update(JSON.stringify([p.organization,p.group,p.revision,source,responses,route,template])).digest('hex');
     const contact=ContactView.parse({
-      context, sequence:last?.sequence ?? 0, option:last?.option ?? 'STANDARD',
+      context:last?.state==='SUBMITTED' ? context :
+        createHash('sha256').update(JSON.stringify([context,routeSequence])).digest('hex'),
+      sequence:last?.sequence ?? 0, option:last?.option ?? 'STANDARD',
       recipient:last?.state==='SUBMITTED' ? last.recipient : route?.recipient ?? null,
-      delivery:last?.delivery??null, reply:last?.reply??null,
+      secureFollowup:last?.secureFollowup??null, delivery:last?.delivery??null, reply:last?.reply??null,
       state:last?.state ?? 'NEW', reference:last?.reference ?? null, at:last?.at.toISOString() ?? null,
     });
-    return {view:{...source,contact},route,issue};
+    return {view:{...source,contact},route,issue,sourceContext:context};
   });
 }
 
@@ -63,7 +67,7 @@ export async function recordContact(tx:Tx,p:ProcessingPolicy,employee:EmployeeAu
     (audit,organization,employer_group,request_id,issue,sequence,revision,context,template,edit,state,
      mailbox,recipient,approval,message_id,thread_id,reference)
     VALUES (${event.id}::uuid,${p.organization},${p.group},${cmd.requestId}::uuid,${issue},
-     ${cmd.sequence+1},${p.revision},${cmd.context},${template},${cmd.option},${state},
+     ${cmd.sequence+1},${p.revision},${send?current.sourceContext:cmd.context},${template},${cmd.option},${state},
      ${route?.mailbox??null},${route?.recipient??null},${route?.approval??null}::uuid,
      ${send?randomUUID():null}::uuid,${send?randomUUID():null}::uuid,${reference})`;
 }

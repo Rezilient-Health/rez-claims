@@ -298,3 +298,9 @@
   .receipt-queue .coding-request > small:last-child { grid-column:2; }
   .receipt-queue .coding-request { grid-auto-flow:row dense; }
 }
+.communication-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.schedule-inbox .communication-route button { max-width:320px; }
+@media (max-width: 520px) {
+  .communication-heading button { width:100%; }
+  .schedule-inbox .communication-route button { max-width:none; }
+}

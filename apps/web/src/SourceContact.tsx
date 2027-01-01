@@ -16,9 +16,11 @@ export function SourceContact({ question, save, disabled }: {
   const [checked, confirm] = useState(false);
   const base = {requestId, context, sequence, option};
   const message = codingMessage(requestId, correction, option);
-  const delivery = contact.delivery && {
-    UNKNOWN: 'Delivery unknown · Ask Integration to check the original message before retrying.',
-    BOUNCED: 'Delivery failed · Ask Integration to verify the approved contact.',
+  const delivery = contact.secureFollowup
+    ? 'Integration recorded secure follow-up · '+contact.secureFollowup+'. Verify the response with Pricing.'
+    : contact.delivery && {
+    UNKNOWN: 'Delivery unknown · Integration is checking the original message.',
+    BOUNCED: 'Delivery failed · Contact verification is in the Integration queue.',
     DELIVERED: 'Test delivery confirmed · Await a dated reply.',
     REPLY: 'Reply received · Verify the source and share the dated evidence with Pricing.',
   }[contact.delivery];

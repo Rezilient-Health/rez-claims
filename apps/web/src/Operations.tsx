@@ -18,7 +18,7 @@ import { ReviewTabs, DemoSetting, OperationsTeams, workspaceTitle, teamView, tea
 import { useContext, useEffect, useMemo, type MutableRefObject } from 'react';
 import { PayeePanel } from './PayeePanel.js';
 import { ServiceMonitor } from './ServiceMonitor.js';
-import { SchedulePanel } from './SchedulePanel.js';
+import { ScheduleEnabled, SchedulePanel } from './SchedulePanel.js';
 import { WorkflowLibrary } from './WorkflowLibrary.js';
 import { ReviewLab } from './ReviewAnalysis.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
@@ -294,6 +294,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   }).sort((a,b) => Date.parse(a.at) - Date.parse(b.at));
   const mixed = useMixedAssignments(data?.role);
   const mixedCount = mixed.allowed && mixed.query.isSuccess ? mixed.query.data.rows.length : 0;
+  const managedConnections=useContext(ScheduleEnabled) && data?.role==='admin';
   const connectionPage = tab === 'Settings' && params.get('section') === 'payments' && paymentIntegrations &&
     (requestedView === 'Integration' || requestedView === 'Finance') &&
     (data?.role === 'admin' || (data?.role === 'finance' && !simulation));
@@ -2095,6 +2096,9 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <PlanManager role={role} />}
+      {connectionPage && managedConnections && <nav className="settings-sections" aria-label="Connections">
+        <Link className="claim-button" to="/operations?tab=Settings&section=communications&view=Integration">Communications</Link>
+      </nav>}
       {connectionPage && (role === 'admin' || role === 'finance') && <PaymentIntegrations role={role}
         hold={activeHold?.connection === targetConnection ? activeHold : undefined} />}
       {tab === 'Settings' && !connectionPage && (
@@ -2109,11 +2113,13 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
   const [params, navigate] = useSearchParams();
+  const communications=useContext(ScheduleEnabled) && data.role==='admin';
   const sections = [
     ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
     ...(allowed(data.role, 'register_employer') ? [{ id: 'onboarding', name: 'Organization onboarding' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
+    ...(communications ? [{id:'communications',name:'Communications'}] : []),
     { id: 'developer', name: 'Developer tools' },
     ...(sandboxFinance || paymentIntegrations ? [{ id: 'payments', name: sandboxFinance ? 'Payment integrations' : 'Connections setup' }] : []),
     ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
@@ -2146,7 +2152,8 @@ function SettingsMenu({ data, save, editable, disabled, paymentIntegrations, san
     {active.id === 'payments' && sandboxFinance && <SandboxPaymentSettings directTest={directTest} />}
     {active.id === 'payments' && !sandboxFinance && paymentIntegrations && (data.role === 'finance' || data.role === 'admin') &&
       <PaymentIntegrations role={data.role} />}
-    <div hidden={active.id === 'developer' || active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
+    {active.id==='communications' && communications && <SchedulePanel role={data.role} communications/>}
+    <div hidden={active.id === 'communications' || active.id === 'developer' || active.id === 'onboarding' || active.id === 'edi' || active.id === 'workflows' || active.id === 'payments'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;

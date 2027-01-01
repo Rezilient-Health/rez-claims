@@ -1,3 +1,4 @@
+import { checkBounce } from './correspondence-bounce.mjs';
 import { readFileSync } from 'node:fs';
 import { scheduleInterruption } from './schedule-access.mjs';
 import { checkReferenceAccess } from './reference-access.mjs';
@@ -1499,6 +1500,37 @@ await browserSandbox(async ({ url, db, root }) => {
     const integration = await verify(integrationToken);
     const contactToken = await issue('reviewer');
     const coordinator = await verify(contactToken);
+    const mailbox=(await w.inbox(integration)).mailboxSetup;
+    assert.equal(mailbox.status,'READY');
+    assert.equal(mailbox.enabled,false);
+    assert.equal((await w.inbox(coordinator)).mailboxSetup,undefined);
+    assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.recipient,null);
+    const configure={action:'CONFIGURE_MAILBOX',fingerprint:mailbox.fingerprint,sequence:0,enable:true,confirmed:true};
+    await assert.rejects(w.command(coordinator,configure),/NOT_ALLOWED/);
+    await assert.rejects(w.command(integration,{...configure,confirmed:false}));
+    await assert.rejects(w.command(integration,{...configure,mailbox:'SYN-OTHER'}));
+    await assert.rejects(w.command(integration,configure,async()=>false),/SERVICE_DENIED/);
+    await assert.rejects(w.receiveTestReceipt({}),/MAILBOX_DISABLED/);
+    await withControlBrowser(root,receipts,async(page,origin)=>{
+      await page.goto(origin+'/operations?tab=Settings&section=communications&view=Integration');
+      const setup=page.getByRole('region',{name:'Communications setup'});
+      const enable=setup.getByRole('button',{name:'Enable test mailbox'});
+      await enable.waitFor();
+      assert.ok(await enable.isDisabled());
+      await setup.getByRole('checkbox').check();
+      await enable.click();
+      await setup.getByText(/Test route active/).waitFor();
+      await page.reload();
+      await setup.getByText(/Test route active/).waitFor();
+      assert.ok(await setup.getByRole('button',{name:'Disable test mailbox'}).isDisabled());
+      for(const width of [320,390,430,768,1440]){
+        await page.setViewportSize({width,height:900});
+        assert.ok(await setup.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.SCOPE_SHOTS) await setup.screenshot({path:process.env.SCOPE_SHOTS+'setup-'+width+'.png'});
+      }
+    },local,'dist',{access:Object.assign(()=>verify(integrationToken),{signOut:verify.signOut}),schedule:()=>w});
+    await assert.rejects(w.command(integration,configure),/STALE_REVIEW/);
+    await assert.rejects(db.query('DELETE FROM local_contact_routes'),/append only/);
     const sourceCases = (await w.inbox(coordinator)).sourceRequests;
     assert.equal(sourceCases?.length, 1);
     assert.equal(sourceCases[0].correction, false);
@@ -1520,10 +1552,13 @@ await browserSandbox(async ({ url, db, root }) => {
       try {
         const inbox = (await changed.workspace.inbox(coordinator)).sourceRequests[0];
         await assert.rejects(changed.workspace.command(coordinator,submit),/STALE_REVIEW/);
-        if (contacts[0]?.recipient!=='SYN-CHANGED') {
-          assert.equal(inbox.contact.recipient,null);
-          await assert.rejects(changed.workspace.command(coordinator,{...submit,context:inbox.contact.context}),/NOT_ALLOWED/);
-        }
+        const route=(await changed.workspace.inbox(integration)).mailboxSetup;
+        assert.equal(route.enabled,false);
+        if (contacts[0]?.group==='OTHER') assert.equal(route.routes.length,0);
+        if (contacts[0]?.recipient==='SYN-CHANGED') assert.equal(route.status,'CHANGED');
+        if (contacts.length>1) assert.equal(route.status,'AMBIGUOUS');
+        assert.equal(inbox.contact.recipient,null);
+        await assert.rejects(changed.workspace.command(coordinator,{...submit,context:inbox.contact.context}),/NOT_ALLOWED/);
       } finally { await changed.close(); }
     }
     assert.equal((await w.inbox(finance)).sourceRequests, undefined);
@@ -1564,6 +1599,7 @@ await browserSandbox(async ({ url, db, root }) => {
         messageId:outbox.message_id,threadId:outbox.thread_id,revision:outbox.revision,
         occurred:new Date().toISOString(),
       };
+      await checkBounce(url, (await w.inbox(integration)).active, sourceCases[0], settings.testMailbox, receipt, integration);
       const receive = event=>w.receiveTestReceipt(event);
       for (const wrong of [{sender:'SYN-WRONG'}, {group:'OTHER'}, {organization:'OTHER'},
         {mailbox:'SYN-WRONG'}, {threadId:randomUUID()}, {requestId:randomUUID()},
@@ -1587,6 +1623,9 @@ await browserSandbox(async ({ url, db, root }) => {
         confirmed:true,reference:'SYN-CHECK',decision:'VERIFY_SOURCE'};
       await assert.rejects(w.command(integration,{...checkDelivery,decision:'KEEP_ISOLATED'}),/STALE_REVIEW/);
       await w.command(integration,checkDelivery);
+      await w.command(integration,{...configure,enable:false,sequence:1});
+      await assert.rejects(collectReceipt(inbox,receive),/MAILBOX_DISABLED/);
+      assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.delivery,'UNKNOWN');
       const disabledMailbox=structuredClone(settings);
       delete disabledMailbox.testMailbox;
       const disconnected=managedRuntime(url,disabledMailbox,readVerifiedArchive);
@@ -1594,6 +1633,8 @@ await browserSandbox(async ({ url, db, root }) => {
         const pending=(await disconnected.workspace.inbox(integration)).receiptReview.find(r=>r.receipt===uncertain.receipt);
         assert.equal(pending.reference,'SYN-CHECK');
       } finally { await disconnected.close(); }
+      const restore=()=>w.command(integration,{...configure,sequence:2});
+      assert.equal((await Promise.allSettled([restore(),restore()])).filter(r=>r.status==='fulfilled').length,1);
       await page.reload();
       await cases.getByText(/Delivery unknown/).waitFor();
       assert.equal(await collectReceipt(inbox,receive),'DELIVERED');

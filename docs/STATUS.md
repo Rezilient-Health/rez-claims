@@ -1,5 +1,9 @@
 # Current work and conversation handoff
 
+**December 31 · RP-1804 · Phase 8 · in progress**
+
+Following [#501](https://github.com/Rezilient-Health/rez-claims/pull/501), Integration can review isolated delivery issues and configure [test communications](CORRESPONDENCE.md) for managed Revenue Integrity cases. Wider role coverage, workflow sign-off and partner validation remain open.
+
 [Automatic funding requests](PAYMENT_REHEARSAL.md#automatic-funding-requests) · RP-1890 · Optional sandbox monitoring records payer requests independently of Finance sessions. Finance retains deposit confirmation. Production activation and employer notifications remain pending.
 
 **December 31 · RP-1750 · Finance payment runs · in progress**

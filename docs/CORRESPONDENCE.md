@@ -1,0 +1,23 @@
+# Claims correspondence
+
+RP-1804 · Phase 8 · Local verification only
+
+## Integration setup
+
+In a managed workspace, open Settings → Communications. Integration can also open Communications from Connections setup. A restricted employee workspace shows the same controls with the employer policy. Check configuration reloads the server's current references. It does not contact a mail provider.
+
+1. Verify the employer, group and policy revision. An Integration administrator needs a provisioned test mailbox and current contact approvals for this group. The server accepts synthetic references only. Keep manual handling if any route is missing or ambiguous.
+2. Compare the approved recipient, partner, purpose and effective dates. Dates are inclusive UTC dates. Confirm and enable the test mailbox. This records the exact contact list and approval references. Each submission still requires confirmation.
+3. Disable the test mailbox to suspend processing. Recorded drafts and cases remain available. Check the latest evidence before reenabling. Changed policy or route details require a new selection. Do not resend an uncertain request.
+
+## Revenue Integrity
+
+Claims Review opens the outstanding coding question, checks the service line and edits the request using approved wording. Save a draft or confirm submission to the isolated test outbox. If no approved route exists, contact the source through an approved secure channel and record its reference. Never enter patient, payment or bank details. A draft or outbox entry does not prove delivery.
+
+Integration reviews communication exceptions. Match the receipt to the original source using the recorded reference. Leave unrelated receipts isolated. Record a verification request if the source remains unclear. An unknown delivery stays open until verified follow-up or a later matched event. A bounce requires checking the approved recipient and recording secure follow-up. Closing that check cannot deliver a message or release a claim.
+
+Claims Review passes verified evidence to Pricing. Pricing checks the original request, dated source and current claim revision. A corrected 837 must arrive separately when needed. An email reply cannot replace an EDI acknowledgment, change the claim, authorize payment or prove posting.
+
+## Validation and release
+
+Run the managed processing drill with a disposable local database and the built web client. Check [workflow coverage](workflows/schedule-gates.md) and [decision guidance](GUIDED_ASSISTANCE.md). The test inbox covers the Revenue Integrity path. Other external routes require separate role and evidence checks. No production mailbox, partner address, delivery authority, retention policy or service deadline is configured. Integration and business owners must approve those details before external delivery.

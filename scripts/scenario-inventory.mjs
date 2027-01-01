@@ -188,7 +188,7 @@ export function inventory() {
     const examples = claims.filter((c) => c.tasks.includes(key)).map((c) => c.name);
     if (!Object.hasOwn(families, family) || (family === 'submission' && !examples.length))
       throw Error('Missing scenario mapping for ' + key);
-    const correspondence = ['workspace/REVIEW_RECEIPT','workspace/SAVE_CONTACT_DRAFT','workspace/RECORD_SECURE_REQUEST','workspace/SUBMIT_TEST_REQUEST'].includes(key);
+    const correspondence = ['workspace/CONFIGURE_MAILBOX','workspace/REVIEW_RECEIPT','workspace/SAVE_CONTACT_DRAFT','workspace/RECORD_SECURE_REQUEST','workspace/SUBMIT_TEST_REQUEST'].includes(key);
     const coding =
       ['workspace/CODING_REPLY', 'workspace/CLOSE_REQUEST'].includes(key) ||
       codingRoutes.some((route) => key === 'schedule/' + route);

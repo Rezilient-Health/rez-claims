@@ -246,6 +246,11 @@ AUDIT -->|Yes| X[Verify ownership of all three controls before staging in quaran
 AUDIT -->|No| REPAIR[Block actions. Operations verifies void history]
 REPAIR -->|Recheck| AUDIT
 X --> DONE
+ROUTEADMIN{Unique current employer contacts and test mailbox?} -->|No| OFFLINECONTACT[Keep manual tracking and existing cases]
+ROUTEADMIN -->|Yes| CHECKMAIL[Integration confirms scoped test route]
+CHECKMAIL -->|Changed or disabled| OFFLINECONTACT
+CHECKMAIL -->|Enabled| HUMANMAIL[Claims Review confirms each test request separately]
+HUMANMAIL -->|Delivery issue| INBOXREVIEW
 INBOXREVIEW[Unmatched reply or uncertain delivery] --> SOURCECHECK{Integration verified source?}
 SOURCECHECK -->|Pending| SOURCEREF[Record verification request and keep in queue]
 SOURCEREF --> SOURCECHECK

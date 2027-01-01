@@ -31,6 +31,7 @@ export const ContactView = z.strictObject({
   context: common.context, sequence: common.sequence, option,
   recipient: synthetic.nullable(), state:z.enum(['NEW','DRAFT','SUBMITTED','MANUAL']),
   delivery:z.enum(['UNKNOWN','BOUNCED','DELIVERED','REPLY']).nullable(),
+  secureFollowup:synthetic.nullable().optional(),
   reply:z.uuid().nullable(), reference:z.string().nullable(), at:z.iso.datetime().nullable(),
 });
 export type ContactView = z.infer<typeof ContactView>;
@@ -66,3 +67,15 @@ export const ReviewReceipt = ReceiptReview.pick({receipt:true,revision:true,sequ
   decision:z.enum(['VERIFY_SOURCE','KEEP_ISOLATED','SECURE_FOLLOWUP']),
 });
 export type ReviewReceipt = z.infer<typeof ReviewReceipt>;
+
+export const MailboxSetup = z.strictObject({
+  fingerprint:common.context, sequence:common.sequence,
+  mailbox:synthetic.nullable(), enabled:z.boolean(), selected:z.boolean(),
+  routes:TestMailbox.shape.contacts,
+  status:z.enum(['UNCONFIGURED','NO_ROUTE','AMBIGUOUS','READY','ACTIVE','CHANGED']),
+});
+export type MailboxSetup = z.infer<typeof MailboxSetup>;
+export const ConfigureMailbox = MailboxSetup.pick({fingerprint:true,sequence:true}).extend({
+  action:z.literal('CONFIGURE_MAILBOX'), confirmed:z.literal(true), enable:z.boolean(),
+});
+export type ConfigureMailbox = z.infer<typeof ConfigureMailbox>;

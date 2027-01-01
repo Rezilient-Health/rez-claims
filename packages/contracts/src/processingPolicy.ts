@@ -1,4 +1,4 @@
-import { ReceiptReview, ReviewReceipt, contactCommands, ContactView, TestMailbox } from './correspondence.js';
+import { ConfigureMailbox, MailboxSetup, ReceiptReview, ReviewReceipt, contactCommands, ContactView, TestMailbox } from './correspondence.js';
 import { FinanceHost } from './payee.js';
 import { Participation } from './participation.js';
 import { z } from 'zod';
@@ -153,7 +153,7 @@ export const CorrectionChain = z.strictObject({
 });
 export type CorrectionChain = z.infer<typeof CorrectionChain>;
 export const ScheduleCommand = z.discriminatedUnion('action', [
-  ReviewReceipt, ...contactCommands,
+  ConfigureMailbox, ReviewReceipt, ...contactCommands,
   z.strictObject({ ...codingRequest, action: z.literal('CONFIRM_POSTING') }),
   z.strictObject({ ...codingRequest, action: z.literal('STAGE_CORRECTION') }),
   z.strictObject({
@@ -273,6 +273,7 @@ const rosterProof = z.strictObject({
     .min(1),
 });
 export const ScheduleInbox = z.strictObject({
+  mailboxSetup:MailboxSetup.optional(),
   receiptReview:z.array(ReceiptReview).optional(),
   sourceRequests: z.array(z.strictObject({
     contact: ContactView,

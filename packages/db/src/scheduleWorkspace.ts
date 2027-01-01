@@ -1,3 +1,4 @@
+import { configureMailbox, mailboxSetup } from './mailboxSetup.js';
 import { receiptQueue, reviewReceipt, contactViews, receiveContact, recordContact } from './correspondence.js';
 import { checkStoredSource } from './lockedSchedule.js';
 import { invalidCodingHistory } from './codingHistory.js';
@@ -201,7 +202,8 @@ export function scheduleWorkspace(
           digest(assignment) !== assignmentHash) continue;
       sourceRequests.push(request);
     }
-    return contactViews(tx, p, sourceRequests, host.testMailbox);
+    const setup=await mailboxSetup(tx,p,host.testMailbox);
+    return contactViews(tx,p,sourceRequests,setup.enabled ? host.testMailbox : undefined,setup.sequence);
   }
   return {
     // Internal receipt worker only. This is deliberately absent from the HTTP command surface.
@@ -211,6 +213,7 @@ export function scheduleWorkspace(
       return db.$transaction(async tx => {
         const p = await active(tx);
         if (!p) throw Error('NO_POLICY');
+        if (!(await mailboxSetup(tx,p,host.testMailbox)).enabled) throw Error('MAILBOX_DISABLED');
         return receiveContact(tx,p,mailbox,await contactCases(tx,p),input);
       });
     },
@@ -549,7 +552,7 @@ export function scheduleWorkspace(
         const sourceRequests = p && employee.role === 'reviewer'
           ? (await contactCases(tx,p)).map(c => c.view) : [];
         return ScheduleInbox.parse({
-          ...(p && employee.role === "admin" && {receiptReview:await receiptQueue(tx,p)}),
+          ...(p && employee.role === "admin" && {receiptReview:await receiptQueue(tx,p), mailboxSetup:await mailboxSetup(tx,p,host.testMailbox)}),
           ...(sourceRequests.length && {sourceRequests}),
           outstanding: p && employee.role === 'admin' ? (await stale(tx, p)).length : 0,
           active: p ? summary(p) : null,
@@ -632,6 +635,14 @@ export function scheduleWorkspace(
     },
     async command(employee: EmployeeAudit, input: ScheduleCommand, authorized?: () => Promise<boolean>) {
       const cmd = ScheduleCommand.parse(input);
+      if (cmd.action === 'CONFIGURE_MAILBOX') {
+        if (employee.role !== 'admin') throw Error('NOT_ALLOWED');
+        return scheduleTransaction(db, authorized, async tx => {
+          const p = await active(tx);
+          if (!p) throw Error('NO_POLICY');
+          await configureMailbox(tx,p,host.testMailbox,employee,cmd);
+        });
+      }
       if (cmd.action === 'REVIEW_RECEIPT') {
         if (employee.role !== 'admin') throw Error('NOT_ALLOWED');
         return scheduleTransaction(db, authorized, async tx => {

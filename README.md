@@ -1,5 +1,9 @@
 # rez-claims
 
+**December 31 · RP-1804 · Phase 8 · in progress**
+
+The [communications walkthrough](docs/CORRESPONDENCE.md) covers employer setup, secure manual follow-up and isolated test messages. External delivery stays disabled.
+
 **December 30 · RP-1890 · Employer funding · in progress**
 
 [Claim disposition #495](https://github.com/Rezilient-Health/rez-claims/pull/495) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/52880661685) at `17a0a61e`. The [Finance walkthrough](docs/PAYMENT_REHEARSAL.md#wakemed-sandbox-funding) covers payer-specific balances, automatic request creation on balance checks and explicit sandbox funding confirmation. Funding cannot authorize a payment. Grouped payment release and external approvals remain open.
