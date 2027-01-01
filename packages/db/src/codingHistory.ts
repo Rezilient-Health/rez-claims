@@ -22,7 +22,7 @@ export function submittedRateFields(item: Submission, line: Submission['lines'][
   };
 }
 
-function matchesSubmission(proof: Evidence, item: Submission) {
+export function matchesSubmission(proof: Evidence, item: Submission) {
   const rate = proof.rateEvidence;
   if (!rate || item.form !== proof.form || item.frequency !== '1' ||
       !(item.form === '837P' || (item.form === '837I' && item.facility === '13'))) return false;

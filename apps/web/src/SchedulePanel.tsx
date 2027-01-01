@@ -3,7 +3,7 @@ import { ReceiptQueue } from './ReceiptQueue.js';
 import { SourceContact } from './SourceContact.js';
 import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { codingAge, openCodingRequest, reviewStates, scheduleQueueItem } from './scheduleQueue.js';
-import { CodingFollowUp, EvidenceDraft } from './CodingFollowUp.js';
+import { CodingFollowUp } from './CodingFollowUp.js';
 import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
@@ -685,7 +685,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
                       </div>
                     );
                   })}
-                  {row.rateEvidence && <RateEvidence row={row} />}
+                  {row.rateEvidence && <RateEvidence row={row} disabled={disabled} save={cmd=>save.mutate(cmd)} />}
                   {!row.rateEvidence && row.line && <b>Check service line {row.line}</b>}
                   {!row.participation &&
                     !row.rateEvidence &&
@@ -914,7 +914,7 @@ function SubmittedCoding({ coding }: {
   );
 }
 
-function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
+function RateEvidence({ row,save,disabled }: { row: ScheduleInbox['rows'][number];save:(cmd:ScheduleCommand)=>void;disabled:boolean }) {
   const source = row.rateEvidence!;
   const line = row.lines.find((l) => l.line === source.line);
   const amendment = row.amendment;
@@ -1009,10 +1009,14 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
                     : 'Ask the schedule owner for corrected terms covering this line.'
                   : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
           </span>
-          {row.outcome === 'REQUEST_EVIDENCE' && <EvidenceDraft id={row.taskId} kind="terms" />}
+          {row.outcome === 'REQUEST_EVIDENCE' && (row.termsContact ?
+            <SourceContact key={row.termsContact.context+'/'+row.termsContact.sequence}
+              question={{terms:true,requestId:row.taskId,revision:row.revision,correction:false,
+                line:source.line,contact:row.termsContact}} disabled={disabled || row.archiveCheck!=='VERIFIED'} save={save}/>
+            : <span>Ask Operations to verify the signed request and service line before contacting the schedule owner.</span>)}
           {row.outcome && (
             <span>
-              Pricing follows up with the schedule owner outside Claims. Activating a verified
+              Pricing verifies the signed response. Activating a verified
               revision triggers a fresh comparison of the archived 837.
             </span>
           )}

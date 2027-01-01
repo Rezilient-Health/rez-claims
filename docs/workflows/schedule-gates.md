@@ -250,6 +250,9 @@ ROUTEADMIN{Unique current employer contacts and test mailbox?} -->|No| OFFLINECO
 ROUTEADMIN -->|Yes| CHECKMAIL[Integration confirms scoped test route]
 CHECKMAIL -->|Changed or disabled| OFFLINECONTACT
 CHECKMAIL -->|Enabled| HUMANMAIL[Claims Review confirms each test request separately]
+CHECKMAIL -->|Signed rate request| RATECONTACT[Pricing verifies archived line and confirms schedule owner request]
+RATECONTACT -->|Signed response| RATEUPDATE[Verify a new schedule revision and compare again]
+RATECONTACT -->|Delivery issue| INBOXREVIEW
 HUMANMAIL -->|Delivery issue| INBOXREVIEW
 INBOXREVIEW[Unmatched reply or uncertain delivery] --> SOURCECHECK{Integration verified source?}
 SOURCECHECK -->|Pending| SOURCEREF[Record verification request and keep in queue]

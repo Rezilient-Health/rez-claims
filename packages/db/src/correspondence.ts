@@ -4,7 +4,7 @@ import { ReceiptReview, type ReviewReceipt, ContactReceipt, ContactView, type Co
 import type { Prisma } from './generated/prisma/client.js';
 
 type Tx = Prisma.TransactionClient;
-type Source = { requestId:string; revision:number; correction:boolean; line:string; responses:number };
+type Source = { terms?:boolean; requestId:string; revision:number; correction:boolean; line:string; responses:number };
 type Last = Pick<ContactView, 'option'|'sequence'|'state'|'reference'|'delivery'|'reply'|'secureFollowup'> & {
   requestId:string; issue:string; at:Date; recipient:string|null;
 };
@@ -28,12 +28,14 @@ export async function contactViews(tx:Tx,p:ProcessingPolicy, sources:Source[], c
       AND c.request_id=ANY(${ids}::uuid[])
     ORDER BY c.request_id,c.issue,c.sequence DESC`;
   const day = new Date().toISOString().slice(0,10);
-  const matches = config?.contacts.filter(c=>c.organization===p.organization && c.group===p.group &&
-    c.partner==='REVENUE_INTEGRITY' && c.issue==='CODING' && c.from<=day && day<=c.through);
-  const route = matches?.length===1 ? {...matches[0]!, mailbox:config!.mailbox} : null;
+  const dated = config?.contacts.filter(c=>c.organization===p.organization && c.group===p.group &&
+    c.from<=day && day<=c.through);
   const latest = new Map(rows.map(row=>[row.requestId+'/'+row.issue,row]));
   return sources.map(({responses,...source})=>{
-    const issue=issueFor(source.correction);
+    const issue=source.terms?'TERMS':issueFor(source.correction);
+    const matches=dated?.filter(c=>source.terms ? c.partner==='RATE_OWNER' && c.issue==='TERMS' :
+      c.partner==='REVENUE_INTEGRITY' && c.issue==='CODING');
+    const route=matches?.length===1 ? {...matches[0]!,mailbox:config!.mailbox} : null;
     const last=latest.get(source.requestId+'/'+issue);
     const context=createHash('sha256').update(JSON.stringify([p.organization,p.group,p.revision,source,responses,route,template])).digest('hex');
     const contact=ContactView.parse({
@@ -53,7 +55,7 @@ export async function recordContact(tx:Tx,p:ProcessingPolicy,employee:EmployeeAu
   current:Awaited<ReturnType<typeof contactViews>>[number],cmd:ContactCommand) {
   const {view,route,issue}=current;
   const {contact}=view;
-  if (employee.role!=='reviewer' || cmd.requestId!==view.requestId || cmd.context!==contact.context ||
+  if (employee.role!==(view.terms?'pricing':'reviewer') || cmd.requestId!==view.requestId || cmd.context!==contact.context ||
     cmd.sequence!==contact.sequence || !['NEW','DRAFT'].includes(contact.state)) throw Error('STALE_REVIEW');
   const send=cmd.action==='SUBMIT_TEST_REQUEST';
   if (send && !route) throw Error('NOT_ALLOWED');

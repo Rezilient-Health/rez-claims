@@ -1,7 +1,7 @@
 import { configureMailbox, mailboxSetup } from './mailboxSetup.js';
 import { receiptQueue, reviewReceipt, contactViews, receiveContact, recordContact } from './correspondence.js';
 import { checkStoredSource } from './lockedSchedule.js';
-import { invalidCodingHistory } from './codingHistory.js';
+import { invalidCodingHistory, matchesSubmission } from './codingHistory.js';
 import { compareAmendment } from './managedEvidence.js';
 import { providerEvidence } from './providerEvidence.js';
 import { disputeHistory } from './dispute.js';
@@ -194,13 +194,37 @@ export function scheduleWorkspace(
         AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id
           AND n.ordinal=t.ordinal AND n.revision>t.revision)
       ORDER BY old.id`;
-    const invalid = await invalidCodingHistory(tx, p, candidates);
+    const terms = await tx.$queryRaw<(typeof candidates)[number][]>`
+      SELECT t.id AS "requestId",t.evidence#>>'{rateEvidence,line}' AS line,t.revision,
+        t.receipt_id AS receipt,t.ordinal,f.sha256 AS archive,t.evidence->>'assignmentHash' AS "assignmentHash",
+        false AS correction,0 AS responses
+      FROM local_schedule_tasks t
+      JOIN inbound_files f ON f.receipt_id=t.receipt_id AND f.sha256=t.evidence->>'archive'
+      JOIN local_schedule_reviews r ON r.task_id=t.id AND r.confirmed AND r.outcome='REQUEST_EVIDENCE'
+      JOIN audit_events a ON a.id=r.event_id AND a.entity='schedule_task' AND a.entity_id=t.id
+        AND a.action=r.outcome AND a.actor='pricing' AND a.employee_role='pricing' AND a.employee_id IS NOT NULL
+      WHERE t.policy_hash=${digest(p)} AND t.revision=${p.revision} AND t.evidence->>'owner'='pricing'
+        AND t.evidence->>'organization'=${p.organization} AND t.evidence->>'group'=${p.group}
+        AND t.evidence#>>'{rateEvidence,line}'=t.evidence#>>'{gate,line}'
+        AND EXISTS (SELECT 1 FROM local_schedule_steps s JOIN audit_events i ON i.id=s.event_id
+          WHERE s.task_id=t.id AND s.step='INSPECT' AND i.entity='schedule_task' AND i.entity_id=t.id
+            AND i.actor='pricing' AND i.employee_role='pricing' AND i.action='INSPECT'
+            AND i.employee_id=a.employee_id AND i.at<=a.at)
+        AND NOT EXISTS (SELECT 1 FROM local_schedule_tasks n WHERE n.receipt_id=t.receipt_id
+          AND n.ordinal=t.ordinal AND n.revision>t.revision)`;
+    const invalid = await invalidCodingHistory(tx, p, [...candidates,...terms]);
     for (const {receipt, ordinal, archive, assignmentHash, ...request} of candidates) {
       const key = receipt + '/' + ordinal;
       const assignment = host.assignments?.get(key);
       if (invalid.has(key) || !assignment || assignment.sha256 !== archive ||
           digest(assignment) !== assignmentHash) continue;
       sourceRequests.push(request);
+    }
+    for (const {receipt,ordinal,archive,assignmentHash,...request} of terms) {
+      const key=receipt+'/'+ordinal;
+      const assignment=host.assignments?.get(key);
+      if (invalid.has(key) || !assignment || assignment.sha256!==archive || digest(assignment)!==assignmentHash) continue;
+      sourceRequests.push({...request,terms:true});
     }
     const setup=await mailboxSetup(tx,p,host.testMailbox);
     return contactViews(tx,p,sourceRequests,setup.enabled ? host.testMailbox : undefined,setup.sequence);
@@ -549,8 +573,9 @@ export function scheduleWorkspace(
             row.data.followup = 'VERIFY_VOID_HISTORY';
           }
         }
-        const sourceRequests = p && employee.role === 'reviewer'
-          ? (await contactCases(tx,p)).map(c => c.view) : [];
+        const contacts=p && (employee.role==='reviewer'||employee.role==='pricing') ? await contactCases(tx,p) : [];
+        const sourceRequests=employee.role==='reviewer' ? contacts.filter(c=>!c.view.terms).map(c=>c.view) : [];
+        const termsByTask=new Map(contacts.filter(c=>c.view.terms).map(c=>[c.view.requestId,c.view.contact]));
         return ScheduleInbox.parse({
           ...(p && employee.role === "admin" && {receiptReview:await receiptQueue(tx,p), mailboxSetup:await mailboxSetup(tx,p,host.testMailbox)}),
           ...(sourceRequests.length && {sourceRequests}),
@@ -591,6 +616,7 @@ export function scheduleWorkspace(
                 ? { participation: data.participation, providerHistory }
                 : {}),
               ...(data.confirmedRoster ? { confirmedRoster: data.confirmedRoster } : {}),
+              ...(termsByTask.has(row.taskId) && {termsContact:termsByTask.get(row.taskId)}),
               ...(data.rateEvidence ? { rateEvidence: data.rateEvidence } : {}),
               ...(employee.role === 'pricing' && selected === row.fingerprint
                 ? verified?.task === row.taskId && verified.hash === data.archive
@@ -652,12 +678,31 @@ export function scheduleWorkspace(
         });
       }
       if (cmd.action === 'SUBMIT_TEST_REQUEST' || cmd.action === 'SAVE_CONTACT_DRAFT' || cmd.action === 'RECORD_SECURE_REQUEST') {
-        if (employee.role !== 'reviewer') throw Error('NOT_ALLOWED');
+        if (employee.role !== 'reviewer' && employee.role !== 'pricing') throw Error('NOT_ALLOWED');
+        // Confirm the scoped signed request before reading its archive outside the lock.
+        const original=await scheduleTransaction(db,authorized,async tx=>{
+          const p=await active(tx);
+          if (!p) throw Error('NO_POLICY');
+          const current=(await contactCases(tx,p)).find(c=>c.view.requestId===cmd.requestId);
+          if (!current) throw Error('STALE_REVIEW');
+          if (employee.role!==(current.view.terms?'pricing':'reviewer')) throw Error('NOT_ALLOWED');
+          if (current.view.contact.context!==cmd.context) throw Error('STALE_REVIEW');
+          return tx.local_schedule_tasks.findUniqueOrThrow({where:{id:cmd.requestId}});
+        });
+        const proof=original.evidence as unknown as Parameters<typeof matchesSubmission>[0];
+        const bytes=await host.readVerifiedArchive(proof.archive);
+        if (!bytes || createHash('sha256').update(bytes).digest('hex')!==proof.archive) throw Error('ARCHIVE_READ_FAILED');
+        const submitted=inspectTestSubmissions(bytes)[original.ordinal-1];
+        if (!submitted || submitted.ordinal!==original.ordinal || submitted.group!==proof.group ||
+            !matchesSubmission(proof,submitted)) throw Error('STALE_REVIEW');
         return scheduleTransaction(db, authorized, async tx => {
           const p = await active(tx);
           if (!p) throw Error('NO_POLICY');
           const current = (await contactCases(tx,p)).find(c => c.view.requestId === cmd.requestId);
           if (!current) throw Error('STALE_REVIEW');
+          if (employee.role!==(current.view.terms?'pricing':'reviewer')) throw Error('NOT_ALLOWED');
+          const fresh=await tx.local_schedule_tasks.findUniqueOrThrow({where:{id:cmd.requestId}});
+          if (!isDeepStrictEqual(original,fresh)) throw Error('STALE_REVIEW');
           await recordContact(tx,p,employee,current,cmd);
         });
       }

@@ -4,7 +4,7 @@ import { codingMessage, type ContactCommand, type ScheduleInbox } from '@rez-cla
 type Question = NonNullable<ScheduleInbox['sourceRequests']>[number];
 
 export function SourceContact({ question, save, disabled }: {
-  question: Question;
+  question: Question & {terms?:boolean};
   save: (command: ContactCommand) => void;
   disabled: boolean;
 }) {
@@ -15,7 +15,7 @@ export function SourceContact({ question, save, disabled }: {
   const [reference, setReference] = useState('');
   const [checked, confirm] = useState(false);
   const base = {requestId, context, sequence, option};
-  const message = codingMessage(requestId, correction, option);
+  const message = codingMessage(requestId, correction, option,question.terms);
   const delivery = contact.secureFollowup
     ? 'Integration recorded secure follow-up · '+contact.secureFollowup+'. Verify the response with Pricing.'
     : contact.delivery && {
@@ -35,10 +35,10 @@ export function SourceContact({ question, save, disabled }: {
         <small>Request · {contact.reference} · {contact.at && new Date(contact.at).toLocaleString()}</small>
         <small>Payment stays on hold. Do not repeat the request.</small>
       </> : <>
-        <span>{correction ? 'Track the separate corrected 837.' : 'Confirm the submitted code and modifiers with Revenue Integrity.'}</span>
+        <span>{question.terms?'Obtain dated, signed terms from the schedule owner.':correction ? 'Track the separate corrected 837.' : 'Confirm the submitted code and modifiers with Revenue Integrity.'}</span>
         {!recipient && <small>No unique approved test route. Ask Integration to check the contact or use an approved secure channel.</small>}
         <details className="evidence-draft">
-          <summary>Revenue Integrity request template</summary>
+          <summary>{question.terms?'Schedule owner':'Revenue Integrity'} request template</summary>
           <p>{message}</p>
           <label>Request wording
             <select value={option} disabled={disabled} onChange={e=>{

@@ -18,6 +18,12 @@ Integration reviews communication exceptions. Match the receipt to the original 
 
 Claims Review passes verified evidence to Pricing. Pricing checks the original request, dated source and current claim revision. A corrected 837 must arrive separately when needed. An email reply cannot replace an EDI acknowledgment, change the claim, authorize payment or prove posting.
 
+## Signed schedule terms
+
+Finance staff in the Pricing role inspect the archived service line and request evidence when a rate is missing or competing entries require a precedence rule. The schedule owner receives a request for signed terms and effective dates through the approved channel. The test outbox uses only the employer’s dated rate-owner contact. Claims Review cannot submit this request, and the Revenue Integrity contact cannot substitute for the schedule owner.
+
+Before saving or confirming, the server checks the original 837 against the archived digest and service line, then checks the assignment, inspection, request and active policy again. If those records change, reopen the current task. A reply provides evidence for a separate schedule review. Payment stays on hold until an approved schedule version passes revalidation.
+
 ## Validation and release
 
-Run the managed processing drill with a disposable local database and the built web client. Check [workflow coverage](workflows/schedule-gates.md) and [decision guidance](GUIDED_ASSISTANCE.md). The test inbox covers the Revenue Integrity path. Other external routes require separate role and evidence checks. No production mailbox, partner address, delivery authority, retention policy or service deadline is configured. Integration and business owners must approve those details before external delivery.
+Run the managed processing drill with a disposable local database and the built web client. Check [workflow coverage](workflows/schedule-gates.md) and [decision guidance](GUIDED_ASSISTANCE.md). The test inbox covers Revenue Integrity and schedule-owner requests. Other external routes require separate role and evidence checks. No production mailbox, partner address, delivery authority, retention policy or service deadline is configured. Integration and business owners must approve those details before external delivery.

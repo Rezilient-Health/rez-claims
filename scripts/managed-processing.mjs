@@ -158,7 +158,8 @@ await browserSandbox(async ({ url, db, root }) => {
     recipient:'SYN-CODING', approval:randomUUID(),
   };
   const settings = {
-    testMailbox:{mailbox:'SYN-INBOX',contacts:[testContact]},
+    testMailbox:{mailbox:'SYN-INBOX',contacts:[testContact,
+      {...testContact,partner:'RATE_OWNER',issue:'TERMS',recipient:'SYN-RATES',approval:randomUUID()}]},
     guidance: await prepareGuidance({
       name: 'Test adapter',
       complete: async ({ evidence }) =>
@@ -974,6 +975,16 @@ await browserSandbox(async ({ url, db, root }) => {
             await panel.getByText(/Finding recorded/).waitFor();
             await expand(row);
             await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
+            if(missing){
+              const contact=panel.locator('.coding-request');
+              await contact.getByText('Schedule owner request template').click();
+              assert.equal(await contact.getByRole('button',{name:'Submit to test outbox'}).count(),0);
+              await contact.getByLabel('Secure request reference').fill('SYN-MISSING');
+              await contact.getByRole('checkbox').check();
+              await contact.getByRole('button',{name:'Record secure request'}).click();
+              await contact.getByText('Secure request recorded').waitFor();
+              assert.ok((await contact.innerText()).includes('SYN-MISSING'));
+            }
             assert.equal(await panel.getByLabel('Finding', { exact: true }).count(), 0);
             const closed = await workspace.process(settings.receipts[0].id, 1);
             assert.equal(closed.taskId, pr.taskId);
@@ -1697,6 +1708,44 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.equal((await w.inbox(integration)).receiptReview.length,12);
     assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.delivery,'REPLY');
     await assert.rejects(db.query('DELETE FROM local_contact_reviews'),/append only/);
+    const termsRow=async()=> (await w.inbox(signer)).rows.find(r=>r.taskId===competing.taskId);
+    const terms=(await termsRow()).termsContact;
+    assert.equal(terms.recipient,'SYN-RATES');
+    const requestTerms={...submit,requestId:competing.taskId,context:terms.context,sequence:terms.sequence};
+    await assert.rejects(w.command(coordinator,requestTerms),/NOT_ALLOWED/);
+    await assert.rejects(w.command(finance,requestTerms),/NOT_ALLOWED/);
+    const termsSha=(await db.query("SELECT evidence->>'archive' AS sha FROM local_schedule_tasks WHERE id=$1",[competing.taskId])).rows[0].sha;
+    const termsBytes=files.get(termsSha);
+    files.delete(termsSha);
+    try {await assert.rejects(w.command(signer,requestTerms),/ARCHIVE_READ_FAILED/);}
+    finally {files.set(termsSha,termsBytes);}
+    await withControlBrowser(root,receipts,async(page,origin)=>{
+      await page.goto(origin+'/review');
+      const panel=page.getByRole('region',{name:'Schedule review'});
+      await panel.locator('.schedule-row').filter({hasText:competing.taskId.slice(0,8)}).click();
+      const contact=panel.locator('.coding-request');
+      await contact.getByText('Schedule owner request template').click();
+      await contact.getByText(/Test recipient · SYN-RATES/).waitFor();
+      await contact.getByLabel('Request wording').selectOption('REQUEST_TIMELINE');
+      await contact.getByRole('checkbox').check();
+      for(const width of [320,390,430,768,1440]){
+        await page.setViewportSize({width,height:900});
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.SCOPE_SHOTS) await contact.screenshot({path:process.env.SCOPE_SHOTS+'terms-'+width+'.png'});
+      }
+      await contact.getByRole('button',{name:'Submit to test outbox'}).click();
+      await contact.getByText(/Delivery unconfirmed/).waitFor();
+    },local,'dist',{access:Object.assign(()=>verify(newToken),{signOut:verify.signOut}),schedule:()=>w});
+    await assert.rejects(w.command(signer,requestTerms),/STALE_REVIEW/);
+    const {rows:[rateMessage]}=await db.query("SELECT * FROM local_correspondence WHERE issue='TERMS' AND state='SUBMITTED'");
+    const rateReply=sender=>({eventId:randomUUID(),kind:'DELIVERED',organization:policy.organization,
+      group:policy.group,mailbox:rateMessage.mailbox,sender,requestId:rateMessage.request_id,
+      messageId:rateMessage.message_id,threadId:rateMessage.thread_id,revision:rateMessage.revision,
+      occurred:new Date().toISOString()});
+    assert.equal(await w.receiveTestReceipt(rateReply('SYN-CODING')),'UNMATCHED');
+    assert.equal(await w.receiveTestReceipt(rateReply('SYN-RATES')),'DELIVERED');
+    assert.equal(await w.receiveTestReceipt({...rateReply('SYN-RATES'),kind:'REPLY'}),'REPLY');
+    assert.equal((await termsRow()).termsContact.delivery,'REPLY');
     const savedConflict = (await w.inbox(signer)).rows.find((r) => r.taskId === competing.taskId);
     assert.deepEqual(savedConflict.steps, ['INSPECT']);
     assert.equal(savedConflict.outcome, 'REQUEST_EVIDENCE');

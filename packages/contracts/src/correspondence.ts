@@ -37,8 +37,10 @@ export const ContactView = z.strictObject({
 export type ContactView = z.infer<typeof ContactView>;
 
 // Editing is limited to verified clauses. No user, model or inbound text is interpolated.
-export function codingMessage(id: string, correction: boolean, edit: ContactView['option']) {
-  const question = correction
+export function codingMessage(id: string, correction: boolean, edit: ContactView['option'], terms=false) {
+  const question = terms
+    ? 'Please confirm the applicable signed schedule entry and effective dates. If multiple entries apply, provide the signed precedence rule.'
+    : correction
     ? 'Please provide the separate corrected 837 through the agreed file exchange and confirm its submission reference.'
     : 'Please verify the submitted code and modifiers against the original billing record. Confirm whether a correction is required.';
   const extra = {
