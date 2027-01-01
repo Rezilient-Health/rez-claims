@@ -162,3 +162,20 @@ flowchart TD
 `verifyResponses` accepts a test window in milliseconds from publication. Only a response after the cutoff is late. A later duplicate does not restart the clock. The original immediate responses have no independently measured arrival time. Older publications without a timestamp cannot support timing checks. Production deadlines and response requirements still need partner agreement.
 
 The delayed and conflicting response paths have offline test coverage. The five existing isolated S3 deliveries passed read-only inventory checks. No partner mailbox or production delivery was used.
+
+### Corrected 837 after an identifier rejection
+
+The isolated exchange test covers one identifier rejection in a mixed 837P or 837I. Integration retains the original manifest ID and digest outside the bucket. The test sender binds BHT03 to that run and sends only the rejected transaction under a fresh interchange control. This correlation convention is specific to the fixture. Integration needs FinThrive to confirm the actual correction identifiers, response requirements and retry policy.
+
+```mermaid
+flowchart TD
+  A[Read original archive, claim decision and 277CA] --> B{One rejected identifier and matching correction?}
+  B -->|No| H[Integration investigates and preserves original rejection]
+  B -->|Yes| C[Archive only corrected transaction under new control]
+  C --> D[Verify TA1, 999 and 277CA against corrected submission]
+  D --> E{Original and corrected versions intact and no extra outbound file?}
+  E -->|No| H
+  E -->|Yes| F[Close identifier issue for this receipt and start eligibility verification]
+```
+
+Run `node --test scripts/synthetic-exchange.test.mjs` for offline verification. Retain the separate correction digest returned by `recordCorrection` and check it with `verifyCorrection`. A partial write requires inspection of the pinned versions before any recovery. Do not overwrite an existing attempt. The prior 277CA remains a rejection and existing remittances remain unchanged. Intake acceptance gives no payment authority. The simulator does not close an Operations task or prove actual partner acceptance.

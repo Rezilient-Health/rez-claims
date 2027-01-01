@@ -2,11 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exercise } from './synthetic-exchange.mjs';
 import { fake } from './fake-s3.mjs';
-import { exercise835, verify835, verifyResponses, followUp835 } from './remittance-exchange.mjs';
+import {
+  exercise835,
+  recordCorrection,
+  verifyCorrection,
+  verify835,
+  verifyResponses,
+  followUp835,
+} from './remittance-exchange.mjs';
 import { collect835 } from './partner-835.mjs';
 import { createHash } from 'node:crypto';
 import { exampleRemittance } from '@rez-claims/x12/examples';
-import { mixed837, reviewIntake } from './linked-intake.mjs';
+import { corrected837, mixed837, reviewIntake } from './linked-intake.mjs';
 
 test('fresh version-bound synthetic drop, archive, processing and pickup', async () => {
   const client = fake();
@@ -168,7 +175,7 @@ function inspectStore(client) {
       if (constructor.name === 'ListObjectsV2Command') {
         assert.match(
           input.Prefix,
-          /^rez-claims-demo\/(?:exchange\/outbound\/[a-f0-9-]{36}\.|processing\/[a-f0-9-]{36}\/response-|exchange\/inbound\/[a-f0-9-]{36}\.)$/,
+          /^rez-claims-demo\/(?:exchange\/outbound\/[a-f0-9-]{36}(?:-correction-0004)?\.|processing\/[a-f0-9-]{36}\/response-|exchange\/inbound\/[a-f0-9-]{36}\.)$/,
         );
         const matches = [...client.keys.keys()].filter((k) => k.startsWith(input.Prefix));
         return {
@@ -362,3 +369,57 @@ test('a later rejection invalidates a standalone acceptance check', async () => 
   await assert.rejects(verify835(client, {}, ref.id, ref.digest), /INVENTORY_MISMATCH/);
   assert.equal((await verifyResponses(client, {}, conflict)).status, 'CONFLICT');
 });
+
+for (const form of ['837P', '837I']) {
+  test(
+    form +
+      ' verified 277CA correction isolates one rejected claim without paying its siblings again',
+    async () => {
+      const store = fake(),
+        reader = inspectStore(store);
+      const source = await exercise835(store, {}, form, undefined, {
+        timing: 'SETTLEMENT',
+        milestone: form === '837I' ? 'INITIATED' : 'SETTLED',
+      });
+      const prior = JSON.parse(store.keys.get(source.manifest));
+      const original = new Map([...store.keys].map(([k, v]) => [k, Buffer.from(v)]));
+      const control = String(((Number(prior.control) + 10) % 999999999) + 1).padStart(9, '0');
+      const bytes = corrected837(form, control, source.id);
+      for (const invalid of [
+        mixed837(form, control),
+        corrected837(form, control, '00000000-0000-0000-0000-000000000000'),
+        corrected837(form, prior.intake.original, source.id),
+        corrected837(form, prior.control, source.id),
+        Buffer.from(bytes.toString().replace('SYN-SUB', 'SYN-BAD')),
+        Buffer.from(bytes.toString().replace('SYN-REJECT', 'SYN-OTHER')),
+        Buffer.from(bytes.toString().replace('71046', '71047')),
+      ]) {
+        await assert.rejects(recordCorrection(reader, {}, source, invalid), /CORRECTION|MISMATCH/);
+        assert.deepEqual(store.keys, original);
+      }
+      const ref = await recordCorrection(reader, {}, source, bytes);
+      const result = await verifyCorrection(reader, {}, ref);
+      assert.equal(result.status, 'INTAKE_ACCEPTED');
+      assert.equal(result.next, 'VERIFY_ELIGIBILITY');
+      assert.equal(result.interchange, control);
+      assert.equal(result.rejected.reference, 'SYN-REJECT');
+      assert.equal(result.rejected.status, 'REJECTED_IDENTIFIER');
+      for (const [key, value] of original) assert.deepEqual(store.keys.get(key), value);
+      assert.equal(store.keys.size, original.size + 6);
+      await assert.rejects(recordCorrection(reader, {}, source, bytes));
+      assert.equal(store.keys.size, original.size + 6);
+      assert.equal((await verify835(reader, {}, source.id, source.digest)).status, source.status);
+      for (const [key, value] of store.keys) {
+        if (!key.includes('correction') && !key.endsWith('.277CA')) continue;
+        value[0] ^= 1;
+        await assert.rejects(verifyCorrection(reader, {}, ref), /CHECKSUM_MISMATCH/);
+        value[0] ^= 1;
+      }
+      store.keys.set(
+        'rez-claims-demo/exchange/outbound/' + source.id + '-correction-0004.835',
+        Buffer.from('unexpected'),
+      );
+      await assert.rejects(verifyCorrection(reader, {}, ref), /CORRECTION_INVENTORY_MISMATCH/);
+    },
+  );
+}

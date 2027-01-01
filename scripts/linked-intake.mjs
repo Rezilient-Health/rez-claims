@@ -70,7 +70,10 @@ export function mixed837(form, control) {
 }
 
 export function reviewIntake(bytes, receipt, form, batch, timing, milestone) {
-  if (!['INITIATION', 'SETTLEMENT'].includes(timing) || !['INITIATED', 'SETTLED'].includes(milestone))
+  if (
+    !['INITIATION', 'SETTLEMENT'].includes(timing) ||
+    !['INITIATED', 'SETTLED'].includes(milestone)
+  )
     throw Error('TEST_MILESTONE');
   const { interchange, entries } = indexClaimArchive(bytes, receipt, route);
   if (
@@ -92,7 +95,11 @@ export function reviewIntake(bytes, receipt, form, batch, timing, milestone) {
       c.group !== 'SYN-GROUP'
     )
       throw Error('INTAKE_MISMATCH');
-    const common = { reference: c.reference, transaction: entries[i].transaction, billed: c.cents };
+    const common = {
+      reference: c.reference,
+      transaction: entries[i].transaction,
+      billed: c.cents,
+    };
     if (!c.subscriber) return { ...common, status: 'REJECTED_IDENTIFIER' };
     if (c.lines.some((l) => l.code === '99999')) return { ...common, status: 'HOLD_MISSING_RATE' };
     const allocation = approved.get(c.reference);
@@ -118,11 +125,64 @@ export function reviewIntake(bytes, receipt, form, batch, timing, milestone) {
     )
       throw Error('ALLOCATION_MISMATCH');
     approved.delete(c.reference);
-    return { ...common, status: due ? 'DUE' : 'AWAITING_SETTLEMENT', paid: allocation.paid };
+    return {
+      ...common,
+      status: due ? 'DUE' : 'AWAITING_SETTLEMENT',
+      paid: allocation.paid,
+    };
   });
   if (approved.size || batch.amount !== decisions.reduce((sum, d) => sum + (d.paid ?? 0), 0))
     throw Error('INVENTORY_MISMATCH');
-  const replies = [
+  return { decisions, replies: intakeReplies(interchange, entries, claims) };
+}
+
+// Independent test sender resubmits only the transaction rejected for a missing ID.
+// Never replay the accepted or held sibling transactions in this envelope.
+export function corrected837(form, control, sourceId) {
+  // A test-only BHT03 ties the sender's correction to a single source run.
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(sourceId))
+    throw Error('INVALID_SOURCE');
+  const reference = 'C' + Buffer.from(sourceId.replaceAll('-', ''), 'hex').toString('base64url');
+  const rows = mixed837(form, control).toString().split('~');
+  const start = rows.findIndex((r) => r.startsWith('ST*837*0004*'));
+  const transaction = rows
+    .slice(start, rows.indexOf('GE*4*1'))
+    .map((r) =>
+      r.startsWith('BHT*')
+        ? r.replace('*SYN-REJECT*', '*' + reference + '*')
+        : r === 'NM1*IL*1*EXAMPLE*JORDAN'
+          ? r + '****MI*SYN-SUB'
+          : r,
+    );
+  return Buffer.from(
+    [...rows.slice(0, 2), ...transaction, 'GE*1*1', 'IEA*1*' + control, ''].join('~'),
+  );
+}
+
+export function reviewCorrection(bytes, receipt, form, rejected, sourceId) {
+  const { interchange, entries } = indexClaimArchive(bytes, receipt, route);
+  const claims = inspectTestSubmissions(bytes);
+  const [claim] = claims;
+  if (
+    !bytes.equals(corrected837(form, interchange, sourceId)) ||
+    entries.length !== 1 ||
+    claims.length !== 1 ||
+    rejected.status !== 'REJECTED_IDENTIFIER' ||
+    rejected.reference !== claim.reference ||
+    rejected.billed !== claim.cents ||
+    entries[0].format !== form ||
+    rejected.transaction !== entries[0].transaction ||
+    claim.issues.length ||
+    !claim.subscriber ||
+    claim.group !== 'SYN-GROUP' ||
+    claim.billingNpi !== provider
+  )
+    throw Error('CORRECTION_MISMATCH');
+  return { interchange, replies: intakeReplies(interchange, entries, claims) };
+}
+
+function intakeReplies(interchange, entries, claims) {
+  return [
     { kind: 'TA1', reason: '000' },
     {
       kind: '999',
@@ -163,5 +223,4 @@ export function reviewIntake(bytes, receipt, form, batch, timing, milestone) {
       check: (actual) => verifyTestReply(actual, address, request),
     };
   });
-  return { decisions, replies };
 }

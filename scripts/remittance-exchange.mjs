@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { buildTestRemittance, inspectEnvelope } from '@rez-claims/x12';
 import { exampleRemittance } from '@rez-claims/x12/examples';
-import { mixed837, reviewIntake } from './linked-intake.mjs';
+import { mixed837, reviewIntake, reviewCorrection } from './linked-intake.mjs';
 import { collect835 } from './partner-835.mjs';
 import { testClient, versionedTestFiles } from './synthetic-exchange.mjs';
 
@@ -227,7 +227,12 @@ async function inspectDelivery(client, scope, id, digest) {
         report.claims.length
       )
         throw Error('UNEXPECTED_RELEASE');
-      return { summary: { id, form, claims: 0, cents: 0, status: 'NOT_DUE' } };
+      return {
+        get,
+        intake: report.intake,
+        control,
+        summary: { id, form, claims: 0, cents: 0, status: 'NOT_DUE' },
+      };
     }
   }
   const pending = ['AWAITING_PICKUP', 'AWAITING_999'].includes(report.status);
@@ -258,7 +263,14 @@ async function inspectDelivery(client, scope, id, digest) {
   )
     throw Error('EVIDENCE_MISMATCH');
   return {
-    summary: { id, form, claims: report.claims.length, cents: report.cents, status: report.status },
+    summary: {
+      id,
+      form,
+      claims: report.claims.length,
+      cents: report.cents,
+      status: report.status,
+    },
+    intake: report.intake,
     linked: !!report.intake,
     publishedAt: report.publishedAt,
     control,
@@ -266,6 +278,108 @@ async function inspectDelivery(client, scope, id, digest) {
     firstReply: files[2],
     get,
   };
+}
+
+// The receipt is scoped to the rejected transaction in a verified mixed test file.
+// Only one correction is allowed per rejection. Conditional writes prevent concurrent
+// resubmissions. An interrupted set requires investigation before a further attempt.
+async function correctionSource(client, scope, { id, digest }) {
+  const { get, intake, summary, control } = await inspectDelivery(client, scope, id, digest);
+  const rejected = intake?.decisions.filter((d) => d.status === 'REJECTED_IDENTIFIER');
+  if (rejected?.length !== 1) throw Error('NO_UNIQUE_REJECTION');
+  const key = id + '-correction-' + rejected[0].transaction;
+  const paths = intakeKeys(key);
+  const manifest = 'processing/' + id + '/correction-' + rejected[0].transaction + '.json';
+  function check(bytes) {
+    const { interchange, replies } = reviewCorrection(
+      bytes,
+      { sha256: sha(bytes), size: bytes.length },
+      summary.form,
+      rejected[0],
+      id,
+    );
+    const controls = (first, n) =>
+      Array.from({ length: n }, (_, i) => ((Number(first) - 1 + i) % 999999999) + 1);
+    const used = controls(intake.original, 5);
+    if (
+      !Number(interchange) ||
+      controls(interchange, 4).some((c) => used.includes(c) || c === Number(control))
+    )
+      throw Error('CORRECTION_CONTROL_REUSED');
+    return {
+      replies,
+      decision: {
+        id,
+        digest,
+        form: summary.form,
+        original: intake.original,
+        rejected: rejected[0],
+        interchange,
+        status: 'INTAKE_ACCEPTED',
+        next: 'VERIFY_ELIGIBILITY',
+      },
+    };
+  }
+  return { paths, manifest, get, check, key };
+}
+
+export async function recordCorrection(client, scope, source, bytes) {
+  const { paths, manifest, check } = await correctionSource(client, scope, source);
+  const { replies, decision } = check(bytes);
+  const { put, read, created } = versionedTestFiles(client, scope);
+  const keys = paths.map((path) => 'rez-claims-demo/' + path);
+  await put(keys[0], bytes);
+  await put(keys[1], await read(keys[0]));
+  if (!(await read(keys[1])).equals(bytes)) throw Error('CORRECTION_ARCHIVE_MISMATCH');
+  for (const [index, reply] of replies.entries()) {
+    await put(keys[index + 2], reply.bytes);
+    reply.check(await read(keys[index + 2]));
+  }
+  const evidence = [...created.values()].map((ref) => ({
+    version: ref.VersionId,
+    sha256: ref.digest,
+  }));
+  const result = 'rez-claims-demo/' + manifest;
+  await put(result, Buffer.from(JSON.stringify({ decision, evidence })));
+  const receipt = {
+    id: decision.id,
+    digest: decision.digest,
+    correction: created.get(result).digest,
+  };
+  await verifyCorrection(client, scope, receipt);
+  return receipt;
+}
+
+export async function verifyCorrection(client, scope, receipt) {
+  const { paths, manifest, get, check, key } = await correctionSource(client, scope, receipt);
+  if (!/^[a-f0-9]{64}$/.test(receipt.correction)) throw Error('INVALID_CORRECTION_RECEIPT');
+  const { decision, evidence } = JSON.parse(await get(manifest, receipt.correction));
+  if (!Array.isArray(evidence) || evidence.length !== paths.length)
+    throw Error('INVALID_CORRECTION_EVIDENCE');
+  const files = [];
+  for (const [index, path] of paths.entries()) {
+    const ref = evidence[index];
+    if (!ref?.version || ref.version === 'null') throw Error('INVALID_CORRECTION_VERSION');
+    files.push(await get(path, ref.sha256, ref.version));
+  }
+  const expected = check(files[0]);
+  if (!files[0].equals(files[1]) || !isDeepStrictEqual(expected.decision, decision))
+    throw Error('CORRECTION_MISMATCH');
+  for (const [index, reply] of expected.replies.entries()) reply.check(files[index + 2]);
+  const Prefix = 'rez-claims-demo/exchange/outbound/' + key + '.';
+  const listing = await client.send(new ListObjectsV2Command({ ...scope, Prefix, MaxKeys: 4 }));
+  if (
+    listing.IsTruncated ||
+    !isDeepStrictEqual(
+      listing.Contents?.map((r) => r.Key).sort(),
+      paths
+        .slice(2)
+        .map((p) => 'rez-claims-demo/' + p)
+        .sort(),
+    )
+  )
+    throw Error('CORRECTION_INVENTORY_MISMATCH');
+  return decision;
 }
 
 export async function verify835(client, scope, id, digest) {
