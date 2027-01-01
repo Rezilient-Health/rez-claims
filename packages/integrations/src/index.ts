@@ -7,3 +7,4 @@ export { mockBank, bankRouteLab } from './mock-bank.mjs';
 export { routeProbe } from './routeProbe.mjs';
 export { stripeOperations, stripeSandbox, stripeClaimFixture } from './StripeSandbox.js';
 export {connectGateway, stripeVersion, type ConnectSettings, type TestOrder} from './StripeConnect.js';
+export { TestInbox } from './TestInbox.js';

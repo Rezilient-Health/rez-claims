@@ -16,14 +16,22 @@ export function SourceContact({ question, save, disabled }: {
   const [checked, confirm] = useState(false);
   const base = {requestId, context, sequence, option};
   const message = codingMessage(requestId, correction, option);
+  const delivery = contact.delivery && {
+    UNKNOWN: 'Delivery unknown · Ask Integration to check the original message before retrying.',
+    BOUNCED: 'Delivery failed · Ask Integration to verify the approved contact.',
+    DELIVERED: 'Test delivery confirmed · Await a dated reply.',
+    REPLY: 'Reply received · Verify the source and share the dated evidence with Pricing.',
+  }[contact.delivery];
   const recorded = state === 'MANUAL' || state === 'SUBMITTED';
   return (
     <div className="coding-request">
       <b>Case {requestId.slice(0,8)} · Line {question.line} · Revision {question.revision}</b>
       {recorded ? <>
         <span role="status">{state === 'MANUAL' ? 'Secure request recorded' :
-          'Submitted to test outbox · Delivery unconfirmed'} · {contact.reference}</span>
-        <small>{contact.at && new Date(contact.at).toLocaleString()} · Keep the hold. Verify the original request before any further contact.</small>
+          delivery || 'Submitted to test outbox · Delivery unconfirmed'}</span>
+        {contact.reply && <small>Reply reference · {contact.reply}</small>}
+        <small>Request · {contact.reference} · {contact.at && new Date(contact.at).toLocaleString()}</small>
+        <small>Payment stays on hold. Do not repeat the request.</small>
       </> : <>
         <span>{correction ? 'Track the separate corrected 837.' : 'Confirm the submitted code and modifiers with Revenue Integrity.'}</span>
         {!recipient && <small>No unique approved test route. Ask Integration to check the contact or use an approved secure channel.</small>}

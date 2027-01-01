@@ -14,3 +14,9 @@ Pricing records a disputed submitted code or modifier after inspecting the origi
 Run `node scripts/managed-processing.mjs` on a disposable lab database after building. Verify role restrictions, expiring or conflicting routes, changing evidence, concurrent confirmations and reuse after reload. The workflow is documented in [schedule controls](workflows/schedule-gates.md). A diagram revision requires new approval.
 
 Removing the test mailbox configuration and restarting disables test submission while retaining secure reference entry and previously recorded history. Keep the append-only journal and its employee audit events. Do not resubmit on an uncertain response. Refresh the signed request first. External contacts, mailbox access, delivery deadlines, retention and acceptable content need business and Integration approval.
+
+## Receipt boundary
+
+The isolated adapter consumes one metadata envelope at a time. It advances its cursor only after storage succeeds. A lost acknowledgment can repeat a read. The local journal deduplicates the envelope and records conflicting event IDs separately. No connector is polled automatically.
+
+Match the current assignment and sender, employer, mailbox, request, revision, message and thread. Reject future or earlier timestamps and unexpected receipt order. Malformed or mismatched metadata stays in Integration quarantine without a claim link. No reply body enters the ledger. An unknown status can advance to a confirmed delivery or bounce. A bounce stops the path for investigation. Only a delivered message accepts a reply. Review the reply reference independently and obtain the dated source through the secure channel. A reply reference never closes a coding request, acknowledges an 835 or authorizes funds.

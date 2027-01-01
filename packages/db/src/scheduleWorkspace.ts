@@ -1,4 +1,4 @@
-import { contactViews, recordContact } from './correspondence.js';
+import { contactViews, receiveContact, recordContact } from './correspondence.js';
 import { checkStoredSource } from './lockedSchedule.js';
 import { invalidCodingHistory } from './codingHistory.js';
 import { compareAmendment } from './managedEvidence.js';
@@ -204,6 +204,16 @@ export function scheduleWorkspace(
     return contactViews(tx, p, sourceRequests, host.testMailbox);
   }
   return {
+    // Internal receipt worker only. This is deliberately absent from the HTTP command surface.
+    async receiveTestReceipt(input:unknown) {
+      const mailbox = host.testMailbox?.mailbox;
+      if (!mailbox) throw Error('MAILBOX_DISABLED');
+      return db.$transaction(async tx => {
+        const p = await active(tx);
+        if (!p) throw Error('NO_POLICY');
+        return receiveContact(tx,p,mailbox,await contactCases(tx,p),input);
+      });
+    },
     ...(host.finance && {payees:payeeWorkspace(db, host, profiles, host.finance, library)}),
     async correctionExport(employee: EmployeeAudit, requestId: string) {
       return db.$transaction(

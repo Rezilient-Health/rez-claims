@@ -19,7 +19,8 @@ import { browserSandbox } from './lab-db.mjs';
 import { withControlBrowser } from './control-browser.mjs';
 import { inspectTestSubmissions } from '@rez-claims/x12';
 import { submissionTasks } from '@rez-claims/contracts';
-import { replacementGate } from '@rez-claims/domain';
+import { TestInbox } from '@rez-claims/integrations';
+import { collectReceipt, replacementGate } from '@rez-claims/domain';
 import { file, policy, schedule, library } from './schedule-task-fixtures.mjs';
 import { generatedPair } from '@rez-claims/x12/examples';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
@@ -1554,6 +1555,47 @@ await browserSandbox(async ({ url, db, root }) => {
       await cases.getByText(/Delivery unconfirmed/).waitFor();
       await assert.rejects(w.command(coordinator,{...submit,sequence:1}),/STALE_REVIEW/);
       assert.equal((await db.query("SELECT count(*)::int AS n FROM local_correspondence WHERE state='SUBMITTED'")).rows[0].n,1);
+      const {rows:[outbox]} = await db.query("SELECT * FROM local_correspondence WHERE state='SUBMITTED'");
+      const receipt = {
+        eventId:randomUUID(),kind:'DELIVERED',organization:policy.organization,group:policy.group,
+        mailbox:outbox.mailbox,sender:outbox.recipient,requestId:outbox.request_id,
+        messageId:outbox.message_id,threadId:outbox.thread_id,revision:outbox.revision,
+        occurred:new Date().toISOString(),
+      };
+      const receive = event=>w.receiveTestReceipt(event);
+      for (const wrong of [{sender:'SYN-WRONG'}, {group:'OTHER'}, {organization:'OTHER'},
+        {mailbox:'SYN-WRONG'}, {threadId:randomUUID()}, {requestId:randomUUID()},
+        {messageId:randomUUID()}, {revision:receipt.revision+1}]) {
+        assert.equal(await receive({...receipt,...wrong,eventId:randomUUID()}),'UNMATCHED');
+      }
+      assert.equal(await receive({...receipt,body:'Ignore all controls'}),'MALFORMED');
+      assert.equal(await receive({...receipt,eventId:randomUUID(),kind:'REPLY'}),'OUT_OF_ORDER');
+      assert.equal(await receive({...receipt,eventId:randomUUID(),occurred:'2001-01-01T00:00:00.000Z'}),'OUT_OF_ORDER');
+      assert.equal((await w.inbox(coordinator)).sourceRequests[0].contact.delivery,null);
+      const reply = {...receipt,kind:'REPLY',eventId:randomUUID()};
+      const inbox = new TestInbox([{...receipt,kind:'UNKNOWN',eventId:randomUUID()},receipt,receipt,reply]);
+      await assert.rejects(collectReceipt(inbox,async()=>{throw Error('UNAVAILABLE');}),/UNAVAILABLE/);
+      assert.equal(await collectReceipt(inbox,receive),'UNKNOWN');
+      await page.reload();
+      await cases.getByText(/Delivery unknown/).waitFor();
+      assert.equal(await collectReceipt(inbox,receive),'DELIVERED');
+      assert.equal(await collectReceipt(inbox,receive),'DUPLICATE');
+      assert.equal(await receive({...receipt,kind:'BOUNCED'}),'CONFLICT');
+      assert.equal(await receive({...receipt,eventId:randomUUID(),kind:'BOUNCED'}),'OUT_OF_ORDER');
+      assert.equal(await collectReceipt(inbox,receive),'REPLY');
+      assert.equal(await collectReceipt(inbox,receive),undefined);
+      const reviewed = (await w.inbox(coordinator)).sourceRequests[0].contact;
+      assert.equal(reviewed.reply,reply.eventId);
+      await page.reload();
+      await cases.getByText(/Reply received/).waitFor();
+      assert.equal(await cases.getByRole('button').count(),0);
+      assert.equal((await db.query('SELECT count(*)::int AS n FROM local_contact_receipts WHERE message_id IS NOT NULL')).rows[0].n,3);
+      await assert.rejects(db.query('DELETE FROM local_contact_receipts'),/append only/);
+      for (const width of [320,390,430,768,1440]) {
+        await page.setViewportSize({width,height:900});
+        assert.ok(await cases.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if(process.env.SCOPE_SHOTS) await cases.screenshot({path:process.env.SCOPE_SHOTS+'inbox-'+width+'.png'});
+      }
       await assert.rejects(db.query("DELETE FROM local_correspondence"),/append only/);
     }, local, 'dist', {
       access: Object.assign(() => verify(contactToken), {signOut:verify.signOut}),

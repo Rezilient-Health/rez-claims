@@ -57,3 +57,4 @@ export { compareContract } from './contractComparison.js';
 export { reconcileDisposition } from './disposition.js';
 export { payerPosition, type FundingPolicy, type PayerObligation } from './payerPosition.js';
 export * from './financeRun.js';
+export * from './correspondence.js';

@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { ContactView, type ContactCommand, type EmployeeAudit, type ProcessingPolicy, type TestMailbox } from '@rez-claims/contracts';
+import { receiptTransition } from '@rez-claims/domain';
+import { ContactReceipt, ContactView, type ContactCommand, type EmployeeAudit, type ProcessingPolicy, type TestMailbox } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
 type Tx = Prisma.TransactionClient;
 type Source = { requestId:string; revision:number; correction:boolean; line:string; responses:number };
-type Last = Pick<ContactView, 'option'|'sequence'|'state'|'reference'> & {
+type Last = Pick<ContactView, 'option'|'sequence'|'state'|'reference'|'delivery'|'reply'> & {
   requestId:string; issue:string; at:Date; recipient:string|null;
 };
 const issueFor = (correction:boolean) => correction ? 'CORRECTED_837' : 'CODING';
@@ -15,8 +16,12 @@ export async function contactViews(tx:Tx,p:ProcessingPolicy, sources:Source[], c
   const rows = !ids.length ? [] : await tx.$queryRaw<Last[]>`
     SELECT DISTINCT ON (c.request_id,c.issue) c.request_id AS "requestId", c.issue,
       c.sequence,c.edit AS option,c.state,COALESCE(c.reference,c.message_id::text) AS reference,
-      c.recipient,a.at
+      c.recipient,a.at,latest.outcome AS delivery,
+      CASE WHEN latest.outcome='REPLY' THEN latest.event_id END AS reply
     FROM local_correspondence c JOIN audit_events a ON a.id=c.audit
+    LEFT JOIN LATERAL (
+      SELECT outcome,event_id FROM local_contact_receipts WHERE message_id=c.message_id ORDER BY seq DESC LIMIT 1
+    ) latest ON true
     WHERE c.organization=${p.organization} AND c.employer_group=${p.group}
       AND c.request_id=ANY(${ids}::uuid[])
     ORDER BY c.request_id,c.issue,c.sequence DESC`;
@@ -32,6 +37,7 @@ export async function contactViews(tx:Tx,p:ProcessingPolicy, sources:Source[], c
     const contact=ContactView.parse({
       context, sequence:last?.sequence ?? 0, option:last?.option ?? 'STANDARD',
       recipient:last?.state==='SUBMITTED' ? last.recipient : route?.recipient ?? null,
+      delivery:last?.delivery??null, reply:last?.reply??null,
       state:last?.state ?? 'NEW', reference:last?.reference ?? null, at:last?.at.toISOString() ?? null,
     });
     return {view:{...source,contact},route,issue};
@@ -60,4 +66,50 @@ export async function recordContact(tx:Tx,p:ProcessingPolicy,employee:EmployeeAu
      ${cmd.sequence+1},${p.revision},${cmd.context},${template},${cmd.option},${state},
      ${route?.mailbox??null},${route?.recipient??null},${route?.approval??null}::uuid,
      ${send?randomUUID():null}::uuid,${send?randomUUID():null}::uuid,${reference})`;
+}
+
+// Called under the active employer policy lock. A mismatch creates an isolated
+// Integration record without attaching untrusted metadata to a claim.
+export async function receiveContact(tx:Tx,p:ProcessingPolicy,mailbox:string,
+  current:Awaited<ReturnType<typeof contactViews>>, input:unknown) {
+  const parsed=ContactReceipt.safeParse(input);
+  const event=parsed.success ? parsed.data : null;
+  const digest=createHash('sha256').update(JSON.stringify(event ?? input) ?? 'invalid').digest('hex');
+  const eventId=event?.eventId??null;
+  const prior=await tx.$queryRaw<{digest:string}[]>`
+    SELECT digest FROM local_contact_receipts WHERE organization=${p.organization}
+      AND employer_group=${p.group} AND mailbox=${mailbox} AND (event_id=${eventId}::uuid OR digest=${digest})`;
+  if (prior.some(r=>r.digest===digest)) return 'DUPLICATE';
+  let outcome:string=event ? prior.length ? 'CONFLICT' : 'UNMATCHED' : 'MALFORMED';
+  let message:string|null=null;
+  if(event && !prior.length && event.organization===p.organization && event.group===p.group &&
+    event.mailbox===mailbox && event.revision===p.revision) {
+    const item=current.find(r=>r.view.requestId===event.requestId);
+    if(item && item.route?.recipient===event.sender && item.view.contact.state==='SUBMITTED' &&
+       item.view.contact.reference===event.messageId) {
+      const [source]=await tx.$queryRaw<{at:Date; last:ContactReceipt['kind']|null}[]>`
+        SELECT COALESCE(latest.occurred,a.at) AS at, latest.outcome AS last
+        FROM local_correspondence c JOIN audit_events a ON a.id=c.audit
+        LEFT JOIN LATERAL (
+          SELECT occurred,outcome FROM local_contact_receipts WHERE message_id=c.message_id ORDER BY seq DESC LIMIT 1
+        ) latest ON true
+        WHERE c.organization=${p.organization} AND c.employer_group=${p.group} AND c.mailbox=${mailbox}
+          AND c.recipient=${event.sender} AND c.request_id=${event.requestId}::uuid
+          AND c.message_id=${event.messageId}::uuid AND c.thread_id=${event.threadId}::uuid
+          AND c.revision=${p.revision} AND c.context=${item.view.contact.context}`;
+      if(source) {
+        if(Date.parse(event.occurred)<source.at.valueOf() || Date.parse(event.occurred)>Date.now() ||
+          !receiptTransition(source.last,event.kind)) outcome='OUT_OF_ORDER';
+        else { outcome=event.kind; message=event.messageId; }
+      }
+    }
+  }
+  const audit=await tx.audit_events.create({data:{
+    actor:'test_inbox',entity:'contact_receipt',entity_id:message??randomUUID(),action:outcome,
+  }});
+  await tx.$executeRaw`INSERT INTO local_contact_receipts
+    (organization,employer_group,mailbox,audit,event_id,digest,message_id,occurred,outcome)
+    VALUES (${p.organization},${p.group},${mailbox},${audit.id}::uuid,${eventId}::uuid,${digest},
+      ${message}::uuid,${message && event ? new Date(event.occurred):null},${outcome})`;
+  return outcome;
 }

@@ -30,7 +30,8 @@ export type ContactCommand = z.infer<(typeof contactCommands)[number]>;
 export const ContactView = z.strictObject({
   context: common.context, sequence: common.sequence, option,
   recipient: synthetic.nullable(), state:z.enum(['NEW','DRAFT','SUBMITTED','MANUAL']),
-  reference:z.string().nullable(), at:z.iso.datetime().nullable(),
+  delivery:z.enum(['UNKNOWN','BOUNCED','DELIVERED','REPLY']).nullable(),
+  reply:z.uuid().nullable(), reference:z.string().nullable(), at:z.iso.datetime().nullable(),
 });
 export type ContactView = z.infer<typeof ContactView>;
 
@@ -45,3 +46,12 @@ export function codingMessage(id: string, correction: boolean, edit: ContactView
   }[edit];
   return 'Case ' + z.uuid().parse(id) + ' · ' + question + extra + ' Return supporting evidence through the approved secure channel.';
 }
+
+// Only opaque metadata is accepted from an isolated inbox. Never deserialize a reply body.
+export const ContactReceipt = z.strictObject({
+  eventId:z.uuid(), organization:key, group:key, mailbox:synthetic, sender:synthetic,
+  requestId:z.uuid(), messageId:z.uuid(), threadId:z.uuid(),
+  revision:z.int().positive(), kind:z.enum(['UNKNOWN','BOUNCED','DELIVERED','REPLY']),
+  occurred:z.iso.datetime(),
+});
+export type ContactReceipt = z.infer<typeof ContactReceipt>;

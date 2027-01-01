@@ -193,7 +193,14 @@ CONTACTROUTE -->|No| PAUSE
 CONTACTROUTE -->|Yes| CONFIRMCONTACT{Employee confirms current draft and destination?}
 CONFIRMCONTACT -->|No| CONTACTDRAFT
 CONFIRMCONTACT -->|Yes| OUTBOX[Stage once in isolated outbox. Delivery unconfirmed]
-OUTBOX -->|Dated response| RESP
+OUTBOX --> RECEIPTCHECK{Known sender, employer, thread, message, case and revision in order?}
+RECEIPTCHECK -->|No| MAILHOLD[Quarantine for Integration without changing the claim]
+RECEIPTCHECK -->|Duplicate| MAILSTOP[Keep original receipt only]
+RECEIPTCHECK -->|Unknown or bounced| MAILVERIFY[Integration checks delivery. Do not resend]
+RECEIPTCHECK -->|Delivered| MAILWAIT[Await a correlated reply]
+MAILWAIT --> RECEIPTCHECK
+RECEIPTCHECK -->|Reply after delivery| MAILCHECK[Claims Review verifies the dated source independently]
+MAILCHECK -->|Evidence received| RESP
 MANUAL -->|Dated response| RESP[Pricing verifies source and records response]
 COORD -->|No approved channel or no response| PAUSE[Retain hold and confirm contact route with Operations]
 PAUSE -->|Route confirmed| COORD
