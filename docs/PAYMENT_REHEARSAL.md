@@ -404,6 +404,50 @@ Set `CLAIMS_FUNDING_MONITOR=on` only on the synthetic test server with the Strip
 
 Select the payer in Finance and open **Funding history** for the latest 50 requests. Stripe cash precedes local reservations. Pending deposits never increase availability. An uncertain transfer, stale evidence or dispute pauses calculation. Check the payer balance again before confirming funding. With two approvals Finance must first prepare the request manually.
 
-For the WakeMed sandbox a balance of $2,500 with no shortfall needs no request. At $2,499.99 the request is $7,500.01 toward the $10,000 target. A larger approved claim can trigger a request above the threshold. Changed requirements supersede unsent requests. Fees reduce net deposits. No employer notice, deposit, reservation or payment is initiated by polling.
+### Employer group settings
+
+Open **Finance → Funding policy** or **Settings → Finance settings → Funding policy** in a managed Finance session. Integration owns connection setup. Select a verified employer group and check the payer and masked account. Enter USD amounts, review the changes and confirm. The target must exceed the protected reserve. The refresh threshold must fall between them, inclusive. Setting both lower values to $2,500 protects that amount. A higher threshold requests replenishment earlier. Existing configurations retain a zero protected reserve until Finance saves a revision.
+
+The payer account identifies the organization, group and payer across runs. Finance can change the three amounts for an active target-based account. The initial deposit, transaction limits, approval rules and recipients remain separate. Each confirmed change records an immutable revision and actor. Unsent requests are superseded. An in-flight funding request must be reconciled first.
+
+On the next balance check, subtract untransferred commitments and the reserve once from cleared cash. Hold the payment if it would breach the reserve. Request the larger of the target gap and the amount needed to cover all commitments plus the reserve. A threshold-only request does not itself prevent reservation. Ambiguous transfers, pending deposits and stale evidence retain their separate controls. Local runs without a bound connection retain their own simulated ledger.
+
+For the original WakeMed sandbox configuration with zero protected reserve a balance of $2,500 with no shortfall needs no request. At $2,499.99 the request is $7,500.01 toward the $10,000 target. A larger approved claim can trigger a request above the threshold. Changed requirements supersede unsent requests. Fees reduce net deposits. No employer notice, deposit, reservation or payment is initiated by polling.
 
 Run `node scripts/funding-monitor-drill.mjs` with the disposable local PostgreSQL runner to exercise threshold crossing, concurrent checks, unavailable reads and recovery without changing Stripe.
+
+### Finance funding requests by employer
+
+Open **Finance → Funding requests** to see open requests by payer, group and organization. Search by name or group ID. **View recent requests** includes prior activity from the latest 50 records per connection. **View account** opens the matched funding controls. A missing or ambiguous connection requires Integration review. Viewing the queue never submits a deposit.
+
+```mermaid
+flowchart TD
+  A[Balance check] --> B[Internal request by employer]
+  B --> C[Finance reviews amount and deadline]
+  C --> D[Confirm test funding]
+  D --> E{Deposit evidence}
+  E -->|Unconfirmed| F[Verify original deposit before retry]
+  E -->|Pending| G[Await clearance]
+  E -->|Cleared| H[Record net and fees in recent requests]
+  H -->|Dispute| I[Finance investigation]
+  C -. Future outbound channel .-> J[Sent with delivery evidence]
+  J --> K[Await employer authorization and funding]
+  K --> L[Received with deposit reference]
+  L --> M[Reconciled against employer ledger]
+```
+
+The outbound branch remains disabled. Sandbox submission cannot establish employer notification, authorization or reconciliation. A cleared receipt records the net deposit at that time, not the current spendable balance.
+
+### Rejected Stripe sandbox transfer
+
+Finance keeps the original reservation. An empty Stripe lookup, timeout or missing response does not establish a rejection. Integration compares the original sandbox POST /v1/transfers log to the payer, destination, USD amount, transfer group and dispatch time. Keep payout and remittance on hold while the outcome is unknown.
+
+- A new HTTP 400 response with a valid Stripe request ID and the exact recipient capability error records a rejection automatically.
+- For historical attempts, Integration can supply a matched log through the host-only Operations grant field `rejectedTransfer`. Include `request` (Stripe request ID), `observed` (UTC request time), `platform`, `destination`, `group` (original transfer group), `currency` (usd), `cents`, `status` (400) and `reason` (insufficient_capabilities_for_transfer). Finance reviews the matched log and confirms **Record rejected transfer**. This step never sends funds.
+- Recheck the payer balance and recipient readiness. A fresh Finance decision permits one replacement transfer under the original group with a distinct idempotency key. Preserve the first attempt, rejection and replacement authorization in the audit trail. A second failure or lost response requires investigation. Bank payout remains a separate decision.
+
+See the [funding workflow](workflows/funding.md) for the decision path.
+
+### Rollback of funding policy and transfer recovery
+
+Disable new reservations, funding submissions and dispatch before changing versions. Preserve both append-only tables, the original reservation, transfer group and all attempt markers. Reconcile open commitments and Stripe outcomes by employer. Keep writes disabled until the deployed version enforces the saved reserve and recognizes prior attempts. An older writer can miss both safeguards.

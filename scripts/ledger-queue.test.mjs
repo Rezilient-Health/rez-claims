@@ -214,9 +214,25 @@ test('Stripe pipeline uses one current stage per claim and requires bank and led
   const entries=[{...entry,kind:'PAYMENT_RESERVED'}];
   const stage=()=>stripeStages([row],[route],entries)[0]?.stage;
   assert.equal(stage(),'waiting');
+  stripe.recovery={stage:'rejected',request:'req_…abcd'};
+  assert.equal(stage(),'review');
+  delete stripe.recovery;
   stripe.events.push({stage:'sending',reference:null});
   assert.equal(stage(),'review');
+  for (const [state,reason] of [
+    ['review',/Match the Stripe rejection/],
+    ['rejected',/Transfer rejected/],
+    ['retrying',/without resending/],
+    ['retry_rejected',/Integration must reconcile/],
+  ]) {
+    stripe.recovery={stage:state,request:'req_…abcd'};
+    const [item]=stripeStages([row],[route],entries);
+    assert.equal(item.stage,'review');
+    assert.match(item.reason,reason);
+  }
   stripe.events.push({stage:'transferred',reference:'tr_…abcd'});
+  assert.equal(stage(),'review');
+  delete stripe.recovery;
   assert.equal(stage(),'transferred');
   stripe.events.push({stage:'paying'},{stage:'pending',reference:'po_…abcd'});
   assert.equal(stage(),'transferred');

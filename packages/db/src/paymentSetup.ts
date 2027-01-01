@@ -123,7 +123,7 @@ export function paymentSetup(
     if (input) {
       const cmd = PaymentSetupCommand.parse(input);
       const p = visible.find(row => row.id === cmd.connection && row.account === cmd.account);
-      if (!p || (cmd.action === 'verify' || cmd.action === 'refresh_funds' || cmd.action === 'fund' || cmd.action === 'balance' || cmd.action === 'request_funding' ? 'finance' : 'admin') !== actor.role) throw Error('ROLE_DENIED');
+      if (!p || (cmd.action === 'set_funding_policy' || cmd.action === 'verify' || cmd.action === 'refresh_funds' || cmd.action === 'fund' || cmd.action === 'balance' || cmd.action === 'request_funding' ? 'finance' : 'admin') !== actor.role) throw Error('ROLE_DENIED');
       const preview = cmd.action === 'balance' && cmd.readiness;
       const automatic = preview || (cmd.action === 'verify' && !!p.stripe);
       if (cmd.action === 'verify' && 'automatic' in cmd && !p.stripe) throw mismatch();
@@ -131,7 +131,7 @@ export function paymentSetup(
         const { status, revision } = await state(tx, p);
         if (revision !== cmd.revision || cmd.profileRevision !== p.fingerprint) throw mismatch();
         const permitted: Record<PaymentSetupCommand['action'], string[]> = {
-          balance: preview ? ['tested'] : ['selected'], refresh_funds:['selected'], fund: ['selected'], request_funding: ['selected'], connect: ['new'], test: ['connected', 'failed'], verify: ['tested'],
+          set_funding_policy:['selected'], balance: preview ? ['tested'] : ['selected'], refresh_funds:['selected'], fund: ['selected'], request_funding: ['selected'], connect: ['new'], test: ['connected', 'failed'], verify: ['tested'],
           select: ['verified'], disable: ['connected', 'failed', 'tested', 'verified', 'selected'],
           reconnect: ['disabled'],
         };
@@ -149,7 +149,17 @@ export function paymentSetup(
         await db.$transaction(async tx => { await lock(tx,p.account); await validate(tx); });
         readinessCents = await p.stripe!.readiness();
       }
-      if(cmd.action === 'balance') {
+      if (cmd.action === 'set_funding_policy') {
+        const stripe = p.stripe;
+        if (!stripe || !p.enabled() || !p.capabilities.includes('funding')) throw mismatch();
+        await db.$transaction(async tx => {
+          await lock(tx,p.account);
+          await validate(tx);
+          await stripe.savePolicy(tx,actor.employeeId,cmd);
+          await authorize();
+        });
+        observations.delete(p.id);
+      } else if(cmd.action === 'balance') {
         if (!p.stripe || !p.enabled()) throw mismatch();
         let observation: Awaited<ReturnType<typeof p.stripe.checkBalance>> | undefined;
         if (!preview) {

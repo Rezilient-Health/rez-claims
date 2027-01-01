@@ -1,4 +1,4 @@
-import { parseSyntheticObject, type BankPort, type BankRecord, type Payout } from '@rez-claims/domain';
+import { RecipientTransferRejected, parseSyntheticObject, type BankPort, type BankRecord, type Payout } from '@rez-claims/domain';
 
 type Settings = {
   key: string;
@@ -68,16 +68,23 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
   )
     throw Error('INVALID_TEST_CONFIGURATION');
   const group = (platform ? 'operations-' : 'rez-claims-demo-') + reference;
-  async function request(path: string, body?: URLSearchParams, connected = false, refresh?:string) {
+  async function request(path: string, body?: URLSearchParams, connected = false, refresh?:string, retry?:true) {
     const headers = new Headers({ authorization: 'Bearer ' + key });
     if (connected) headers.set('Stripe-Account', account);
-    if (body) headers.set('Idempotency-Key', connected ? group + '-payout' : path === 'payment_intents' ? (refresh ? 'refresh-' + refresh : group + '-fund') : group);
+    if (body) headers.set('Idempotency-Key', connected ? group + '-payout' : path === 'payment_intents' ? (refresh ? 'refresh-' + refresh : group + '-fund') : retry ? group + '-retry-1' : group);
     const response = await send('https://api.stripe.com/v1/' + path, {
       headers,
       redirect: 'error',
       signal: AbortSignal.timeout(6000),
       ...(body ? { method: 'POST', body } : {}),
     });
+    if (platform && body && path==='transfers' && response.status===400) {
+      const id=response.headers.get('request-id');
+      const failure=parseSyntheticObject(new Uint8Array(await response.arrayBuffer()),'signed');
+      const detail=failure.error as {code?:unknown;type?:unknown}|undefined;
+      if (id && /^req_[a-zA-Z0-9]{8,64}$/.test(id) && detail?.type==='invalid_request_error' &&
+          detail.code==='insufficient_capabilities_for_transfer') throw new RecipientTransferRejected(id);
+    }
     if (!response.ok) throw Error('TEST_PROVIDER_UNAVAILABLE');
     // Parse the wire tokens before trusting an empty list, recipient or amount.
     // Ambiguous evidence must never authorize a new test transfer.
@@ -232,7 +239,7 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
     return {posting:entry.id, net:cents-entry.fee, fee:entry.fee, refunded:charge.amount_refunded,
       cleared:entry.status==='available', disputed:charge.disputed};
   }
-  const bank: BankPort = {
+  const bank: BankPort & {submit(payment:Payout, retry?:true):Promise<BankRecord>} = {
     availableCents,
     async lookup(payment) {
       validate(payment);
@@ -246,7 +253,7 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
         throw Error('UNVERIFIED_TEST_TRANSFER');
       return list.data.length ? verify(list.data[0]) : null;
     },
-    async submit(payment) {
+    async submit(payment:Payout, retry?:true) {
       validate(payment);
       if ((await availableCents()) < cents) throw Error('AWAITING_FUNDS');
       await verifyRecipient();
@@ -258,7 +265,7 @@ function stripeTransport(config: Settings, send: typeof fetch, cents: number, pl
             amount: String(cents),
             destination: account,
             transfer_group: group,
-          }),
+          }), false, undefined, retry,
         ),
       );
     },

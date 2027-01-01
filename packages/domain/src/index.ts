@@ -17,7 +17,7 @@ export { requireGrant, reviewPreflight } from './reviewPolicy.js';
 export { checkFunding, checkEnrolledFunding, compareFundingBatch } from './funding.js';
 export { priceLocal, localLine, claimForm } from './localPricing.js';
 export {
-  dispatchReserved,
+  RecipientTransferRejected, dispatchReserved,
   verifiedBankRecord,
   type BankStep,
   type PreparedPayout,

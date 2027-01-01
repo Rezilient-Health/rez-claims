@@ -1,3 +1,4 @@
+import samples from './wakemed837.json';
 import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
 import { claimServices, generatedPair, reviewEnvelope, segmentLinks, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
@@ -56,6 +57,7 @@ export function EdiInspector({ profile, identify, evidence }: {
   };
 }) {
   const [format, select] = useState<Format>(profile?.professional ? '837P' : profile?.institutional ? '837I' : '835');
+  const [sample,setSample]=useState<typeof samples[number]>();
   const [file, setFile] = useState<ReturnType<typeof tokenize>>();
   const [readState, setReadState] = useState<'ready' | 'reading' | 'invalid'>('ready');
   const [query, search] = useState('');
@@ -156,6 +158,7 @@ export function EdiInspector({ profile, identify, evidence }: {
     search('');
     setReadState('ready');
     setFile(undefined);
+    setSample(undefined);
   }
   async function open(input: HTMLInputElement) {
     const f = input.files?.[0];
@@ -176,13 +179,34 @@ export function EdiInspector({ profile, identify, evidence }: {
     }
   }
   const composite = value.includes(component) && detail.id !== 'ISA16';
-  const controls = !evidence && <div className="edi-tabs">
+  const controls = !evidence && <><div className="edi-tabs">
       {formats.map(f => <button key={f} className="claim-button" aria-pressed={readState === 'ready' && !file && f === format}
         onClick={() => { reset(); select(f); }}>{f}</button>)}
       <button className="claim-button" onClick={() => picker.current?.click()}>Open test file</button>
       <input hidden ref={picker} type="file" accept=".edi,.x12,.txt,.837,.835" onChange={e => void open(e.target)} />
       {file && <button className="claim-button" onClick={reset}>Clear file</button>}
-    </div>;
+    </div>
+    <div className="wm-test-picker">
+      <label>WakeMed test claims
+        <select value={sample?.name ?? ''} onChange={e=>{
+          const next=samples.find(s=>s.name===e.target.value);
+          reset();
+          if(next){
+            setSample(next);
+            setFile(readTest(new TextEncoder().encode(next.text)));
+            jump(next.text.split('~').findIndex(s=>s.startsWith('CLM*')));
+            inspect(1);
+          }
+        }}>
+          <option value="">Choose a synthetic 837</option>
+          {samples.map(s=><option key={s.name} value={s.name}>{s.form} · {s.title}</option>)}
+        </select>
+      </label>
+      {sample && <>
+        <div><strong>{sample.groupName} · {sample.group} · {sample.reference}</strong><p>{sample.check}</p></div>
+        <a className="claim-button" download={sample.name+'.837'} href={'data:text/plain;charset=utf-8,'+encodeURIComponent(sample.text)}>Download 837</a>
+      </>}
+    </div></>;
   if (!evidence && readState !== 'ready') {
     return <section className="x12-viewer" aria-label="X12 field explorer">
       {controls}

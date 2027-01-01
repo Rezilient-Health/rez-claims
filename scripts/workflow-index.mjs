@@ -21,7 +21,7 @@ const implementations = {
   pricing: ['domain/localPricing', 'domain/contractComparison'],
   zero: ['web/ZeroPayment'],
   review: ['domain/reviewPolicy', 'db/reviewTimeline'],
-  funding: ['domain/funding', 'db/payerRefresh'],
+  funding: ['domain/funding', 'domain/payerPosition', 'db/payerRefresh', 'db/operationsPayout', 'web/OperationsPayout', 'web/FinancePolicy'],
   remit: ['db/remittanceEvidence', 'db/responseEvidence'],
   settlement: ['web/SettlementReview', 'db/localLedger'],
   submission: ['domain/submissionGate'],

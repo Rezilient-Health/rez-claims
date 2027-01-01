@@ -6,7 +6,8 @@ import { checkEligibility, reviewMisroute, submissionGate } from '@rez-claims/do
 import { library, policy, schedule } from './schedule-task-fixtures.mjs';
 import { cases, mixed, specimen } from './wakemed-acceptance.mjs';
 
-const employer = 'SYN-ORG';
+import { wakeMed } from './wakemed-group.mjs';
+const employer = wakeMed.organization;
 const period = { start: '2026-01-01', end: '2026-12-31' };
 function coverage(item, memberId, options = {}) {
   const records = Roster.parse({
@@ -64,7 +65,7 @@ for (const row of cases) {
     );
     const tasks = submissionTasks(item, library);
     assert.equal(submissionGate(item, tasks, null, null).paymentAllowed, false);
-    const gate = submissionGate(item, tasks, policy, schedule);
+    const gate = submissionGate(item, tasks, { ...policy, organization: employer }, schedule);
     assert.equal(gate.paymentAllowed, false);
     if (allowList.includes(id)) {
       assert.equal(row.route, 'review');

@@ -159,3 +159,8 @@
 .cert-matrix dt {color:#485f7b}
 .cert-matrix dd {margin:0;font-weight:600}
 .cert-matrix .cert-open {margin-top:auto;padding-top:10px;border-top:1px solid #dbe5f4;font-size:13px}
+
+.wm-test-picker { display:flex; align-items:center; flex-wrap:wrap; gap:14px; padding:16px; background:#f1f6fc; border-radius:10px; }
+.edi-library .wm-test-picker label { display:grid; gap:6px; flex:0 1 300px; min-width:0; grid-template-columns:minmax(0,1fr); height:auto; }
+.wm-test-picker > div { flex:1 1 240px; overflow-wrap:anywhere; }
+.wm-test-picker .claim-button { text-decoration:none; }

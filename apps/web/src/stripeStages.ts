@@ -46,6 +46,7 @@ function classify(row: CaseRow, routes: Route[], entries: Transaction[]): Placem
   )
     return review('Verify claim and ledger evidence');
   const events = stripe.events;
+  if (stripe.recovery && !events.length) return review('Check payment history');
   if (
     events.some((e) => e.stage === 'failed' || e.stage === 'canceled') ||
     row.dispatchOutcome === 'REJECTED'
@@ -70,6 +71,18 @@ function classify(row: CaseRow, routes: Route[], entries: Transaction[]): Placem
       ['INITIATED', 'SETTLED', 'RECONCILED'].includes(row.payment)
   )
     return review('Check payment history');
+  if (stripe.recovery) {
+    if (events.length !== 1 || events[0]?.stage !== 'sending' || row.payment !== 'RESERVED' ||
+        entries.length !== 1 || row.dispatchOutcome)
+      return review('Check payment history');
+    const reasons = {
+      review: 'Finance · Match the Stripe rejection to the original transfer',
+      rejected: 'Transfer rejected · Verify recipient and funding before a new authorization',
+      retrying: 'Replacement unconfirmed · Check Stripe status without resending',
+      retry_rejected: 'Replacement rejected · Integration must reconcile both attempts',
+    };
+    return review(reasons[stripe.recovery.stage]);
+  }
   const transfer = events.find((e) => e.stage === 'transferred');
   if (!transfer?.reference?.startsWith('tr_') || !events.some((e) => e.stage === 'sending'))
     return review('Transfer unconfirmed · Verify the original request');

@@ -26,7 +26,7 @@ Search by role, action key or ticket. Approval applies only to the matching diag
 | [Fictional benefit comparison](#benefit-comparison) | Benefits | fd0e5e1f8707 pending |
 | [Zero-payment resolution](#zero) | Claims Review → Finance · Rate review → Benefits or Claims Review | b85bde2903ce pending |
 | [Escalation and assisted review](#review) | Claims Review → Assigned specialist | b821f9ecb8c0 pending |
-| [Payment authorization and funding](#funding) | Claims Review → Integration and Finance → Finance approver | e1bbb04617e2 pending |
+| [Payment authorization and funding](#funding) | Claims Review → Integration and Finance → Finance approver | 9030e00b8932 pending |
 | [835 delivery and response](#remit) | Finance → Integrations → Claims Operations | 6a5976697f55 pending |
 | [Settlement, reconciliation and returns](#settlement) | Finance | 0252a70e9a53 pending |
 | [Epic posting and financial review](#posting) | Finance | be9a125dfec8 pending |
@@ -387,7 +387,7 @@ Verify that the approved provider payment can use the employer-funded account.
 
 **Evidence** — Approved payable · Funding journal · Payee and approval
 
-**Implementation** — [funding.ts](../packages/domain/src/funding.ts), [payerRefresh.ts](../packages/db/src/payerRefresh.ts)
+**Implementation** — [funding.ts](../packages/domain/src/funding.ts), [payerPosition.ts](../packages/domain/src/payerPosition.ts), [payerRefresh.ts](../packages/db/src/payerRefresh.ts), [operationsPayout.ts](../packages/db/src/operationsPayout.ts), [OperationsPayout.tsx](../apps/web/src/OperationsPayout.tsx), [FinancePolicy.tsx](../apps/web/src/FinancePolicy.tsx)
 
 **Checks** — [enrollment-drill.mjs](../scripts/enrollment-drill.mjs), [guided.test.mjs](../scripts/guided.test.mjs)
 

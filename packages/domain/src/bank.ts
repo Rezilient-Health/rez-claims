@@ -52,7 +52,10 @@ export async function submitReserved(bank: BankPort, payment: Payout) {
 }
 
 export type SyntheticClaimBank = BankPort & { readonly kind: 'loopback-claims-bank' };
-export type LegApproval = Readonly<{leg:'transfer'|'payout'; employeeId:string; active:()=>Promise<boolean>}>;
+export class RecipientTransferRejected extends Error {
+  constructor(readonly requestId:string) { super('RECIPIENT_TRANSFER_REJECTED'); }
+}
+export type LegApproval = Readonly<{leg:'transfer'|'payout'|'review_rejection'|'retry_transfer'; employeeId:string; active:()=>Promise<boolean>}>;
 export type ClaimRoute = (SyntheticClaimBank | (BankPort & { readonly kind: 'stripe-connect-test' })) & {
   sendLeg?(payment:Payout, approval:LegApproval):Promise<BankRecord|null>;
 };
@@ -84,6 +87,12 @@ export async function dispatchReserved(
   )
     throw Error('INVALID_RESULT');
   const stripe = bank.kind === 'stripe-connect-test';
+  if (approval && (approval.leg==='review_rejection' || approval.leg==='retry_transfer')) {
+    if (!stripe || !pending || !bank.sendLeg || !approval.employeeId) throw Error('BANK_MISMATCH');
+    // Recovery rechecks the original transfer inside the adapter. Neither action can issue a payout.
+    await bank.sendLeg(payment,approval);
+    return;
+  }
   if (approval && (!stripe || !bank.sendLeg || !approval.employeeId ||
       approval.leg !== (pending ? 'payout' : 'transfer'))) throw Error('BANK_MISMATCH');
   if (stripe && !pending && !approval) throw Error('BANK_AUTHORIZATION_MISSING');

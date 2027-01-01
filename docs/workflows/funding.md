@@ -155,13 +155,20 @@ RecipientHold -->|After correction| VerifyPayer
 RecipientReady -->|Yes| Fresh{Fresh payer balance and known obligations?}
 Fresh -->|No| SH
 Monitor[Optional sandbox check every minute on the selected payer connection] --> Snapshot[Read Stripe balance and latest deposit. Recheck connection and ledger under lock]
+Settings[Finance selects a connected employer group] --> Edit[Review target, refresh threshold and protected reserve in USD]
+Edit --> Save{Confirmed by Finance with current group, connection and revision?}
+Save -->|No| Reject[Preserve current policy and reload]
+Save -->|Yes| Guard{Funding submission in progress?}
+Guard -->|Yes| SH
+Guard -->|No| Policy[Audit new group revision. Retire unsent request. No deposit or payment] --> Snapshot
 Snapshot --> Fresh
-Fresh -->|Yes| Trigger{Below threshold or approved claim exceeds available funds?}
+Fresh -->|Yes| Trigger{Below threshold or claim would breach protected reserve?}
 Trigger -->|Yes| Request[Create or reuse one payer request. Exclude pending deposits and deduct reservations once]
+Request -->|Check payment separately| PayerReady
 Request --> Limit{Within approved sandbox cap?}
 Limit -->|No| Escalate[Finance reviews the shortfall and authority. No automatic debit]
 Limit -->|Yes| Deposit
-Trigger -->|No or no refresh policy| PayerReady{Payer balance covers claim?}
+Trigger -->|No or no refresh policy| PayerReady{Cleared cash covers existing reservations, claim and group reserve?}
 PayerReady -->|No| Deposit{Explicit sandbox funding allowance and explicit Finance confirmation?}
 Deposit -->|No| K
 Deposit -->|Yes| Recheck{Same payer, policy, request and amount after balance check?}
@@ -196,6 +203,16 @@ Preflight -->|Yes| ST[Record instruction and one opaque transfer attempt]
 ST --> SP{Unique transfer and available connected funds?}
 SP -->|No| SL[Look up original transfer. Wait for funds or investigate. Never resend]
 SL -->|No match after dispatch| TraceHold[Finance retains reservation. Integration checks original Stripe request and recipient. No payout or 835]
+TraceHold --> ProofGate{Confirmed Stripe recipient capability rejection?}
+ProofGate -->|No or conflicting| RemainHeld[Keep reservation and investigate. Lookup only]
+ProofGate -->|Matched historical host log| LogReview[Finance verifies rejection against original attempt]
+LogReview --> RecordFailure[Record rejection and preserve original reservation]
+ProofGate -->|Validated direct response| RecordFailure
+RecordFailure --> RetryGate{Fresh Finance consent and current funds, recipient and original instruction verified?}
+RetryGate -->|No| RemainHeld
+RetryGate -->|Yes| OnceRetry[Lock original reservation. Authorize one replacement with same group]
+OnceRetry -->|Uncertain or rejected| RemainHeld
+OnceRetry -->|Verified transfer| PayGate
 SP -->|Yes| PayGate{Finance separately confirms transfer and bank destination?}
 PayGate -->|No| WaitPay[Keep funds on the connected account. No payout or 835]
 PayGate -->|Yes| SO[Record Finance authorization and one connected payout attempt]

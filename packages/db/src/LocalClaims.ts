@@ -2161,6 +2161,8 @@ export function createLocalClaims(
       const eventsByClaim = groupRows(postings, (e) => e.claim_id);
       const docsByClaim = groupRows(documents, (d) => d.claim_id);
       return Overview.parse({
+        ...(financeGroups && enrollment && {financeEmployers: enrollment.flatMap(({change}) =>
+          change.action==='register_employer' ? [{id:change.group,name:change.groupName}] : [])}),
         transactions: transactions?.map(t => {
           const ledger = ledgers.get(t.batch);
           return !ledger?.balances || ledger.issues.length ? {...t, discrepancy:true, gaps: ledgerGaps(ledger, t.claim)} : t;
