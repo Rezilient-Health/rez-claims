@@ -116,7 +116,7 @@
       [
         "Claims Operations",
         "Check acceptance",
-        "Verify receipt history and the source digest. Match each response to one worker publication. Investigate conflicting employee attribution before retry."
+        "Review rejected files by employer and receipt. Verify withheld assignments. Match each response to one worker publication. Investigate conflicting employee attribution before retry."
       ]
     ],
     "question": "Can the claim enter processing?",

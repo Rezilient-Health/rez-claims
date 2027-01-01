@@ -12,7 +12,7 @@ Search by role, action key or ticket. Approval applies only to the matching diag
 | [837 intake to 835 delivery](#claim-disposition) | Integration → Benefits and Claims → Finance and Integration | 89ed8e393fdb pending |
 | [Claim review and payment](#claims) | Finance · Rate review → Claims Review → Finance | 657a133cbe49 pending |
 | [Integration routes](#exchange) | Administrator → Integrations | fb6b681924cb pending |
-| [837 intake and validation](#intake) | FinThrive → Integrations → Claims Operations | 3b557fdee0a7 pending |
+| [837 intake and validation](#intake) | FinThrive → Integrations → Claims Operations | 79fb8cb2faf2 pending |
 | [837 claim types and routing](#submission) | Integrations → Claims Operations → Claims Review | 368f48f8ebe4 pending |
 | [Duplicate investigation](#duplicates) | Integrations → Claims Review | dffaf18d85b0 pending |
 | [Enrollment and patient identity](#enrollment) | Administrator → Benefits → Claims Review | 89f0c7ef7fbe pending |
@@ -133,9 +133,9 @@ Establish exactly what arrived and which claims can enter review.
 
 **Evidence** — Receipt and controls · Original file · 999 and 277CA results
 
-**Implementation** — [intake.ts](../packages/domain/src/intake.ts), [intakeDraft.ts](../apps/worker/src/intakeDraft.ts)
+**Implementation** — [intake.ts](../packages/domain/src/intake.ts), [intakeDraft.ts](../apps/worker/src/intakeDraft.ts), [intakeRejections.ts](../packages/db/src/intakeRejections.ts), [IntakeRejections.tsx](../apps/web/src/IntakeRejections.tsx)
 
-**Checks** — [guided.test.mjs](../scripts/guided.test.mjs)
+**Checks** — [guided.test.mjs](../scripts/guided.test.mjs), [provider-review-browser.mjs](../scripts/provider-review-browser.mjs)
 
 **Actions** — `reply/record_reply`, `reply/clarify_reply`, `reply/accept_reply`, `reply/withdraw_reply`, `followup/verify_site`, `followup/verify_rate`, `followup/verify_route`, `followup/verify_policy`, `site/confirm_site`, `site/correct_site`, `local/start`, `local/retry`, `scenario/bad-isa`, `scenario/reused-control`, `demo/Archive file`, `demo/Accept interchange`, `demo/Reject interchange`, `demo/Accept claim`, `demo/Resubmit correction`, `demo/Escalate review`, `demo/Simulate missing 837`, `demo/Restart demo`, `ack/CONTENT`, `ack/DELIVERY`, `ack/DIGEST`, `ack/INTAKE`, `ack/MISSING`, `ack/RECEIPT`, `ack/UNEXPECTED`, `intake/CHARGE_MISMATCH`, `intake/INVALID_CLAIM`, `intake/INVALID_FILING_INDICATOR`, `intake/INVALID_NPI_CHECKSUM`, `intake/PAYER_MISMATCH`, `reference/REFERENCE_MISMATCH`, `reference/ROSTER_MISMATCH`, `reference/SCHEDULE_MISMATCH`, `reference/SUBMISSION_MISMATCH`, `replay/CONFLICT`, `replay/OPERATOR`, `replay/ORIGINAL_VERSION`, `replay/RECEIPT`, `replay/REPLAY_VERSION`, `replay/SOURCE`, `replay/START`, `replay/UNVERIFIED`
 

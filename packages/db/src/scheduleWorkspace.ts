@@ -1,3 +1,4 @@
+import { intakeRejections } from './intakeRejections.js';
 import {identifyInquiry,inquiryQueue,inquiryTasks,recordInquiry} from './employerInquiries.js';
 import { configureMailbox, mailboxSetup } from './mailboxSetup.js';
 import { receiptQueue, reviewReceipt, contactViews, receiveContact, recordContact } from './correspondence.js';
@@ -264,6 +265,7 @@ export function scheduleWorkspace(
         return receiveContact(tx,p,mailbox,await contactCases(tx,p),input);
       });
     },
+    intakeRejections: intakeRejections(db, host, active, digest),
     ...(host.finance && {payees:payeeWorkspace(db, host, profiles, host.finance, library)}),
     async correctionExport(employee: EmployeeAudit, requestId: string) {
       return db.$transaction(

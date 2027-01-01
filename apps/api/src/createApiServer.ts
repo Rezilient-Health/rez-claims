@@ -1,6 +1,6 @@
 import { escalationAnalysis, escalationSnapshot } from './escalationAdvisor.js';
 import { approvalAnalysis, approvalFacts, type ApprovalAdvisor } from './approvalAdvisor.js';
-import { SetupQuestion, PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
+import { IntakeRejections, SetupQuestion, PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
 import { TimelineRequest, PostingAuditRequest, ServiceBoard, ServiceCommand, ScheduleCommand, ScheduleInbox } from '@rez-claims/contracts';
 import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
@@ -190,6 +190,7 @@ export function createApiServer(
   recoveryFolder?: string,
   comparisonReviewers: ReadonlySet<string> = new Set(),
   scheduleAccess?:(employee:VerifiedEmployee)=>{
+    intakeRejections?(viewer:VerifiedEmployee,authorized:()=>Promise<boolean>):Promise<IntakeRejections>;
     payees?(viewer:VerifiedEmployee,authorized:()=>Promise<boolean>,input?:PayeeReviewCommand):Promise<PayeeReviews>;
     correctionExport?(actor:EmployeeAudit,requestId:string):Promise<string>;
     inbox(actor:EmployeeAudit, selected?:string, authorized?:()=>Promise<boolean>):Promise<ScheduleInbox>;
@@ -479,6 +480,18 @@ export function createApiServer(
             return send(409, conflict(error, 'payment_setup_changed'));
           return send(409, { error: 'payment_setup_changed' });
         }
+      }
+      if (path === '/api/intake-rejections') {
+        response.setHeader('Cache-Control', 'no-store');
+        const workspace = employee && scheduleAccess?.(employee);
+        if (!employee || !workspace?.intakeRejections || role !== 'admin' || !displayed)
+          return send(403, { error: 'permission_denied' });
+        if (request.method !== 'GET') return send(405, { error: 'invalid_method' });
+        try {
+          const result = await readForSession(workspace.intakeRejections(employee, currentAccess));
+          if (result) return send(200, IntakeRejections.parse(result.data));
+          return;
+        } catch { return send(409, { error: 'evidence_changed' }); }
       }
       if (path === '/api/schedule-payees') {
         response.setHeader('Cache-Control', 'no-store');

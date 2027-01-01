@@ -190,6 +190,52 @@ await browserSandbox(async ({ url, root, db }) => {
       fingerprint:config.fingerprint,sequence:config.sequence});
     const tick = managedTick(runtime, receipts, { readVerifiedArchive });
     await tick();
+    if(!range && !facilityTerms && !alternate){
+      const extra=[];
+      const source=files.get(assignments[0].sha256);
+      for(const bytes of [source,Buffer.from(source.toString().replace('SYN-000000910','SYN-000000980')),
+        Buffer.from(source.toString().replace('SYN-GROUP','SYN-OTHER'))]){
+        const sha256=createHash('sha256').update(bytes).digest('hex');
+        files.set(sha256,bytes);
+        const sourceHash=createHash('sha256').update(randomUUID()).digest('hex');
+        await receipts.record({sourceHash,sha256,size:bytes.length,archiveRef:sha256+'.bin'});
+        const id=(await db.query('SELECT receipt_id FROM inbound_files WHERE source_hash=$1',[sourceHash])).rows[0].receipt_id;
+        extra.push({id,ordinal:1,sha256});
+      }
+      const reportRuntime=managedRuntime(url,{...settings,receipts:[...assignments,...extra]},readVerifiedArchive);
+      try{
+        const board=reportRuntime.workspace;
+        const valid=async()=>true;
+        await assert.rejects(managedTick(reportRuntime,receipts,{readVerifiedArchive})(),/SCHEDULE_RECHECK_PENDING/);
+        assert.equal((await w.intakeRejections(admin,valid)).rows.length,0);
+        await assert.rejects(board.intakeRejections(benefits,valid),/NOT_ALLOWED/);
+        let checks=0;
+        await assert.rejects(board.intakeRejections(admin,async()=>++checks<3),/SERVICE_DENIED/);
+        const report=await board.intakeRejections(admin,valid);
+        assert.equal(report.withheld,1);
+        assert.deepEqual(report.rows.map(r=>r.reason).sort(),['DUPLICATE','REUSED_CONTROL']);
+        assert.doesNotMatch(JSON.stringify(report),new RegExp(assignments[0].id+'|SYN-OTHER|SYN-000000910|'+extra[2].id));
+        files.delete(extra[0].sha256);
+        try { assert.equal((await board.intakeRejections(admin,valid)).withheld,2); }
+        finally { files.set(extra[0].sha256,source); }
+        await withControlBrowser(root,receipts,async(page,origin)=>{
+          await page.goto(origin+'/operations?tab=Reference%20data');
+          const region=page.getByRole('region',{name:'Intake rejection report'});
+          await region.getByRole('button',{name:'Review rejected files'}).click();
+          await region.getByText('2 affected files · 2 assigned claims').waitFor();
+          assert.equal(await region.getByRole('article').count(),2);
+          await region.getByLabel('Filter by reason').selectOption('REUSED_CONTROL');
+          assert.equal(await region.getByRole('article').count(),1);
+          assert.match(await region.getByRole('article').innerText(),/Control number reused/);
+          await region.getByLabel('Filter by reason').selectOption('');
+          for(const width of [320,768,1440]){
+            await page.setViewportSize({width,height:900});
+            assert.ok(await region.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            if(process.env.PROVIDER_SHOTS)await region.screenshot({path:process.env.PROVIDER_SHOTS+'rejected-'+width+'.png'});
+          }
+        },local,'dist',{access:async()=>admin,schedule:()=>board});
+      }finally{await reportRuntime.close()}
+    }
     const rows = async (who) => (await w.inbox(who)).rows;
     const original = await rows(benefits);
     assert.equal(original.length, 2);

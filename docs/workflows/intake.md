@@ -30,6 +30,11 @@ PIN -->|Verified| C{Valid interchange and controls?}
 BA -->|Temporary failure| BB[Record error and retry the same verified receipt]
 BB --> BQ
 BA -->|Source changed or duplicate| BC[Quarantine reference for Operations review]
+BC -->|Managed Operations report| REPORT{Assigned receipt, ordinal, group, history and archive verified?}
+REPORT -->|No| WITHHELD[Show withheld count only. Operations verifies source]
+REPORT -->|Yes| GROUPED[Group by employer, partner, receipt, level, position and cause]
+GROUPED -->|Exact resend| RESEND[Integration checks original processing. No second claim]
+GROUPED -->|Reused control| REUSED[Integration verifies the changed file needs a new control]
 C -->|No| D[Quarantine and record rejection]
 D --> RJ{Integration checks original receipt and rejection}
 RJ -->|Exact duplicate| DUPCHECK[Keep rejected. Refer disputed evidence internally]
@@ -147,3 +152,9 @@ REPLAY -->|Yes| LINK[Operations checks linked references and replay start before
 ```
 
 A local pricing retry keeps its original receipt, attempt count and due time across restarts. Active leases remain with their worker. Once a lease expires or a retry becomes due, the oldest eligible run takes priority again. Dead letters still require a recorded hold. The pending list includes delayed runs. Partner exchanges retain their separate run selection.
+
+## Managed intake report
+
+In the managed administrator workspace, open **Intake exceptions → Review rejected files**. Each interchange lists only claim positions assigned to the current employer. The received time belongs to that receipt. The first sender’s receipt, patient details and unrelated positions stay out of the report. Repeated control numbers never serve as grouping keys.
+
+The current report covers archived resends and reused interchange controls. It runs on demand and does not publish a response. Registration alone does not establish acknowledgment. Group, transaction and individual claim rejection reporting, linked correction tracking and report distribution remain separate work.

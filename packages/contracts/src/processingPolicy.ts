@@ -650,3 +650,21 @@ export const EmployeeGrants = z
       new Set(rows.map((r) => r.sub)).size === rows.length &&
       new Set(rows.map((r) => r.employeeId.toLowerCase())).size === rows.length,
   );
+
+// Read-only managed intake. A control registration does not prove that a response was sent.
+export const IntakeRejections = z.strictObject({
+  policy: fingerprint,
+  organization: key,
+  group: key,
+  partner: key,
+  withheld: z.int().nonnegative(),
+  rows: z.array(z.strictObject({
+    receipt: z.uuid(),
+    received: z.iso.datetime(),
+    reason: z.enum(['DUPLICATE', 'REUSED_CONTROL']),
+    level: z.literal('INTERCHANGE'),
+    claims: z.array(z.int().positive()).nonempty(),
+    acknowledgment: z.literal('UNVERIFIED'),
+  })),
+});
+export type IntakeRejections = z.infer<typeof IntakeRejections>;

@@ -16,3 +16,10 @@
 .employer-inquiry form {max-width:none}
 .employer-inquiry .inquiry-hold {margin:14px 0 0;max-width:66ch;line-height:1.5}
 .employer-inquiry .inquiry-hold strong {display:block;margin-bottom:4px}
+
+.employer-inquiry.intake-report {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.intake-report .inquiry-item {margin:0}
+.intake-report .inquiry-item div {display:grid;gap:6px}
+.intake-report p {margin:0;line-height:1.5;max-width:72ch}
+.intake-report label {max-width:24rem}
+.intake-report > button {justify-self:start}

@@ -1,3 +1,4 @@
+import { IntakeRejectionReport } from './IntakeRejections.js';
 import {EmployerInquiries} from './EmployerInquiries.js';
 import { CommunicationSetup } from './CommunicationSetup.js';
 import { ReceiptQueue } from './ReceiptQueue.js';
@@ -339,6 +340,7 @@ export function SchedulePanel({ role, controls = false, showEmpty = false, integ
   return (
     <section className="panel schedule-inbox" aria-label="Schedule review">
       {inquiries}
+      {controls && active && role==='admin' && <IntakeRejectionReport key={active.fingerprint} policy={active.fingerprint}/>}
       {sources}
       {receipts}
       {controls && showEmpty && setup}
