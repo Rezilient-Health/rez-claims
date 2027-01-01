@@ -11,6 +11,25 @@ const labels = {
   MAPPING_CONFIRMED: 'Mapping confirmed',
   CLOSED: 'Request closed',
 };
+export function EvidenceDraft({ id, kind }: {
+  id: string;
+  kind: 'coding' | 'correction' | 'terms';
+}) {
+  const terms = kind === 'terms';
+  const message = {
+    terms: 'Please confirm the applicable signed schedule entry and effective dates. If multiple entries apply, provide the signed precedence rule.',
+    coding: 'Please verify the submitted code and modifiers against the original billing record. Confirm whether a correction is required.',
+    correction: 'Please provide the separate corrected 837 through the agreed file exchange and confirm its submission reference.',
+  }[kind];
+  return (
+    <details className="evidence-draft">
+      <summary>{terms ? 'Schedule owner' : 'Revenue Integrity'} request template</summary>
+      <p>Case {id} · {message} Return supporting evidence through the approved secure channel.</p>
+      <small>Internal draft only. Verify the organization and recipient before sharing. No message sent.</small>
+    </details>
+  );
+}
+
 export function CodingFollowUp({
   row,
   request,
@@ -65,7 +84,7 @@ export function CodingFollowUp({
         <time>{request.date}</time>
       </span>
       <small>
-        Requested {new Date(request.requestedAt).toLocaleString()} ·{' '}
+        Recorded {new Date(request.requestedAt).toLocaleString()} ·{' '}
         {closed ? 'Closed' : codingAge(request)}
       </small>
       {last && (
@@ -98,15 +117,21 @@ export function CodingFollowUp({
               : source
                 ? awaitingCorrection
                   ? 'Await a separate corrected 837 through the approved channel. Keep the original intact.'
-                  : 'Coding confirmation still needed. A schedule change cannot correct the submitted 837.'
+                  : 'Awaiting coding evidence. A schedule change cannot correct the submitted 837.'
                 : request.mappingBlocked
                   ? 'Pricing requested a correction to this entry. Wait for a changed mapping or a revised signed schedule, then recheck this line.'
                   : entry
                     ? 'Rechecked against entry ' +
                       entry.entry +
                       '. Verify the new mapping before confirming.'
-                    : 'No verified mapping for this line. Keep the hold with Pricing.'}
+                    : 'Awaiting a mapping revision. Pricing must verify the site and service against signed terms.'}
           </span>
+          {!ready && !open && source && (
+            <>
+              <small>Claims Review coordinates with WakeMed Revenue Integrity. Pricing verifies the reply.</small>
+              <EvidenceDraft id={request.requestId} kind={awaitingCorrection ? 'correction' : 'coding'} />
+            </>
+          )}
           {open ? (
             <form
               onSubmit={(e) => {

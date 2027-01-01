@@ -282,3 +282,5 @@
 .schedule-inbox .schedule-row time { white-space: nowrap; }
 .payee-parties dt { color: #425f7c; font-size: 13px; }
 .payee-parties dd { margin: 3px 0 0; font-weight: 600; }
+.schedule-inbox .evidence-draft { min-width: 0; overflow-wrap: anywhere; }
+.schedule-inbox .evidence-draft summary { cursor: pointer; color: #1749be; padding: 12px 0; }

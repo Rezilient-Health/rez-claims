@@ -1412,6 +1412,9 @@ await browserSandbox(async ({ url, db, root }) => {
         await page.reload();
         await expand();
         await panel.getByText(/Pricing · Awaiting signed terms/).waitFor();
+        const template = panel.locator('.evidence-draft');
+        await template.getByText('Schedule owner request template').click();
+        assert.match(await template.innerText(), /signed precedence rule/);
         await assert.rejects(w.command(signer, request(competing)));
         const remaining = (await w.inbox(signer)).rows.filter(
           (r) => r.reason === 'AMBIGUOUS_RATE' && !r.outcome,
@@ -1450,6 +1453,13 @@ await browserSandbox(async ({ url, db, root }) => {
           await panel
             .getByText(index ? /Awaiting a mapping revision/ : /Awaiting coding evidence/)
             .waitFor();
+          assert.equal(await template.count(), index ? 0 : 1);
+          if (!index) {
+            await template.getByText('Revenue Integrity request template').click();
+            assert.match(await template.innerText(), /verify the submitted code and modifiers/);
+            assert.match(await template.innerText(), /No message sent/);
+            assert.ok((await template.innerText()).includes(row.taskId));
+          }
           assert.equal(await select.count(), 0);
           await assert.rejects(w.command(signer, record), /STALE_REVIEW/);
           const saved = (await w.inbox(signer)).rows.find((r) => r.taskId === row.taskId);
@@ -1698,8 +1708,12 @@ await browserSandbox(async ({ url, db, root }) => {
           }
           const box = panel.getByRole('region', { name: 'Pricing follow-up' });
           const button = (name) => box.getByRole('button', { name, exact: true });
+          const draft = box.locator('.evidence-draft');
+          assert.equal(await draft.count(), source ? 1 : 0);
+          if (source) assert.match(await draft.textContent(), /separate corrected 837/);
           assert.equal(await button('Close request').count(), 0);
           await button('Record another response').click();
+          assert.equal(await draft.count(), 0);
           await box.getByLabel('Response received (UTC)').fill(today);
           await box.getByLabel('Evidence reference').fill('SYN-PART1');
           await box.getByText(/already recorded/).waitFor();

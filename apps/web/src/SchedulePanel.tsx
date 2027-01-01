@@ -1,6 +1,6 @@
 import { adjustmentLabels, FinancialComparison, DisputeFields, opening, ScheduleDispute } from './ScheduleDispute.js';
 import { codingAge, openCodingRequest, reviewStates, scheduleQueueItem } from './scheduleQueue.js';
-import { CodingFollowUp } from './CodingFollowUp.js';
+import { CodingFollowUp, EvidenceDraft } from './CodingFollowUp.js';
 import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
@@ -861,7 +861,7 @@ function OtherFinding({ collapse, children }: { collapse: boolean; children: Rea
   );
 }
 type Step = Extract<ScheduleCommand, { action: 'STEP' }>;
-function CodingRequest({ route, at }: { route: string; at?: string }) {
+function CodingRequest({ route }: { route: string }) {
   const source = route === 'SOURCE_CODING';
   return (
     <div className="coding-request">
@@ -870,15 +870,9 @@ function CodingRequest({ route, at }: { route: string; at?: string }) {
       </b>
       <span>
         {source
-          ? 'Obtain confirmation of the submitted code and modifiers from WakeMed Revenue Integrity through the approved channel. Link any corrected 837 separately. Preserve the original.'
+          ? 'Use only for a disputed code or modifier. Claims Review coordinates with WakeMed Revenue Integrity. A missing rate alone belongs with Pricing.'
           : 'Compare the site and service mapping with signed terms. A verified mapping revision triggers a recheck of the archived 837.'}
       </span>
-      {at && (
-        <small>
-          Recorded {new Date(at).toLocaleString()} · Awaiting{' '}
-          {source ? 'coding evidence' : 'a mapping revision'}. No external message sent.
-        </small>
-      )}
     </div>
   );
 }
@@ -972,11 +966,7 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
           </span>
         </div>
       )}
-      {row.outcome === 'SOURCE_CODING' || row.outcome === 'INTERNAL_MAPPING' ? (
-        row.codingHistory?.some((r) => r.requestId === row.taskId && r.events.length) ? null : (
-          <CodingRequest route={row.outcome} at={row.requestedAt} />
-        )
-      ) : (
+      {!openCodingRequest(row) && row.outcome !== 'SOURCE_CODING' && row.outcome !== 'INTERNAL_MAPPING' && (
         <div>
           <b>
             {row.outcome === 'REQUEST_EVIDENCE'
@@ -996,6 +986,7 @@ function RateEvidence({ row }: { row: ScheduleInbox['rows'][number] }) {
                     : 'Ask the schedule owner for corrected terms covering this line.'
                   : 'No usable amendment is available. Ask the schedule owner for a dated, signed entry.'}
           </span>
+          {row.outcome === 'REQUEST_EVIDENCE' && <EvidenceDraft id={row.taskId} kind="terms" />}
           {row.outcome && (
             <span>
               Pricing follows up with the schedule owner outside Claims. Activating a verified
