@@ -21,7 +21,10 @@ export function recoveryPaths(t: Task, reasons: readonly string[]): Path[] {
   switch (t.title) {
     case 'Check original 837':
     case 'Verify original 837':
-      return [external('FinThrive','Original 837, archive digest and receipt','Compare the archived payload to the original receipt. Preserve both versions.',
+      return [internal('Archive digest, original receipt and parsed claim',
+        'Compare the archived 837 against the receipt and the stored claim. Check the service codes, units and billed amounts.',
+        'Operations must verify the original archive and restore the correct reference. Preserve the disputed copy and keep payment on hold.'),
+        external('FinThrive','Original 837, archive digest and receipt','Compare the archived payload to the original receipt. Preserve both versions.',
         'Operations must investigate any internal archive change. Contact FinThrive only if the original is unavailable.',
         'Please confirm the original submission controls and provide the archived source through the agreed secure channel. Do not resubmit for payment.')];
     case 'Verify approval audit':
@@ -44,7 +47,18 @@ export function recoveryPaths(t: Task, reasons: readonly string[]): Path[] {
         'Please review the interchange header rejection and confirm the corrected submission controls and expected delivery time.')];
       return [internal('Rejection codes and source receipt','Identify the failing transaction or claim edit.', 'Integration must determine whether the sender or internal mapping requires correction before replay.')];
     case 'Verify acknowledgment':
-    case 'Verify 999 acceptance':
+    case 'Verify 999 acceptance': {
+      const reply = t.title === 'Verify 999 acceptance';
+      return [internal(reply ? 'Published 835 and archived 999 acceptance' : 'Inbound 837 and acknowledgment history',
+        reply ? 'Match the original 999 to this 835 by delivery reference and controls. Pickup alone cannot confirm acceptance.'
+          : 'Compare the intake result with the archived acknowledgment, control numbers and delivery history.',
+        'Operations must recover the signed delivery records. Keep reconciliation paused. Do not manufacture a reply or repeat payment.'),
+        external('FinThrive','Exchange controls and delivery reference',
+          'Only request external confirmation if internal records cannot establish delivery.',
+          'Integration must confirm the original exchange before considering retransmission.',
+          reply ? 'Please confirm the disposition of the referenced 835 and supply the original acknowledgment through the agreed secure channel. Do not retransmit the claim.'
+            : 'Please confirm the original interchange controls and acknowledgment delivery status. Do not resubmit the claim.')];
+    }
     case 'Review failed delivery':
     case 'Publish acknowledgments':
     case 'Publish 835':

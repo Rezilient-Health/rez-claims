@@ -17,6 +17,14 @@ Select the claim as Operations and choose **Locate signed records**. Compare the
 
 Refresh the queue after correction. The referral leaves the queue when the approval audit passes. Separate bank and remittance exceptions still require their own checks.
 
+## Exchange evidence holds
+
+Integration opens **Resolution paths** for the failed check. Start with the receipt, revision and signed records. For an original 837 mismatch, compare the archive with the parsed claim before requesting a correction. Preserve both versions. Operations investigates internal archive discrepancies.
+
+For **Verify 999 acceptance**, use the outbound 835 reference, publication time, inbound reply, reply time and acceptance event. A 999 sent at intake acknowledges a different transaction. It cannot establish that FinThrive accepted the 835. Keep independent Finance findings open until verified.
+
+Use **Need records from FinThrive** only if the internal review cannot establish the missing evidence. The draft asks for confirmation and preserves the existing transaction. Copying it neither contacts FinThrive nor triggers replay. After receiving evidence, match the original controls and recheck the affected record. Escalate contradictory evidence to the Integration lead.
+
 ## Finance payment runs
 
 Open Finance and choose a funded local run. **Payment runs → Select claims** shows approved unpaid items on supported local routes. Compare the obligations and remaining balance, then review the selection. After reservation, **Review release** opens the saved group. Follow any claim link to check payout and remittance evidence. Use [the Finance walkthrough](PAYMENT_REHEARSAL.md#selected-finance-runs) for recovery steps. Stripe payments retain individual controls.

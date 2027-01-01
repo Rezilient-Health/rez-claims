@@ -72,8 +72,15 @@ export function TaskPanel({
             (t.stage === 'Escalation' || (t.stage === 'Review' && t.team === 'reviewer')) &&
             claim.reasons?.length ? claim.reasons.map(label).join(' · ') : undefined;
           const investigation = investigationStep(t.title, claim.reasons);
+          const sourceCheck = ['Verify original 837','Check original 837','Verify acknowledgment','Verify 999 acceptance'].includes(t.title);
+          const specialist = t.stage === 'Review' || t.stage === 'Escalation';
           const message = [owner, 'Claim ' + claim.id.slice(0, 8).toUpperCase(),
             t.stage + ' blocked', reason, t.title].filter(Boolean).join(' · ');
+          const tools = <>
+            {investigation && <button type="button" className="claim-button" onClick={inspect}>Inspect audit evidence</button>}
+            {routes}
+            <CopyFollowUp message={message} />
+          </>;
           return <div className="claim-blocker" key={message} role="group" aria-label={t.stage + ' responsibility'}>
             <div>
               <strong>Blocked pending {owner}</strong>
@@ -82,9 +89,10 @@ export function TaskPanel({
                 : <p>{reason && <>{reason} · </>}<span>{t.title}</span></p>}
               {investigation && <p>{investigation}</p>}
             </div>
-            {investigation && <button type="button" className="claim-button" onClick={inspect}>Inspect audit evidence</button>}
-            {routes}
-            <CopyFollowUp message={message} />
+            {sourceCheck ? routes : specialist ? <details className="handoff-tools">
+              <summary>Escalation details</summary>
+              <div>{tools}</div>
+            </details> : tools}
           </div>;
         }
         return (
@@ -141,11 +149,10 @@ export function RoleStep({ claim, batch, role, fallback }: {
   return <>
     <strong>{mine.title}</strong>
     <p>{instructions[mine.title] ?? (tasks.length === 1 ? fallback : 'Check the evidence for your team before continuing.')}</p>
-    {check && <details className="reply-evidence" key={key}>
-      <summary>What to verify</summary>
-      <p>{check.question}</p>
+    {check && <div className="role-check" key={key}>
+      {mine.title === 'Review pricing' && <strong>{check.question}</strong>}
       <p>Compare {check.evidence.join(', ')}.</p>
       <p>If evidence is missing · {check.missing}.</p>
-    </details>}
+    </div>}
   </>;
 }

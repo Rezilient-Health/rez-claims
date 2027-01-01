@@ -506,3 +506,14 @@
 .resolution-paths summary { color:#194dcc; cursor:pointer; font-weight:600; padding:12px 0 }
 .resolution-paths textarea { font:inherit; width:100%; padding:10px; margin:8px 0; border:1px solid #b9cfee; box-sizing:border-box; border-radius:8px; }
 .resolution-paths details button { width:100%; margin-top:10px }
+
+.run-detail .claim-blocker details.handoff-tools { min-width:0; max-width:100%; background:transparent; border:0; padding:0; margin:0 }
+.claim-blocker .handoff-tools summary {
+  cursor:pointer; color:var(--rez-action-blue); font-weight:600;
+  padding:12px 0; line-height:20px;
+}
+.handoff-tools[open] { flex:1 0 100% }
+.handoff-tools > div { display:flex; gap:10px; flex-wrap:wrap }
+.next-step .role-check { font-size:13px; line-height:1.5; color:#415c7a }
+.next-step .role-check p { margin:4px 0 }
+.next-step[aria-label="Claim actions"] > :is(button,a) + :is(button,a) { margin-block-start:12px }

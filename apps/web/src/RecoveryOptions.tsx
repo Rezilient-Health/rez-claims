@@ -35,6 +35,11 @@ export function RecoveryOptions({claim,task,owner,role,review}:{
 }) {
   const [open,show]=useState(false);
   const paths=recoveryPaths(task,claim.reasons);
+  const acceptance = task.title === 'Verify 999 acceptance';
+  const remittances = claim.documents.filter(d => d.kind === '835');
+  const file = remittances.length === 1 ? remittances[0] : undefined;
+  const [externalNeeded, setExternalNeeded] = useState(false);
+  const evidenceHold = paths.length === 2 && !paths[0]?.partner && paths[1]?.partner === 'FinThrive';
   if(!paths.length) return null;
   const authorized = role===task.team || role==='sandbox' || (task.team==='automation' && role==='admin');
   if (!authorized) return null;
@@ -66,19 +71,40 @@ export function RecoveryOptions({claim,task,owner,role,review}:{
           </div>
           <Link className="claim-button" to={review.href}>Open exception records</Link>
         </>}
-        {paths.map(path=><article key={path.evidence}>
+        {evidenceHold && <Link className="claim-button" to={'/operations?tab=Audit&claim=' + claim.id}
+          target="_blank" rel="noopener noreferrer">Open signed records in a new tab</Link>}
+        {evidenceHold && <div className="approval-evidence">
+          <strong>Receipt {claim.receipt.slice(0,8).toUpperCase()} · Revision {claim.version}</strong>
+          {acceptance ? <>
+            <span>Outbound 835 · {file ? file.id.slice(0,8).toUpperCase() : 'No unique file'}</span>
+            <span>Published · {file?.sentAt ? new Date(file.sentAt).toLocaleString() : 'Unverified'}</span>
+            <strong>Expected inbound reply · 999 accepted</strong>
+            <span>Recorded reply · {file?.response?.replaceAll('_', ' ') ?? 'Missing'}</span>
+            <span>Reply time · {file?.respondedAt ? new Date(file.respondedAt).toLocaleString() : 'Missing'}</span>
+            <span>Acceptance event · {claim.events.some(e => e.action === '999_ACCEPTED') ? 'Recorded' : 'Missing'}</span>
+          </> : <>
+            <span>Inbound · {claim.submission?.type ?? '837 type unverified'}</span>
+            {claim.documents.filter(d => d.kind !== '835').map(d =>
+              <span key={d.id}>Outbound {d.kind} · {d.failed ? 'Failed' : d.sent ? 'Sent' : 'Queued'} · {d.id.slice(0,8).toUpperCase()}</span>)}
+          </>}
+        </div>}
+        {paths.filter(path => !evidenceHold || !path.partner || externalNeeded).map(path=><article key={path.evidence}>
           <h3>{path.partner ? 'If confirmation is needed from ' + path.partner : 'Internal review'}</h3>
           <p>{path.next}</p>
           <div className="approval-evidence">
             <strong>Evidence to compare</strong>
             <p>{path.evidence}</p>
-            <span>Claim revision {claim.version} · Receipt {claim.receipt.slice(0,8).toUpperCase()}</span>
-            {claim.documents.map(d=><span key={d.id}>{d.kind} · {d.failed || d.responseFailed ? 'Failed' : d.sent ? 'Sent' : 'Queued'} · {d.id.slice(0,8).toUpperCase()}</span>)}
+            {!evidenceHold && <><span>Claim revision {claim.version} · Receipt {claim.receipt.slice(0,8).toUpperCase()}</span>
+            {claim.documents.map(d=><span key={d.id}>{d.kind} · {d.failed || d.responseFailed ? 'Failed' : d.sent ? 'Sent' : 'Queued'} · {d.id.slice(0,8).toUpperCase()}</span>)}</>}
           </div>
           <strong>If unresolved</strong><p>{path.escalation}</p>
           <details><summary>Prepare {path.partner ?? 'internal'} follow-up</summary>
             <Draft path={path} owner={owner}/></details>
         </article>)}
+        {evidenceHold && <button className="claim-button" aria-expanded={externalNeeded}
+          onClick={() => setExternalNeeded(!externalNeeded)}>
+          {externalNeeded ? 'Hide external follow-up' : 'Need records from FinThrive'}
+        </button>}
         <strong>When evidence arrives</strong>
         <p>Match the reply to this receipt and the original request. Verify the source and rerun the affected check. If the reply conflicts or is overdue, keep the hold and escalate to the responsible team lead.</p>
       </section>

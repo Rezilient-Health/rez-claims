@@ -57,7 +57,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
         if (width < 1100) await button('Claim actions').click();
         await button('Approve as priced').waitFor();
         assert.equal(await actions.locator('.ai-launch,.review-path').count(), 0);
-        await actions.getByText('What to verify').click();
+        assert.equal(await actions.getByText('What to verify').count(), 0);
         await actions.getByText('Are all prerequisites complete for human adjudication?').waitFor();
         await capture('clean-' + width, actions);
         await page.goto(view);
@@ -88,6 +88,8 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await capture('benefitsBlocker', blocker);
     await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable:true,
       value:{writeText:async text => { window.handoff = text; }} }));
+    assert.equal(await blocker.getByRole('button').count(), 0);
+    await blocker.getByText('Escalation details').click();
     await blocker.getByRole('button',{name:'Copy follow-up'}).click();
     await blocker.getByRole('status').waitFor();
     const handoff = await page.evaluate(() => window.handoff);

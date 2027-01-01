@@ -163,3 +163,13 @@ test('recovery routes preserve internal holds and distinguish clearinghouse and 
   assert.deepEqual(parallel.map(p=>p.partner),['FinThrive','Bank']);
   assert.deepEqual(forRow({payment:'RECONCILED',remit:'ACKNOWLEDGED',docs:[]}),[]);
 });
+
+test('archive and acknowledgment holds start with internal recovery before partner follow-up', async () => {
+  const {recoveryPaths} = await import('../apps/web/src/recoveryPaths.ts');
+  for (const title of ['Verify original 837', 'Check original 837', 'Verify acknowledgment', 'Verify 999 acceptance']) {
+    const paths = recoveryPaths({title, team:'admin', stage:'Intake'}, []);
+    assert.deepEqual(paths.map(p=>p.partner), [undefined, 'FinThrive']);
+    assert.match(paths[0].escalation, /Operations/);
+    assert.match(paths[1].request, /Do not resubmit|Do not retransmit/i);
+  }
+});
