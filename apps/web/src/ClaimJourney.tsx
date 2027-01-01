@@ -1,5 +1,5 @@
 import { patientLinkGuidance } from './PatientLinkEvidence.js';
-import { localLedgerHold } from './claimTasks.js';
+import { localLedgerHold, exchangeReview } from './claimTasks.js';
 import { payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import { traceBlocked } from './ReservationGroups.js';
@@ -112,6 +112,8 @@ export function journey(c: Claim, b: Batch) {
         issues.length > 1 ? 'Reference data needs verification' : label(issues[0]!),
         issues.map((reason) => notes[reason]?.[2]).join(' '),
       ];
+    if (blocked && exchangeReview(c,'Verify reservation evidence')?.current)
+      return ['Check reservation evidence', 'Operations must verify the original batch before Finance can continue.'];
     if (blocked)
       return [
         'Finance review required',

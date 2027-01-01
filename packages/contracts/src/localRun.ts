@@ -165,7 +165,7 @@ export function canReviewPricingReturn(
     singleZeroService(review);
 }
 const referralFields = {
-  issue: z.enum(['SOURCE','INTAKE','ACCEPTANCE','APPROVAL']),
+  issue: z.enum(['SOURCE','INTAKE','ACCEPTANCE','APPROVAL','RESERVATION']),
   stage: z.enum(['OPERATIONS','INTEGRATION','REQUESTED','RECEIVED','LEAD','AUDIT_ADMIN']),
   receipt: z.uuid(),
   version: z.int().nonnegative(),
@@ -241,6 +241,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('flag_audit'),
+    reservationReceipt: z.uuid().optional(),
     id: z.uuid(),
     version: z.int().nonnegative(),
     confirmed: z.literal(true),

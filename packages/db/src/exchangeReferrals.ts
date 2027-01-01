@@ -1,5 +1,6 @@
 import { ExchangeReferral, referralSteps, type LocalCommand } from '@rez-claims/contracts';
 import { Prisma } from './generated/prisma/client.js';
+import { reservationGroups } from './reservationGroups.js';
 import { bankFindings } from './bankEvidence.js';
 import { responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues } from './acknowledgmentEvidence.js';
@@ -28,10 +29,13 @@ export async function exchangeHistory(tx: Tx, ids?: string[]) {
 
 // The caller holds the batch lock. No review revision, delivery or payment is changed here.
 export async function recordReferral(tx:Tx, cmd:Command, batch:string,
-  employee:{ employee_id?:string; employee_role?:string }) {
+  employee:{ employee_id?:string; employee_role?:string }, finance = false) {
   const {id,issue,stage,receipt,version,document,reference,previous} = cmd;
   const approval = issue==='APPROVAL' ? await bankFindings(tx,{claim:id}) : undefined;
-  const valid = approval ? approval.approvalAudit.has(id) && approval.auditReferrals.has(id)
+  const reservation = issue === 'RESERVATION';
+  const valid = reservation ? (await reservationGroups(tx,batch)).some(group =>
+    !group.verified && (group.observed.includes(id) || group.items.some(item=>item.id===id)))
+    : approval ? approval.approvalAudit.has(id) && approval.auditReferrals.has(id)
     : issue === 'SOURCE' ? (await changedSources(tx,batch,[id])).has(id)
     : issue === 'INTAKE' ? (await acknowledgmentIssues(tx,[batch],[id])).has(id)
     : (await responseIssues(tx,{claim:id})).get(id)?.missingAcceptance;
@@ -40,13 +44,15 @@ export async function recordReferral(tx:Tx, cmd:Command, batch:string,
   if (!valid || document !== (files.length===1 ? files[0]!.id : null)) throw Error('STALE');
   const last = (await exchangeHistory(tx,[id])).get(id)?.find(e =>
     e.issue===issue && e.version===version && e.receipt===receipt && e.document===document);
-  const allowed = approval
+  const allowed = reservation
+    ? finance ? stage==='OPERATIONS' && !last : stage==='LEAD' && last?.stage==='OPERATIONS'
+    : approval
     ? (stage==='LEAD' || stage==='AUDIT_ADMIN') && stage!==last?.stage
     : referralSteps(last?.stage).includes(stage);
   if ((last?.audit ?? null)!==previous || !allowed ||
       (stage==='REQUESTED' || stage==='RECEIVED') !== !!reference) throw Error('STALE');
   const audit = await tx.audit_events.create({data:{
-    ...employee,actor:'simulated operations',entity:'local_claim',entity_id:id,
+    ...employee,actor:finance ? 'simulated finance' : 'simulated operations',entity:'local_claim',entity_id:id,
     action:'EXCHANGE_'+issue+'_'+stage,
   }});
   await tx.$executeRaw`INSERT INTO local_exchange_referrals

@@ -65,7 +65,7 @@ export function TaskPanel({
             return <div key={t.stage} className="audit-owner" role="group" aria-label="Intake responsibility">
               <strong>Blocked pending {owner}</strong> · <span>{t.title}</span>
             </div>;
-          if (claim.approvalAuditIssue && t.stage === 'Payment')
+          if ((claim.approvalAuditIssue || (reservationBlocked && t.title==='Verify reservation evidence')) && t.stage === 'Payment')
             return <div key={t.stage} className="audit-owner" role="group" aria-label="Payment responsibility">
               <strong>Blocked pending {owner}</strong>
             </div>;

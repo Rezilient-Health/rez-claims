@@ -729,6 +729,13 @@ export function createLocalClaims(
       if (role !== 'finance') throw Error('ROLE_DENIED');
       if (!command.confirmed || !c.batch.ready || c.version !== command.version || c.claim_state !== 'APPROVED')
         throw Error('STALE');
+      if (command.reservationReceipt) {
+        if (c.batch.s3_demo || c.receipt_id!==command.reservationReceipt) throw Error('STALE');
+        await recordReferral(tx, {action:'refer_exchange', issue:'RESERVATION', stage:'OPERATIONS',
+          id, version:c.version, receipt:command.reservationReceipt, document:null, previous:null,
+          confirmed:true},batch_id,attribution(employee),true);
+        return;
+      }
       // The batch lock serializes referrals. Preserve the signed claim revision and financial events.
       const findings = await bankFindings(tx, { claim: id });
       if (!findings.approvalAudit.has(id)) throw Error('STALE');
@@ -3264,7 +3271,8 @@ export function createLocalClaims(
             remit: c.remit_state,
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             // A present empty history advertises handoff support to newer clients.
-            ...(c.exchangeReferrals || c.approvalAuditIssue || c.acknowledgmentIssue || c.missingAcceptance ||
+            ...(c.exchangeReferrals || b.groups.some(g=>!g.verified &&
+                (g.observed.includes(c.id)||g.items.some(item=>item.id===c.id))) || c.approvalAuditIssue || c.acknowledgmentIssue || c.missingAcceptance ||
                 c.referenceIssues?.includes('SUBMISSION_MISMATCH')
               ? { exchangeReferrals: c.exchangeReferrals ?? [] } : {}),
             ...(c.auditReferredAt ? { auditReferredAt: c.auditReferredAt } : {}),

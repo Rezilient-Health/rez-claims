@@ -101,6 +101,13 @@ Add --> C
 C -->|Yes| E[Recheck Finance session before committing the entire batch reservation]
 E --> ORDER{Earlier approval consumed once for this reservation and full payable amount?}
 ORDER -->|No| REVIEW[Hold payment and check original approval and reservation history]
+REVIEW --> BatchProof{Original batch list, actors and every reserved amount verified?}
+BatchProof -->|No| BatchHold[Show the affected claims. Finance verifies the original reservation without repeating payment]
+BatchHold -->|Evidence unavailable| BatchOps[Finance confirms a referral to Operations for the claim revision]
+BatchOps -->|Still disputed| BatchLead[Operations flags the lead for a recovery decision. Hold remains]
+BatchLead -->|Corrected original records| BatchProof
+BatchOps -->|Corrected original records| BatchProof
+BatchProof -->|Yes| CheckAgain[Clear resolved referral and recheck remaining approval and payment holds] --> ORDER
 ORDER -->|Yes| SelectedRun{Selected Finance run?}
 SelectedRun -->|No| F[Independent payment authorization]
 SelectedRun -->|Yes| RunTerms{Frozen claims, amounts, approvals, payees and original route verified?}

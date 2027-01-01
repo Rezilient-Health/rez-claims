@@ -94,6 +94,7 @@ export function claimTasks(
     tasks.unshift(task('Intake', 'admin', 'Check original 837'));
   for (const t of tasks) {
     const step = exchangeReview(c,t.title)?.current?.stage;
+    if (step && t.title==='Verify reservation evidence') t.team='admin';
     if (step==='OPERATIONS' || step==='LEAD') t.operationsReferral=true;
   }
   if (!c.comparisonIssue && !c.submissionIssue) return tasks;
@@ -357,7 +358,7 @@ export function investigationStep(title: string, reasons: readonly string[]) {
 
 type Row = CaseRow | LocalRuns[number]['claims'][number];
 export const issueName = {
-  APPROVAL:'Approval audit', SOURCE:'Original 837', INTAKE:'Intake acknowledgment', ACCEPTANCE:'835 acceptance',
+  RESERVATION:'Reservation evidence', APPROVAL:'Approval audit', SOURCE:'Original 837', INTAKE:'Intake acknowledgment', ACCEPTANCE:'835 acceptance',
 };
 export const referralStatus = {
   AUDIT_ADMIN:'Audit administrator review', OPERATIONS:'Operations review', LEAD:'Operations lead review',
@@ -370,6 +371,7 @@ export function approvalRoute(row:Row) {
 
 export function exchangeReview(row:Row, title:string) {
   const issue:ExchangeReferral['issue'] | undefined =
+    title === 'Verify reservation evidence' ? 'RESERVATION' :
     title === 'Verify original 837' ? 'SOURCE' :
     title === 'Verify acknowledgment' ? 'INTAKE' :
     title === 'Verify 999 acceptance' ? 'ACCEPTANCE' : undefined;

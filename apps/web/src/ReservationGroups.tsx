@@ -23,7 +23,7 @@ export function ReservationGroups({ batch, canBrowse }: { batch: Batch; canBrows
   const [receipt, show] = useState('');
   if (!batch.reservationGroups?.length) return null;
   return (
-    <section className="panel" aria-label="Reservation checks">
+    <section className="panel" id="reservation-checks" aria-label="Reservation checks">
       <h2>Reservation checks</h2>
       <p>
         Compare the original approval with the funds reserved for each claim. Open a batch to review

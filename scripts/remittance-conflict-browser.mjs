@@ -198,4 +198,7 @@ await browserSandbox((lab) =>
   }),
 );
 
-if (process.argv.includes('--restore')) await import('./exchange-referral-browser.mjs');
+if (process.argv.includes('--restore')) {
+  await import('./exchange-referral-browser.mjs');
+  await import('./reservation-referral-browser.mjs');
+}

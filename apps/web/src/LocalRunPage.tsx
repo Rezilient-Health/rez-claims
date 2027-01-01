@@ -11,7 +11,8 @@ import { WorkflowPanel } from './WorkflowPanel.js';
 import { RoutingFields, ReplyChoice } from './RoleControls.js';
 import { remittanceTeam } from '@rez-claims/contracts';
 import { TaskPanel, RoleStep } from './TaskPanel.js';
-import { approvalRoute } from './claimTasks.js';
+import { ReservationReview } from './ReservationReview.js';
+import { approvalRoute, exchangeReview } from './claimTasks.js';
 import { handoffOnly } from './ApprovalRecovery.js';
 import { ApprovalReview, ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
@@ -998,7 +999,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                   <div
                     role="region"
                     aria-label="Claim actions"
-                    className={'next-step ' + (c.approvalAuditIssue || rejection ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
+                    className={'next-step ' + (c.approvalAuditIssue || traceBlocked(batch,c.id) || rejection ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
                   >
                     {c.approvalAuditIssue ? <ApprovalReview batch={batch.id}
                       key={[c.id, c.version, role, c.auditReferredAt, approvalRoute(c)?.audit].join('/')}
@@ -1219,13 +1220,15 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         require a corrected confirmation.
                       </aside>
                     )}
-                    {finance && !handoffOnly(c) && traceBlocked(batch, c.id) && (
-                      <Link
-                        className="claim-button"
-                        to={'/operations?tab=Payments&run=' + batch.id}
-                      >
+                    {finance && c.approvalAuditIssue && !handoffOnly(c) && traceBlocked(batch,c.id) && (
+                      <Link className="claim-button" to={'/operations?tab=Payments&run='+batch.id+'#reservation-checks'}>
                         Review batch evidence
                       </Link>
+                    )}
+                    {(finance || role==='admin') && !c.approvalAuditIssue && traceBlocked(batch,c.id) && (
+                      <ReservationReview key={[c.id,c.version,role,exchangeReview(c,'Verify reservation evidence')?.current?.audit].join('/')}
+                        batch={batch} claim={c} role={role} disabled={mutation.isPending || query.isError || session.isError}
+                        submit={cmd=>mutation.mutate(cmd)} />
                     )}
                     {finance && !handoffOnly(c) && ledgerBlocked && c.claim === 'APPROVED' && !traceBlocked(batch, c.id) && (
                       <Link className="claim-button" to={'/operations?tab=Payments&run=' + batch.id}>

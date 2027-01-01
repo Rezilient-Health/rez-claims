@@ -21,6 +21,10 @@ Select the claim as Operations and choose **Locate signed records**. Compare the
 
 Refresh the queue after correction. The referral leaves the queue when the approval audit passes. Separate bank and remittance exceptions still require their own checks.
 
+### Batch reservations
+
+Open **Review batch evidence** to compare the selected claim with the other reservations on the same trace. A mismatch elsewhere in the batch can block a matching claim. Finance can flag an unresolved batch for Operations. Operations can escalate missing records to the lead. A handoff records ownership for this claim revision and leaves the ledger untouched. Once the source is corrected, refresh to verify the entire batch. Keep the audit history and respect any separate approval hold.
+
 ## Exchange evidence holds
 
 Integration opens **Resolution paths** for the failed check. Start with the receipt, revision and signed records. For an original 837 mismatch, compare the archive with the parsed claim before requesting a correction. Preserve both versions. Operations investigates internal archive discrepancies.
