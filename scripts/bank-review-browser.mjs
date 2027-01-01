@@ -348,6 +348,25 @@ await browserSandbox((lab) =>
       await page.goto(root + '/operations');
       await referrals.getByText('No referrals awaiting Operations.').waitFor({timeout:8000});
       assert.equal(await referral.count(), 0);
+      const cards = page.locator('.overview-metrics .card');
+      for (const title of ['Received today','Exceptions','Net settled','Approved unpaid']) {
+        const card = cards.filter({hasText:title});
+        const value = await card.locator('b').innerText();
+        await card.tap();
+        const results = page.getByRole('region',{name:title,exact:true});
+        await results.waitFor();
+        assert.ok((await results.locator('h2').innerText()).includes(value));
+        assert.equal(await card.getAttribute('aria-current'),'page');
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      }
+      const unpaid = page.getByRole('region',{name:'Approved unpaid'});
+      const paymentRow = unpaid.locator('.claim-event a').filter({hasText:second.id.slice(0,8).toUpperCase()});
+      await paymentRow.tap();
+      await page.getByRole('button',{name:'Back to Operations'}).tap();
+      await paymentRow.waitFor();
+      await unpaid.getByRole('link',{name:'Back to overview'}).tap();
+      await referrals.waitFor();
+
       for (const [claim, title] of [
         [first, 'Check bank confirmation'],
         [second, 'Review rejected payout'],

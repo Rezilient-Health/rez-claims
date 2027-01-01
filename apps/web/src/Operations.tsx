@@ -324,7 +324,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
     if (paymentFocus) document.querySelector<HTMLElement>('.claim-payment')?.focus();
   }, [paymentFocus, location.key]);
   const requestedRun = params.get('run');
-  const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
+  const paid = (r: CaseRow) => r.claim === 'APPROVED' && !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
   const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const financeHome = tab === 'Payments' && !paymentFocus && !requestedRun && requestedView === 'Finance';
   const organizations = financeOrganizations(financeHome ? rows : [],
@@ -615,11 +615,18 @@ export function Operations({ simulation, monitor, position, directTest = false, 
   const integrationAudit = params.get('section') === 'integration' && !requestedRun && !params.get('claim');
   const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
   const metrics = [
-    ['Received today', String(volumes[0]), 'Claims'],
-    ['Approved unpaid', sum(outstanding), 'Payments'],
-    ['Exceptions', String(issues.length), 'Exceptions'],
-    ['Net settled', sum(rows.filter(paid)), 'Payments'],
-  ] as const;
+    {id:'received', title:'Received today', items:rows.filter(r=>r.at.startsWith(days[0]!)), cash:false},
+    {id:'unpaid', title:'Approved unpaid', items:outstanding, cash:true},
+    {id:'exceptions', title:'Exceptions', items:issues, cash:false},
+    {id:'settled', title:'Net settled', items:rows.filter(paid), cash:true},
+  ];
+  const metric = metrics.find(item=>item.id===params.get('metric'));
+  const metricValue = (item:typeof metrics[number])=>item.cash ? sum(item.items) : String(item.items.length);
+  const metricPath = (id:string, index=0) => '/operations?' + destination({
+    tab:'Overview', metric:id, ...(index ? {page:String(index+1)} : {}),
+  });
+  const lastMetricPage = Math.max(0, Math.ceil((metric?.items.length ?? 0)/12)-1);
+  const metricPage = Math.min(lastMetricPage,Math.max(0, Math.floor(Number(params.get('page')) || 1)-1));
   const visibleTabs = tabs.filter(
     (t) =>
       (t !== 'Audit' || mayAudit) &&
@@ -747,7 +754,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       {tab === 'Activity' && <Queue activity role={role} />}
       {tab === 'Overview' && (
         <>
-          <section className="panel" aria-label="Operations work queue" id="referrals">
+          {!metric && <section className="panel" aria-label="Operations work queue" id="referrals">
             <h2>Flagged for Operations{!stale && ' · ' + referrals.length}</h2>
             {stale ? <p>Refresh to verify outstanding referrals.</p> : !referrals.length
               ? <p>No referrals awaiting Operations.</p>
@@ -757,20 +764,43 @@ export function Operations({ simulation, monitor, position, directTest = false, 
                   <span className="claim-event-work">{from} · {row.type} · Run {short(row.batch)}</span>
                 </ClaimEvent>)}
               </div>}
-          </section>
-          <div className="cards">
-            {metrics.map(([label, value, to], i) => (
-              <Link className={'card tone' + [1, 0, 2, 3][i]} key={label} to={path(to)}>
+          </section>}
+          <div className="cards overview-metrics">
+            {metrics.map((item, i) => (
+              <Link className={'card tone' + [1, 0, 2, 3][i]} key={item.id} to={metricPath(item.id)}
+                aria-current={metric===item ? 'page' : undefined}>
                 <span className="tile">
                   <Icon name={i === 3 ? 'Reviewed' : i === 0 ? 'file' : 'history'} />
                 </span>
-                <span>
-                  {label}
-                  <b>{value}</b>
-                </span>
+                <span>{item.title}<b>{stale ? 'Unavailable' : metricValue(item)}</b></span>
               </Link>
             ))}
           </div>
+          {metric ? <section className="panel metric-results" aria-label={metric.title}>
+            <div className="tools">
+              <h2>{metric.title}{!stale && <> · {metric.items.length} {metric.items.length===1?'claim':'claims'}
+                {metric.cash && ' · '+metricValue(metric)}{metric.id==='received' && ' · '+days[0]+' UTC'}</>}</h2>
+              <Link className="claim-button" to={path('Overview')}>Back to overview</Link>
+            </div>
+            {stale ? <p role="alert">Refresh to verify these claims.</p> : !metric.items.length ?
+              <p>No matching claims.</p> : <>
+              {metric.items.slice(metricPage*12,metricPage*12+12).map(r=>(
+                <ClaimEvent key={r.id} row={r} at={r.at}>
+                  <span className="claim-event-title">{r.type ?? 'Invalid file'} · {metric.id==='exceptions'
+                    ? reasons(r).map(label).join(' · ') || tasksFor(r).map(t=>t.title).join(' · ') || human(r.claim)
+                    : metric.cash ? (r.returned?'Returned':r.payment==='NONE'?'Awaiting reservation':human(r.payment))
+                    : human(r.claim)}</span>
+                  <span className="claim-event-meta">Run {short(r.batch)}{r.groupName || r.coverageLabel ? ' · '+(r.groupName || r.coverageLabel) : ''}</span>
+                  {metric.cash && <span className="metric-amount">{r.amount===null?'Amount unavailable':money(r.amount)}</span>}
+                </ClaimEvent>
+              ))}
+              {lastMetricPage>0 && <nav aria-label="Claim pages" className="metric-pages">
+                {metricPage>0 && <Link className="claim-button" to={metricPath(metric.id,metricPage-1)}>Previous</Link>}
+                <span>Page {metricPage+1} of {lastMetricPage+1}</span>
+                {metricPage<lastMetricPage && <Link className="claim-button" to={metricPath(metric.id,metricPage+1)}>Next</Link>}
+              </nav>}
+            </>}
+          </section> : <>
           {monitor && <ServiceMonitor />}
           {data.processing && <Processing data={data} send={send} disabled={!can('schedule')} />}
           <div className="op-grid">
@@ -824,6 +854,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
               </Link>
             ))}
           </section>
+          </>}
         </>
       )}
       {tab === 'Files' && simulation && !focus && <MixedReceipt />}
