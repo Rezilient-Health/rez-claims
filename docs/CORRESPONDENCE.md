@@ -81,8 +81,15 @@ flowchart TD
   Check -->|Yes| Cause{Managed quarantine reason}
   Cause -->|Exact resend| Duplicate[Integration traces first submission and prior response]
   Cause -->|Reused control| Conflict[Integration compares envelopes and requests a fresh control for a changed file]
-  Duplicate --> Report[Retain rejection in report. Acknowledgment unverified]
-  Conflict --> Report
+  Duplicate --> Report[Retain rejection in report. No new claim]
+  Conflict --> Proof{TA1 rejection and test publication verified?}
+  Proof -->|No| Unknown[Integration checks source. Acknowledgment unverified]
+  Proof -->|Yes| Pickup{Separate pickup evidence matched?}
+  Pickup -->|No| Sent[Test publication only. Verify pickup before retry]
+  Pickup -->|Yes| Collected[Test pickup verified]
+  Unknown --> Report
+  Sent --> Report
+  Collected --> Report
   Caller[Verified employer call] --> Find{One assigned CLM01 and receipt?}
   Find -->|No| Hold
   Find -->|Yes| Case[Operations tracks a priority inquiry on the rejected claim position]
@@ -96,9 +103,11 @@ flowchart TD
 | --- | --- |
 | Why did processing stop? | [Managed intake](../apps/worker/src/managedTick.ts) stops before task creation on a duplicate or conflicting registration. [Rejection reporting](../packages/db/src/intakeRejections.ts) verifies the assigned archive and receipt history independently. A report row alone cannot prove that a response exists. |
 | Which response should be prepared? | The [isolated draft tool](../apps/worker/src/intakeDraft.ts) directs exact resends to the previous response. A reused control can produce a TA1 draft only under the applicable test profile. Unconfirmed rules stay with Integration. Drafting does not publish. |
-| Was anything actually sent? | [Local claim evidence](../packages/db/src/acknowledgmentEvidence.ts) verifies stored documents and publication records in its own run. The managed report has no verified response link and returns **UNVERIFIED**. Never borrow a local run's evidence, infer pickup from publication or count an employer callback as acknowledgment. |
+| Was anything actually sent? | [Local claim evidence](../packages/db/src/acknowledgmentEvidence.ts) verifies stored documents and publication records in its own run. The [managed reader](../packages/db/src/intakeTransport.ts) can verify a test TA1 rejection for a reused control. A quarantine alone returns **UNVERIFIED**. Never borrow a local run's evidence, infer pickup from publication or count an employer callback as acknowledgment. |
 | What closes the urgent case? | [Inquiry history](../packages/db/src/employerInquiries.ts) records the verified callback and outcome. The original file stays rejected. Check the new submission independently before claiming a correction succeeded. |
 
-**Pending verification.** Link any future response by environment, employer, partner, receipt, affected envelope position and content digest. Require publication evidence for a sent status and separate evidence for pickup. Keep ambiguous matches unverified. Track replacement receipts separately. Confirm partner response rules and deadlines before enabling external delivery.
+**Managed test evidence.** The trusted workspace can pin an optional `intakeEvidence` list. The [isolated transport drill](../scripts/managed-intake-proof.mjs) shows the record format. Each reference must identify one receipt, archive, active policy, unique reply control and response digest. Compare the archived TA1 to the original sender, receiver, ISA13, date and time and require rejection reason 025. Match the archived publication record to that response, employer, group, partner, position and timestamp. Pickup requires its own later or simultaneous record referencing the publication digest. A pickup mismatch preserves verified publication. A missing publication, wrong scope or ambiguous control keeps the response unverified. The drill exercises local files only. No partner acceptance is implied.
+
+**Pending verification.** Exact resends need the original response history. Group, transaction and claim responses need their own evidence. Track replacement receipts separately. Confirm partner response rules and deadlines before enabling external delivery.
 
 Regression checks cover [draft eligibility](../scripts/intake-response.test.mjs) and [receipt isolation, callbacks and unchanged report membership](../scripts/provider-review-browser.mjs).

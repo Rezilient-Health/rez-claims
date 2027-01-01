@@ -1,3 +1,4 @@
+import {exerciseTransport} from './managed-intake-proof.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { browserSandbox } from './lab-db.mjs';
@@ -242,7 +243,8 @@ await browserSandbox(async ({ url, root, db }) => {
         await board.command(agent,{...priority,reference:'SYN-URGENT02',request:{...priority.request,claim:'SYN-000000980'}});
         const conflict=(await board.inbox(agent)).inquiries[0];
         assert.equal(conflict.intake.receipt,extra[1].id);
-        await withControlBrowser(root,receipts,async(page,origin)=>{
+        await exerciseTransport({root,url,settings:{...settings,receipts:[...assignments,...extra]},files,
+          admin,report,receipt:extra[1],testUI:transport=>withControlBrowser(root,receipts,async(page,origin)=>{
           await page.goto(origin+'/operations?tab=Reference%20data');
           const calls=page.getByRole('region',{name:'Employer inquiries'});
           await calls.getByRole('button',{name:'Inquiry history'}).click();
@@ -255,6 +257,7 @@ await browserSandbox(async ({ url, root, db }) => {
           await region.getByLabel('Filter by reason').selectOption('REUSED_CONTROL');
           assert.equal(await region.getByRole('article').count(),1);
           assert.match(await region.getByRole('article').innerText(),/Control number reused/);
+          await region.getByText('Test TA1 · Pickup verified').waitFor();
           await region.getByLabel('Filter by reason').selectOption('');
           for(const width of [320,768,1440]){
             await page.setViewportSize({width,height:900});
@@ -263,7 +266,7 @@ await browserSandbox(async ({ url, root, db }) => {
             if(process.env.PROVIDER_SHOTS)await calls.screenshot({path:process.env.PROVIDER_SHOTS+'priority-'+width+'.png'});
             if(process.env.PROVIDER_SHOTS)await region.screenshot({path:process.env.PROVIDER_SHOTS+'rejected-'+width+'.png'});
           }
-        },local,'dist',{access:async()=>admin,schedule:()=>board});
+        },local,'dist',{access:async()=>admin,schedule:()=>transport})});
         await board.command(admin,{...update('CLOSE',1,conflict.id),reference:'SYN-CLOSE02'});
         assert.deepEqual(await board.intakeRejections(admin,valid),report);
         assert.equal((await db.query('SELECT count(*)::int AS n FROM local_employer_inquiries WHERE task IS NULL')).rows[0].n,6);

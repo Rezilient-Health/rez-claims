@@ -49,7 +49,12 @@ export function IntakeRejectionReport({ policy }: { policy: string }) {
             <strong>{row.reason === 'DUPLICATE' ? 'Exact resend' : 'Control number reused'}</strong>
             <small>Received {new Date(row.received).toLocaleString()} · Interchange</small>
             <small>Receipt {row.receipt}</small>
-            <small>Claim {row.claims.length===1 ? 'position' : 'positions'} {row.claims.join(', ')} · Acknowledgment unverified</small>
+            <small>Claim {row.claims.length===1 ? 'position' : 'positions'} {row.claims.join(', ')}</small>
+            {row.response ? <>
+              <strong>Test TA1 · {row.response.pickedUp?'Pickup verified':'Published · Pickup unverified'}</strong>
+              <small>Control {row.response.control} · Published {new Date(row.response.published).toLocaleString()}</small>
+              {row.response.pickedUp && <small>Test pickup {new Date(row.response.pickedUp).toLocaleString()}</small>}
+            </> : <small>Acknowledgment unverified</small>}
             <p>{row.reason === 'DUPLICATE'
               ? 'Integration checks the original receipt and response before any retry. Avoid processing a second copy.'
               : 'Integration compares both envelopes and requests a new control number for the changed file.'}</p>

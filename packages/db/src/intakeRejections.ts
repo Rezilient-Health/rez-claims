@@ -1,3 +1,4 @@
+import { intakeTransport } from './intakeTransport.js';
 import { isDeepStrictEqual } from 'node:util';
 import { IntakeRejections, type EmployeeAudit, type ProcessingPolicy } from '@rez-claims/contracts';
 import { rejectionReport, type RejectedItem } from '@rez-claims/domain';
@@ -31,6 +32,10 @@ export async function rejected(tx: Tx, ids: string[]) {
 }
 
 export async function readRejected(host: ScheduleHost, row: Receipt) {
+  return (await inspectRejected(host,row)).claims;
+}
+
+async function inspectRejected(host: ScheduleHost, row: Receipt) {
   if (!row.verified) throw Error('STALE_SOURCE');
   const bytes = await host.readVerifiedArchive(row.sha256);
   if (!bytes || BigInt(bytes.length) !== row.size) throw Error('INVALID_ARCHIVE');
@@ -38,7 +43,7 @@ export async function readRejected(host: ScheduleHost, row: Receipt) {
   if (row.conflict && controlScope(host.route, index.interchange) !== row.scope)
     throw Error('INVALID_CONTROL');
   const claims = inspectTestSubmissions(bytes);
-  return claims.map(c => index.entries[c.transaction - 1]?.format === c.form ? c : undefined);
+  return {bytes,claims:claims.map(c => index.entries[c.transaction - 1]?.format === c.form ? c : undefined)};
 }
 
 export function intakeRejections(db: PrismaClient, host: ScheduleHost,
@@ -61,6 +66,8 @@ export function intakeRejections(db: PrismaClient, host: ScheduleHost,
     const { receipts, ...scope } = before;
     const partner = host.route.sender.interchangeId;
     const items: RejectedItem[] = [];
+    const verify=intakeTransport(host,scope);
+    const responses=new Map<string,Awaited<ReturnType<typeof verify>>>();
     let withheld = 0;
     // One read per affected interchange, outside the policy lock. A missing assignment
     // never grants access to other claims in a shared file.
@@ -69,17 +76,18 @@ export function intakeRejections(db: PrismaClient, host: ScheduleHost,
       const ordinals = assigned.get(row.id)!;
       try {
         if (!row.verified || ![...ordinals.values()].includes(row.sha256)) throw Error('STALE_SOURCE');
-        const claims = await readRejected(host, row);
+        const {bytes,claims} = await inspectRejected(host, row);
         for (const [ordinal, sha] of ordinals) {
           const claim = claims[ordinal - 1];
           if (sha !== row.sha256 || !claim || claim.ordinal !== ordinal || claim.group !== scope.group) {
             withheld++;
             continue;
           }
+          if (!responses.has(row.id)) responses.set(row.id,await verify(row,bytes));
           items.push({ organization: scope.organization, group: scope.group, partner,
             receipt: row.id, level: 'INTERCHANGE', position: '1',
             reason: row.duplicate ? 'DUPLICATE' : 'REUSED_CONTROL',
-            claim: String(ordinal), acknowledgment: null });
+            claim: String(ordinal), acknowledgment: responses.get(row.id)?.response?.digest??null });
         }
       } catch {
         withheld += ordinals.size;
@@ -90,7 +98,7 @@ export function intakeRejections(db: PrismaClient, host: ScheduleHost,
     return IntakeRejections.parse({ ...scope, partner, withheld,
       rows: rejectionReport([scope], items).map(r => ({
         receipt: r.receipt, received: received.get(r.receipt), reason: r.reason, level: r.level,
-        claims: r.claims.map(Number).sort((a,b) => a-b), acknowledgment: 'UNVERIFIED',
+        claims: r.claims.map(Number).sort((a,b) => a-b), ...responses.get(r.receipt),
       })),
     });
   };

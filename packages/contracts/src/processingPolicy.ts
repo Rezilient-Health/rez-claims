@@ -547,10 +547,19 @@ const snapshot = z.strictObject({
     })
     .optional(),
 });
+// Read-only test transport receipts pinned by the workspace administrator.
+// Response and pickup evidence are independent of processing assignments.
+const TestIntakeEvidence = z.strictObject({
+  receipt:z.uuid(), archive:fingerprint, policy:fingerprint,
+  control:z.string().regex(/^\d{9}$/), response:fingerprint,
+  generated:z.iso.datetime(), published:z.iso.datetime(), publication:fingerprint,
+  pickup:z.strictObject({at:z.iso.datetime(),digest:fingerprint}).optional(),
+});
 export const ManagedSettings = z
   .strictObject({
     finance: FinanceHost.optional(),
     testMailbox: TestMailbox.optional(),
+    intakeEvidence: z.array(TestIntakeEvidence).max(10000).optional(),
     profiles: z.array(ProcessingPolicy).min(1),
     guidance: PricingGuide.optional().catch(undefined),
     receipts: z.array(
@@ -665,7 +674,11 @@ export const IntakeRejections = z.strictObject({
     reason: z.enum(['DUPLICATE', 'REUSED_CONTROL']),
     level: z.literal('INTERCHANGE'),
     claims: z.array(z.int().positive()).nonempty(),
-    acknowledgment: z.literal('UNVERIFIED'),
+    acknowledgment: z.enum(['UNVERIFIED','TEST_PUBLISHED','TEST_PICKED_UP']),
+    response: z.strictObject({
+      control:z.string().regex(/^\d{9}$/), digest:fingerprint, published:z.iso.datetime(),
+      pickedUp:z.iso.datetime().optional(),
+    }).optional(),
   })),
 });
 export type IntakeRejections = z.infer<typeof IntakeRejections>;

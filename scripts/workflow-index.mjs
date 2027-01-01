@@ -13,7 +13,7 @@ const implementations = {
   exchange: ['worker/mixedReceipt', 'worker/testDelivery'],
   platform: ['worker/index', 'worker/managedTick'],
   'claim-disposition': ['domain/disposition', 'worker/dispositionWire'],
-  intake: ['domain/intake', 'worker/intakeDraft', 'db/intakeRejections', 'web/IntakeRejections'],
+  intake: ['domain/intake', 'worker/intakeDraft', 'db/intakeTransport', 'db/intakeRejections', 'web/IntakeRejections'],
   duplicates: ['db/duplicateEvidence', 'web/DuplicateReview'],
   'benefit-comparison': ['domain/benefitLab'],
   enrollment: ['db/enrollmentHistory'],
@@ -62,7 +62,7 @@ export function workflowIndex(items) {
     if (!implementations[id]?.length) throw Error('Missing implementation for ' + id);
     const rows = decisions.filter(d => d.workflow.id === id);
     const checks = rows.map(d => link(posix.normalize('scripts/' + d.suite)));
-    if (id === 'intake') checks.push(link('scripts/provider-review-browser.mjs'), link('scripts/intake-response.test.mjs'));
+    if (id === 'intake') checks.push(link('scripts/provider-review-browser.mjs'), link('scripts/intake-response.test.mjs'), link('scripts/managed-intake-proof.mjs'));
     if (id === 'platform') checks.push(link('scripts/managed-processing.mjs'));
     if (id === 'claim-disposition') checks.push(link('scripts/disposition-response.test.mjs'));
     if (!checks.length) throw Error('Missing checks for ' + id);

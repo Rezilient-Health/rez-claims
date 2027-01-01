@@ -35,6 +35,11 @@ REPORT -->|No| WITHHELD[Show withheld count only. Operations verifies source]
 REPORT -->|Yes| GROUPED[Group by employer, partner, receipt, level, position and cause]
 GROUPED -->|Exact resend| RESEND[Integration checks original processing. No second claim]
 GROUPED -->|Reused control| REUSED[Integration verifies the changed file needs a new control]
+REUSED --> PROOF{Managed test TA1 rejection matches source and publication record?}
+PROOF -->|No| UNKNOWN[Integration verifies response. No blind retry]
+PROOF -->|Yes| PICKUP{Separate test pickup matches publication and time?}
+PICKUP -->|No| PUBLISHED[Show test publication. Integration checks pickup]
+PICKUP -->|Yes| COLLECTED[Show verified test pickup. Original stays rejected]
 C -->|No| D[Quarantine and record rejection]
 D --> RJ{Integration checks original receipt and rejection}
 RJ -->|Exact duplicate| DUPCHECK[Keep rejected. Refer disputed evidence internally]
