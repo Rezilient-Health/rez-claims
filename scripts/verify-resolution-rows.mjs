@@ -14,6 +14,7 @@ async function read(path,schema) {
 }
 const {rows} = await read('operations', Overview);
 assert.ok(rows.length);
+assert.equal(new Set(rows.map(row=>row.id)).size,rows.length,'Duplicate queue entries');
 const runs = Map.groupBy(rows,r=>r.batch);
 const issues = new Map();
 let verified=0;
@@ -21,9 +22,23 @@ const tasks = new Set();
 for (const [batch,group] of runs) {
   const [detail] = await read('local-runs?batch='+batch,LocalRuns);
   assert.equal(detail.id,batch);
+  assert.equal(detail.claims.length,group.length,'Mismatch between run and queue counts');
   for (const row of group) {
     const c=detail.claims.find(c=>c.id===row.id);
     assert.ok(c,'Missing claim detail');
+    const history=c.exchangeReferrals??[];
+    assert.ok(JSON.stringify(row.exchangeReferrals??[])===JSON.stringify(history),
+      'Queue and detail referral histories differ');
+    assert.equal(new Set(history.map(r=>r.audit)).size,history.length,'Repeated referral event');
+    for (const [i,finding] of history.entries()) {
+      if (!finding.finding) continue;
+      const [reply,request]=history.slice(i+1).filter(r=>r.issue===finding.issue &&
+        r.version===finding.version && r.receipt===finding.receipt && r.document===finding.document);
+      assert.equal(reply?.stage,'RECEIVED');
+      assert.equal(request?.stage,'REQUESTED');
+      assert.ok(request.reference && reply.reference,'Missing reply correlation');
+      assert.equal(finding.stage,finding.finding==='MATCHED'?'OPERATIONS':'LEAD');
+    }
     const blocked=detail.reservationGroups?.some(g=>!g.verified &&
       (g.observed.includes(c.id)||g.items.some(item=>item.id===c.id)));
     const actual=claimTasks(c,blocked,localLedgerHold(c,detail));

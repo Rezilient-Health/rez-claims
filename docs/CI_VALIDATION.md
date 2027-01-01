@@ -21,3 +21,27 @@ Feature pushes without a PR no longer start validation. Updating a PR cancels it
 ## Measuring usage
 
 [Sample full run](https://github.com/Rezilient-Health/rez-claims/actions/runs/50556389710) took about 20 minutes across timed steps. Compare comparable runs using Actions job durations and check billed usage separately. Canceled runs can consume minutes before cancellation.
+
+## Local escalation and resolution checks
+
+Run these browser checks against a fresh workspace build using the disposable test database harness. They exercise synthetic operator roles and leave existing Operations records alone. Run them locally before the phase PR. They do not add hosted CI jobs.
+
+| Command | Required result |
+| --- | --- |
+| `node scripts/exchange-referral-browser.mjs` | Verify rejected controls, unavailable assistance, request and reply references, disputed replies, stale handoffs, Operations ownership, restored evidence and unchanged payment history. |
+| `node scripts/manual-roles-browser.mjs` | Check the available actions for Claims Review, Benefits, Pricing, Finance, Integration and read-only access. |
+| `node scripts/specialist-return-browser.mjs` | Retain edits after a decline or lost response. Require explicit return evidence and preserve the policy hold. |
+| `node scripts/roster-freshness-browser.mjs` and `node scripts/roster-reply-browser.mjs` | Recheck dated evidence and hold expired or conflicting entries through concurrent reviews. |
+| `node scripts/plan-rule-browser.mjs` | Exercise both internal confirmation paths and keep the claim held after the specialist returns it. |
+| `node scripts/reservation-referral-browser.mjs` | Disallow payout with conflicting reservation evidence. Verify role restrictions, referral, lead review and recovery. |
+| `node scripts/bank-review-browser.mjs` | Check Finance actions against payment evidence, return history and reconciliation requirements. |
+
+For manual-only coverage, build to a separate temporary directory so the normal preview stays available.
+
+```sh
+manual_dir=$(mktemp -d)
+(cd apps/web && VITE_CLAIMS_ASSISTANCE=off ../../node_modules/.bin/vite build --outDir "$manual_dir") &&
+  CLAIMS_MANUAL_DIST="$manual_dir" node scripts/manual-roles-browser.mjs
+```
+
+A stored preference for assistance must leave the manual workflow usable with the policy disabled. Verify on supported devices before employee acceptance.
