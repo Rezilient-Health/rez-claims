@@ -1,3 +1,4 @@
+import { findings } from './LedgerFindings.js';
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import {
@@ -164,7 +165,8 @@ export function TransactionHistory({
                   Transaction {t.id.slice(0, 8).toUpperCase()}
                   {t.attribution === 'historical-route' ? ' · Historical route' : ''}
                   {t.reconstructed ? ' · Reconstructed' : ''}
-                  {t.discrepancy ? ' · Review ledger' : ''}
+                  {t.gaps?.length ? ' · ' + t.gaps.map(gap => findings[gap].label).join(' · ')
+                    : t.discrepancy ? ' · Review ledger' : ''}
                 </span>
                 <span className="metric-amount">{money(t.cents)}</span>
               </ClaimEvent>

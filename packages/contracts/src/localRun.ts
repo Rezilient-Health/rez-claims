@@ -387,6 +387,9 @@ export type AcknowledgmentProblem = z.infer<typeof AcknowledgmentProblem>;
 
 export const ReplayIssue = z.enum(['UNVERIFIED', 'CONFLICT']);
 const cents = z.int().nonnegative();
+export const LedgerGap = z.enum(['SETTLEMENT_REFERENCE', 'SHORTFALL_ACTOR']);
+export type LedgerGap = z.infer<typeof LedgerGap>;
+
 export const LocalLedger = z.strictObject({
   entries: z.int().nonnegative(),
   reconstructed: z.int().nonnegative(),
@@ -398,9 +401,15 @@ export const LocalLedger = z.strictObject({
     kind: z.enum(['FUNDING_RECEIVED', 'PAYMENT_RESERVED', 'PAYMENT_INITIATED',
       'PAYMENT_SETTLED', 'PAYMENT_RETURNED']),
     claim: z.uuid().nullable(),
+    gap: LedgerGap.optional(),
   })),
 });
 export type LocalLedger = z.infer<typeof LocalLedger>;
+
+export function ledgerGaps(ledger: LocalLedger | null | undefined, id: string) {
+  return [...new Set(ledger?.issues.flatMap(issue =>
+    issue.gap && (!issue.claim || issue.claim === id) ? [issue.gap] : []))];
+}
 
 // Funding and unscoped discrepancies affect all claims. An identified posting
 // dispute should not hide independent evidence for another claim.

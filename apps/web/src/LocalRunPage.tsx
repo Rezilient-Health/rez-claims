@@ -1,4 +1,5 @@
-import { confirmedReviewWrite, localFundingExample } from '@rez-claims/contracts';
+import { LedgerFindings } from './LedgerFindings.js';
+import { ledgerGaps, confirmedReviewWrite, localFundingExample } from '@rez-claims/contracts';
 import { initialZeroReview, needsZeroDecision, ZeroPayment } from './ZeroPayment.js';
 import { ClaimAnalysis } from './ReceiptExplorer.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
@@ -1001,6 +1002,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                     aria-label="Claim actions"
                     className={'next-step ' + (c.approvalAuditIssue || traceBlocked(batch,c.id) || rejection ? 'audit-step' : journey(c, batch).paused ? 'caution' : '')}
                   >
+                    <LedgerFindings gaps={ledgerGaps(batch.ledger, c.id)} />
                     {c.approvalAuditIssue ? <ApprovalReview batch={batch.id}
                       key={[c.id, c.version, role, c.auditReferredAt, approvalRoute(c)?.audit].join('/')}
                       route={c.exchangeReferrals && !batch.s3Demo && (role==='admin' || role==='sandbox')

@@ -4,7 +4,7 @@ import { PlanStep, SupportStep } from './planRule.js';
 import { EmployerGroupName, employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
-import { ExchangeReferral, serviceWorkKinds, PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, PatientLinkProblem, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
+import { LedgerGap, ExchangeReferral, serviceWorkKinds, PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, PatientLinkProblem, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum([
   'sandbox',
   'reviewer',
@@ -184,6 +184,7 @@ export const Overview = z.object({
     kind: z.enum(['PAYMENT_RESERVED','PAYMENT_INITIATED','PAYMENT_SETTLED','PAYMENT_RETURNED']),
     adapter:z.string().nullable(), receipt:z.uuid().nullable(), schedule:z.uuid().nullable(), connection:z.uuid().nullable(), remittance:z.uuid().nullable(),
     cents: z.int().positive(), bankReference: z.uuid().nullable(), reconstructed: z.boolean(),
+    gaps: z.array(LedgerGap).optional(),
     discrepancy: z.boolean(), attribution: z.enum(['route','historical-route','coverage','unknown','legacy']),
     organization: z.string().nullable(), groupId: z.string().nullable(),
     groupName: z.string().nullable(), payer: z.string().nullable(),

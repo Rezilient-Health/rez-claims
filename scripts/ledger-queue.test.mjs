@@ -192,3 +192,15 @@ test('organization and UTC date filters keep each payment stage and net only mon
   assert.equal(TransactionQuery.safeParse({...q,from:'2027-01-01'}).success,false);
   assert.equal(transactionOwner({}).key,'unassigned');
 });
+
+import { ledgerGaps } from '@rez-claims/contracts';
+test('ledger evidence separates claim settlement from shared funding problems', () => {
+  const ledger = { issues: [
+    {claim:'one', kind:'PAYMENT_SETTLED', gap:'SETTLEMENT_REFERENCE'},
+    {claim:null, kind:'FUNDING_RECEIVED', gap:'SHORTFALL_ACTOR'},
+    {claim:'two', kind:'PAYMENT_RESERVED'},
+  ] };
+  assert.deepEqual(ledgerGaps(ledger,'one'), ['SETTLEMENT_REFERENCE','SHORTFALL_ACTOR']);
+  assert.deepEqual(ledgerGaps(ledger,'two'), ['SHORTFALL_ACTOR']);
+  assert.deepEqual(ledgerGaps(null,'one'), []);
+});

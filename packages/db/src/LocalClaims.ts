@@ -24,7 +24,7 @@ import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { changedSource, changedSources, replayChecks, requireOriginalSubmission, type ReplayCheck } from './originalSubmission.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
-import { claimLedgerIssue, escalationTiming, reviewerReturn, type RegistryQuery } from '@rez-claims/contracts';
+import { ledgerGaps, claimLedgerIssue, escalationTiming, reviewerReturn, type RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkFindings, patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
@@ -2163,7 +2163,7 @@ export function createLocalClaims(
       return Overview.parse({
         transactions: transactions?.map(t => {
           const ledger = ledgers.get(t.batch);
-          return !ledger?.balances || ledger.issues.length ? {...t, discrepancy:true} : t;
+          return !ledger?.balances || ledger.issues.length ? {...t, discrepancy:true, gaps: ledgerGaps(ledger, t.claim)} : t;
         }),
         processing: {
           ...processing,
