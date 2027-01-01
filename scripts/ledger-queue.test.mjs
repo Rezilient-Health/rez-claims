@@ -255,3 +255,18 @@ test('Finance records count each approved claim once and isolate disputed settle
   assert.equal(journalStages([rows[3]],[])[0].stage,'review');
   assert.equal(journalStages([{...rows[2],claim:'REJECTED'}],entries).length,0);
 });
+
+test('closing a duplicate review requires the current rejected claim and the same verified prior receipt link',()=>{
+  const row={...claim,claim:'REJECTED',payment:'NONE',remit:'NONE',docs:[],reasons:['EXACT_DUPLICATE'],
+    receipt:'receipt',version:3,duplicateOf:'original',exchangeReferrals:[{
+      issue:'REJECTION',stage:'DUPLICATE_CONFIRMED',receipt:'receipt',version:3,document:null,priorClaim:'original'
+    }]};
+  assert.deepEqual(claimTasks(row),[{stage:'Complete',team:null,title:'Duplicate review complete'}]);
+  for(const change of [{receipt:'other'},{version:4},{duplicateOf:undefined},{duplicateOf:'other'},
+    {payment:'RESERVED'},{reasons:['REUSED_CONTROL']},{submissionIssue:true},{acknowledgmentIssue:true},
+    {referenceIssues:['SUBMISSION_MISMATCH']},{remit:'SENT'},{docs:[{kind:'835',state:'Sent'}]}]){
+    const [task]=claimTasks({...row,...change});
+    assert.equal(task.team,'admin',JSON.stringify(change));
+    assert.notEqual(task.stage,'Complete');
+  }
+});

@@ -139,6 +139,9 @@ function workflowTasks(
   }
   if (docs.some((d) => d.kind !== '835' && d.state === 'Failed'))
     return [task('Intake', 'admin', 'Review failed delivery')];
+  if (duplicateClosed(c)) return [task('Complete', null, 'Duplicate review complete')];
+  if (c.claim==='REJECTED' && exchangeReview(c,'Review rejection')?.current?.stage==='DUPLICATE_CONFIRMED')
+    return [task('Review','admin','Verify claim evidence')];
   if (c.claim === 'REJECTED') return [task('Intake', 'admin', 'Review rejection')];
   if (docs.some((d) => d.kind !== '835' && d.state === 'Queued'))
     return [task('Intake', 'automation', 'Publish acknowledgments')];
@@ -361,9 +364,18 @@ export const issueName = {
   REJECTION:'837 rejection', RESERVATION:'Reservation evidence', APPROVAL:'Approval audit', SOURCE:'Original 837', INTAKE:'Intake acknowledgment', ACCEPTANCE:'835 acceptance',
 };
 export const referralStatus = {
-  AUDIT_ADMIN:'Audit administrator review', OPERATIONS:'Operations review', LEAD:'Operations lead review',
+  DUPLICATE_CONFIRMED:'Duplicate review complete', AUDIT_ADMIN:'Audit administrator review', OPERATIONS:'Operations review', LEAD:'Operations lead review',
   INTEGRATION:'Integration follow-up', REQUESTED:'Awaiting FinThrive', RECEIVED:'Response to verify',
 };
+
+export function duplicateClosed(row:Row) {
+  if (row.claim!=='REJECTED' || row.payment!=='NONE' || row.remit!=='NONE' || !row.duplicateOf ||
+    ('documents' in row ? row.documents : row.docs).some(d=>d.kind==='835') ||
+    row.reasons.length!==1 || row.reasons[0]!=='EXACT_DUPLICATE' || row.submissionIssue ||
+    row.referenceIssues?.length || row.acknowledgmentIssue || row.comparisonIssue) return false;
+  const last=exchangeReview(row,'Review rejection')?.current;
+  return last?.stage==='DUPLICATE_CONFIRMED' && last.priorClaim===row.duplicateOf;
+}
 
 export function approvalRoute(row:Row) {
   return row.exchangeReferrals?.find(r=>r.issue==='APPROVAL' && r.receipt===row.receipt && r.version===row.version);

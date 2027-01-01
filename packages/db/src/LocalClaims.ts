@@ -2278,6 +2278,7 @@ export function createLocalClaims(
                 !duplicates.issues.has(c.id) && !revokedByBatch.get(b.id)?.some((r) => r.role === 'reviewer')
                 ? { reassessmentPending: true } : {}),
               ...(disputes.has(c.id) ? { comparisonIssue: true } : {}),
+              ...(duplicates.links.has(c.id) ? { duplicateOf: duplicates.links.get(c.id)! } : {}),
               ...(referrals.has(c.id) ? { exchangeReferrals: referrals.get(c.id)! } : {}),
               ...(auditReferrals.has(c.id) ? { auditReferredAt: auditReferrals.get(c.id)! } : {}),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),

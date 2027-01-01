@@ -11,6 +11,11 @@ U -->|No| B{Same reference, patient, provider, dates and submitted terms?}
 B -->|Yes| PARTY{Patient, subscriber and relationship evidence unchanged?}
 PARTY -->|No| P
 PARTY -->|Yes| C[Reject duplicate and preserve original]
+C --> CHECK{Exact duplicate with matching source, prior claim and published responses?}
+CHECK -->|Verified| CONFIRM[Compare both submissions and confirm the finding]
+CONFIRM --> DONE[Close review only. Preserve rejection without payment or 835]
+DONE -->|Evidence changed| INVALID
+CHECK -->|Disputed| INVALID
 B -->|No| D{Same member and billing provider with a reused reference or matching dated services?}
 D -->|No| E[Continue review]
 D -->|Yes| PAIR[Hold even if dates changed. Prefer a dated reference or matching encounter over a date-only change]

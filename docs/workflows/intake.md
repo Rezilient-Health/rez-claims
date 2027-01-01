@@ -33,7 +33,9 @@ BA -->|Source changed or duplicate| BC[Quarantine reference for Operations revie
 C -->|No| D[Quarantine and record rejection]
 D --> RJ{Integration checks original receipt and rejection}
 RJ -->|Exact duplicate| DUPCHECK[Keep rejected. Refer disputed evidence internally]
-RJ -->|Invalid header or reused control| EXT[Record secure FinThrive request reference. No automatic send]
+RJ -->|Invalid header or reused control| ROUTE{Escalate by finding}
+ROUTE -->|Unclear records| OPSCHECK
+ROUTE -->|Confirmed correction| EXT[Prepare FinThrive draft. Record reference only after secure contact]
 RJ -->|Evidence disputed| OPSCHECK[Operations verifies original records]
 DUPCHECK -->|Disputed| OPSCHECK
 EXT -->|Reply reference| OPSCHECK

@@ -1,5 +1,5 @@
 import { StripeSummary } from './StripeSummary.js';
-import { approvalRoute, exchangeReview, issueName, referralStatus } from './claimTasks.js';
+import { duplicateClosed, approvalRoute, exchangeReview, issueName, referralStatus } from './claimTasks.js';
 import { TransactionHistory } from './TransactionHistory.js';
 import { transactionOwner, financeOrganizations } from '@rez-claims/contracts';
 import { FinanceSelection } from './FinanceSelection.js';
@@ -499,7 +499,7 @@ export function Operations({ simulation, monitor, position, directTest = false, 
       row.pendingReply || row.serviceWork || row.responseIssue ||
       row.acknowledgmentIssue ||
       row.referenceIssues?.length ||
-      exception(row),
+      (!duplicateClosed(row) && exception(row)),
   );
   const age = (r: CaseRow) => Math.max(0, Math.floor((Date.now() - Date.parse(r.at)) / 3600000));
   const days = Array.from({ length: 7 }, (_, i) =>

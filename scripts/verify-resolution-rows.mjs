@@ -35,6 +35,16 @@ for (const [batch,group] of runs) {
     assert.ok(actual.length);
     for (const t of actual) {
       tasks.add(t.team+' · '+t.title);
+      if (t.stage==='Complete' && t.title==='Duplicate review complete') {
+        assert.equal(c.claim,'REJECTED');
+        assert.deepEqual(c.reasons,['EXACT_DUPLICATE']);
+        assert.ok(c.duplicateOf && c.duplicateOf===row.duplicateOf);
+        assert.equal(c.exchangeReferrals.find(r=>r.issue==='REJECTION').priorClaim,c.duplicateOf);
+        assert.equal(c.payment,'NONE');
+        assert.equal(c.remit,'NONE');
+        assert.ok(!c.documents.some(d=>d.kind==='835'));
+        continue;
+      }
       if (t.stage==='Complete') {assert.equal(c.payment,'RECONCILED');continue;}
       assert.ok(t.team);
       const paths=recoveryPaths(t,c.reasons);

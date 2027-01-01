@@ -262,6 +262,7 @@ export const Overview = z.object({
       reassessmentPending: z.boolean().optional(),
       comparisonIssue: z.boolean().optional(),
       approvalAuditIssue: z.boolean().optional(),
+      duplicateOf: z.uuid().optional(),
       exchangeReferrals: z.array(ExchangeReferral).optional(),
       auditReferredAt: z.iso.datetime().optional(),
       ledgerIssue: z.boolean().optional(),

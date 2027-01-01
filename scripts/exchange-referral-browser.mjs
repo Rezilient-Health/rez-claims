@@ -36,7 +36,21 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
     await assert.rejects(store.command({...reject,reference:undefined},'admin'),/STALE/);
     await assert.rejects(store.command({...cmd,issue:'REJECTION'},'admin'),/STALE/);
     await click('Review exception');
-    await click('Record external request');
+    assert.equal(await page.getByText('Open exception records').count(),0);
+    assert.equal(await page.getByText('Flag for Operations').count(),0);
+    await page.getByText(/Could not verify a unique earlier file/).waitFor();
+    await page.getByRole('button',{name:'Escalate to Operations',exact:true}).waitFor();
+    await assert.rejects(store.command(reject,'admin'),/STALE/);
+    await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1',[id,saved.canonical]);
+    await page.reload();
+    await click('Review exception');
+    await page.getByText('Same ISA13 · 000000001',{exact:true}).waitFor();
+    await click('Escalate');
+    const finding=page.getByLabel('What did you verify?');
+    await finding.selectOption('OPERATIONS');
+    await page.getByRole('button',{name:'Send to Operations'}).waitFor();
+    await finding.selectOption('REQUESTED');
+    await page.getByLabel('Draft for FinThrive').waitFor();
     const request=page.getByRole('article',{name:'Evidence handoff'});
     await request.getByLabel('Secure correspondence reference').fill('CASE-837');
     for(const width of [1360,768,375]){
@@ -45,7 +59,7 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
       assert.ok(await request.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
       if(process.env.CLAIMS_UI_CAPTURE) await request.screenshot({path:'/private/tmp/rejected-'+width+'.png'});
     }
-    await request.getByRole('button',{name:'Confirm handoff'}).click();
+    await request.getByRole('button',{name:'Record sent request'}).click();
     await page.getByText('Awaiting FinThrive',{exact:true}).first().waitFor();
     await assert.rejects(store.command(reject,'admin'),/STALE/);
     const lookup=async scenario=>(await store.list(undefined,batch))[0].claims.find(c=>c.scenario===scenario);
@@ -64,6 +78,7 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
       else await store.command(action,'admin');
     }
     await page.setViewportSize({width:1360,height:850});
+    await lab.db.query(`UPDATE local_claims SET canonical=jsonb_set(canonical,'{lines,0,units}','"9"') WHERE id=$1`,[id]);
     await page.goto(origin+'/runs?batch='+batch+'&claim='+id);
     await click('Resolution paths');
     await click('Flag for Operations');
@@ -114,7 +129,49 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
   const ack=original.documents.find(d=>d.kind==='277CA');
   const {rows:[prior]}=await lab.db.query('SELECT sha256 FROM local_documents WHERE id=$1',[ack.id]);
   const setDigest=value=>lab.db.query('UPDATE local_documents SET sha256=$2 WHERE id=$1',[ack.id,value]);
+  const duplicate=async()=> (await store.list(undefined,batch))[0].claims.find(c=>c.scenario==='exact-duplicate');
+  const before=await duplicate();
+  assert.equal(before.duplicateOf,id);
+  const close={...cmd,id:before.id,receipt:before.receipt,version:before.version,issue:'REJECTION',
+    stage:'DUPLICATE_CONFIRMED',priorClaim:id};
+  await assert.rejects(store.command(close,'finance'),/ROLE_DENIED/);
+  for(const change of [{priorClaim:randomUUID()},{priorClaim:undefined},{stage:'OPERATIONS'}])
+    await assert.rejects(store.command({...close,...change},'admin'),/STALE/);
   await setDigest('0'.repeat(64));
+  await assert.rejects(store.command(close,'admin'),/STALE/);
+  await setDigest(prior.sha256);
+  await withControlBrowser(lab.root,undefined,async(page,origin)=>{
+    const button=name=>page.getByRole('button',{name,exact:true});
+    await page.goto(origin+'/runs?batch='+batch+'&claim='+before.id);
+    await button('Review exception').click();
+    await button('Confirm exact duplicate').click();
+    const panel=page.getByRole('article',{name:'Evidence handoff'});
+    const confirm=button('Close duplicate review');
+    assert.ok(await confirm.isDisabled());
+    await panel.getByRole('checkbox').check();
+    for(const width of [1360,768,375]){
+      await page.setViewportSize({width,height:840});
+      await panel.scrollIntoViewIfNeeded();
+      assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      assert.ok(await panel.locator('.encounter-check').evaluate(el=>Math.abs(el.firstElementChild.getBoundingClientRect().top-el.lastElementChild.getBoundingClientRect().top)<5));
+      if(process.env.CLAIMS_UI_CAPTURE)await panel.screenshot({path:'/private/tmp/duplicate518-'+width+'.png'});
+    }
+    await confirm.click();
+    await page.getByRole('heading',{name:'Duplicate review complete'}).waitFor();
+    await page.reload();
+    await page.getByRole('heading',{name:'Duplicate review complete'}).waitFor();
+    assert.equal(await button('Review exception').count(),0);
+  },store);
+  const queueDuplicate=async()=> (await store.overview()).rows.find(r=>r.id===before.id);
+  assert.equal(claimTasks(await queueDuplicate())[0].stage,'Complete');
+  const closedDuplicate=await duplicate();
+  assert.deepEqual({...closedDuplicate,exchangeReferrals:[]},before);
+  assert.equal(closedDuplicate.exchangeReferrals[0].priorClaim,id);
+  assert.equal(claimTasks(closedDuplicate)[0].stage,'Complete');
+  await assert.rejects(store.command(close,'admin'),/STALE/);
+  await setDigest('0'.repeat(64));
+  assert.notEqual(claimTasks(await queueDuplicate())[0].stage,'Complete');
+  assert.notEqual(claimTasks(await duplicate())[0].stage,'Complete');
   const intake={...cmd,issue:'INTAKE'};
   await store.command(intake,'admin');
   assert.ok(claimTasks(await current()).some(t=>t.operationsReferral && t.title==='Verify acknowledgment'));

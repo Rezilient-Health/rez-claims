@@ -1,9 +1,11 @@
-import { ExchangeReferral, referralSteps, rejectionSteps, type LocalCommand } from '@rez-claims/contracts';
+import { CanonicalClaim, ExchangeReferral, referralSteps, rejectionSteps, type LocalCommand } from '@rez-claims/contracts';
 import { Prisma } from './generated/prisma/client.js';
 import { reservationGroups } from './reservationGroups.js';
 import { bankFindings } from './bankEvidence.js';
 import { responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues } from './acknowledgmentEvidence.js';
+import { duplicateChecks } from './duplicateEvidence.js';
+import { patientLinkIssues } from './patientLinkIssues.js';
 import { changedSources } from './originalSubmission.js';
 
 type Tx = Prisma.TransactionClient;
@@ -15,13 +17,13 @@ export async function exchangeHistory(tx: Tx, ids?: string[]) {
   const rows = await tx.$queryRaw<(Omit<ExchangeReferral,'at'|'reference'> & {
     claim_id:string; at:Date; reference:string|null;
   })[]>`SELECT r.claim_id,r.audit,r.issue,r.stage,r.receipt,r.revision AS version,
-        r.document,r.reference,a.at
+        r.document,r.reference,r.prior_claim AS "priorClaim",a.at
     FROM local_exchange_referrals r JOIN audit_events a ON a.id=r.audit
     ${ids ? Prisma.sql`WHERE r.claim_id=ANY(${ids}::uuid[])` : Prisma.empty}
     ORDER BY r.seq DESC`;
   for (const {claim_id, at, reference,...row} of rows) {
     const history = result.get(claim_id) ?? [];
-    history.push(ExchangeReferral.parse({...row,at:at.toISOString(),reference:reference ?? undefined}));
+    history.push(ExchangeReferral.parse({...row,priorClaim:row.priorClaim ?? undefined,at:at.toISOString(),reference:reference ?? undefined}));
     result.set(claim_id, history);
   }
   return result;
@@ -58,12 +60,35 @@ export async function recordReferral(tx:Tx, cmd:Command, batch:string,
     : referralSteps(last?.stage).includes(stage);
   if ((last?.audit ?? null)!==previous || !allowed ||
       (stage==='REQUESTED' || stage==='RECEIVED') !== !!reference) throw Error('STALE');
+  if (stage==='REQUESTED' && rejected?.reasons.includes('REUSED_CONTROL')) {
+    const files=await tx.local_claims.findMany({where:{batch_id:batch},
+      select:{id:true,receipt_id:true,canonical:true,events:{orderBy:{revision:'asc'},take:1,select:{at:true}}}});
+    const submissions=files.map(f=>({id:f.id,receipt:f.receipt_id,at:f.events[0]?.at,
+      source:CanonicalClaim.safeParse(f.canonical).data?.source}));
+    const current=submissions.find(f=>f.id===id);
+    if (!current?.source || !current.at) throw Error('STALE');
+    const earlier=submissions.filter(f=>f.at && f.at<current.at! &&
+      f.source?.interchange===current.source!.interchange);
+    const prior=earlier[0];
+    if (earlier.length!==1 || !prior?.source || prior.receipt===receipt ||
+        prior.source.sha256===current.source.sha256 || (await changedSources(tx,batch,[prior.id])).has(prior.id))
+      throw Error('STALE');
+  }
+  if (stage==='DUPLICATE_CONFIRMED') {
+    if (!rejected || !cmd.priorClaim || rejected.reasons.length!==1 || rejected.reasons[0]!=='EXACT_DUPLICATE')
+      throw Error('STALE');
+    const patients=await patientLinkIssues(tx,[batch]);
+    const responses=await acknowledgmentIssues(tx,[batch]);
+    const pairs=await duplicateChecks(tx,patients,responses,[batch]);
+    if (pairs.links.get(id)!==cmd.priorClaim || (await changedSources(tx,batch,[cmd.priorClaim])).has(cmd.priorClaim))
+      throw Error('STALE');
+  } else if(cmd.priorClaim!==undefined) throw Error('STALE');
   const audit = await tx.audit_events.create({data:{
     ...employee,actor:finance ? 'simulated finance' : 'simulated operations',entity:'local_claim',entity_id:id,
     action:'EXCHANGE_'+issue+'_'+stage,
   }});
   await tx.$executeRaw`INSERT INTO local_exchange_referrals
-    (audit,claim_id,receipt,revision,document,issue,stage,previous,reference)
+    (audit,claim_id,receipt,revision,document,issue,stage,previous,reference,prior_claim)
     VALUES (${audit.id}::uuid,${id}::uuid,${receipt}::uuid,${version},${document}::uuid,
-      ${issue},${stage},${previous}::uuid,${reference ?? null})`;
+      ${issue},${stage},${previous}::uuid,${reference ?? null},${cmd.priorClaim ?? null}::uuid)`;
 }

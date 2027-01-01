@@ -1092,7 +1092,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         Available funds · <b>{money(balances.available)}</b>
                       </p>
                     )}
-                    {!manualZero && c.reasons.length > 0 && (
+                    {!manualZero && (c.claim!=='REJECTED' || !journey(c,batch).finished) && c.reasons.length > 0 && (
                       <aside>
                         {c.reasons.map((r) => (
                           <div key={r}>
@@ -1382,8 +1382,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                           pending:mutation.isPending || query.isError || session.isError,
                           failed:attempted?.action==='refer_exchange' && attempted.id===c.id && !!commandError,
                         } : undefined}
-                        review={{href:'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id,
-                          assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
+                        review={{claims:batch.claims, assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
                     ) : ((pricingRecovery && operations && !manualZero && c.claim === 'HELD' && !c.escalated) ||
                       (c.responseIssue ? (remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance' ? finance : operations)
                         : operations && c.remit === 'REJECTED')) && (

@@ -1,5 +1,5 @@
 import { patientLinkGuidance } from './PatientLinkEvidence.js';
-import { localLedgerHold, exchangeReview } from './claimTasks.js';
+import { localLedgerHold, exchangeReview, duplicateClosed } from './claimTasks.js';
 import { payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import { traceBlocked } from './ReservationGroups.js';
@@ -79,6 +79,10 @@ export function journey(c: Claim, b: Batch) {
     ...(b.trigger === 'SETTLEMENT' ? [] : [settle]),
     ['Reconcile', finished],
   ];
+  if (duplicateClosed(c) && !blocked && !failed && !c.bankIssue && !c.approvalAuditIssue)
+    return {steps:[...steps.slice(0,2),['Duplicate confirmed',true] as const],current:-1,
+      title:'Duplicate review complete',next:'The duplicate remains rejected. No payment or 835 is due for this submission.',
+      finished:true,paused:false};
   const current = steps.findIndex((x) => !x[1]);
   const reason = c.reasons[0] ?? '';
   function guide(): [string, string] {

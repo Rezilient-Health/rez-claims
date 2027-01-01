@@ -2,7 +2,6 @@ import { exchangeReview } from './claimTasks.js';
 import { ExchangeHandoff, type Handoff } from './ExchangeHandoff.js';
 import { Link } from 'react-router-dom';
 import guidance from './auditGuidance.json';
-import vocabulary from './reviewVocabulary.json';
 import { label, notes } from './ReviewReason.js';
 import { Drawer } from '@mui/material';
 import { useState } from 'react';
@@ -11,6 +10,30 @@ import type { claimTasks } from './claimTasks.js';
 import { recoveryPaths, type Path } from './recoveryPaths.js';
 
 type Claim = LocalRuns[number]['claims'][number];
+
+function earlierControl(claim:Claim,claims:readonly Claim[]) {
+  const source=claim.submission?.source;
+  const received=claim.events[0]?.at;
+  const candidates=claims.filter(c=>c.id!==claim.id && c.submission?.source.interchange===source?.interchange &&
+    received && c.events[0]?.at && Date.parse(c.events[0].at)<Date.parse(received));
+  const prior=candidates.length===1 ? candidates[0] : undefined;
+  if (!source || !prior?.submission || prior.submissionIssue || prior.referenceIssues?.length ||
+      prior.receipt===claim.receipt || prior.submission.source.sha256===source.sha256)
+    return;
+  return prior;
+}
+
+function ControlComparison({claim,prior}:{claim:Claim;prior:Claim|undefined}) {
+  const source=claim.submission?.source;
+  if (!prior || !source) return <p>Could not verify a unique earlier file in this run. Ask Operations to verify the original records.</p>;
+  return <>
+    <strong>Same ISA13 · {source.interchange}</strong>
+    {[prior,claim].map(c=><span key={c.id}>
+      {c===prior?'Earlier':'Rejected'} · {c.id.slice(0,8).toUpperCase()} · {c.events[0]!.at.slice(11,23)} UTC
+    </span>)}
+    <p>File fingerprints differ. Keep the earlier receipt and request a new control number for the rejected file.</p>
+  </>;
+}
 
 export function Draft({path, owner}: {path:Path; owner:string}) {
   const [draft, edit] = useState(path.request
@@ -34,12 +57,15 @@ export function Draft({path, owner}: {path:Path; owner:string}) {
 export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
   help?: boolean;
   handoff?: Handoff | undefined;
-  review?: { href:string; assisted:boolean };
+  review?: { claims:readonly Claim[]; assisted:boolean };
   claim:Claim;task:ReturnType<typeof claimTasks>[number];owner:string;role:Operator;
 }) {
   const [open,show]=useState(false);
   const paths=recoveryPaths(task,claim.reasons);
   const exchange = exchangeReview(claim, task.title);
+  const collision=!!review && claim.reasons.includes('REUSED_CONTROL');
+  const prior=collision ? earlierControl(claim, review.claims) : undefined;
+  const tracking = handoff && exchange?.issue==='REJECTION';
   const acceptance = task.title === 'Verify 999 acceptance';
   const remittances = claim.documents.filter(d => d.kind === '835');
   const file = remittances.length === 1 ? remittances[0] : undefined;
@@ -70,12 +96,13 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
           </div>)}
           <div className="approval-evidence">
             <strong>{guided ? 'Suggested comparison' : 'Check the original submission'}</strong>
-            {guided ? <>
-              <p>{vocabulary.check.INBOUND_CONTROLS}</p>
+            {collision && <ControlComparison claim={claim} prior={prior}/>}
+            {guided && prior ? <>
+              <p>Confirm the sender against both envelopes before contacting FinThrive.</p>
               <small>AI guidance for this pattern · Confirm against the original files.</small>
-            </> : claim.reasons.map(reason => <p key={reason}>{notes[reason]?.[2] ?? 'Verify the submission and intake responses before requesting a correction.'}</p>)}
+            </> : claim.reasons.filter(reason=>reason!=='REUSED_CONTROL').map(reason => <p key={reason}>{notes[reason]?.[2] ?? 'Verify the submission and intake responses before requesting a correction.'}</p>)}
           </div>
-          <Link className="claim-button" to={review.href}>Open exception records</Link>
+          <small>Receipt {claim.receipt.slice(0,8).toUpperCase()} · {claim.documents.map(d=>d.kind+' '+(d.failed?'failed':d.sent?'sent':'queued')).join(' · ')}</small>
         </>}
         {evidenceHold && <Link className="claim-button" to={'/operations?tab=Audit&claim=' + claim.id}
           target="_blank" rel="noopener noreferrer">Open signed records in a new tab</Link>}
@@ -94,9 +121,11 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
               <span key={d.id}>Outbound {d.kind} · {d.failed ? 'Failed' : d.sent ? 'Sent' : 'Queued'} · {d.id.slice(0,8).toUpperCase()}</span>)}
           </>}
         </div>}
-        {handoff && exchange && <ExchangeHandoff key={[claim.receipt,exchange.document,exchange.current?.audit].join('/')}
+        {handoff && exchange && <ExchangeHandoff key={[claim.receipt,exchange.document,exchange.current?.audit,prior?.id].join('/')}
+          missingOriginal={collision && !prior}
+          draft={tracking && paths[0]?.partner==='FinThrive' ? <Draft path={paths[0]} owner={owner}/> : null}
           control={handoff} claim={claim} review={exchange}/>}
-        {paths.filter(path => !evidenceHold || !path.partner || externalNeeded).map(path=><article key={path.evidence}>
+        {!tracking && <>{paths.filter(path => !evidenceHold || !path.partner || externalNeeded).map(path=><article key={path.evidence}>
           <h3>{path.partner ? 'If confirmation is needed from ' + path.partner : 'Internal review'}</h3>
           <p>{path.next}</p>
           <div className="approval-evidence">
@@ -114,7 +143,7 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
           {externalNeeded ? 'Hide external follow-up' : 'Need records from FinThrive'}
         </button>}
         <strong>When evidence arrives</strong>
-        <p>Match the reply to this receipt and the original request. Verify the source and rerun the affected check. If the reply conflicts or is overdue, keep the hold and escalate to the responsible team lead.</p>
+        <p>Match the reply to this receipt and the original request. Verify the source and rerun the affected check. If the reply conflicts or is overdue, keep the hold and escalate to the responsible team lead.</p></>}
       </section>
     </Drawer>
   </>;

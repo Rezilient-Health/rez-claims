@@ -530,3 +530,6 @@
   font-weight: 600;
 }
 .flow-role .recovery-help:hover { text-decoration: underline }
+.resolution-paths select { font:inherit; width:100%; min-height:44px; border:1px solid #b9cfee; border-radius:8px; color:inherit; background:white; margin-top:6px; }
+.resolution-paths .encounter-check { display:grid; grid-template-columns:20px minmax(0,1fr); align-items:flex-start; gap:10px; line-height:1.5; }
+.resolution-paths .encounter-check input { accent-color:#245ee9; width:20px; height:20px; margin:1px 0 0; padding:0; }

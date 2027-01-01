@@ -442,7 +442,8 @@ operations: try {
             await card.getByRole('button', {name:'Review exception'}).click();
           }
           await panel.getByText('Check the original submission').waitFor();
-          await panel.getByRole('link',{name:'Open exception records'}).click();
+          assert.equal(await panel.getByRole('link',{name:'Open exception records'}).count(),0);
+          await scenarioPage.goto(new URL('/operations?tab=Exceptions&run='+new URL(scenarioPage.url()).searchParams.get('batch')+'&claim='+c.id,scenarioPage.url()).href);
         } else await card.getByRole('link', { name: 'Open exception records', exact: true }).click();
         await scenarioPage.locator('.exception-step').waitFor();
         const replay = scenarioPage.getByText('Reprocess in a fresh local run');

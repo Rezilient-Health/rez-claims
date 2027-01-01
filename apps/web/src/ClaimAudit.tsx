@@ -388,6 +388,7 @@ function Timeline(props: Source) {
           {props.local.exchangeReferrals?.map(r => <p key={r.audit}>
             {issueName[r.issue]} · {referralStatus[r.stage]} · Revision {r.version} · {new Date(r.at).toLocaleString()}
             {r.reference && ' · '+r.reference}
+            {r.priorClaim && ' · Original claim '+r.priorClaim.slice(0,8).toUpperCase()}
           </p>)}
           {props.local.auditReferredAt && <p>Finance flagged approval records for Operations · {new Date(props.local.auditReferredAt).toLocaleString()}</p>}
           {props.local.approvalAuditIssue && (handoffOnly(props.local)
