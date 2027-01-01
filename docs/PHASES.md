@@ -1,6 +1,8 @@
 # Phase plan
 
-**December 31 · RP-1804 · Phase 8 · in progress**
+**December 31 · RP-1804 · Phase 8 · internal validation**
+
+[Phase 8 evidence, owner decisions and next steps](PHASE_08.md)
 
 The [workflow index](WORKFLOW_INDEX.md) tracks the implemented routes. The [intake flow](workflows/intake.md) separates quarantine, test publication, pickup and control-only resubmission. Keep urgent employer inquiries independent of batch rejection handling. Validate the original and replacement separately.
 

@@ -1,5 +1,7 @@
 # Claims correspondence · RP-1804
 
+[Phase 8 exchange evidence and open decisions](PHASE_08.md) · December 31, 2026
+
 ## Revenue Integrity
 
 Pricing records a disputed submitted code or modifier after inspecting the original service. Claims Review sees the signed question in its managed employer workspace. A missing rate alone stays with Pricing. No claim content, patient name, bank information or raw reply belongs in a draft.

@@ -1,8 +1,8 @@
 # rez-claims
 
-**December 31 · RP-1804 · Phase 8 · in progress**
+**December 31 · RP-1804 · Phase 8 · internal validation**
 
-The [communications walkthrough](docs/CORRESPONDENCE.md) covers employer setup, secure manual follow-up and isolated test messages. External delivery stays disabled.
+The [communications walkthrough](docs/CORRESPONDENCE.md) covers employer setup, secure manual follow-up and isolated test messages. External delivery stays disabled. See the [Phase 8 evidence and remaining decisions](docs/PHASE_08.md) and [workflow index](docs/WORKFLOW_INDEX.md).
 
 **December 30 · RP-1890 · Employer funding · in progress**
 
