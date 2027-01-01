@@ -1414,7 +1414,7 @@ export function createApiServer(
           if (!input.success) return send(400, { error: 'invalid_request' });
           if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
           if (!(await maySubmit())) return;
-          const recheck = allowed('reviewer', input.data.action) || allowed('finance', input.data.action);
+          const recheck = input.data.action === 'refer_exchange' || allowed('reviewer', input.data.action) || allowed('finance', input.data.action);
           try {
             if (recheck) await local.command(input.data, role, attribution, currentAccess);
             else await local.command(input.data, role, attribution);

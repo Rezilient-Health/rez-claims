@@ -83,6 +83,7 @@ const recovery: Record<IntakeStage, string> = {
 type Row = LocalRuns[number]['claims'][number];
 type Step = Exclude<
   LocalCommand['action'],
+  | 'refer_exchange'
   | 'flag_audit'
   | 'review_payout'
   | 'propose_line'
@@ -947,7 +948,11 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         <p role="alert">Role unavailable. Claim actions are paused.</p>
                       )}
                       {session.data && !session.isError && (
-                        <TaskPanel inspect={() => setAuditClaim(c.id)} paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
+                        <TaskPanel handoff={c.exchangeReferrals && !batch.s3Demo && (role==='admin' || role==='sandbox') ? {
+                          submit:cmd=>mutation.mutate(cmd),
+                          pending:mutation.isPending || query.isError || session.isError,
+                          failed:attempted?.action==='refer_exchange' && attempted.id===c.id && !!commandError,
+                        } : undefined} inspect={() => setAuditClaim(c.id)} paymentIntegrations={paymentIntegrations} claim={c} batch={batch} role={role} currentStep={journey(c, batch).title} />
                       )}
                     </JourneyHeader>
                     {c.claim === 'APPROVED' && (finance || role === 'admin') &&

@@ -1,3 +1,4 @@
+import { exchangeHistory, recordReferral } from './exchangeReferrals.js';
 import { selectedTerms, checkSelectedRelease } from './financeSelection.js';
 import type { StoredPaymentRoutes } from './paymentSetup.js';
 import { publicationFields, workerPublication } from './publicationAudit.js';
@@ -717,6 +718,13 @@ export function createLocalClaims(
       );
     if (command.action === 'reconcile' && c.events.some((e) => e.action === 'PAYMENT_RETURNED'))
       throw Error('RETURNED');
+    if (command.action === 'refer_exchange') {
+      if (role !== 'admin' && role !== 'sandbox') throw Error('ROLE_DENIED');
+      if (!command.confirmed || !c.batch.ready || c.batch.s3_demo || c.receipt_id !== command.receipt ||
+          c.version !== command.version) throw Error('STALE');
+      await recordReferral(tx,command,batch_id,attribution(employee));
+      return;
+    }
     if (command.action === 'flag_audit') {
       if (role !== 'finance') throw Error('ROLE_DENIED');
       if (!command.confirmed || !c.batch.ready || c.version !== command.version || c.claim_state !== 'APPROVED')
@@ -1913,6 +1921,7 @@ export function createLocalClaims(
         replayProblems,
         ledgers,
         reviewStarts,
+        referrals,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -2098,6 +2107,7 @@ export function createLocalClaims(
               where: { revision: 0 },
               select: { claim_id: true, at: true },
             })).map(e => [e.claim_id, e.at])),
+            await exchangeHistory(tx),
           ] as const;
         },
         // The queue verifies all runs, including historical bank and receipt
@@ -2238,6 +2248,7 @@ export function createLocalClaims(
                 !duplicates.issues.has(c.id) && !revokedByBatch.get(b.id)?.some((r) => r.role === 'reviewer')
                 ? { reassessmentPending: true } : {}),
               ...(disputes.has(c.id) ? { comparisonIssue: true } : {}),
+              ...(referrals.has(c.id) ? { exchangeReferrals: referrals.get(c.id)! } : {}),
               ...(auditReferrals.has(c.id) ? { auditReferredAt: auditReferrals.get(c.id)! } : {}),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
               ...(ledgerIssue ? { ledgerIssue: true } : {}),
@@ -3087,6 +3098,7 @@ export function createLocalClaims(
           const patientFindings = await patientLinkFindings(tx, batch_id.in);
           const patients = new Set(patientFindings.keys());
           const { issues: bankProblems, approvalAudit, approvalChecks } = await bankFindings(tx, { batches: batch_id.in });
+          const referrals = await exchangeHistory(tx,where.claim_id.in);
           // Retain the handoff in claim history after the active alert clears.
           const auditReferrals = new Map((await tx.audit_events.findMany({
             where: { entity: 'local_claim', action: 'APPROVAL_AUDIT_REFERRED',
@@ -3134,6 +3146,7 @@ export function createLocalClaims(
                 patientLinkProblems: patientFindings.get(c.id),
                 bankDispatch: dispatches.get(c.id),
                 bankIssue: bankProblems.has(c.id),
+                exchangeReferrals: referrals.get(c.id),
                 auditReferredAt: auditReferrals.get(c.id),
                 approvalAuditIssue: approvalAudit.has(c.id),
                 approvalChecks: approvalChecks.get(c.id),
@@ -3250,6 +3263,10 @@ export function createLocalClaims(
             ...(c.setupOwner ? { setupOwner: c.setupOwner } : {}),
             remit: c.remit_state,
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
+            // A present empty history advertises handoff support to newer clients.
+            ...(c.exchangeReferrals || c.acknowledgmentIssue || c.missingAcceptance ||
+                c.referenceIssues?.includes('SUBMISSION_MISMATCH')
+              ? { exchangeReferrals: c.exchangeReferrals ?? [] } : {}),
             ...(c.auditReferredAt ? { auditReferredAt: c.auditReferredAt } : {}),
             ...(c.approvalAuditIssue ? { approvalAuditIssue: true, approvalChecks: c.approvalChecks } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),

@@ -346,7 +346,7 @@ await browserSandbox((lab) =>
       assert.deepEqual(await auditAlerts(), ['Bank payout rejected']);
       assert.deepEqual(await work('APPROVAL_AUDIT_CONFLICT'), []);
       await page.goto(root + '/operations');
-      await referrals.getByText('No approval audits awaiting Operations.').waitFor({timeout:8000});
+      await referrals.getByText('No referrals awaiting Operations.').waitFor({timeout:8000});
       assert.equal(await referral.count(), 0);
       for (const [claim, title] of [
         [first, 'Check bank confirmation'],

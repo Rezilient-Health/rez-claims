@@ -37,6 +37,7 @@ export function taskView(task: ReturnType<typeof claimTasks>[number]): TeamView 
     case 'reviewer': return 'Claims Review';
     case 'benefits': return 'Benefits';
     case 'admin':
+      if (task.operationsReferral) return 'Operations';
       return task.setup || task.stage === 'Intake' || task.stage === 'Remittance' ? 'Integration' : 'Operations';
     default: return null;
   }

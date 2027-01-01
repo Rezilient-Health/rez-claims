@@ -1,3 +1,4 @@
+import type { Handoff } from './ExchangeHandoff.js';
 import { RecoveryOptions } from './RecoveryOptions.js';
 import type { LocalRuns, Operator } from '@rez-claims/contracts';
 import { projectedHold, setupHold, routeTasks } from './paymentRouting.js';
@@ -7,7 +8,7 @@ import { useState } from 'react';
 import { taskView } from './OperationsTeams.js';
 import { label } from './ReviewReason.js';
 import { decisions } from './decisionLibrary.js';
-import { investigationStep, taskDecision, blocksProgress, claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
+import { exchangeReview, referralStatus, investigationStep, taskDecision, blocksProgress, claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
 import { traceBlocked } from './ReservationGroups.js';
 type Batch = LocalRuns[number];
 type Responsibility = ReturnType<typeof claimTasks>[number];
@@ -38,12 +39,12 @@ export function TaskPanel({
   claim,
   batch,
   role,
-  currentStep, paymentIntegrations, inspect,
+  currentStep, paymentIntegrations, inspect, handoff,
 }: {
   claim: Batch['claims'][number];
   batch: Batch;
   role: Operator;
-  currentStep: string; paymentIntegrations?: boolean; inspect: () => void;
+  handoff?: Handoff | undefined; currentStep: string; paymentIntegrations?: boolean; inspect: () => void;
 }) {
   const board = usePaymentBoard(['operations','payout',batch.id,claim.id],
     !!paymentIntegrations && !batch.s3Demo && ['admin','finance'].includes(role) &&
@@ -57,7 +58,7 @@ export function TaskPanel({
     <div className="claim-tasks" data-claim={claim.id} data-teams={tasks.map(t => t.team).filter(Boolean).join(' ')} role="group" aria-label={'Viewing as ' + roleLabel(role)}>
       {tasks.sort((a, b) => Number(b.team === role) - Number(a.team === role)).map((t) => {
         const routes = <RecoveryOptions key={[claim.id,claim.version,role,t.title].join('/')}
-          task={t} owner={ownerName(t)} role={role} claim={claim} />;
+          handoff={handoff} task={t} owner={ownerName(t)} role={role} claim={claim} />;
         if (blocksProgress(t, claim, reservationBlocked || !!ledgerBlocked)) {
           const owner = ownerName(t);
           if (t.title === 'Review rejection')
@@ -73,6 +74,7 @@ export function TaskPanel({
             claim.reasons?.length ? claim.reasons.map(label).join(' · ') : undefined;
           const investigation = investigationStep(t.title, claim.reasons);
           const sourceCheck = ['Verify original 837','Check original 837','Verify acknowledgment','Verify 999 acceptance'].includes(t.title);
+          const referral = exchangeReview(claim,t.title)?.current;
           const specialist = t.stage === 'Review' || t.stage === 'Escalation';
           const message = [owner, 'Claim ' + claim.id.slice(0, 8).toUpperCase(),
             t.stage + ' blocked', reason, t.title].filter(Boolean).join(' · ');
@@ -87,7 +89,7 @@ export function TaskPanel({
               {t.title === currentStep
                 ? reason && <p>{reason}</p>
                 : <p>{reason && <>{reason} · </>}<span>{t.title}</span></p>}
-              {investigation && <p>{investigation}</p>}
+              {referral ? <p role="status">{referralStatus[referral.stage]}</p> : investigation && <p>{investigation}</p>}
             </div>
             {sourceCheck ? routes : specialist ? <details className="handoff-tools">
               <summary>Escalation details</summary>

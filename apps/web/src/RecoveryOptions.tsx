@@ -1,3 +1,5 @@
+import { exchangeReview } from './claimTasks.js';
+import { ExchangeHandoff, type Handoff } from './ExchangeHandoff.js';
 import { Link } from 'react-router-dom';
 import guidance from './auditGuidance.json';
 import vocabulary from './reviewVocabulary.json';
@@ -29,12 +31,14 @@ export function Draft({path, owner}: {path:Path; owner:string}) {
   </>;
 }
 
-export function RecoveryOptions({claim,task,owner,role,review}:{
+export function RecoveryOptions({claim,task,owner,role,review,handoff}:{
+  handoff?: Handoff | undefined;
   review?: { href:string; assisted:boolean };
   claim:Claim;task:ReturnType<typeof claimTasks>[number];owner:string;role:Operator;
 }) {
   const [open,show]=useState(false);
   const paths=recoveryPaths(task,claim.reasons);
+  const exchange = exchangeReview(claim, task.title);
   const acceptance = task.title === 'Verify 999 acceptance';
   const remittances = claim.documents.filter(d => d.kind === '835');
   const file = remittances.length === 1 ? remittances[0] : undefined;
@@ -88,6 +92,8 @@ export function RecoveryOptions({claim,task,owner,role,review}:{
               <span key={d.id}>Outbound {d.kind} · {d.failed ? 'Failed' : d.sent ? 'Sent' : 'Queued'} · {d.id.slice(0,8).toUpperCase()}</span>)}
           </>}
         </div>}
+        {handoff && exchange && <ExchangeHandoff key={[claim.receipt,exchange.document,exchange.current?.audit].join('/')}
+          control={handoff} claim={claim} review={exchange}/>}
         {paths.filter(path => !evidenceHold || !path.partner || externalNeeded).map(path=><article key={path.evidence}>
           <h3>{path.partner ? 'If confirmation is needed from ' + path.partner : 'Internal review'}</h3>
           <p>{path.next}</p>

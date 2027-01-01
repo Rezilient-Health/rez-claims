@@ -1,3 +1,4 @@
+import { issueName, referralStatus } from './claimTasks.js';
 import { ApprovalRecovery, handoffOnly, HandoffEvidence } from './ApprovalRecovery.js';
 import { CommandAlert } from './CommandAlert.js';
 import { planReasons, matchesTimeline } from '@rez-claims/contracts';
@@ -384,6 +385,10 @@ function Timeline(props: Source) {
             <p role="alert">Receipt history needs verification. Ask Operations to check the original file and archive event before exporting claim history.</p>
           )}
           {props.local.serviceReviewIssue && <p role="alert">835 service review history could not be verified.</p>}
+          {props.local.exchangeReferrals?.map(r => <p key={r.audit}>
+            {issueName[r.issue]} · {referralStatus[r.stage]} · Revision {r.version} · {new Date(r.at).toLocaleString()}
+            {r.reference && ' · '+r.reference}
+          </p>)}
           {props.local.auditReferredAt && <p>Finance flagged approval records for Operations · {new Date(props.local.auditReferredAt).toLocaleString()}</p>}
           {props.local.approvalAuditIssue && (handoffOnly(props.local)
             ? <HandoffEvidence claim={props.local} /> : <ApprovalAuditHold role={props.role} />)}

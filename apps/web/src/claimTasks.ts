@@ -1,3 +1,4 @@
+import type { ExchangeReferral } from '@rez-claims/contracts';
 import { rosterWork, activeEvidenceUpdate, claimLedgerIssue, ledgerMatches, payoutReview, remittanceTeam } from '@rez-claims/contracts';
 import { rejectionReview, serviceWork, type ServiceWork } from '@rez-claims/contracts';
 import type { CaseRow, LocalRuns, Operator } from '@rez-claims/contracts';
@@ -26,7 +27,7 @@ export const phases = [
   'Complete',
 ] as const;
 type Team = keyof typeof teamNames;
-type Task = { setup?: boolean; stage: (typeof phases)[number]; team: Team | null; title: string };
+type Task = { operationsReferral?:boolean; setup?: boolean; stage: (typeof phases)[number]; team: Team | null; title: string };
 type LocalClaim = LocalRuns[number]['claims'][number];
 type State = Pick<
   CaseRow,
@@ -91,6 +92,10 @@ export function claimTasks(
   }
   if (c.submissionIssue && !c.referenceIssues?.includes('SUBMISSION_MISMATCH'))
     tasks.unshift(task('Intake', 'admin', 'Check original 837'));
+  for (const t of tasks) {
+    const step = exchangeReview(c,t.title)?.current?.stage;
+    if (step==='OPERATIONS' || step==='LEAD') t.operationsReferral=true;
+  }
   if (!c.comparisonIssue && !c.submissionIssue) return tasks;
   return [
     ...(c.comparisonIssue ? [task('Review', 'admin', 'Verify prior comparison')] : []),
@@ -105,7 +110,7 @@ function workflowTasks(
 ): Task[] {
   const local = 'documents' in c;
   const service = local ? serviceWork(c) : c.serviceWork;
-  const responseTask = service ? serviceLabels[service] : 'Verify 835 history';
+  const responseTask = c.missingAcceptance ? 'Verify 999 acceptance' : service ? serviceLabels[service] : 'Verify 835 history';
   const docs = local
     ? c.documents.map((d) => ({
         kind: d.kind,
@@ -348,4 +353,27 @@ export function investigationStep(title: string, reasons: readonly string[]) {
       if (reasons.includes('CODE_NOT_ON_SCHEDULE'))
         return 'Finance · Pricing needs a matching service code, modifiers and effective date on an approved fee schedule. Keep the claim unpaid until the corrected rate is verified and repriced.';
   }
+}
+
+type Row = CaseRow | LocalRuns[number]['claims'][number];
+export const issueName = {
+  SOURCE:'Original 837', INTAKE:'Intake acknowledgment', ACCEPTANCE:'835 acceptance',
+};
+export const referralStatus = {
+  OPERATIONS:'Operations review', LEAD:'Operations lead review',
+  INTEGRATION:'Integration follow-up', REQUESTED:'Awaiting FinThrive', RECEIVED:'Response to verify',
+};
+
+export function exchangeReview(row:Row, title:string) {
+  const issue:ExchangeReferral['issue'] | undefined =
+    title === 'Verify original 837' ? 'SOURCE' :
+    title === 'Verify acknowledgment' ? 'INTAKE' :
+    title === 'Verify 999 acceptance' ? 'ACCEPTANCE' : undefined;
+  if (!issue) return;
+  const files = issue==='ACCEPTANCE'
+    ? ('documents' in row ? row.documents : row.docs).filter(d=>d.kind==='835') : [];
+  const document = files.length===1 ? files[0]!.id : null;
+  const current = row.exchangeReferrals?.find(r=>r.issue===issue && r.receipt===row.receipt &&
+    r.version===row.version && r.document===document);
+  return {issue,document,current};
 }

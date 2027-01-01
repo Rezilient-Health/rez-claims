@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { browserSandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+import { withControlBrowser } from './control-browser.mjs';
+import { claimTasks } from '../apps/web/src/claimTasks.ts';
+
+await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],worker})=>{
+  const current = async () => (await store.list(undefined,batch))[0].claims.find(c=>c.id===id);
+  const original=await current();
+  const {rows:[saved]}=await lab.db.query('SELECT canonical FROM local_claims WHERE id=$1',[id]);
+  await lab.db.query(`UPDATE local_claims SET canonical=jsonb_set(canonical,'{lines,0,units}','"9"') WHERE id=$1`,[id]);
+  const cmd={action:'refer_exchange',id,version:original.version,issue:'SOURCE',stage:'OPERATIONS',receipt:original.receipt,document:null,previous:null,confirmed:true};
+  assert.equal(claimTasks(await current())[0].title,'Verify original 837');
+  for (const role of ['reviewer','finance']) await assert.rejects(store.command(cmd,role),/ROLE_DENIED/);
+  for (const change of [{version:999},{receipt:randomUUID()},{issue:'INTAKE'},{stage:'REQUESTED'},{previous:randomUUID()}])
+    await assert.rejects(store.command({...cmd,...change},'admin'),/STALE/);
+  await assert.rejects(store.command(cmd,'admin',undefined,async()=>false),/SERVICE_DENIED/);
+  assert.deepEqual((await current()).exchangeReferrals,[]);
+  await withControlBrowser(lab.root,undefined,async(page,origin)=>{
+    const click=name=>page.getByRole('button',{name,exact:true}).click();
+    await page.goto(origin+'/runs?batch='+batch+'&claim='+id);
+    await click('Resolution paths');
+    await click('Flag for Operations');
+    await click('Confirm handoff');
+    await page.getByText('Blocked pending Operations',{exact:true}).first().waitFor();
+    await page.goto(origin+'/operations');
+    await page.locator('#referrals').getByText(/Original 837/).first().click();
+    await click('Resolution paths');
+    await page.getByRole('heading',{name:'Operations review',exact:true}).waitFor();
+    await click('Route to Integration');
+    await click('Confirm handoff');
+    await page.getByText('Blocked pending Integration',{exact:true}).first().waitFor();
+    await click('Resolution paths');
+    await click('Record external request');
+    const confirm=page.getByRole('button',{name:'Confirm handoff'});
+    assert.ok(await confirm.isDisabled());
+    await page.getByLabel('Secure correspondence reference').fill('CASE-ONE');
+    for (const width of [1360,768,375]){
+      await page.setViewportSize({width,height:850});
+      const panel=page.getByRole('article',{name:'Evidence handoff'});
+      await panel.scrollIntoViewIfNeeded();
+      assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      if(process.env.CLAIMS_UI_CAPTURE) await page.screenshot({path:'/private/tmp/referral-'+width+'.png'});
+    }
+    await confirm.click();
+    await page.getByRole('heading',{name:'Awaiting FinThrive',exact:true}).waitFor();
+    await page.goto(origin+'/operations');
+    await page.locator('#referrals').getByText('No referrals awaiting Operations.').waitFor();
+  },store);
+  await assert.rejects(store.command(cmd,'admin'),/STALE/);
+  for (const [stage,reference] of [['RECEIVED','REPLY-ONE'],['OPERATIONS'],['LEAD']]){
+    const previous=(await current()).exchangeReferrals[0].audit;
+    const next={...cmd,stage,previous,reference};
+    if(reference) await assert.rejects(store.command({...next,reference:undefined},'admin'),/STALE/);
+    await store.command(next,'admin');
+    const record=await current();
+    assert.equal(record.exchangeReferrals[0].stage,stage);
+    assert.equal(record.version,original.version);
+    assert.equal(claimTasks(record).some(t=>t.operationsReferral),['OPERATIONS','LEAD'].includes(stage));
+  }
+  await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1',[id,saved.canonical]);
+  const {exchangeReferrals,...restored}=await current();
+  assert.equal(exchangeReferrals.length,6);
+  assert.ok(!claimTasks(restored).some(t=>t.operationsReferral));
+  await assert.rejects(store.command({...cmd,previous:exchangeReferrals[0].audit},'admin'),/STALE/);
+  assert.deepEqual(restored,original);
+  await assert.rejects(lab.db.query('DELETE FROM local_exchange_referrals WHERE claim_id=$1',[id]),/append only/);
+  const ack=original.documents.find(d=>d.kind==='277CA');
+  const {rows:[prior]}=await lab.db.query('SELECT sha256 FROM local_documents WHERE id=$1',[ack.id]);
+  const setDigest=value=>lab.db.query('UPDATE local_documents SET sha256=$2 WHERE id=$1',[ack.id,value]);
+  await setDigest('0'.repeat(64));
+  const intake={...cmd,issue:'INTAKE'};
+  await store.command(intake,'admin');
+  assert.ok(claimTasks(await current()).some(t=>t.operationsReferral && t.title==='Verify acknowledgment'));
+  await setDigest(prior.sha256);
+  assert.ok(!claimTasks(await current()).some(t=>t.operationsReferral));
+
+  const act=async(action,role,more={})=>store.command({id,version:(await current()).version,action,...more},role);
+  await act('approve','reviewer');
+  await act('reserve','finance');
+  await act('initiate','finance');
+  await act('settle','finance',{confirmedCents:12500,bankReference:randomUUID()});
+  await worker.tick();
+  const doc=(await current()).documents.find(d=>d.kind==='835');
+  await act('acknowledge','admin',{documentId:doc.id,response:'999_ACCEPTED'});
+  await act('reconcile','finance');
+  const paid=await current();
+  const accept={...cmd,issue:'ACCEPTANCE',version:paid.version,document:doc.id};
+  await assert.rejects(store.command(accept,'admin'),/STALE/);
+  await lab.db.query('UPDATE local_documents SET response_kind=NULL,response_result=NULL,responded_at=NULL WHERE id=$1',[doc.id]);
+  await assert.rejects(store.command({...accept,document:randomUUID()},'admin'),/STALE/);
+  await store.command(accept,'admin');
+  assert.ok(claimTasks(await current()).some(t=>t.operationsReferral && t.title==='Verify 999 acceptance'));
+  await lab.db.query("UPDATE local_documents SET response_kind='999',response_result='ACCEPTED',responded_at=$1 WHERE id=$2",[paid.documents.find(d=>d.kind==='835').respondedAt,doc.id]);
+  const closed=await current();
+  assert.ok(!claimTasks(closed).some(t=>t.operationsReferral));
+  assert.deepEqual({...closed,exchangeReferrals:closed.exchangeReferrals.slice(1)},paid);
+  console.log('Verified exchange referrals, stale and denied actions, restoration and independent payment history.');
+}));

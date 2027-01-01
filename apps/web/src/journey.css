@@ -504,7 +504,7 @@
 .resolution-paths h3 { font-size:16px }
 .resolution-paths :is(p,small) { color:#455e79; line-height:1.5 }
 .resolution-paths summary { color:#194dcc; cursor:pointer; font-weight:600; padding:12px 0 }
-.resolution-paths textarea { font:inherit; width:100%; padding:10px; margin:8px 0; border:1px solid #b9cfee; box-sizing:border-box; border-radius:8px; }
+.resolution-paths input, .resolution-paths textarea { font:inherit; width:100%; padding:10px; margin:8px 0; border:1px solid #b9cfee; box-sizing:border-box; border-radius:8px; }
 .resolution-paths details button { width:100%; margin-top:10px }
 
 .run-detail .claim-blocker details.handoff-tools { min-width:0; max-width:100%; background:transparent; border:0; padding:0; margin:0 }

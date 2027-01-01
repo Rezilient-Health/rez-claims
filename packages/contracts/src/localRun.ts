@@ -164,7 +164,31 @@ export function canReviewPricingReturn(
   return owner === 'PRICING' && reasons.length === 1 && reasons[0] === 'ZERO_PAY_REVIEW' &&
     singleZeroService(review);
 }
+const referralFields = {
+  issue: z.enum(['SOURCE','INTAKE','ACCEPTANCE']),
+  stage: z.enum(['OPERATIONS','INTEGRATION','REQUESTED','RECEIVED','LEAD']),
+  receipt: z.uuid(),
+  version: z.int().nonnegative(),
+  document: z.uuid().nullable(),
+  reference: z.string().regex(/^[A-Z0-9][A-Z0-9.-]{2,31}$/).optional(),
+};
+export const ExchangeReferral = z.strictObject({ ...referralFields, audit: z.uuid(), at: z.iso.datetime() });
+export type ExchangeReferral = z.infer<typeof ExchangeReferral>;
+export function referralSteps(stage?: ExchangeReferral['stage']): ExchangeReferral['stage'][] {
+  switch(stage) {
+    case 'OPERATIONS': return ['INTEGRATION','LEAD'];
+    case 'INTEGRATION': return ['REQUESTED','LEAD'];
+    case 'REQUESTED': return ['RECEIVED','LEAD'];
+    case 'RECEIVED': return ['OPERATIONS','LEAD'];
+    case 'LEAD': return ['OPERATIONS','INTEGRATION'];
+    default: return ['OPERATIONS'];
+  }
+}
 export const LocalCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('refer_exchange'), id: z.uuid(), ...referralFields,
+    previous: z.uuid().nullable(), confirmed: z.literal(true),
+  }),
   z.strictObject({
     action: z.literal('investigation_step'),
     id: z.uuid(), version: z.int().nonnegative(), reviewId: z.uuid(),
@@ -503,6 +527,7 @@ export const LocalRuns = z.array(
         comparisonIssue: z.boolean().optional(),
         approvalAuditIssue: z.boolean().optional(),
         approvalChecks: z.object({reservation:z.boolean(), handoff:z.boolean(), signer:z.boolean()}).optional(),
+        exchangeReferrals: z.array(ExchangeReferral).optional(),
         auditReferredAt: z.iso.datetime().optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),

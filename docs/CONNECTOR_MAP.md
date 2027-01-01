@@ -39,7 +39,28 @@ flowchart TD
   J --> L[Release balanced 835 at approved milestone]
   L --> M[FinThrive picks up from outbound S3]
   M --> N[Verify acknowledgment and Epic posting separately]
+  H -->|Disputed 837 or intake response| GAP[Integration checks the exact receipt and revision]
+  N -->|Missing 999 evidence| GAP
+  GAP -->|Flag| OPS[Operations locates original records]
+  OPS -->|External evidence needed| INT[Integration checks delivery]
+  INT -->|Request already sent| WAIT[Record secure reference and await FinThrive]
+  WAIT -->|Response received| VERIFY[Record reply reference and verify source]
+  VERIFY -->|Internal check| OPS
+  OPS -->|No recovery path| LEAD[Operations lead reviews unresolved hold]
+  LEAD -->|Internal| OPS
+  LEAD -->|Partner evidence| INT
+  OPS -->|Original records restored| RECHECK{Source check passes?}
+  RECHECK -->|No| LEAD
+  RECHECK -->|Yes| NEXT[Remove this referral and check remaining holds]
 ```
+
+### Exchange evidence handoff
+
+Use **Resolution paths** on the affected claim. Operations sees confirmed handoffs under **Flagged for Operations**. Integration owns partner follow-up and retains the claim while awaiting a verified response. Either team can escalate an unresolved check to the Operations lead. The local workspace uses the admin permission for both teams. A view change grants no additional access.
+
+The referral records the receipt, claim revision, issue, specific 835 when identifiable and previous handoff. Only record correspondence references for exchanges already made through an approved channel. No message is sent. A reference cannot repair a record or clear a hold. Refresh after authorized recovery of the original evidence. Payment, posting and any other outstanding checks remain independent. A corrected source removes the active item and keeps its history in the claim audit.
+
+Apply the additive exchange referrals migration before starting the new service. For rollback, restore the previous application and preserve the history table. Run `node scripts/exchange-referral-browser.mjs` against the disposable test harness. Partner delivery, access approval and operational acceptance remain pending.
 
 For optional signed callbacks, Admin tests inbound receipts, 835 acknowledgments or settlement notices with a disposable key and a five-minute test window. The check rejects changed bytes, incorrect paths, missing signatures and stale or future events outside that window. Matching retries keep one receipt. Conflicting content for the same event ID cannot replace it. No bank instructions or file polling occur during this check. Partner signing conventions, durable replay storage and live access still require separate validation.
 

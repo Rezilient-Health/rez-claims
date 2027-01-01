@@ -4,7 +4,7 @@ import { PlanStep, SupportStep } from './planRule.js';
 import { EmployerGroupName, employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
-import { serviceWorkKinds, PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, PatientLinkProblem, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
+import { ExchangeReferral, serviceWorkKinds, PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, PatientLinkProblem, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum([
   'sandbox',
   'reviewer',
@@ -58,6 +58,7 @@ export function allowed(role: Operator, action: string) {
             'acknowledge',
             'review_rejection',
             'review_services',
+            'refer_exchange',
             'retry_exchange',
             'reference',
             'register_employer',
@@ -251,6 +252,7 @@ export const Overview = z.object({
       reassessmentPending: z.boolean().optional(),
       comparisonIssue: z.boolean().optional(),
       approvalAuditIssue: z.boolean().optional(),
+      exchangeReferrals: z.array(ExchangeReferral).optional(),
       auditReferredAt: z.iso.datetime().optional(),
       ledgerIssue: z.boolean().optional(),
       ledgerWait: z.boolean().optional(),
