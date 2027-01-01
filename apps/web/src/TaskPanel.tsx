@@ -76,6 +76,7 @@ export function TaskPanel({
           const sourceCheck = ['Verify original 837','Check original 837','Verify acknowledgment','Verify 999 acceptance'].includes(t.title);
           const referral = exchangeReview(claim,t.title)?.current;
           const specialist = t.stage === 'Review' || t.stage === 'Escalation';
+          const bankLookup = t.title === 'Check bank confirmation';
           const message = [owner, 'Claim ' + claim.id.slice(0, 8).toUpperCase(),
             t.stage + ' blocked', reason, t.title].filter(Boolean).join(' · ');
           const tools = <>
@@ -91,8 +92,8 @@ export function TaskPanel({
                 : <p>{reason && <>{reason} · </>}<span>{t.title}</span></p>}
               {referral ? <p role="status">{referralStatus[referral.stage]}</p> : investigation && <p>{investigation}</p>}
             </div>
-            {sourceCheck ? routes : specialist ? <details className="handoff-tools">
-              <summary>Escalation details</summary>
+            {sourceCheck ? routes : specialist || bankLookup ? <details className="handoff-tools">
+              <summary>{bankLookup ? 'Bank follow-up' : 'Escalation details'}</summary>
               <div>{tools}</div>
             </details> : tools}
           </div>;
@@ -108,7 +109,8 @@ export function TaskPanel({
             </>}
             {t.title !== currentStep && <span>{t.title}</span>}
             {(t.stage === 'Remittance' || t.team === 'automation' || t.stage === 'Reconciliation' ||
-              t.title === 'Verify settlement') && routes}
+              t.title === 'Verify settlement') && <RecoveryOptions help key={[claim.id,claim.version,role,t.title].join('/')}
+                handoff={handoff} task={t} owner={ownerName(t)} role={role} claim={claim} />}
           </div>
         );
       })}
@@ -153,7 +155,7 @@ export function RoleStep({ claim, batch, role, fallback }: {
     <p>{instructions[mine.title] ?? (tasks.length === 1 ? fallback : 'Check the evidence for your team before continuing.')}</p>
     {check && <div className="role-check" key={key}>
       {mine.title === 'Review pricing' && <strong>{check.question}</strong>}
-      <p>Compare {check.evidence.join(', ')}.</p>
+      {mine.title !== 'Verify settlement' && <p>Compare {check.evidence.join(', ')}.</p>}
       <p>If evidence is missing · {check.missing}.</p>
     </div>}
   </>;

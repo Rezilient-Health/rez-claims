@@ -197,7 +197,9 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       }
     }
     await open('admin');
-    await page.getByRole('group',{name:'Remittance responsibility'}).getByRole('button',{name:'Resolution paths'}).click();
+    const remittance = page.getByRole('group',{name:'Remittance responsibility'});
+    assert.equal(await remittance.getByRole('button',{name:'Resolution paths'}).count(),0);
+    await remittance.getByRole('button',{name:'Need help?'}).click();
     const recovery = page.getByRole('dialog',{name:'Resolution paths'});
     await recovery.getByText('Prepare FinThrive follow-up').click();
     const draft = recovery.getByLabel('Draft for FinThrive');

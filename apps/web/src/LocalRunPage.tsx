@@ -1377,8 +1377,7 @@ export function LocalRunPage({ signedAdmin, paymentIntegrations }: { signedAdmin
                         task={rejection} owner="Integration"
                         review={{href:'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id,
                           assisted: assistance.enabled && !batch.s3Demo && !query.isError && !session.isError}} />
-                    ) : ((operations && c.claim === 'REJECTED') ||
-                      (pricingRecovery && operations && !manualZero && c.claim === 'HELD' && !c.escalated) ||
+                    ) : ((pricingRecovery && operations && !manualZero && c.claim === 'HELD' && !c.escalated) ||
                       (c.responseIssue ? (remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance' ? finance : operations)
                         : operations && c.remit === 'REJECTED')) && (
                       <Link

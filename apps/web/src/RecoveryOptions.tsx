@@ -31,7 +31,8 @@ export function Draft({path, owner}: {path:Path; owner:string}) {
   </>;
 }
 
-export function RecoveryOptions({claim,task,owner,role,review,handoff}:{
+export function RecoveryOptions({claim,task,owner,role,review,handoff,help}:{
+  help?: boolean;
   handoff?: Handoff | undefined;
   review?: { href:string; assisted:boolean };
   claim:Claim;task:ReturnType<typeof claimTasks>[number];owner:string;role:Operator;
@@ -54,7 +55,8 @@ export function RecoveryOptions({claim,task,owner,role,review,handoff}:{
     advice.topic === 'REUSED_CONTROL' && advice.result?.gap === 'CONTROL_COLLISION' &&
     advice.result.check === 'INBOUND_CONTROLS';
   return <>
-    <button type="button" className={review ? "run-button" : "claim-button"} onClick={()=>show(true)}>{title}</button>
+    <button type="button" className={help ? "recovery-help" : review ? "run-button" : "claim-button"}
+      aria-haspopup="dialog" onClick={()=>show(true)}>{help ? 'Need help?' : title}</button>
     <Drawer anchor="right" open={open} onClose={()=>show(false)}
       PaperProps={{role:'dialog','aria-label':title,sx:{width:440,maxWidth:'100vw'}}}>
       <section className="resolution-paths">

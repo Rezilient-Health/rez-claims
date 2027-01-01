@@ -19,6 +19,18 @@ await browserSandbox(lab=>stage(lab,1,async ({store,ids:[batch],rows:[{id}],work
   assert.deepEqual((await current()).exchangeReferrals,[]);
   await withControlBrowser(lab.root,undefined,async(page,origin)=>{
     const click=name=>page.getByRole('button',{name,exact:true}).click();
+    // Verification of a disputed original takes priority over reviewing a rejection.
+    const rejected=(await store.list(undefined,batch))[0].claims.find(c=>c.scenario==='reused-control');
+    const {rows:[source]}=await lab.db.query('SELECT canonical FROM local_claims WHERE id=$1',[rejected.id]);
+    const rejectedUrl=origin+'/runs?batch='+batch+'&claim='+rejected.id;
+    await lab.db.query(`UPDATE local_claims SET canonical=jsonb_set(canonical,'{lines,0,units}','"9"') WHERE id=$1`,[rejected.id]);
+    await page.goto(rejectedUrl);
+    await page.getByRole('button',{name:'Resolution paths'}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'Review exception'}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Review exception'}).count(),0);
+    await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1',[rejected.id,source.canonical]);
+    await page.reload();
+    await page.getByRole('button',{name:'Review exception'}).waitFor();
     await page.goto(origin+'/runs?batch='+batch+'&claim='+id);
     await click('Resolution paths');
     await click('Flag for Operations');
