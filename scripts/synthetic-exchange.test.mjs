@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exercise } from './synthetic-exchange.mjs';
 import { fake } from './fake-s3.mjs';
-import { exercise835, verify835 } from './remittance-exchange.mjs';
+import { exercise835, verify835, verifyResponses, followUp835 } from './remittance-exchange.mjs';
 import { collect835 } from './partner-835.mjs';
 import { createHash } from 'node:crypto';
 import { exampleRemittance } from '@rez-claims/x12/examples';
@@ -92,13 +92,22 @@ for (const [fault, change, error] of [
 ])
   test('hold after ' + fault, async () => {
     const client = fake();
+    let delivery;
     await assert.rejects(
       exercise835(client, {}, '837I', (port, form) =>
         collect835({ ...port, reply: (b) => port.reply(Buffer.from(change(b.toString()))) }, form),
       ),
-      error,
+      (err) => {
+        assert.match(err.message, error);
+        delivery = err.delivery;
+        return true;
+      },
     );
-    assert.equal(client.keys.size, 3);
+    assert.equal(client.keys.size, 4);
+    const reader = inspectStore(client);
+    assert.equal((await verify835(reader, {}, delivery.id, delivery.digest)).status, 'REVIEW_REQUIRED');
+    const corrected = await followUp835(reader, {}, delivery);
+    assert.equal((await verifyResponses(reader, {}, corrected)).status, 'ACCEPTED');
   });
 test('never overwrite a reply, infer pickup or acknowledge changed services', async () => {
   await assert.rejects(
@@ -157,13 +166,18 @@ function inspectStore(client) {
   return {
     send: async ({ input, constructor }) => {
       if (constructor.name === 'ListObjectsV2Command') {
-        assert.match(input.Prefix, /^rez-claims-demo\/exchange\/outbound\/[a-f0-9-]{36}\.$/);
+        assert.match(
+          input.Prefix,
+          /^rez-claims-demo\/(?:exchange\/outbound\/[a-f0-9-]{36}\.|processing\/[a-f0-9-]{36}\/response-|exchange\/inbound\/[a-f0-9-]{36}\.)$/,
+        );
         const matches = [...client.keys.keys()].filter((k) => k.startsWith(input.Prefix));
         return {
           Contents: matches.map((Key) => ({ Key })),
           IsTruncated: matches.length > input.MaxKeys,
         };
       }
+      if (constructor.name === 'PutObjectCommand' || input.IfMatch)
+        return client.send({ input, constructor });
       assert.equal(constructor.name, 'GetObjectCommand');
       assert.equal(input.VersionId, input.Key.endsWith('.json') ? undefined : 'version');
       const bytes = client.keys.get(input.Key);
@@ -243,3 +257,108 @@ for (const form of ['837P', '837I']) {
     }
   });
 }
+
+for (const form of ['837I', '837P']) {
+  test(
+    form + ' delayed pickup and 999 reuse the original delivery and preserve deadlines',
+    async (t) => {
+      t.mock.timers.enable({ apis: ['Date'], now: 100000 });
+      const store = fake(),
+        client = inspectStore(store);
+      const ref = await exercise835(store, {}, form, async () => {}, {
+        timing: 'SETTLEMENT',
+        milestone: 'SETTLED',
+      });
+      const check = (receipt) => verifyResponses(client, {}, receipt, { replyWindowMs: 1000 });
+      const original = new Map(store.keys);
+      assert.equal((await check(ref)).timing, 'PENDING');
+      const picked = await followUp835(client, {}, ref, (port) => port.pickup());
+      assert.equal((await check(picked)).status, 'AWAITING_999');
+      await assert.rejects(check(ref), /RESPONSE_INVENTORY_MISMATCH/);
+      t.mock.timers.tick(1000);
+      assert.equal((await check(picked)).timing, 'PENDING');
+      t.mock.timers.tick(1);
+      assert.equal((await check(picked)).timing, 'OVERDUE');
+      const accepted = await followUp835(client, {}, picked);
+      assert.equal((await check(accepted)).timing, 'LATE');
+      const repeated = await followUp835(client, {}, accepted);
+      const result = await check(repeated);
+      assert.equal(result.status, 'ACCEPTED');
+      assert.deepEqual(
+        result.history.map((r) => r.event),
+        ['PICKED_UP', 'ACCEPTED', 'DUPLICATE'],
+      );
+      const conflict = await followUp835(client, {}, repeated, (port, f) => collect835(port, f, 'R'));
+      assert.equal((await check(conflict)).status, 'CONFLICT');
+      assert.equal((await check(await followUp835(client, {}, conflict))).status, 'CONFLICT');
+      for (const [key, data] of original) assert.deepEqual(store.keys.get(key), data);
+      assert.equal([...store.keys.keys()].filter((k) => k.endsWith('.835')).length, 2);
+    },
+  );
+}
+
+test('quarantine malformed and misrouted replies, retain rejection evidence and block stale writers', async () => {
+  const store = fake(),
+    client = inspectStore(store);
+  const ref = await exercise835(store, {}, '837P', (port) => port.pickup());
+  const alter = (fn) => (port, f) =>
+    collect835({ ...port, reply: (b) => port.reply(Buffer.from(fn(b.toString()))) }, f);
+  const malformed = await followUp835(
+    client,
+    {},
+    ref,
+    alter((s) => s.slice(0, -1)),
+  );
+  const wrong = await followUp835(
+    client,
+    {},
+    malformed,
+    alter((s) => s.replace('AK1*HP*1', 'AK1*HP*2')),
+  );
+  assert.equal((await verifyResponses(client, {}, wrong)).status, 'REVIEW_REQUIRED');
+  const count = store.keys.size;
+  await assert.rejects(followUp835(client, {}, malformed), /INVENTORY_MISMATCH/);
+  assert.equal(store.keys.size, count);
+  const rejected = await followUp835(client, {}, wrong, (port, f) => collect835(port, f, 'R'));
+  const result = await verifyResponses(client, {}, rejected);
+  assert.equal(result.status, 'REJECTED');
+  assert.deepEqual(
+    result.history.map((row) => row.event),
+    ['MALFORMED', 'UNMATCHED', 'REJECTED'],
+  );
+  assert.equal(
+    (await verifyResponses(client, {}, await followUp835(client, {}, rejected))).status,
+    'CONFLICT',
+  );
+  await assert.rejects(
+    verifyResponses(client, {}, { ...rejected, receipts: rejected.receipts.toReversed() }),
+    /CHECKSUM_MISMATCH/,
+  );
+  store.keys.get('rez-claims-demo/exchange/inbound/' + ref.id + '.response-1.999')[0] ^= 1;
+  await assert.rejects(verifyResponses(client, {}, rejected), /CHECKSUM_MISMATCH/);
+});
+
+test('no follow-up for a deferred file or an unrecorded inbound object', async () => {
+  const store = fake(),
+    client = inspectStore(store);
+  const held = await exercise835(store, {}, '837I', undefined, {
+    timing: 'SETTLEMENT',
+    milestone: 'INITIATED',
+  });
+  await assert.rejects(followUp835(client, {}, held), /NO_RELEASE/);
+  const ref = await exercise835(store, {}, '837I', (port) => port.pickup());
+  store.keys.set(
+    'rez-claims-demo/exchange/inbound/' + ref.id + '.response-1.999',
+    Buffer.from('partial'),
+  );
+  await assert.rejects(followUp835(client, {}, ref), /INVENTORY_MISMATCH/);
+});
+
+test('a later rejection invalidates a standalone acceptance check', async () => {
+  const store = fake(),
+    client = inspectStore(store);
+  const ref = await exercise835(store, {}, '837P');
+  const conflict = await followUp835(client, {}, ref, (port, f) => collect835(port, f, 'R'));
+  await assert.rejects(verify835(client, {}, ref.id, ref.digest), /INVENTORY_MISMATCH/);
+  assert.equal((await verifyResponses(client, {}, conflict)).status, 'CONFLICT');
+});

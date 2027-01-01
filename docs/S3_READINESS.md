@@ -120,3 +120,45 @@ Run `npm run s3:remittance -- --linked-test` only for a new authorized test. Use
 Each test sends four synthetic 837 transactions in one group. The receiver checks the original digest, route, controls, claim and service details against the fixed test profile, then publishes and reads back TA1, 999 and 277CA files. Claim A and B tie to a separate test allocation for $120 and $55. A missing rate stays held after intake acceptance. A missing identifier receives a test claim rejection. Neither enters the paid batch. When the configured test milestone is pending, none of the claims produce an 835. Verification compares the actual outbound key list for that run with the expected files and replays the archived evidence and decisions.
 
 December 31 verification found exactly the expected files in the isolated test bucket for all three runs. The earlier standalone manifests also passed readback. These checks rely on fixed fixture identifiers, rates and synthetic milestones. Agreement on partner rules, actual pricing authorization and settlement remain separate.
+
+### Delayed pickup and response history
+
+The isolated simulator keeps one publication per delivery. Run `node --test scripts/synthetic-exchange.test.mjs` for offline professional and institutional examples. A test profile can pass `followUp835` the retained delivery reference and a simulated receiver. Keep the returned ordered list of receipt digests with the original ID and manifest digest. Every observation binds to that delivery, the previous digest, the published file and the interchange control. Raw replies use separate versioned inbound keys. No follow-up publishes an 835, repeats a payment or edits the original manifest.
+
+For read-only verification use `npm run s3:remittance -- --verify ID MANIFEST_SHA256 [RECEIPT_SHA256 ...]` with the receipt digests in order. The verifier checks both the processing receipt inventory and inbound objects. A stale receipt list, partial write or unexpected object requires Integration review. Preserve all versions and recover the original retained evidence before continuing.
+
+The [operational workflow](workflows/remit.md) governs delivery and escalation. This companion diagram shows the test receiver's evidence checks.
+
+```mermaid
+flowchart TD
+  A[Verify archived and published 835] --> B{Pickup observed?}
+  B -->|No| C[Track pickup against original publication]
+  B -->|Yes| D{999 received?}
+  D -->|No| E[Track original response deadline]
+  C -->|Pickup recorded| D
+  E -->|Reply arrives| F[Append receipt and replay history]
+  D -->|Yes| F
+  F --> G{All receipts and files accounted for?}
+  G -->|No| H[Integration holds delivery for investigation]
+  G -->|Yes| I{Response comparison}
+  I -->|Identical repeat| J[Preserve decision and deadline]
+  I -->|Conflicting decisions| H
+  I -->|Malformed or unmatched| K[Retain and request correct evidence]
+  K -->|New response| F
+  I -->|Rejected| L[Review correction and authorization separately]
+  I -->|Accepted| M[Record acknowledgment and check posting separately]
+```
+
+| Evidence | Integration action |
+| --- | --- |
+| Awaiting pickup | Verify delivery and obtain pickup evidence. Do not infer a rejection. |
+| Awaiting 999 | Check the response window and request the original acknowledgment if overdue. |
+| Malformed or unrelated reply | Retain the reply and request a correctly correlated response for the same file. |
+| Rejection | Investigate the rejected delivery. A different acknowledgment cannot silently clear it. |
+| Identical repeat | Retain the observation without changing the matched result. |
+| Conflicting replies | Keep the hold and escalate to the Integration owner for source confirmation. |
+| Matched acceptance | Continue independent settlement and posting checks. |
+
+`verifyResponses` accepts a test window in milliseconds from publication. Only a response after the cutoff is late. A later duplicate does not restart the clock. The original immediate responses have no independently measured arrival time. Older publications without a timestamp cannot support timing checks. Production deadlines and response requirements still need partner agreement.
+
+The delayed and conflicting response paths have offline test coverage. The five existing isolated S3 deliveries passed read-only inventory checks. No partner mailbox or production delivery was used.

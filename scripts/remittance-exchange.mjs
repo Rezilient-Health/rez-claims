@@ -79,6 +79,7 @@ export async function exercise835(client, scope, form, partner = collect835, rel
   const bytes = Buffer.from(buildTestRemittance(batch, profile));
   await put(archive, bytes);
   await put(output, await read(archive));
+  const publishedAt = Date.now();
   let pickedUp = false;
   await partner(
     {
@@ -95,12 +96,19 @@ export async function exercise835(client, scope, form, partner = collect835, rel
     },
     form,
   );
-  const status = !pickedUp
-    ? 'AWAITING_PICKUP'
-    : !created.has(response)
-      ? 'AWAITING_999'
-      : match999(await read(response), control);
-  return save(status, pickedUp);
+  if (!pickedUp) return save('AWAITING_PICKUP', false);
+  if (!created.has(response)) return save('AWAITING_999', true);
+  const bytes999 = await read(response);
+  let status;
+  try {
+    status = match999(bytes999, control);
+  } catch (error) {
+    // Preserve the rejected input and the publication reference even when
+    // the caller stops on the initial invalid acknowledgment.
+    error.delivery = await save('REVIEW_REQUIRED', true);
+    throw error;
+  }
+  return save(status, true);
 
   async function save(status, pickedUp) {
     const due = status !== 'NOT_DUE';
@@ -110,6 +118,7 @@ export async function exercise835(client, scope, form, partner = collect835, rel
       control,
       intake,
       pickedUp,
+      publishedAt: due ? publishedAt : undefined,
       status,
       trace: due ? batch.trace : null,
       cents: due ? batch.amount : 0,
@@ -136,7 +145,7 @@ export async function exercise835(client, scope, form, partner = collect835, rel
 }
 
 // Start with a digest retained outside S3. Never use object paths from a manifest.
-export async function verify835(client, scope, id, digest) {
+async function inspectDelivery(client, scope, id, digest) {
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id) || !/^[a-f0-9]{64}$/.test(digest))
     throw Error('INVALID_TEST_REFERENCE');
   async function get(suffix, sha, version) {
@@ -218,14 +227,19 @@ export async function verify835(client, scope, id, digest) {
         report.claims.length
       )
         throw Error('UNEXPECTED_RELEASE');
-      return { id, form, claims: 0, cents: 0, status: 'NOT_DUE' };
+      return { summary: { id, form, claims: 0, cents: 0, status: 'NOT_DUE' } };
     }
   }
-  if (report.pickedUp !== true || evidence.length !== cursor + 3) throw Error('INCOMPLETE_EVIDENCE');
+  const pending = ['AWAITING_PICKUP', 'AWAITING_999'].includes(report.status);
+  if (
+    report.pickedUp !== (report.status !== 'AWAITING_PICKUP') ||
+    evidence.length !== cursor + (pending ? 2 : 3)
+  )
+    throw Error('INCOMPLETE_EVIDENCE');
   const files = [
     await load('archive/raw/' + id + '.835'),
     await load('exchange/outbound/' + id + '.835'),
-    await load('exchange/inbound/' + id + '.999'),
+    pending ? null : await load('exchange/inbound/' + id + '.999'),
   ];
   if (
     !files[0].equals(files[1]) ||
@@ -240,23 +254,218 @@ export async function verify835(client, scope, id, digest) {
         services: c.lines.length,
       })),
     ) ||
-    report.status !== match999(files[2], control)
+    (!pending && report.status !== observe({}, files[2], control).status)
   )
     throw Error('EVIDENCE_MISMATCH');
-  return { id, form, claims: report.claims.length, cents: report.cents, status: report.status };
+  return {
+    summary: { id, form, claims: report.claims.length, cents: report.cents, status: report.status },
+    linked: !!report.intake,
+    publishedAt: report.publishedAt,
+    control,
+    outbound: files[1],
+    firstReply: files[2],
+    get,
+  };
+}
+
+export async function verify835(client, scope, id, digest) {
+  const { summary, state } = await replayResponses(client, scope, { id, digest });
+  return { ...summary, status: state.status };
+}
+
+// Every subsequent observation is separate from the original publication.
+// The caller retains the ordered receipt digests outside the test bucket.
+const receiptKey = (id, n) => 'processing/' + id + '/response-' + n + '.json';
+const replyKey = (id, n) => 'exchange/inbound/' + id + '.response-' + n + '.999';
+const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+function observe(state, bytes, control) {
+  if (!bytes) return { ...state, event: 'PICKED_UP', status: 'AWAITING_999' };
+  const hash = sha(bytes);
+  if (state.matched === hash) return { ...state, event: 'DUPLICATE' };
+  let result;
+  try {
+    result = match999(bytes, control);
+  } catch (error) {
+    result = error.message === 'UNMATCHED_999' ? 'UNMATCHED' : 'MALFORMED';
+  }
+  // A second distinct reply cannot supersede a matched acceptance or rejection.
+  if (state.matched) return { ...state, event: result, status: 'CONFLICT' };
+  if (result === 'UNMATCHED' || result === 'MALFORMED')
+    return { ...state, event: result, status: 'REVIEW_REQUIRED' };
+  return { matched: hash, event: result, status: result };
+}
+
+async function replayResponses(client, scope, { id, digest, receipts = [] }) {
+  if (
+    !Array.isArray(receipts) ||
+    receipts.length > 100 ||
+    receipts.some((hash) => !/^[a-f0-9]{64}$/.test(hash))
+  )
+    throw Error('INVALID_RECEIPTS');
+  const { summary, linked, publishedAt, control, outbound, firstReply, get } = await inspectDelivery(
+    client,
+    scope,
+    id,
+    digest,
+  );
+  if (!outbound && receipts.length) throw Error('NO_RELEASE');
+  let previous = digest;
+  let state = {
+    status: summary.status,
+    matched: firstReply && summary.status !== 'REVIEW_REQUIRED' ? sha(firstReply) : null,
+  };
+  const history = [];
+  const responses = [];
+  if (firstReply) responses.push('exchange/inbound/' + id + '.999');
+  if (summary.status === 'NOT_DUE' || linked) responses.push('exchange/inbound/' + id + '.837');
+  for (const [i, hash] of receipts.entries()) {
+    const n = i + 1;
+    const r = JSON.parse(await get(receiptKey(id, n), hash));
+    if (
+      r.previous !== previous ||
+      r.outbound !== sha(outbound) ||
+      r.id !== id ||
+      r.sequence !== n ||
+      r.control !== control ||
+      !Number.isSafeInteger(r.at) ||
+      r.at < (history.at(-1)?.at ?? publishedAt ?? 0)
+    )
+      throw Error('INVALID_RESPONSE_CHAIN');
+    if (r.reply === null && state.status !== 'AWAITING_PICKUP') throw Error('UNEXPECTED_PICKUP');
+    if (r.reply !== null && (!r.reply?.version || !r.reply.sha256)) throw Error('INVALID_REPLY');
+    const bytes = r.reply && (await get(replyKey(id, n), r.reply.sha256, r.reply.version));
+    if (bytes) responses.push(replyKey(id, n));
+    state = observe(state, bytes, control);
+    if (r.status !== state.status || r.event !== state.event) throw Error('INVALID_RESPONSE_DECISION');
+    history.push({ at: r.at, event: state.event, status: state.status });
+    previous = hash;
+  }
+  const root = 'rez-claims-demo/';
+  for (const [prefix, expected] of [
+    ['processing/' + id + '/response-', history.map((_, i) => receiptKey(id, i + 1))],
+    ['exchange/inbound/' + id + '.', responses],
+  ]) {
+    const listing = await client.send(
+      new ListObjectsV2Command({ ...scope, Prefix: root + prefix, MaxKeys: 103 }),
+    );
+    if (
+      listing.IsTruncated ||
+      !isDeepStrictEqual(
+        (listing.Contents ?? []).map((row) => row.Key).sort(),
+        expected.map((key) => root + key).sort(),
+      )
+    )
+      throw Error('RESPONSE_INVENTORY_MISMATCH');
+  }
+  return { history, summary, state, previous, outbound, control, publishedAt };
+}
+
+export async function verifyResponses(client, scope, ref, policy) {
+  const { history, summary, state, publishedAt } = await replayResponses(client, scope, ref);
+  const result = { ...summary, status: state.status, history };
+  if (!policy) return result;
+  const { replyWindowMs, now = Date.now() } = policy;
+  if (
+    !Number.isSafeInteger(publishedAt) ||
+    !Number.isSafeInteger(now) ||
+    now < (history.at(-1)?.at ?? publishedAt) ||
+    !Number.isSafeInteger(replyWindowMs) ||
+    replyWindowMs < 1 ||
+    !Number.isSafeInteger(publishedAt + replyWindowMs)
+  )
+    throw Error('INVALID_TEST_CLOCK');
+  const dueAt = publishedAt + replyWindowMs;
+  const matchedAt = history.find((row) => ['ACCEPTED', 'REJECTED'].includes(row.event))?.at;
+  // Immediate acknowledgments in the original fixture have no separate receipt time.
+  const timing = ['ACCEPTED', 'REJECTED'].includes(summary.status)
+    ? 'UNMEASURED'
+    : matchedAt !== undefined
+      ? matchedAt > dueAt
+        ? 'LATE'
+        : 'ON_TIME'
+      : now > dueAt
+        ? 'OVERDUE'
+        : 'PENDING';
+  return { ...result, dueAt, timing };
+}
+
+// Simulation only. Read the already published file and append one pickup or
+// response. No path from this capability to payment, publication or posting.
+export async function followUp835(client, scope, ref, partner = collect835) {
+  const { history, summary, state, previous, outbound, control, publishedAt } = await replayResponses(
+    client,
+    scope,
+    ref,
+  );
+  if (!outbound) throw Error('NO_RELEASE');
+  const sequence = history.length + 1;
+  if (sequence > 100) throw Error('REVIEW_REQUIRED');
+  const { id, form } = summary;
+  let pickedUp = false,
+    reply = null;
+  await partner(
+    {
+      pickup: async () => {
+        pickedUp = true;
+        return Buffer.from(outbound);
+      },
+      reply: async (bytes) => {
+        if (!pickedUp || reply || !Buffer.isBuffer(bytes) || !bytes.length || bytes.length > 65536)
+          throw Error('INVALID_REPLY');
+        reply = Buffer.from(bytes);
+      },
+    },
+    form,
+  );
+  if (!pickedUp || (!reply && state.status !== 'AWAITING_PICKUP')) throw Error('NO_NEW_OBSERVATION');
+  const { event, status } = observe(state, reply, control);
+  const { put, read, created } = versionedTestFiles(client, scope);
+  const key = 'rez-claims-demo/' + receiptKey(id, sequence);
+  const at = Date.now();
+  if (at < (history.at(-1)?.at ?? publishedAt ?? 0)) throw Error('CLOCK_REGRESSION');
+  let evidence = null;
+  if (reply) {
+    const inbound = 'rez-claims-demo/' + replyKey(id, sequence);
+    await put(inbound, reply);
+    await read(inbound);
+    evidence = { version: created.get(inbound).VersionId, sha256: sha(reply) };
+  }
+  await put(
+    key,
+    Buffer.from(
+      JSON.stringify({
+        id,
+        control,
+        sequence,
+        previous,
+        outbound: sha(outbound),
+        at,
+        event,
+        status,
+        reply: evidence,
+      }),
+    ),
+  );
+  await read(key);
+  return { id, digest: ref.digest, receipts: [...(ref.receipts ?? []), created.get(key).digest] };
 }
 
 if (import.meta.main) {
   let client;
   try {
-    const verify = process.argv[2] === '--verify' && process.argv.length === 5;
+    const verify = process.argv[2] === '--verify' && process.argv.length >= 5;
     const linked = process.argv[2] === '--linked-test';
     if (!verify && (process.argv.length !== 3 || (!linked && process.argv[2] !== '--isolated-test')))
       throw Error('TEST_ONLY');
     const aws = testClient();
     client = aws.client;
     if (verify) {
-      const result = await verify835(client, aws.scope, process.argv[3], process.argv[4]);
+      const result = await verifyResponses(client, aws.scope, {
+        id: process.argv[3],
+        digest: process.argv[4],
+        receipts: process.argv.slice(5),
+      });
       console.log(JSON.stringify(result));
       if (!['ACCEPTED', 'NOT_DUE'].includes(result.status)) process.exitCode = 2;
     } else {
@@ -276,7 +485,8 @@ if (import.meta.main) {
         if (result.status !== expected) throw Error('REVIEW_REQUIRED');
       }
     }
-  } catch {
+  } catch (error) {
+    if (error.delivery) console.log(JSON.stringify(error.delivery));
     console.error('Test exchange stopped. Inspect isolated test versions before another run.');
     process.exitCode = 1;
   } finally {
