@@ -9,7 +9,14 @@ A[Finance retrieves archived 835 and separate HB or PB report] --> B{Authorized 
 B -->|Missing or conflicting| C[Request corrected posting evidence]
 B -->|Yes| Window{Local observation from 835 send through Finance review, including fractional seconds?}
 Window -->|No| C
-Window -->|Yes| Refs{One observation time per report with independent report, workqueue and event IDs?}
+Window -->|Yes| Import{Independent Epic import result for this HB or PB report?}
+Import -->|Missing| C
+Import -->|Rejected| Reject[Finance reviews rejection with WakeMed before correction]
+Reject --> L
+Import -->|Accepted| Release{Distinct Cash Management release after import and by observation?}
+Release -->|Pending| Wait[Finance requests release evidence from WakeMed and withholds posting totals]
+Wait --> L
+Release -->|Verified| Refs{One observation time per report with independent report, workqueue and event IDs?}
 Refs -->|No| C
 Refs -->|Yes| Staff{Posting IDs distinct from current and prior Finance staff IDs?}
 Staff -->|No| C
@@ -45,7 +52,7 @@ J -->|Yes| K[Present comparison for independent Finance review]
 H --> L
 G --> L[Finance owns every step with posting evidence. General queue backup cannot take over]
 L --> M[Request corrected report and record wait]
-M --> N{Newer report matches all lines, trace and adjustments?}
+M --> N{Newer report verifies import, release and all lines, trace and adjustments?}
 N -->|No| M
 N -->|Yes| U{Every reviewed report retained and reversal linked to earlier service posting?}
 U -->|No| C

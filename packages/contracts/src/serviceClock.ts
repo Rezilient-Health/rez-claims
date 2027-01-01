@@ -289,6 +289,7 @@ export const ServiceBoard = z.array(
     posting: z
       .strictObject({
         digest,
+        stage: z.enum(['IMPORT_PENDING', 'IMPORT_REJECTED', 'RELEASE_PENDING', 'RELEASED']),
         source837: digest,
         source835: digest,
         billing: z.enum(['HB', 'PB']),
@@ -423,7 +424,7 @@ export const ServiceBoard = z.array(
       if (b.returned || b.outstanding || b.paid !== b.allowed || p.remitted !== b.paid)
         return false;
       let billed = 0n, allowed = 0n, adjusted = 0n, posted = 0n;
-      let complete = p.unlinked === 0;
+      let complete = p.stage === 'RELEASED' && p.unlinked === 0;
       const differences: number[] = [];
       for (const [index, line] of p.services.entries()) {
         if (line.line !== index + 1 || line.billed - line.adjusted !== line.allowed ||

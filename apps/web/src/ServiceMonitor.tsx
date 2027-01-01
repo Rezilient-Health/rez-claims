@@ -57,6 +57,12 @@ function guidance(row: ServiceBoard[number]) {
   return nextStep({ ...row.alert, kind: row.reason });
 }
 function PostingSummary({ posting }: { posting: NonNullable<ServiceBoard[number]['posting']> }) {
+  if (posting.stage === 'IMPORT_REJECTED')
+    return <p>Epic rejected the {posting.billing} import. Review the rejection with WakeMed before correcting the file.</p>;
+  if (posting.stage === 'IMPORT_PENDING')
+    return <p>Request the {posting.billing} Epic import result from WakeMed.</p>;
+  if (posting.stage === 'RELEASE_PENDING')
+    return <p>Epic accepted the {posting.billing} import. Request Cash Management release evidence from WakeMed.</p>;
   if (posting.services.some(s => s.reversed))
     return <p>Posting reversed. Verify the original entry and bank activity before requesting a corrected report.</p>;
   if (posting.services.some(s => s.workqueue))
@@ -93,7 +99,9 @@ function PostingBalances({ posting }: { posting: NonNullable<ServiceBoard[number
         <dd>{money(outstanding)}</dd>
       </dl>
       <h4>Posting differences by service</h4>
-      {posting.services.some(s => s.workqueue)
+      {posting.stage !== 'RELEASED'
+        ? <p>Posting totals are unavailable until import and release are verified.</p>
+        : posting.services.some(s => s.workqueue)
         ? <p>Reported amounts remain unallocated. The bank balance is unchanged.</p>
         : !variances ? <p>Match all service lines before comparing totals.</p> :
         <dl>
@@ -542,7 +550,7 @@ export function ServiceMonitor() {
                         : ' · Original posting verified for ' + money(originalCents)}
                     </p>
                   ))}
-                  {!!row.posting.lines.length && (
+                  {row.posting.stage === 'RELEASED' && !!row.posting.lines.length && (
                     <p>Check service lines · {row.posting.lines.join(', ')}</p>
                   )}
                   <PostingBalances key={row.posting.digest} posting={row.posting} />
@@ -585,7 +593,7 @@ export function ServiceMonitor() {
                         : 'The service clock keeps running.'}
                     </p>
                   )}
-                  {row.posting ? (
+                  {row.posting ? row.posting.stage === 'RELEASED' && (
                     <p>{row.resolved
                       ? 'Review the corrected report before closing this follow-up. Closure does not move funds.'
                       : guidance(row)}</p>

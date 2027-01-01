@@ -29,7 +29,7 @@ Search by role, action key or ticket. Approval applies only to the matching diag
 | [Payment authorization and funding](#funding) | Claims Review → Integration and Finance → Finance approver | 9030e00b8932 pending |
 | [835 delivery and response](#remit) | Finance → Integrations → Claims Operations | 6a5976697f55 pending |
 | [Settlement, reconciliation and returns](#settlement) | Finance | 0252a70e9a53 pending |
-| [Epic posting and financial review](#posting) | Finance | be9a125dfec8 pending |
+| [Epic posting and financial review](#posting) | Finance | 6445d7489130 pending |
 | [Queue ownership and service clocks](#service-clock) | Claims Operations → Team owner | 1a8d7b225a5e pending |
 | [Reporting access and evidence](#reporting) | Internal reviewer → Reporting team → Authorized reviewer | 7681e76491b3 pending |
 | [Partner certification](#certification) | Administrator → Integrations → Test owner | 53e90d384a3b pending |

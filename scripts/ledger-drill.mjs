@@ -262,6 +262,8 @@ await sandbox(async (lab) => {
     const posting = {
       batch, trace: settle.id, claimReference: paidClaim.submission.claimReference,
       billing: 'PB', bankReference: settle.bankReference, document: remit.id,
+      epicImport: { reference: randomUUID(), at: remit.sentAt, status: 'ACCEPTED' },
+      cashRelease: { reference: randomUUID(), at: grant.reviewedAt },
       digest: remit.sha256, source: randomUUID(), observedAt: grant.reviewedAt,
       confirmed: true, lines: [{ event: randomUUID(), line: 1, posted: 12500, adjustment: 17500 }],
     };
@@ -359,7 +361,9 @@ await sandbox(async (lab) => {
     const second = {
       grant: { ...grant, claim: other.id, version: other.version },
       posting: {
-        ...posting, trace: other.id, bankReference: otherBank, document: otherDoc.id,
+        ...posting, trace: other.id,
+        epicImport: { reference: randomUUID(), at: otherDoc.sentAt, status: 'ACCEPTED' },
+        cashRelease: { reference: randomUUID(), at: grant.reviewedAt }, bankReference: otherBank, document: otherDoc.id,
         claimReference: other.submission.claimReference, digest: otherDoc.sha256,
         billing: other.submission.type === '837P' ? 'PB' : 'HB',
         lines: [{ ...posting.lines[0], event: randomUUID(), posted: 40000, adjustment: otherDoc.summary.lines[0].adjustment }],

@@ -15,6 +15,9 @@ const scope = z.strictObject({
   version: z.int().nonnegative(),
   reviewedAt: z.iso.datetime(),
 });
+// Finance receives these observations from the posting source. Neither an
+// accepted 999 nor a settlement is evidence that Epic released the payment.
+const milestone = z.strictObject({ reference: z.uuid(), at: z.iso.datetime() });
 const report = z.strictObject({
   batch: z.uuid(),
   trace: z.uuid(),
@@ -26,6 +29,8 @@ const report = z.strictObject({
   source: z.uuid(),
   confirmed: z.literal(true),
   observedAt: z.iso.datetime(),
+  epicImport: milestone.extend({ status: z.enum(['ACCEPTED', 'REJECTED']) }).optional(),
+  cashRelease: milestone.optional(),
   lines: z
     .array(
       z.strictObject({
@@ -36,8 +41,7 @@ const report = z.strictObject({
         workqueue: z.uuid().optional(),
         reversalOf: z.uuid().optional(),
       }),
-    )
-    .min(1),
+    ),
 });
 
 // Recheck the snapshot at the Finance boundary. Revisions order the journal
@@ -173,6 +177,22 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
     upstream.has(data.source.toLowerCase())
   )
     throw Error('POSTING_MISMATCH');
+  const stage = !data.epicImport ? 'IMPORT_PENDING' as const :
+    data.epicImport.status === 'REJECTED' ? 'IMPORT_REJECTED' as const :
+    !data.cashRelease ? 'RELEASE_PENDING' as const : 'RELEASED' as const;
+  if ((data.cashRelease && data.epicImport?.status !== 'ACCEPTED') ||
+      (stage === 'IMPORT_REJECTED' && data.lines.length) ||
+      (stage === 'RELEASED' && !data.lines.length)) throw Error('INVALID_POSTING');
+  let boundary = sent;
+  for (const checkpoint of [data.epicImport, data.cashRelease]) {
+    if (!checkpoint) continue;
+    const id = checkpoint.reference.toLowerCase();
+    const at = postingTimeKey(checkpoint.at);
+    if (upstream.has(id) || id === data.source.toLowerCase() ||
+        at < boundary || at > postingTimeKey(data.observedAt)) throw Error('POSTING_MISMATCH');
+    upstream.add(id);
+    boundary = at;
+  }
   for (const line of data.lines) {
     if (!line.workqueue) continue;
     const queue = line.workqueue.toLowerCase();
@@ -215,7 +235,11 @@ export function compareLocalClose(run: LocalRuns[number], grant?: unknown, input
   const matched =
     !observations.size && lines.every((l) => l.matched) && row.paidCents === doc.summary.amount;
   return {
-    ...(matched
+    stage,
+    ...(stage === 'IMPORT_PENDING' ? hold('Request Epic import evidence from WakeMed') :
+      stage === 'IMPORT_REJECTED' ? hold('Review the Epic rejection with WakeMed before correction') :
+      stage === 'RELEASE_PENDING' ? hold('Request Cash Management release evidence from WakeMed') :
+      matched
       ? { route: 'FINANCE_SIGN_OFF' as const, auth }
       : hold('Trace posting differences by service before adjustment')),
     evidence: data,
@@ -312,6 +336,12 @@ export function postingPosition(
             ? 'Posting pending'
             : 'Settlement or remittance pending',
       };
+    for (const checkpoint of [check.evidence.epicImport, check.evidence.cashRelease]) {
+      if (!checkpoint) continue;
+      const id = checkpoint.reference.toLowerCase();
+      if (events.has(id) || queues.has(id) || sources.has(id)) throw Error('DUPLICATE_POSTING_EVENT');
+      events.add(id);
+    }
     const source = check.evidence.source.toLowerCase();
     if (events.has(source) || queues.has(source)) throw Error('DUPLICATE_POSTING_EVENT');
     // A shared report is one dated observation, even when split across claims.
@@ -332,6 +362,8 @@ export function postingPosition(
       }
     }
     const amounts = check.lines.map(line => ({ ...line, adjusted: line.adjustment! }));
+    if (check.stage !== 'RELEASED')
+      return { ...base, posted: null, postingDifference: null, stage: check.stage, status: 'Posting discrepancy' };
     linked.push(...amounts);
     // Only whole claims with independent, complete evidence enter the comparison.
     if (!check.unlinked.length && postingVariances(amounts, 0)) comparable.push(...amounts);
@@ -341,6 +373,7 @@ export function postingPosition(
         : check.lines.reduce((n, l) => n + l.posted!, 0);
     return {
       ...base,
+      stage: check.stage,
       posted,
       postingDifference: posted === null ? null : allowed - posted,
       status:
