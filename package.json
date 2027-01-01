@@ -30,6 +30,7 @@
     "test:handoff": "node scripts/recovery-handoff.test.mjs",
     "test:restore": "node scripts/recovery.mjs && node scripts/dispatch-restore.mjs && node scripts/replay-restore.mjs && node scripts/service-review-restore.mjs && node scripts/acknowledgment-restore.mjs && node scripts/worker-rollback.test.mjs",
     "test:load": "node scripts/contention.mjs",
+    "s3:remittance": "node scripts/remittance-exchange.mjs",
     "s3:demo": "node scripts/synthetic-exchange.mjs",
     "check": "npm run build && node scripts/workflow-coverage.mjs && npm test",
     "dev:api": "npm run db:generate && npm run build --workspace @rez-claims/api && node --env-file=.env apps/api/dist/server.js",

@@ -97,3 +97,18 @@ Before enabling real test traffic, confirm archive verification permissions, Obj
 Run `npm run s3:worker -- --listen SETTLEMENT empty` to allocate a fresh four-case receiver. Add `--full` for the full matrix. Copy the printed UUID to a second terminal and run `npm run s3:worker -- --send RUN_UUID professional` to deliver a single case. Omit the scenario to finish sending the set. Use `--resume RUN_UUID` to restart the receiver.
 
 The receiver lists only that UUID's inbound prefix. Both processes share the local database as an ownership registry. The sender records each created version. Unknown keys are never downloaded. Repeating a send before completion reuses recorded versions. Duplicate fixtures wait for the original. Review opens once the full set is priced. The original combined command remains available. The sender simulates a partner and cannot upload arbitrary input.
+
+## Versioned 835 and 999 test exchange · RP-1747
+
+The separate remittance drill uses generated X12 test files. Use the test SSO profile and an existing workspace build. The publishing command creates two fresh deliveries. Run it only for an authorized test. Retain each reported ID and manifest digest outside the bucket. Use the read-only command for subsequent verification.
+
+```sh
+npm run s3:remittance -- --isolated-test
+npm run s3:remittance -- --verify RUN_UUID MANIFEST_SHA256
+```
+
+Each run archives a test 835, reads back the pinned version, then publishes the same bytes under the isolated outbound prefix. The simulated receiver has a pickup function for that file and a reply function for one inbound 999. It checks the destination and the expected two claims, three services, adjustments and $175.00 total against a fresh test allocation. A pickup without a reply stays pending. A rejection stays rejected. Stop on any ambiguous write, checksum failure, unexpected sender, conflicting status or control mismatch. Integration should inspect the original versions before considering a new delivery. No retry, overwrite, payment, settlement or Epic posting occurs.
+
+The processing manifest records versions, digests, claim allocations, trace and pickup status. Verification reads only the four derived keys for that UUID, checks the retained manifest digest, reads the recorded file versions and independently verifies the expected allocation and response. Preserve partial runs if a manifest cannot be produced. The test profile echoes the original ISA control and uses fixed group and transaction identifiers scoped to a unique delivery. FinThrive must confirm the actual correlation rules, acknowledgment requirements and timing.
+
+On December 31 both the professional and institutional batches passed publication and separate readback in the versioned S3 test bucket. These two generated batches use synthetic payment allocations and one test AWS identity. The receiver is simulated. This exercise does not establish partner connectivity, production acceptance or end-to-end linkage to an incoming claim file.
