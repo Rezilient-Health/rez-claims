@@ -444,7 +444,7 @@ Finance keeps the original reservation. An empty Stripe lookup, timeout or missi
 
 - A new HTTP 400 response with a valid Stripe request ID and the exact recipient capability error records a rejection automatically.
 - For historical attempts, Integration can supply a matched log through the host-only Operations grant field `rejectedTransfer`. Include `request` (Stripe request ID), `observed` (UTC request time), `platform`, `destination`, `group` (original transfer group), `currency` (usd), `cents`, `status` (400) and `reason` (insufficient_capabilities_for_transfer). Finance reviews the matched log and confirms **Record rejected transfer**. This step never sends funds.
-- Recheck the payer balance and recipient readiness. A fresh Finance decision permits one replacement transfer under the original group with a distinct idempotency key. Preserve the first attempt, rejection and replacement authorization in the audit trail. A second failure or lost response requires investigation. Bank payout remains a separate decision.
+- The Finance card automatically checks the payer balance after a recorded rejection. If the check fails or expires, use **Recheck payer balance** in the same card. Verify recipient readiness and the existing reservation before choosing **Approve payment**. This permits one replacement transfer under the original group with a distinct idempotency key. Preserve the first attempt, rejection and replacement authorization in the audit trail. A second failure or lost response requires investigation. Bank payout remains a separate decision.
 
 See the [funding workflow](workflows/funding.md) for the decision path.
 

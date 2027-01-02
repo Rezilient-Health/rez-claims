@@ -84,6 +84,8 @@
   border-radius: 9px;
 }
 .ops-payout .payer-path small {
+  margin: 0;
+  align-self: center;
   color: #45607f;
 }
 .ops-payout .payment-steps {

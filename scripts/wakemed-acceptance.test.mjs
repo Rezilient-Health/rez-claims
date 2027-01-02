@@ -4,6 +4,7 @@ import { Roster, submissionTasks } from '@rez-claims/contracts';
 import { inspectTestSubmissions } from '@rez-claims/x12';
 import { checkEligibility, reviewMisroute, submissionGate } from '@rez-claims/domain';
 import { library, policy, schedule } from './schedule-task-fixtures.mjs';
+import { guide, evaluate } from './analysis/guided.mjs';
 import { cases, mixed, specimen } from './wakemed-acceptance.mjs';
 
 import { wakeMed } from './wakemed-group.mjs';
@@ -38,6 +39,51 @@ function coverage(item, memberId, options = {}) {
 const parse = (data) => inspectTestSubmissions(data, 'SYN-PLAN');
 const read = (row) => parse(specimen(row))[0];
 const allowList = ['SCN-02/included', 'SCN-03A/office', 'SCN-06/ed', 'SCN-06/included'];
+// Exercise every task derived from the parsed file. Inject evidence states at the
+// policy boundary. No model receives raw claim data or gains payment authority.
+function verifyPilotRoutes(item) {
+  const tasks = submissionTasks(item, library);
+  const before = structuredClone(tasks);
+  for (const task of [tasks.primary, ...tasks.remaining]) {
+    const { key, evidence, owner } = task;
+    assert.ok(evidence.length && owner && task.next && task.missing);
+    for (const state of ['missing', 'interpret', 'confirmed']) {
+      const input = {
+        current: true,
+        authorized: true,
+        inspected: false,
+        pending: false,
+        facts: evidence.map((_, i) => (i === 0 ? state : 'confirmed')),
+      };
+      const manual = guide(key, { ...input, enabled: false });
+      const assisted = { ...input, enabled: true };
+      const route = guide(key, assisted);
+      assert.equal(manual.owner, owner);
+      assert.equal(route.owner, owner);
+      assert.deepEqual(route.manual ?? route, manual);
+      assert.equal(guide(key, { ...assisted, authorized: false }).kind, 'WAIT_FOR_OWNER');
+      assert.equal(guide(key, { ...assisted, current: false }).kind, 'REFRESH');
+      if (state === 'missing') {
+        assert.deepEqual(route.gaps, [evidence[0]]);
+        assert.equal(route.action, task.missing);
+      }
+      if (state === 'confirmed') assert.equal(route.action, task.next);
+      if (route.kind === 'COMPARE') {
+        assert.deepEqual(evaluate(key, assisted, { action: 'pay' }), manual);
+        const response = {
+          finding: 'SUPPORTS',
+          citations: evidence.map((_, i) => i + 1),
+          gaps: [],
+        };
+        assert.equal(evaluate(key, assisted, response).kind, 'HUMAN_REVIEW');
+      }
+    }
+  }
+  assert.deepEqual(tasks, before);
+  assert.equal(tasks.paymentAllowed, false);
+  return tasks;
+}
+
 for (const row of cases) {
   const id = row.scenario + '/' + row.name;
   test(id, () => {
@@ -63,7 +109,7 @@ for (const row of cases) {
         enrollment: ['MEMBER_NOT_FOUND'],
       }[row.route] ?? [],
     );
-    const tasks = submissionTasks(item, library);
+    const tasks = verifyPilotRoutes(item);
     assert.equal(submissionGate(item, tasks, null, null).paymentAllowed, false);
     const gate = submissionGate(item, tasks, { ...policy, organization: employer }, schedule);
     assert.equal(gate.paymentAllowed, false);
@@ -157,6 +203,7 @@ for (const form of ['office', 'outpatient'])
       [[], ['MEMBER_NOT_FOUND']],
     );
     assert.ok(claims.every((i) => !i.issues.length && i.form === (form === 'office' ? '837P' : '837I')));
+    for (const item of claims) verifyPilotRoutes(item);
     const decide = (confirmedOutside) =>
       claims.map((item, index) => {
         const holds = coverage(item, members[index]);

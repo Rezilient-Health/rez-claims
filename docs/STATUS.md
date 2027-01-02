@@ -1,5 +1,9 @@
 # Current work and conversation handoff
 
+**January 1 · Phase 11** · [Pilot and recovery](PHASE_11.md) covers expandable enrollment, assisted and manual checks, rollback and support decisions. Eligibility mapping and pilot acceptance remain open.
+
+Phase 10 [#505](https://github.com/Rezilient-Health/rez-claims/pull/505) and [#506](https://github.com/Rezilient-Health/rez-claims/pull/506) merged. [Main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/53240595920) passed after the mobile report selector fix.
+
 **January 1 · Phase 10 · Local validation** · [Reporting, deadlines and audit](PHASE_10.md) covers group and period filters, daily CSV and PDF evidence, high-dollar inbox rules and payment timing. Finance and Operations still need to approve report definitions, recipients, calendars and deadlines. Verify the merge on main before the Phase 11 pilot exercises.
 
 [Phase 9 #504](https://github.com/Rezilient-Health/rez-claims/pull/504) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/53215643412). [Reconciliation, corrections and appeals](PHASE_09.md) covers the original 837, prior payment, dispute decisions and separate HB and PB posting evidence. WakeMed import and Cash Management evidence, adjustment authority and workflow approvals remain open.

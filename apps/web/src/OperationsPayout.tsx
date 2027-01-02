@@ -1,5 +1,5 @@
 import { RefreshRequest, useExpiredBalance } from './PayerFunding.js';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PaymentSetupBoard, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
 import { checkCommandAccess, VerificationError, immediateCommand, useWorkspaceSubmit } from './commandAccess.js';
@@ -132,6 +132,22 @@ function Instruction({
   const beforeReserve = payment === 'NONE' || payment === 'AWAITING_FUNDS';
   const beforeTransfer = payment === 'RESERVED' && receipt.bound && ((!bankDispatch && !last) || (retry && !!bankDispatch));
   const fundingWindow = beforeReserve || beforeTransfer;
+  // Verify the retained reservation once per rejection. Never replay a dispatch.
+  const recoveryKey = retry && beforeTransfer ? [route.id, id, recovery.request].join(':') : '';
+  const started = useRef('');
+  const mayRefresh = !!recoveryKey && active && route.current && receipt.enabled &&
+    !blocked && !mismatch && !!balances && claim.claim === 'APPROVED' && can('initiate') &&
+    receipt.fundingState !== 'requested' && !receipt.refresh?.deposit?.disputed;
+  const refreshBalance = funding.mutate;
+  useEffect(() => {
+    if (!mayRefresh || started.current === recoveryKey || funding.isPending) return;
+    started.current = recoveryKey;
+    check(false);
+    refreshBalance('balance');
+  }, [mayRefresh, recoveryKey, funding.isPending, refreshBalance]);
+  const verifying = !!recoveryKey && (funding.isPending || (mayRefresh && started.current !== recoveryKey));
+  const needsRecheck = !!recoveryKey && (expired || receipt.available === null || funding.isError ||
+    !receipt.position?.fresh || receipt.position.pending || !!receipt.position.shortage || receipt.position.reserved < amount);
   const short = !expired && receipt.available !== null && receipt.available < amount;
   const needsFunds = !receipt.refresh &&
     claim.claim === 'APPROVED' &&
@@ -172,6 +188,10 @@ function Instruction({
       'Funding unconfirmed. Reconcile the original request before continuing. Do not resend.';
   else if (fundingWindow && receipt.refresh?.deposit?.disputed)
     message = 'Finance must investigate the disputed deposit in Stripe and recheck the payer balance.';
+  else if (verifying) message = 'Checking the payer balance and protected reserve…';
+  else if (recoveryKey && (!mayRefresh || !funding.isSuccess || !receipt.position?.fresh))
+    message = !mayRefresh ? 'Finance must verify access to the original payment connection.' :
+      'A current payer balance is required. The reservation remains in place.';
   else if (fundingWindow && receipt.position?.pending)
     message = 'Funding is pending. Check the payer balance before release.';
   else if (fundingWindow && (expired || receipt.available === null || funding.isError))
@@ -181,6 +201,8 @@ function Instruction({
   else if (beforeTransfer && receipt.position?.shortage)
     message = 'Payment on hold. The payer account is short by ' + money(receipt.position.shortage) +
       '. Finance must verify cleared funds. The reservation remains in place.';
+  else if (recoveryKey && receipt.position && receipt.position.reserved < amount)
+    message = 'Payment on hold. Finance must match the reservation to this claim.';
   else if (beforeReserve && short)
     message = needsFunds || receipt.refresh ? '' : 'Insufficient funds. Verify any pending deposit before continuing.';
   else if (beforeReserve) {
@@ -208,11 +230,11 @@ function Instruction({
     else {
       approval = true;
       label =
-        last === 'transferred' ? 'Authorize ' + money(amount) + ' bank payout' : 'Authorize ' + money(amount) + (retry ? ' replacement transfer' : ' transfer');
+        last === 'transferred' ? 'Authorize ' + money(amount) + ' bank payout' : retry ? 'Approve payment · ' + money(amount) : 'Authorize ' + money(amount) + ' transfer';
       message =
         last === 'transferred'
           ? 'Transfer received. Continue only the connected bank payout.'
-          : retry ? 'Verify the recipient before retrying. Bank payout requires separate approval.'
+          : retry ? 'Balance verified. Approval sends the reserved amount to the provider’s Stripe account. Bank payout is separate.'
           : 'Transfer the approved amount to the provider’s connected account. The bank payout requires a separate confirmation.';
       command = {
         id,
@@ -282,7 +304,7 @@ function Instruction({
         </strong>
       </div>
       {claim.claim === 'APPROVED' &&
-        fundingWindow &&
+        fundingWindow && !recoveryKey &&
         route.current && active &&
         !blocked &&
         (!confirmFunding || expired) && (
@@ -307,13 +329,13 @@ function Instruction({
       )}
       {receipt.position?.pending && receipt.fundingState === 'none' ?
         <p>Finance must reconcile the pending deposit before requesting more funds.</p> : null}
-      {receipt.requestRecord && short && receipt.fundingState === 'none' && (
+      {beforeReserve && receipt.requestRecord && short && receipt.fundingState === 'none' && (
         <p>Request {receipt.requestRecord.id.slice(0,8).toUpperCase()} · {receipt.requestRecord.recipients.join(', ')}
           {' · Follow up by ' + new Date(receipt.requestRecord.due).toLocaleString()}
           {receipt.requestRecord.needsSecond && ' · A different Finance reviewer must confirm funding.'}
         </p>
       )}
-      {receipt.requestedShortfall && (
+      {beforeReserve && receipt.requestedShortfall && (
         <p role="status">Funding request recorded · {money(receipt.requestedShortfall)} · {receipt.payer}.
           {short && ' Waiting for funds. Recheck the payer balance after deposit.'}</p>
       )}
@@ -429,11 +451,16 @@ function Instruction({
           </div>
         ))}
       {recovery && <div className="fund-confirm">
-        <strong>{confirmLog ? 'Review rejection' : retry ? 'Transfer rejected' : recovery.stage==='retrying' ? 'Replacement submitted for processing' : 'Replacement rejected'} · {recovery.request}</strong>
-        {(retry || confirmLog) && <p>Stripe reported missing transfer capability for …{receipt.recipient}. The original {money(amount)} reservation stays in place.</p>}
+        <strong>{confirmLog ? 'Review rejection' : retry ? 'Original transfer rejected' : recovery.stage==='retrying' ? 'Replacement submitted for processing' : 'Replacement rejected'} · {recovery.request}</strong>
+        {(retry || confirmLog) && <p>Stripe rejected the first attempt because …{receipt.recipient} couldn’t receive transfers. {money(amount)} remains reserved.</p>}
 
       </div>}
       {message && <p role="status">{message}</p>}
+      {mayRefresh && needsRecheck && !verifying && (
+        <button className="claim-button" onClick={() => { check(false); refreshBalance('balance'); }}>
+          Recheck payer balance
+        </button>
+      )}
       {approval && (
         <label className="ops-confirm">
           <input type="checkbox" checked={confirmed} onChange={(e) => check(e.target.checked ? confirmationKey : false)} />
