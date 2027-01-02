@@ -71,7 +71,11 @@ await browserSandbox((lab) =>
         'finance',
       );
     }
-    const transactions = (await store.overview(false, true, true)).transactions;
+    const paidOverview = await store.overview(false, true, true);
+    const paymentRow = paidOverview.rows.find(row => row.id === id);
+    assert.ok(Date.parse(paymentRow.milestones.initiated) >= Date.parse(paymentRow.approvedAt));
+    assert.ok(Date.parse(paymentRow.milestones.settled) >= Date.parse(paymentRow.milestones.initiated));
+    const transactions = paidOverview.transactions;
     assert.deepEqual(transactions.map(t=>t.kind).sort(),['PAYMENT_INITIATED','PAYMENT_RESERVED','PAYMENT_SETTLED']);
     assert.ok(transactions.every(t=>t.claim===id && t.cents===12500 && t.groupId==='SYN-A' &&
       t.attribution==='coverage' && t.receipt && t.schedule && t.remittance && !t.discrepancy));
@@ -126,6 +130,17 @@ await browserSandbox((lab) =>
       }
       await alerts.getByLabel('Alert employer group').selectOption('SYN-B');
       assert.equal(await link.count(),0);
+      const aging = alertsPage.getByRole('region',{name:'Queue aging'});
+      await aging.getByLabel('Work stage').selectOption('Remittance');
+      const clock = aging.locator('.aging-row').filter({hasText:id.slice(0,8).toUpperCase()});
+      await clock.getByText('Timing evidence · UTC').click({timeout:10000});
+      await clock.getByText('Initiation to settlement').waitFor();
+      assert.equal(await clock.getByText('Verify timing').count(),0);
+      await checkPhonePanel(alertsPage,clock);
+      if (process.env.REPORT_SHOTS) for (const width of [1280,320]) {
+        await alertsPage.setViewportSize({width,height:900});
+        await clock.screenshot({path:'/private/tmp/clocks-'+width+'.png'});
+      }
       await alertsPage.close();
       const refreshAlerts = {action:'refresh'};
       const readNotices = role=>store.amountAlerts(refreshAlerts,role,undefined,async()=>true);

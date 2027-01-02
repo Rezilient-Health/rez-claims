@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { AmountBoard, type AmountCommand, type AmountRule, type Operator } from '@rez-claims/contracts';
-import { useWorkspaceSubmit } from './commandAccess.js';
+import { useWorkspaceSubmit, useWorkspaceEvidence } from './commandAccess.js';
 import { money } from './demoModel.js';
 
 function RuleEditor({group,rule,busy,save}:{group:string;rule:AmountRule|undefined;busy:boolean;save:(command:AmountCommand)=>void}) {
@@ -43,6 +43,7 @@ function RuleEditor({group,rule,busy,save}:{group:string;rule:AmountRule|undefin
 
 export function AmountAlerts({role}:{role:Operator}) {
   const submit = useWorkspaceSubmit();
+  const {read} = useWorkspaceEvidence();
   const [group,choose] = useState('');
   const [limit,show] = useState(10);
   async function request(command:AmountCommand,signal?:AbortSignal) {
@@ -52,7 +53,12 @@ export function AmountAlerts({role}:{role:Operator}) {
     return AmountBoard.parse(await result.json());
   }
   const board = useQuery({queryKey:['amount-alerts',role],retry:false,
-    queryFn:({signal})=>request({action:'refresh'},signal)});
+    queryFn:async({signal})=>{
+      const response = await read('/api/amount-alerts',{signal,cache:'no-store'});
+      if (!response.ok) throw Error('Alert history unavailable');
+      const current = AmountBoard.parse(await response.json());
+      return current.rules.some(rule=>rule.enabled) ? request({action:'refresh'},signal) : current;
+    }});
   const save = useMutation({mutationFn:(cmd:AmountCommand)=>request(cmd),retry:false,
     onSuccess:async()=>{await board.refetch();}});
   const data = board.isError ? undefined : board.data;

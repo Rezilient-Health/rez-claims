@@ -2067,6 +2067,8 @@ export function createLocalClaims(
                       in: [
                         'APPROVE',
                         'RESERVE',
+                        'INITIATE',
+                        'SETTLE',
                         'PAYMENT_RETURNED',
                         'PAYOUT_REVIEWED',
                         'BANK_AUTHORIZATION_MISSING',
@@ -2099,6 +2101,7 @@ export function createLocalClaims(
                 failed_at: true,
                 response_failed_at: true,
                 requested_response: true,
+                responded_at: true,
                 sent_at: true,
               },
             }),
@@ -2236,6 +2239,8 @@ export function createLocalClaims(
                   ? source.evidence_ref : null;
               return posting.bank_ref && posting.bank_ref !== ref ? [posting.bank_ref] : [];
             });
+            const remittances = (docsByClaim.get(c.id) ?? []).filter(d => d.kind === '835');
+            const notice = remittances.length === 1 ? remittances[0] : undefined;
             const unmatchedReference = history.find(
               (e) => e.action === 'BANK_AUTHORIZATION_MISSING',
             )?.evidence_ref;
@@ -2269,6 +2274,12 @@ export function createLocalClaims(
               ...(patients.has(c.id) ? { patientLinkProblems: patients.get(c.id) } : {}),
               owner: c.owner,
               escalated: c.escalated,
+              ...(c.claim_state === 'APPROVED' && { milestones: {
+                initiated: history.find(e => e.action === 'INITIATE')?.at.toISOString(),
+                settled: history.find(e => e.action === 'SETTLE')?.at.toISOString(),
+                published: notice?.sent_at?.toISOString(),
+                responded: notice?.responded_at?.toISOString(),
+              } }),
               approvedAt: history.find((e) => e.action === 'APPROVE')?.at.toISOString() ?? null,
               ...(['REVIEW','HELD'].includes(c.claim_state)
                 ? {

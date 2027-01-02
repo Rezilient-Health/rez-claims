@@ -442,8 +442,17 @@ export function createApiServer(
       if (path === '/api/amount-alerts') {
         response.setHeader('Cache-Control','no-store');
         if (!local?.amountAlerts || !local.overview) return send(404,{error:'unavailable'});
+        if (!canReadAmounts(role)) return send(403,{error:'permission_denied'});
+        if (request.method==='GET') {
+          // Read only. Without a snapshot the inbox cannot enqueue notices.
+          try {
+            const board = await readForSession(local.amountAlerts({action:'refresh'},role,attribution,currentAccess));
+            if (board) return send(200,board.data);
+          } catch { return send(409,{error:'alert_review_required'}); }
+          return;
+        }
         if (request.method!=='POST') return send(405,{error:'invalid_method'});
-        if (!canReadAmounts(role) || !displayed || request.headers['content-type']!=='application/json' ||
+        if (!displayed || request.headers['content-type']!=='application/json' ||
             request.headers['x-synthetic-run']!=='1') return send(403,{error:'permission_denied'});
         let body = '';
         request.setEncoding('utf8');

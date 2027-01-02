@@ -249,6 +249,12 @@ export const Overview = z.object({
       groupName: EmployerGroupName.optional(),
       owner: z.string().nullable(),
       escalated: z.boolean(),
+      milestones: z.strictObject({
+        initiated: z.iso.datetime().optional(),
+        settled: z.iso.datetime().optional(),
+        published: z.iso.datetime().optional(),
+        responded: z.iso.datetime().optional(),
+      }).optional(),
       approvedAt: z.string().nullable().optional(),
       escalatedAt: z.string().nullable().optional(),
       reviewStartedAt: z.iso.datetime().optional(),
