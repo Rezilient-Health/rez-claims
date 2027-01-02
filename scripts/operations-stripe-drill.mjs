@@ -757,13 +757,32 @@ async function browserFlow(api, batch, id, mock, current, worker, scenario, setu
     mock.rejectOnce = scenario==='facility';
     await button(/Authorize .* transfer/).click();
     if (scenario==='facility') {
-      await panel.getByText(/Transfer rejected · req_…1234/).waitFor();
+      await panel.getByText(/Original transfer rejected · req_…1234/).waitFor();
       assert.equal(mock.transfers.length+mock.payouts.length,0);
       assert.equal((await current()).payment,'RESERVED');
-      await button(/Check payer balance/).click();
-      const replacement=button(/Authorize .* replacement transfer/);
+      const replacement=button(/Approve payment/);
       await replacement.waitFor();
       assert.ok(await replacement.isDisabled());
+      // A new review must check the balance even when the previous snapshot
+      // is still fresh. A failed check cannot expose the transfer action.
+      let checks = 0;
+      await page.route('**/api/payment-integrations', route => {
+        const req = route.request();
+        if (req.method() === 'POST' && req.postDataJSON().action === 'balance' && ++checks === 1)
+          return route.fulfill({status: 503, json: {}});
+        return route.continue();
+      });
+      await page.reload();
+      const recheck = button(/Recheck payer balance/);
+      await recheck.waitFor();
+      assert.equal(await replacement.count(), 0);
+      assert.equal(checks, 1);
+      await recheck.click();
+      await replacement.waitFor();
+      assert.equal(checks, 2);
+      assert.equal(mock.transfers.length + mock.payouts.length, 0);
+      assert.ok(await replacement.isDisabled());
+      await page.unroute('**/api/payment-integrations');
       await capture('recovery');
       await panel.getByRole('checkbox').check();
       await replacement.click();

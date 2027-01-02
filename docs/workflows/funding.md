@@ -208,7 +208,13 @@ ProofGate -->|No or conflicting| RemainHeld[Keep reservation and investigate. Lo
 ProofGate -->|Matched historical host log| LogReview[Finance verifies rejection against original attempt]
 LogReview --> RecordFailure[Record rejection and preserve original reservation]
 ProofGate -->|Validated direct response| RecordFailure
-RecordFailure --> RetryGate{Fresh Finance consent and current funds, recipient and original instruction verified?}
+RecordFailure --> VerifyBalance[Automatically check the payer balance and protected reserve]
+VerifyBalance --> BalanceResult{Current funds cover the reservation?}
+BalanceResult -->|Failed or expired| RetryBalance[Finance rechecks in the payment card]
+RetryBalance --> VerifyBalance
+BalanceResult -->|Short or pending| AwaitCash[Keep reservation until cleared funds are verified]
+AwaitCash --> RetryBalance
+BalanceResult -->|Yes| RetryGate{Fresh Finance consent and current funds, recipient and original instruction verified?}
 RetryGate -->|No| RemainHeld
 RetryGate -->|Yes| OnceRetry[Lock original reservation. Authorize one replacement with same group]
 OnceRetry -->|Uncertain or rejected| RemainHeld

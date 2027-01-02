@@ -26,7 +26,7 @@ Search by role, action key or ticket. Approval applies only to the matching diag
 | [Fictional benefit comparison](#benefit-comparison) | Benefits | fd0e5e1f8707 pending |
 | [Zero-payment resolution](#zero) | Claims Review → Finance · Rate review → Benefits or Claims Review | b85bde2903ce pending |
 | [Escalation and assisted review](#review) | Claims Review → Assigned specialist | b821f9ecb8c0 pending |
-| [Payment authorization and funding](#funding) | Claims Review → Integration and Finance → Finance approver | 9030e00b8932 pending |
+| [Payment authorization and funding](#funding) | Claims Review → Integration and Finance → Finance approver | ac9b7e09a005 pending |
 | [835 delivery and response](#remit) | Finance → Integrations → Claims Operations | 6a5976697f55 pending |
 | [Settlement, reconciliation and returns](#settlement) | Finance | 0252a70e9a53 pending |
 | [Epic posting and financial review](#posting) | Finance | 6445d7489130 pending |
