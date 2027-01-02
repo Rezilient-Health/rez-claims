@@ -71,6 +71,9 @@ async function resumeRemittance(target, store, manifest) {
   assert.ok(!manifest.files.some(([name]) => name === file));
   // Resume only inside the temporary copy. Reopening the worker must verify
   // the new file and skip publication on the second pass.
+  // Pin all records after migration, including tables introduced since the archive.
+  const readAll = () => pilotSnapshot(target.db, { allTables: true, version: manifest.version });
+  const baseline = pilotDigest(await readAll());
   let firstPublication;
   for (let pass = 0; pass < 2; pass++) {
     const worker = await localRuns(target.url, target.root);
@@ -103,9 +106,11 @@ async function resumeRemittance(target, store, manifest) {
     if (manifest.version >= 13) {
       const snapshot = await pilotSnapshot(target.db);
       assert.equal(beforePublication(snapshot, settlement), manifest.pilot);
-      if (pass === 0) firstPublication = pilotDigest(snapshot);
-      else assert.equal(pilotDigest(snapshot), firstPublication);
     }
+    const full = await readAll();
+    assert.equal(beforePublication(full, settlement), baseline);
+    if (pass === 0) firstPublication = pilotDigest(full);
+    else assert.equal(pilotDigest(full), firstPublication);
     const files = await inventory(target.root);
     assert.deepEqual(
       files.filter(([name]) => name !== file),

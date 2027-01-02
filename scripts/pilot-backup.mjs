@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 
 // Only the disposable pilot database. Capture every row, including extra
 // batches, rejected submissions and records outside the payment register.
-const tables = [
+// The v13–15 archive format depends on this exact order.
+const archiveTables = [
   'inbound_files',
   'claim_jobs',
   'local_batches',
@@ -19,17 +20,33 @@ const tables = [
   'audit_events',
 ];
 
-export async function pilotSnapshot(db) {
+export async function pilotSnapshot(db, { allTables = false, version = 15 } = {}) {
   await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
     await db.query("SET LOCAL TIME ZONE 'UTC'");
     const snapshot = {};
+    const tables = allTables
+      ? (
+          await db.query(`SELECT tablename FROM pg_catalog.pg_tables
+          WHERE schemaname = 'public' ORDER BY tablename COLLATE "C"`)
+        ).rows.map((r) => r.tablename)
+      : archiveTables;
+    for (const name of archiveTables) assert.ok(tables.includes(name));
     for (const table of tables) {
-      const { rows } = await db.query('SELECT to_jsonb(t) AS record FROM ' + table + ' t');
+      assert.match(table, /^[a-z_][a-z0-9_]*$/i);
+      const { rows } = await db.query(`SELECT to_jsonb(t) AS record FROM public."${table}" t`);
       snapshot[table] = rows.map(({ record }) => record);
     }
     assert.equal(snapshot.local_claims.length, 14);
-    assert.equal(snapshot.local_mixed_claims.length, 12);
+    if (version >= 3) assert.equal(snapshot.local_mixed_claims.length, 12);
+    // scheduledTick refreshes its heartbeat every 15 seconds. Check its bounds
+    // separately and pin every scheduling field, including the next run time.
+    if (allTables) {
+      assert.equal(snapshot.local_intake.length, 1);
+      const [intake] = snapshot.local_intake;
+      if (intake.heartbeat !== null) assert.ok(Date.parse(intake.heartbeat) <= Date.now());
+      delete intake.heartbeat;
+    }
     return snapshot;
   } finally {
     await db.query('ROLLBACK');
@@ -38,7 +55,7 @@ export async function pilotSnapshot(db) {
 
 export function pilotDigest(snapshot) {
   const hash = createHash('sha256');
-  for (const table of tables) {
+  for (const table of Object.keys(snapshot)) {
     hash.update(table + '\n');
     for (const record of snapshot[table].map((r) => JSON.stringify(r)).sort())
       hash.update(record + '\n');

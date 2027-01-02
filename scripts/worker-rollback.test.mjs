@@ -21,27 +21,35 @@ await assert.rejects(
 );
 console.log('Rollback rejected an extra outbound file despite a balanced ledger.');
 
-// Keep the paid claim, ledger and files intact while changing an unpaid sibling.
-await assert.rejects(
-  rehearseRollback(async (url, root) => {
-    const worker = await localRuns(url, root);
-    return {
-      tick: () => worker.tick(),
-      async close() {
-        await worker.close();
-        const db = new Client({ connectionString: url });
-        await db.connect();
-        try {
-          const result = await db.query(
-            "UPDATE local_claims SET version=version+1 WHERE scenario='facility' AND payment_state='NONE'",
-          );
-          assert.equal(result.rowCount, 1);
-        } finally {
-          await db.end();
-        }
-      },
-    };
-  }),
-  /Unexpected pilot record change/,
-);
-console.log('Rollback rejected an altered unpaid claim despite unchanged files and ledger.');
+for (const [label, sql] of [
+  [
+    'an unpaid claim',
+    "UPDATE local_claims SET version=version+1 WHERE scenario='facility' AND payment_state='NONE'",
+  ],
+  [
+    'an unexpected sign-out',
+    "INSERT INTO local_employee_signouts VALUES (repeat('b',64),gen_random_uuid(),'finance',now())",
+  ],
+]) {
+  await assert.rejects(
+    rehearseRollback(async (url, root) => {
+      const worker = await localRuns(url, root);
+      return {
+        tick: () => worker.tick(),
+        async close() {
+          await worker.close();
+          const db = new Client({ connectionString: url });
+          await db.connect();
+          try {
+            const result = await db.query(sql);
+            assert.equal(result.rowCount, 1);
+          } finally {
+            await db.end();
+          }
+        },
+      };
+    }),
+    /Unexpected pilot record change/,
+  );
+  console.log(`Rollback rejected ${label} despite unchanged files and ledger.`);
+}

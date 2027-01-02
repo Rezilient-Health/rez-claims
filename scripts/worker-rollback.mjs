@@ -42,10 +42,10 @@ export async function rehearseRollback(prior) {
       const file = join('rehearsal', 'outbound', pending.id + '.json');
       const payload = Buffer.from(JSON.stringify(pending.payload));
       const hash = createHash('sha256').update(payload).digest('hex');
-      const baseline = pilotDigest(await pilotSnapshot(lab.db));
+      const baseline = pilotDigest(await pilotSnapshot(lab.db, { allTables: true }));
       let published;
       async function verifyPilot() {
-        const snapshot = await pilotSnapshot(lab.db);
+        const snapshot = await pilotSnapshot(lab.db, { allTables: true });
         const current = pilotDigest(snapshot);
         if (published === undefined) {
           // Only the first poll may publish the pending 835. Pin generated IDs and
