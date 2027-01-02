@@ -5,6 +5,13 @@ flowchart TD
 A[Internal employee selects a report and period] --> B{Role group and purpose permitted?}
 B -->|No| C[Deny view and export]
 B -->|Yes| D{Which evidence set?}
+D -->|Daily claims| FILTER[Apply permitted employer, service, provider, status, form and date filters]
+FILTER --> SHARED{Any selected claim has a disputed payment or shared bank reference across runs?}
+SHARED -->|Yes| STOP
+SHARED -->|No| FORMAT[Prepare daily CSV or PDF. Verify report against selection]
+FORMAT --> AUDIT{Export receipt recorded and session still valid?}
+AUDIT -->|No| C
+AUDIT -->|Yes| FILE[Allow internal download. External delivery stays disabled]
 D -->|Queue| E[Count claims by team, stage and exception reason]
 E --> O1[Keep the review deadline with the assigned team during separate evidence checks]
 O1 --> O2{Initial review event present?}
@@ -84,13 +91,18 @@ M -->|Yes| SNAP{Do both submitted references match the current scope and preview
 SNAP -->|No| REFRESH[Withhold file and refresh evidence for employee review]
 SNAP -->|Yes| T{Ledger, site counts, agreement and CSV match the verified preview?}
 T -->|No| C
-T -->|Yes| N[Allow internal sample review and scoped CSV only]
+T -->|Yes| AUDIT
+FILE --> N[Review aggregate results or the authorized recipient CSV]
 N --> A1[Compare exact fields, scope revision and worked totals for this recipient]
 A1 --> A2[Document outstanding scope, cadence, secure delivery and retention decisions]
 A2 --> A3[Require separate written approval for each revision. External delivery stays disabled]
 ```
 
 Internal synthetic review only. No Yuzu delivery, partner access, payment authority or production export. The employee role and selected audience determine sample scope. The stop-loss view covers only SYN-A for Finance and administration. Confirm the actual recipient, agreement, purpose, minimum fields, delivery channel, retention, access audit and plan terms before enabling a production route. Returns reduce net paid without changing the reference savings calculation.
+
+Under **Claims report**, choose the employer by name and group ID. The group ID distinguishes employers with identical names. Unresolved enrollment stays outside named group results. Finance sees employer, service and provider filters for approved claims only. Filter by receipt or approval day in UTC, or by first service date. A matching service includes the whole claim once. Current totals include replays. Registered payments and Audience preview have their own scopes.
+
+Use **Download daily PDF** for a summary in dollars or **Download daily CSV** for cents and additional timing fields. In Audit history search for `report_export` to check the role, employee when authenticated, time, purpose, intended recipient, scope and exact file hash. A preparation event can precede an interrupted download. It cannot establish receipt or authorize external distribution.
 
 In **Operations → Reports → Queue aging**, filter by **Exception reason** to count each matching claim once. Clear the reason to restore the full stage. Open **Timing evidence** to compare UTC timestamps. The review threshold follows the first review event. A transfer changes only the team wait. Use **Incomplete timing only** with the team, stage and overdue filters to isolate missing or disputed records. Keep overdue alerts based on estimates or conflicting dates separate from confirmed overdue counts. Review the claim audit before acting. These filters do not modify ownership or pause a service clock.
 

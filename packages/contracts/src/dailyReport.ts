@@ -11,6 +11,12 @@ export const DailyQuery = z
   .strictObject({
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
+    employer: z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/).optional(),
+    provider: z.string().regex(/^\d{10}$/).optional(),
+    service: z.string().regex(/^[A-Za-z0-9._-]{1,32}$/).optional(),
+    status: z.string().regex(/^[A-Z_]{1,40}$/).optional(),
+    form: z.enum(['837P','837I']).optional(),
+    basis: z.enum(['approved','service']).optional(),
     source: z.enum(['local', 's3']).optional(),
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to);
@@ -47,15 +53,21 @@ export function paymentEvidenceIssues(row: CaseRow, shared?: ReadonlyMap<string,
 
 export function dailyReport(
   data: Pick<Overview, 'runs' | 'rows'>,
-  { from, to, source }: z.infer<typeof DailyQuery>,
+  { from, to, source, basis, employer, provider, service, status, form }: z.infer<typeof DailyQuery>,
 ) {
   const ids = new Set(
     data.runs.filter((r) => !source || (source === 's3') === r.s3).map((r) => r.id),
   );
-  const rows = data.rows.filter(
-    (r) =>
-      ids.has(r.batch) && (!from || r.at.slice(0, 10) >= from) && (!to || r.at.slice(0, 10) <= to),
-  );
+  const dayOf = (row: CaseRow) => basis === 'approved' ? row.approvedAt?.slice(0,10)
+    : basis === 'service' ? row.reportFacts?.firstService : row.at.slice(0,10);
+  const rows = data.rows.filter(r => {
+    const day = dayOf(r);
+    return day && ids.has(r.batch) && (!from || day >= from) && (!to || day <= to)
+      && (!employer || (r.financeGroup?.id ?? r.coverageLabel) === employer)
+      && (!provider || r.reportFacts?.provider === provider)
+      && (!service || r.reportFacts?.services.includes(service))
+      && (!form || r.type === form) && (!status || r.claim === status);
+  });
   // A filter can hide the other owner of a reference, but cannot clear the dispute.
   const shared = bankReferenceConflicts(data.rows);
   const { holds, reserved } = bankHoldSummary(
@@ -73,7 +85,7 @@ export function dailyReport(
 
   const days = new Map<string, typeof rows>();
   for (const r of rows) {
-    const d = z.iso.date().parse(r.at.slice(0, 10));
+    const d = z.iso.date().parse(dayOf(r));
     if (!days.has(d)) days.set(d, []);
     days.get(d)!.push(r);
   }
@@ -85,7 +97,7 @@ export function dailyReport(
       disputed: items.some((r) => disputedIds.has(r.id)),
     }));
   const csv = [
-    'dateUTC,received,approved,held,escalated,billedCents,approvedCents,netPaidCents,outstandingCents,returnedCents,adjustmentCents,meanApprovalMinutes,acknowledged,repliesToConfirm',
+    (basis === 'service' ? 'firstServiceDate,claims' : basis === 'approved' ? 'approvalDateUTC,claims' : 'dateUTC,received') + ',approved,held,escalated,billedCents,approvedCents,netPaidCents,outstandingCents,returnedCents,adjustmentCents,meanApprovalMinutes,acknowledged,repliesToConfirm',
     ...daily.map((d) =>
       [
         d.day,

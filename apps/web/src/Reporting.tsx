@@ -19,7 +19,32 @@ export function Reports({ data }: { data: Overview }) {
     [source, choose] = useState('');
   const client = useQueryClient();
   const [notice, notify] = useState('');
+  const [scope, setScope] = useState<Record<string,string>>({});
+  const basis = scope.basis === 'approved' ? 'Approval date' : scope.basis === 'service' ? 'First service date' : 'Received';
+  const groups = new Map<string,string>();
+  for (const r of data.rows) {
+    const id = r.financeGroup?.id ?? r.coverageLabel;
+    const name = r.financeGroup?.name ?? r.groupName;
+    if (id?.startsWith('SYN-')) groups.set(id, name ? name + ' · ' + id : id);
+  }
+  function selectFilter(key:string, label:string, choices:string[], names?:Map<string,string>) {
+    return <label key={key}>{label}
+      <select value={scope[key] ?? ''} onChange={e => {
+        notify('');
+        const next = {...scope};
+        if (e.target.value) next[key] = e.target.value;
+        else delete next[key];
+        setScope(next);
+      }}>
+        <option value="">{key === 'basis' ? 'Receipt date' : 'All'}</option>
+        {[...new Set(choices)].sort().map(value =>
+          <option key={value} value={value}>{names?.get(value) ?? value}</option>)}
+      </select>
+    </label>;
+  }
+  const facts = data.rows.flatMap(r => r.reportFacts ?? []);
   const filters = {
+    ...scope,
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
     ...(source ? { source } : {}),
@@ -36,7 +61,7 @@ export function Reports({ data }: { data: Overview }) {
   return (
     <>
       <section className="panel">
-        <div className="tools">
+        <div className="tools daily-actions">
           <h2>Claims report</h2>
           <select
             aria-label="Exchange source"
@@ -50,11 +75,22 @@ export function Reports({ data }: { data: Overview }) {
             <option value="local">Local</option>
             <option value="s3">S3 demo</option>
           </select>
+          {csv && <CsvDownload
+            key={'pdf'+data.role+params.toString()+csv}
+            path={'/api/daily-report.pdf?' + params}
+            filename="synthetic-claims-report.pdf"
+            className="claim-button"
+            label="Download daily PDF"
+            pdfSource={csv}
+            notify={notify}
+            refresh={() => void client.invalidateQueries({queryKey:['operations'],exact:true})}
+          />}
           {csv && (
             <CsvDownload
-              key={data.role + csv}
+              key={data.role + params.toString() + csv}
               path={'/api/daily-report.csv?' + params}
               filename="synthetic-claims-report.csv"
+              className="claim-button"
               label="Download daily CSV"
               expected={csv}
               notify={notify}
@@ -65,12 +101,15 @@ export function Reports({ data }: { data: Overview }) {
           )}
         </div>
         <p>
-          Current outcomes grouped by receipt date in UTC. Each submission counts once per test run,
-          including replays. CSV amounts are in cents.
+          Current outcomes grouped by {basis === 'Received' ? 'receipt date in UTC' : basis === 'Approval date' ? 'approval date in UTC' : 'first service date'}. Each submission counts once per test run,
+          including replays. CSV amounts are in cents. Service filters include the entire matching claim.
+          {data.role === 'finance' && ' Group, service and provider details are available for approved claims only.'}
         </p>
-        <div className="op-fields">
+        <div className="op-fields daily-filters">
+          {selectFilter('basis','Date basis',facts.length ? ['approved','service'] : ['approved'],
+            new Map([['approved','Approval date'],['service','First service date']]))}
           <label>
-            Received from
+            {basis} from
             <input
               type="date"
               value={from}
@@ -81,7 +120,7 @@ export function Reports({ data }: { data: Overview }) {
             />
           </label>
           <label>
-            Received through
+            {basis} through
             <input
               type="date"
               value={to}
@@ -91,6 +130,11 @@ export function Reports({ data }: { data: Overview }) {
               }}
             />
           </label>
+          {groups.size > 0 && selectFilter('employer','Employer name or group ID',[...groups.keys()],groups)}
+          {selectFilter('form','Claim form',['837P','837I'])}
+          {selectFilter('status','Claim status',data.rows.map(r => r.claim))}
+          {facts.length > 0 && selectFilter('provider','Billing NPI',facts.map(f => f.provider))}
+          {facts.length > 0 && selectFilter('service','Service or revenue code',facts.flatMap(f => f.services).filter(v => /^[A-Za-z0-9._-]{1,32}$/.test(v)))}
         </div>
         {notice && <p role="alert">{notice}</p>}
         {!valid && <p role="alert">Choose an end date on or after the start date.</p>}
@@ -217,7 +261,7 @@ export function Reports({ data }: { data: Overview }) {
             <thead>
               <tr>
                 {[
-                  'Received',
+                  basis,
                   'Count',
                   'Approved',
                   'Held',
@@ -233,7 +277,7 @@ export function Reports({ data }: { data: Overview }) {
             <tbody>
               {daily.map((d) => (
                 <tr key={d.day}>
-                  <td data-field="Received">{d.day}</td>
+                  <td data-field={basis}>{d.day}</td>
                   <td data-field="Count">{d.received}</td>
                   <td data-field="Approved">{d.approved}</td>
                   <td data-field="Held">{d.held}</td>
@@ -336,6 +380,13 @@ export function Audit({ data, initialSearch, integration = false }: { data: Over
                 ? (pricingActivity.get(row.action) ?? human(row.action))
                 : human(row.action)}
             </strong>
+            {row.report_receipt && <div className="audit-replay">
+              <strong>{row.report_receipt.report}</strong>
+              <span>{row.report_receipt.recipient} · {row.report_receipt.purpose}</span>
+              <span>Scope · {row.report_receipt.scope}</span>
+              <span>SHA-256 · {row.report_receipt.digest}</span>
+              <small>{row.report_receipt.bytes} bytes prepared · Delivery unconfirmed</small>
+            </div>}
             {row.replay ? (
               <div className="audit-replay">
                 <span>

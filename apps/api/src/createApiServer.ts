@@ -1,3 +1,5 @@
+import { dailyPdf } from './dailyPdf.js';
+import type { ReportReceipt } from '@rez-claims/contracts';
 import { escalationAnalysis, escalationSnapshot } from './escalationAdvisor.js';
 import { approvalAnalysis, approvalFacts, type ApprovalAdvisor } from './approvalAdvisor.js';
 import { IntakeRejections, SetupQuestion, PaymentSetupCommand, PayeeReviews, PayeeReviewCommand } from '@rez-claims/contracts';
@@ -153,6 +155,7 @@ export function createApiServer(
     ediVersions?(): Promise<EdiVersion[]>;
     saveEdi?(input: EdiChange, role: 'admin' | 'sandbox', employee?: EmployeeAudit): Promise<EdiVersion>;
     reviewTimeline?(input:TimelineRequest,role:Operator,employee?:EmployeeAudit): Promise<string>;
+    recordExport?(receipt: ReportReceipt, role: Operator, employee?: EmployeeAudit): Promise<void>;
     audit?(input: AuditFilter): Promise<AuditPage>;
     scheduleLines?(batch: string): Promise<ScheduleLines | null>;
     scheduleCoverage?(batch: string): Promise<ScheduleCoverage | null>;
@@ -580,7 +583,24 @@ export function createApiServer(
           return send(409, { error: 'coverage_unavailable' });
         }
       }
-      const csv = (name: string, contents: string) => {
+      const prepareExport = async (report:string, contents:string | Uint8Array, scope:string,
+        recipient='Internal', purpose='Operational review') => {
+        if (local?.recordExport) {
+          try {
+            const saved = await readForSession(local.recordExport({
+              report, scope, recipient, purpose, bytes:Buffer.byteLength(contents),
+              digest:createHash('sha256').update(contents).digest('hex'),
+            },role,attribution));
+            if (!saved) return false;
+          } catch {
+            send(503,{error:'export_audit_unavailable'});
+            return false;
+          }
+        }
+        return true;
+      };
+      const csv = async (name:string, contents:string, scope=name, recipient?:string, purpose?:string) => {
+        if (!await prepareExport(name+'.csv',contents,scope,recipient,purpose)) return;
         response.setHeader('Content-Type', 'text/csv; charset=utf-8');
         response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
         response.end(contents);
@@ -684,7 +704,7 @@ export function createApiServer(
           const report = transactionReport(transactions,input.data);
           if (report.net === null) return send(409,{error:'unverified_totals'});
           if (!report.csv) return send(404,{error:'empty_report'});
-          return csv('claim-transactions', report.csv);
+          return csv('claim-transactions', report.csv, JSON.stringify(input.data));
         } catch {
           return send(409,{error:'unverified_totals'});
         }
@@ -695,20 +715,34 @@ export function createApiServer(
         local?.overview &&
         local.operate &&
         request.method === 'GET' &&
-        path === '/api/daily-report.csv'
+        (path === '/api/daily-report.csv' || path === '/api/daily-report.pdf')
       ) {
         const params = new URLSearchParams(request.url?.slice(path.length));
         const input = DailyQuery.safeParse(Object.fromEntries(params));
         if (!input.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_report' });
         try {
-          const result = await readForSession(local.overview(false));
+          if (!withCoverage && role !== 'finance' && (input.data.provider || input.data.employer ||
+            input.data.service || input.data.basis === 'service')) return send(403, { error: 'permission_denied' });
+          const result = await readForSession(local.overview(withCoverage, role === 'finance'));
           if (!result) return;
           const current = Overview.parse({ ...result.data, role });
           const report = dailyReport(current, input.data);
           if (report.conflicts) return send(409, { error: 'unverified_totals' });
           if (!report.csv) return send(404, { error: 'empty_report' });
-          return csv('synthetic-claims-report', report.csv);
+          const filters = JSON.stringify(input.data);
+          if (path.endsWith('.pdf')) {
+            const version = createHash('sha256').update(report.csv).digest('hex');
+            if (request.headers['x-report-version'] !== version) return send(412,{error:'report_changed'});
+            const bytes = await dailyPdf(report,input.data);
+            if (!await currentAccess()) return send(401,{error:'unauthorized'});
+            if (!await prepareExport('synthetic-claims-report.pdf',bytes,filters)) return;
+            response.setHeader('X-Report-Version',version);
+            response.setHeader('Content-Type','application/pdf');
+            response.setHeader('Content-Disposition','attachment; filename="synthetic-claims-report.pdf"');
+            return response.end(bytes);
+          }
+          return csv('synthetic-claims-report', report.csv, filters);
         } catch {
           return send(409, { error: 'unverified_totals' });
         }
@@ -765,7 +799,7 @@ export function createApiServer(
           const prefix = sites ? 'registered-sites-' : 'registered-';
           return csv(
             prefix + (group ?? 'groups') + '-' + batch + (period ? '-' + from + '-' + through : ''),
-            registeredCsv(matched, sites),
+            registeredCsv(matched, sites), JSON.stringify({...input.data, version}),
           );
         } catch {
           return send(409, { error: 'unverified_totals' });
@@ -798,7 +832,8 @@ export function createApiServer(
           const name = ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join(
             '-',
           );
-          return csv(name, reportCsv(report));
+          const grant = reportAgreement(report);
+          return csv(name, reportCsv(report), JSON.stringify({...q,agreement:scope,version}),grant.recipient,grant.purpose);
         }
         response.setHeader('X-Report-Agreement', scope);
         response.setHeader('X-Report-Version', version);

@@ -242,3 +242,11 @@ for (const path of [
     });
   });
 }
+
+test('restricted daily filters cannot probe hidden employer and service fields', async t => {
+  const lab = await delayedRead(t, 'observer');
+  for (const query of ['employer=SYN-A','provider=1234567890','service=VISIT','basis=service']) {
+    const res = await fetch(lab.root+daily+'?'+query);
+    assert.equal(res.status,403);
+  }
+});

@@ -72,6 +72,7 @@ import {
   EmployerDirectory,
   EmployerChange,
   Overview,
+  ReportReceipt,
   type AuditFilter,
   AuditPage,
   ownsEscalation,
@@ -1912,6 +1913,16 @@ export function createLocalClaims(
     async reviewTimeline(request: TimelineRequest, role: Operator, employee?: EmployeeAudit) {
       return db.$transaction((tx) => reviewTimeline(tx, request, role, employee), { isolationLevel: 'RepeatableRead' });
     },
+    async recordExport(receipt: ReportReceipt, actor: Operator, employee?: EmployeeAudit) {
+      const proof = ReportReceipt.parse(receipt);
+      if (employee && actor !== employee.role) throw Error('REPORT_ROLE_CHANGED');
+      await db.audit_events.create({data:{
+        entity:'report_export', entity_id:randomUUID(), actor,
+        employee_id:employee?.employeeId ?? null, employee_role:employee?.role ?? null,
+        action: proof.report.endsWith('.pdf') ? 'PREPARE_REPORT_PDF' : 'PREPARE_REPORT_CSV',
+        report_receipt:proof,
+      }});
+    },
     async audit(filter: AuditFilter) {
       return db.$transaction((tx) => readAudit(tx, filter), { isolationLevel: 'RepeatableRead' });
     },
@@ -2242,6 +2253,12 @@ export function createLocalClaims(
               type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
               ...(invalid ? { submissionIssue: true } : {}),
+              ...(claim && !changed.has(c.id) && (withCoverage || (financeGroups && c.claim_state === 'APPROVED'))
+                ? { reportFacts: {
+                    provider: claim.billingNpi,
+                    services: [...new Set(claim.lines.flatMap(l => [l.code, l.revenueCode].filter((v): v is string => !!v)))],
+                    firstService: claim.lines.map(l => l.serviceDate).sort()[0]!,
+                  } } : {}),
               ...(withCoverage && coverageLabel ? { coverageLabel } : {}),
               ...(withCoverage && groupName ? { groupName } : {}),
               ...(financeGroups && c.claim_state === 'APPROVED' && coverageLabel?.startsWith('SYN-')
