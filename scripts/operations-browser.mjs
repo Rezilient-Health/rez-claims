@@ -1,3 +1,4 @@
+import { checkDailyControls } from './daily-report-controls.mjs';
 import { confirmEvidence } from './investigation-steps.mjs';
 import { presentationActions } from './presentation-actions.mjs';
 import {
@@ -1390,22 +1391,7 @@ operations: try {
   await p.setViewportSize({ width: 1280, height: 800 });
   await tab('Reports');
   await p.getByRole('button', { name: 'Download daily CSV' }).waitFor();
-  const filters = p.locator('.daily-filters');
-  await filters.getByLabel('Claim form').selectOption('837P');
-  await filters.getByLabel('Date basis').selectOption('service');
-  const [pdf] = await Promise.all([
-    p.waitForEvent('download'),
-    p.getByRole('button',{name:'Download daily PDF'}).click(),
-  ]);
-  assert.equal((await readFile(await pdf.path())).subarray(0,5).toString(),'%PDF-');
-  for (const width of [1280,320]) {
-    await p.setViewportSize({width,height:800});
-    await checkPhonePanel(p, filters);
-    if (process.env.REPORT_SHOTS) await filters.locator('..').screenshot({path:'/private/tmp/daily-'+width+'.png'});
-  }
-  await p.setViewportSize({width:1280,height:800});
-  await filters.getByLabel('Claim form').selectOption('');
-  await filters.getByLabel('Date basis').selectOption('');
+  await checkDailyControls(p);
   const recorded = p.getByRole('region', { name: 'Registered group payments' });
   await recorded.getByLabel('Payment report run').selectOption(run);
   await recorded.getByText('Payment events verified · $125.00 net').waitFor();

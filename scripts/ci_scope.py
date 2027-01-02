@@ -69,7 +69,7 @@ POSTING = {
     "packages/db/src/serviceMonitor.ts", "packages/db/src/serviceDesk.ts",
     "packages/contracts/src/serviceClock.ts", "packages/contracts/src/financialClose.ts",
 }
-REPORT = re.compile(r"Report|Session|employeeAccess|report-browser|queue-aging|queueAging|QueueAging|apps/web/src/main\.tsx", re.I)
+REPORT = re.compile(r"Report|AmountAlerts|dailyPdf|CsvDownload|operations-browser|operations\.css|Session|employeeAccess|report-browser|queue-aging|queueAging|QueueAging|apps/web/src/main\.tsx", re.I)
 
 
 def git(*args):

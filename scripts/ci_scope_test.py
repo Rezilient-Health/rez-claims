@@ -274,6 +274,9 @@ class ValidationScope(unittest.TestCase):
 
     def test_reports(self):
         for path in ("apps/api/src/employeeAccess.ts", "apps/web/src/SomeReport.tsx",
+                     "apps/web/src/AmountAlerts.tsx", "apps/web/src/operations.css",
+                     "apps/web/src/CsvDownload.tsx", "apps/api/src/dailyPdf.ts",
+                     "scripts/operations-browser.mjs", "scripts/daily-report-controls.mjs",
                      "apps/web/src/QueueAging.tsx", "scripts/registered-report-browser.mjs"):
             self.assertTrue(select("pull_request", {path})["reports"])
 
