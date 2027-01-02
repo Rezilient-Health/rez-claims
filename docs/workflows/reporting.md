@@ -5,6 +5,13 @@ flowchart TD
 A[Internal employee selects a report and period] --> B{Role group and purpose permitted?}
 B -->|No| C[Deny view and export]
 B -->|Yes| D{Which evidence set?}
+D -->|High-dollar notifications| RULE{Finance confirmed a group rule?}
+RULE -->|No| NONE[No new notices]
+RULE -->|Yes| LIMIT{Verified basis meets the enabled threshold?}
+LIMIT -->|No| NONE
+LIMIT -->|Yes| INBOX[Store one internal notice per group, claim and rule revision]
+INBOX -->|Write failed| RETRY[Refresh to retry. Keep payment unchanged]
+INBOX -->|Recorded| ROLE[Show history only to the selected internal role]
 D -->|Daily claims| FILTER[Apply permitted employer, service, provider, status, form and date filters]
 FILTER --> SHARED{Any selected claim has a disputed payment or shared bank reference across runs?}
 SHARED -->|Yes| STOP
@@ -132,3 +139,9 @@ Under **Operations → Reports → Audience preview**, open **Reporting agreemen
 The CSV request sends both preview references. After checking employee access, the server recomputes both references and withholds the file if either differs or is absent. Review the refreshed evidence before retrying. The browser checks both references again on download. A missing or mismatched reference blocks the affected result even if the CSV bytes match. An unchanged agreement still requires an exact CSV comparison.
 
 Record each outstanding decision in the [reporting approval record](../DECISIONS.md#rp-1756--reporting-approval-record). Keep the report definition revision and the preview fingerprint together. An authorized employee must obtain written confirmation outside the platform. No external user access or delivery is available.
+
+### High-dollar notifications
+
+Finance selects a registered employer group, billed or approved amount, inclusive USD threshold and internal recipient. Review and confirm before saving. Opening Reports or refreshing alerts evaluates existing claims across runs. Revised rules evaluate the population again. Disabling a rule preserves its history. A failed inbox write rolls back. Refresh to retry without duplicating a recorded notice.
+
+Only the selected Finance or Operations admin audience sees the notice in its inbox. The combined sandbox role can inspect both. No employer contact, external delivery or payment approval follows from a notice. Confirm thresholds and recipients with Finance before deployment.

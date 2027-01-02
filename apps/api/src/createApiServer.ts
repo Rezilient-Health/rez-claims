@@ -1,3 +1,4 @@
+import { AmountCommand, canReadAmounts } from '@rez-claims/contracts';
 import { dailyPdf } from './dailyPdf.js';
 import type { ReportReceipt } from '@rez-claims/contracts';
 import { escalationAnalysis, escalationSnapshot } from './escalationAdvisor.js';
@@ -155,6 +156,7 @@ export function createApiServer(
     ediVersions?(): Promise<EdiVersion[]>;
     saveEdi?(input: EdiChange, role: 'admin' | 'sandbox', employee?: EmployeeAudit): Promise<EdiVersion>;
     reviewTimeline?(input:TimelineRequest,role:Operator,employee?:EmployeeAudit): Promise<string>;
+    amountAlerts?: ReturnType<typeof import('@rez-claims/db').createLocalClaims>['amountAlerts'];
     recordExport?(receipt: ReportReceipt, role: Operator, employee?: EmployeeAudit): Promise<void>;
     audit?(input: AuditFilter): Promise<AuditPage>;
     scheduleLines?(batch: string): Promise<ScheduleLines | null>;
@@ -437,6 +439,35 @@ export function createApiServer(
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
+      if (path === '/api/amount-alerts') {
+        response.setHeader('Cache-Control','no-store');
+        if (!local?.amountAlerts || !local.overview) return send(404,{error:'unavailable'});
+        if (request.method!=='POST') return send(405,{error:'invalid_method'});
+        if (!canReadAmounts(role) || !displayed || request.headers['content-type']!=='application/json' ||
+            request.headers['x-synthetic-run']!=='1') return send(403,{error:'permission_denied'});
+        let body = '';
+        request.setEncoding('utf8');
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length>1024) return send(413,{error:'too_large'});
+        }
+        let command:AmountCommand;
+        try { command = AmountCommand.parse(JSON.parse(body)); }
+        catch { return send(400,{error:'invalid_request'}); }
+        if (command.action==='configure' && role==='admin') return send(403,{error:'permission_denied'});
+        if (!await maySubmit()) return;
+        try {
+          const alerts = local.amountAlerts;
+          const current = await readForSession(alerts(command,role,attribution,currentAccess));
+          if (!current) return;
+          if (command.action==='configure' || !current.data.rules.some(r=>r.enabled)) return send(200,current.data);
+          const snapshot = await readForSession(local.overview(true));
+          if (!snapshot) return;
+          const refreshed = await readForSession(alerts(command,role,attribution,currentAccess,snapshot.data));
+          if (refreshed) return send(200,refreshed.data);
+        } catch { return send(409,{error:'alert_review_required'}); }
+        return;
+      }
       const diagnostic = path === '/api/payment-integrations/diagnostic';
       if (path === '/api/payment-integrations' || diagnostic) {
         response.setHeader('Cache-Control', 'no-store');

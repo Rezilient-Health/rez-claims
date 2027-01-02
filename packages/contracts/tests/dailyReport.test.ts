@@ -353,3 +353,19 @@ test('daily scope counts a whole claim once and retains hidden reference dispute
     assert.equal(dailyReport(scoped,{...query,...change}).rows.length,0);
   assert.equal(dailyReport({...data,rows:[a,{...b,bank:a.bank}]},query).csv,null);
 });
+
+test('amount rules bind group, basis, threshold and recipient without payment authority',async()=>{
+  const {AmountRule,amountNotices,canReadAmounts} = await import('@rez-claims/contracts');
+  const rule = AmountRule.parse({group:'SYN-A',threshold:12500,basis:'approved',enabled:true,recipient:'finance',revision:1});
+  const a = {...current,coverageLabel:'SYN-A'};
+  assert.deepEqual(amountNotices([{...a,amount:12499},{...a,claim:'HELD'},{...a,coverageLabel:'SYN-B'},
+    {...a,approvalAuditIssue:true},{...a,coverageLabel:'Missing identity'}],[rule]),[]);
+  for (const amount of [12500,12501]) assert.equal(amountNotices([{...a,amount}],[rule])[0]?.amount,amount);
+  assert.equal(amountNotices([{...a,claim:'HELD'}],[{...rule,basis:'billed'}])[0]?.amount,30000);
+  assert.deepEqual(amountNotices([a],[{...rule,enabled:false}]),[]);
+  assert.throws(()=>amountNotices([a],[rule,rule]));
+  assert.equal(AmountRule.safeParse({...rule,recipient:'employer'}).success,false);
+  assert.equal(AmountRule.safeParse({...rule,approve:true}).success,false);
+  assert.equal(canReadAmounts('reviewer'),false);
+  assert.equal(canReadAmounts('observer'),false);
+});

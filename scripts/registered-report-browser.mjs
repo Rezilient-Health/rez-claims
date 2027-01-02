@@ -107,6 +107,53 @@ await browserSandbox((lab) =>
         preview: { host: '127.0.0.1', port: 0, proxy: { '/api': api } },
       });
       const root = 'http://127.0.0.1:' + web.httpServer.address().port;
+      const alertsPage = await browser.newPage();
+      await alertsPage.goto(root+'/operations?tab=Reports');
+      const alerts = alertsPage.getByRole('region',{name:'High-dollar notifications'});
+      await alerts.getByLabel('Alert employer group').selectOption('SYN-A');
+      await alerts.getByLabel('Notify at or above').fill('125.00');
+      await alerts.getByRole('button',{name:'Review alert rule'}).click();
+      await alerts.getByRole('button',{name:'Confirm alert rule'}).click();
+      const link = alerts.getByRole('link',{name:'Claim '+id.slice(0,8).toUpperCase()});
+      await link.waitFor({timeout:10000});
+      await alerts.getByRole('button',{name:'Refresh alerts'}).click();
+      await alerts.getByRole('button',{name:'Refresh alerts',disabled:false}).waitFor();
+      await alerts.getByText('Revision 1',{exact:true}).waitFor();
+      await checkPhonePanel(alertsPage,alerts);
+      if (process.env.REPORT_SHOTS) for (const width of [1280,320]) {
+        await alertsPage.setViewportSize({width,height:900});
+        await alerts.screenshot({path:'/private/tmp/alerts-'+width+'.png'});
+      }
+      await alerts.getByLabel('Alert employer group').selectOption('SYN-B');
+      assert.equal(await link.count(),0);
+      await alertsPage.close();
+      const refreshAlerts = {action:'refresh'};
+      const readNotices = role=>store.amountAlerts(refreshAlerts,role,undefined,async()=>true);
+      assert.equal((await readNotices('finance')).delivered.filter(e=>e.notice.claim===id).length,1);
+      assert.equal((await readNotices('admin')).delivered.length,0);
+      await assert.rejects(readNotices('benefits'));
+      await assert.rejects(store.amountAlerts(refreshAlerts,'finance',undefined,async()=>false));
+      const saved = (await readNotices('finance')).rules[0];
+      await assert.rejects(store.amountAlerts({...saved,action:'configure',confirmed:true},'finance',undefined,async()=>true));
+      // Simulate an unavailable inbox in the disposable database. Never acknowledge a failed delivery.
+      const snapshot = await store.overview(true);
+      const deliver = () => store.amountAlerts(refreshAlerts,'finance',undefined,async()=>true,snapshot);
+      await lab.db.query("ALTER TABLE audit_events ADD CONSTRAINT inbox_down CHECK (action <> 'QUEUE_AMOUNT_NOTICE') NOT VALID");
+      try {
+        await store.amountAlerts({...saved,revision:2,recipient:'admin',action:'configure',confirmed:true},
+        'finance',undefined,async()=>true);
+        await assert.rejects(deliver(), /inbox_down|23514|check constraint/i);
+        assert.equal((await readNotices('admin')).delivered.length,0);
+      } finally {
+        await lab.db.query('ALTER TABLE audit_events DROP CONSTRAINT inbox_down');
+      }
+      await deliver();
+      await deliver();
+      assert.equal((await readNotices('admin')).delivered.filter(e=>e.notice.claim===id).length,1);
+      assert.ok((await readNotices('finance')).delivered.every(e=>e.notice.revision===1));
+      assert.equal((await store.overview(false,true,true)).transactions.length,transactions.length);
+      console.log('Employer alert threshold, internal delivery, role isolation and duplicate suppression passed.');
+      if (process.argv.includes('--amount-only')) return;
       const beforeDates = (await store.list(undefined, batch))[0].claims;
       const datesUrl = api + '/api/schedule-coverage?batch=' + batch;
       const linesUrl = api + '/api/schedule-lines?batch=' + batch;

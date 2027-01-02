@@ -30,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+  amount_alert Json?
   report_receipt Json?
   enrollment_scope String? @db.Char(64)
   export_revision Int?

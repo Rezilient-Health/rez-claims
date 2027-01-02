@@ -1,3 +1,5 @@
+import { AmountAlerts } from './AmountAlerts.js';
+import { canReadAmounts } from '@rez-claims/contracts';
 import { PaymentStages } from './PaymentStages.js';
 import {QueueAging} from './QueueAging.js';
 import { ComparisonEvidence } from './ComparisonEvidence.js';
@@ -147,7 +149,7 @@ export function Reports({ data }: { data: Overview }) {
         </p>
       )}
       {finance && evidence.length > 0 && (
-        <PaymentEvidence key={data.role + params.toString()} evidence={evidence} />
+        <PaymentEvidence key={'evidence-'+data.role + params.toString()} evidence={evidence} />
       )}
       {finance && holds.length > 0 && (
         <section className="panel" aria-label="Bank holds">
@@ -237,7 +239,7 @@ export function Reports({ data }: { data: Overview }) {
         <section className="panel" aria-label="Payment follow-up">
           <div className="tools"><h2>Payment follow-up</h2><strong>{totals.approved} approved</strong></div>
           <p>Each approved claim appears once. Settlement and 835 acknowledgment cannot confirm Epic posting.</p>
-          <PaymentStages key={params.toString()} stages={stages} />
+          <PaymentStages key={'stages-'+params.toString()} stages={stages} />
           {timing.exceptions > 0 && (
             <details className="edi-result">
               <summary>Exception reasons · {timing.exceptions} {timing.exceptions === 1 ? 'claim' : 'claims'}</summary>
@@ -253,6 +255,7 @@ export function Reports({ data }: { data: Overview }) {
       {allowed(data.role, 'register_employer') && (
         <RegisteredPayments runs={data.runs} rows={data.rows} />
       )}
+      {canReadAmounts(data.role) && <AmountAlerts key={'alerts-'+data.role} role={data.role} />}
       <ReportLab role={data.role} />
       <section className="panel">
         <h2>Daily results</h2>

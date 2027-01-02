@@ -1,3 +1,4 @@
+import { amountAlerts } from "./amountAlerts.js";
 import { transactionHistory } from './transactionHistory.js';
 import { exchangeHistory, recordReferral } from './exchangeReferrals.js';
 import { selectedTerms, checkSelectedRelease } from './financeSelection.js';
@@ -1854,6 +1855,7 @@ export function createLocalClaims(
   return {
     ...(bank?.kind === 'stored-payment-routes' ? { paymentSetup: bank.access, ...(bank.diagnose ? { paymentDiagnostic: bank.diagnose } : {}) } : {}),
     ...ediDrafts(db),
+    amountAlerts: amountAlerts(db),
     async settingsRevision() {
       const row = await db.local_settings.findUnique({ where: { id: 1 }, select: { version: true } });
       return row?.version ?? 0;
