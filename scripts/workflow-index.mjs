@@ -6,7 +6,7 @@ const implementations = {
   'employer-inquiry': ['db/employerInquiries', 'db/intakeRejections', 'db/scheduleWorkspace', 'web/EmployerInquiries'],
   recovery: ['db/incidentRecovery'],
   'service-clock': ['db/serviceMonitor', 'contracts/serviceClock'],
-  reporting: ['domain/registeredReport'],
+  reporting: ['domain/registeredReport', 'contracts/amountAlerts', 'db/amountAlerts', 'web/AmountAlerts'],
   certification: ['contracts/certification', 'web/CertificationPanel'],
   plans: ['db/planManager'],
   claims: ['domain/reviewGate', 'db/operationsPayout'],

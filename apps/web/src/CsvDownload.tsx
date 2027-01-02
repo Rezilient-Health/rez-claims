@@ -6,6 +6,7 @@ type Props = {
   confirmation?: { body: string; checked: boolean; onComplete: (headers: Headers) => void };
   filename: string;
   expected?: string;
+  pdfSource?: string;
   preview?: { agreement: string; version: string };
   validate?: (contents: string, response: Headers, blob: Blob) => boolean | Promise<boolean>;
   label: string;
@@ -27,6 +28,7 @@ function DownloadButton({
   notify,
   refresh,
   expected,
+  pdfSource,
   preview,
   validate,
   className,
@@ -43,6 +45,9 @@ function DownloadButton({
     setBusy(true);
     notify('');
     try {
+      const pdfVersion = pdfSource && Array.from(new Uint8Array(
+        await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pdfSource))
+      ), b=>b.toString(16).padStart(2,'0')).join('');
       const res = confirmation
         ? await submit(path, {
             signal: controller.signal,
@@ -53,7 +58,7 @@ function DownloadButton({
           })
         : await read(path, {
             signal: controller.signal,
-            headers: preview && {
+            headers: pdfVersion ? {'X-Report-Version':pdfVersion} : preview && {
               'X-Report-Agreement': preview.agreement,
               'X-Report-Version': preview.version,
             },
@@ -66,7 +71,8 @@ function DownloadButton({
       if (
         !res.ok ||
         res.headers.get('content-disposition') !== 'attachment; filename="' + filename + '"' ||
-        !res.headers.get('content-type')?.startsWith('text/csv')
+        !res.headers.get('content-type')?.startsWith(pdfVersion ? 'application/pdf' : 'text/csv') ||
+        (pdfVersion && res.headers.get('X-Report-Version') !== pdfVersion)
       ) {
         notify(
           res.status === 412

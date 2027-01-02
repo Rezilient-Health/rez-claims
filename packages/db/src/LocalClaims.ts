@@ -1,3 +1,4 @@
+import { amountAlerts } from "./amountAlerts.js";
 import { transactionHistory } from './transactionHistory.js';
 import { exchangeHistory, recordReferral } from './exchangeReferrals.js';
 import { selectedTerms, checkSelectedRelease } from './financeSelection.js';
@@ -72,6 +73,7 @@ import {
   EmployerDirectory,
   EmployerChange,
   Overview,
+  ReportReceipt,
   type AuditFilter,
   AuditPage,
   ownsEscalation,
@@ -1853,6 +1855,7 @@ export function createLocalClaims(
   return {
     ...(bank?.kind === 'stored-payment-routes' ? { paymentSetup: bank.access, ...(bank.diagnose ? { paymentDiagnostic: bank.diagnose } : {}) } : {}),
     ...ediDrafts(db),
+    amountAlerts: amountAlerts(db),
     async settingsRevision() {
       const row = await db.local_settings.findUnique({ where: { id: 1 }, select: { version: true } });
       return row?.version ?? 0;
@@ -1911,6 +1914,16 @@ export function createLocalClaims(
     },
     async reviewTimeline(request: TimelineRequest, role: Operator, employee?: EmployeeAudit) {
       return db.$transaction((tx) => reviewTimeline(tx, request, role, employee), { isolationLevel: 'RepeatableRead' });
+    },
+    async recordExport(receipt: ReportReceipt, actor: Operator, employee?: EmployeeAudit) {
+      const proof = ReportReceipt.parse(receipt);
+      if (employee && actor !== employee.role) throw Error('REPORT_ROLE_CHANGED');
+      await db.audit_events.create({data:{
+        entity:'report_export', entity_id:randomUUID(), actor,
+        employee_id:employee?.employeeId ?? null, employee_role:employee?.role ?? null,
+        action: proof.report.endsWith('.pdf') ? 'PREPARE_REPORT_PDF' : 'PREPARE_REPORT_CSV',
+        report_receipt:proof,
+      }});
     },
     async audit(filter: AuditFilter) {
       return db.$transaction((tx) => readAudit(tx, filter), { isolationLevel: 'RepeatableRead' });
@@ -2054,6 +2067,8 @@ export function createLocalClaims(
                       in: [
                         'APPROVE',
                         'RESERVE',
+                        'INITIATE',
+                        'SETTLE',
                         'PAYMENT_RETURNED',
                         'PAYOUT_REVIEWED',
                         'BANK_AUTHORIZATION_MISSING',
@@ -2086,6 +2101,7 @@ export function createLocalClaims(
                 failed_at: true,
                 response_failed_at: true,
                 requested_response: true,
+                responded_at: true,
                 sent_at: true,
               },
             }),
@@ -2223,6 +2239,8 @@ export function createLocalClaims(
                   ? source.evidence_ref : null;
               return posting.bank_ref && posting.bank_ref !== ref ? [posting.bank_ref] : [];
             });
+            const remittances = (docsByClaim.get(c.id) ?? []).filter(d => d.kind === '835');
+            const notice = remittances.length === 1 ? remittances[0] : undefined;
             const unmatchedReference = history.find(
               (e) => e.action === 'BANK_AUTHORIZATION_MISSING',
             )?.evidence_ref;
@@ -2242,6 +2260,12 @@ export function createLocalClaims(
               type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
               ...(invalid ? { submissionIssue: true } : {}),
+              ...(claim && !changed.has(c.id) && (withCoverage || (financeGroups && c.claim_state === 'APPROVED'))
+                ? { reportFacts: {
+                    provider: claim.billingNpi,
+                    services: [...new Set(claim.lines.flatMap(l => [l.code, l.revenueCode].filter((v): v is string => !!v)))],
+                    firstService: claim.lines.map(l => l.serviceDate).sort()[0]!,
+                  } } : {}),
               ...(withCoverage && coverageLabel ? { coverageLabel } : {}),
               ...(withCoverage && groupName ? { groupName } : {}),
               ...(financeGroups && c.claim_state === 'APPROVED' && coverageLabel?.startsWith('SYN-')
@@ -2250,6 +2274,12 @@ export function createLocalClaims(
               ...(patients.has(c.id) ? { patientLinkProblems: patients.get(c.id) } : {}),
               owner: c.owner,
               escalated: c.escalated,
+              ...(c.claim_state === 'APPROVED' && { milestones: {
+                initiated: history.find(e => e.action === 'INITIATE')?.at.toISOString(),
+                settled: history.find(e => e.action === 'SETTLE')?.at.toISOString(),
+                published: notice?.sent_at?.toISOString(),
+                responded: notice?.responded_at?.toISOString(),
+              } }),
               approvedAt: history.find((e) => e.action === 'APPROVE')?.at.toISOString() ?? null,
               ...(['REVIEW','HELD'].includes(c.claim_state)
                 ? {

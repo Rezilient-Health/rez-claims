@@ -31,7 +31,7 @@ Search by role, action key or ticket. Approval applies only to the matching diag
 | [Settlement, reconciliation and returns](#settlement) | Finance | 0252a70e9a53 pending |
 | [Epic posting and financial review](#posting) | Finance | 6445d7489130 pending |
 | [Queue ownership and service clocks](#service-clock) | Claims Operations → Team owner | 1a8d7b225a5e pending |
-| [Reporting access and evidence](#reporting) | Internal reviewer → Reporting team → Authorized reviewer | 7681e76491b3 pending |
+| [Reporting access and evidence](#reporting) | Internal reviewer → Reporting team → Authorized reviewer | 865dd980114f pending |
 | [Partner certification](#certification) | Administrator → Integrations → Test owner | 53e90d384a3b pending |
 | [Synthetic backup and restore](#recovery) | Operations | 03bad3767919 pending |
 | [Direct charge sandbox](#direct-test) | Finance → Seller | b5e0c54e673b pending |
@@ -492,7 +492,7 @@ Limit reports to the approved audience, purpose and employer group.
 
 **Evidence** — Report scope · Source totals · Access and export history
 
-**Implementation** — [registeredReport.ts](../packages/domain/src/registeredReport.ts)
+**Implementation** — [registeredReport.ts](../packages/domain/src/registeredReport.ts), [amountAlerts.ts](../packages/contracts/src/amountAlerts.ts), [amountAlerts.ts](../packages/db/src/amountAlerts.ts), [AmountAlerts.tsx](../apps/web/src/AmountAlerts.tsx)
 
 **Checks** — [report-browser.mjs](../scripts/report-browser.mjs)
 

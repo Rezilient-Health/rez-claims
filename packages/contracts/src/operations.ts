@@ -236,6 +236,11 @@ export const Overview = z.object({
       billed: z.int().nullable(),
       type: z.string().nullable(),
       member: z.string(),
+      reportFacts: z.object({
+        provider: z.string().regex(/^\d{10}$/),
+        services: z.array(z.string()),
+        firstService: z.iso.date(),
+      }).optional(),
       coverageLabel: CoverageLabel.optional(),
       financeGroup: z.object({
         id: z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/),
@@ -244,6 +249,12 @@ export const Overview = z.object({
       groupName: EmployerGroupName.optional(),
       owner: z.string().nullable(),
       escalated: z.boolean(),
+      milestones: z.strictObject({
+        initiated: z.iso.datetime().optional(),
+        settled: z.iso.datetime().optional(),
+        published: z.iso.datetime().optional(),
+        responded: z.iso.datetime().optional(),
+      }).optional(),
       approvedAt: z.string().nullable().optional(),
       escalatedAt: z.string().nullable().optional(),
       reviewStartedAt: z.iso.datetime().optional(),
@@ -448,6 +459,15 @@ export const AuditFilter = z.strictObject({
   cursor: z.uuid().optional(),
 });
 export type AuditFilter = z.infer<typeof AuditFilter>;
+export const ReportReceipt = z.strictObject({
+  report: z.string().min(1).max(240),
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  recipient: z.string().min(1).max(80),
+  purpose: z.string().min(1).max(100),
+  scope: z.string().min(1).max(512),
+  bytes: z.int().positive(),
+});
+export type ReportReceipt = z.infer<typeof ReportReceipt>;
 export const AuditPage = z.object({
   rows: z.array(
     z.object({
@@ -458,6 +478,7 @@ export const AuditPage = z.object({
       employee_id: z.uuidv4().nullish(),
       employee_role: Operator.exclude(['sandbox']).nullish(),
       action: z.string(),
+      report_receipt: ReportReceipt.nullish(),
       comparisonStatus: ComparisonStatus.optional(),
       comparison: PriorComparison.optional(),
       replay: z

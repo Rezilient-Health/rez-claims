@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { preview } from 'vite';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -42,8 +43,20 @@ await browserSandbox(async ({ url, root, db }) => {
       await import('./employee-audit.mjs');
       return;
     }
-    if (process.argv.includes('--reports-only')) {
+    async function checkReports() {
       await import('./report-browser.mjs');
+      const history = await store.audit({search:'report_export'});
+      const event = history.rows.find(r=>r.report_receipt?.recipient === 'SYN-CARRIER-A');
+      assert.equal(event?.action,'PREPARE_REPORT_CSV');
+      assert.equal(event.report_receipt.purpose,'Claim reconciliation');
+      assert.match(event.report_receipt.digest,/^[a-f0-9]{64}$/);
+      assert.ok(!JSON.stringify(event.report_receipt).includes('SYN-MEMBER'));
+      await assert.rejects(db.query("UPDATE audit_events SET actor='observer' WHERE id=$1",[event.id]));
+      await assert.rejects(db.query("DELETE FROM audit_events WHERE id=$1",[event.id]));
+      assert.equal((await db.query('SELECT actor FROM audit_events WHERE id=$1',[event.id])).rows[0].actor,event.actor);
+    }
+    if (process.argv.includes('--reports-only')) {
+      await checkReports();
       return;
     }
     if (process.argv.includes('--recovery-only')) {
@@ -58,7 +71,7 @@ await browserSandbox(async ({ url, root, db }) => {
       }
       await import('./operations-browser.mjs');
       if (process.argv.includes('--provider-audit')) return;
-      await import('./report-browser.mjs');
+      await checkReports();
       await verifyPriorClaims(store, db);
     }
     const { verifyReplays } = await import('./replay-browser.mjs');

@@ -26,6 +26,27 @@ function stamp(iso?: string | null) {
   return Number.isFinite(date) ? new Date(date).toISOString().replace('T', ' ').replace('Z', '') : 'Unavailable';
 }
 
+function MilestoneClocks({row, now}: {row: CaseRow; now: number}) {
+  const m = row.milestones;
+  if (!m) return null;
+  function interval(label: string, start?: string | null, end?: string | null, open = false) {
+    const a = Date.parse(start ?? '');
+    const b = end ? Date.parse(end) : open ? now : NaN;
+    const valid = a >= Date.parse(row.at) && b >= a && b <= now;
+    return <div><dt>{label}</dt><dd>{valid ? elapsed(b-a) + (end ? '' : ' elapsed') : 'Verify timing'}</dd></div>;
+  }
+  return <>
+    {interval('Receipt to approval', row.at, row.approvedAt)}
+    {interval('Approval to payment initiation', row.approvedAt, m.initiated,
+      row.payment === 'NONE' || row.payment === 'RESERVED')}
+    {m.initiated && interval('Initiation to settlement',m.initiated,m.settled,row.payment === 'INITIATED')}
+    {m.published && interval('835 sent to response',m.published,m.responded,
+      !row.responseIssue && !['ACKNOWLEDGED','REJECTED'].includes(row.remit))}
+    {row.auditReferredAt && !row.returned && row.approvalAuditIssue &&
+      interval('Operations follow-up',row.auditReferredAt,undefined,true)}
+  </>;
+}
+
 function timingIssue(row: CaseRow, timing: ReturnType<typeof queueTiming>) {
   if (timing.age === null) return 'Receipt time is missing or in the future.';
   if (timing.disputed) return 'Review started before receipt. Verify the original events.';
@@ -211,11 +232,19 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
           <Link className="claim-button" to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
             Claim {row.id.slice(0, 8).toUpperCase()}
           </Link>
-          {reviewing && <details className="aging-evidence">
+          {(reviewing || row.milestones) && <details className="aging-evidence">
             <summary>Timing evidence · UTC</summary>
             <dl>
               <div><dt>Claim received</dt><dd>{stamp(row.at)}</dd></div>
-              <div><dt>{row.estimatedReviewStart ? 'Run start estimate' : 'First review event'}</dt>
+              <MilestoneClocks row={row} now={now}/>
+              {row.milestones && <>
+                <div><dt>Approval</dt><dd>{stamp(row.approvedAt)}</dd></div>
+                {Object.entries(row.milestones).map(([key,value])=>value && <div key={key}>
+                  <dt>{{initiated:'Payment initiated',settled:'Settlement recorded',published:'835 sent',responded:'835 response'}[key]}</dt>
+                  <dd>{stamp(value)}</dd>
+                </div>)}
+              </>}
+              {reviewing && <><div><dt>{row.estimatedReviewStart ? 'Run start estimate' : 'First review event'}</dt>
                 <dd>{stamp(row.reviewStartedAt)}</dd></div>
               {row.escalated && <div><dt>Escalated</dt><dd>{stamp(row.escalatedAt)}</dd></div>}
               {row.escalated && <div><dt>Team assigned</dt><dd>{stamp(row.teamSince)}</dd></div>}
@@ -223,6 +252,7 @@ export function QueueAging({ rows }: { rows: CaseRow[] }) {
               {timing.review !== null && !row.estimatedReviewStart && <div>
                 <dt>Review threshold</dt><dd>{stamp(new Date(now - timing.review + threshold * 60000).toISOString())}</dd>
               </div>}
+              </>}
             </dl>
           </details>}
         </div>

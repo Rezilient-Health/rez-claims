@@ -5,6 +5,20 @@ flowchart TD
 A[Internal employee selects a report and period] --> B{Role group and purpose permitted?}
 B -->|No| C[Deny view and export]
 B -->|Yes| D{Which evidence set?}
+D -->|High-dollar notifications| RULE{Finance confirmed a group rule?}
+RULE -->|No| NONE[No new notices]
+RULE -->|Yes| LIMIT{Verified basis meets the enabled threshold?}
+LIMIT -->|No| NONE
+LIMIT -->|Yes| INBOX[Store one internal notice per group, claim and rule revision]
+INBOX -->|Write failed| RETRY[Refresh to retry. Keep payment unchanged]
+INBOX -->|Recorded| ROLE[Show history only to the selected internal role]
+D -->|Daily claims| FILTER[Apply permitted employer, service, provider, status, form and date filters]
+FILTER --> SHARED{Any selected claim has a disputed payment or shared bank reference across runs?}
+SHARED -->|Yes| STOP
+SHARED -->|No| FORMAT[Prepare daily CSV or PDF. Verify report against selection]
+FORMAT --> AUDIT{Export receipt recorded and session still valid?}
+AUDIT -->|No| C
+AUDIT -->|Yes| FILE[Allow internal download. External delivery stays disabled]
 D -->|Queue| E[Count claims by team, stage and exception reason]
 E --> O1[Keep the review deadline with the assigned team during separate evidence checks]
 O1 --> O2{Initial review event present?}
@@ -84,13 +98,18 @@ M -->|Yes| SNAP{Do both submitted references match the current scope and preview
 SNAP -->|No| REFRESH[Withhold file and refresh evidence for employee review]
 SNAP -->|Yes| T{Ledger, site counts, agreement and CSV match the verified preview?}
 T -->|No| C
-T -->|Yes| N[Allow internal sample review and scoped CSV only]
+T -->|Yes| AUDIT
+FILE --> N[Review aggregate results or the authorized recipient CSV]
 N --> A1[Compare exact fields, scope revision and worked totals for this recipient]
 A1 --> A2[Document outstanding scope, cadence, secure delivery and retention decisions]
 A2 --> A3[Require separate written approval for each revision. External delivery stays disabled]
 ```
 
 Internal synthetic review only. No Yuzu delivery, partner access, payment authority or production export. The employee role and selected audience determine sample scope. The stop-loss view covers only SYN-A for Finance and administration. Confirm the actual recipient, agreement, purpose, minimum fields, delivery channel, retention, access audit and plan terms before enabling a production route. Returns reduce net paid without changing the reference savings calculation.
+
+Under **Claims report**, choose the employer by name and group ID. The group ID distinguishes employers with identical names. Unresolved enrollment stays outside named group results. Finance sees employer, service and provider filters for approved claims only. Filter by receipt or approval day in UTC, or by first service date. A matching service includes the whole claim once. Current totals include replays. Registered payments and Audience preview have their own scopes.
+
+Use **Download daily PDF** for a summary in dollars or **Download daily CSV** for cents and additional timing fields. In Audit history search for `report_export` to check the role, employee when authenticated, time, purpose, intended recipient, scope and exact file hash. A preparation event can precede an interrupted download. It cannot establish receipt or authorize external distribution.
 
 In **Operations → Reports → Queue aging**, filter by **Exception reason** to count each matching claim once. Clear the reason to restore the full stage. Open **Timing evidence** to compare UTC timestamps. The review threshold follows the first review event. A transfer changes only the team wait. Use **Incomplete timing only** with the team, stage and overdue filters to isolate missing or disputed records. Keep overdue alerts based on estimates or conflicting dates separate from confirmed overdue counts. Review the claim audit before acting. These filters do not modify ownership or pause a service clock.
 
@@ -120,3 +139,9 @@ Under **Operations → Reports → Audience preview**, open **Reporting agreemen
 The CSV request sends both preview references. After checking employee access, the server recomputes both references and withholds the file if either differs or is absent. Review the refreshed evidence before retrying. The browser checks both references again on download. A missing or mismatched reference blocks the affected result even if the CSV bytes match. An unchanged agreement still requires an exact CSV comparison.
 
 Record each outstanding decision in the [reporting approval record](../DECISIONS.md#rp-1756--reporting-approval-record). Keep the report definition revision and the preview fingerprint together. An authorized employee must obtain written confirmation outside the platform. No external user access or delivery is available.
+
+### High-dollar notifications
+
+Finance selects a registered employer group, billed or approved amount, inclusive USD threshold and internal recipient. Review and confirm before saving. Opening Reports or refreshing alerts evaluates existing claims across runs. Revised rules evaluate the population again. Disabling a rule preserves its history. A failed inbox write rolls back. Refresh to retry without duplicating a recorded notice.
+
+Only the selected Finance or Operations admin audience sees the notice in its inbox. The combined sandbox role can inspect both. No employer contact, external delivery or payment approval follows from a notice. Confirm thresholds and recipients with Finance before deployment.
