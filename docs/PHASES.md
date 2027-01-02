@@ -1,8 +1,10 @@
 # Phase plan
 
-**January 1 · Phase 9 · Local validation** · [Reconciliation, corrections and appeals](PHASE_09.md) covers the original 837, prior payment, dispute decisions and separate HB and PB posting evidence. WakeMed import and Cash Management evidence, adjustment authority and workflow approvals remain open.
+**January 1 · Phase 10 · Local validation** · [Reporting, deadlines and audit](PHASE_10.md) covers group and period filters, daily CSV and PDF evidence, high-dollar inbox rules and payment timing. Finance and Operations still need to approve report definitions, recipients, calendars and deadlines. Verify the merge on main before the Phase 11 pilot exercises.
 
-[Finance settings #503](https://github.com/Rezilient-Health/rez-claims/pull/503) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/53206771917). The existing [transfer hold](PAYMENT_REHEARSAL.md#rejected-stripe-sandbox-transfer) still requires the original rejection log. Reporting and service deadlines follow Phase 9 verification.
+[Phase 9 #504](https://github.com/Rezilient-Health/rez-claims/pull/504) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/53215643412). [Reconciliation, corrections and appeals](PHASE_09.md) covers the original 837, prior payment, dispute decisions and separate HB and PB posting evidence. WakeMed import and Cash Management evidence, adjustment authority and workflow approvals remain open.
+
+[Finance settings #503](https://github.com/Rezilient-Health/rez-claims/pull/503) passed [main validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/53206771917). The existing [transfer hold](PAYMENT_REHEARSAL.md#rejected-stripe-sandbox-transfer) still requires the original rejection log.
 
 **December 31 · RP-1804 · Phase 8 · internal validation**
 
