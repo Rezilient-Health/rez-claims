@@ -1,3 +1,4 @@
+import { checkDailyControls } from './daily-report-controls.mjs';
 import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { checkPhonePanel } from './phone-layout.mjs';
 import { rateCsv, referenceTemplate, Reference } from '@rez-claims/contracts';
@@ -141,6 +142,7 @@ await browserSandbox((lab) =>
         await alertsPage.setViewportSize({width,height:900});
         await clock.screenshot({path:'/private/tmp/clocks-'+width+'.png'});
       }
+      await checkDailyControls(alertsPage);
       await alertsPage.close();
       const refreshAlerts = {action:'refresh'};
       const readNotices = role=>store.amountAlerts(refreshAlerts,role,undefined,async()=>true);

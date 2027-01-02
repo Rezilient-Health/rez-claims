@@ -107,7 +107,7 @@ export function Reports({ data }: { data: Overview }) {
           including replays. CSV amounts are in cents. Service filters include the entire matching claim.
           {data.role === 'finance' && ' Group, service and provider details are available for approved claims only.'}
         </p>
-        <div className="op-fields daily-filters">
+        <div className="op-fields daily-filters" role="group" aria-label="Daily claim filters">
           {selectFilter('basis','Date basis',facts.length ? ['approved','service'] : ['approved'],
             new Map([['approved','Approval date'],['service','First service date']]))}
           <label>
